@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "pnpm build && (node scripts/create-release.js || echo '⚠️  PostHog release skipped')",
   "installCommand": "cd .. && pnpm install --frozen-lockfile --filter=pulpe-landing --ignore-scripts",
+  "ignoreCommand": "[ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../.vercelignore ../package.json ../pnpm-lock.yaml ../pnpm-workspace.yaml ../.npmrc ../.nvmrc",
   "redirects": [
     {
       "source": "/welcome",
