@@ -75,4 +75,18 @@ struct BudgetDetailsSeparatedSoftDeleteTests {
         #expect(coord.dataStore.separatedSections.map(\.accountId) == ["chantier"])
         BudgetDetailCache.shared.invalidate(budgetId: "pul389-reload")
     }
+
+    @Test("a reload inside the undo window keeps the freed real on its separated account")
+    func reloadAfterSoftDeletingSeparatedLine_keepsTheDisponible() async {
+        let (coord, budgetService) = await loadedCoordinator("pul389-freed")
+        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        await coord.dispatch(.softDeleteBudgetLine(Self.tiler, ctx))
+
+        budgetService.stubbedDetails = details()
+        await coord.dispatch(.reloadCurrentBudget)
+
+        #expect(coord.dataStore.metrics.remaining == 6000)
+        #expect(coord.dataStore.separatedSections.map(\.accountId) == ["chantier"])
+        BudgetDetailCache.shared.invalidate(budgetId: "pul389-freed")
+    }
 }

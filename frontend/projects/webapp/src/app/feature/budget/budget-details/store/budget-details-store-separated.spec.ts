@@ -206,7 +206,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
       name: 'Acompte carreleur',
       amount: 1000,
       kind: 'expense',
-      accountId: DUPONT,
+      accountId: null,
     });
     await createStore(
       createMockBudgetDetailsResponse({

@@ -100,7 +100,7 @@ struct CatchUpPlanTests {
         )
         stack.data.appendTransaction(
             TestDataFactory.createTransaction(
-                id: "t-carreleur", budgetLineId: "carreleur", amount: 3500, accountId: "chantier"
+                id: "t-carreleur", budgetLineId: "carreleur", amount: 3500
             )
         )
         let state = BudgetDetailsProjector.project(
