@@ -29,6 +29,7 @@ function asset(overrides: Partial<AssetWithValue>): AssetWithValue {
     name: 'Compte',
     currency: 'CHF',
     direction: 'own',
+    separatedFromBudget: false,
     inPulpe: false,
     archivedAt: null,
     recordedValue: 0,

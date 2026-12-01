@@ -322,13 +322,39 @@ describe('SupabaseTagRepository', () => {
           }),
         };
       }
+      if (table === 'asset') {
+        return {
+          select: () =>
+            Promise.resolve({
+              data: [
+                {
+                  id: 'chantier',
+                  name: 'Chantier Dupont',
+                  direction: 'own',
+                  archived_at: null,
+                  separated_from_budget: true,
+                },
+              ],
+              error: null,
+            }),
+        };
+      }
       if (table === 'budget_line_tag') {
         return historyResult([
+          {
+            budget_line: {
+              amount: 'enc:4000',
+              budget_id: 'budget-1',
+              kind: 'expense',
+              account_id: 'chantier',
+            },
+          },
           {
             budget_line: {
               amount: 'enc:100',
               budget_id: 'budget-1',
               kind: 'expense',
+              account_id: null,
             },
           },
           {
@@ -336,6 +362,7 @@ describe('SupabaseTagRepository', () => {
               amount: 'enc:999',
               budget_id: 'budget-1',
               kind: 'income',
+              account_id: null,
             },
           },
         ]);
@@ -346,6 +373,20 @@ describe('SupabaseTagRepository', () => {
             amount: 'enc:75',
             budget_id: 'budget-2',
             kind: 'expense',
+            account_id: null,
+            budget_line_id: null,
+            budget_line: null,
+          },
+        },
+        {
+          // Attached to a prévision of a separated account: it follows it.
+          transaction: {
+            amount: 'enc:30',
+            budget_id: 'budget-2',
+            kind: 'expense',
+            account_id: null,
+            budget_line_id: 'line-chantier',
+            budget_line: { account_id: 'chantier' },
           },
         },
       ]);
@@ -367,6 +408,7 @@ describe('SupabaseTagRepository', () => {
       value: 'user-1',
     });
     expect(encryption.decryptAmount).toHaveBeenCalledTimes(2);
+    // CA20: the 4 000 prévu on Chantier Dupont and its 30 réel are left out.
   });
 
   it('findHistoryContributions includes the user id when history loading fails', async () => {

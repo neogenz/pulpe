@@ -62,6 +62,7 @@ const page: AssetHistoryPage = {
     currency: 'CHF',
     direction: 'own',
     inPulpe: true,
+    separatedFromBudget: false,
     archivedAt: null,
     recordedValue: 5_000,
     latestRecordedAt: '2026-11-01T08:00:00.000Z',

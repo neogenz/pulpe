@@ -11,6 +11,7 @@ import {
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { accountIdForCreate } from '@common/utils/asset-link';
+import { assertAccountChoice } from '@common/utils/side-accounts';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -62,6 +63,15 @@ export class CreateTransactionUseCase {
           withRate.kind,
         )
       : null;
+
+    if (!allocatedLine) {
+      await assertAccountChoice(
+        () => this.userRepo.findSideAccounts(),
+        withRate.accountId,
+        null,
+        { operation: 'transaction.create', userId: user.id },
+      );
+    }
 
     const input: TransactionCreateInput = {
       id: withRate.id,

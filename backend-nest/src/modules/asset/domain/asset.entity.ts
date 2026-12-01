@@ -33,6 +33,8 @@ export interface Asset {
   direction: AssetDirection;
   inPulpe: boolean;
   archivedAt: string | null;
+  /** Its movements move only its own value, never a budget total (PUL-388). */
+  separatedFromBudget: boolean;
 }
 
 /**
@@ -117,6 +119,7 @@ export interface AssetCreateInput {
   currency: SupportedCurrency;
   direction: AssetDirection;
   inPulpe: boolean;
+  separatedFromBudget: boolean;
   /** First snapshot. */
   value: number;
 }
@@ -126,6 +129,7 @@ export interface AssetUpdatePatch {
   name?: string;
   categoryId?: string;
   inPulpe?: boolean;
+  separatedFromBudget?: boolean;
   archivedAt?: string | null;
 }
 

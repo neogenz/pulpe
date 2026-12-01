@@ -1,0 +1,60 @@
+import {
+  isAccountOffered,
+  type AssetDirection,
+  type SideAccount,
+} from 'pulpe-shared';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { BusinessException } from '@common/exceptions/business.exception';
+import type { SupabaseClient } from '../../types/supabase-helpers';
+
+/** A side account with the name its section is titled with. */
+export type NamedSideAccount = SideAccount & { name: string };
+
+/**
+ * Every account of the caller (RLS), archived ones included: a separated
+ * account keeps its movements apart after it is archived. One query tells a
+ * read which movements are on the budget side.
+ */
+export async function fetchSideAccounts(
+  client: SupabaseClient,
+): Promise<NamedSideAccount[]> {
+  const { data, error } = await client
+    .from('asset')
+    .select('id, name, direction, archived_at, separated_from_budget');
+  if (error) throw error;
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    // The CHECK constraint on the table guarantees both values.
+    direction: row.direction as AssetDirection,
+    archivedAt: row.archived_at,
+    separatedFromBudget: row.separated_from_budget,
+  }));
+}
+
+/**
+ * A « Compte » choice is checked only when it is set or changed: `undefined`,
+ * `null` and the stored value pass without reading any account. The accounts
+ * are read lazily for that reason.
+ */
+export async function assertAccountChoice(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  requested: string | null | undefined,
+  stored: string | null,
+  context: Record<string, unknown>,
+): Promise<void> {
+  if (requested == null || requested === stored) return;
+  const accounts = await loadAccounts();
+  const offered = isAccountOffered(
+    accounts,
+    { list: 'account', selectedId: stored },
+    requested,
+  );
+  if (!offered) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'this account cannot be chosen' },
+      { ...context, accountId: requested },
+    );
+  }
+}

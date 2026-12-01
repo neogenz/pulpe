@@ -7,6 +7,7 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
+import { assertAccountChoice } from '@common/utils/side-accounts';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -34,6 +35,13 @@ export class UpdateTemplateLineUseCase {
     const currentLine = await this.repo.validateLineAccess(lineId, user.id);
     let validated = templateLineUpdateSchema.parse(updateDto);
     validated = await this.currencyService.overrideExchangeRate(validated);
+
+    await assertAccountChoice(
+      () => this.repo.findSideAccounts(),
+      validated.accountId,
+      currentLine.accountId,
+      { operation: 'updateTemplateLine', userId: user.id, entityId: lineId },
+    );
 
     const effectiveKind =
       validated.kind ??

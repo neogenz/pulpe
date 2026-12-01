@@ -39,6 +39,7 @@ describe('CreateTemplateLineUseCase', () => {
   let mockRepo: {
     validateAccess: ReturnType<typeof jest.fn>;
     insertLine: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
   };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
 
@@ -46,6 +47,26 @@ describe('CreateTemplateLineUseCase', () => {
     mockRepo = {
       validateAccess: jest.fn().mockResolvedValue(undefined),
       insertLine: jest.fn().mockResolvedValue(mockTemplateLine),
+      findSideAccounts: jest.fn().mockResolvedValue([
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-777777777777',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: true,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-888888888888',
+          direction: 'own',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+          separatedFromBudget: false,
+        },
+      ]),
     };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),

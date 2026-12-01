@@ -40,6 +40,9 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
+const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
+const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
+
 describe('CreateTransactionUseCase', () => {
   let useCase: CreateTransactionUseCase;
   let mockRepo: {
@@ -51,7 +54,10 @@ describe('CreateTransactionUseCase', () => {
   let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockUserRepo: { findDefaultAccountId: ReturnType<typeof jest.fn> };
+  let mockUserRepo: {
+    findDefaultAccountId: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
+  };
 
   beforeEach(async () => {
     mockRepo = {
@@ -71,7 +77,31 @@ describe('CreateTransactionUseCase', () => {
     mockBudget = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
-    mockUserRepo = { findDefaultAccountId: jest.fn().mockResolvedValue(null) };
+    mockUserRepo = {
+      findDefaultAccountId: jest.fn().mockResolvedValue(null),
+      findSideAccounts: jest.fn().mockResolvedValue(
+        [
+          {
+            id: '123e4567-e89b-42d3-a456-000000000001',
+            separatedFromBudget: false,
+          },
+          {
+            id: '123e4567-e89b-42d3-a456-000000000002',
+            separatedFromBudget: false,
+          },
+          { id: CHANTIER_ID, separatedFromBudget: true },
+          {
+            id: ARCHIVED_ID,
+            separatedFromBudget: false,
+            archivedAt: '2026-10-01T00:00:00.000Z',
+          },
+        ].map((account) => ({
+          direction: 'own',
+          archivedAt: null,
+          ...account,
+        })),
+      ),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -418,6 +448,34 @@ describe('CreateTransactionUseCase', () => {
   describe('account of the movement (PUL-378)', () => {
     const compteCourantId = '123e4567-e89b-42d3-a456-000000000001';
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
+
+    it('PUL-388: accepts a separated account, refuses an archived one before writing', async () => {
+      await useCase.execute(
+        {
+          budgetId,
+          name: 'Menuisier',
+          amount: 5000,
+          kind: 'expense',
+          accountId: CHANTIER_ID,
+        },
+        mockUser,
+      );
+      expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(CHANTIER_ID);
+
+      await expect(
+        useCase.execute(
+          {
+            budgetId,
+            name: 'Menuisier',
+            amount: 5000,
+            kind: 'expense',
+            accountId: ARCHIVED_ID,
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insert).toHaveBeenCalledTimes(1);
+    });
 
     it('CA5: writes the chosen account on a free movement (Restaurant 80 on Compte courant)', async () => {
       await useCase.execute(

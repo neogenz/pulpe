@@ -648,6 +648,7 @@ describe('SupabaseAssetRepository', () => {
       currency: 'EUR' as const,
       direction: 'own' as const,
       inPulpe: false,
+      separatedFromBudget: false,
       value: 1000,
     };
 
@@ -675,6 +676,7 @@ describe('SupabaseAssetRepository', () => {
             p_currency: 'EUR',
             p_direction: 'own',
             p_in_pulpe: false,
+            p_separated_from_budget: false,
             p_value: 'enc:1000',
           },
         ],

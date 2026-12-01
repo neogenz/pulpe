@@ -69,13 +69,15 @@ export class TransactionImportAnalyzer {
       this.users.findSettings(),
       this.repo.findAttachableLines(budget.id),
     ]);
-    const budgetLines = lines.map(({ id, name, kind, amount }) => ({
-      id,
-      name,
-      kind,
-      amount,
-      separatedAccountName: null,
-    }));
+    const budgetLines = lines.map(
+      ({ id, name, kind, amount, separatedAccountName }) => ({
+        id,
+        name,
+        kind,
+        amount,
+        separatedAccountName,
+      }),
+    );
     const period = budgetPeriodBounds(
       budget.month,
       budget.year,

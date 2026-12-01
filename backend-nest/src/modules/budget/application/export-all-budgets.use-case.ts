@@ -11,6 +11,7 @@ import {
   calculateRolloverFromBudgets,
 } from '../domain/budget.formulas';
 import type { Budget, BudgetForExport } from '../domain/budget.entity';
+import { separatedSections } from '../domain/separated-sections';
 
 @Injectable()
 export class ExportAllBudgetsUseCase {
@@ -62,8 +63,11 @@ export class ExportAllBudgetsUseCase {
       endingBalance: number;
     }[],
   ): Promise<BudgetForExport> {
-    const { transactions, budgetLines } = await this.repo.fetchBudgetData(
-      budget.id,
+    const data = await this.repo.fetchBudgetData(budget.id);
+    const { transactions, budgetLines, separatedAccounts } = separatedSections(
+      data.budgetLines,
+      data.transactions,
+      data.accounts,
     );
 
     const rolloverData = calculateRolloverFromBudgets(
@@ -92,6 +96,7 @@ export class ExportAllBudgetsUseCase {
       budget,
       budgetLines,
       transactions,
+      separatedAccounts,
       rollover: rolloverData.rollover,
       previousBudgetId: rolloverData.previousBudgetId,
       remaining,

@@ -127,6 +127,7 @@ export interface TransactionUpdatePatch {
 export interface TransactionMutationContext {
   budgetId: string;
   budgetLineId: string | null;
+  accountId: string | null;
   kind: TransactionKind;
   amount: number;
   sourceSavingsGoalId: string | null;

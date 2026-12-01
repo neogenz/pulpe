@@ -6,6 +6,7 @@ import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
+import { assertAccountChoice } from '@common/utils/side-accounts';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -46,6 +47,12 @@ export class CreateBudgetLineUseCase {
     BudgetLineInvariants.validateCreate(dto);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      withRate.accountId,
+      null,
+      { operation: 'budgetLine.create', userId: user.id },
+    );
     const input: BudgetLineCreateInput = {
       ...(withRate.id ? { id: withRate.id } : {}),
       budgetId: withRate.budgetId!,

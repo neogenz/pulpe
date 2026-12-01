@@ -4,11 +4,13 @@ import {
   type TemplateLine as TemplateLineApi,
   type BudgetTemplateCreateResponse,
   type TemplateLinesBulkOperationsResponse,
+  type TemplateLinesResponse,
 } from 'pulpe-shared';
 import { mapCurrencyMetadataToApi } from '@common/utils/currency-metadata.mapper';
 import type {
   BudgetTemplate,
   TemplateLine,
+  TemplateLinesBySide,
   TemplateWithLines,
   BulkTemplateLineOperationsResult,
 } from '../../domain/budget-template.entity';
@@ -57,6 +59,20 @@ export class BudgetTemplateMapper {
 
   toApiTemplateLineList(entities: TemplateLine[]): TemplateLineApi[] {
     return entities.map((l) => this.toApiTemplateLine(l));
+  }
+
+  toApiTemplateLinesResponse(
+    result: TemplateLinesBySide,
+  ): TemplateLinesResponse {
+    return {
+      success: true,
+      data: this.toApiTemplateLineList(result.lines),
+      separatedAccounts: result.separatedAccounts.map((section) => ({
+        accountId: section.accountId,
+        accountName: section.accountName,
+        lines: this.toApiTemplateLineList(section.lines),
+      })),
+    };
   }
 
   toApiTemplateCreateResponse(

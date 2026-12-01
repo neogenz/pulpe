@@ -68,6 +68,8 @@ const makeDto = (
   ...overrides,
 });
 
+const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
+
 describe('CreateBudgetLineSpreadUseCase', () => {
   let useCase: CreateBudgetLineSpreadUseCase;
   let captured: { spreadGroupId: string; inputs: BudgetLineCreateInput[] }[];
@@ -85,7 +87,10 @@ describe('CreateBudgetLineSpreadUseCase', () => {
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
   let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
-  let mockUserRepo: { findDefaultAccountId: ReturnType<typeof jest.fn> };
+  let mockUserRepo: {
+    findDefaultAccountId: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
+  };
 
   const mapAllPeriods = (
     periods: { month: number; year: number }[],
@@ -132,7 +137,23 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
     mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
-    mockUserRepo = { findDefaultAccountId: jest.fn().mockResolvedValue(null) };
+    mockUserRepo = {
+      findDefaultAccountId: jest.fn().mockResolvedValue(null),
+      findSideAccounts: jest.fn().mockResolvedValue([
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: true,
+        },
+        {
+          id: ARCHIVED_ID,
+          direction: 'own',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+          separatedFromBudget: false,
+        },
+      ]),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -290,6 +311,13 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       revolutId,
     ]);
     expect(captured[1].inputs.every((i) => i.accountId === null)).toBe(true);
+  });
+
+  it('PUL-388: refuses an archived account before creating any occurrence', async () => {
+    await expect(
+      useCase.execute(makeDto({ accountId: ARCHIVED_ID }), mockUser),
+    ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+    expect(captured).toHaveLength(0);
   });
 
   it('CA32: a spread created without account gives every occurrence the default, « Aucun » none', async () => {

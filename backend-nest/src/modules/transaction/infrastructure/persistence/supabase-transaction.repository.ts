@@ -515,7 +515,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const { data, error } = await supabase
       .from('transaction')
       .select(
-        'budget_id, budget_line_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
+        'budget_id, budget_line_id, account_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', id)
       .single();
@@ -542,6 +542,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     return {
       budgetId: data.budget_id,
       budgetLineId: data.budget_line_id,
+      accountId: data.account_id,
       kind: data.kind,
       amount: this.decryptMutationAmount(data, dek, id),
       sourceSavingsGoalId: data.source_savings_goal_id,

@@ -29,6 +29,7 @@ import type {
   BudgetWithRemaining,
   BudgetWithDetails,
   BudgetForExport,
+  SeparatedAccountSection,
   SparseBudgetItem,
 } from '../../domain/budget.entity';
 
@@ -119,11 +120,22 @@ export class BudgetMapper {
         },
         transactions: this.toTransactionApiList(composite.transactions),
         budgetLines: this.toBudgetLineApiList(composite.budgetLines),
-        separatedAccounts: [],
+        separatedAccounts: this.toSeparatedAccountsApi(
+          composite.separatedAccounts,
+        ),
         history: composite.history ?? null,
         checkingDays: composite.checkingDays ?? {},
       },
     };
+  }
+
+  private toSeparatedAccountsApi(sections: SeparatedAccountSection[]) {
+    return sections.map((section) => ({
+      accountId: section.accountId,
+      accountName: section.accountName,
+      transactions: this.toTransactionApiList(section.transactions),
+      budgetLines: this.toBudgetLineApiList(section.budgetLines),
+    }));
   }
 
   toExportItem(composite: BudgetForExport): BudgetWithDetailsApi {
@@ -134,7 +146,9 @@ export class BudgetMapper {
       remaining: composite.remaining,
       transactions: this.toTransactionApiList(composite.transactions),
       budgetLines: this.toBudgetLineApiList(composite.budgetLines),
-      separatedAccounts: [],
+      separatedAccounts: this.toSeparatedAccountsApi(
+        composite.separatedAccounts,
+      ),
     };
   }
 

@@ -25,6 +25,7 @@ function asset(
   id: string,
   currency: SupportedCurrency,
   recordedValue: number,
+  separatedFromBudget = false,
 ): AssetWithValue {
   return {
     id,
@@ -34,6 +35,7 @@ function asset(
     direction: 'own',
     inPulpe: false,
     archivedAt: null,
+    separatedFromBudget,
     recordedValue,
     latestRecordedAt: '2026-11-03T10:00:00.000Z',
   };
@@ -106,6 +108,20 @@ describe('GetNetWorthUseCase', () => {
     expect(getRate).toHaveBeenCalledWith('EUR', 'CHF');
     expect(result.assets.map((a) => a.convertedValue)).toEqual([100, 930]);
     expect(result.totals).toMatchObject({ gross: 1030, incomplete: false });
+  });
+
+  it('counts a separated account in the net worth and returns the rates it used', async () => {
+    assets = [
+      asset('courant', 'CHF', 5000),
+      asset('chantier', 'CHF', 20000, true),
+      asset('lyon', 'EUR', 1000, true),
+    ];
+    getRate.mockResolvedValue(0.95);
+
+    const result = await useCase.execute(user);
+
+    expect(result.totals).toMatchObject({ gross: 25950, net: 25950 });
+    expect(result.rates).toEqual({ EUR: 0.95 });
   });
 
   it('asks for the rate once per foreign currency, in a EUR base', async () => {

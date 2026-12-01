@@ -27,7 +27,7 @@ export class AssetMapper {
       direction: entity.direction,
       inPulpe: entity.inPulpe,
       archivedAt: entity.archivedAt,
-      separatedFromBudget: false,
+      separatedFromBudget: entity.separatedFromBudget,
     };
   }
 

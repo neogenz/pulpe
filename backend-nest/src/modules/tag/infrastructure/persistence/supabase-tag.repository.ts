@@ -2,12 +2,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/encryption.tokens';
-import { periodIndex, type BudgetPeriod } from 'pulpe-shared';
+import {
+  movementSide,
+  periodIndex,
+  separatedAccountIds,
+  type BudgetPeriod,
+} from 'pulpe-shared';
 import type { TagRepositoryPort } from '../../domain/ports/tag-repository.port';
 import type {
   Tag,
@@ -32,6 +38,10 @@ interface TaggedAmountRow {
   amount: string;
   budget_id: string;
   kind: string;
+  account_id: string | null;
+  /** Only a transaction has them: it follows its prévision's account. */
+  budget_line_id?: string | null;
+  budget_line?: { account_id: string | null } | null;
 }
 
 interface BudgetLineTagHistoryRow {
@@ -122,19 +132,24 @@ export class SupabaseTagRepository implements TagRepositoryPort {
 
     const budgetIds = budgets.map((budget) => budget.id);
     const supabase = this.supabaseProvider.client;
-    const [plannedResult, actualResult] = await Promise.all([
+    const [plannedResult, actualResult, accounts] = await Promise.all([
       supabase
         .from('budget_line_tag')
-        .select('budget_line!inner(amount, kind, budget_id)')
+        .select('budget_line!inner(amount, kind, budget_id, account_id)')
         .eq('tag_id', id)
         .in('budget_line.budget_id', budgetIds)
         .eq('budget_line.kind', 'expense'),
       supabase
         .from('transaction_tag')
-        .select('transaction!inner(amount, kind, budget_id)')
+        .select(
+          'transaction!inner(amount, kind, budget_id, account_id, budget_line_id, budget_line(account_id))',
+        )
         .eq('tag_id', id)
         .in('transaction.budget_id', budgetIds)
         .eq('transaction.kind', 'expense'),
+      fetchSideAccounts(supabase).catch((error: unknown) => {
+        throw this.historyFetchError(id, error);
+      }),
     ]);
 
     const historyError = plannedResult.error ?? actualResult.error;
@@ -144,17 +159,20 @@ export class SupabaseTagRepository implements TagRepositoryPort {
     const periodsByBudgetId = new Map(
       budgets.map((budget) => [budget.id, budget]),
     );
+    const separatedIds = separatedAccountIds(accounts);
     return {
       planned: this.toHistoryContributions(
         (plannedResult.data ?? []) as unknown as BudgetLineTagHistoryRow[],
         'budget_line',
         periodsByBudgetId,
+        separatedIds,
         dek,
       ),
       actual: this.toHistoryContributions(
         (actualResult.data ?? []) as unknown as TransactionTagHistoryRow[],
         'transaction',
         periodsByBudgetId,
+        separatedIds,
         dek,
       ),
     };
@@ -313,6 +331,7 @@ export class SupabaseTagRepository implements TagRepositoryPort {
     rows: Array<Record<K, TaggedAmountRow | null>>,
     relation: K,
     periodsByBudgetId: Map<string, HistoryBudgetRow>,
+    separatedIds: ReadonlySet<string>,
     dek: Buffer,
   ): TagHistoryContribution[] {
     const contributions: TagHistoryContribution[] = [];
@@ -322,6 +341,21 @@ export class SupabaseTagRepository implements TagRepositoryPort {
         ? periodsByBudgetId.get(amountRow.budget_id)
         : undefined;
       if (!amountRow || !period || amountRow.kind !== 'expense') continue;
+      // A separated account's movement counts in no budget total.
+      const side = movementSide(
+        {
+          accountId: amountRow.account_id,
+          budgetLineId: amountRow.budget_line_id,
+        },
+        separatedIds,
+        new Map([
+          [
+            amountRow.budget_line_id ?? '',
+            amountRow.budget_line?.account_id ?? null,
+          ],
+        ]),
+      );
+      if (side === 'separated') continue;
       contributions.push({
         month: period.month,
         year: period.year,

@@ -13,6 +13,7 @@ import {
   templateLinesBulkOperationsSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
+import { assertAccountChoice } from '@common/utils/side-accounts';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
 import {
   savingsGoalIdForKind,
@@ -84,6 +85,13 @@ export class BulkTemplateLineOperationsUseCase {
         rawUpdates.map((line) => line.id),
       );
     }
+
+    await this.assertAccountChoices(
+      templateId,
+      rawUpdates,
+      rawCreates,
+      user.id,
+    );
 
     let updatedLines = await this.toRpcUpdates(rawUpdates);
     let createdLines = await this.toRpcCreates(rawCreates);
@@ -227,6 +235,40 @@ export class BulkTemplateLineOperationsUseCase {
       updatedLines: updatedLines.map(attach),
       createdLines: createdLines.map(attach),
     };
+  }
+
+  /** Only an account set or changed is checked; the stored ones are read at most once. */
+  private async assertAccountChoices(
+    templateId: string,
+    updates: NonNullable<TemplateLinesBulkOperations['update']>,
+    creates: NonNullable<TemplateLinesBulkOperations['create']>,
+    userId: string,
+  ): Promise<void> {
+    if (![...updates, ...creates].some((line) => line.accountId != null)) {
+      return;
+    }
+    const accounts = await this.repo.findSideAccounts();
+    const loadAccounts = async () => accounts;
+    const context = { operation: 'bulkTemplateLineOperations', userId };
+
+    for (const line of creates) {
+      await assertAccountChoice(loadAccounts, line.accountId, null, context);
+    }
+    if (!updates.some((line) => line.accountId != null)) return;
+    const storedAccountIds = new Map(
+      (await this.repo.findLinesByTemplateId(templateId)).map((line) => [
+        line.id,
+        line.accountId,
+      ]),
+    );
+    for (const line of updates) {
+      await assertAccountChoice(
+        loadAccounts,
+        line.accountId,
+        storedAccountIds.get(line.id) ?? null,
+        context,
+      );
+    }
   }
 
   private async toRpcUpdates(

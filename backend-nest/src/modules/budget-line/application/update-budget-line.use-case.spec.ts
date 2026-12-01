@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateBudgetLineUseCase } from './update-budget-line.use-case';
 import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
+import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
@@ -44,6 +45,28 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
+const ACCOUNTS: {
+  id: string;
+  direction: 'own';
+  archivedAt: string | null;
+  separatedFromBudget: boolean;
+}[] = [
+  '8a0f6c80-1234-4e5f-89ab-555555555555',
+  '8a0f6c80-1234-4e5f-89ab-777777777777',
+].map((id) => ({
+  id,
+  direction: 'own' as const,
+  archivedAt: null,
+  separatedFromBudget: id.endsWith('7'),
+}));
+const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
+ACCOUNTS.push({
+  id: ARCHIVED_ID,
+  direction: 'own',
+  archivedAt: '2026-10-01T00:00:00.000Z',
+  separatedFromBudget: false,
+});
+
 describe('UpdateBudgetLineUseCase', () => {
   let useCase: UpdateBudgetLineUseCase;
   let mockRepo: {
@@ -72,6 +95,10 @@ describe('UpdateBudgetLineUseCase', () => {
         { provide: CacheService, useValue: mockCache },
         { provide: CurrencyService, useValue: mockCurrency },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        {
+          provide: USER_REPOSITORY,
+          useValue: { findSideAccounts: async () => ACCOUNTS },
+        },
         {
           provide: `INFO_LOGGER:${UpdateBudgetLineUseCase.name}`,
           useValue: {
@@ -316,6 +343,58 @@ describe('UpdateBudgetLineUseCase', () => {
       );
 
       expect(patchSentToRepo().accountId).toBe(compteCourantId);
+    });
+
+    // PUL-388: only a choice being set or changed is checked against the list.
+    it('accepts a separated account', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: ACCOUNTS[1].id },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBe(ACCOUNTS[1].id);
+    });
+
+    it('refuses an archived account being set', async () => {
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, accountId: ARCHIVED_ID },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps an archived account the line already holds', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...mockEntity,
+        accountId: ARCHIVED_ID,
+      });
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: ARCHIVED_ID },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBe(ARCHIVED_ID);
+    });
+
+    it('accepts null to clear the account of an archived one', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...mockEntity,
+        accountId: ARCHIVED_ID,
+      });
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: null },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBeNull();
     });
 
     it('a kind change without the account leaves it untouched', async () => {
