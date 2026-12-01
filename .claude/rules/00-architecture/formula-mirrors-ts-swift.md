@@ -13,7 +13,7 @@ paths:
 ## Rule
 
 `shared/src/calculators/` is the source of truth for every business formula.
-Six of its files have a hand-written Swift twin in `ios/Pulpe/Domain/Formulas/`.
+Eight of its files have a hand-written Swift twin in `ios/Pulpe/Domain/Formulas/`.
 The account reconciliation calculator has a feature-local twin beside its flow.
 
 **Changing a formula on one side is a change on BOTH sides, plus both test suites, in the same commit.** A silent divergence does not fail any build: web and iOS simply display two different amounts for the same account, and nobody finds out until a user does.
@@ -28,9 +28,11 @@ The account reconciliation calculator has a feature-local twin beside its flow.
 | `shared/src/calculators/savings-goal-plan.ts`      | `ios/Pulpe/Domain/Formulas/SavingsPlanCalculator.swift`                      |
 | `shared/src/calculators/balance-trajectory.ts`     | `ios/Pulpe/Domain/Formulas/BalanceTrajectory.swift`                          |
 | `shared/src/calculators/spread-progress.ts`        | `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`                             |
+| `shared/src/calculators/account-sides.ts`          | `ios/Pulpe/Domain/Formulas/AccountSides.swift`                               |
+| `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`                             |
 | `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift` |
 
-The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Grep the function name across both trees before assuming it has no twin.
+The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Likewise the value rules of `account-value.ts` that `movement-effect.ts` reads are private helpers of `MovementEffect.swift`. Grep the function name across both trees before assuming it has no twin.
 
 ## What is deliberately NOT mirrored
 

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Données et contrat partagé : drapeau, listes, effet, jumeaux Swift

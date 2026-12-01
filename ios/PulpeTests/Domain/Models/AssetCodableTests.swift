@@ -53,6 +53,22 @@ struct AssetCodableTests {
     }
 
     @Test
+    func asset_readsSeparatedFromBudget_falseWhenAbsent() throws {
+        let fields = """
+        "categoryId": "c1", "name": "UBS", "currency": "CHF", "direction": "own", "inPulpe": false,
+        "archivedAt": null, "latestValue": 1, "recordedValue": 1, "latestRecordedAt": "2026-11-03T10:00:00Z",
+        "convertedValue": 1
+        """
+        let json = """
+        [{"id": "before-pul-389", \(fields)}, {"id": "separated", \(fields), "separatedFromBudget": true}]
+        """
+
+        let assets = try decoder().decode([Asset].self, from: Data(json.utf8))
+
+        #expect(assets.map(\.separatedFromBudget) == [false, true])
+    }
+
+    @Test
     func assetUpdate_withOnlyArchived_encodesOneKey() throws {
         let data = try JSONEncoder().encode(AssetUpdate(archived: true))
 

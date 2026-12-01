@@ -1,6 +1,6 @@
 ---
 objective: "Un compte réglé « séparé du budget » ne fait bouger que sa propre valeur : ses mouvements sortent de chaque total du budget, sur le serveur comme dans les apps déjà installées, s'affichent dans une section à eux, et chaque formulaire annonce leur effet avant l'enregistrement, sur le web, iOS et Android."
-status: pending
+status: in-progress
 ---
 
 # Plan: PUL-389 : séparer un nouveau compte de mon budget

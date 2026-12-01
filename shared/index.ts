@@ -365,6 +365,18 @@ export {
 } from './src/calculators/index.js';
 
 export {
+  accountChoices,
+  isAccountOffered,
+  movementSide,
+  separatedAccountIds,
+  splitBySide,
+  type AccountChoices,
+  type AccountListRequest,
+  type AccountSide,
+  type SideAccount,
+  type SideMovements,
+} from './src/calculators/index.js';
+export {
   accountSign,
   countedCents,
   lineEvents,
@@ -380,6 +392,16 @@ export {
   type MovementLine,
   type RetainedMove,
   type ValueAccount,
+} from './src/calculators/index.js';
+export {
+  movementEffect,
+  templateLineEffect,
+  type AccountEffect,
+  type AvailableEffect,
+  type EffectAccount,
+  type EffectItem,
+  type MovementEffect,
+  type MovementEffectInput,
 } from './src/calculators/index.js';
 
 // Export budget period utilities

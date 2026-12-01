@@ -1,0 +1,207 @@
+import Foundation
+@testable import Pulpe
+import Testing
+
+/// PUL-389 — the twin of `shared/src/calculators/account-sides.spec.ts`: the ticket's data set,
+/// plus a debt of the budget so the « owe » group is not empty.
+@Suite("AccountSides")
+struct AccountSidesTests {
+    private static let archivedAt = Date(timeIntervalSince1970: 1_796_025_600) // 2026-11-30T08:00:00Z
+
+    private static func account(
+        _ id: String,
+        _ direction: AssetDirection,
+        separated: Bool,
+        archivedAt: Date? = nil
+    ) -> Asset {
+        TestDataFactory.makeAsset(
+            id: id, name: id, direction: direction, archivedAt: archivedAt, separatedFromBudget: separated
+        )
+    }
+
+    private static let compteCourant = account("compte-courant", .own, separated: false)
+    private static let leasing = account("leasing", .owe, separated: false)
+    private static let chantierDupont = account("chantier-dupont", .own, separated: true)
+    private static let cartePro = account("carte-pro", .owe, separated: true)
+    private static let chantierLyon = account("chantier-lyon", .own, separated: true)
+    private static let accounts = [compteCourant, chantierDupont, leasing, cartePro, chantierLyon]
+
+    private func ids(_ accounts: [Asset]) -> [String] {
+        accounts.map(\.id)
+    }
+
+    private func line(_ id: String, account: String?) -> BudgetLine {
+        var line = TestDataFactory.createBudgetLine(id: id)
+        line.accountId = account
+        return line
+    }
+
+    private func transaction(_ id: String, account: String?, budgetLineId: String? = nil) -> Transaction {
+        var transaction = TestDataFactory.createTransaction(id: id, budgetLineId: budgetLineId)
+        transaction.accountId = account
+        return transaction
+    }
+
+    private func templateLine(_ id: String, account: String?) -> TemplateLine {
+        TemplateLine(
+            id: id, templateId: "t", name: id, amount: 0, kind: .expense, recurrence: .fixed,
+            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            accountId: account
+        )
+    }
+
+    // MARK: - separatedAccountIds
+
+    @Test
+    func separatedAccountIds_keepsAnArchivedSeparatedAccountApart() {
+        let archived = Self.account("chantier-dupont", .own, separated: true, archivedAt: Self.archivedAt)
+
+        let separated = AccountSides.separatedAccountIds([Self.compteCourant, archived, Self.cartePro])
+
+        #expect(separated == ["chantier-dupont", "carte-pro"])
+    }
+
+    // MARK: - accountChoices
+
+    @Test
+    func accountChoices_ca7_accountListsTheBudgetAccountsThenTheSeparatedOnes() {
+        let choices = AccountSides.accountChoices(Self.accounts, request: .account(selectedId: nil))
+
+        #expect(ids(choices.own) == ["compte-courant"])
+        #expect(ids(choices.owe) == ["leasing"])
+        #expect(ids(choices.separated) == ["chantier-dupont", "carte-pro", "chantier-lyon"])
+    }
+
+    @Test
+    func accountChoices_ca5_defaultAccountNeverOffersASeparatedAccount() {
+        let choices = AccountSides.accountChoices(Self.accounts, request: .defaultAccount)
+
+        #expect(ids(choices.own) == ["compte-courant"])
+        #expect(ids(choices.owe) == ["leasing"])
+        #expect(choices.separated.isEmpty)
+    }
+
+    @Test
+    func accountChoices_ca18_anArchivedAccountStaysOnlyAsTheStoredChoiceInItsGroup() {
+        let accounts = [
+            Self.account("compte-courant", .own, separated: false, archivedAt: Self.archivedAt),
+            Self.account("chantier-dupont", .own, separated: true, archivedAt: Self.archivedAt),
+            Self.cartePro,
+            Self.chantierLyon,
+        ]
+
+        let fresh = AccountSides.accountChoices(accounts, request: .account(selectedId: nil))
+        let stored = AccountSides.accountChoices(accounts, request: .account(selectedId: "chantier-dupont"))
+        let storedBudget = AccountSides.accountChoices(accounts, request: .account(selectedId: "compte-courant"))
+
+        #expect(ids(fresh.own).isEmpty)
+        #expect(ids(fresh.separated) == ["carte-pro", "chantier-lyon"])
+        #expect(ids(stored.separated) == ["chantier-dupont", "carte-pro", "chantier-lyon"])
+        #expect(ids(storedBudget.own) == ["compte-courant"])
+    }
+
+    // MARK: - isAccountOffered
+
+    @Test
+    func isAccountOffered_separatedToAccountOnly_archivedOnlyWhenStored() {
+        let archived = [Self.account("chantier-dupont", .own, separated: true, archivedAt: Self.archivedAt)]
+
+        #expect(AccountSides.isAccountOffered(
+            Self.accounts, request: .account(selectedId: nil), accountId: "chantier-dupont"
+        ))
+        #expect(!AccountSides.isAccountOffered(Self.accounts, request: .defaultAccount, accountId: "chantier-dupont"))
+        #expect(!AccountSides.isAccountOffered(
+            archived, request: .account(selectedId: nil), accountId: "chantier-dupont"
+        ))
+        #expect(AccountSides.isAccountOffered(
+            archived, request: .account(selectedId: "chantier-dupont"), accountId: "chantier-dupont"
+        ))
+    }
+
+    // MARK: - movementSide
+
+    private static let lineAccountIds = ["carreleur": "chantier-dupont", "salaire": "compte-courant"]
+
+    private func side(_ accountId: String?, budgetLineId: String? = nil) -> AccountSide {
+        AccountSides.movementSide(
+            accountId: accountId,
+            budgetLineId: budgetLineId,
+            separatedIds: AccountSides.separatedAccountIds(Self.accounts),
+            lineAccountIds: Self.lineAccountIds
+        )
+    }
+
+    @Test
+    func movementSide_ca14_aMovementWithoutAnAccountStaysInTheBudget() {
+        #expect(side(nil) == .budget)
+    }
+
+    @Test
+    func movementSide_putsAMovementOnASeparatedAccountApart() {
+        #expect(side("chantier-dupont") == .separated)
+        #expect(side("compte-courant") == .budget)
+    }
+
+    @Test
+    func movementSide_ca12_aRealFollowsTheAccountOfItsPrevision() {
+        #expect(side(nil, budgetLineId: "carreleur") == .separated)
+        #expect(side(nil, budgetLineId: "salaire") == .budget)
+    }
+
+    // MARK: - splitBySide
+
+    @Test
+    func splitBySide_ca11_givesEachSeparatedAccountItsMovementsRealsWithTheirPrevision() {
+        let salaire = line("salaire", account: "compte-courant")
+        let carreleur = line("carreleur", account: "chantier-dupont")
+        let carreleurReal = transaction("carreleur-real", account: nil, budgetLineId: "carreleur")
+        let menuisier = transaction("menuisier", account: "chantier-dupont")
+        let courses = transaction("courses", account: nil)
+
+        let (budget, separated) = AccountSides.splitBySide(
+            budgetLines: [salaire, carreleur],
+            transactions: [carreleurReal, menuisier, courses],
+            separatedIds: AccountSides.separatedAccountIds(Self.accounts)
+        )
+
+        #expect(budget == SideMovements(budgetLines: [salaire], transactions: [courses]))
+        #expect(Array(separated.keys) == ["chantier-dupont"])
+        #expect(separated["chantier-dupont"] == SideMovements(
+            budgetLines: [carreleur], transactions: [carreleurReal, menuisier]
+        ))
+    }
+
+    @Test
+    func splitBySide_ca21_splitsTemplateLinesTheSameWay() {
+        let salaire = templateLine("salaire", account: "compte-courant")
+        let assurance = templateLine("assurance", account: "chantier-dupont")
+
+        let (budget, separated) = AccountSides.splitBySide(
+            budgetLines: [salaire, assurance],
+            transactions: [Transaction](),
+            separatedIds: AccountSides.separatedAccountIds(Self.accounts)
+        )
+
+        #expect(budget.budgetLines == [salaire])
+        #expect(separated["chantier-dupont"]?.budgetLines == [assurance])
+    }
+
+    @Test
+    func splitBySide_returnsTheListsUnchangedWithoutASeparatedAccount() {
+        let lines = [line("carreleur", account: "chantier-dupont"), line("salaire", account: "compte-courant")]
+        let transactions = [
+            transaction("menuisier", account: "chantier-dupont"),
+            transaction("carreleur-real", account: nil, budgetLineId: "carreleur"),
+            transaction("courses", account: nil),
+        ]
+
+        let (budget, separated) = AccountSides.splitBySide(
+            budgetLines: lines,
+            transactions: transactions,
+            separatedIds: AccountSides.separatedAccountIds([Self.compteCourant, Self.leasing])
+        )
+
+        #expect(budget == SideMovements(budgetLines: lines, transactions: transactions))
+        #expect(separated.isEmpty)
+    }
+}

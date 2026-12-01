@@ -35,6 +35,29 @@ struct Asset: Codable, Identifiable, Hashable, Sendable {
     let recordedValue: Decimal
     let latestRecordedAt: Date
     let convertedValue: Decimal?
+    /// Its movements stay out of « Disponible à dépenser » (PUL-389). `var` so the memberwise
+    /// initializer keeps it optional.
+    var separatedFromBudget = false
+}
+
+extension Asset {
+    /// Hand-written so a payload served before PUL-389 reads `separatedFromBudget` as `false`.
+    /// Declared in an extension to keep the memberwise initializer.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        categoryId = try container.decode(String.self, forKey: .categoryId)
+        name = try container.decode(String.self, forKey: .name)
+        currency = try container.decode(SupportedCurrency.self, forKey: .currency)
+        direction = try container.decode(AssetDirection.self, forKey: .direction)
+        inPulpe = try container.decode(Bool.self, forKey: .inPulpe)
+        archivedAt = try container.decodeIfPresent(Date.self, forKey: .archivedAt)
+        latestValue = try container.decode(Decimal.self, forKey: .latestValue)
+        recordedValue = try container.decode(Decimal.self, forKey: .recordedValue)
+        latestRecordedAt = try container.decode(Date.self, forKey: .latestRecordedAt)
+        convertedValue = try container.decodeIfPresent(Decimal.self, forKey: .convertedValue)
+        separatedFromBudget = try container.decodeIfPresent(Bool.self, forKey: .separatedFromBudget) ?? false
+    }
 }
 
 /// An asset as returned by writes: no amounts.

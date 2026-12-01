@@ -1,0 +1,146 @@
+import Foundation
+
+/// A line whose « Compte » decides its side: a prévision or a template line.
+protocol AccountSideLine {
+    var id: String { get }
+    var accountId: String? { get }
+}
+
+/// A movement whose side follows its « Compte », or its prévision's when attached to one.
+protocol AccountSideMovement {
+    var accountId: String? { get }
+    var budgetLineId: String? { get }
+}
+
+extension BudgetLine: AccountSideLine {}
+extension TemplateLine: AccountSideLine {}
+extension Transaction: AccountSideMovement {}
+
+enum AccountSide: Sendable {
+    case budget
+    case separated
+}
+
+/// The lists a form asks for. Each later story adds its own list without changing the others.
+enum AccountListRequest: Hashable, Sendable {
+    case account(selectedId: String?)
+    case defaultAccount
+}
+
+/// `own` and `owe` are the budget side; each group keeps the input order.
+struct AccountChoices: Equatable, Sendable {
+    let own: [Asset]
+    let owe: [Asset]
+    let separated: [Asset]
+}
+
+/// A side's movements, in their input order.
+struct SideMovements<Line, Movement> {
+    var budgetLines: [Line] = []
+    var transactions: [Movement] = []
+}
+
+extension SideMovements: Equatable where Line: Equatable, Movement: Equatable {}
+
+/// Which side of the month a movement is on, and which accounts a list offers (PUL-388). One rule
+/// decides the side: the movement's « Compte ». A separated account puts it outside every budget
+/// total; a real attached to a prévision follows its prévision's account; no account keeps it in
+/// the budget.
+///
+/// MIROIR TS : `shared/src/calculators/account-sides.ts`. Toute modif ici se fait aussi là-bas,
+/// tests inclus, même commit (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
+enum AccountSides {
+    /// Every separated account, archived ones included: their movements stay apart.
+    static func separatedAccountIds(_ accounts: [Asset]) -> Set<String> {
+        Set(accounts.filter(\.separatedFromBudget).map(\.id))
+    }
+
+    /// Each line's « Compte » by line id, as `movementSide` reads it.
+    static func lineAccountIds(_ lines: [some AccountSideLine]) -> [String: String] {
+        lines.reduce(into: [:]) { ids, line in ids[line.id] = line.accountId }
+    }
+
+    static func movementSide(
+        accountId: String?,
+        budgetLineId: String?,
+        separatedIds: Set<String>,
+        lineAccountIds: [String: String]
+    ) -> AccountSide {
+        let sideAccountId = sideAccountId(
+            accountId: accountId, budgetLineId: budgetLineId, lineAccountIds: lineAccountIds
+        )
+        guard let sideAccountId, separatedIds.contains(sideAccountId) else { return .budget }
+        return .separated
+    }
+
+    /// The month split by side: the budget's movements, and one entry per separated account that
+    /// has some, keyed by account id. Template lines split the same way, with no transactions.
+    /// Without a separated account, the budget side is the input, in the same order.
+    static func splitBySide<Line: AccountSideLine, Movement: AccountSideMovement>(
+        budgetLines: [Line],
+        transactions: [Movement],
+        separatedIds: Set<String>
+    ) -> (budget: SideMovements<Line, Movement>, separated: [String: SideMovements<Line, Movement>]) {
+        let lineAccounts = lineAccountIds(budgetLines)
+        var budget = SideMovements<Line, Movement>()
+        var separated: [String: SideMovements<Line, Movement>] = [:]
+        func separatedId(accountId: String?, budgetLineId: String?) -> String? {
+            let id = sideAccountId(accountId: accountId, budgetLineId: budgetLineId, lineAccountIds: lineAccounts)
+            return id.flatMap { separatedIds.contains($0) ? $0 : nil }
+        }
+
+        for line in budgetLines {
+            if let id = separatedId(accountId: line.accountId, budgetLineId: nil) {
+                separated[id, default: SideMovements()].budgetLines.append(line)
+            } else {
+                budget.budgetLines.append(line)
+            }
+        }
+        for transaction in transactions {
+            if let id = separatedId(accountId: transaction.accountId, budgetLineId: transaction.budgetLineId) {
+                separated[id, default: SideMovements()].transactions.append(transaction)
+            } else {
+                budget.transactions.append(transaction)
+            }
+        }
+        return (budget, separated)
+    }
+
+    /// What a list offers. « Compte »: the budget's own and owe accounts, then the separated ones;
+    /// an archived account only when it is the stored choice, in its own group (CA18). « Compte
+    /// par défaut »: the budget's accounts only, never a separated one (CA5).
+    static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
+        let selectedId: String?
+        let offersSeparated: Bool
+        switch request {
+        case let .account(id):
+            selectedId = id
+            offersSeparated = true
+        case .defaultAccount:
+            selectedId = nil
+            offersSeparated = false
+        }
+        let offered = accounts.filter { $0.archivedAt == nil || $0.id == selectedId }
+        let budgetSide = offered.filter { !$0.separatedFromBudget }
+        return AccountChoices(
+            own: budgetSide.filter { $0.direction == .own },
+            owe: budgetSide.filter { $0.direction == .owe },
+            separated: offersSeparated ? offered.filter(\.separatedFromBudget) : []
+        )
+    }
+
+    static func isAccountOffered(_ accounts: [Asset], request: AccountListRequest, accountId: String) -> Bool {
+        let choices = accountChoices(accounts, request: request)
+        return (choices.own + choices.owe + choices.separated).contains { $0.id == accountId }
+    }
+
+    /// The account that decides the side: the prévision's for an attached real.
+    private static func sideAccountId(
+        accountId: String?,
+        budgetLineId: String?,
+        lineAccountIds: [String: String]
+    ) -> String? {
+        guard let budgetLineId else { return accountId }
+        return lineAccountIds[budgetLineId]
+    }
+}
