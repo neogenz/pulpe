@@ -159,7 +159,11 @@ describe("creationContribution", () => {
 });
 
 describe("buildSavingsGoalCreate", () => {
+  afterEach(() => jest.useRealTimers());
+
   it("produces a payload the shared schema accepts", () => {
+    // The schema rejects past dates against the real clock, NOW is fixed.
+    jest.useFakeTimers({ now: NOW });
     const payload = buildSavingsGoalCreate(
       draft({
         name: "  Voyage Japon  ",
