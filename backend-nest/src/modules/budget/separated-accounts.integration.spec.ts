@@ -31,6 +31,10 @@ import { ExportAllBudgetsUseCase } from './application/export-all-budgets.use-ca
 import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
 import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
+import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
+import { SearchTransactionsUseCase } from '@modules/transaction/application/search-transactions.use-case';
+import { SearchTransactionsInProcessUseCase } from '@modules/transaction/application/search-transactions-in-process.use-case';
+import { SearchMovementsTool } from '@modules/mcp/infrastructure/tools/read/search-movements.tool';
 import { separatedSections } from './domain/separated-sections';
 import { isClosedMonth } from './domain/drift-history';
 
@@ -338,6 +342,38 @@ describe('separated accounts, server side (PUL-389)', () => {
     expect(separatedAccounts[0].transactions.map((t) => t.name).sort()).toEqual(
       ['Acompte Dupont', 'Acompte carreleur', 'Menuisier'],
     );
+  });
+
+  it('marks a free and an allocated separated movement in the assistant search and keeps them out of its count (CA20)', async () => {
+    if (!env) return;
+    const search = new SearchTransactionsInProcessUseCase(
+      new SearchTransactionsUseCase(
+        new SupabaseTransactionRepository(provider(), encryption, logger),
+        logger,
+      ),
+      provider(),
+    );
+    const accountOf = async (q: string) =>
+      Object.fromEntries(
+        (await search.search({ q })).map((r) => [
+          r.name,
+          r.separatedAccount?.name ?? null,
+        ]),
+      );
+
+    expect(await accountOf('Menuisier')).toEqual({
+      Menuisier: 'Chantier Dupont',
+    });
+    expect(await accountOf('carreleur')).toEqual({
+      'Acompte carreleur': 'Chantier Dupont',
+      Carreleur: 'Chantier Dupont',
+    });
+    expect((await accountOf('Salaire')).Salaire).toBeNull();
+
+    const tool = new SearchMovementsTool(search, { list: async () => [] });
+    const { text } = await tool.execute({ query: 'carreleur' });
+    expect(text.split('\n')[0]).toBe('Résultats pour « carreleur » (0)');
+    expect(text).toContain('Compte séparé : Chantier Dupont');
   });
 
   it('ends the month on 6 000 whatever moved on the separated account (CA19)', async () => {

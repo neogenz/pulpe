@@ -52,6 +52,18 @@ describe('TransactionController', () => {
       );
     });
 
+    it('does not expose the account of a hit in the response', async () => {
+      const { controller, searchUseCase } = buildController();
+      searchUseCase.execute.mockResolvedValueOnce([
+        { id: 'a', name: 'Menuisier', accountId: 'acc-1' },
+      ] as never);
+
+      const response = await search(controller, 'menu');
+
+      expect(response.data[0]).not.toHaveProperty('accountId');
+      expect(response.data[0].name).toBe('Menuisier');
+    });
+
     it('rejects array query parameters before reaching the use case', async () => {
       const { controller, searchUseCase } = buildController();
 

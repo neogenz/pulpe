@@ -57,6 +57,8 @@ const SEARCH_TRANSACTION_FIELDS = `
   kind,
   transaction_date,
   budget_id,
+  account_id,
+  line:budget_line_id (account_id),
   budget:budget_id (
     description,
     month,
@@ -1087,6 +1089,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1137,6 +1140,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1209,6 +1213,8 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       transactionDate: row.transaction_date,
       budgetId: row.budget_id,
+      // An allocated movement follows its forecast's account, as in the month view.
+      accountId: row.line ? row.line.account_id : row.account_id,
       budget: row.budget as TransactionSearchTransactionRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1227,6 +1233,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       recurrence: row.recurrence,
       budgetId: row.budget_id,
+      accountId: row.account_id,
       budget: row.budget as TransactionSearchBudgetLineRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1331,6 +1338,8 @@ interface RawSearchTransactionRow {
   kind: string;
   transaction_date: string;
   budget_id: string;
+  account_id: string | null;
+  line: { account_id: string | null } | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }
@@ -1342,6 +1351,7 @@ interface RawSearchBudgetLineRow {
   kind: string;
   recurrence: 'fixed' | 'one_off';
   budget_id: string;
+  account_id: string | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }
