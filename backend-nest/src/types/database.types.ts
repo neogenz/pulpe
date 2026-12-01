@@ -44,6 +44,7 @@ export type Database = {
           id: string
           in_pulpe: boolean
           name: string
+          separated_from_budget: boolean
           suggestion_dismissed_at: string | null
           updated_at: string
           user_id: string
@@ -57,6 +58,7 @@ export type Database = {
           id?: string
           in_pulpe?: boolean
           name: string
+          separated_from_budget?: boolean
           suggestion_dismissed_at?: string | null
           updated_at?: string
           user_id: string
@@ -70,6 +72,7 @@ export type Database = {
           id?: string
           in_pulpe?: boolean
           name?: string
+          separated_from_budget?: boolean
           suggestion_dismissed_at?: string | null
           updated_at?: string
           user_id?: string
@@ -1310,6 +1313,7 @@ export type Database = {
           p_direction: string
           p_in_pulpe: boolean
           p_name: string
+          p_separated_from_budget?: boolean
           p_value: string
         }
         Returns: {
@@ -1321,6 +1325,7 @@ export type Database = {
           id: string
           in_pulpe: boolean
           name: string
+          separated_from_budget: boolean
           suggestion_dismissed_at: string | null
           updated_at: string
           user_id: string

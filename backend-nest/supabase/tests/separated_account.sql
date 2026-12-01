@@ -1,0 +1,157 @@
+-- Séparer un compte de mon budget (PUL-389): the flag defaults to false,
+-- `create_asset_with_first_snapshot` still answers the six named arguments the
+-- v0.67.0 API sends and writes the flag from the seventh, separating the
+-- default account clears the setting, and another user's flag stays out of
+-- reach.
+BEGIN;
+
+SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
+SELECT set_config('test.other_id', gen_random_uuid()::text, true);
+SELECT set_config('test.other_asset_id', gen_random_uuid()::text, true);
+SELECT set_config('test.existing_id', gen_random_uuid()::text, true);
+
+INSERT INTO auth.users (id, email, encrypted_password, instance_id, aud, role)
+VALUES
+  (current_setting('test.owner_id')::uuid, 'separated-owner@local.test', 'fake',
+   '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
+  (current_setting('test.other_id')::uuid, 'separated-other@local.test', 'fake',
+   '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
+
+-- An account written without the column, as every account before the
+-- migration, and another user's account.
+DO $$
+DECLARE
+  v_owner_id uuid := current_setting('test.owner_id')::uuid;
+  v_other_id uuid := current_setting('test.other_id')::uuid;
+  v_owner_category uuid := gen_random_uuid();
+  v_other_category uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO public.asset_category (id, user_id, name)
+  VALUES (v_owner_category, v_owner_id, 'Comptes'), (v_other_category, v_other_id, 'Comptes');
+  INSERT INTO public.asset (id, user_id, category_id, name, currency, direction)
+  VALUES
+    (current_setting('test.existing_id')::uuid, v_owner_id, v_owner_category,
+     'Compte courant', 'CHF', 'own'),
+    (current_setting('test.other_asset_id')::uuid, v_other_id, v_other_category,
+     'Compte', 'CHF', 'own');
+END $$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claims',
+  json_build_object('sub', current_setting('test.owner_id'))::text,
+  true
+);
+
+DO $$
+DECLARE
+  v_owner_id uuid := current_setting('test.owner_id')::uuid;
+  v_other_asset_id uuid := current_setting('test.other_asset_id')::uuid;
+  v_compte_id uuid := current_setting('test.existing_id')::uuid;
+  v_category_id uuid;
+  v_revolut public.asset;
+  v_chantier public.asset;
+BEGIN
+  SELECT id INTO v_category_id FROM public.asset_category WHERE user_id = v_owner_id;
+
+  -- ---------- CA2: an existing account stays in the budget ----------
+  IF (SELECT separated_from_budget FROM public.asset WHERE id = v_compte_id) THEN
+    RAISE EXCEPTION 'FAIL: CA2 an existing account must count in the budget';
+  END IF;
+
+  -- ---------- The v0.67.0 call: six named arguments ----------
+  v_revolut := public.create_asset_with_first_snapshot(
+    p_category_id => v_category_id,
+    p_name => 'Revolut',
+    p_currency => 'CHF',
+    p_direction => 'own',
+    p_in_pulpe => false,
+    p_value => 'revolut-ciphertext'
+  );
+  IF v_revolut.separated_from_budget THEN
+    RAISE EXCEPTION 'FAIL: six arguments must create an account in the budget';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.asset_snapshot
+    WHERE asset_id = v_revolut.id AND value = 'revolut-ciphertext'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: six arguments must still write the first value';
+  END IF;
+
+  -- ---------- The seventh argument writes the flag ----------
+  v_chantier := public.create_asset_with_first_snapshot(
+    p_category_id => v_category_id,
+    p_name => 'Chantier Dupont',
+    p_currency => 'CHF',
+    p_direction => 'own',
+    p_in_pulpe => false,
+    p_value => 'chantier-ciphertext',
+    p_separated_from_budget => true
+  );
+  IF NOT v_chantier.separated_from_budget THEN
+    RAISE EXCEPTION 'FAIL: the seventh argument must create a separated account';
+  END IF;
+
+  -- ---------- CA6: separating the default account clears the setting ----------
+  INSERT INTO public.user_default_account (user_id, asset_id)
+  VALUES (v_owner_id, v_revolut.id);
+  UPDATE public.asset SET separated_from_budget = true WHERE id = v_revolut.id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'FAIL: the owner must change the setting of their account';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_default_account) THEN
+    RAISE EXCEPTION 'FAIL: CA6 separating the default account must clear the setting';
+  END IF;
+
+  -- ---------- Separating another account keeps the default ----------
+  INSERT INTO public.user_default_account (user_id, asset_id)
+  VALUES (v_owner_id, v_compte_id);
+  UPDATE public.asset SET separated_from_budget = false WHERE id = v_chantier.id;
+  UPDATE public.asset SET separated_from_budget = true WHERE id = v_chantier.id;
+  IF NOT EXISTS (SELECT 1 FROM public.user_default_account WHERE asset_id = v_compte_id) THEN
+    RAISE EXCEPTION 'FAIL: separating another account must keep the default account';
+  END IF;
+
+  -- ---------- Back in the budget: the setting is not restored ----------
+  UPDATE public.asset SET separated_from_budget = false WHERE id = v_revolut.id;
+  IF NOT EXISTS (SELECT 1 FROM public.user_default_account WHERE asset_id = v_compte_id) THEN
+    RAISE EXCEPTION 'FAIL: bringing Revolut back must not touch the default account';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_default_account WHERE asset_id = v_revolut.id) THEN
+    RAISE EXCEPTION 'FAIL: bringing Revolut back must not restore it as default account';
+  END IF;
+
+  -- ---------- RLS: another user's flag is neither read nor changed ----------
+  IF EXISTS (SELECT 1 FROM public.asset WHERE id = v_other_asset_id) THEN
+    RAISE EXCEPTION 'FAIL: another user''s account must be hidden';
+  END IF;
+  UPDATE public.asset SET separated_from_budget = true WHERE id = v_other_asset_id;
+  IF FOUND THEN
+    RAISE EXCEPTION 'FAIL: another user''s account must not be separated';
+  END IF;
+END $$;
+
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF (SELECT separated_from_budget FROM public.asset
+      WHERE id = current_setting('test.other_asset_id')::uuid) THEN
+    RAISE EXCEPTION 'FAIL: another user''s flag must be untouched';
+  END IF;
+  IF NOT has_function_privilege(
+    'authenticated',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)',
+    'EXECUTE'
+  ) OR has_function_privilege(
+    'anon',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: asset creation must stay open to authenticated only';
+  END IF;
+
+  RAISE NOTICE 'SEPARATED ACCOUNT: ALL ASSERTIONS PASSED';
+END $$;
+
+ROLLBACK;

@@ -98,6 +98,7 @@ function assetRow(id: string, overrides: Partial<AssetRow> = {}): AssetRow {
     direction: 'own',
     in_pulpe: false,
     archived_at: null,
+    separated_from_budget: false,
     suggestion_dismissed_at: null,
     created_at: '2026-11-01T00:00:00Z',
     updated_at: '2026-11-01T00:00:00Z',
