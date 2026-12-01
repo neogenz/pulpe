@@ -43,23 +43,23 @@ export function budgetImpactMessage(
     };
   };
 
+  // Without a budget this month the server still sends the months, but the announcement gives the count alone.
   let where = "";
-  if (firstMonth !== null && lastMonth !== null) {
-    const from = named(firstMonth);
-    const fromPhrase = t(
-      elidesMonth(from.name)
-        ? "netWorth.budgetImpact.fromElided"
-        : "netWorth.budgetImpact.from",
-      { month: from.label },
-    );
+  if (available !== null && firstMonth !== null && lastMonth !== null) {
     const isSingleMonth =
       firstMonth.month === lastMonth.month &&
       firstMonth.year === lastMonth.year;
+    const from = named(firstMonth);
+    const phrase = (kind: "from" | "only") =>
+      t(
+        `netWorth.budgetImpact.${kind}${elidesMonth(from.name) ? "Elided" : ""}`,
+        { month: from.label },
+      );
     where = ` ${
       isSingleMonth
-        ? fromPhrase
+        ? phrase("only")
         : t("netWorth.budgetImpact.span", {
-            from: fromPhrase,
+            from: phrase("from"),
             to: named(lastMonth).label,
           })
     }`;
@@ -90,7 +90,7 @@ export function budgetImpactMessage(
 
   if (defaultAccountName !== undefined) {
     lines.push(
-      t("netWorth.budgetImpact.defaultAccount", { name: defaultAccountName }),
+      `${t("netWorth.form.separatedDefaultWarning", { name: defaultAccountName })}.`,
     );
   }
   return lines.join("\n");

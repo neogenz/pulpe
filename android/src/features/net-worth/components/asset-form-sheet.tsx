@@ -217,7 +217,8 @@ export function AssetFormSheet({
   return (
     <>
       <FormModal
-        isVisible
+        // Hidden under the announcement, like a template line under its propagation dialog.
+        isVisible={announcement === null}
         onDismiss={onDismiss}
         isBusy={isSaving}
         title={
@@ -462,9 +463,11 @@ export function AssetFormSheet({
           confirmDisabled={announcement.impact === null}
           isBusy={isSaving}
           error={
-            announcement.impact === null || hasFailed
-              ? t("netWorth.saveError")
-              : null
+            announcement.impact === null
+              ? t("netWorth.form.impactError")
+              : hasFailed
+                ? t("netWorth.saveError")
+                : null
           }
         />
       )}

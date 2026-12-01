@@ -1293,7 +1293,7 @@
     "deleteMessage": "Its whole history of values is deleted too. Archive it instead to take it out of the totals and keep the history.",
     "archiveInstead": "Archive instead",
     "budgetImpact": {
-      "separateTitle": "Separate %{name} from the budget?",
+      "separateTitle": "Set %{name} apart from the budget?",
       "returnTitle": "Put %{name} back in the budget?",
       "leaving": {
         "one": "%{count} movement%{where} leaves your budget.",
@@ -1308,8 +1308,9 @@
       "span": "%{from} to %{to}",
       "moves": "%{title} goes from %{before} to %{after}.",
       "unchanged": "%{title} does not change.",
-      "defaultAccount": "%{name} will no longer be your default account.",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "only": "in %{month}",
+      "onlyElided": "in %{month}"
     },
     "hideArchived": "Hide archived",
     "showArchived": "Show archived (%{count})",
@@ -1352,7 +1353,8 @@
       "create": "Add",
       "countsInBudget": "Count in my monthly budget",
       "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
-      "separatedDefaultWarning": "%{name} will no longer be your default account"
+      "separatedDefaultWarning": "%{name} will no longer be your default account",
+      "impactError": "Couldn't work out the effect on your budget. Try again."
     },
     "starter": {
       "accounts": "Accounts",

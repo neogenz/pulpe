@@ -1308,8 +1308,9 @@
       "span": "%{from} bis %{to}",
       "moves": "%{title} geht von %{before} auf %{after}.",
       "unchanged": "%{title} ändert sich nicht.",
-      "defaultAccount": "%{name} ist nicht mehr dein Standardkonto.",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "only": "von %{month}",
+      "onlyElided": "von %{month}"
     },
     "hideArchived": "Archiv ausblenden",
     "showArchived": "Archiv anzeigen (%{count})",
@@ -1352,7 +1353,8 @@
       "create": "Hinzufügen",
       "countsInBudget": "In mein Monatsbudget einrechnen",
       "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder Verfügbar zum Ausgeben noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
-      "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein"
+      "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein",
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut."
     },
     "starter": {
       "accounts": "Konten",

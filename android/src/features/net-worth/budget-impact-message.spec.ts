@@ -78,9 +78,7 @@ describe("budgetImpactMessage, the cases the three apps share", () => {
   });
 
   it("6. gives the count alone without a budget this month", () => {
-    expect(say({ firstMonth: null, lastMonth: null, available: null })).toBe(
-      "3 mouvements quittent ton budget.",
-    );
+    expect(say({ available: null })).toBe("3 mouvements quittent ton budget.");
   });
 
   it("7. ends with the default account sentence", () => {

@@ -1308,8 +1308,9 @@
       "span": "%{from} à %{to}",
       "moves": "%{title} passe de %{before} à %{after}.",
       "unchanged": "%{title} ne change pas.",
-      "defaultAccount": "%{name} ne sera plus ton compte par défaut.",
-      "confirm": "Confirmer"
+      "confirm": "Confirmer",
+      "only": "de %{month}",
+      "onlyElided": "d'%{month}"
     },
     "hideArchived": "Masquer les archives",
     "showArchived": "Voir les archives (%{count})",
@@ -1352,7 +1353,8 @@
       "create": "Ajouter",
       "countsInBudget": "Compter dans mon budget du mois",
       "separatedHint": "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.",
-      "separatedDefaultWarning": "%{name} ne sera plus ton compte par défaut"
+      "separatedDefaultWarning": "%{name} ne sera plus ton compte par défaut",
+      "impactError": "Impossible de calculer l'effet sur ton budget. Réessaie."
     },
     "starter": {
       "accounts": "Comptes",

@@ -320,6 +320,11 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     await fireEvent(view.getByLabelText(countsLabel), "valueChange", false);
     await fireEvent.press(view.getByText("Enregistrer"));
     await view.findByText("Séparer Compte courant du budget ?");
+    expect(
+      view.getByText(
+        "Impossible de calculer l'effet sur ton budget. Réessaie.",
+      ),
+    ).toBeTruthy();
     await fireEvent.press(view.getByText("Confirmer"));
 
     expect(mockMutation.mutateAsync).not.toHaveBeenCalled();

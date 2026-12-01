@@ -123,6 +123,11 @@ describe("deleting a separated account (CA10)", () => {
     } satisfies ImpactState);
     const view = await open();
 
+    expect(
+      view.getByText(
+        "Impossible de calculer l'effet sur ton budget. Réessaie.",
+      ),
+    ).toBeTruthy();
     await fireEvent.press(view.getByText("Supprimer"));
 
     expect(handlers.onConfirm).not.toHaveBeenCalled();

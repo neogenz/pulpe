@@ -1296,20 +1296,21 @@
       "separateTitle": "Separare %{name} dal budget?",
       "returnTitle": "Rimettere %{name} nel budget?",
       "leaving": {
-        "one": "%{count} movimento%{where} lascia il tuo budget.",
-        "other": "%{count} movimenti%{where} lasciano il tuo budget."
+        "one": "%{count} movimento%{where} esce dal tuo budget.",
+        "other": "%{count} movimenti%{where} escono dal tuo budget."
       },
       "returning": {
         "one": "%{count} movimento%{where} torna nel tuo budget.",
         "other": "%{count} movimenti%{where} tornano nel tuo budget."
       },
-      "from": "di %{month}",
-      "fromElided": "di %{month}",
+      "from": "da %{month}",
+      "fromElided": "da %{month}",
       "span": "%{from} a %{to}",
       "moves": "%{title} passa da %{before} a %{after}.",
       "unchanged": "%{title} non cambia.",
-      "defaultAccount": "%{name} non sarà più il tuo conto predefinito.",
-      "confirm": "Conferma"
+      "confirm": "Conferma",
+      "only": "di %{month}",
+      "onlyElided": "di %{month}"
     },
     "hideArchived": "Nascondi gli archiviati",
     "showArchived": "Mostra gli archiviati (%{count})",
@@ -1352,7 +1353,8 @@
       "create": "Aggiungi",
       "countsInBudget": "Conta nel mio budget del mese",
       "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
-      "separatedDefaultWarning": "%{name} non sarà più il tuo conto predefinito"
+      "separatedDefaultWarning": "%{name} non sarà più il tuo conto predefinito",
+      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova."
     },
     "starter": {
       "accounts": "Conti",
