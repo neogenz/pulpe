@@ -6,6 +6,12 @@ import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
 } from '../domain/ports/asset-repository.port';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import {
+  BUDGET_RECALCULATION_PORT,
+  type BudgetRecalculationPort,
+} from '@modules/budget/domain/ports/budget-recalculation.port';
 import { CacheService } from '@modules/cache/cache.service';
 import type { Asset } from '../domain/asset.entity';
 
@@ -15,6 +21,8 @@ export class UpdateAssetUseCase {
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
     private readonly cacheService: CacheService,
+    @Inject(BUDGET_RECALCULATION_PORT)
+    private readonly budgetRecalculation: BudgetRecalculationPort,
     @InjectInfoLogger(UpdateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -25,6 +33,7 @@ export class UpdateAssetUseCase {
     user: AuthenticatedUser,
   ): Promise<Asset> {
     const { archived, ...fields } = dto;
+    const sideChangedBudgetIds = await this.#budgetsOfSideChange(id, dto, user);
     const asset = await this.repo.update(id, {
       ...fields,
       ...(archived !== undefined && {
@@ -37,10 +46,67 @@ export class UpdateAssetUseCase {
       await this.cacheService.invalidateForUser(user.id);
     }
 
+    if (sideChangedBudgetIds.length > 0) {
+      try {
+        await Promise.all(
+          sideChangedBudgetIds.map((budgetId) =>
+            this.budgetRecalculation.recalculate(budgetId),
+          ),
+        );
+      } catch (cause) {
+        throw new BusinessException(
+          ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
+          { entity: 'asset' },
+          {
+            operation: 'asset.update.recalcAfterSideChange',
+            severity: 'critical',
+            partialFailure: true,
+            assetId: id,
+            affectedBudgetIds: sideChangedBudgetIds,
+            userId: user.id,
+          },
+          { cause },
+        );
+      }
+    }
+
     this.logger.info(
       { assetId: id, userId: user.id, operation: 'asset.update' },
       'Asset updated',
     );
     return asset;
+  }
+
+  /**
+   * The budgets holding a movement of the account when the patch really moves
+   * it to the other side, read before the write; none otherwise.
+   */
+  async #budgetsOfSideChange(
+    id: string,
+    dto: AssetUpdate,
+    user: AuthenticatedUser,
+  ): Promise<string[]> {
+    if (dto.separatedFromBudget === undefined) return [];
+
+    const stored = (await this.repo.findAll()).find((asset) => asset.id === id);
+    if (!stored) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'asset.update', userId: user.id, entityId: id },
+      );
+    }
+    if (stored.separatedFromBudget === dto.separatedFromBudget) return [];
+
+    if (stored.archivedAt !== null && dto.archived !== false) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+        { rule: 'an archived account cannot change side' },
+        { operation: 'asset.update', userId: user.id, entityId: id },
+      );
+    }
+
+    const movements = await this.repo.findMovementBudgets(id);
+    return [...new Set(movements.map(({ budgetId }) => budgetId))];
   }
 }

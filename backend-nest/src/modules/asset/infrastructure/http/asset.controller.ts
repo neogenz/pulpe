@@ -29,6 +29,7 @@ import {
   type AssetDeleteResponse,
   type AssetSnapshotsResponse,
   type AssetHistoryResponse,
+  type AssetBudgetImpactResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -46,9 +47,12 @@ import {
   AssetSnapshotsResponseDto,
   AssetHistoryQueryDto,
   AssetHistoryResponseDto,
+  AssetBudgetImpactQueryDto,
+  AssetBudgetImpactResponseDto,
 } from './dto/asset-swagger.dto';
 import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
+import { GetAssetBudgetImpactUseCase } from '../../application/get-asset-budget-impact.use-case';
 import { CreateAssetUseCase } from '../../application/create-asset.use-case';
 import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
 import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
@@ -72,6 +76,7 @@ export class AssetController {
   constructor(
     private readonly getNetWorthUseCase: GetNetWorthUseCase,
     private readonly getHistoryUseCase: GetAssetHistoryUseCase,
+    private readonly budgetImpactUseCase: GetAssetBudgetImpactUseCase,
     private readonly createUseCase: CreateAssetUseCase,
     private readonly updateUseCase: UpdateAssetUseCase,
     private readonly removeUseCase: RemoveAssetUseCase,
@@ -125,6 +130,39 @@ export class AssetController {
   ): Promise<AssetHistoryResponse> {
     const page = await this.getHistoryUseCase.execute(id, query, user);
     return { success: true, data: this.mapper.toAssetHistoryApi(page) };
+  }
+
+  @Get(':id/budget-impact')
+  @ApiOperation({
+    summary: "Calcule à blanc l'effet d'un changement de côté",
+    description:
+      "Avant d'enregistrer `separatedFromBudget` (ou de supprimer l'avoir, demandé avec `false`) : le nombre de prévisions et de mouvements libres de l'avoir qui changent de côté, le premier et le dernier mois concernés, et « Disponible à dépenser » du mois en cours avant et après. Ne modifie rien. Un avoir archivé est accepté.",
+  })
+  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
+  @ApiResponse({
+    status: 200,
+    description: 'Effet calculé avec succès',
+    type: AssetBudgetImpactResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Identifiant ou réglage invalide',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Avoir introuvable',
+    type: ErrorResponseDto,
+  })
+  async getBudgetImpact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: AssetBudgetImpactQueryDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetBudgetImpactResponse> {
+    const data = await this.budgetImpactUseCase.execute(
+      id,
+      query.separatedFromBudget === 'true',
+      user,
+    );
+    return { success: true, data };
   }
 
   @Post()
@@ -194,7 +232,7 @@ export class AssetController {
   @ApiOperation({
     summary: 'Modifie un avoir',
     description:
-      'Nom, catégorie, marqueur « dans Pulpe » ou archivage. La devise et le sens sont figés à la création.',
+      'Nom, catégorie, marqueur « dans Pulpe », archivage ou côté du budget. La devise et le sens sont figés à la création. Changer `separatedFromBudget` déplace tous les mouvements du compte, mois passés compris, et recalcule le résultat de chaque mois touché ; un compte archivé ne change pas de côté (400).',
   })
   @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
@@ -212,7 +250,11 @@ export class AssetController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Supprime un avoir et son historique' })
+  @ApiOperation({
+    summary: 'Supprime un avoir et son historique',
+    description:
+      "Les mouvements d'un compte séparé perdent leur compte et reviennent dans le budget : le résultat de chaque mois touché est recalculé.",
+  })
   @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,

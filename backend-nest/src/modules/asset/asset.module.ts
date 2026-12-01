@@ -4,6 +4,7 @@ import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { UserModule } from '@modules/user/user.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
+import { BudgetModule } from '@modules/budget/budget.module';
 import { AssetController } from './infrastructure/http/asset.controller';
 import { AssetCategoryController } from './infrastructure/http/asset-category.controller';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
@@ -13,6 +14,7 @@ import { ASSET_REPOSITORY } from './domain/ports/asset-repository.port';
 import { EXCHANGE_RATE_PORT } from './domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
+import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
 import { CreateAssetUseCase } from './application/create-asset.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
 import { RemoveAssetUseCase } from './application/remove-asset.use-case';
@@ -24,12 +26,20 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
 
 @Module({
   // UserModule exports USER_REPOSITORY (base currency); CurrencyModule exports
-  // the FX service, reached only through the exchange-rate adapter.
-  imports: [SupabaseModule, EncryptionModule, UserModule, CurrencyModule],
+  // the FX service, reached only through the exchange-rate adapter; BudgetModule
+  // exports the recalculation and available-preview ports.
+  imports: [
+    SupabaseModule,
+    EncryptionModule,
+    UserModule,
+    CurrencyModule,
+    BudgetModule,
+  ],
   controllers: [AssetController, AssetCategoryController],
   providers: [
     GetNetWorthUseCase,
     GetAssetHistoryUseCase,
+    GetAssetBudgetImpactUseCase,
     CreateAssetUseCase,
     UpdateAssetUseCase,
     RemoveAssetUseCase,
@@ -43,6 +53,7 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     AssetMapper,
     createInfoLoggerProvider(GetNetWorthUseCase.name),
     createInfoLoggerProvider(GetAssetHistoryUseCase.name),
+    createInfoLoggerProvider(GetAssetBudgetImpactUseCase.name),
     createInfoLoggerProvider(CreateAssetUseCase.name),
     createInfoLoggerProvider(UpdateAssetUseCase.name),
     createInfoLoggerProvider(RemoveAssetUseCase.name),

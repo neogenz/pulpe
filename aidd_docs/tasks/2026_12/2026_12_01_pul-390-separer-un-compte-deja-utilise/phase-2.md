@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Serveur : calcul à blanc, changement de côté, suppression, recalcul

@@ -30,6 +30,7 @@ import type {
   MonthFreeMovement,
   MonthLine,
   MonthMovements,
+  MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
 import type { Database } from '../../../../types/database.types';
@@ -340,6 +341,44 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         : [],
     );
     return { lines, freeMovements };
+  }
+
+  async findMovementBudgets(assetId: string): Promise<MovementBudget[]> {
+    const supabase = this.supabaseProvider.client;
+    const userId = this.supabaseProvider.user.id;
+    const failed = (error: unknown) => {
+      throw this.fetchFailed('listAssetMovementBudgets', error, {
+        entityId: assetId,
+      });
+    };
+    // `!inner` so that the user filter drops rows instead of emptying the embed.
+    const [lineRows, freeRows] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from('budget_line')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('transaction')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .is('budget_line_id', null)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+    ]);
+
+    return [...lineRows, ...freeRows].map(({ monthly_budget: budget }) => ({
+      budgetId: budget.id,
+      month: budget.month,
+      year: budget.year,
+    }));
   }
 
   async findSnapshots(assetId: string): Promise<AssetSnapshot[]> {

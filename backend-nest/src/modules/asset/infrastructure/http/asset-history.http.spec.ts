@@ -13,6 +13,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { assetHistoryResponseSchema } from 'pulpe-shared';
 import { AssetController } from './asset.controller';
 import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
+import { GetAssetBudgetImpactUseCase } from '../../application/get-asset-budget-impact.use-case';
 import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
 import { CreateAssetUseCase } from '../../application/create-asset.use-case';
 import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
@@ -93,6 +94,7 @@ beforeAll(async () => {
     providers: [
       { provide: GetAssetHistoryUseCase, useValue: getHistory },
       { provide: GetNetWorthUseCase, ...unused },
+      { provide: GetAssetBudgetImpactUseCase, ...unused },
       { provide: CreateAssetUseCase, ...unused },
       { provide: UpdateAssetUseCase, ...unused },
       { provide: RemoveAssetUseCase, ...unused },

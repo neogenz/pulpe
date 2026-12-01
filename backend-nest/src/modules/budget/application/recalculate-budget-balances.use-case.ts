@@ -2,19 +2,23 @@ import { Inject, Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
 import type { BudgetRecalculationPort } from '../domain/ports/budget-recalculation.port';
+import type { BudgetAvailablePreviewPort } from '../domain/ports/budget-available-preview.port';
 import {
   calculateEndingBalanceFromMetrics,
   calculateRolloverFromBudgets,
 } from '../domain/budget.formulas';
 
 @Injectable()
-export class RecalculateBudgetBalancesUseCase implements BudgetRecalculationPort {
+export class RecalculateBudgetBalancesUseCase
+  implements BudgetRecalculationPort, BudgetAvailablePreviewPort
+{
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
@@ -65,6 +69,51 @@ export class RecalculateBudgetBalancesUseCase implements BudgetRecalculationPort
       await this.repo.fetchBudgetDataForRecalc(budgetId, sideAccounts);
 
     return calculateEndingBalanceFromMetrics(budgetLines, transactions);
+  }
+
+  async previewAvailable(input: {
+    userId: string;
+    month: number;
+    year: number;
+    payDayOfMonth: number;
+    budgetIds: readonly string[];
+    sideAccounts: readonly NamedSideAccount[];
+  }): Promise<{ before: number; after: number } | null> {
+    const budgets = await this.repo.fetchAllBudgetsForRollover(input.userId);
+    const current = budgets.find(
+      (budget) => budget.month === input.month && budget.year === input.year,
+    );
+    if (!current) return null;
+
+    const availableWith = async (
+      recomputed: ReadonlySet<string>,
+      sideAccounts?: readonly NamedSideAccount[],
+    ) => {
+      const rows = await Promise.all(
+        budgets.map(async (budget) => ({
+          id: budget.id,
+          month: budget.month,
+          year: budget.year,
+          endingBalance: recomputed.has(budget.id)
+            ? await this.calculateEndingBalance(budget.id, sideAccounts)
+            : budget.endingBalance,
+        })),
+      );
+      return BudgetFormulas.calculateRollover(
+        rows,
+        current.id,
+        input.payDayOfMonth,
+      ).availableToSpend;
+    };
+
+    const [before, after] = await Promise.all([
+      availableWith(new Set([current.id])),
+      availableWith(
+        new Set([...input.budgetIds, current.id]),
+        input.sideAccounts,
+      ),
+    ]);
+    return { before, after };
   }
 
   async getRollover(

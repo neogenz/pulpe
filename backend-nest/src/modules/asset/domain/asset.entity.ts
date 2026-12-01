@@ -81,6 +81,13 @@ export interface MonthMovements {
   freeMovements: MonthFreeMovement[];
 }
 
+/** A budget that holds one movement of an asset, one row per movement. */
+export interface MovementBudget {
+  budgetId: string;
+  month: number;
+  year: number;
+}
+
 /** The value of an asset once the current budget is all checked, own currency. */
 export interface MonthEndProjection {
   month: number;

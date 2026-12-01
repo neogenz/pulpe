@@ -11,6 +11,8 @@ import {
   assetSnapshotsResponseSchema,
   assetCategoryResponseSchema,
   assetCategoryDeleteResponseSchema,
+  assetBudgetImpactQuerySchema,
+  assetBudgetImpactResponseSchema,
   assetHistoryQuerySchema,
   assetHistoryResponseSchema,
 } from 'pulpe-shared';
@@ -46,4 +48,10 @@ export class AssetHistoryQueryDto extends createZodDto(
 ) {}
 export class AssetHistoryResponseDto extends createZodDto(
   assetHistoryResponseSchema,
+) {}
+export class AssetBudgetImpactQueryDto extends createZodDto(
+  assetBudgetImpactQuerySchema,
+) {}
+export class AssetBudgetImpactResponseDto extends createZodDto(
+  assetBudgetImpactResponseSchema,
 ) {}

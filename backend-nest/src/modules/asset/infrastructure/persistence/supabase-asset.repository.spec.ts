@@ -410,6 +410,70 @@ describe('SupabaseAssetRepository', () => {
     });
   });
 
+  describe('findMovementBudgets', () => {
+    const budget = (id: string, month: number, year: number) => ({
+      monthly_budget: { id, month, year },
+    });
+
+    it('lists the budget of each prévision and free movement of the asset', async () => {
+      const lines = query(() => ({
+        data: [budget('oct', 10, 2026), budget('oct', 10, 2026)],
+        error: null,
+      }));
+      const free = query(() => ({
+        data: [budget('nov', 11, 2026)],
+        error: null,
+      }));
+      const { repo } = createRepository({
+        budget_line: [lines],
+        transaction: [free],
+      });
+
+      await expect(repo.findMovementBudgets('cc')).resolves.toEqual([
+        { budgetId: 'oct', month: 10, year: 2026 },
+        { budgetId: 'oct', month: 10, year: 2026 },
+        { budgetId: 'nov', month: 11, year: 2026 },
+      ]);
+    });
+
+    it('reads the prévisions by account and only the free movements, of the user, without any amount', async () => {
+      const lines = query();
+      const free = query();
+      const { repo } = createRepository({
+        budget_line: [lines],
+        transaction: [free],
+      });
+
+      await repo.findMovementBudgets('cc');
+
+      const user = ['monthly_budget.user_id', 'user-1'];
+      const inner = 'monthly_budget!inner(id, month, year, user_id)';
+      expect(lines.argsOf('select')[0]?.[0]).toContain(inner);
+      expect(free.argsOf('select')[0]?.[0]).toContain(inner);
+      expect(lines.argsOf('select')[0]?.[0]).not.toContain('amount');
+      expect(lines.argsOf('eq')).toEqual([user, ['account_id', 'cc']]);
+      expect(free.argsOf('eq')).toEqual([user, ['account_id', 'cc']]);
+      // A real attached to a prévision follows it: only the free ones count.
+      expect(free.argsOf('is')).toEqual([['budget_line_id', null]]);
+    });
+
+    it('fails with ASSET_FETCH_FAILED when a read fails', async () => {
+      const { repo } = createRepository({
+        budget_line: [query()],
+        transaction: [
+          query(() => ({
+            data: null,
+            error: { code: '08006', message: 'down' },
+          })),
+        ],
+      });
+
+      await expect(repo.findMovementBudgets('cc')).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+      });
+    });
+  });
+
   describe('findMonthMovements', () => {
     const CHECKED = '2026-11-05T09:00:00+00:00';
 
