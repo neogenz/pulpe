@@ -6,6 +6,7 @@ import {
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +39,7 @@ describe('AssetFormDialog', () => {
 
   function render(
     data: AssetFormDialogData,
+    defaultAccountId: string | null = null,
   ): ComponentFixture<AssetFormDialog> {
     TestBed.configureTestingModule({
       imports: [AssetFormDialog],
@@ -48,8 +50,15 @@ describe('AssetFormDialog', () => {
         { provide: MatDialogRef, useValue: { close } },
         { provide: MAT_DIALOG_DATA, useValue: data },
         {
+          provide: PostHogService,
+          useValue: { isFeatureEnabled: vi.fn().mockReturnValue(true) },
+        },
+        {
           provide: UserSettingsStore,
-          useValue: { currency: signal('CHF' as const) },
+          useValue: {
+            currency: signal('CHF' as const),
+            defaultAccountId: signal(defaultAccountId),
+          },
         },
       ],
     });
@@ -253,6 +262,34 @@ describe('AssetFormDialog', () => {
 
       submitButton(fixture).click();
       expect(close).toHaveBeenCalledWith(undefined);
+    });
+
+    it('CA6: warns before saving that the default account will be dropped', () => {
+      const revolut = { ...asset, name: 'Revolut' };
+      const fixture = render(
+        { categories, assets: [revolut], asset: revolut },
+        revolut.id,
+      );
+      expect(byTestId(fixture, 'asset-default-lost-hint')).toBeNull();
+
+      byTestId(fixture, 'asset-counted-in-budget-toggle')
+        .querySelector<HTMLElement>('button')!
+        .click();
+      fixture.detectChanges();
+
+      expect(
+        byTestId(fixture, 'asset-default-lost-hint').textContent?.trim(),
+      ).toBe('Revolut ne sera plus ton compte par défaut');
+    });
+
+    it('CA6: says nothing about the default when the account is not the default', () => {
+      const fixture = render({ categories, assets: [asset], asset });
+      byTestId(fixture, 'asset-counted-in-budget-toggle')
+        .querySelector<HTMLElement>('button')!
+        .click();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'asset-default-lost-hint')).toBeNull();
     });
 
     it('sends only a changed name', () => {

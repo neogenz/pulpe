@@ -151,6 +151,19 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.filteredTransactions()).toEqual([]);
   });
 
+  it('CA30: the count to check includes the movements of the sections', async () => {
+    // Salaire and Carreleur are unchecked, Menuisier and Acompte checked.
+    expect(store.totalItemsCount()).toBe(4);
+    expect(store.checkedItemsCount()).toBe(2);
+
+    toggleBudgetLineCheck$.mockReturnValue(
+      of({ data: { ...carreleur, checkedAt: '2026-11-12T10:00:00.000Z' } }),
+    );
+    await store.toggleCheck('carreleur');
+
+    expect(store.checkedItemsCount()).toBe(3);
+  });
+
   it('applies the search to a section and drops it when nothing matches', () => {
     store.setSearchText('menuisier');
     const [section] = store.separatedSections();

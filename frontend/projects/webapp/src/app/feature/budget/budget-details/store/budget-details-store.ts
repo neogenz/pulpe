@@ -630,11 +630,11 @@ export class BudgetDetailsStore {
     return { expenses, savings };
   }
 
+  // Separated accounts count too: « Tout est pointé » means every movement.
   readonly checkedItemsCount = computed<number>(() => {
     const details = this.budgetDetails();
     if (!details) return 0;
-    const lines = this.displayBudgetLines();
-    const transactions = details.transactions;
+    const { budgetLines: lines, transactions } = flattenSections(details);
     const consumptionMap = calculateAllConsumptions(lines, transactions);
     return (
       lines.filter((line) => isLineEffectivelyChecked(line, consumptionMap))
@@ -646,9 +646,8 @@ export class BudgetDetailsStore {
   readonly totalItemsCount = computed<number>(() => {
     const details = this.budgetDetails();
     if (!details) return 0;
-    const lines = this.displayBudgetLines();
-    const transactions = details.transactions;
-    return lines.length + transactions.length;
+    const { budgetLines, transactions } = flattenSections(details);
+    return budgetLines.length + transactions.length;
   });
 
   readonly totalBudgetLinesCount = computed<number>(

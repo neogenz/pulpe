@@ -143,6 +143,7 @@ describe('NetWorthPage', () => {
   };
   const dialogs = {
     openCreate: vi.fn(),
+    openEdit: vi.fn(),
     openIntro: vi.fn(),
     confirmDelete: vi.fn(),
   };
@@ -541,6 +542,28 @@ describe('NetWorthPage', () => {
       });
       expect(store.deleteAsset).toHaveBeenCalledWith('a1');
       expect(settings.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('CA6: setting the default account apart reloads the setting, which reads « Aucun »', async () => {
+      defaultAccountId.set('a1');
+      render(populated);
+      dialogs.openEdit.mockResolvedValue({
+        updates: { separatedFromBudget: true },
+      });
+      // The server clears the default; the reload brings that back.
+      settings.reload.mockImplementation(() => defaultAccountId.set(null));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'edit',
+      });
+      fixture.detectChanges();
+
+      expect(store.saveAsset).toHaveBeenCalledWith('a1', {
+        updates: { separatedFromBudget: true },
+      });
+      expect(settings.reload).toHaveBeenCalledTimes(1);
+      expect(badgeNames()).toEqual([]);
     });
 
     it('says so when the setting cannot be written', async () => {

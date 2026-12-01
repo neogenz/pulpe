@@ -120,6 +120,19 @@ describe('AccountPickerField', () => {
     expect(options.join('|')).not.toContain('Chantier Dupont');
   });
 
+  it('CA5: with every account set apart, the default account reads « Aucun »', async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([{ ...CHANTIER_DUPONT }])),
+    );
+    const fixture = await render(null, { list: 'defaultAccount' });
+
+    expect(
+      fixture.nativeElement
+        .querySelector('.mat-mdc-select-trigger')
+        .textContent.trim(),
+    ).toBe('Aucun');
+  });
+
   it('CA3: the closed field reads « Aucun » when no account is chosen', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
     const fixture = await render();

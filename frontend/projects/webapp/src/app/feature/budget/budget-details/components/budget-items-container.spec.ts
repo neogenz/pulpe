@@ -243,6 +243,49 @@ describe('BudgetItemsContainer — separated account sections', () => {
   });
 });
 
+describe('BudgetItemsContainer — deleting and postponing in a separated section', () => {
+  const MENUISIER = '77777777-7777-4777-8777-777777777777';
+  const CARRELEUR = '88888888-8888-4888-8888-888888888888';
+
+  function setup() {
+    const mockStore = createMockStore();
+    // The ledger holds both sides; the budget side alone does not know the ids.
+    mockStore.ledger = computed(() => ({
+      budgetLines: [createMockBudgetLine({ id: CARRELEUR })],
+      transactions: [createMockTransaction({ id: MENUISIER })],
+    }));
+    mockStore.budgetDetails.set({ budgetLines: [], transactions: [] });
+    mockStore.deleteTransaction.mockResolvedValue(null);
+    mockStore.postponeTransaction.mockResolvedValue(null);
+    const dialog = createMockDialogService();
+    dialog.confirmDelete.mockResolvedValue(true);
+    dialog.confirmPostpone.mockResolvedValue(true);
+    const fixture = setupComponent(mockStore, dialog, { open: vi.fn() });
+    fixture.detectChanges();
+    return { mockStore, component: fixture.componentInstance };
+  }
+
+  it('CA11: deletes a movement of a section like any other', async () => {
+    const { mockStore, component } = setup();
+
+    await component['handleDeleteItem'](MENUISIER);
+    expect(mockStore.deleteTransaction).toHaveBeenCalledWith(MENUISIER);
+
+    await component['handleDeleteItem'](CARRELEUR);
+    expect(mockStore.deleteBudgetLine).toHaveBeenCalledWith(CARRELEUR);
+  });
+
+  it('CA11: postpones a movement of a section like any other', async () => {
+    const { mockStore, component } = setup();
+
+    await component['handlePostponeItem'](MENUISIER);
+    expect(mockStore.postponeTransaction).toHaveBeenCalledWith(MENUISIER);
+
+    await component['handlePostponeItem'](CARRELEUR);
+    expect(mockStore.postponeBudgetLine).toHaveBeenCalledWith(CARRELEUR);
+  });
+});
+
 describe('BudgetItemsContainer — contextual empty states', () => {
   let mockStore: MockStore;
   let fixture: ComponentFixture<BudgetItemsContainer>;

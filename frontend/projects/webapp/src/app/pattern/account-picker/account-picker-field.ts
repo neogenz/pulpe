@@ -159,15 +159,20 @@ export class AccountPickerField {
   );
 
   protected readonly groups = computed(() => {
+    const assets = this.#netWorth?.value()?.assets ?? [];
     const choices = accountChoices(
-      this.#netWorth?.value()?.assets ?? [],
+      assets,
       this.list() === 'account'
         ? { list: 'account', selectedId: this.value() }
         : { list: 'defaultAccount' },
     );
     const total =
       choices.own.length + choices.owe.length + choices.separated.length;
-    return total === 0 ? null : choices;
+    // Every account separated: the default setting still reads « Aucun ».
+    const onlySeparated =
+      this.list() === 'defaultAccount' &&
+      assets.some((asset) => asset.archivedAt === null);
+    return total === 0 && !onlySeparated ? null : choices;
   });
 }
 

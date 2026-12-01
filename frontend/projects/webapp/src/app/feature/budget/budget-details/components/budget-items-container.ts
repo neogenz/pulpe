@@ -1049,7 +1049,7 @@ export class BudgetItemsContainer {
   // single `postpone` output (id only), so route by item type — mirrors
   // handleDeleteItem.
   protected async handlePostponeItem(id: string): Promise<void> {
-    const data = this.store.budgetDetails();
+    const data = this.store.ledger();
     if (!data) return;
 
     const isBudgetLine = data.budgetLines.some((line) => line.id === id);
@@ -1080,7 +1080,7 @@ export class BudgetItemsContainer {
   }
 
   protected async handleDeleteItem(id: string): Promise<void> {
-    const data = this.store.budgetDetails();
+    const data = this.store.ledger();
     if (!data) return;
 
     const budgetLine = data.budgetLines.find((line) => line.id === id);
