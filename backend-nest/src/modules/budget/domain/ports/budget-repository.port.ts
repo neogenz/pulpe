@@ -7,6 +7,7 @@ import type {
   BudgetWithRelations,
   BudgetAggregates,
 } from '../budget.entity';
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { HistoryMonth } from '../drift-history';
 import type { BudgetDeletionLinkRows } from '../budget-deletion';
 
@@ -56,7 +57,17 @@ export interface BudgetRepositoryPort {
     targetMonths: { month: number; year: number }[],
   ): Promise<Map<string, string>>;
 
-  fetchBudgetData(budgetId: string): Promise<BudgetWithRelations>;
+  /**
+   * The caller's accounts, to tell which movements are on the budget side.
+   * A caller reading many budgets reads them once and passes them to
+   * `fetchBudgetData` / `fetchBudgetDataForRecalc` instead of one read each.
+   */
+  fetchSideAccounts(operation: string): Promise<NamedSideAccount[]>;
+
+  fetchBudgetData(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<BudgetWithRelations>;
 
   /**
    * Strict-decrypt read reserved for balance recalculation: a non-null
@@ -64,7 +75,10 @@ export interface BudgetRepositoryPort {
    * of silently becoming 0 — a wrong total must never be persisted. A
    * legitimately null amount still maps to 0.
    */
-  fetchBudgetDataForRecalc(budgetId: string): Promise<BudgetDataForRecalc>;
+  fetchBudgetDataForRecalc(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<BudgetDataForRecalc>;
 
   /**
    * Link columns of one month's forecasts and movements, for the deletion

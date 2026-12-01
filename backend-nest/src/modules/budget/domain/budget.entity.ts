@@ -67,7 +67,7 @@ export interface BudgetWithRelations {
   budgetLines: BudgetLineDecrypted[];
   transactions: TransactionDecrypted[];
   /** Every account of the caller, to tell which movements are on the budget side. */
-  accounts: NamedSideAccount[];
+  accounts: readonly NamedSideAccount[];
 }
 
 /** The movements of one separated account for a month (PUL-388). */

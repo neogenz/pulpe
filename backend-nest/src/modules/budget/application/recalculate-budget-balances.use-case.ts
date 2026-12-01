@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -56,9 +57,12 @@ export class RecalculateBudgetBalancesUseCase implements BudgetRecalculationPort
     );
   }
 
-  async calculateEndingBalance(budgetId: string): Promise<number> {
+  async calculateEndingBalance(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<number> {
     const { budgetLines, transactions } =
-      await this.repo.fetchBudgetDataForRecalc(budgetId);
+      await this.repo.fetchBudgetDataForRecalc(budgetId, sideAccounts);
 
     return calculateEndingBalanceFromMetrics(budgetLines, transactions);
   }

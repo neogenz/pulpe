@@ -345,7 +345,10 @@ export class SupabaseBudgetRepository
     );
   }
 
-  async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
+  async fetchBudgetData(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<BudgetWithRelations> {
     const supabase = this.supabaseProvider.client;
     const [budgetResult, budgetLines, transactions, accounts] =
       await Promise.all([
@@ -389,7 +392,7 @@ export class SupabaseBudgetRepository
             entityType: 'transactions',
           },
         ),
-        this.#fetchAccounts('fetchBudgetData'),
+        sideAccounts ?? this.fetchSideAccounts('fetchBudgetData'),
       ]);
 
     if (budgetResult.error || !budgetResult.data) {
@@ -415,6 +418,7 @@ export class SupabaseBudgetRepository
 
   async fetchBudgetDataForRecalc(
     budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
   ): Promise<BudgetDataForRecalc> {
     const supabase = this.supabaseProvider.client;
     // Paged like every other read of these two tables: this one persists the
@@ -451,7 +455,7 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
-      this.#fetchAccounts('fetchBudgetDataForRecalc'),
+      sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
     ]);
     const { budgetLines, transactions } = this.#keepBudgetSide(
       allLines,
@@ -952,7 +956,7 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
-      this.#fetchAccounts('fetchBudgetAggregates'),
+      this.fetchSideAccounts('fetchBudgetAggregates'),
     ]);
     const { budgetLines, transactions } = this.#keepBudgetSide(
       allLines,
@@ -1025,7 +1029,7 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
-      this.#fetchAccounts('fetchHistoryData'),
+      this.fetchSideAccounts('fetchHistoryData'),
     ]);
     // A separated prévision left unchecked must not keep a past month open.
     const { budgetLines, transactions } = this.#keepBudgetSide(
@@ -1245,7 +1249,7 @@ export class SupabaseBudgetRepository
     return updateData;
   }
 
-  async #fetchAccounts(operation: string): Promise<NamedSideAccount[]> {
+  async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(this.supabaseProvider.client);
     } catch (cause) {

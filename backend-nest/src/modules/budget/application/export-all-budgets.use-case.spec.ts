@@ -35,6 +35,7 @@ describe('ExportAllBudgetsUseCase', () => {
   it('computes remaining from the budget side and returns the separated accounts apart', async () => {
     const repo = {
       fetchAllBudgetsForExport: mock(async () => [budget]),
+      fetchSideAccounts: mock(async () => []),
       fetchBudgetData: mock(async () => ({
         budget,
         budgetLines: [
@@ -68,5 +69,31 @@ describe('ExportAllBudgetsUseCase', () => {
     expect(exported.separatedAccounts[0].transactions.map((t) => t.id)).toEqual(
       ['menuisier', 'reel'],
     );
+  });
+
+  it('reads the accounts once for all the budgets', async () => {
+    const accounts = [account('chantier', 'Chantier Dupont', true)];
+    const repo = {
+      fetchAllBudgetsForExport: mock(async () => [budget, budget, budget]),
+      fetchSideAccounts: mock(async () => accounts),
+      fetchBudgetData: mock(async () => ({
+        budget,
+        budgetLines: [],
+        transactions: [],
+        accounts,
+      })),
+    };
+    const useCase = new ExportAllBudgetsUseCase(
+      repo as never,
+      { info: mock(() => undefined) } as never,
+    );
+
+    await useCase.execute(user);
+
+    expect(repo.fetchSideAccounts).toHaveBeenCalledTimes(1);
+    expect(repo.fetchBudgetData).toHaveBeenCalledTimes(3);
+    for (const [, passed] of repo.fetchBudgetData.mock.calls as unknown[][]) {
+      expect(passed).toBe(accounts);
+    }
   });
 });
