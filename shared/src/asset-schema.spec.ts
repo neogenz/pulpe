@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  assetBudgetImpactQuerySchema,
+  assetBudgetImpactResponseSchema,
   assetCategoryCreateSchema,
   assetCreateSchema,
   assetSchema,
@@ -300,5 +302,73 @@ describe('separated accounts read contract (PUL-389)', () => {
     expect(assetUpdateSchema.parse({ separatedFromBudget: true })).toEqual({
       separatedFromBudget: true,
     });
+  });
+});
+
+describe('asset budget impact contract (PUL-390)', () => {
+  const october = { month: 10, year: 2026 };
+  const november = { month: 11, year: 2026 };
+  const ca1 = {
+    success: true,
+    data: {
+      movementCount: 3,
+      firstMonth: october,
+      lastMonth: november,
+      currentMonth: november,
+      available: { before: 11000, after: 6000 },
+    },
+  };
+
+  it('should read the CA1 payload as is', () => {
+    expect(assetBudgetImpactResponseSchema.parse(ca1)).toEqual(ca1);
+  });
+
+  it('should read a payload without a budget for the current month', () => {
+    const noBudget = { ...ca1, data: { ...ca1.data, available: null } };
+
+    expect(assetBudgetImpactResponseSchema.parse(noBudget).data.available).toBe(
+      null,
+    );
+  });
+
+  it('should read the CA8 payload of an account without movement', () => {
+    const ca8 = {
+      success: true,
+      data: {
+        movementCount: 0,
+        firstMonth: null,
+        lastMonth: null,
+        currentMonth: november,
+        available: null,
+      },
+    };
+
+    expect(assetBudgetImpactResponseSchema.parse(ca8)).toEqual(ca8);
+  });
+
+  it('should refuse a negative count and a month out of range', () => {
+    const withData = (patch: object) =>
+      assetBudgetImpactResponseSchema.safeParse({
+        ...ca1,
+        data: { ...ca1.data, ...patch },
+      }).success;
+
+    expect(withData({ movementCount: -1 })).toBe(false);
+    expect(withData({ firstMonth: { month: 13, year: 2026 } })).toBe(false);
+  });
+
+  it('should accept only true or false as the requested setting', () => {
+    expect(
+      assetBudgetImpactQuerySchema.parse({ separatedFromBudget: 'true' }),
+    ).toEqual({ separatedFromBudget: 'true' });
+    expect(
+      assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'false' })
+        .success,
+    ).toBe(true);
+    expect(assetBudgetImpactQuerySchema.safeParse({}).success).toBe(false);
+    expect(
+      assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'oui' })
+        .success,
+    ).toBe(false);
   });
 });

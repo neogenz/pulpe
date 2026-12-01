@@ -3323,6 +3323,42 @@ export const assetHistoryQuerySchema = z.object({
 export type AssetHistoryQuery = z.infer<typeof assetHistoryQuerySchema>;
 
 /**
+ * GET /v1/assets/:id/budget-impact : calcul à blanc, avant d'enregistrer, de ce
+ * que change le réglage « Compter dans mon budget du mois » (ou la suppression
+ * du compte, demandée avec `false`). Énumération simple, comme `confirmLinks`.
+ */
+export const assetBudgetImpactQuerySchema = z.object({
+  separatedFromBudget: z.enum(['true', 'false']),
+});
+export type AssetBudgetImpactQuery = z.infer<
+  typeof assetBudgetImpactQuerySchema
+>;
+
+/**
+ * `movementCount` compte les prévisions et les mouvements libres du compte,
+ * tous mois confondus ; un réel rattaché à une prévision et une ligne de
+ * modèle ne comptent pas. Il vaut 0 quand le réglage demandé est déjà le
+ * réglage enregistré ou que le compte n'a aucun mouvement ; les mois et
+ * `available` sont alors `null`. `available` est « Disponible à dépenser » de
+ * `currentMonth` avant et après le changement, `null` sans budget ce mois-là.
+ */
+export const assetBudgetImpactSchema = z.object({
+  movementCount: z.number().int().nonnegative(),
+  firstMonth: budgetPeriodSchema.nullable(),
+  lastMonth: budgetPeriodSchema.nullable(),
+  currentMonth: budgetPeriodSchema,
+  available: z.object({ before: z.number(), after: z.number() }).nullable(),
+});
+export type AssetBudgetImpact = z.infer<typeof assetBudgetImpactSchema>;
+
+export const assetBudgetImpactResponseSchema = createSuccessResponse(
+  assetBudgetImpactSchema,
+);
+export type AssetBudgetImpactResponse = z.infer<
+  typeof assetBudgetImpactResponseSchema
+>;
+
+/**
  * Une entrée de l'historique, montants dans la devise de l'élément.
  * `snapshot` : une valeur saisie (« Modifier » ou rapprochement).
  * `movement` : une prévision ou un mouvement libre pointé, une fois par
