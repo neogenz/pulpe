@@ -322,6 +322,7 @@ struct AssetFormSheet: View {
                 if let separated = edit.updates?.separatedFromBudget {
                     let impact = try await store.budgetImpact(id: asset.id, separatedFromBudget: separated)
                     if impact.announces {
+                        focus = nil
                         pendingAnnouncement = Announcement(edit: edit, impact: impact)
                         return
                     }

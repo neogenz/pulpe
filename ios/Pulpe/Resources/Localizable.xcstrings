@@ -49719,13 +49719,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movement %@ returns to your budget."
+                  "value" : "%lld movement %@ comes back into your budget."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movements %@ return to your budget."
+                  "value" : "%lld movements %@ come back into your budget."
                 }
               }
             }
@@ -49755,13 +49755,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movimento %@ rientra nel tuo budget."
+                  "value" : "%lld movimento %@ torna nel tuo budget."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movimenti %@ rientrano nel tuo budget."
+                  "value" : "%lld movimenti %@ tornano nel tuo budget."
                 }
               }
             }
@@ -49873,13 +49873,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movement returns to your budget."
+                  "value" : "%lld movement comes back into your budget."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movements return to your budget."
+                  "value" : "%lld movements come back into your budget."
                 }
               }
             }
@@ -49909,13 +49909,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movimento rientra nel tuo budget."
+                  "value" : "%lld movimento torna nel tuo budget."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld movimenti rientrano nel tuo budget."
+                  "value" : "%lld movimenti tornano nel tuo budget."
                 }
               }
             }
@@ -49941,7 +49941,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "im %@"
+            "value" : "von %@"
           }
         },
         "it" : {
@@ -49970,7 +49970,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "im %@"
+            "value" : "von %@"
           }
         },
         "it" : {
@@ -50057,7 +50057,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ geht von %@ auf %@."
+            "value" : "%@ ändert sich von %@ auf %@."
           }
         },
         "it" : {
@@ -50138,7 +50138,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Separate %@ from the budget?"
+            "value" : "Set %@ apart from the budget?"
           }
         },
         "de" : {

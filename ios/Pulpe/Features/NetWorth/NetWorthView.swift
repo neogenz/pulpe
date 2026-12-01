@@ -86,6 +86,7 @@ struct NetWorthView: View {
             }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }
+        .modifier(AccountDeletionConfirmation(request: $deletionRequest))
         .sheet(item: $introSource, onDismiss: introDismissed) { source in
             NetWorthIntroSheet(
                 source: source,

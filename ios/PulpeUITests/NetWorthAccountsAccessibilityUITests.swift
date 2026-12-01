@@ -31,6 +31,15 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         XCTAssertTrue(label(of: "Livret EUR").contains("Hors total"), app.debugDescription)
     }
 
+    func testDeletingAnAccountAsksForConfirmation() {
+        launch("list")
+        let menu = app.buttons.matching(identifier: "netWorthRowMenu").firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), app.debugDescription)
+        menu.tap()
+        app.buttons["Supprimer"].tap()
+        XCTAssertTrue(app.staticTexts["Supprimer Compte courant ?"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
     /// The diagram is a Canvas: its summary carries each Type, and the legend shown at
     /// accessibility sizes stays hidden, so VoiceOver reads each amount exactly once.
     func testBreakdownReadsEachTypeOnceAtEveryTextSize() throws {
