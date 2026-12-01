@@ -1,0 +1,160 @@
+import { render } from "@testing-library/react-native";
+import type { BudgetLine } from "pulpe-shared";
+import { StyleSheet, type TextStyle } from "react-native";
+import { PaperProvider } from "react-native-paper";
+
+import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
+import { FINANCIAL_COLORS } from "@/core/ui/theme";
+
+import {
+  effectOf,
+  type EffectContext,
+  lineItem,
+  type MonthLedger,
+} from "../month-impact";
+import {
+  effectBlockFor,
+  type ImpactAccountLine,
+  ImpactBlock,
+} from "./impact-confirm-sheet";
+
+jest.mock("@/core/i18n/locale-store", () => ({
+  useTranslation: () => ({
+    locale: "fr",
+    t: (key: string, options?: Record<string, unknown>) =>
+      jest
+        .requireActual("@/core/i18n/i18n")
+        .translateForLocale("fr", key, options),
+  }),
+}));
+
+const t = (key: string, options?: Record<string, unknown>) =>
+  jest.requireActual("@/core/i18n/i18n").translateForLocale("fr", key, options);
+
+async function renderBlock(accounts: ImpactAccountLine[]) {
+  return render(
+    <PaperProvider>
+      <ImpactBlock
+        title="Ton disponible ne bouge pas"
+        tone="neutral"
+        currency="CHF"
+        accounts={accounts}
+      />
+    </PaperProvider>,
+  );
+}
+
+const inkOf = (element: { props: { style?: unknown } }) =>
+  (StyleSheet.flatten(element.props.style as TextStyle) ?? {}).color;
+
+describe("the account lines of the impact block", () => {
+  it("CA26 turns ochre with a minus below zero", async () => {
+    const view = await renderBlock([
+      {
+        label: "Chantier Dupont",
+        before: 20_000,
+        after: -5000,
+        currency: "CHF",
+      },
+    ]);
+
+    const line = view.getByText("Chantier Dupont : 20’000.00 → -5’000.00");
+    expect(inkOf(line)).toBe(FINANCIAL_COLORS.light.overBudget);
+  });
+
+  it("CA26 keeps the ink plain while the account stays positive", async () => {
+    const view = await renderBlock([
+      {
+        label: "Chantier Dupont",
+        before: 20_000,
+        after: 19_920,
+        currency: "CHF",
+      },
+    ]);
+
+    const line = view.getByText("Chantier Dupont : 20’000.00 → 19’920.00");
+    expect(inkOf(line)).toBeUndefined();
+  });
+
+  it("CA26 reads an account in another currency in its own", async () => {
+    const view = await renderBlock([
+      { label: "Chantier Lyon", before: 1000, after: 790, currency: "EUR" },
+    ]);
+
+    expect(
+      view.getByText(/^Chantier Lyon : 1\s000,00\s€ → 790,00\s€$/),
+    ).toBeTruthy();
+  });
+
+  it("CA26 says what is left owed on a debt", async () => {
+    const view = await renderBlock([
+      {
+        label: "Reste dû sur Carte pro",
+        before: 0,
+        after: 300,
+        currency: "CHF",
+      },
+    ]);
+
+    expect(
+      view.getByText("Reste dû sur Carte pro : 0.00 → 300.00"),
+    ).toBeTruthy();
+  });
+
+  it("CA28 is read by the screen reader as one label", async () => {
+    const view = await renderBlock([
+      {
+        label: "Chantier Dupont",
+        before: 20_000,
+        after: 19_920,
+        currency: "CHF",
+      },
+    ]);
+
+    expect(
+      view.getByLabelText(
+        "Ton disponible ne bouge pas. Chantier Dupont, avant 20’000.00, après 19’920.00.",
+      ).props.accessible,
+    ).toBe(true);
+  });
+});
+
+describe("deleting « Carreleur » once pointed (CA29)", () => {
+  it("CA29 gives Chantier Dupont back its 3 000 and leaves the disponible alone", () => {
+    const carreleur = {
+      id: "carreleur",
+      name: "Carreleur",
+      kind: "expense",
+      amount: 3000,
+      accountId: DUPONT,
+      checkedAt: "2026-11-10T08:00:00.000Z",
+    } as BudgetLine;
+    const assets = separatedAccounts([{}, { latestValue: 17_000 }]);
+    const context: EffectContext = {
+      accounts: assets,
+      rates: {},
+      baseCurrency: "CHF",
+      separatedIds: new Set([DUPONT]),
+      accountNames: new Map(assets.map((asset) => [asset.id, asset.name])),
+    };
+    const ledger: MonthLedger = {
+      lines: [carreleur],
+      transactions: [],
+      rollover: 0,
+    };
+
+    const effect = effectOf(ledger, context, lineItem(carreleur), null);
+    if (effect === null) throw new Error("expected an effect");
+    const block = effectBlockFor(t, effect, "CHF", "expense");
+
+    expect(block.title).toBe("Ton disponible ne bouge pas");
+    expect(block.accounts).toEqual([
+      {
+        label: "Chantier Dupont",
+        before: 17_000,
+        after: 20_000,
+        currency: "CHF",
+      },
+    ]);
+  });
+});

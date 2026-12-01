@@ -291,15 +291,17 @@ function ToPoint({ month }: { month: LoadedMonth }) {
           </Text>
         </View>
 
-        {movements.length > 0 && (
+        {(movements.length > 0 || remaining > 0) && (
           <View style={styles.section}>
             <SectionHeader
               title={t("home.movements.title")}
               subtitle={t("home.toPoint.remaining", { count: remaining })}
             />
-            <LedgerCard>
-              {movements.map((transaction) => movementRow(transaction))}
-            </LedgerCard>
+            {movements.length > 0 && (
+              <LedgerCard>
+                {movements.map((transaction) => movementRow(transaction))}
+              </LedgerCard>
+            )}
           </View>
         )}
 

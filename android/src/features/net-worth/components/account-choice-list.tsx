@@ -1,8 +1,9 @@
 import { StyleSheet, View } from "react-native";
-import { RadioButton } from "react-native-paper";
+import { RadioButton, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
+import { StateChip } from "@/core/ui/state-chip";
 import { SPACING } from "@/core/ui/theme";
 import { SettingsSection } from "@/features/account/components/settings-section";
 
@@ -27,6 +28,7 @@ export function AccountChoiceList({
   onChange,
 }: AccountChoiceListProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const groups = [
     { key: "own", title: t("netWorth.have"), assets: choices.own },
     { key: "owe", title: t("netWorth.owe"), assets: choices.owe },
@@ -54,13 +56,21 @@ export function AccountChoiceList({
         {groups.map((group) => (
           <SettingsSection key={group.key} title={group.title}>
             {group.assets.map((asset) => (
-              <RadioButton.Item
-                key={asset.id}
-                testID={`account-${asset.id}`}
-                value={asset.id}
-                label={asset.name}
-                accessibilityLabel={asset.name}
-              />
+              <View key={asset.id}>
+                <RadioButton.Item
+                  testID={`account-${asset.id}`}
+                  value={asset.id}
+                  label={asset.name}
+                  accessibilityLabel={asset.name}
+                />
+                {group.key === "separated" && (
+                  <View style={styles.badge}>
+                    <StateChip tint={theme.colors.primary}>
+                      {t("netWorth.account.separatedBadge")}
+                    </StateChip>
+                  </View>
+                )}
+              </View>
             ))}
           </SettingsSection>
         ))}
@@ -71,4 +81,9 @@ export function AccountChoiceList({
 
 const styles = StyleSheet.create({
   groups: { gap: SPACING.lg },
+  badge: {
+    flexDirection: "row",
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.sm,
+  },
 });

@@ -16,6 +16,40 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
+// Paper's Menu mounts its items through a Portal and an animation loop that finish at the
+// mercy of what ran before in the same process: this spec reads the items, not the animation.
+jest.mock("@/core/ui/menu", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  const Menu = ({
+    visible,
+    anchor,
+    children,
+  }: {
+    visible: boolean;
+    anchor: React.ReactNode;
+    children: React.ReactNode;
+  }) => (
+    <View>
+      {anchor}
+      {visible && children}
+    </View>
+  );
+  function MenuItem({
+    title,
+    onPress,
+  }: {
+    title: string;
+    onPress: () => void;
+  }) {
+    return (
+      <Pressable onPress={onPress}>
+        <Text>{title}</Text>
+      </Pressable>
+    );
+  }
+  Menu.Item = MenuItem;
+  return { Menu };
+});
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
