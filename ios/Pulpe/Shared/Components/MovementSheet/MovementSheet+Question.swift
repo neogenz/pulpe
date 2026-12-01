@@ -156,6 +156,11 @@ extension MovementSheet {
         }
     }
 
+    /// « Carreleur est dépassée : le surplus sort de Chantier Dupont. »
+    static func separatedOverrunSentence(line: String, account: String) -> String {
+        AppLocale.string("\(line) est dépassée : le surplus sort de \(account).")
+    }
+
     private func impactNote(_ impact: MovementImpact) -> String? {
         let currency = userSettingsStore.currency
         if let line = selectedLine, let before = impact.lineBefore, let after = impact.lineAfter {
@@ -163,7 +168,7 @@ extension MovementSheet {
             let afterText = max(after, 0).asAmount(for: currency)
             // A separated prévision overruns into its own account, never into the disponible.
             if let account = effectLedger.separatedAccountName(of: line) {
-                if after < 0 { return AppLocale.string("\(line.name) est dépassée : le surplus sort de \(account).") }
+                if after < 0 { return Self.separatedOverrunSentence(line: line.name, account: account) }
             } else if impact.tone == .over {
                 return AppLocale.string("\(line.name) est dépassée : le surplus sort de ton disponible.")
             }

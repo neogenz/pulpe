@@ -15,6 +15,14 @@ struct SeparatedAccountCopyTests {
         )
     }
 
+    @Test("CA29: the movement sheet names the separated account the Carreleur surplus leaves")
+    func movementSheetOverrunSentence() {
+        #expect(
+            MovementSheet.separatedOverrunSentence(line: "Carreleur", account: "Chantier Dupont")
+                == "Carreleur est dépassée : le surplus sort de Chantier Dupont."
+        )
+    }
+
     // MARK: - CA29 template propagation
 
     private static func monthLine(manuallyAdjusted: Bool = false) -> BudgetLine {
