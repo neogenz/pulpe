@@ -1,4 +1,8 @@
-import type { Asset, SupportedCurrency } from "pulpe-shared";
+import {
+  type Asset,
+  isAccountOffered,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
@@ -20,6 +24,12 @@ import {
   type NetWorthGroup,
   showsConversion,
 } from "../net-worth-sections";
+
+const BADGE_KEYS = {
+  overdraft: "netWorth.badgeOverdraft",
+  excluded: "netWorth.badgeExcluded",
+  separated: "netWorth.account.separatedBadge",
+} as const;
 
 export interface AssetActions {
   /** The element's detail and history; the menu still edits in place. */
@@ -169,16 +179,17 @@ function AssetRow({
     ? `≈ ${formatCurrency(asset.convertedValue ?? 0, baseCurrency)}`
     : null;
   const badges = assetBadges(asset);
-  const badgeLabels = [
-    ...(isDefault ? [t("netWorth.account.defaultBadge")] : []),
-    ...badges.map((badge) =>
-      t(
-        badge === "overdraft"
-          ? "netWorth.badgeOverdraft"
-          : "netWorth.badgeExcluded",
-      ),
-    ),
+  const calm = theme.colors.primary;
+  const chips = [
+    ...(isDefault
+      ? [{ label: t("netWorth.account.defaultBadge"), tint: calm }]
+      : []),
+    ...badges.map((badge) => ({
+      label: t(BADGE_KEYS[badge]),
+      tint: badge === "separated" ? calm : financial.overBudget,
+    })),
   ];
+  const badgeLabels = chips.map((chip) => chip.label);
   // The row's own label hides its children from TalkBack: the badges go in it too.
   const rowLabel = [asset.name, value, converted, caption, ...badgeLabels]
     .filter(Boolean)
@@ -214,17 +225,10 @@ function AssetRow({
       >
         {caption}
       </Text>
-      {badgeLabels.length > 0 && (
+      {chips.length > 0 && (
         <View style={styles.badges}>
-          {badgeLabels.map((label, index) => (
-            <StateChip
-              key={label}
-              tint={
-                isDefault && index === 0
-                  ? theme.colors.primary
-                  : financial.overBudget
-              }
-            >
+          {chips.map(({ label, tint }) => (
+            <StateChip key={label} tint={tint}>
               {label}
             </StateChip>
           ))}
@@ -277,22 +281,28 @@ function AssetRow({
               }}
             />
           )}
-          {!isArchived && (
-            <Menu.Item
-              leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
-              style={styles.wideMenuItem}
-              contentStyle={styles.wideMenuItem}
-              title={t(
-                isDefault
-                  ? "netWorth.account.unsetDefault"
-                  : "netWorth.account.setDefault",
-              )}
-              onPress={() => {
-                setMenuVisible(false);
-                actions.toggleDefault(asset);
-              }}
-            />
-          )}
+          {!isArchived &&
+            (isDefault ||
+              isAccountOffered(
+                [asset],
+                { list: "defaultAccount" },
+                asset.id,
+              )) && (
+              <Menu.Item
+                leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
+                style={styles.wideMenuItem}
+                contentStyle={styles.wideMenuItem}
+                title={t(
+                  isDefault
+                    ? "netWorth.account.unsetDefault"
+                    : "netWorth.account.setDefault",
+                )}
+                onPress={() => {
+                  setMenuVisible(false);
+                  actions.toggleDefault(asset);
+                }}
+              />
+            )}
           <Menu.Item
             leadingIcon={
               isArchived ? "archive-arrow-up-outline" : "archive-outline"

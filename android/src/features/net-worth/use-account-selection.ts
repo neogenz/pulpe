@@ -1,4 +1,4 @@
-import { FEATURE_FLAGS } from "pulpe-shared";
+import { accountChoices, FEATURE_FLAGS } from "pulpe-shared";
 import { useState } from "react";
 
 import { useFeatureFlag } from "@/core/observability/feature-flags";
@@ -6,25 +6,26 @@ import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 
 import {
   accountChange,
-  accountChoices,
-  isAccountOffered,
+  isAccountFieldShown,
   startAccount,
 } from "./account-link";
 import { useNetWorth } from "./net-worth-queries";
 
 /**
  * What « Compte » may be set to, `current` included even archived, and the
- * default as long as it is still active.
+ * default as long as it is still active. `defaultChoices` is the list of the
+ * « Compte par défaut » setting: never a separated account.
  */
 export function useAccountChoices(current: string | null = null) {
   const isFlagOn = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
   const netWorth = useNetWorth(isFlagOn);
   const settings = useUserSettings();
   const assets = netWorth.data?.assets ?? [];
-  const active = accountChoices(assets);
+  const active = accountChoices(assets, { list: "account" });
   return {
-    choices: accountChoices(assets, current),
-    isOffered: isAccountOffered(isFlagOn, active),
+    choices: accountChoices(assets, { list: "account", selectedId: current }),
+    defaultChoices: accountChoices(assets, { list: "defaultAccount" }),
+    isOffered: isAccountFieldShown(isFlagOn, active),
     // An archived or deleted element reads as « Aucun »: the server clears it too.
     defaultId: startAccount(settings.data?.defaultAccountId ?? null, active),
   };

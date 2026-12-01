@@ -1,3 +1,5 @@
+import { accountChoices, isAccountOffered } from "pulpe-shared";
+
 import {
   CARTE,
   COMPTE_COURANT,
@@ -9,48 +11,84 @@ import {
 
 import {
   accountChange,
-  accountChoices,
   accountConflicts,
   defaultAfterToggle,
-  isAccountOffered,
+  isAccountFieldShown,
   isDefaultAccount,
   startAccount,
 } from "./account-link";
 
 const assets = contractAssets();
-const choices = accountChoices(assets);
+const list = { list: "account" } as const;
+const choices = accountChoices(assets, list);
+const separated = contractAssets([{}, { separatedFromBudget: true }]);
 
-describe("accountChoices (CA1)", () => {
-  it("lists what I have, then what I owe, active ones only", () => {
-    expect(choices.own.map((asset) => asset.name)).toEqual([
+describe("the « Compte » list comes from the shared function (CA7, CA18)", () => {
+  it("lists what I have, then what I owe, then the separated ones", () => {
+    const grouped = accountChoices(separated, list);
+    expect(grouped.own.map((asset) => asset.name)).toEqual([
       "Compte courant",
-      "Revolut",
       "Livret",
     ]);
-    expect(choices.owe.map((asset) => asset.name)).toEqual([
+    expect(grouped.owe.map((asset) => asset.name)).toEqual([
       "Leasing",
       "Carte de crédit",
     ]);
-    const archived = accountChoices(
-      contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
-    );
-    expect(archived.own.map((asset) => asset.id)).not.toContain(REVOLUT);
+    expect(grouped.separated.map((asset) => asset.name)).toEqual(["Revolut"]);
   });
 
-  it("keeps the archived account a movement already has (CA24)", () => {
-    const kept = accountChoices(
-      contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
-      REVOLUT,
+  it("keeps the archived account a movement already has, in its own group (CA18)", () => {
+    const archived = contractAssets([
+      {},
+      { separatedFromBudget: true, archivedAt: "2026-11-02T00:00:00.000Z" },
+    ]);
+    expect(accountChoices(archived, list).separated.map((a) => a.id)).toEqual(
+      [],
     );
-    expect(kept.own.map((asset) => asset.id)).toContain(REVOLUT);
+    expect(
+      accountChoices(archived, {
+        list: "account",
+        selectedId: REVOLUT,
+      }).separated.map((a) => a.id),
+    ).toEqual([REVOLUT]);
   });
 });
 
-describe("isAccountOffered (CA2)", () => {
-  it("is absent with the flag off or with no active element", () => {
-    expect(isAccountOffered(true, choices)).toBe(true);
-    expect(isAccountOffered(false, choices)).toBe(false);
-    expect(isAccountOffered(true, accountChoices([]))).toBe(false);
+describe("the default account is never separated (CA5)", () => {
+  it("leaves a separated account out of the setting and its menu entry", () => {
+    const request = { list: "defaultAccount" } as const;
+    const offered = accountChoices(separated, request);
+    expect(offered.separated).toEqual([]);
+    expect([...offered.own, ...offered.owe].map((a) => a.id)).not.toContain(
+      REVOLUT,
+    );
+    expect(isAccountOffered(separated, request, REVOLUT)).toBe(false);
+    expect(isAccountOffered(separated, request, LIVRET)).toBe(true);
+  });
+
+  it("does not start a movement on a separated default", () => {
+    expect(startAccount(REVOLUT, accountChoices(separated, list))).toBeNull();
+  });
+});
+
+describe("isAccountFieldShown (CA4)", () => {
+  it("is absent with the flag off or with no account to choose from", () => {
+    expect(isAccountFieldShown(true, choices)).toBe(true);
+    expect(isAccountFieldShown(false, choices)).toBe(false);
+    expect(isAccountFieldShown(true, accountChoices([], list))).toBe(false);
+  });
+
+  it("is present when only separated accounts remain", () => {
+    const onlySeparated = contractAssets([
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+    ]);
+    expect(isAccountFieldShown(true, accountChoices(onlySeparated, list))).toBe(
+      true,
+    );
   });
 });
 
@@ -68,6 +106,7 @@ describe("startAccount (CA3, CA29, CA33, CA45)", () => {
   it("ignores a default that is no longer active (CA35)", () => {
     const withoutRevolut = accountChoices(
       contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
+      list,
     );
     expect(startAccount(REVOLUT, withoutRevolut)).toBeNull();
   });

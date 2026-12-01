@@ -1,6 +1,7 @@
 import type { Asset, AssetCategory } from "pulpe-shared";
 
 import {
+  assetCreatePayload,
   assetDraftFrom,
   assetEdit,
   choiceForName,
@@ -116,5 +117,37 @@ describe("draft", () => {
     expect(assetEdit({ ...draft, amount: 12_000 }, original)).toEqual({
       value: 12_000,
     });
+  });
+});
+
+describe("the setting « Compter dans mon budget du mois » (CA1, CA2, CA6)", () => {
+  it("starts on yes and creates an account in the budget", () => {
+    const draft = emptyAssetDraft("CHF");
+
+    expect(draft.countsInBudget).toBe(true);
+    expect(assetCreatePayload(draft, A).separatedFromBudget).toBe(false);
+  });
+
+  it("creates a separated account once set to no", () => {
+    const draft = { ...emptyAssetDraft("CHF"), countsInBudget: false };
+
+    expect(assetCreatePayload(draft, A).separatedFromBudget).toBe(true);
+  });
+
+  it("reads the stored side, and sends it only when it changed", () => {
+    const stored = asset({ separatedFromBudget: true });
+    const draft = assetDraftFrom(stored);
+
+    expect(draft.countsInBudget).toBe(false);
+    expect(assetEdit(draft, stored)).toEqual({});
+    expect(assetEdit({ ...draft, countsInBudget: true }, stored)).toEqual({
+      separatedFromBudget: false,
+    });
+    expect(
+      assetEdit(
+        { ...assetDraftFrom(asset({})), countsInBudget: false },
+        asset({}),
+      ),
+    ).toEqual({ separatedFromBudget: true });
   });
 });

@@ -1,6 +1,7 @@
 import {
   type Asset,
   CURRENCY_METADATA,
+  FEATURE_FLAGS,
   type NetWorth,
   type SupportedCurrency,
 } from "pulpe-shared";
@@ -9,6 +10,8 @@ import { StyleSheet, View } from "react-native";
 import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { useFeatureFlag } from "@/core/observability/feature-flags";
+import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { AmountField } from "@/core/ui/amount-field";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
@@ -73,6 +76,8 @@ export function AssetFormSheet({
   const categories = netWorth?.categories ?? [];
   const assets = netWorth?.assets ?? [];
   const isEditing = asset !== undefined;
+  const isFlagOn = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
+  const defaultAccountId = useUserSettings().data?.defaultAccountId ?? null;
 
   const optionsFor = (direction: Asset["direction"]) =>
     typeOptions(
@@ -152,6 +157,9 @@ export function AssetFormSheet({
           ...(edit.name !== undefined && { name: edit.name }),
           ...(edit.category !== undefined && {
             categoryId: await resolveCategoryId(edit.category),
+          }),
+          ...(edit.separatedFromBudget !== undefined && {
+            separatedFromBudget: edit.separatedFromBudget,
           }),
         };
         if (Object.keys(changes).length > 0) {
@@ -266,6 +274,42 @@ export function AssetFormSheet({
         </View>
       )}
 
+      {isFlagOn && (
+        <View style={styles.countsField}>
+          <View style={styles.toggleRow}>
+            <Text variant="bodyLarge" style={styles.toggleLabel}>
+              {t("netWorth.form.countsInBudget")}
+            </Text>
+            <Switch
+              testID="counts-in-budget"
+              value={draft.countsInBudget}
+              onValueChange={(countsInBudget) => change({ countsInBudget })}
+              accessibilityLabel={t("netWorth.form.countsInBudget")}
+            />
+          </View>
+          {!draft.countsInBudget && (
+            <Text
+              variant="labelMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {t("netWorth.form.separatedHint")}
+            </Text>
+          )}
+          {!draft.countsInBudget &&
+            asset !== undefined &&
+            asset.id === defaultAccountId && (
+              <Text
+                variant="labelMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {t("netWorth.form.separatedDefaultWarning", {
+                  name: asset.name,
+                })}
+              </Text>
+            )}
+        </View>
+      )}
+
       <TextInput
         mode="outlined"
         label={t("netWorth.form.name")}
@@ -368,6 +412,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   toggleLabel: { flex: 1 },
+  countsField: { gap: SPACING.xs },
   typeField: { gap: SPACING.sm },
   typeChips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   footerActions: { flexDirection: "row", justifyContent: "space-between" },

@@ -44,3 +44,26 @@ export function contractAssets(overrides: Partial<Asset>[] = []): Asset[] {
     element(CARTE, "Carte de crédit", "owe", 200),
   ].map((asset, index) => ({ ...asset, ...overrides[index] }));
 }
+
+export const DUPONT = "00000000-0000-4000-8000-0000000000e1";
+
+/**
+ * The jeu d'essai of PUL-389: « Compte courant » 5 000 in the budget and
+ * « Chantier Dupont » 20 000 set apart from it; the month's disponible is 6 000.
+ */
+export function separatedAccounts(overrides: Partial<Asset>[] = []): Asset[] {
+  const [courant] = contractAssets();
+  return [
+    { ...courant, ...overrides[0] },
+    {
+      ...courant,
+      id: DUPONT,
+      name: "Chantier Dupont",
+      separatedFromBudget: true,
+      latestValue: 20_000,
+      recordedValue: 20_000,
+      convertedValue: 20_000,
+      ...overrides[1],
+    },
+  ];
+}

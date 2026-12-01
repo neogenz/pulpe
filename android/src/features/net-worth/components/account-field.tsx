@@ -1,3 +1,4 @@
+import type { AccountChoices, Asset } from "pulpe-shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { TextInput } from "react-native-paper";
@@ -8,11 +9,11 @@ import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 
-import { type AccountChoices, accountConflicts } from "../account-link";
+import { accountConflicts } from "../account-link";
 import { AccountChoiceList } from "./account-choice-list";
 
 interface AccountFieldProps {
-  choices: AccountChoices;
+  choices: AccountChoices<Asset>;
   /** The element id, `null` for « Aucun ». */
   value: string | null;
   onChange: (id: string | null) => void;
@@ -36,8 +37,9 @@ export function AccountField({
   const [isPicking, setPicking] = useState(false);
   const label = t("netWorth.account.label");
   const shown =
-    [...choices.own, ...choices.owe].find((asset) => asset.id === value)
-      ?.name ?? t("netWorth.account.none");
+    [...choices.own, ...choices.owe, ...choices.separated].find(
+      (asset) => asset.id === value,
+    )?.name ?? t("netWorth.account.none");
   const hasConflict = accountConflicts(value, link);
 
   return (

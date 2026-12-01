@@ -6,19 +6,19 @@ import { Card } from "@/core/ui/card";
 import { SPACING } from "@/core/ui/theme";
 import { SettingsSection } from "@/features/account/components/settings-section";
 
-import type { AccountChoices } from "../account-link";
+import type { AccountChoices, Asset } from "pulpe-shared";
 
 const NONE = "none";
 
 interface AccountChoiceListProps {
-  choices: AccountChoices;
+  choices: AccountChoices<Asset>;
   /** The element id, `null` for « Aucun ». */
   value: string | null;
   onChange: (id: string | null) => void;
 }
 
 /**
- * « Aucun », then what I have, then what I owe: the one list behind the
+ * « Aucun », then what I have, what I owe, and the accounts apart from the budget: the one list behind the
  * « Compte » of a form and the « Compte par défaut » setting (CA1, CA28).
  */
 export function AccountChoiceList({
@@ -30,6 +30,11 @@ export function AccountChoiceList({
   const groups = [
     { key: "own", title: t("netWorth.have"), assets: choices.own },
     { key: "owe", title: t("netWorth.owe"), assets: choices.owe },
+    {
+      key: "separated",
+      title: t("netWorth.account.separatedGroup"),
+      assets: choices.separated,
+    },
   ].filter((group) => group.assets.length > 0);
 
   return (

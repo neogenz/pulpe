@@ -19,6 +19,8 @@ export interface AssetFormDraft {
   /** Always a magnitude; `isOverdraft` carries the sign of an account. */
   amount: number | null;
   isOverdraft: boolean;
+  /** « Compter dans mon budget du mois »: off sets the account apart from the budget. */
+  countsInBudget: boolean;
 }
 
 /** Keys under `netWorth.starter.*`, translated where they are shown. */
@@ -35,6 +37,7 @@ export function emptyAssetDraft(currency: SupportedCurrency): AssetFormDraft {
     category: null,
     amount: null,
     isOverdraft: false,
+    countsInBudget: true,
   };
 }
 
@@ -46,6 +49,7 @@ export function assetDraftFrom(asset: Asset): AssetFormDraft {
     category: { kind: "existing", id: asset.categoryId },
     amount: Math.abs(asset.latestValue),
     isOverdraft: asset.direction === "own" && asset.latestValue < 0,
+    countsInBudget: !asset.separatedFromBudget,
   };
 }
 
@@ -137,7 +141,7 @@ export function assetCreatePayload(
     currency: draft.currency,
     direction: draft.direction,
     inPulpe: false,
-    separatedFromBudget: false,
+    separatedFromBudget: !draft.countsInBudget,
     value: signedValue(draft) ?? 0,
   };
 }
@@ -146,6 +150,7 @@ export interface AssetEdit {
   name?: string;
   category?: AssetCategoryChoice;
   value?: number;
+  separatedFromBudget?: boolean;
 }
 
 /**
@@ -162,5 +167,8 @@ export function assetEdit(draft: AssetFormDraft, original: Asset): AssetEdit {
   if (draft.category !== null && !unchanged) edit.category = draft.category;
   const value = signedValue(draft);
   if (value !== null && value !== original.latestValue) edit.value = value;
+  if (draft.countsInBudget === original.separatedFromBudget) {
+    edit.separatedFromBudget = !draft.countsInBudget;
+  }
   return edit;
 }

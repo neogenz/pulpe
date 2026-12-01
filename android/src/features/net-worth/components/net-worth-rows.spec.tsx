@@ -139,6 +139,30 @@ describe("a row opens the element's detail (PUL-379)", () => {
   });
 });
 
+describe("a separated account (PUL-389 CA3, CA5)", () => {
+  const separated = [{}, { separatedFromBudget: true }];
+
+  it("CA3 wears « Séparé du budget », said to TalkBack too", async () => {
+    const view = await card(separated);
+
+    expect(view.getAllByText("Séparé du budget")).toHaveLength(1);
+    expect(
+      view.getByRole("button", { name: /^Revolut, .*Séparé du budget/ }),
+    ).toBeTruthy();
+    expect(view.queryAllByText("Séparé du budget")).toHaveLength(1);
+  });
+
+  it("CA5 offers « Utiliser par défaut dans le budget » to every account but it", async () => {
+    const view = await card(separated);
+
+    await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
+    expect(view.queryByText("Utiliser par défaut dans le budget")).toBeNull();
+
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+    expect(view.getByText("Utiliser par défaut dans le budget")).toBeTruthy();
+  });
+});
+
 describe("a row at large text", () => {
   afterEach(() => {
     mockFontScale = 1;

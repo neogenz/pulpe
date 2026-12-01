@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import { queryClient } from "@/core/query/query-client";
+import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 
 import { followAccounts } from "./follow-accounts";
@@ -83,8 +84,17 @@ export function useCreateAsset() {
   return useNetWorthMutation(createAsset);
 }
 
+/** Separating an account clears the default account on the server: read the settings again. */
 export function useUpdateAsset() {
-  return useNetWorthMutation(updateAsset);
+  return useNetWorthMutation(
+    async (input: Parameters<typeof updateAsset>[0]) => {
+      const record = await updateAsset(input);
+      if (input.changes.separatedFromBudget === true) {
+        await invalidateUserSettings();
+      }
+      return record;
+    },
+  );
 }
 
 export function useDeleteAsset() {

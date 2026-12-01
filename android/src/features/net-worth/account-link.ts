@@ -1,34 +1,14 @@
-import type { Asset } from "pulpe-shared";
+import type { AccountChoices, Asset } from "pulpe-shared";
 
-/** The elements a movement may be attached to: « ce que j'ai », then « ce que je dois ». */
-export interface AccountChoices {
-  own: Asset[];
-  owe: Asset[];
-}
-
-/**
- * Active elements, plus `current` even archived: an archived one no longer
- * moves when I check, but a movement keeps the account it has (CA24).
- */
-export function accountChoices(
-  assets: Asset[],
-  current: string | null = null,
-): AccountChoices {
-  const offered = assets.filter(
-    (asset) => asset.archivedAt === null || asset.id === current,
-  );
-  return {
-    own: offered.filter((asset) => asset.direction === "own"),
-    owe: offered.filter((asset) => asset.direction === "owe"),
-  };
-}
-
-/** Absent with the flag off or with no element to choose from (CA2, CA28). */
-export function isAccountOffered(
+/** Absent with the flag off or with no account to choose from (CA2, CA4, CA28). */
+export function isAccountFieldShown(
   isFlagOn: boolean,
-  choices: AccountChoices,
+  choices: AccountChoices<Asset>,
 ): boolean {
-  return isFlagOn && choices.own.length + choices.owe.length > 0;
+  return (
+    isFlagOn &&
+    choices.own.length + choices.owe.length + choices.separated.length > 0
+  );
 }
 
 /**
@@ -37,7 +17,7 @@ export function isAccountOffered(
  */
 export function startAccount(
   defaultId: string | null,
-  choices: AccountChoices,
+  choices: AccountChoices<Asset>,
   link: string | null = null,
 ): string | null {
   const isActive = [...choices.own, ...choices.owe].some(
