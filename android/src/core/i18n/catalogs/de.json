@@ -318,7 +318,7 @@
           "search": "Planung suchen",
           "title": "In welcher Planung?",
           "unplannedHint": "Keine Planung: dein Verfügbares sinkt",
-          "separatedSection": "%{name} · Getrennt vom Budget",
+          "separatedSection": "%{name} · Vom Budget getrennt",
           "unplannedVerdict": "Keine Planung: %{verdict}"
         },
         "placeholders": {
@@ -1394,8 +1394,8 @@
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
       "setDefault": "Im Budget als Standard verwenden",
       "unsetDefault": "Nicht mehr als Standard verwenden",
-      "separatedGroup": "Getrennt vom Budget",
-      "separatedBadge": "Getrennt vom Budget"
+      "separatedGroup": "Vom Budget getrennt",
+      "separatedBadge": "Vom Budget getrennt"
     },
     "detail": {
       "back": "Zurück zu Mein Vermögen",

@@ -806,7 +806,7 @@
     "viewModeLabel": "Display mode",
     "transactionActions": "Actions",
     "separatedAccount": {
-      "badge": "Set apart from the budget",
+      "badge": "Separate from budget",
       "notCounted": "Not counted in Available to spend",
       "totals": "Income {{income}} · Expenses {{expenses}}"
     }
@@ -1671,7 +1671,7 @@
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
       "defaultBadge": "Default",
-      "groupSeparated": "Set apart from the budget"
+      "groupSeparated": "Separate from budget"
     },
     "detail": {
       "back": "Back to My net worth",
