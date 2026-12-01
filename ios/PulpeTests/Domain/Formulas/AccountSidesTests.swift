@@ -120,7 +120,9 @@ struct AccountSidesTests {
 
     // MARK: - movementSide
 
-    private static let lineAccountIds = ["carreleur": "chantier-dupont", "salaire": "compte-courant"]
+    private static let lineAccountIds: [String: String?] = [
+        "carreleur": "chantier-dupont", "salaire": "compte-courant", "libre": nil,
+    ]
 
     private func side(_ accountId: String?, budgetLineId: String? = nil) -> AccountSide {
         AccountSides.movementSide(
@@ -146,6 +148,23 @@ struct AccountSidesTests {
     func movementSide_ca12_aRealFollowsTheAccountOfItsPrevision() {
         #expect(side(nil, budgetLineId: "carreleur") == .separated)
         #expect(side(nil, budgetLineId: "salaire") == .budget)
+    }
+
+    @Test
+    func movementSide_aRealWhosePrevisionIsGoneTakesItsOwnAccount() {
+        #expect(side("chantier-dupont", budgetLineId: "removed") == .separated)
+        #expect(side("compte-courant", budgetLineId: "removed") == .budget)
+    }
+
+    @Test
+    func movementSide_aRealWhosePrevisionIsKnownFollowsThePrevisionNotItsOwnAccount() {
+        #expect(side("chantier-dupont", budgetLineId: "salaire") == .budget)
+        #expect(side("compte-courant", budgetLineId: "carreleur") == .separated)
+    }
+
+    @Test
+    func movementSide_aRealAttachedToAPrevisionWithoutAccountStaysInTheBudgetEvenWithASeparatedAccount() {
+        #expect(side("chantier-dupont", budgetLineId: "libre") == .budget)
     }
 
     // MARK: - splitBySide
@@ -184,6 +203,21 @@ struct AccountSidesTests {
 
         #expect(budget.budgetLines == [salaire])
         #expect(separated["chantier-dupont"]?.budgetLines == [assurance])
+    }
+
+    @Test
+    func splitBySide_aRealAttachedToAPrevisionWithoutAccountStaysInTheBudgetEvenWithASeparatedAccount() {
+        let libre = line("libre", account: nil)
+        let libreReal = transaction("libre-real", account: "chantier-dupont", budgetLineId: "libre")
+
+        let (budget, separated) = AccountSides.splitBySide(
+            budgetLines: [libre],
+            transactions: [libreReal],
+            separatedIds: AccountSides.separatedAccountIds(Self.accounts)
+        )
+
+        #expect(budget == SideMovements(budgetLines: [libre], transactions: [libreReal]))
+        #expect(separated.isEmpty)
     }
 
     @Test

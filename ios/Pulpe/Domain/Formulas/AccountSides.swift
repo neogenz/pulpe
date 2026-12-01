@@ -55,16 +55,17 @@ enum AccountSides {
         Set(accounts.filter(\.separatedFromBudget).map(\.id))
     }
 
-    /// Each line's « Compte » by line id, as `movementSide` reads it.
-    static func lineAccountIds(_ lines: [some AccountSideLine]) -> [String: String] {
-        lines.reduce(into: [:]) { ids, line in ids[line.id] = line.accountId }
+    /// Each line's « Compte » by line id, as `movementSide` reads it. A line without account is
+    /// kept with a nil value: its reals stay in the budget.
+    static func lineAccountIds(_ lines: [some AccountSideLine]) -> [String: String?] {
+        lines.reduce(into: [:]) { ids, line in ids.updateValue(line.accountId, forKey: line.id) }
     }
 
     static func movementSide(
         accountId: String?,
         budgetLineId: String?,
         separatedIds: Set<String>,
-        lineAccountIds: [String: String]
+        lineAccountIds: [String: String?]
     ) -> AccountSide {
         let sideAccountId = sideAccountId(
             accountId: accountId, budgetLineId: budgetLineId, lineAccountIds: lineAccountIds
@@ -134,13 +135,14 @@ enum AccountSides {
         return (choices.own + choices.owe + choices.separated).contains { $0.id == accountId }
     }
 
-    /// The account that decides the side: the prévision's for an attached real.
+    /// The account that decides the side: the prévision's for an attached real; its own once the
+    /// prévision is gone (a removed prévision's reals carry its account, see `MonthMovements`).
     private static func sideAccountId(
         accountId: String?,
         budgetLineId: String?,
-        lineAccountIds: [String: String]
+        lineAccountIds: [String: String?]
     ) -> String? {
-        guard let budgetLineId else { return accountId }
-        return lineAccountIds[budgetLineId]
+        guard let budgetLineId, let lineAccountId = lineAccountIds[budgetLineId] else { return accountId }
+        return lineAccountId
     }
 }

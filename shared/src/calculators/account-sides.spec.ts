@@ -126,6 +126,7 @@ describe('movementSide', () => {
   const lineAccountIds = new Map<string, string | null>([
     ['carreleur', 'chantier-dupont'],
     ['salaire', 'compte-courant'],
+    ['libre', null],
   ]);
 
   it('CA14: a movement without an account stays in the budget', () => {
@@ -154,6 +155,50 @@ describe('movementSide', () => {
     expect(
       movementSide(
         { accountId: null, budgetLineId: 'salaire' },
+        separated,
+        lineAccountIds,
+      ),
+    ).toBe('budget');
+  });
+
+  it('a real whose prévision is gone takes its own account', () => {
+    expect(
+      movementSide(
+        { accountId: 'chantier-dupont', budgetLineId: 'removed' },
+        separated,
+        lineAccountIds,
+      ),
+    ).toBe('separated');
+    expect(
+      movementSide(
+        { accountId: 'compte-courant', budgetLineId: 'removed' },
+        separated,
+        lineAccountIds,
+      ),
+    ).toBe('budget');
+  });
+
+  it('a real whose prévision is known follows the prévision, not its own account', () => {
+    expect(
+      movementSide(
+        { accountId: 'chantier-dupont', budgetLineId: 'salaire' },
+        separated,
+        lineAccountIds,
+      ),
+    ).toBe('budget');
+    expect(
+      movementSide(
+        { accountId: 'compte-courant', budgetLineId: 'carreleur' },
+        separated,
+        lineAccountIds,
+      ),
+    ).toBe('separated');
+  });
+
+  it('a real attached to a prévision without account stays in the budget, even when it carries a separated account', () => {
+    expect(
+      movementSide(
+        { accountId: 'chantier-dupont', budgetLineId: 'libre' },
         separated,
         lineAccountIds,
       ),
@@ -198,6 +243,24 @@ describe('splitBySide', () => {
 
     expect(budget.budgetLines).toEqual([salaire]);
     expect(separated.get('chantier-dupont')?.budgetLines).toEqual([assurance]);
+  });
+
+  it('a real attached to a prévision without account stays in the budget, even when it carries a separated account', () => {
+    const libre = { id: 'libre', accountId: null };
+    const libreReal = {
+      id: 'libre-real',
+      accountId: 'chantier-dupont',
+      budgetLineId: 'libre',
+    };
+
+    const { budget, separated } = splitBySide(
+      [libre],
+      [libreReal],
+      separatedAccountIds(ACCOUNTS),
+    );
+
+    expect(budget).toEqual({ budgetLines: [libre], transactions: [libreReal] });
+    expect(separated.size).toBe(0);
   });
 
   it('returns the lists unchanged without a separated account', () => {

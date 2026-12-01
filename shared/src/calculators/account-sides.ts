@@ -52,12 +52,18 @@ export function separatedAccountIds(
   );
 }
 
-/** The account that decides the side: the prévision's for an attached real. */
+/**
+ * The account that decides the side: the prévision's for a real attached to a
+ * known prévision; its own once the prévision is gone.
+ */
 function sideAccountId(
   movement: { accountId?: string | null; budgetLineId?: string | null },
   lineAccountIds: ReadonlyMap<string, string | null>,
 ): string | null {
-  if (movement.budgetLineId != null) {
+  if (
+    movement.budgetLineId != null &&
+    lineAccountIds.has(movement.budgetLineId)
+  ) {
     return lineAccountIds.get(movement.budgetLineId) ?? null;
   }
   return movement.accountId ?? null;
