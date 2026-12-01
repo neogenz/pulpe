@@ -35,8 +35,9 @@ enum NetWorthDefaultAccount {
         asset.archivedAt == nil && asset.id == defaultId
     }
 
-    static func offersMenuEntry(for asset: Asset, flagEnabled: Bool) -> Bool {
-        flagEnabled && asset.archivedAt == nil
+    /// A separated account is never the default (CA5): the shared function decides.
+    static func offersMenuEntry(for asset: Asset, in assets: [Asset], flagEnabled: Bool) -> Bool {
+        flagEnabled && AccountSides.isAccountOffered(assets, request: .defaultAccount, accountId: asset.id)
     }
 
     static func menuTitle(isDefault: Bool) -> String {
@@ -109,7 +110,11 @@ struct NetWorthAssetRow: View {
                         )
                     }
                     ForEach(asset.badges, id: \.self) { badge in
-                        PulpeChip(label: label(of: badge), style: .semantic(.financialOverBudget))
+                        if badge == .separated {
+                            SeparatedBadge()
+                        } else {
+                            PulpeChip(label: label(of: badge), style: .semantic(.financialOverBudget))
+                        }
                     }
                 }
                 .padding(.top, DesignTokens.Spacing.xs)
@@ -177,6 +182,7 @@ struct NetWorthAssetRow: View {
         switch badge {
         case .overdraft: AppLocale.string("Découvert")
         case .excluded: AppLocale.string("Hors total")
+        case .separated: AppLocale.string("Séparé du budget")
         }
     }
 }

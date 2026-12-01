@@ -152,14 +152,13 @@ extension SpreadExistingSource {
             let withoutSource = MonthLedger(
                 lines: ledger.lines,
                 transactions: ledger.transactions.filter { $0.id != id },
-                rollover: ledger.rollover
+                rollover: ledger.rollover,
+                sides: ledger.sides
             )
-            let planned = MovementImpact.forecast(
-                ledger: withoutSource, budgetId: ledger.lines.first?.budgetId ?? "", kind: kind, amount: share
-            )
+            let planned = MovementImpact.forecast(ledger: withoutSource, kind: kind, amount: share)
             return MovementImpact(
-                before: MovementImpact.between(ledger, ledger).before,
-                after: planned.after,
+                before: ledger.available,
+                after: planned?.after ?? withoutSource.available,
                 lineBefore: nil,
                 lineAfter: nil
             )

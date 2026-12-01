@@ -60,11 +60,17 @@ struct AccountPickerField: View {
     var didPrefill: Binding<Bool>?
     /// Alone in its own card, or a bare row for a `List`.
     var style: FormRowStyle = .standalone
+    /// The « Compte par défaut » setting: never a separated account (CA5).
+    var isDefaultAccountSetting = false
 
     @Environment(AssetStore.self) private var store
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(UserSettingsStore.self) private var settings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var choices: AccountChoices {
+        store.accountChoices(isDefaultAccountSetting ? .defaultAccount : .account(selectedId: selection))
+    }
 
     private var selectedAsset: Asset? {
         guard let selection else { return nil }
@@ -123,8 +129,13 @@ struct AccountPickerField: View {
         let none = AppLocale.string("Aucun")
         return Menu {
             savingsGoalPickerButton(title: none, isSelected: selection == nil) { selection = nil }
-            section(AppLocale.string("Ce que j'ai"), direction: .own)
-            section(AppLocale.string("Ce que je dois"), direction: .owe)
+            let choices = choices
+            section(AppLocale.string("Ce que j'ai"), assets: choices.own)
+            section(AppLocale.string("Ce que je dois"), assets: choices.owe)
+            section(
+                AppLocale.string("Séparés du budget"), assets: choices.separated,
+                subtitle: AppLocale.string("Séparé du budget")
+            )
         } label: {
             label(value: selectedAsset?.name ?? none, isPlaceholder: selectedAsset == nil)
         }
@@ -173,12 +184,11 @@ struct AccountPickerField: View {
     }
 
     @ViewBuilder
-    private func section(_ name: String, direction: AssetDirection) -> some View {
-        let assets = store.accountChoices(direction: direction, keeping: selection)
+    private func section(_ name: String, assets: [Asset], subtitle: String? = nil) -> some View {
         if !assets.isEmpty {
             Section(name) {
                 ForEach(assets) { asset in
-                    savingsGoalPickerButton(title: asset.name, isSelected: asset.id == selection) {
+                    savingsGoalPickerButton(title: asset.name, subtitle: subtitle, isSelected: asset.id == selection) {
                         selection = asset.id
                     }
                 }

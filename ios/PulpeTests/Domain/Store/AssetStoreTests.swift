@@ -152,6 +152,22 @@ struct AssetStoreTests {
         #expect(store.isLoading == false)
     }
 
+    @Test("CA7: the « Compte » list ends with the separated accounts, the default account list leaves them out")
+    func accountChoices_groupsTheSeparatedAccounts() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),
+            TestDataFactory.makeAsset(id: "chantier", name: "Chantier Dupont", separatedFromBudget: true),
+        ])
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+
+        let account = store.accountChoices(.account(selectedId: nil))
+        #expect(account.own.map(\.id) == ["courant"])
+        #expect(account.separated.map(\.id) == ["chantier"])
+        #expect(store.accountChoices(.defaultAccount).separated.isEmpty)
+    }
+
     @Test func readHelpers_splitActiveArchivedAndInPulpeAccounts() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
@@ -166,7 +182,7 @@ struct AssetStoreTests {
 
         #expect(store.archivedAssets.map(\.id) == ["old"])
         #expect(store.activeAssets(direction: .owe).map(\.id) == ["debt"])
-        #expect(store.accountChoices(direction: .own, keeping: nil).map(\.id).contains("old") == false)
-        #expect(store.accountChoices(direction: .own, keeping: "old").map(\.id).contains("old"))
+        #expect(store.accountChoices(.account(selectedId: nil)).own.map(\.id).contains("old") == false)
+        #expect(store.accountChoices(.account(selectedId: "old")).own.map(\.id).contains("old"))
     }
 }

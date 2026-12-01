@@ -50,6 +50,10 @@ struct BudgetDetailsScreenState: Equatable {
     /// are dropped so the view never renders a header without rows.
     let sections: [Section]
 
+    /// One section per separated account, after the budget's own (PUL-389): its rows pass the same
+    /// pointed filter and search, its totals ignore them.
+    let separated: [SeparatedSection]
+
     /// Free (unallocated) transactions matching the current checked + search
     /// filters, in source order.
     let free: [FreeTransactionItem]
@@ -114,6 +118,7 @@ struct BudgetDetailsScreenState: Equatable {
         hero: HeroState.empty,
         rollover: nil,
         sections: [],
+        separated: [],
         free: [],
         kindCounts: .zero,
         checkedCounts: .zero,
@@ -183,6 +188,18 @@ struct BudgetDetailsScreenState: Equatable {
         /// What the header states on the right: each row's shown amount, max(planned, spent).
         var total: Decimal = 0
         var id: TransactionKind { kind }
+    }
+
+    /// A separated account's movements for the month. `income` and `expenses` are the section's
+    /// totals, a prévision counted at the larger of its amount and its movements.
+    struct SeparatedSection: Identifiable, Equatable {
+        let accountId: String
+        let name: String
+        let items: [LineItem]
+        let free: [FreeTransactionItem]
+        let income: Decimal
+        let expenses: Decimal
+        var id: String { accountId }
     }
 
     struct LineItem: Identifiable, Equatable {

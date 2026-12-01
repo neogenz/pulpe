@@ -6,6 +6,8 @@ struct BudgetLineHeroCard: View {
     let line: BudgetLine
     let consumption: BudgetFormulas.Consumption
     let currency: SupportedCurrency
+    /// The separated account the prévision is filed under: its overrun never reaches the disponible.
+    var separatedAccountName: String?
     let onCatchUp: () -> Void
 
     var body: some View {
@@ -44,7 +46,7 @@ struct BudgetLineHeroCard: View {
 
             statusSentence(isOverrun: isOverrun)
 
-            if isOverrun {
+            if isOverrun, separatedAccountName == nil {
                 Button { onCatchUp() } label: {
                     Text("Rattraper sur une autre prévision")
                         .frame(maxWidth: .infinity)
@@ -72,7 +74,9 @@ struct BudgetLineHeroCard: View {
             let over = (-left).asAmount(for: currency)
             (Text("\(over) au-delà du prévu").bold().foregroundStyle(Color.financialOverBudget)
                 + Text(verbatim: ". ")
-                + Text("Ces \(over) sortent de ton disponible, sauf si tu les reprends sur une autre prévision."))
+                + (separatedAccountName.map {
+                    Text("Ces \(over) ne sortent pas de ton disponible : \($0) est séparé du budget.")
+                } ?? Text("Ces \(over) sortent de ton disponible, sauf si tu les reprends sur une autre prévision.")))
                 .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.textPrimary)
                 .monospacedDigit()

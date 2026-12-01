@@ -44,7 +44,7 @@ extension BudgetDetailsCoordinator {
     ) {
         guard !line.isChecked, line.kind.isOutflow else { return }
 
-        let consumed = dataStore.transactions
+        let consumed = dataStore.storedTransactions
             .filter { $0.budgetLineId == line.id && $0.isChecked && $0.kind.isOutflow }
             .reduce(Decimal.zero) { $0 + $1.amount }
         let effective = max(line.amount, consumed)
@@ -116,11 +116,11 @@ extension BudgetDetailsCoordinator {
         guard let pending = mutationQueue.popLast() else { return }
         switch pending {
         case .transaction(let restored):
-            if !dataStore.transactions.contains(where: { $0.id == restored.id }) {
+            if !dataStore.storedTransactions.contains(where: { $0.id == restored.id }) {
                 dataStore.appendTransaction(restored)
             }
         case .budgetLine(let restored):
-            if !dataStore.budgetLines.contains(where: { $0.id == restored.id }) {
+            if !dataStore.storedBudgetLines.contains(where: { $0.id == restored.id }) {
                 dataStore.appendBudgetLine(restored)
             }
         }

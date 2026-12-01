@@ -100,6 +100,8 @@ struct NetWorthSections: Equatable {
 enum NetWorthBadge: Equatable {
     case overdraft
     case excluded
+    /// Its movements stay out of « Disponible à dépenser » (PUL-389).
+    case separated
 }
 
 extension Asset {
@@ -109,6 +111,7 @@ extension Asset {
         var badges: [NetWorthBadge] = []
         if direction == .own, latestValue < 0 { badges.append(.overdraft) }
         if isActive, convertedValue == nil { badges.append(.excluded) }
+        if separatedFromBudget { badges.append(.separated) }
         return badges
     }
 

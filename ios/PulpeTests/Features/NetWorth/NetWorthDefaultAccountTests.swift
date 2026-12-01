@@ -60,11 +60,24 @@ struct NetWorthDefaultAccountTests {
     @Test("The menu entry is offered on an active element only, and only with the flag on")
     func menuEntry_activeOnly() {
         let archived = TestDataFactory.makeAsset(id: "old", archivedAt: TestDataFactory.fixedDate)
-        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, flagEnabled: true))
-        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.leasing, flagEnabled: true))
-        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: archived, flagEnabled: true))
-        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, flagEnabled: false))
+        let assets = [Self.checking, Self.leasing, archived]
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: true))
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.leasing, in: assets, flagEnabled: true))
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: archived, in: assets, flagEnabled: true))
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: false))
         #expect(!NetWorthDefaultAccount.isDefault(archived, defaultId: "old"))
+    }
+
+    @Test("CA5: Chantier Dupont is offered neither by the menu nor by the preference list")
+    func ca5_separatedAccountIsNeverTheDefault() {
+        let chantier = TestDataFactory.makeAsset(
+            id: "chantier", name: "Chantier Dupont", latestValue: 20000, separatedFromBudget: true
+        )
+        let assets = [Self.checking, chantier]
+
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: chantier, in: assets, flagEnabled: true))
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: true))
+        #expect(AccountSides.accountChoices(assets, request: .defaultAccount).own.map(\.id) == ["checking"])
     }
 
     // MARK: - CA28: absent without the flag or an active element

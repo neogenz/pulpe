@@ -85,6 +85,36 @@ struct NetWorth: Codable, Hashable, Sendable {
     let totals: NetWorthTotals
     let categories: [AssetCategory]
     let assets: [Asset]
+    /// Today's rate per foreign currency: base-currency units for one foreign unit. The base
+    /// currency and a currency without a rate are absent. It is the rate of `convertedValue`.
+    var rates: [SupportedCurrency: Decimal] = [:]
+}
+
+extension NetWorth {
+    private enum CodingKeys: String, CodingKey {
+        case totals, categories, assets, rates
+    }
+
+    /// A payload served before PUL-389 has no `rates`; a currency this app does not know is skipped.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totals = try container.decode(NetWorthTotals.self, forKey: .totals)
+        categories = try container.decode([AssetCategory].self, forKey: .categories)
+        assets = try container.decode([Asset].self, forKey: .assets)
+        let raw = try container.decodeIfPresent([String: Decimal].self, forKey: .rates) ?? [:]
+        rates = raw.reduce(into: [:]) { result, entry in
+            if let currency = SupportedCurrency(rawValue: entry.key) { result[currency] = entry.value }
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(totals, forKey: .totals)
+        try container.encode(categories, forKey: .categories)
+        try container.encode(assets, forKey: .assets)
+        let raw = Dictionary(uniqueKeysWithValues: rates.map { ($0.key.rawValue, $0.value) })
+        try container.encode(raw, forKey: .rates)
+    }
 }
 
 // MARK: - Create/Update DTOs
@@ -97,6 +127,8 @@ struct AssetCreate: Codable, Hashable, Sendable {
     let inPulpe: Bool
     /// First snapshot of the asset.
     let value: Decimal
+    /// `true`: its movements stay out of « Disponible à dépenser » (PUL-389).
+    var separatedFromBudget = false
 }
 
 /// Currency and direction are frozen at creation. `nil` keys are omitted from the body.
@@ -105,6 +137,7 @@ struct AssetUpdate: Codable, Hashable, Sendable {
     var categoryId: String?
     var inPulpe: Bool?
     var archived: Bool?
+    var separatedFromBudget: Bool?
 }
 
 struct AssetSnapshotItem: Codable, Hashable, Sendable {

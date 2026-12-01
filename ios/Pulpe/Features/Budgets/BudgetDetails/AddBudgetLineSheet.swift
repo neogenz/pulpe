@@ -157,8 +157,6 @@ struct AddBudgetLineSheet: View {
 
             whenSection
 
-            impactBlock
-
             detailsCard
 
             if !isSavingsWithdrawalMode {
@@ -168,6 +166,8 @@ struct AddBudgetLineSheet: View {
                     didPrefill: $didPrefillAccount
                 )
             }
+
+            impactBlock
 
             if let error {
                 ErrorBanner(message: DomainErrorLocalizer.localize(error)) {

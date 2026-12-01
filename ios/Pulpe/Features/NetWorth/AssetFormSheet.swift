@@ -6,6 +6,8 @@ struct AssetFormSheet: View {
     let asset: Asset?
 
     @Environment(AssetStore.self) private var store
+    @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -66,6 +68,7 @@ struct AssetFormSheet: View {
             nameField
             directionAndCurrency
             typeBlock
+            if featureFlags.isNetWorthEnabled { countsInBudgetBlock }
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
             }
@@ -96,6 +99,38 @@ struct AssetFormSheet: View {
             .frame(minHeight: DesignTokens.ListRow.minHeight)
             .accessibilityIdentifier("assetFormOverdraft")
         }
+    }
+
+    /// « Compter dans mon budget du mois » (PUL-389): off, the movements of this account leave every
+    /// budget total and only its own value moves.
+    private var countsInBudgetBlock: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            FormCard {
+                Toggle(isOn: $draft.countsInBudget) {
+                    Text("Compter dans mon budget du mois")
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textPrimary)
+                }
+                .tint(Color.pulpePrimary)
+                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .accessibilityIdentifier("assetFormCountsInBudget")
+            }
+            if !draft.countsInBudget {
+                caption(AssetFormDraft.separatedHint)
+            }
+            if let warning = defaultAccountWarning { caption(warning) }
+        }
+    }
+
+    private var defaultAccountWarning: String? {
+        draft.defaultAccountWarning(original: asset, defaultId: userSettingsStore.defaultAccountId)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(PulpeTypography.captionRegular)
+            .foregroundStyle(Color.textSecondary)
+            .padding(.horizontal, DesignTokens.Spacing.xs)
     }
 
     private var nameField: some View {
@@ -238,7 +273,10 @@ struct AssetFormSheet: View {
             case .close: break
             case .edit(let edit):
                 guard let asset else { return }
+                let losesDefault = defaultAccountWarning != nil
                 try await store.save(id: asset.id, edit)
+                // The server cleared the default account when it separated it (CA6).
+                if losesDefault { await userSettingsStore.forceRefresh() }
             case .create:
                 var existingId = ""
                 if case .existing(let id) = category { existingId = id }

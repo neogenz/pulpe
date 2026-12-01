@@ -36,7 +36,24 @@ struct ImpactBlock: View {
     var showsFigures = true
     /// `false` when the note carries no figure, so it stays readable under hidden amounts.
     var noteHasAmount = true
+    /// The accounts that move (PUL-389), under the figure; `pendingTitle` heads them while the
+    /// movement is not checked.
+    var accountLines: [AccountLine] = []
+    var pendingTitle: String?
     @Environment(\.amountsHidden) private var amountsHidden
+
+    /// One account that moves, in its own currency. A debt says what is left to pay.
+    struct AccountLine: Equatable {
+        let name: String
+        let direction: AssetDirection
+        let currency: SupportedCurrency
+        let before: Decimal
+        let after: Decimal
+
+        var label: String {
+            direction == .owe ? AppLocale.string("Reste dû sur \(name) :") : AppLocale.string("\(name) :")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
@@ -70,6 +87,8 @@ struct ImpactBlock: View {
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount(noteHasAmount)
             }
+
+            if !accountLines.isEmpty { accountSection }
         }
         .padding(.horizontal, DesignTokens.Spacing.lg - DesignTokens.BorderWidth.thick)
         .padding(.vertical, DesignTokens.Spacing.md)
@@ -79,6 +98,42 @@ struct ImpactBlock: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
+    private var accountSection: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            if let pendingTitle {
+                Text(pendingTitle)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            ForEach(accountLines, id: \.name) { line in
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+                    Text(line.label)
+                        .font(PulpeTypography.metricLabel)
+                        .foregroundStyle(Color.textPrimary)
+                    HStack(spacing: DesignTokens.Spacing.xs) {
+                        Text(figure(line.before, line))
+                            .foregroundStyle(line.before < 0 ? Color.financialOverBudget : Color.textTertiary)
+                        Image(systemName: "arrow.right")
+                            .font(PulpeTypography.metricMini)
+                            .foregroundStyle(Color.textSecondary)
+                            .accessibilityHidden(true)
+                        Text(figure(line.after, line))
+                            .foregroundStyle(line.after < 0 ? Color.financialOverBudget : Color.textPrimary)
+                    }
+                    .font(PulpeTypography.metricLabel)
+                    .sensitiveAmount()
+                }
+            }
+        }
+        .padding(.top, DesignTokens.Spacing.xs)
+    }
+
+    /// An account in another currency reads in its own, with its symbol.
+    private func figure(_ value: Decimal, _ line: AccountLine) -> String {
+        line.currency == currency ? value.asAmount(for: currency) : value.asCurrency(line.currency)
+    }
+
+    /// One reading: « Ton disponible ne bouge pas. Chantier Dupont, avant 20 000, après 19 920. »
     private var accessibilitySummary: String {
         var parts = [title]
         if showsFigures, !amountsHidden {
@@ -88,7 +143,15 @@ struct ImpactBlock: View {
             parts.append(AppLocale.string("après") + " " + after.asCurrency(currency))
         }
         if let note, !(amountsHidden && noteHasAmount) { parts.append(note) }
-        return parts.joined(separator: ", ")
+        let head = parts.joined(separator: ", ")
+        guard !accountLines.isEmpty else { return head }
+        let lines = accountLines.map { line -> String in
+            guard !amountsHidden else { return line.name }
+            let before = AppLocale.string("avant") + " " + figure(line.before, line)
+            let after = AppLocale.string("après") + " " + figure(line.after, line)
+            return [line.name, before, after].joined(separator: ", ")
+        }
+        return ([head] + (pendingTitle.map { [$0] } ?? []) + lines).joined(separator: ". ") + "."
     }
 }
 
@@ -138,7 +201,13 @@ extension ImpactBlock {
             note: note,
             tone: tone,
             showsFigures: impact.tone != .neutral,
-            noteHasAmount: noteHasAmount
+            noteHasAmount: noteHasAmount,
+            accountLines: impact.accounts.map {
+                AccountLine(
+                    name: $0.name, direction: $0.direction, currency: $0.currency, before: $0.before, after: $0.after
+                )
+            },
+            pendingTitle: impact.pendingTitle
         )
     }
 }

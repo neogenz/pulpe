@@ -1,0 +1,67 @@
+import Foundation
+
+/// A month's prévisions and movements as stored, both sides of the budget (PUL-389). Every
+/// write finds its row here; every total and list of the budget reads `budgetSide`, and each
+/// separated account reads its own section.
+struct MonthMovements: Equatable {
+    /// Every prévision of the month, the separated accounts' included.
+    let storedLines: [BudgetLine]
+    let storedTransactions: [Transaction]
+    /// The separated accounts known to the month, by id: those the server sent a section for, and
+    /// the separated accounts loaded in « Mon patrimoine ».
+    let accountNames: [String: String]
+    let budgetSide: SideMovements<BudgetLine, Transaction>
+    /// One section per separated account that has a movement, sorted by name.
+    let sections: [SeparatedAccountMovements]
+
+    var separatedIds: Set<String> { Set(accountNames.keys) }
+
+    init(storedLines: [BudgetLine] = [], storedTransactions: [Transaction] = [], accountNames: [String: String] = [:]) {
+        self.storedLines = storedLines
+        self.storedTransactions = storedTransactions
+        self.accountNames = accountNames
+        let split = AccountSides.splitBySide(
+            budgetLines: storedLines, transactions: storedTransactions, separatedIds: Set(accountNames.keys)
+        )
+        budgetSide = split.budget
+        sections = split.separated.compactMap { id, side in
+            accountNames[id].map {
+                SeparatedAccountMovements(
+                    accountId: id, accountName: $0, budgetLines: side.budgetLines, transactions: side.transactions
+                )
+            }
+        }
+        .sorted { $0.accountName.compare($1.accountName, locale: Locale(identifier: "fr")) == .orderedAscending }
+    }
+
+    /// What the server sent: the budget's rows and, apart, each separated account's.
+    init(
+        budgetLines: [BudgetLine],
+        transactions: [Transaction],
+        separated: [SeparatedAccountMovements],
+        knownAccounts: [String: String] = [:]
+    ) {
+        self.init(
+            storedLines: budgetLines + separated.flatMap(\.budgetLines),
+            storedTransactions: transactions + separated.flatMap(\.transactions),
+            accountNames: knownAccounts.merging(separated.map { ($0.accountId, $0.accountName) }) { _, sent in sent }
+        )
+    }
+
+    func replacing(lines: [BudgetLine]? = nil, transactions: [Transaction]? = nil) -> MonthMovements {
+        MonthMovements(
+            storedLines: lines ?? storedLines,
+            storedTransactions: transactions ?? storedTransactions,
+            accountNames: accountNames
+        )
+    }
+
+    /// Adds the separated accounts loaded in « Mon patrimoine »: a movement filed on one of them
+    /// leaves the budget before the next reload.
+    func knowing(_ assets: [Asset]) -> MonthMovements {
+        let known = assets.filter(\.separatedFromBudget).map { ($0.id, $0.name) }
+        let names = accountNames.merging(known) { sent, _ in sent }
+        guard names != accountNames else { return self }
+        return MonthMovements(storedLines: storedLines, storedTransactions: storedTransactions, accountNames: names)
+    }
+}

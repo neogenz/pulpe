@@ -15,6 +15,7 @@ struct EditBudgetLineSheet: View {
     @Environment(ToastManager.self) private var toastManager
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(AssetStore.self) private var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind
@@ -127,18 +128,6 @@ struct EditBudgetLineSheet: View {
                         .sensitiveAmount()
                 }
             }
-            if let impact = availableImpact, let month = budgetPeriod?.month {
-                ImpactBlock(
-                    title: ReportWording.availableTitle(of: month),
-                    before: impact.figures.before,
-                    after: impact.figures.after,
-                    currency: userSettingsStore.currency,
-                    note: impact.note(currency: userSettingsStore.currency),
-                    showsFigures: impact.figures.tone != .neutral
-                )
-                .sensitiveAmount()
-            }
-
             if kind == .saving {
                 FormCard {
                     SavingsGoalPickerField(selection: $savingsGoalId, budgetPeriod: budgetPeriod, style: .row)
@@ -150,6 +139,15 @@ struct EditBudgetLineSheet: View {
                 }
             }
             AccountPickerField(selection: $accountId, link: linkedAssetId)
+            if let impact = availableImpact, let month = budgetPeriod?.month {
+                ImpactBlock(
+                    title: ReportWording.availableTitle(of: month),
+                    impact: impact.figures,
+                    currency: userSettingsStore.currency,
+                    note: impact.note(currency: userSettingsStore.currency)
+                )
+                .sensitiveAmount()
+            }
             // PUL-329 v2 — the goal an income was announced to be drawn from is
             // read-only: the origin is fixed at creation, and a second picker
             // here would suggest the source could be swapped.
@@ -208,12 +206,16 @@ struct EditBudgetLineSheet: View {
         return AppLocale.string("Seul \(monthName) change. Ton modèle garde \(kept) et la fréquence se règle là-bas.")
     }
 
-    /// Shown once the amount or the nature moves. ponytail: a line typed in another currency
+    /// Shown once the amount, the nature or the account moves. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
     private var availableImpact: BudgetLineEditImpact? {
         guard let ledger, !isAlternateCurrency, let amount, amount > 0,
-              amount != budgetLine.amount || kind != budgetLine.kind else { return nil }
-        return BudgetLineEditImpact.compute(ledger: ledger, line: budgetLine, amount: amount, kind: kind)
+              amount != budgetLine.amount || kind != budgetLine.kind || accountId != budgetLine.accountId
+                  || linkedAssetId != budgetLine.assetId else { return nil }
+        return BudgetLineEditImpact.compute(
+            ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
+            line: budgetLine, amount: amount, kind: kind, place: (accountId, linkedAssetId)
+        )
     }
 
     /// One cheap read of the model's lines; without it the note drops the amount.

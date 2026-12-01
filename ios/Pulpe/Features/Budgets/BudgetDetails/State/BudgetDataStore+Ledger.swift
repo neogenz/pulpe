@@ -5,6 +5,15 @@ import Foundation
 /// `ON DELETE SET NULL` makes it once the deletion commits. The stored rows keep their link,
 /// so an undo or a failed commit puts the prévision back and its movements regroup under it.
 extension BudgetDataStore {
+    /// The budget side: what every total and list of the budget reads.
+    var budgetLines: [BudgetLine] { month.budgetSide.budgetLines }
+    var transactions: [Transaction] { month.budgetSide.transactions }
+    /// Every prévision and movement, the separated accounts' included: lookups and rollbacks.
+    var storedBudgetLines: [BudgetLine] { month.storedLines }
+    var storedTransactions: [Transaction] { month.storedTransactions }
+    /// One section per separated account with a movement, sorted by name.
+    var separatedSections: [SeparatedAccountMovements] { month.sections }
+
     var ledgerTransactions: [Transaction] {
         Self.transactions(transactions, asLedgerOf: budgetLines)
     }

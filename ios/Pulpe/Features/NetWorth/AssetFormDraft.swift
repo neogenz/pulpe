@@ -10,6 +10,8 @@ struct AssetFormDraft: Equatable {
     /// Always a magnitude; `isOverdraft` carries the sign of an account.
     var amount: Decimal?
     var isOverdraft = false
+    /// « Compter dans mon budget du mois »: on for a new element (CA1).
+    var countsInBudget = true
 
     init(currency: SupportedCurrency = .chf) {
         self.currency = currency
@@ -22,6 +24,19 @@ struct AssetFormDraft: Equatable {
         category = .existing(id: asset.categoryId)
         amount = asset.latestValue.magnitude
         isOverdraft = asset.direction == .own && asset.latestValue < 0
+        countsInBudget = !asset.separatedFromBudget
+    }
+
+    /// Shown under the setting once it is off (CA1).
+    static let separatedHint = AppLocale.string("""
+        Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser \
+        ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.
+        """)
+
+    /// Separating the default account takes it off the setting (CA6): said before saving.
+    func defaultAccountWarning(original: Asset?, defaultId: String?) -> String? {
+        guard let original, original.id == defaultId, !original.separatedFromBudget, !countsInBudget else { return nil }
+        return AppLocale.string("\(original.name) ne sera plus ton compte par défaut")
     }
 
     // MARK: - Types
@@ -114,7 +129,7 @@ struct AssetFormDraft: Equatable {
     func createPayload(categoryId: String) -> AssetCreate {
         AssetCreate(
             name: trimmedName, categoryId: categoryId, currency: currency, direction: direction,
-            inPulpe: false, value: signedValue ?? 0
+            inPulpe: false, value: signedValue ?? 0, separatedFromBudget: !countsInBudget
         )
     }
 
@@ -130,6 +145,11 @@ struct AssetFormDraft: Equatable {
         guard let original else { return .create }
         var edit = AssetEdit()
         if trimmedName != original.name { edit.updates = AssetUpdate(name: trimmedName) }
+        if countsInBudget == original.separatedFromBudget {
+            var updates = edit.updates ?? AssetUpdate()
+            updates.separatedFromBudget = !countsInBudget
+            edit.updates = updates
+        }
         if category != .existing(id: original.categoryId) { edit.category = category }
         if let signedValue, signedValue != original.latestValue { edit.value = signedValue }
         return edit == AssetEdit() ? .close : .edit(edit)

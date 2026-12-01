@@ -10,17 +10,24 @@ struct BudgetLineEditImpact: Equatable {
     /// Whether the spending absorbs part of the change (the note has something to say).
     let isCutBySpending: Bool
 
+    /// `place` is the form's account and linked element (`nil` = none): the effect reads where the line lands.
     static func compute(
         ledger: MonthLedger,
         line: BudgetLine,
         amount: Decimal,
-        kind: TransactionKind
+        kind: TransactionKind,
+        place: (accountId: String?, assetId: String?)
     ) -> BudgetLineEditImpact {
         let spent = line.kind == .expense && kind == .expense
-            ? BudgetFormulas.calculateConsumption(for: line, transactions: ledger.transactions).allocated
+            ? BudgetFormulas.calculateConsumption(for: line, transactions: ledger.storedTransactions).allocated
             : 0
+        var after = MovementEffect.Item(line: line)
+        after.amount = amount
+        after.kind = kind
+        after.accountId = place.accountId
+        after.assetId = place.assetId
         return BudgetLineEditImpact(
-            figures: .between(ledger, ledger.replacing(lineId: line.id, amount: amount, kind: kind)),
+            figures: .change(in: ledger, before: MovementEffect.Item(line: line), after: after),
             spent: spent,
             isCutBySpending: amount != line.amount && spent > min(line.amount, amount)
         )

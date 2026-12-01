@@ -46,7 +46,8 @@ struct PreferencesView: View {
                     AccountPickerField(
                         selection: defaultAccountBinding,
                         title: AppLocale.string("Compte par défaut"),
-                        style: .row
+                        style: .row,
+                        isDefaultAccountSetting: true
                     )
                 } header: {
                     SettingsSectionHeader(text: AppLocale.string("Mon budget"))

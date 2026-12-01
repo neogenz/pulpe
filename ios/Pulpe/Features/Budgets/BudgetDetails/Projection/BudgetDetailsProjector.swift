@@ -93,15 +93,23 @@ final class BudgetDetailsProjector {
         syncStore: SyncStateStore,
         searchText: String
     ) -> BudgetDetailsScreenState {
+        // Indexed over both sides: a separated prévision opens its detail page like any other.
         let consumptionByLineId = makeConsumptionIndex(
-            budgetLines: dataStore.budgetLines,
-            transactions: dataStore.transactions
+            budgetLines: dataStore.storedBudgetLines,
+            transactions: dataStore.storedTransactions
         )
-        let lineById = makeLineByIdIndex(budgetLines: dataStore.budgetLines)
+        let lineById = makeLineByIdIndex(budgetLines: dataStore.storedBudgetLines)
         let transactionsByLineId = makeTransactionsByLineIdIndex(
-            transactions: dataStore.transactions
+            transactions: dataStore.storedTransactions
         )
         let sections = makeSections(
+            dataStore: dataStore,
+            filtersStore: filtersStore,
+            syncStore: syncStore,
+            searchText: searchText,
+            consumptionByLineId: consumptionByLineId
+        )
+        let separated = makeSeparatedSections(
             dataStore: dataStore,
             filtersStore: filtersStore,
             syncStore: syncStore,
@@ -121,6 +129,7 @@ final class BudgetDetailsProjector {
                 syncStore: syncStore,
                 searchText: searchText,
                 sections: sections,
+                separated: separated,
                 free: free,
                 consumptionByLineId: consumptionByLineId,
                 lineById: lineById,
@@ -137,6 +146,7 @@ final class BudgetDetailsProjector {
         let syncStore: SyncStateStore
         let searchText: String
         let sections: [BudgetDetailsScreenState.Section]
+        let separated: [BudgetDetailsScreenState.SeparatedSection]
         let free: [BudgetDetailsScreenState.FreeTransactionItem]
         let consumptionByLineId: [String: BudgetFormulas.Consumption]
         let lineById: [String: BudgetLine]
@@ -163,6 +173,7 @@ final class BudgetDetailsProjector {
             ),
             rollover: makeRollover(dataStore: ctx.dataStore),
             sections: ctx.sections,
+            separated: ctx.separated,
             free: ctx.free,
             kindCounts: ctx.filtersStore.kindCounts(
                 for: ctx.dataStore.budgetLines,
@@ -190,12 +201,12 @@ final class BudgetDetailsProjector {
             lineById: ctx.lineById,
             transactionsByLineId: ctx.transactionsByLineId,
             referencedTagIds: makeReferencedTagIds(
-                budgetLines: ctx.dataStore.budgetLines,
-                transactions: ctx.dataStore.transactions
+                budgetLines: ctx.dataStore.storedBudgetLines,
+                transactions: ctx.dataStore.storedTransactions
             ),
             checkedTickHash: makeCheckedTickHash(
-                budgetLines: ctx.dataStore.budgetLines,
-                transactions: ctx.dataStore.transactions
+                budgetLines: ctx.dataStore.storedBudgetLines,
+                transactions: ctx.dataStore.storedTransactions
             )
         )
     }

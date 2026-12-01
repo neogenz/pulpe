@@ -298,7 +298,9 @@ struct NetWorthView: View {
     }
 
     private func offersDefault(_ asset: Asset) -> Bool {
-        NetWorthDefaultAccount.offersMenuEntry(for: asset, flagEnabled: featureFlags.isNetWorthEnabled)
+        NetWorthDefaultAccount.offersMenuEntry(
+            for: asset, in: store.netWorth?.assets ?? [], flagEnabled: featureFlags.isNetWorthEnabled
+        )
     }
 
     private func toggleDefault(_ asset: Asset) {

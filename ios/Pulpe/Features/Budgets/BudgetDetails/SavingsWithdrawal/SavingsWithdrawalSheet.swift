@@ -90,7 +90,7 @@ struct SavingsWithdrawalSheet: View {
     /// foreign amount has no rate until submit.
     private var impact: MovementImpact? {
         guard let ledger, typedAmount > 0, inputCurrency == userSettingsStore.currency else { return nil }
-        return .forecast(ledger: ledger, budgetId: prefill.budgetId, kind: .income, amount: typedAmount)
+        return .forecast(ledger: ledger, kind: .income, amount: typedAmount)
     }
 
     var body: some View {

@@ -81,7 +81,8 @@ struct TemplateDetailsView: View {
             EditTemplateLineSheet(
                 templateLine: line,
                 templateName: viewModel.template?.name ?? "",
-                templateLines: viewModel.lines,
+                templateLines: viewModel.allLines,
+                separatedIds: Set(viewModel.separatedSections.map(\.accountId)),
                 userCurrency: userSettingsStore.currency
             ) { updatedLine, impact in
                 Task {
@@ -98,7 +99,7 @@ struct TemplateDetailsView: View {
             Button("Supprimer", role: .destructive) { Task { await deleteTemplate() } }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text(TemplatePresentation.deleteMessage(lineCount: viewModel.lines.count))
+            Text(TemplatePresentation.deleteMessage(lineCount: viewModel.allLines.count))
         }
     }
 
@@ -114,7 +115,7 @@ struct TemplateDetailsView: View {
     }
 
     private var referencedTagIds: Set<String> {
-        Set(viewModel.lines.flatMap { $0.tagIds ?? [] })
+        Set(viewModel.allLines.flatMap { $0.tagIds ?? [] })
     }
 }
 
@@ -125,7 +126,10 @@ final class TemplateDetailsViewModel {
     let templateId: String
 
     private(set) var template: BudgetTemplate?
+    /// The budget's own lines: the only ones the totals read.
     private(set) var lines: [TemplateLine] = []
+    /// The lines of each separated account, apart from the budget's (PUL-389).
+    private(set) var separatedSections: [SeparatedTemplateLines] = []
     /// How many budgets were built from the model; `nil` until the usage is known.
     private(set) var usedBudgetCount: Int?
     private(set) var error: Error?
@@ -151,6 +155,8 @@ final class TemplateDetailsViewModel {
         if let error { return .failed(error) }
         return .loading
     }
+
+    var allLines: [TemplateLine] { lines + separatedSections.flatMap(\.lines) }
 
     var totals: BudgetFormulas.TemplateTotals {
         BudgetFormulas.calculateTemplateTotals(lines: lines)
@@ -180,7 +186,7 @@ final class TemplateDetailsViewModel {
 
         do {
             async let templateTask = templateService.getTemplate(id: templateId)
-            async let linesTask = templateService.getTemplateLines(templateId: templateId)
+            async let linesTask = templateService.getTemplateLinesBySide(templateId: templateId)
             async let usageTask = try? templateService.checkTemplateUsage(id: templateId)
 
             let (fetchedTemplate, fetchedLines) = try await (templateTask, linesTask)
@@ -191,7 +197,8 @@ final class TemplateDetailsViewModel {
             }
 
             template = fetchedTemplate
-            lines = fetchedLines
+            lines = fetchedLines.data
+            separatedSections = fetchedLines.separatedAccounts
             usedBudgetCount = usage?.budgetCount
             hasLoadedOnce = true
         } catch is CancellationError {
@@ -205,6 +212,16 @@ final class TemplateDetailsViewModel {
         // Optimistic update
         if let index = lines.firstIndex(where: { $0.id == line.id }) {
             lines[index] = line
+        }
+        for section in separatedSections.indices {
+            guard let index = separatedSections[section].lines.firstIndex(where: { $0.id == line.id }) else { continue }
+            var changed = separatedSections[section].lines
+            changed[index] = line
+            separatedSections[section] = SeparatedTemplateLines(
+                accountId: separatedSections[section].accountId,
+                accountName: separatedSections[section].accountName,
+                lines: changed
+            )
         }
 
         // Reload to sync with server

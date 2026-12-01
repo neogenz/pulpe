@@ -56,10 +56,20 @@ final class AssetStore: StoreProtocol {
         activeAssets.filter { $0.direction == direction }
     }
 
-    /// What « Compte » offers: the active elements, plus `kept` even archived, so a movement
-    /// keeps the account it already has (CA24).
-    func accountChoices(direction: AssetDirection, keeping kept: String?) -> [Asset] {
-        (netWorth?.assets ?? []).filter { $0.direction == direction && ($0.archivedAt == nil || $0.id == kept) }
+    /// The lists a form offers, decided by the shared function (PUL-389): no form filters on its own.
+    func accountChoices(_ request: AccountListRequest) -> AccountChoices {
+        AccountSides.accountChoices(netWorth?.assets ?? [], request: request)
+    }
+
+    /// The ledger with the accounts and rates an effect reads. Flag off: the sections only, so a
+    /// separated movement never counts, and no account line.
+    func informing(_ ledger: MonthLedger, flagEnabled: Bool) -> MonthLedger {
+        guard flagEnabled, let netWorth else { return ledger }
+        var informed = ledger
+        informed.sides = ledger.sides.knowing(
+            accounts: netWorth.assets, rates: netWorth.rates, baseCurrency: netWorth.totals.baseCurrency
+        )
+        return informed
     }
 
     /// `id` when it still names an active element: an archived or deleted one is not usable.
@@ -137,7 +147,8 @@ final class AssetStore: StoreProtocol {
             let categoryId = try await self.resolve(category)
             _ = try await self.service.create(AssetCreate(
                 name: asset.name, categoryId: categoryId, currency: asset.currency,
-                direction: asset.direction, inPulpe: asset.inPulpe, value: asset.value
+                direction: asset.direction, inPulpe: asset.inPulpe, value: asset.value,
+                separatedFromBudget: asset.separatedFromBudget
             ))
         }
     }

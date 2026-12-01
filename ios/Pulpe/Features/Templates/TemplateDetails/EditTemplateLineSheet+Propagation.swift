@@ -119,7 +119,8 @@ extension EditTemplateLineSheet {
         let ledger = MonthLedger(
             lines: currentMonthStore.budgetLines,
             transactions: currentMonthStore.transactions,
-            rollover: currentMonthStore.budget?.rollover.orZero ?? 0
+            rollover: currentMonthStore.budget?.rollover.orZero ?? 0,
+            sides: LedgerSides(sections: currentMonthStore.separatedSections)
         )
         return .make(
             monthLine: monthLine,

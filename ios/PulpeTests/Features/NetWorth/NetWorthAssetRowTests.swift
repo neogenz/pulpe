@@ -20,6 +20,14 @@ struct NetWorthAssetRowTests {
         #expect(appState.netWorthPath.count == 1)
     }
 
+    @Test("CA3: a separated account carries the badge, and the others do not")
+    func ca3_separatedBadge() {
+        let chantier = TestDataFactory.makeAsset(id: "chantier", name: "Chantier Dupont", separatedFromBudget: true)
+
+        #expect(chantier.badges == [.separated])
+        #expect(Self.active.badges.isEmpty)
+    }
+
     @Test("CA12: the menu keeps Modifier, Archiver and Supprimer")
     func ca12_menuKeepsItsEntries() {
         #expect(Self.active.rowMenuEntries(offersDefault: false) == [.edit, .archive, .delete])

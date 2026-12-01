@@ -18,6 +18,44 @@ struct AssetFormDraftTests {
         return draft
     }
 
+    @Test("CA1: a new element counts in the budget; off, the form says what it means")
+    func ca1_countsInBudgetOnNewAndHintOff() {
+        var draft = valid()
+        #expect(draft.countsInBudget)
+        #expect(!draft.createPayload(categoryId: "c1").separatedFromBudget)
+
+        draft.countsInBudget = false
+        #expect(draft.createPayload(categoryId: "c1").separatedFromBudget)
+        #expect(AssetFormDraft.separatedHint.hasPrefix("Les mouvements de ce compte restent visibles dans ton budget"))
+        #expect(AssetFormDraft.separatedHint.hasSuffix("Seule la valeur de ce compte bouge."))
+    }
+
+    @Test("CA1: editing reads the setting back, and only a change sends it")
+    func ca1_editSendsOnlyAChange() {
+        let separated = TestDataFactory.makeAsset(separatedFromBudget: true)
+        var draft = AssetFormDraft(asset: separated)
+        #expect(!draft.countsInBudget)
+        #expect(draft.submission(original: separated) == .close)
+
+        draft.countsInBudget = true
+        var updates = AssetUpdate()
+        updates.separatedFromBudget = false
+        #expect(draft.submission(original: separated) == .edit(AssetEdit(updates: updates)))
+    }
+
+    @Test("CA6: separating the default account warns before saving, once only")
+    func ca6_defaultAccountWarning() {
+        let revolut = TestDataFactory.makeAsset(id: "revolut", name: "Revolut")
+        var draft = AssetFormDraft(asset: revolut)
+        #expect(draft.defaultAccountWarning(original: revolut, defaultId: "revolut") == nil)
+
+        draft.countsInBudget = false
+        let warning = draft.defaultAccountWarning(original: revolut, defaultId: "revolut")
+        #expect(warning == "Revolut ne sera plus ton compte par défaut")
+        #expect(draft.defaultAccountWarning(original: revolut, defaultId: "autre") == nil)
+        #expect(draft.defaultAccountWarning(original: nil, defaultId: "revolut") == nil)
+    }
+
     @Test func nameTypeAndValueAreRequired() {
         var draft = valid()
         draft.name = "  "

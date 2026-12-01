@@ -19,6 +19,8 @@ struct EditTemplateLineSheet: View {
     let templateName: String
     /// The model's lines, to judge what the edit does to its disponible.
     let templateLines: [TemplateLine]
+    /// The accounts of the model's sections, which its disponible never reads.
+    let separatedIds: Set<String>
     let onUpdate: (TemplateLine, EditTemplateLineSaveImpact) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -26,6 +28,7 @@ struct EditTemplateLineSheet: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(CurrentMonthStore.self) var currentMonthStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(AssetStore.self) private var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind
@@ -56,6 +59,7 @@ struct EditTemplateLineSheet: View {
         templateLine: TemplateLine,
         templateName: String = "",
         templateLines: [TemplateLine] = [],
+        separatedIds: Set<String> = [],
         userCurrency: SupportedCurrency,
         dependencies: EditTemplateLineDependencies = .live,
         onUpdate: @escaping (TemplateLine, EditTemplateLineSaveImpact) -> Void
@@ -63,6 +67,7 @@ struct EditTemplateLineSheet: View {
         self.templateLine = templateLine
         self.templateName = templateName
         self.templateLines = templateLines
+        self.separatedIds = separatedIds
         self.dependencies = dependencies
         self.onUpdate = onUpdate
         _name = State(initialValue: templateLine.name)
@@ -152,10 +157,12 @@ struct EditTemplateLineSheet: View {
             )
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: AppLocale.string("Disponible de départ du modèle"),
+                    title: TemplatePresentation.impactTitle(impact, currency: userSettingsStore.currency),
                     before: impact.before,
                     after: impact.after,
-                    currency: userSettingsStore.currency
+                    currency: userSettingsStore.currency,
+                    tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
+                    showsFigures: impact.delta != 0
                 )
                 .sensitiveAmount()
             }
@@ -191,10 +198,16 @@ struct EditTemplateLineSheet: View {
 
     /// What the edit does to the model's disponible. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
-    private var availableImpact: (before: Decimal, after: Decimal)? {
+    private var availableImpact: MovementEffect.Available? {
         guard !isAlternateCurrency, let amount, amount > 0 else { return nil }
-        return TemplatePresentation.availableImpact(
-            lines: templateLines, lineId: templateLine.id, amount: amount, kind: kind
+        return MovementEffect.templateLine(
+            lines: templateLines,
+            separatedIds: separatedIds.union(AccountSides.separatedAccountIds(assetStore.netWorth?.assets ?? [])),
+            before: MovementEffect.TemplateItem(
+                id: templateLine.id, kind: templateLine.kind, amount: templateLine.amount,
+                accountId: templateLine.accountId
+            ),
+            after: MovementEffect.TemplateItem(id: templateLine.id, kind: kind, amount: amount, accountId: accountId)
         )
     }
 

@@ -118,16 +118,14 @@ extension AddBudgetLineSheet {
 
     @ViewBuilder
     var impactBlock: some View {
-        if let ledger, let share = monthShareInAccountCurrency, !isPlannedWithdrawalMode, !isSavingsWithdrawalMode {
-            let impact = MovementImpact.forecast(ledger: ledger, budgetId: budgetId, kind: kind, amount: share)
-            let currency = userSettingsStore.currency
+        if let ledger, let share = monthShareInAccountCurrency, !isPlannedWithdrawalMode, !isSavingsWithdrawalMode,
+           let impact = MovementImpact.forecast(
+               ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
+               kind: kind, amount: share, accountId: accountId, assetId: linkedAssetId
+           ) {
             ImpactBlock(
-                title: impact.title(currency: currency),
-                before: impact.before,
-                after: impact.after,
-                currency: currency,
-                tone: impact.tone == .over ? .over : (impact.tone == .ok ? .ok : .neutral),
-                showsFigures: impact.tone != .neutral
+                title: impact.title(currency: userSettingsStore.currency), impact: impact,
+                currency: userSettingsStore.currency
             )
             .transition(.revealBelowTrigger)
         }
