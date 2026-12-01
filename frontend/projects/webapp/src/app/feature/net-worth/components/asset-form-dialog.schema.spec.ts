@@ -21,6 +21,7 @@ const value: AssetFormValue = {
   currency: 'CHF',
   value: 1200,
   isOverdraft: false,
+  countedInBudget: true,
 };
 
 const asset: Asset = {
@@ -57,6 +58,27 @@ describe('asset form schema', () => {
       },
       category: { id: CHECKING },
     });
+  });
+
+  it('CA1: a new account set apart is created separated from the budget', () => {
+    expect(
+      buildAssetCreate({ ...value, countedInBudget: false }).asset
+        .separatedFromBudget,
+    ).toBe(true);
+  });
+
+  it('CA1: switching the setting is a patch of its own', () => {
+    expect(buildAssetEdit({ ...value, countedInBudget: false }, asset)).toEqual(
+      {
+        updates: { separatedFromBudget: true },
+      },
+    );
+    expect(
+      buildAssetEdit(
+        { ...value, countedInBudget: true },
+        { ...asset, separatedFromBudget: true },
+      ),
+    ).toEqual({ updates: { separatedFromBudget: false } });
   });
 
   it('turns a suggestion or a typed name into a Type to resolve by name', () => {

@@ -804,7 +804,12 @@
       "error": "Il prelievo non ha funzionato — non è cambiato niente, puoi riprovare."
     },
     "viewModeLabel": "Modalità di visualizzazione",
-    "transactionActions": "Azioni"
+    "transactionActions": "Azioni",
+    "separatedAccount": {
+      "badge": "Separato dal budget",
+      "notCounted": "Non conta in Disponibile da spendere",
+      "totals": "Entrate {{income}} · Uscite {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "Spunta {{ name }}",
@@ -1588,7 +1593,10 @@
       "typeName": "Nome del tipo",
       "value": "Valore attuale",
       "nameRequired": "Dagli un nome",
-      "add": "Aggiungi"
+      "add": "Aggiungi",
+      "countedInBudget": "Conta nel mio budget del mese",
+      "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
+      "defaultLost": "{{name}} non sarà più il tuo conto predefinito"
     },
     "value": {
       "lastValue": "Il tuo ultimo inserimento: {{amount}}, il {{date}}",
@@ -1662,7 +1670,8 @@
       "sameAsLink": "Scegli un altro conto: «{{name}}» è già l'elemento collegato.",
       "defaultLabel": "Conto predefinito",
       "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
-      "defaultBadge": "Predefinito"
+      "defaultBadge": "Predefinito",
+      "groupSeparated": "Separati dal budget"
     },
     "detail": {
       "back": "Torna a Il mio patrimonio",
@@ -2477,5 +2486,28 @@
     "joinGroup": "1. Unisciti",
     "install": "2. Installa",
     "dismiss": "Nascondi l'invito"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Il tuo disponibile scende di {{amount}}",
+      "up": "Il tuo disponibile sale di {{amount}}",
+      "same": "Il tuo disponibile non cambia"
+    },
+    "templateAvailable": {
+      "down": "Il disponibile iniziale del modello scende di {{amount}}",
+      "up": "Il disponibile iniziale del modello sale di {{amount}}",
+      "same": "Il disponibile iniziale del modello non cambia"
+    },
+    "oncePointed": "Una volta spuntato:",
+    "onceIncome": "Una volta spuntato:",
+    "account": "{{name}}: {{before}} → {{after}}",
+    "debt": "Ancora da pagare su {{name}}: {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, da {{before}} a {{after}}.",
+      "account": "{{name}}, prima {{before}}, dopo {{after}}.",
+      "debt": "Ancora da pagare su {{name}}, prima {{before}}, dopo {{after}}."
+    }
   }
 }

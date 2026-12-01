@@ -12,6 +12,7 @@ import { createMockDataCache } from '@core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
+  CHANTIER_DUPONT,
   COMPTE_COURANT,
   LEASING,
   LIVRET,
@@ -96,6 +97,27 @@ describe('AccountPickerField', () => {
       'Ce que je dois',
       'Leasing',
     ]);
+  });
+
+  it('CA7: lists the accounts set apart in their own group, with the badge', async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+    );
+    const fixture = await render();
+    const options = await readOptions(fixture);
+    expect(options.slice(-2)).toEqual([
+      'Séparés du budget',
+      'Chantier DupontSéparé du budget',
+    ]);
+  });
+
+  it('CA5: the default-account list never offers an account set apart', async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+    );
+    const fixture = await render(null, { list: 'defaultAccount' });
+    const options = await readOptions(fixture);
+    expect(options.join('|')).not.toContain('Chantier Dupont');
   });
 
   it('CA3: the closed field reads « Aucun » when no account is chosen', async () => {

@@ -1,7 +1,11 @@
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -64,6 +68,8 @@ interface MockStore {
   budgetDetails: ReturnType<typeof signal<unknown>>;
   filteredBudgetLines: ReturnType<typeof signal<BudgetLine[]>>;
   filteredTransactions: ReturnType<typeof signal<Transaction[]>>;
+  separatedSections: ReturnType<typeof signal<unknown[]>>;
+  ledger: ReturnType<typeof computed<unknown>>;
   isShowingOnlyUnchecked: ReturnType<typeof signal<boolean>>;
   searchText: ReturnType<typeof signal<string>>;
   checkedItemsCount: ReturnType<typeof signal<number>>;
@@ -97,10 +103,13 @@ interface MockStore {
 }
 
 function createMockStore(): MockStore {
+  const budgetDetails = signal<unknown>(null);
   return {
-    budgetDetails: signal<unknown>(null),
+    budgetDetails,
     filteredBudgetLines: signal<BudgetLine[]>([]),
     filteredTransactions: signal<Transaction[]>([]),
+    separatedSections: signal<unknown[]>([]),
+    ledger: computed(() => budgetDetails()),
     isShowingOnlyUnchecked: signal(false),
     searchText: signal(''),
     checkedItemsCount: signal(0),

@@ -42,6 +42,24 @@ describe('TemplateLinesGrid', () => {
     component = fixture.componentInstance;
   });
 
+  it('renders a section titled by the account for separated lines', () => {
+    setTestInput(component.lines, []);
+    setTestInput(component.separatedAccounts, [
+      {
+        accountId: 'chantier',
+        accountName: 'Chantier Dupont',
+        lines: [makeLine('l1', 'expense', 'Assurance chantier', 200)],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement.querySelector(
+      '[data-testid="template-lines-separated-chantier"]',
+    );
+    expect(section.textContent).toContain('Chantier Dupont');
+    expect(section.textContent).toContain('Assurance chantier');
+  });
+
   describe('Component Structure', () => {
     it('should create the component', () => {
       expect(component).toBeTruthy();

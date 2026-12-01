@@ -541,11 +541,17 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                 let-position="position"
                 let-attachment="attachment"
               >
-                @for (group of attachment.options; track group.kind) {
+                @for (
+                  group of attachment.options;
+                  track (group.accountName ?? '') + group.kind
+                ) {
                   <p
                     class="px-4 pb-1 pt-2 text-label-medium text-on-surface-variant"
                     aria-hidden="true"
                   >
+                    @if (group.accountName) {
+                      {{ group.accountName }} ·
+                    }
                     {{ group.kindKey | transloco }}
                   </p>
                   @for (line of group.lines; track line.id) {

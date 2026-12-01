@@ -128,6 +128,7 @@ function createMocks() {
     },
     postHogService: {
       captureEvent: vi.fn(),
+      isFeatureEnabled: vi.fn().mockReturnValue(false),
     },
     firstTransactionTracker: {
       isAwaitingFirstTransaction: signal(false),
@@ -457,6 +458,54 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(mocks.postHogService.captureEvent).not.toHaveBeenCalled();
     });
 
+    it('should put a movement created on a separated account in its section, outside the budget totals', async () => {
+      const budget = createMockBudget();
+      const section = {
+        accountId: 'chantier',
+        accountName: 'Chantier Dupont',
+        budgetLines: [],
+        transactions: [],
+      };
+      const newTx = createMockTransaction({
+        id: 'tx-sep',
+        amount: 80,
+        accountId: 'chantier',
+      });
+
+      const mocks = createMocks();
+      mocks.budgetApi.getDashboardData$.mockReturnValue(
+        of({
+          budget,
+          transactions: [],
+          budgetLines: [],
+          separatedAccounts: [section],
+        }),
+      );
+      mocks.budgetApi.createTransaction$.mockReturnValue(
+        of({ success: true, data: newTx }),
+      );
+      const { store } = setup(mocks);
+
+      TestBed.tick();
+      await vi.waitFor(() => {
+        expect(store.dashboardData()).not.toBeNull();
+      });
+
+      await store.addTransaction({
+        budgetId: 'budget-1',
+        name: 'Carreleur',
+        amount: 80,
+        kind: 'expense',
+        accountId: 'chantier',
+      });
+
+      expect(store.transactions()).toEqual([]);
+      expect(store.totalExpenses()).toBe(0);
+      expect(
+        store.separatedAccounts()[0].transactions.map((t) => t.id),
+      ).toEqual(['tx-sep']);
+    });
+
     it('should not insert transaction and should set error signal when addTransaction fails', async () => {
       const budget = createMockBudget();
       const existingTx = createMockTransaction({ id: 'tx-existing' });
@@ -630,6 +679,58 @@ describe('DashboardStore - Business Scenarios', () => {
 
       expect(await store.checkTransaction('tx-point')).toBeTruthy();
       expect(store.transactions()[0].checkedAt).toBeNull();
+    });
+  });
+
+  describe('Forecasts of a separated account to point', () => {
+    it('lists them after the budget ones, counts them, and points them in their section', async () => {
+      const budget = createMockBudget();
+      const budgetLine = createMockBudgetLine({ id: 'line-budget' });
+      const sepLine = createMockBudgetLine({
+        id: 'line-sep',
+        accountId: 'chantier',
+      });
+      const mocks = createMocks();
+      mocks.budgetApi.getDashboardData$.mockReturnValue(
+        of({
+          budget,
+          transactions: [],
+          budgetLines: [budgetLine],
+          separatedAccounts: [
+            {
+              accountId: 'chantier',
+              accountName: 'Chantier Dupont',
+              budgetLines: [sepLine],
+              transactions: [],
+            },
+          ],
+        }),
+      );
+      mocks.budgetApi.toggleBudgetLineCheck$.mockReturnValue(
+        of({ success: true, data: sepLine }),
+      );
+      const { store } = setup(mocks);
+
+      TestBed.tick();
+      await vi.waitFor(() => {
+        expect(store.dashboardData()).not.toBeNull();
+      });
+
+      expect(store.uncheckedForecasts().map((l) => l.id)).toEqual([
+        'line-budget',
+        'line-sep',
+      ]);
+      expect(store.forecastsTotalCount()).toBe(2);
+      expect(store.separatedAccountNameByLineId().get('line-sep')).toBe(
+        'Chantier Dupont',
+      );
+
+      await store.checkBudgetLine('line-sep');
+
+      expect(store.uncheckedForecasts().map((l) => l.id)).toEqual([
+        'line-budget',
+      ]);
+      expect(store.forecastsTotalCount()).toBe(2);
     });
   });
 

@@ -56,6 +56,27 @@ describe('DashboardUncheckedForecasts', () => {
     setTestInput(component.totalCount, 0);
   });
 
+  it('titles the run of a separated account with its name', () => {
+    const sep: BudgetLine = {
+      ...mockForecasts[0],
+      id: 'sep',
+      name: 'Carreleur',
+    };
+    setTestInput(component.forecasts, [mockForecasts[0], sep]);
+    setTestInput(component.totalCount, 2);
+    setTestInput(
+      component.separatedAccountNameByLineId,
+      new Map([['sep', 'Chantier Dupont']]),
+    );
+    fixture.detectChanges();
+
+    const titles = fixture.debugElement.queryAll(
+      By.css('[data-testid="dashboard-forecasts-account"]'),
+    );
+    expect(titles.length).toBe(1);
+    expect(titles[0].nativeElement.textContent).toContain('Chantier Dupont');
+  });
+
   it('should create', () => {
     fixture.detectChanges();
     expect(component).toBeTruthy();

@@ -61,6 +61,12 @@ import {
 } from '@ui/transaction-display';
 import { formatDate } from 'date-fns';
 
+import {
+  injectMovementEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@app/pattern/movement-effect/movement-effect-block';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { budgetLineCreateFromFormSchema } from './dialog.schema';
 import { budgetLineSpreadCreateFromFormSchema } from './spread.schema';
 import {
@@ -127,6 +133,7 @@ interface AddBudgetLineModel {
     SavingsGoalPickerField,
     AssetPickerField,
     AccountPickerField,
+    MovementEffectBlock,
   ],
   host: { 'data-testid': 'add-budget-line-dialog' },
   template: `
@@ -342,6 +349,10 @@ interface AddBudgetLineModel {
               [errorKey]="accountErrorKey()"
               (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
             />
+            <pulpe-movement-effect-block
+              [effect]="effect()"
+              [isIncome]="model().kind === 'income'"
+            />
           }
 
           @if (mode() === 'spread') {
@@ -507,6 +518,7 @@ interface AddBudgetLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="add-new-line"
       >
         <mat-icon>add</mat-icon>
@@ -591,6 +603,28 @@ export class AddBudgetLineDialog {
   // Which assets the kind can be linked to; null hides the field (flag off, or
   // a Revenu, which only gets the picker through its « Tiré de mon patrimoine »
   // origin).
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #month = inject(BudgetDetailsStore, { optional: true });
+  // A spread fans out over several months: no single effect to announce.
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.#month?.movementEffectMonth();
+    const amount = this.plannedWithdrawalAmount();
+    if (!month || amount === null || this.mode() === 'spread') return null;
+    const { kind, assetId, accountId, isChecked } = this.model();
+    return {
+      ...month,
+      before: null,
+      after: {
+        type: 'budgetLine',
+        kind,
+        amount,
+        accountId,
+        assetId,
+        checkedAt: isChecked ? new Date().toISOString() : null,
+      },
+    };
+  });
+
   protected readonly assetDirection = computed(() =>
     this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
   );

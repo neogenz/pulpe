@@ -320,6 +320,33 @@ describe('transaction import view model', () => {
         ]);
       });
 
+      it('should group the Prévisions of a separated account after the others, under its name', () => {
+        const carreleur: TransactionImportBudgetLine = {
+          id: 'carreleur',
+          name: 'Carreleur',
+          kind: 'expense',
+          amount: 3000,
+          separatedAccountName: 'Chantier Dupont',
+        };
+
+        const groups = buildAttachmentOptions({ kind: 'expense' }, [
+          carreleur,
+          ...budgetLines,
+        ]);
+
+        expect(
+          groups.map((group) => [
+            group.accountName,
+            group.kind,
+            group.lines.map((l) => l.id),
+          ]),
+        ).toEqual([
+          [null, 'expense', [RENT_ID, GROCERIES_ID]],
+          [null, 'saving', [SAVINGS_ID]],
+          ['Chantier Dupont', 'expense', ['carreleur']],
+        ]);
+      });
+
       it('should refuse to attach money in to a Dépense', () => {
         const op = operation({ position: 1, kind: 'income' });
 

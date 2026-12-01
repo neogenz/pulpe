@@ -18,6 +18,7 @@ import {
   EditTransactionForm,
   type HideableField,
 } from './edit-transaction-form';
+import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { type Transaction, type TransactionUpdate } from 'pulpe-shared';
 
 export interface EditTransactionDialogData {
@@ -91,6 +92,7 @@ export interface EditTransactionDialogData {
         matButton="filled"
         type="button"
         [disabled]="!editForm.canSubmit() || isSubmitting()"
+        [attr.aria-describedby]="effectBlockId"
         (click)="submitForm()"
         [attr.aria-label]="'transactionForm.saveAriaLabel' | transloco"
       >
@@ -113,6 +115,7 @@ export class EditTransactionDialog {
   protected readonly editForm =
     viewChild.required<EditTransactionForm>('editForm');
 
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   protected readonly isSubmitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 

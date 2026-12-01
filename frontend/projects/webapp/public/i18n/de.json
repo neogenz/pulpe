@@ -804,7 +804,12 @@
       "error": "Die Entnahme hat nicht geklappt — nichts hat sich geändert, du kannst es nochmal versuchen."
     },
     "viewModeLabel": "Anzeigemodus",
-    "transactionActions": "Aktionen"
+    "transactionActions": "Aktionen",
+    "separatedAccount": {
+      "badge": "Vom Budget getrennt",
+      "notCounted": "Zählt nicht in „Verfügbar zum Ausgeben“",
+      "totals": "Einnahmen {{income}} · Ausgaben {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "{{ name }} abhaken",
@@ -1588,7 +1593,10 @@
       "typeName": "Name des Typs",
       "value": "Aktueller Wert",
       "nameRequired": "Gib einen Namen ein",
-      "add": "Hinzufügen"
+      "add": "Hinzufügen",
+      "countedInBudget": "In mein Monatsbudget einrechnen",
+      "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder „Verfügbar zum Ausgeben“ noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
+      "defaultLost": "{{name}} ist nicht mehr dein Standardkonto"
     },
     "value": {
       "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",
@@ -1662,7 +1670,8 @@
       "sameAsLink": "Wähle ein anderes Konto: „{{name}}“ ist bereits das verknüpfte Element.",
       "defaultLabel": "Standardkonto",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
-      "defaultBadge": "Standard"
+      "defaultBadge": "Standard",
+      "groupSeparated": "Vom Budget getrennt"
     },
     "detail": {
       "back": "Zurück zu Mein Vermögen",
@@ -2477,5 +2486,28 @@
     "joinGroup": "1. Beitreten",
     "install": "2. Installieren",
     "dismiss": "Einladung ausblenden"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Dein Verfügbares sinkt um {{amount}}",
+      "up": "Dein Verfügbares steigt um {{amount}}",
+      "same": "Dein Verfügbares ändert sich nicht"
+    },
+    "templateAvailable": {
+      "down": "Das Start-Verfügbare der Vorlage sinkt um {{amount}}",
+      "up": "Das Start-Verfügbare der Vorlage steigt um {{amount}}",
+      "same": "Das Start-Verfügbare der Vorlage ändert sich nicht"
+    },
+    "oncePointed": "Sobald abgehakt:",
+    "onceIncome": "Sobald abgehakt:",
+    "account": "{{name}}: {{before}} → {{after}}",
+    "debt": "Noch geschuldet auf {{name}}: {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, von {{before}} auf {{after}}.",
+      "account": "{{name}}, vorher {{before}}, nachher {{after}}.",
+      "debt": "Noch geschuldet auf {{name}}, vorher {{before}}, nachher {{after}}."
+    }
   }
 }

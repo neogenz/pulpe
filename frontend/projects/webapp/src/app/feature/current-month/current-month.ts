@@ -264,6 +264,9 @@ type UndoableAction =
           >
             <pulpe-dashboard-unchecked-forecasts
               [forecasts]="store.uncheckedForecasts()"
+              [separatedAccountNameByLineId]="
+                store.separatedAccountNameByLineId()
+              "
               [totalCount]="store.forecastsTotalCount()"
               [showPointerHint]="showPointingHints()"
               [consumptions]="store.consumptions()"
@@ -1158,8 +1161,9 @@ export default class Dashboard {
   protected async openAddTransaction(
     source: AddTransactionSource = 'add_button',
   ): Promise<void> {
-    await this.#addTransactionDialog.open((transaction) =>
-      this.#addTransaction(transaction, source),
+    await this.#addTransactionDialog.open(
+      (transaction) => this.#addTransaction(transaction, source),
+      () => this.store.movementEffectMonth(),
     );
   }
 

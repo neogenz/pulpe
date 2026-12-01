@@ -12,7 +12,7 @@ import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { FEATURE_FLAGS } from 'pulpe-shared';
+import { accountChoices, FEATURE_FLAGS } from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
@@ -23,11 +23,12 @@ import { UserSettingsStore } from '@core/user-settings';
  * component for the forms and for the « Compte par défaut » setting.
  *
  * Value-based like the asset picker: `[value]` in, `(valueChanged)` out, the
- * first option maps to `null`. Two groups follow, what I have then what I owe,
- * read from the cache « Mon patrimoine » already fills. It renders nothing with
+ * first option maps to `null`. Groups follow: what I have, what I owe, then
+ * the accounts set apart from the budget, read from the cache « Mon patrimoine »
+ * already fills. It renders nothing with
  * the `net_worth` flag off, while the list loads or fails, or with nothing to
- * offer. An archived account the movement already carries stays listed,
- * otherwise the select would show the link as empty.
+ * offer. The groups come from `accountChoices` (shared): this field filters
+ * nothing itself.
  */
 @Component({
   selector: 'pulpe-account-picker-field',
@@ -85,6 +86,22 @@ import { UserSettingsStore } from '@core/user-settings';
               }
             </mat-optgroup>
           }
+          @if (groups.separated.length > 0) {
+            <mat-optgroup
+              [label]="'netWorth.account.groupSeparated' | transloco"
+            >
+              @for (account of groups.separated; track account.id) {
+                <mat-option
+                  [value]="account.id"
+                  [attr.data-testid]="'account-picker-option-' + account.id"
+                  ><span class="ph-no-capture">{{ account.name }}</span>
+                  <span class="ml-2 text-body-small text-on-surface-variant">{{
+                    'budget.separatedAccount.badge' | transloco
+                  }}</span></mat-option
+                >
+              }
+            </mat-optgroup>
+          }
         </mat-select>
         @if (errorKey(); as key) {
           <mat-hint
@@ -104,6 +121,8 @@ import { UserSettingsStore } from '@core/user-settings';
 })
 export class AccountPickerField {
   readonly value = input<string | null>(null);
+  /** `defaultAccount` offers the budget's accounts only: a separated one never starts a movement. */
+  readonly list = input<'account' | 'defaultAccount'>('account');
   readonly labelKey = input('netWorth.account.label');
   /** Translation key of a standing hint under the field, shown when there is no error. */
   readonly hintKey = input<string | null>(null);
@@ -140,15 +159,15 @@ export class AccountPickerField {
   );
 
   protected readonly groups = computed(() => {
-    const assets = this.#netWorth?.value()?.assets ?? [];
-    const offered = assets.filter(
-      (asset) => asset.archivedAt === null || asset.id === this.value(),
+    const choices = accountChoices(
+      this.#netWorth?.value()?.assets ?? [],
+      this.list() === 'account'
+        ? { list: 'account', selectedId: this.value() }
+        : { list: 'defaultAccount' },
     );
-    if (offered.length === 0) return null;
-    return {
-      own: offered.filter((asset) => asset.direction === 'own'),
-      owe: offered.filter((asset) => asset.direction === 'owe'),
-    };
+    const total =
+      choices.own.length + choices.owe.length + choices.separated.length;
+    return total === 0 ? null : choices;
   });
 }
 

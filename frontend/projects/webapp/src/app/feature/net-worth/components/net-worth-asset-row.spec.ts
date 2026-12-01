@@ -339,6 +339,21 @@ describe('NetWorthAssetRow', () => {
       );
     });
 
+    it('CA3: an account set apart carries the badge « Séparé du budget »', () => {
+      render({ separatedFromBudget: true });
+      expect(text('asset-separated-chip')).toBe('Séparé du budget');
+      render({ separatedFromBudget: false });
+      expect(text('asset-separated-chip')).toBeNull();
+    });
+
+    it('CA5: an account set apart is never offered as the default account', () => {
+      render({ separatedFromBudget: true });
+
+      openMenu();
+
+      expect(defaultEntry()).toBeNull();
+    });
+
     it('offers no default entry on an archived item', () => {
       render({ archivedAt: '2026-10-01T08:00:00.000Z' });
 

@@ -804,7 +804,12 @@
       "error": "La pioche n'a pas marché — rien n'a changé, tu peux réessayer."
     },
     "viewModeLabel": "Mode d'affichage",
-    "transactionActions": "Actions"
+    "transactionActions": "Actions",
+    "separatedAccount": {
+      "badge": "Séparé du budget",
+      "notCounted": "Ne compte pas dans Disponible à dépenser",
+      "totals": "Entrées {{income}} · Sorties {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "Pointer {{ name }}",
@@ -1588,7 +1593,10 @@
       "typeName": "Nom du type",
       "value": "Valeur actuelle",
       "nameRequired": "Donne-lui un nom",
-      "add": "Ajouter"
+      "add": "Ajouter",
+      "countedInBudget": "Compter dans mon budget du mois",
+      "separatedHint": "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.",
+      "defaultLost": "{{name}} ne sera plus ton compte par défaut"
     },
     "value": {
       "lastValue": "Ta dernière saisie : {{amount}}, le {{date}}",
@@ -1662,7 +1670,8 @@
       "sameAsLink": "Choisis un autre compte : « {{name}} » est déjà l'élément lié.",
       "defaultLabel": "Compte par défaut",
       "defaultHint": "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.",
-      "defaultBadge": "Par défaut"
+      "defaultBadge": "Par défaut",
+      "groupSeparated": "Séparés du budget"
     },
     "detail": {
       "back": "Retour à Mon patrimoine",
@@ -2477,5 +2486,28 @@
     "joinGroup": "1. Rejoindre",
     "install": "2. Installer",
     "dismiss": "Masquer l'invitation"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Ton disponible baisse de {{amount}}",
+      "up": "Ton disponible monte de {{amount}}",
+      "same": "Ton disponible ne bouge pas"
+    },
+    "templateAvailable": {
+      "down": "Le disponible de départ du modèle baisse de {{amount}}",
+      "up": "Le disponible de départ du modèle monte de {{amount}}",
+      "same": "Le disponible de départ du modèle ne bouge pas"
+    },
+    "oncePointed": "Une fois pointée :",
+    "onceIncome": "Une fois pointé :",
+    "account": "{{name}} : {{before}} → {{after}}",
+    "debt": "Reste dû sur {{name}} : {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, de {{before}} à {{after}}.",
+      "account": "{{name}}, avant {{before}}, après {{after}}.",
+      "debt": "Reste dû sur {{name}}, avant {{before}}, après {{after}}."
+    }
   }
 }

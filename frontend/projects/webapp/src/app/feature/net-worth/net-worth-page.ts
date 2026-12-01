@@ -516,6 +516,8 @@ export default class NetWorthPage {
         );
         if (request) {
           await this.#attempt(() => this.store.saveAsset(asset.id, request));
+          // The server clears the default account when it is set apart (CA6).
+          if (request.updates?.separatedFromBudget) this.#settings.reload();
         }
         return;
       }

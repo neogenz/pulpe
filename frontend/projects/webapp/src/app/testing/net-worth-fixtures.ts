@@ -58,6 +58,35 @@ export const OLD_ACCOUNT = buildAsset({
   archivedAt: '2026-10-01T08:00:00.000Z',
 });
 
+/** PUL-389 jeu d'essai: accounts set apart from the budget. */
+export const CHANTIER_DUPONT = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d01',
+  name: 'Chantier Dupont',
+  separatedFromBudget: true,
+  recordedValue: 20_000,
+  latestValue: 20_000,
+  convertedValue: 20_000,
+});
+export const CARTE_PRO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d02',
+  categoryId: DEBTS_CATEGORY_ID,
+  name: 'Carte pro',
+  direction: 'owe',
+  separatedFromBudget: true,
+  recordedValue: 0,
+  latestValue: 0,
+  convertedValue: 0,
+});
+export const CHANTIER_LYON = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d03',
+  name: 'Chantier Lyon',
+  currency: 'EUR',
+  separatedFromBudget: true,
+  recordedValue: 1_000,
+  latestValue: 1_000,
+  convertedValue: 952.38,
+});
+
 /** The ticket's net worth: gross 15 400, debts 8 000, net 7 400. */
 export const TICKET_ASSETS: Asset[] = [
   COMPTE_COURANT,

@@ -23,6 +23,8 @@ export interface AssetFormValue {
   /** Always a magnitude; `isOverdraft` carries the sign of an account. */
   value: number | null;
   isOverdraft: boolean;
+  /** « Compter dans mon budget du mois »: off sets the account apart from the budget. */
+  countedInBudget: boolean;
 }
 
 export const NEW_CATEGORY_PREFIX = 'new:';
@@ -107,6 +109,7 @@ export function buildAssetCreate(value: AssetFormValue): AssetCreateRequest {
       currency: value.currency,
       direction: value.direction,
       value: signedValue(value),
+      separatedFromBudget: !value.countedInBudget,
     }),
     category: toCategoryChoice(value),
   };
@@ -122,8 +125,15 @@ export function buildAssetEdit(
 ): AssetEditRequest {
   const edit: AssetEditRequest = {};
   const name = value.name.trim();
-  if (name !== original.name) {
-    edit.updates = assetUpdateSchema.parse({ name });
+  const separatedFromBudget = !value.countedInBudget;
+  const updates = {
+    ...(name !== original.name && { name }),
+    ...(separatedFromBudget !== original.separatedFromBudget && {
+      separatedFromBudget,
+    }),
+  };
+  if (Object.keys(updates).length > 0) {
+    edit.updates = assetUpdateSchema.parse(updates);
   }
   if (value.categoryKey !== original.categoryId) {
     edit.category = toCategoryChoice(value);

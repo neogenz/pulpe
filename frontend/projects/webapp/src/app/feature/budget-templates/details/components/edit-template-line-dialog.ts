@@ -51,6 +51,13 @@ import {
   AccountPickerField,
   injectInitialAccountId,
 } from '@pattern/account-picker/account-picker-field';
+import {
+  injectBaseAmount,
+  injectTemplateLineEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@pattern/movement-effect/movement-effect-block';
+import { TemplateDetailsStore } from '../services/template-details-store';
 import { SavingsGoalPickerField } from '@pattern/savings-goal-picker/savings-goal-picker-field';
 
 const TRANSACTION_KINDS: readonly TransactionKind[] = [
@@ -94,6 +101,7 @@ interface EditTemplateLineModel {
     SavingsGoalPickerField,
     AssetPickerField,
     AccountPickerField,
+    MovementEffectBlock,
   ],
   template: `
     <h2 mat-dialog-title class="text-headline-small">
@@ -183,6 +191,7 @@ interface EditTemplateLineModel {
             [errorKey]="accountErrorKey()"
             (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
           />
+          <pulpe-movement-effect-block [templateEffect]="effect()" />
           <pulpe-tag-picker [control]="addForm.tagIds" />
         </div>
       </div>
@@ -206,6 +215,7 @@ interface EditTemplateLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="save-edit-template-line"
       >
         <mat-icon>{{ submitIcon() }}</mat-icon>
@@ -249,6 +259,30 @@ export class EditTemplateLineDialog {
     accountId: this.#data.line
       ? (this.#data.line.accountId ?? null)
       : this.#initialAccountId(),
+  });
+
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #template = inject(TemplateDetailsStore, { optional: true });
+  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectTemplateLineEffect(() => {
+    const store = this.#template;
+    const amount = this.#baseAmount();
+    if (!store || amount === null) return null;
+    const stored = this.#data.line;
+    const { kind, accountId } = this.model();
+    return {
+      lines: store.allLines(),
+      sectionAccountIds: store.separatedAccounts().map((s) => s.accountId),
+      before: stored
+        ? {
+            id: stored.id,
+            kind: stored.kind,
+            amount: stored.amount,
+            accountId: stored.accountId ?? null,
+          }
+        : null,
+      after: { kind, amount, accountId },
+    };
   });
 
   protected readonly addForm = form(this.model, (path) => {

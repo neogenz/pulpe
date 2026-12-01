@@ -14,6 +14,8 @@ import {
   calculateAllConsumptions,
   isLineEffectivelyChecked,
 } from '@core/budget';
+import { PostHogService } from '@core/analytics/posthog';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
@@ -26,6 +28,7 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { UserSettingsStore } from '@core/user-settings';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import {
+  FEATURE_FLAGS,
   type BudgetDeletionImpact,
   type BudgetLine,
   type BudgetLineCreate,
@@ -68,6 +71,7 @@ import {
 import { normalizeText } from '../view-models/budget-item-constants';
 import { offsetMonth } from '../budget-line/create/spread.utils';
 import { createInitialBudgetDetailsState } from './budget-details-state';
+import { flattenSections, placeBySide } from './budget-details-sections';
 import {
   buildSpreadOccurrenceViewModels,
   buildSpreadTracker,
@@ -257,6 +261,19 @@ export class BudgetDetailsStore {
   }
 
   // ── 3. Data loading (resource) ──
+  // Separated accounts of « Mon patrimoine »: a movement filed on one by a form
+  // belongs in its section before the reload. Absent with the flag off.
+  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
+  readonly #separatedAccountNames = computed<[string, string][]>(() =>
+    (this.#netWorth?.value()?.assets ?? [])
+      .filter((asset) => asset.separatedFromBudget)
+      .map((asset) => [asset.id, asset.name]),
+  );
+
   readonly #budgetDetailsResource = cachedResource<
     BudgetDetailsViewModel,
     { budgetId: string }
@@ -285,6 +302,7 @@ export class BudgetDetailsStore {
             ...response.data.budget,
             budgetLines: response.data.budgetLines,
             transactions: response.data.transactions,
+            separatedAccounts: response.data.separatedAccounts,
           };
         }),
       ),
@@ -374,6 +392,29 @@ export class BudgetDetailsStore {
   });
 
   // ── 4. Public selectors (readonly/computed) ──
+  /** Both sides in one list: what a mutation searches. The selectors below read the budget side only. */
+  readonly ledger = computed(() => {
+    const details = this.#budgetDetailsResource.value();
+    return details ? flattenSections(details) : null;
+  });
+
+  /** The month as the effect of a movement reads it: both sides, with the section accounts. */
+  readonly movementEffectMonth = computed(() => {
+    const ledger = this.ledger();
+    const details = this.budgetDetails();
+    if (!ledger || !details) return null;
+    return {
+      ledger: {
+        budgetLines: ledger.budgetLines,
+        transactions: ledger.transactions,
+        rollover: details.rollover ?? 0,
+      },
+      sectionAccountIds: details.separatedAccounts.map(
+        (section) => section.accountId,
+      ),
+    };
+  });
+
   readonly budgetDetails = computed(
     () => this.#budgetDetailsResource.value() ?? null,
   );
@@ -614,20 +655,66 @@ export class BudgetDetailsStore {
     () => this.displayBudgetLines().length,
   );
 
-  readonly filteredBudgetLines = computed<BudgetLine[]>(() => {
-    let lines = this.displayBudgetLines();
+  readonly filteredBudgetLines = computed<BudgetLine[]>(() =>
+    this.#filterLines(
+      this.displayBudgetLines(),
+      this.budgetDetails()?.transactions ?? [],
+    ),
+  );
+
+  readonly filteredTransactions = computed<Transaction[]>(() => {
+    const details = this.budgetDetails();
+    if (!details) return [];
+    return this.#filterTransactions(
+      this.filteredBudgetLines(),
+      details.transactions,
+    );
+  });
+
+  /**
+   * One section per separated account, with the same checked filter and search
+   * as the budget. Totals ignore the filters: they describe the whole month.
+   * A section the filters empty is not listed.
+   */
+  readonly separatedSections = computed(() =>
+    (this.budgetDetails()?.separatedAccounts ?? [])
+      .map((section) => {
+        const budgetLines = this.#filterLines(
+          section.budgetLines,
+          section.transactions,
+        );
+        return {
+          ...section,
+          budgetLines,
+          transactions: this.#filterTransactions(
+            budgetLines,
+            section.transactions,
+          ),
+          income: BudgetFormulas.calculateTotalIncome(
+            section.budgetLines,
+            section.transactions,
+          ),
+          expenses: BudgetFormulas.calculateTotalExpenses(
+            section.budgetLines,
+            section.transactions,
+          ),
+        };
+      })
+      .filter(
+        (section) =>
+          section.budgetLines.length + section.transactions.length > 0,
+      ),
+  );
+
+  #filterLines(lines: BudgetLine[], transactions: Transaction[]): BudgetLine[] {
     if (this.#isShowingOnlyUnchecked()) {
-      const consumptionMap = calculateAllConsumptions(
-        lines,
-        this.budgetDetails()?.transactions ?? [],
-      );
+      const consumptionMap = calculateAllConsumptions(lines, transactions);
       lines = lines.filter(
         (line) => !isLineEffectivelyChecked(line, consumptionMap),
       );
     }
     const search = normalizeText(this.#searchText());
     if (!search) return lines;
-    const transactions = this.budgetDetails()?.transactions ?? [];
 
     const budgetLineIdsWithMatchingTx = new Set(
       transactions
@@ -646,16 +733,13 @@ export class BudgetDetailsStore {
         String(line.amount).includes(search) ||
         budgetLineIdsWithMatchingTx.has(line.id),
     );
-  });
+  }
 
-  readonly filteredTransactions = computed<Transaction[]>(() => {
-    const details = this.budgetDetails();
-    if (!details) return [];
-
-    const transactions = details.transactions;
-    const visibleBudgetLineIds = new Set(
-      this.filteredBudgetLines().map((line) => line.id),
-    );
+  #filterTransactions(
+    visibleLines: BudgetLine[],
+    transactions: Transaction[],
+  ): Transaction[] {
+    const visibleBudgetLineIds = new Set(visibleLines.map((line) => line.id));
     const search = normalizeText(this.#searchText());
 
     return transactions.filter((tx) => {
@@ -672,7 +756,7 @@ export class BudgetDetailsStore {
         String(tx.amount).includes(search)
       );
     });
-  });
+  }
 
   setIsShowingOnlyUnchecked(value: boolean): void {
     this.#isShowingOnlyUnchecked.set(value);
@@ -1311,7 +1395,7 @@ export class BudgetDetailsStore {
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (id) => this.#budgetApi.toggleBudgetLineCheck$(id),
       onMutate: (id) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const result = calculateBudgetLineToggle(id, {
           budgetLines: details.budgetLines,
@@ -1346,7 +1430,7 @@ export class BudgetDetailsStore {
   async toggleCheck(id: string): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(id)) return { status: 'skipped' };
 
-    const details = this.budgetDetails();
+    const details = this.ledger();
     if (!details) return { status: 'skipped' };
 
     const lineExists = details.budgetLines.some((l) => l.id === id);
@@ -1369,7 +1453,7 @@ export class BudgetDetailsStore {
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (id) => this.#budgetApi.toggleTransactionCheck$(id),
       onMutate: (id) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const result = calculateTransactionToggle(id, {
           budgetLines: details.budgetLines,
@@ -1423,7 +1507,7 @@ export class BudgetDetailsStore {
       mutationFn: (budgetLineId) =>
         this.#budgetApi.checkBudgetLineTransactions$(budgetLineId),
       onMutate: (budgetLineId) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const previous = details;
         const now = new Date().toISOString();
@@ -1471,7 +1555,7 @@ export class BudgetDetailsStore {
     budgetLineId: string,
   ): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(budgetLineId)) return { status: 'skipped' };
-    const details = this.budgetDetails();
+    const details = this.ledger();
     if (!details) return { status: 'skipped' };
     const hasUnchecked = details.transactions.some(
       (tx) => tx.budgetLineId === budgetLineId && tx.checkedAt === null,
@@ -1579,7 +1663,12 @@ export class BudgetDetailsStore {
   /** The pair `#rollback` needs, or `null` when there is nothing to undo. */
   #rewindPoint(previous: BudgetDetailsViewModel | null): RewindPoint | null {
     const optimistic = this.budgetDetails();
-    return previous && optimistic ? { previous, optimistic } : null;
+    return previous && optimistic
+      ? {
+          previous: flattenSections(previous),
+          optimistic: flattenSections(optimistic),
+        }
+      : null;
   }
 
   #rollback(rewind: RewindPoint | null | undefined): void {
@@ -1608,7 +1697,14 @@ export class BudgetDetailsStore {
     // write `undefined` through to the DataCache under this budget's key.
     const current = this.#budgetDetailsResource.value();
     if (!current) return;
-    this.#budgetDetailsResource.update(() => fn(current));
+    // Mutations work on both sides at once; the result goes back on its side.
+    const names = new Map(this.#separatedAccountNames());
+    for (const section of current.separatedAccounts) {
+      names.set(section.accountId, section.accountName);
+    }
+    this.#budgetDetailsResource.update(() =>
+      placeBySide(fn(flattenSections(current)), names),
+    );
   }
 
   // Shared failure path for the 2 postpone mutations (mirrors #handleSpreadError):
@@ -1673,6 +1769,7 @@ export class BudgetDetailsStore {
             ...response.data.budget,
             budgetLines: response.data.budgetLines,
             transactions: response.data.transactions,
+            separatedAccounts: response.data.separatedAccounts,
           };
         })
         .catch((error) => {

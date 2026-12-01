@@ -804,7 +804,12 @@
       "error": "The withdrawal didn't go through — nothing changed, you can try again."
     },
     "viewModeLabel": "Display mode",
-    "transactionActions": "Actions"
+    "transactionActions": "Actions",
+    "separatedAccount": {
+      "badge": "Set apart from the budget",
+      "notCounted": "Not counted in Available to spend",
+      "totals": "Income {{income}} · Expenses {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "Check {{ name }}",
@@ -1588,7 +1593,10 @@
       "typeName": "Type name",
       "value": "Current value",
       "nameRequired": "Give it a name",
-      "add": "Add"
+      "add": "Add",
+      "countedInBudget": "Count in my monthly budget",
+      "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
+      "defaultLost": "{{name}} will no longer be your default account"
     },
     "value": {
       "lastValue": "Your last entry: {{amount}}, on {{date}}",
@@ -1662,7 +1670,8 @@
       "sameAsLink": "Pick another account: “{{name}}” is already the linked item.",
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
-      "defaultBadge": "Default"
+      "defaultBadge": "Default",
+      "groupSeparated": "Set apart from the budget"
     },
     "detail": {
       "back": "Back to My net worth",
@@ -2477,5 +2486,28 @@
     "joinGroup": "1. Join",
     "install": "2. Install",
     "dismiss": "Hide the invitation"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Your available drops by {{amount}}",
+      "up": "Your available rises by {{amount}}",
+      "same": "Your available doesn't move"
+    },
+    "templateAvailable": {
+      "down": "The template's starting available drops by {{amount}}",
+      "up": "The template's starting available rises by {{amount}}",
+      "same": "The template's starting available doesn't move"
+    },
+    "oncePointed": "Once checked:",
+    "onceIncome": "Once checked:",
+    "account": "{{name}}: {{before}} → {{after}}",
+    "debt": "Still owed on {{name}}: {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, from {{before}} to {{after}}.",
+      "account": "{{name}}, before {{before}}, after {{after}}.",
+      "debt": "Still owed on {{name}}, before {{before}}, after {{after}}."
+    }
   }
 }

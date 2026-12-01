@@ -18,6 +18,7 @@ describe('AddTransactionDialogService', () => {
   // La coque reçoit de quoi enregistrer : c'est elle qui garde la saisie
   // jusqu'à ce que l'écriture soit acceptée.
   const persist = async (): Promise<string | null> => null;
+  const effectMonth = () => null;
 
   beforeEach(() => {
     breakpointObserver = { isMatched: vi.fn() };
@@ -45,13 +46,13 @@ describe('AddTransactionDialogService', () => {
       afterDismissed: () => of(transaction),
     });
 
-    await expect(service.open(persist)).resolves.toBe(transaction);
+    await expect(service.open(persist, effectMonth)).resolves.toBe(transaction);
 
     expect(breakpointObserver.isMatched).toHaveBeenCalledWith(
       Breakpoints.Handset,
     );
     expect(bottomSheet.open).toHaveBeenCalledWith(AddTransactionBottomSheet, {
-      data: { persist, confirmDiscard: expect.any(Function) },
+      data: { persist, effectMonth, confirmDiscard: expect.any(Function) },
       autoFocus: '[inputmode="decimal"]',
       disableClose: true,
     });
@@ -62,10 +63,10 @@ describe('AddTransactionDialogService', () => {
     breakpointObserver.isMatched.mockReturnValue(false);
     dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
 
-    await expect(service.open(persist)).resolves.toBeUndefined();
+    await expect(service.open(persist, effectMonth)).resolves.toBeUndefined();
 
     expect(dialog.open).toHaveBeenCalledWith(AddTransactionDialog, {
-      data: { persist, confirmDiscard: expect.any(Function) },
+      data: { persist, effectMonth, confirmDiscard: expect.any(Function) },
       width: '720px',
       maxWidth: 'calc(100vw - 48px)',
       panelClass: 'add-transaction-dialog',

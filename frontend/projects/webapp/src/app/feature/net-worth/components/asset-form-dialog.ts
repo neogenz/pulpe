@@ -19,13 +19,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type {
-  Asset,
-  AssetCategory,
-  AssetDirection,
-  SupportedCurrency,
+import {
+  FEATURE_FLAGS,
+  type Asset,
+  type AssetCategory,
+  type AssetDirection,
+  type SupportedCurrency,
 } from 'pulpe-shared';
+import { PostHogService } from '@core/analytics/posthog';
 import { AppCurrencyPipe } from '@core/currency';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
@@ -63,6 +66,7 @@ export interface AssetFormDialogData {
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,
+    MatSlideToggleModule,
     MatIconModule,
     TranslocoPipe,
     FormField,
@@ -203,6 +207,38 @@ export interface AssetFormDialogData {
             {{ 'netWorth.value.overdraft' | transloco }}
           </mat-checkbox>
         }
+
+        @if (isNetWorthEnabled) {
+          <div class="flex flex-col gap-1">
+            <mat-slide-toggle
+              [checked]="model().countedInBudget"
+              (change)="setCountedInBudget($event.checked)"
+              data-testid="asset-counted-in-budget-toggle"
+            >
+              {{ 'netWorth.form.countedInBudget' | transloco }}
+            </mat-slide-toggle>
+            @if (!model().countedInBudget) {
+              <p
+                class="text-body-small text-on-surface-variant"
+                data-testid="asset-separated-hint"
+              >
+                {{ 'netWorth.form.separatedHint' | transloco }}
+              </p>
+            }
+            @if (losesDefault()) {
+              <p
+                class="ph-no-capture text-body-small text-on-surface-variant"
+                role="status"
+                data-testid="asset-default-lost-hint"
+              >
+                {{
+                  'netWorth.form.defaultLost'
+                    | transloco: { name: model().name }
+                }}
+              </p>
+            }
+          </div>
+        }
       </div>
     </mat-dialog-content>
 
@@ -239,6 +275,9 @@ export class AssetFormDialog {
   readonly #settings = inject(UserSettingsStore);
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
+  protected readonly isNetWorthEnabled = inject(
+    PostHogService,
+  ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
   protected readonly otherTypeKey = OTHER_TYPE_KEY;
@@ -287,6 +326,15 @@ export class AssetFormDialog {
       date: formatEntryDate(asset.latestRecordedAt, this.#locale),
     });
   });
+  /** Setting the default account apart clears the default (CA6). */
+  protected readonly losesDefault = computed(() => {
+    const asset = this.asset();
+    return (
+      asset !== null &&
+      !this.model().countedInBudget &&
+      this.#settings.defaultAccountId() === asset.id
+    );
+  });
   protected readonly canSubmit = computed(() => {
     const { name, typeName, value } = this.model();
     return (
@@ -316,6 +364,10 @@ export class AssetFormDialog {
 
   protected setValue(value: number | null): void {
     this.model.update((m) => ({ ...m, value }));
+  }
+
+  protected setCountedInBudget(countedInBudget: boolean): void {
+    this.model.update((m) => ({ ...m, countedInBudget }));
   }
 
   protected setOverdraft(isOverdraft: boolean): void {
@@ -349,6 +401,7 @@ export class AssetFormDialog {
         currency: asset.currency,
         value: Math.abs(asset.latestValue),
         isOverdraft: asset.latestValue < 0,
+        countedInBudget: !asset.separatedFromBudget,
       };
     }
     return {
@@ -359,6 +412,7 @@ export class AssetFormDialog {
       currency: this.#settings.currency(),
       value: null,
       isOverdraft: false,
+      countedInBudget: true,
     };
   }
 

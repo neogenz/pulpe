@@ -20,6 +20,7 @@ import {
   budgetResponseSchema,
   budgetSparseListResponseSchema,
   type BudgetLine,
+  type SeparatedAccountMovements,
   type BudgetLineCreate,
   budgetLineCreateSchema,
   type BudgetLineUpdate,
@@ -183,6 +184,7 @@ export class BudgetApi {
     budget: Budget | null;
     transactions: Transaction[];
     budgetLines: BudgetLine[];
+    separatedAccounts?: SeparatedAccountMovements[];
     checkingDays?: Record<string, number>;
   }> {
     return this.getBudgetForMonth$(month, year).pipe(
@@ -200,6 +202,7 @@ export class BudgetApi {
             budget: response.data.budget,
             transactions: response.data.transactions,
             budgetLines: response.data.budgetLines,
+            separatedAccounts: response.data.separatedAccounts,
             checkingDays: response.data.checkingDays,
           })),
         );

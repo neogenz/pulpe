@@ -50,6 +50,13 @@ import { AssetPickerField } from '@app/pattern/asset-picker/asset-picker-field';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@app/pattern/movement-effect/movement-effect-block';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { budgetLineUpdateFromFormSchema } from './dialog.schema';
 
 export interface EditBudgetLineDialogData {
@@ -87,6 +94,7 @@ interface EditBudgetLineModel {
     SavingsGoalPickerField,
     AssetPickerField,
     AccountPickerField,
+    MovementEffectBlock,
     SavingsGoalSourceLine,
   ],
   host: { 'data-testid': 'edit-budget-line-dialog' },
@@ -185,6 +193,10 @@ interface EditBudgetLineModel {
             [errorKey]="accountErrorKey()"
             (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
           />
+          <pulpe-movement-effect-block
+            [effect]="effect()"
+            [isIncome]="model().kind === 'income'"
+          />
           <pulpe-tag-picker [control]="editForm.tagIds" />
           <!--
             L'origine est en lecture seule : aucune API ne déplace un retrait
@@ -236,6 +248,7 @@ interface EditBudgetLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="save-edit-line"
       >
         <mat-icon>save</mat-icon>
@@ -310,6 +323,38 @@ export class EditBudgetLineDialog {
 
   // Which assets the kind can be linked to; null hides the field (flag off, or
   // a Revenu: its asset origin is read-only here).
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #month = inject(BudgetDetailsStore, { optional: true });
+  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.#month?.movementEffectMonth();
+    const amount = this.#baseAmount();
+    if (!month || amount === null) return null;
+    const stored = this.#data.budgetLine;
+    const { kind, assetId, accountId } = this.model();
+    return {
+      ...month,
+      before: {
+        type: 'budgetLine',
+        id: stored.id,
+        kind: stored.kind,
+        amount: stored.amount,
+        accountId: stored.accountId ?? null,
+        assetId: stored.assetId,
+        checkedAt: stored.checkedAt,
+      },
+      after: {
+        type: 'budgetLine',
+        id: stored.id,
+        kind,
+        amount,
+        accountId,
+        assetId,
+        checkedAt: stored.checkedAt,
+      },
+    };
+  });
+
   protected readonly assetDirection = computed(() =>
     this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
   );

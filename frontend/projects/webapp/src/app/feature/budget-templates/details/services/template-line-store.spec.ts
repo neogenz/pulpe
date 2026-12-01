@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import type {
+  SeparatedTemplateLines,
   TemplateLine,
   TemplateLinesBulkOperationsResponse,
   TemplateLinesPropagationSummary,
@@ -17,6 +18,8 @@ import {
   type TemplateLineFormInput,
 } from './template-line-store';
 import { TemplateDetailsStore } from './template-details-store';
+import { PostHogService } from '@core/analytics/posthog';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { createMockDataCache, type MockDataCache } from '@core/testing';
 
 const TEMPLATE_ID = 'template-1';
@@ -80,7 +83,12 @@ describe('TemplateLineStore', () => {
   let linesSignal: ReturnType<typeof signal<TemplateLine[]>>;
   let viewModelSignal: ReturnType<
     typeof signal<
-      { template: BudgetTemplate; transactions: TemplateLine[] } | undefined
+      | {
+          template: BudgetTemplate;
+          transactions: TemplateLine[];
+          separatedAccounts: SeparatedTemplateLines[];
+        }
+      | undefined
     >
   >;
   let templatesApiMock: {
@@ -105,8 +113,17 @@ describe('TemplateLineStore', () => {
   beforeEach(() => {
     linesSignal = signal<TemplateLine[]>([createLine()]);
     viewModelSignal = signal<
-      { template: BudgetTemplate; transactions: TemplateLine[] } | undefined
-    >({ template: mockTemplate, transactions: linesSignal() });
+      | {
+          template: BudgetTemplate;
+          transactions: TemplateLine[];
+          separatedAccounts: SeparatedTemplateLines[];
+        }
+      | undefined
+    >({
+      template: mockTemplate,
+      transactions: linesSignal(),
+      separatedAccounts: [],
+    });
 
     templatesApiMock = {
       bulkOperationsTemplateLines$: vi.fn(),
@@ -138,6 +155,13 @@ describe('TemplateLineStore', () => {
           useValue: templatesApiMock as unknown as BudgetTemplatesApi,
         },
         { provide: BudgetApi, useValue: budgetApiMock },
+        {
+          provide: PostHogService,
+          useValue: {
+            ...createMockPostHogService(),
+            isFeatureEnabled: () => false,
+          },
+        },
         { provide: TemplateDetailsStore, useValue: detailsStoreMock },
         {
           provide: Logger,
@@ -234,6 +258,59 @@ describe('TemplateLineStore', () => {
     });
   });
 
+  describe('separated accounts', () => {
+    const SEPARATED_ID = 'chantier';
+
+    beforeEach(() => {
+      viewModelSignal.set({
+        template: mockTemplate,
+        transactions: linesSignal(),
+        separatedAccounts: [
+          {
+            accountId: SEPARATED_ID,
+            accountName: 'Chantier Dupont',
+            lines: [createLine({ id: 'sep-1', accountId: SEPARATED_ID })],
+          },
+        ],
+      });
+    });
+
+    it('puts a created separated line in its section, outside the budget lines', async () => {
+      const created = createLine({ id: 'line-new', accountId: SEPARATED_ID });
+      templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
+        of(createBulkResponse({ created: [created] })),
+      );
+
+      await store.createLine(
+        TEMPLATE_ID,
+        { ...input, accountId: SEPARATED_ID },
+        false,
+      );
+
+      expect(linesSignal().map((line) => line.id)).toEqual(['line-1']);
+      expect(
+        viewModelSignal()?.separatedAccounts[0].lines.map((line) => line.id),
+      ).toEqual(['sep-1', 'line-new']);
+    });
+
+    it('moves a line out of its section when its account becomes a budget one', async () => {
+      const updated = createLine({ id: 'sep-1', accountId: null });
+      templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
+        of(createBulkResponse({ updated: [updated] })),
+      );
+
+      await store.updateLine(
+        TEMPLATE_ID,
+        'sep-1',
+        { ...input, accountId: null },
+        false,
+      );
+
+      expect(linesSignal().map((line) => line.id)).toEqual(['line-1', 'sep-1']);
+      expect(viewModelSignal()?.separatedAccounts).toEqual([]);
+    });
+  });
+
   describe('updateLine', () => {
     it('should patch only the targeted line and replace it with the server response', async () => {
       linesSignal.set([
@@ -243,6 +320,7 @@ describe('TemplateLineStore', () => {
       viewModelSignal.set({
         template: mockTemplate,
         transactions: linesSignal(),
+        separatedAccounts: [],
       });
 
       const updated = createLine({
@@ -342,6 +420,7 @@ describe('TemplateLineStore', () => {
       viewModelSignal.set({
         template: mockTemplate,
         transactions: linesSignal(),
+        separatedAccounts: [],
       });
 
       templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
