@@ -18,6 +18,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { ROUTES } from '@core/routing';
+import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { formatEntryDate } from '../components/entry-date';
@@ -285,6 +286,7 @@ export default class AssetDetailPage {
   readonly #transloco = inject(TranslocoService);
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
+  readonly #settings = inject(UserSettingsStore);
   readonly #attempt = injectWriteAttempt();
 
   readonly id = input.required<string>();
@@ -427,6 +429,8 @@ export default class AssetDetailPage {
     );
     if (request) {
       await this.#attempt(() => this.netWorth.saveAsset(asset.id, request));
+      // The server clears the default account when it is set apart (CA5).
+      if (request.updates?.separatedFromBudget) this.#settings.reload();
     }
   }
 

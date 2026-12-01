@@ -13,6 +13,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
+  MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -21,18 +22,23 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 import {
   FEATURE_FLAGS,
   type Asset,
+  type AssetBudgetImpact,
   type AssetCategory,
   type AssetDirection,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
-import { AppCurrencyPipe } from '@core/currency';
+import { AssetApi } from '@core/asset/asset-api';
+import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { CurrencyInput } from '@ui/currency-input';
+import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
+import { budgetImpactMessage } from './budget-impact-message';
 import {
   buildAssetCreate,
   buildAssetEdit,
@@ -239,6 +245,16 @@ export interface AssetFormDialogData {
             }
           </div>
         }
+
+        @if (impactFailed()) {
+          <p
+            class="text-body-small text-error"
+            role="alert"
+            data-testid="asset-impact-error"
+          >
+            {{ 'netWorth.form.impactError' | transloco }}
+          </p>
+        }
       </div>
     </mat-dialog-content>
 
@@ -275,6 +291,8 @@ export class AssetFormDialog {
   readonly #settings = inject(UserSettingsStore);
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
+  readonly #assetApi = inject(AssetApi);
+  readonly #dialog = inject(MatDialog);
   protected readonly isNetWorthEnabled = inject(
     PostHogService,
   ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
@@ -286,6 +304,8 @@ export class AssetFormDialog {
   protected readonly isEdit = computed(() => this.asset() !== null);
 
   protected readonly model = signal<AssetFormValue>(this.#initialValue());
+  protected readonly impactFailed = signal(false);
+  #checking = false;
 
   protected readonly typeOptions = computed(() =>
     this.#typeOptions(this.model().direction),
@@ -374,16 +394,61 @@ export class AssetFormDialog {
     this.model.update((m) => ({ ...m, isOverdraft }));
   }
 
-  protected submit(): void {
-    if (!this.canSubmit()) return;
+  protected async submit(): Promise<void> {
+    if (!this.canSubmit() || this.#checking) return;
     const asset = this.asset();
     if (!asset) {
       this.#dialogRef.close(buildAssetCreate(this.model()));
       return;
     }
     const edit = buildAssetEdit(this.model(), asset);
+    const separated = edit.updates?.separatedFromBudget;
+    if (
+      separated !== undefined &&
+      !(await this.#confirmSideChange(asset, separated))
+    ) {
+      return;
+    }
     // An untouched sheet closes like a cancel: nothing to send.
     this.#dialogRef.close(Object.keys(edit).length > 0 ? edit : undefined);
+  }
+
+  /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
+  async #confirmSideChange(asset: Asset, separated: boolean): Promise<boolean> {
+    this.#checking = true;
+    this.impactFailed.set(false);
+    let impact: AssetBudgetImpact;
+    try {
+      impact = (
+        await firstValueFrom(this.#assetApi.budgetImpact$(asset.id, separated))
+      ).data;
+    } catch {
+      this.impactFailed.set(true);
+      return false;
+    } finally {
+      this.#checking = false;
+    }
+    if (impact.movementCount === 0) return true;
+    const translate = (key: string, params?: Record<string, unknown>) =>
+      this.#transloco.translate(key, params);
+    const dialogRef = this.#dialog.open(ConfirmationDialog, {
+      data: {
+        title: translate(
+          separated ? 'netWorth.separateTitle' : 'netWorth.returnTitle',
+          { name: asset.name },
+        ),
+        message: budgetImpactMessage(impact, {
+          leaving: separated,
+          defaultAccountName: this.losesDefault() ? asset.name : undefined,
+          translate,
+          locale: this.#locale,
+          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
+        }),
+      },
+      width: '440px',
+      maxWidth: '90vw',
+    });
+    return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
 
   protected cancel(): void {

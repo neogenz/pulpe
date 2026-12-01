@@ -1596,7 +1596,8 @@
       "add": "Add",
       "countedInBudget": "Count in my monthly budget",
       "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
-      "defaultLost": "{{name}} will no longer be your default account"
+      "defaultLost": "{{name}} will no longer be your default account",
+      "impactError": "Couldn't work out the effect on your budget. Try again."
     },
     "value": {
       "lastValue": "Your last entry: {{amount}}, on {{date}}",
@@ -1684,7 +1685,25 @@
       "notFound": "This item is no longer available",
       "monthEnd": "End of {{month}}: {{amount}}",
       "monthEndAccessibility": "End of {{month}}: {{amount}}, if everything goes as planned this month"
-    }
+    },
+    "impact": {
+      "leaving": "{{count}} movements{{months}} leave your budget.",
+      "leavingOne": "{{count}} movement{{months}} leaves your budget.",
+      "returning": "{{count}} movements{{months}} come back into your budget.",
+      "returningOne": "{{count}} movement{{months}} comes back into your budget.",
+      "from": "from {{month}}",
+      "fromElided": "from {{month}}",
+      "only": "in {{month}}",
+      "onlyElided": "in {{month}}",
+      "range": "{{from}} to {{to}}",
+      "moves": "Your Available to spend for {{month}} goes from {{before}} to {{after}}.",
+      "movesElided": "Your Available to spend for {{month}} goes from {{before}} to {{after}}.",
+      "same": "Your Available to spend for {{month}} does not change.",
+      "sameElided": "Your Available to spend for {{month}} does not change."
+    },
+    "separateTitle": "Set {{name}} apart from the budget?",
+    "returnTitle": "Put {{name}} back in the budget?",
+    "archiveInstead": "Archive instead"
   },
   "completeProfile": {
     "loading": "Getting your breathing room ready...",

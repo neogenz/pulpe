@@ -135,6 +135,48 @@ describe('AssetApi', () => {
     await response;
   });
 
+  it('update$ marks budgets and templates stale only when the side changes', async () => {
+    const budgets = TestBed.inject(BudgetApi).cache;
+    const templates = TestBed.inject(BudgetTemplatesApi).cache;
+    const patch = async (updates: {
+      name?: string;
+      separatedFromBudget?: boolean;
+    }) => {
+      const response = firstValueFrom(api.update$(ASSET_ID, updates));
+      httpTesting
+        .expectOne(`${BASE_URL}/assets/${ASSET_ID}`)
+        .flush({ success: true, data: netWorth.assets[0] });
+      await response;
+    };
+
+    const before = [budgets.version(), templates.version()];
+    await patch({ name: 'UBS Pro' });
+    expect([budgets.version(), templates.version()]).toEqual(before);
+
+    await patch({ separatedFromBudget: true });
+    expect(budgets.version()).toBeGreaterThan(before[0]);
+    expect(templates.version()).toBeGreaterThan(before[1]);
+  });
+
+  it('budgetImpact$ GETs the dry run with the setting about to be saved', async () => {
+    const impact = {
+      movementCount: 3,
+      firstMonth: { month: 10, year: 2026 },
+      lastMonth: { month: 11, year: 2026 },
+      currentMonth: { month: 11, year: 2026 },
+      available: { before: 11000, after: 6000 },
+    };
+    const response = firstValueFrom(api.budgetImpact$(ASSET_ID, true));
+
+    const req = httpTesting.expectOne(
+      `${BASE_URL}/assets/${ASSET_ID}/budget-impact?separatedFromBudget=true`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ success: true, data: impact });
+
+    expect((await response).data).toEqual(impact);
+  });
+
   it('update$ refuses an empty patch before any request', async () => {
     await expect(
       firstValueFrom(api.update$(ASSET_ID, {})),

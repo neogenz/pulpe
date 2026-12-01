@@ -1,13 +1,22 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { inject, Service } from '@angular/core';
+import { inject, LOCALE_ID, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { Asset, AssetCategory } from 'pulpe-shared';
+import { AssetApi } from '@core/asset/asset-api';
+import { CURRENCY_CONFIG } from '@core/currency';
+import { UserSettingsStore } from '@core/user-settings';
 import {
   ConfirmationDialog,
   type ConfirmationDialogData,
 } from '@ui/dialogs/confirmation-dialog';
+import {
+  AccountDeletionDialog,
+  type AccountDeletionChoice,
+  type AccountDeletionDialogData,
+} from '../components/account-deletion-dialog';
+import { budgetImpactMessage } from '../components/budget-impact-message';
 import {
   AssetFormDialog,
   type AssetFormDialogData,
@@ -19,11 +28,16 @@ import {
 } from '../components/net-worth-intro-dialog';
 import type { AssetCreateRequest, AssetEditRequest } from './net-worth-store';
 
+export type DeletionChoice = 'delete' | 'archive';
+
 @Service({ autoProvided: false })
 export class NetWorthDialogService {
   readonly #dialog = inject(MatDialog);
   readonly #transloco = inject(TranslocoService);
   readonly #breakpoints = inject(BreakpointObserver);
+  readonly #assetApi = inject(AssetApi);
+  readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   async openCreate(
     categories: AssetCategory[],
@@ -75,19 +89,54 @@ export class NetWorthDialogService {
       : { width: '560px', maxWidth: 'calc(100vw - 48px)' };
   }
 
-  async confirmDelete(asset: Asset): Promise<boolean> {
+  /**
+   * Resolves with the choice, `null` when left. Deleting a separated account
+   * puts its movements back in the budget: announce them first, and offer to
+   * archive instead (which keeps them separated).
+   */
+  async confirmDelete(asset: Asset): Promise<DeletionChoice | null> {
+    const title = this.#transloco.translate('netWorth.deleteTitle', {
+      name: asset.name,
+    });
+    const message = this.#transloco.translate('netWorth.deleteMessage');
+    if (asset.separatedFromBudget) {
+      const { data: impact } = await firstValueFrom(
+        this.#assetApi.budgetImpact$(asset.id, false),
+      );
+      if (impact.movementCount > 0) {
+        const announcement = budgetImpactMessage(impact, {
+          leaving: false,
+          translate: (key, params) => this.#transloco.translate(key, params),
+          locale: this.#locale,
+          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
+        });
+        const dialogRef = this.#dialog.open(AccountDeletionDialog, {
+          data: {
+            title,
+            message: `${announcement}\n\n${message}`,
+            canArchive: asset.archivedAt === null,
+          } satisfies AccountDeletionDialogData,
+          width: '440px',
+          maxWidth: '90vw',
+        });
+        const choice: AccountDeletionChoice = await firstValueFrom(
+          dialogRef.afterClosed(),
+        );
+        return choice ?? null;
+      }
+    }
     const dialogRef = this.#dialog.open(ConfirmationDialog, {
       data: {
-        title: this.#transloco.translate('netWorth.deleteTitle', {
-          name: asset.name,
-        }),
-        message: this.#transloco.translate('netWorth.deleteMessage'),
+        title,
+        message,
         confirmText: this.#transloco.translate('common.delete'),
         confirmColor: 'warn',
       } satisfies ConfirmationDialogData,
       width: '400px',
       maxWidth: '90vw',
     });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true;
+    return (await firstValueFrom(dialogRef.afterClosed())) === true
+      ? 'delete'
+      : null;
   }
 }

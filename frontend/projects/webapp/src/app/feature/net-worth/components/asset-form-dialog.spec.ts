@@ -4,7 +4,13 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogRef,
+} from '@angular/material/dialog';
+import { of, throwError } from 'rxjs';
+import { AssetApi } from '@core/asset/asset-api';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -36,6 +42,8 @@ const asset: Asset = {
 
 describe('AssetFormDialog', () => {
   const close = vi.fn();
+  const budgetImpact$ = vi.fn();
+  const openDialog = vi.fn();
 
   function render(
     data: AssetFormDialogData,
@@ -48,6 +56,7 @@ describe('AssetFormDialog', () => {
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
+        { provide: AssetApi, useValue: { budgetImpact$ } },
         { provide: MAT_DIALOG_DATA, useValue: data },
         {
           provide: PostHogService,
@@ -62,6 +71,8 @@ describe('AssetFormDialog', () => {
         },
       ],
     });
+    // The component's own MatDialogModule would otherwise provide the real one.
+    TestBed.overrideProvider(MatDialog, { useValue: { open: openDialog } });
     const fixture = TestBed.createComponent(AssetFormDialog);
     fixture.detectChanges();
     return fixture;
@@ -103,6 +114,8 @@ describe('AssetFormDialog', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     close.mockClear();
+    budgetImpact$.mockReset();
+    openDialog.mockReset();
   });
 
   const optionLabels = (fixture: ComponentFixture<AssetFormDialog>) => {
@@ -290,6 +303,141 @@ describe('AssetFormDialog', () => {
       fixture.detectChanges();
 
       expect(byTestId(fixture, 'asset-default-lost-hint')).toBeNull();
+    });
+
+    describe('announcement before changing the side', () => {
+      const impact = {
+        movementCount: 3,
+        firstMonth: { month: 10, year: 2026 },
+        lastMonth: { month: 11, year: 2026 },
+        currentMonth: { month: 11, year: 2026 },
+        available: { before: 11000, after: 6000 },
+      };
+      const answerWith = (confirmed: boolean) =>
+        openDialog.mockReturnValue({ afterClosed: () => of(confirmed) });
+      const toggle = (fixture: ComponentFixture<AssetFormDialog>) => {
+        byTestId(fixture, 'asset-counted-in-budget-toggle')
+          .querySelector<HTMLElement>('button')!
+          .click();
+        fixture.detectChanges();
+      };
+      const save = async (fixture: ComponentFixture<AssetFormDialog>) => {
+        submitButton(fixture).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      const announced = () => openDialog.mock.calls[0][1].data;
+
+      it('CA1: announces the server figures before saving, and cancelling keeps the form open', async () => {
+        budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
+        answerWith(false);
+        const fixture = render({ categories, assets: [asset], asset });
+        toggle(fixture);
+        await save(fixture);
+
+        expect(budgetImpact$).toHaveBeenCalledWith(asset.id, true);
+        expect(announced().title).toBe('Séparer UBS du budget ?');
+        expect(announced().message).toBe(
+          "3 mouvements d'octobre à novembre quittent ton budget. Ton disponible de novembre passe de 11’000 à 6’000.",
+        );
+        expect(close).not.toHaveBeenCalled();
+      });
+
+      it('CA2: confirming closes the form with the change', async () => {
+        budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
+        answerWith(true);
+        const fixture = render({ categories, assets: [asset], asset });
+        toggle(fixture);
+        await save(fixture);
+
+        expect(close).toHaveBeenCalledWith({
+          updates: { separatedFromBudget: true },
+        });
+      });
+
+      it('CA4: putting the account back announces the return', async () => {
+        budgetImpact$.mockReturnValue(
+          of({
+            success: true,
+            data: { ...impact, available: { before: 6000, after: 11000 } },
+          }),
+        );
+        answerWith(true);
+        const separated = { ...asset, separatedFromBudget: true };
+        const fixture = render({
+          categories,
+          assets: [separated],
+          asset: separated,
+        });
+        toggle(fixture);
+        await save(fixture);
+
+        expect(budgetImpact$).toHaveBeenCalledWith(asset.id, false);
+        expect(announced().title).toBe('Remettre UBS dans le budget ?');
+        expect(announced().message).toBe(
+          "3 mouvements d'octobre à novembre reviennent dans ton budget. Ton disponible de novembre passe de 6’000 à 11’000.",
+        );
+      });
+
+      it('CA5: adds the default-account sentence for the default account', async () => {
+        budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
+        answerWith(true);
+        const fixture = render(
+          { categories, assets: [asset], asset },
+          asset.id,
+        );
+        toggle(fixture);
+        await save(fixture);
+
+        expect(announced().message).toContain(
+          'UBS ne sera plus ton compte par défaut.',
+        );
+      });
+
+      it('CA8: saves at once, without announcement, when no movement changes side', async () => {
+        budgetImpact$.mockReturnValue(
+          of({
+            success: true,
+            data: {
+              ...impact,
+              movementCount: 0,
+              firstMonth: null,
+              lastMonth: null,
+              available: null,
+            },
+          }),
+        );
+        const fixture = render({ categories, assets: [asset], asset });
+        toggle(fixture);
+        await save(fixture);
+
+        expect(openDialog).not.toHaveBeenCalled();
+        expect(close).toHaveBeenCalledWith({
+          updates: { separatedFromBudget: true },
+        });
+      });
+
+      it('asks nothing when the side does not change', async () => {
+        const fixture = render({ categories, assets: [asset], asset });
+        type(fixture, 'asset-name-input', 'UBS Pro');
+        await save(fixture);
+
+        expect(budgetImpact$).not.toHaveBeenCalled();
+        expect(close).toHaveBeenCalledWith({ updates: { name: 'UBS Pro' } });
+      });
+
+      it('shows an error and saves nothing when the dry run fails', async () => {
+        budgetImpact$.mockReturnValue(throwError(() => new Error('boom')));
+        const fixture = render({ categories, assets: [asset], asset });
+        toggle(fixture);
+        await save(fixture);
+
+        expect(byTestId(fixture, 'asset-impact-error').textContent).toContain(
+          'Impossible de calculer',
+        );
+        expect(openDialog).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+      });
     });
 
     it('sends only a changed name', () => {

@@ -1596,7 +1596,8 @@
       "add": "Ajouter",
       "countedInBudget": "Compter dans mon budget du mois",
       "separatedHint": "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.",
-      "defaultLost": "{{name}} ne sera plus ton compte par défaut"
+      "defaultLost": "{{name}} ne sera plus ton compte par défaut",
+      "impactError": "Impossible de calculer l'effet sur ton budget. Réessaie."
     },
     "value": {
       "lastValue": "Ta dernière saisie : {{amount}}, le {{date}}",
@@ -1684,7 +1685,25 @@
       "notFound": "Cet élément n'est plus disponible",
       "monthEnd": "Fin {{month}} : {{amount}}",
       "monthEndAccessibility": "Fin {{month}} : {{amount}}, si tout se passe comme prévu ce mois-ci"
-    }
+    },
+    "impact": {
+      "leaving": "{{count}} mouvements{{months}} quittent ton budget.",
+      "leavingOne": "{{count}} mouvement{{months}} quitte ton budget.",
+      "returning": "{{count}} mouvements{{months}} reviennent dans ton budget.",
+      "returningOne": "{{count}} mouvement{{months}} revient dans ton budget.",
+      "from": "de {{month}}",
+      "fromElided": "d'{{month}}",
+      "only": "de {{month}}",
+      "onlyElided": "d'{{month}}",
+      "range": "{{from}} à {{to}}",
+      "moves": "Ton disponible de {{month}} passe de {{before}} à {{after}}.",
+      "movesElided": "Ton disponible d'{{month}} passe de {{before}} à {{after}}.",
+      "same": "Ton disponible de {{month}} ne change pas.",
+      "sameElided": "Ton disponible d'{{month}} ne change pas."
+    },
+    "separateTitle": "Séparer {{name}} du budget ?",
+    "returnTitle": "Remettre {{name}} dans le budget ?",
+    "archiveInstead": "Archiver plutôt"
   },
   "completeProfile": {
     "loading": "Préparation de ton espace de liberté...",

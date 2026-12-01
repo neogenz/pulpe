@@ -181,7 +181,7 @@ describe('NetWorthPage', () => {
     store.setArchived.mockResolvedValue(undefined);
     store.saveAsset.mockResolvedValue(undefined);
     store.deleteAsset.mockResolvedValue(undefined);
-    dialogs.confirmDelete.mockResolvedValue(true);
+    dialogs.confirmDelete.mockResolvedValue('delete');
     defaultAccountId.set(null);
     // The server answers with the account it now holds: both screens read it.
     settings.setDefaultAccount.mockImplementation(async (id: string | null) => {
@@ -542,6 +542,47 @@ describe('NetWorthPage', () => {
       });
       expect(store.deleteAsset).toHaveBeenCalledWith('a1');
       expect(settings.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('CA10: « Archiver plutôt » archives the account and deletes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockResolvedValue('archive');
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(store.setArchived).toHaveBeenCalledWith('a1', true);
+      expect(store.deleteAsset).not.toHaveBeenCalled();
+      expect(settings.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA10: leaving the confirmation changes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockResolvedValue(null);
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(store.deleteAsset).not.toHaveBeenCalled();
+      expect(store.setArchived).not.toHaveBeenCalled();
+      expect(settings.reload).not.toHaveBeenCalled();
+    });
+
+    it('CA10: a failed dry run shows the error and deletes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockRejectedValue(new Error('boom'));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(snackBar.open).toHaveBeenCalled();
+      expect(store.deleteAsset).not.toHaveBeenCalled();
     });
 
     it('CA6: setting the default account apart reloads the setting, which reads « Aucun »', async () => {

@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
+import { UserSettingsStore } from '@core/user-settings';
 import {
   buildAsset,
   DEBTS_CATEGORY_ID,
@@ -50,6 +51,7 @@ describe('AssetDetailPage', () => {
     saveAsset: vi.fn(),
   };
   const dialogs = { openEdit: vi.fn() };
+  const settings = { reload: vi.fn() };
 
   const byTestId = (id: string) =>
     fixture.nativeElement.querySelector(
@@ -101,6 +103,7 @@ describe('AssetDetailPage', () => {
           useValue: { cache: createMockDataCache(), getHistory$ },
         },
         { provide: NetWorthStore, useValue: netWorth },
+        { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
@@ -254,6 +257,28 @@ describe('AssetDetailPage', () => {
     expect(netWorth.saveAsset).toHaveBeenCalledWith(HISTORY_ACCOUNT.id, {
       value: 9_000,
     });
+  });
+
+  it('CA5: setting the account apart reloads the settings the server may have cleared', async () => {
+    dialogs.openEdit.mockResolvedValue({
+      updates: { separatedFromBudget: true },
+    });
+    await render();
+
+    byTestId('asset-detail-edit-button')!.click();
+    await settle();
+
+    expect(settings.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload the settings for another edit', async () => {
+    dialogs.openEdit.mockResolvedValue({ value: 9_000 });
+    await render();
+
+    byTestId('asset-detail-edit-button')!.click();
+    await settle();
+
+    expect(settings.reload).not.toHaveBeenCalled();
   });
 
   it('CA13: shows a debt in amber with the effects the server kept', async () => {

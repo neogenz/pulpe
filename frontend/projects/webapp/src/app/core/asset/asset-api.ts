@@ -1,6 +1,8 @@
 import { effect, inject, Service, untracked } from '@angular/core';
 import { type Observable, tap } from 'rxjs';
 import {
+  type AssetBudgetImpactResponse,
+  assetBudgetImpactResponseSchema,
   type AssetCategoryCreate,
   assetCategoryCreateSchema,
   type AssetCategoryResponse,
@@ -89,13 +91,28 @@ export class AssetApi {
     );
   }
 
-  update$(id: string, updates: AssetUpdate): Observable<AssetResponse> {
-    return this.#api.patch$(
-      `/assets/${id}`,
-      updates,
-      assetResponseSchema,
-      assetUpdateSchema,
+  /** The figures to announce before the setting is saved; never cached. */
+  budgetImpact$(
+    id: string,
+    separatedFromBudget: boolean,
+  ): Observable<AssetBudgetImpactResponse> {
+    return this.#api.get$(
+      `/assets/${id}/budget-impact?separatedFromBudget=${separatedFromBudget}`,
+      assetBudgetImpactResponseSchema,
     );
+  }
+
+  update$(id: string, updates: AssetUpdate): Observable<AssetResponse> {
+    return this.#api
+      .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
+      .pipe(
+        tap(() => {
+          // A side change moves movements and carry-overs of cached months.
+          if (updates.separatedFromBudget === undefined) return;
+          this.#budgetApi.cache.invalidate(['budget']);
+          this.#templatesApi.cache.invalidate(['templates']);
+        }),
+      );
   }
 
   delete$(id: string): Observable<AssetDeleteResponse> {

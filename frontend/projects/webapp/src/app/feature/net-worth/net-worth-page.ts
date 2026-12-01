@@ -34,7 +34,10 @@ import { NetWorthFxNotes } from './components/net-worth-fx-notes';
 import { type IntroSource } from './components/net-worth-intro.model';
 import { NetWorthSankey } from './components/net-worth-sankey';
 import { NetWorthSection } from './components/net-worth-section';
-import { NetWorthDialogService } from './services/net-worth-dialog.service';
+import {
+  type DeletionChoice,
+  NetWorthDialogService,
+} from './services/net-worth-dialog.service';
 import { NetWorthStore } from './services/net-worth-store';
 import { injectWriteAttempt } from './services/write-attempt';
 
@@ -529,12 +532,21 @@ export default class NetWorthPage {
         // The server clears the default account when it goes away (CA35).
         this.#settings.reload();
         return;
-      case 'delete':
-        if (await this.#dialogs.confirmDelete(asset)) {
-          await this.#attempt(() => this.store.deleteAsset(asset.id));
-          this.#settings.reload();
-        }
+      case 'delete': {
+        // A cast: TS does not see the assignment made inside the callback.
+        let choice = null as DeletionChoice | null;
+        const asked = await this.#attempt(async () => {
+          choice = await this.#dialogs.confirmDelete(asset);
+        });
+        if (!asked || choice === null) return;
+        await this.#attempt(() =>
+          choice === 'archive'
+            ? this.store.setArchived(asset.id, true)
+            : this.store.deleteAsset(asset.id),
+        );
+        this.#settings.reload();
         return;
+      }
       case 'setDefault':
       case 'unsetDefault':
         await this.#attempt(async () => {

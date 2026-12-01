@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Web : annonce avant d'enregistrer, suppression avec « Archiver plutôt »

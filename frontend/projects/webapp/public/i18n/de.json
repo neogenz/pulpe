@@ -1596,7 +1596,8 @@
       "add": "Hinzufügen",
       "countedInBudget": "In mein Monatsbudget einrechnen",
       "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder „Verfügbar zum Ausgeben“ noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
-      "defaultLost": "{{name}} ist nicht mehr dein Standardkonto"
+      "defaultLost": "{{name}} ist nicht mehr dein Standardkonto",
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut."
     },
     "value": {
       "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",
@@ -1684,7 +1685,25 @@
       "notFound": "Dieses Element ist nicht mehr verfügbar",
       "monthEnd": "Ende {{month}}: {{amount}}",
       "monthEndAccessibility": "Ende {{month}}: {{amount}}, wenn diesen Monat alles wie geplant läuft"
-    }
+    },
+    "impact": {
+      "leaving": "{{count}} Bewegungen{{months}} verlassen dein Budget.",
+      "leavingOne": "{{count}} Bewegung{{months}} verlässt dein Budget.",
+      "returning": "{{count}} Bewegungen{{months}} kommen zurück in dein Budget.",
+      "returningOne": "{{count}} Bewegung{{months}} kommt zurück in dein Budget.",
+      "from": "von {{month}}",
+      "fromElided": "von {{month}}",
+      "only": "von {{month}}",
+      "onlyElided": "von {{month}}",
+      "range": "{{from}} bis {{to}}",
+      "moves": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich von {{before}} auf {{after}}.",
+      "movesElided": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich von {{before}} auf {{after}}.",
+      "same": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich nicht.",
+      "sameElided": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich nicht."
+    },
+    "separateTitle": "{{name}} vom Budget trennen?",
+    "returnTitle": "{{name}} wieder ins Budget aufnehmen?",
+    "archiveInstead": "Stattdessen archivieren"
   },
   "completeProfile": {
     "loading": "Dein Freiraum wird vorbereitet...",
