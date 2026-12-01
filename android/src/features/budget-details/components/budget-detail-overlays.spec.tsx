@@ -126,6 +126,7 @@ async function renderOverlays(month = 10) {
               history: null,
               budgetLines: [],
               transactions: [],
+              separatedAccounts: [],
             },
             { now: new Date(2026, 9, 27) },
           )}

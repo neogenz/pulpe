@@ -19,6 +19,7 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
     currency: 'CHF',
     direction: 'own',
     inPulpe: true,
+    separatedFromBudget: false,
     archivedAt: null,
     recordedValue: 1000,
     latestValue: 1000,
@@ -46,6 +47,7 @@ const netWorth: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
+  rates: {},
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -127,6 +129,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 150,
       },
       category: { id: CHECKING },
@@ -146,6 +149,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 500,
       },
       category: { name: 'Placements' },
@@ -170,6 +174,7 @@ describe('NetWorthStore', () => {
           currency: 'CHF',
           direction: 'own',
           inPulpe: false,
+          separatedFromBudget: false,
           value: 500,
         },
         category: { name: 'Placements' },

@@ -27,6 +27,7 @@ const buildAsset = (overrides: Partial<Asset>): Asset => ({
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 1_000,
   latestValue: 1_000,
@@ -68,6 +69,7 @@ const netWorth = (assets: Asset[]): { data: NetWorth; success: true } => ({
       { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 0 },
     ],
     assets,
+    rates: {},
   },
 });
 

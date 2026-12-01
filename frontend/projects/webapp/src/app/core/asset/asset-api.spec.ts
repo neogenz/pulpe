@@ -36,6 +36,7 @@ const netWorth: NetWorth = {
       currency: 'CHF',
       direction: 'own',
       inPulpe: true,
+      separatedFromBudget: false,
       archivedAt: null,
       recordedValue: 1000,
       latestValue: 1000,
@@ -44,6 +45,7 @@ const netWorth: NetWorth = {
       suggestion: null,
     },
   ],
+  rates: {},
 };
 
 describe('AssetApi', () => {
@@ -106,6 +108,7 @@ describe('AssetApi', () => {
       currency: 'CHF' as const,
       direction: 'own' as const,
       inPulpe: false,
+      separatedFromBudget: false,
       value: 150,
     };
     const response = firstValueFrom(api.create$(body));

@@ -6,6 +6,15 @@ import type {
 } from 'pulpe-shared';
 import type { Database } from '../../../types/database.types';
 
+// The value rules and the movements they read live in `pulpe-shared`, where
+// the effect of a movement reads them too.
+export type {
+  AssetMovements,
+  CheckedReal,
+  FreeMovement,
+  MovementLine,
+} from 'pulpe-shared';
+
 export type AssetRow = Database['public']['Tables']['asset']['Row'];
 export type AssetCategoryRow =
   Database['public']['Tables']['asset_category']['Row'];
@@ -34,50 +43,6 @@ export interface Asset {
 export interface AssetWithValue extends Asset {
   recordedValue: number;
   latestRecordedAt: string;
-}
-
-/** A checked movement of a prévision: it counts through the prévision. */
-export interface CheckedReal {
-  amount: number;
-  checkedAt: string;
-}
-
-/**
- * A prévision linked to an asset, as its account (`accountId`) or as the asset
- * it feeds, draws from or repays (`assetId`). `amount` is decrypted and in the
- * budget currency, the one the totals are converted into, like the amounts of
- * its checked movements. The movements of a prévision never carry an account
- * of their own: they follow the prévision's.
- */
-export interface MovementLine {
-  id: string;
-  name: string;
-  kind: TransactionKind;
-  amount: number;
-  checkedAt: string | null;
-  accountId: string | null;
-  assetId: string | null;
-  checkedReals: CheckedReal[];
-}
-
-/** A checked movement outside any prévision, with an account. */
-export interface FreeMovement {
-  id: string;
-  name: string;
-  accountId: string;
-  kind: TransactionKind;
-  amount: number;
-  checkedAt: string;
-}
-
-/**
- * What can move an asset after an instant: the linked prévisions checked after
- * it or holding a movement checked after it, with all their checked movements,
- * and the free movements checked after it.
- */
-export interface AssetMovements {
-  lines: MovementLine[];
-  freeMovements: FreeMovement[];
 }
 
 /** A movement of a prévision, checked or not. */
@@ -188,6 +153,8 @@ export interface NetWorth {
   totals: NetWorthTotals;
   categories: NetWorthCategory[];
   assets: NetWorthAsset[];
+  /** Today's rate per foreign currency, as given to the formula. */
+  rates: Partial<Record<SupportedCurrency, number>>;
 }
 
 /** The asset as `GET /v1/assets` values it, and one page of its history. */

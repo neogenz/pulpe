@@ -72,7 +72,13 @@ function viewModelOf(
   history: BudgetDetails["history"] = null,
 ) {
   return buildCurrentMonthViewModel(
-    { budget: budget(overrides), budgetLines, transactions, history },
+    {
+      budget: budget(overrides),
+      budgetLines,
+      transactions,
+      history,
+      separatedAccounts: [],
+    },
     { now: AUGUST_11, payDayOfMonth },
   );
 }
@@ -206,6 +212,7 @@ describe("unchecked", () => {
       budget: budget(),
       transactions: [transaction()],
       history: null,
+      separatedAccounts: [],
       budgetLines: [
         line({ id: "salary", kind: "income" }),
         line({ id: "unknown", kind: "saving" }),

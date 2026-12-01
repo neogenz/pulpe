@@ -29,6 +29,7 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
     currency: 'CHF',
     direction: 'own',
     inPulpe: true,
+    separatedFromBudget: false,
     archivedAt: null,
     recordedValue: 12000,
     latestValue: 12000,
@@ -50,6 +51,7 @@ function makeNetWorth(assets: Asset[]): NetWorth {
     },
     categories: [],
     assets,
+    rates: {},
   };
 }
 

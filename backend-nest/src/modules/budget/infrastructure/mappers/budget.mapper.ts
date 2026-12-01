@@ -119,6 +119,7 @@ export class BudgetMapper {
         },
         transactions: this.toTransactionApiList(composite.transactions),
         budgetLines: this.toBudgetLineApiList(composite.budgetLines),
+        separatedAccounts: [],
         history: composite.history ?? null,
         checkingDays: composite.checkingDays ?? {},
       },
@@ -133,6 +134,7 @@ export class BudgetMapper {
       remaining: composite.remaining,
       transactions: this.toTransactionApiList(composite.transactions),
       budgetLines: this.toBudgetLineApiList(composite.budgetLines),
+      separatedAccounts: [],
     };
   }
 

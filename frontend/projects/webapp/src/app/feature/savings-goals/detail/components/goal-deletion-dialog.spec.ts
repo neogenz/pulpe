@@ -48,6 +48,7 @@ function makeImpact(budgetCount = 1): SavingsGoalDeletionImpact {
           amount: 200,
           recurrence: 'fixed' as const,
           checkedAt: null,
+          separated: false,
           updatedAt: UPDATED_AT,
           transactions: [
             {

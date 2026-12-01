@@ -23,6 +23,7 @@ function asset(id: string, overrides: Partial<Asset> = {}): Asset {
     currency: "CHF",
     direction: "own",
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: 100,
     recordedValue: 100,

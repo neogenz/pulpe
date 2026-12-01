@@ -137,6 +137,7 @@ export function assetCreatePayload(
     currency: draft.currency,
     direction: draft.direction,
     inPulpe: false,
+    separatedFromBudget: false,
     value: signedValue(draft) ?? 0,
   };
 }

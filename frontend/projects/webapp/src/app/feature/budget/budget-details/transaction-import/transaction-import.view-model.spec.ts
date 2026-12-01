@@ -53,24 +53,28 @@ const rent: TransactionImportBudgetLine = {
   name: 'Loyer',
   kind: 'expense',
   amount: 1500,
+  separatedAccountName: null,
 };
 const salary: TransactionImportBudgetLine = {
   id: SALARY_ID,
   name: 'Salaire',
   kind: 'income',
   amount: 6000,
+  separatedAccountName: null,
 };
 const savings: TransactionImportBudgetLine = {
   id: SAVINGS_ID,
   name: '3e pilier',
   kind: 'saving',
   amount: 588,
+  separatedAccountName: null,
 };
 const groceries: TransactionImportBudgetLine = {
   id: GROCERIES_ID,
   name: 'Courses',
   kind: 'expense',
   amount: 600,
+  separatedAccountName: null,
 };
 const budgetLines = [rent, salary, savings, groceries];
 

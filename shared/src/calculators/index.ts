@@ -97,4 +97,21 @@ export {
   type BudgetPeriod,
   type BudgetPeriodDates,
 } from './budget-period.js';
+export {
+  accountSign,
+  countedCents,
+  lineEvents,
+  linkedAssetSign,
+  linkSign,
+  retainedMoves,
+  toCents,
+  toUnits,
+  type AssetMovements,
+  type CheckedReal,
+  type FreeMovement,
+  type MoveEvent,
+  type MovementLine,
+  type RetainedMove,
+  type ValueAccount,
+} from './account-value.js';
 export type * from '../types.js';

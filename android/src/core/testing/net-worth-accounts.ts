@@ -23,6 +23,7 @@ function element(
     currency: "CHF",
     direction,
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: value,
     recordedValue: value,

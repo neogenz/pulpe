@@ -54,6 +54,7 @@ export {
   budgetDeleteQuerySchema,
   budgetSummarySchema,
   budgetDetailsResponseSchema,
+  separatedAccountMovementsSchema,
   budgetWithDetailsSchema,
   budgetExportResponseSchema,
   budgetFieldsEnum,
@@ -73,6 +74,8 @@ export {
   templateUsageResponseSchema,
   templateLineResponseSchema,
   templateLineListResponseSchema,
+  separatedTemplateLinesSchema,
+  templateLinesResponseSchema,
   templateLineDeleteResponseSchema,
   templateLineUpdateWithIdSchema,
   templateLinesBulkOperationsSchema,
@@ -361,6 +364,24 @@ export {
   type AllocatableLine,
 } from './src/calculators/index.js';
 
+export {
+  accountSign,
+  countedCents,
+  lineEvents,
+  linkedAssetSign,
+  linkSign,
+  retainedMoves,
+  toCents,
+  toUnits,
+  type AssetMovements,
+  type CheckedReal,
+  type FreeMovement,
+  type MoveEvent,
+  type MovementLine,
+  type RetainedMove,
+  type ValueAccount,
+} from './src/calculators/index.js';
+
 // Export budget period utilities
 export {
   getBudgetPeriodForDate,
@@ -477,6 +498,7 @@ export type {
   BudgetDeleteQuery,
   BudgetSummary,
   BudgetDetailsResponse,
+  SeparatedAccountMovements,
   BudgetWithDetails,
   BudgetExportResponse,
   BudgetField,
@@ -497,6 +519,8 @@ export type {
   TemplateUsageResponse,
   TemplateLineResponse,
   TemplateLineListResponse,
+  SeparatedTemplateLines,
+  TemplateLinesResponse,
   TemplateLineDeleteResponse,
   TemplateLineUpdateWithId,
   TemplateLinesBulkOperations,

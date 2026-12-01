@@ -122,6 +122,7 @@ const account: Asset = {
   currency: "CHF",
   direction: "own",
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   latestValue: 100,
   recordedValue: 100,
@@ -142,6 +143,7 @@ function netWorth(assets: Asset[]): NetWorth {
     },
     categories: [{ id: CATEGORY, name: "Comptes", total: gross }],
     assets,
+    rates: {},
   };
 }
 

@@ -280,6 +280,7 @@ export function createMockBudgetDetailsResponse(overrides?: {
       budgetLines,
       transactions,
       history: null,
+      separatedAccounts: [],
     },
   };
 }

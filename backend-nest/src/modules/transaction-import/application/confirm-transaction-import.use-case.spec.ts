@@ -198,7 +198,9 @@ describe('PreviewTransactionImportUseCase', () => {
 
     const result = await preview.execute(sample, BUDGET_ID);
 
-    expect(result.budgetLines).toEqual(LINES);
+    expect(result.budgetLines).toEqual(
+      LINES.map((line) => ({ ...line, separatedAccountName: null })),
+    );
     expect(result.operations.map((op) => op.suggestion)).toEqual([
       { budgetLineId: SALARY_LINE.id, reasons: ['kind', 'amount'] },
       null,

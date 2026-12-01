@@ -74,6 +74,7 @@ export class TransactionImportAnalyzer {
       name,
       kind,
       amount,
+      separatedAccountName: null,
     }));
     const period = budgetPeriodBounds(
       budget.month,

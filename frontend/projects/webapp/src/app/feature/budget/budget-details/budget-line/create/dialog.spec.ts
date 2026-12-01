@@ -993,6 +993,7 @@ describe('AddBudgetLineDialog', () => {
       currency: 'CHF',
       direction: 'own',
       inPulpe: false,
+      separatedFromBudget: false,
       archivedAt: null,
       recordedValue: 3_000,
       latestValue: 3_000,

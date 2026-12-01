@@ -17,6 +17,7 @@ const asset: Asset = {
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 1234.5,
   latestValue: 1234.5,

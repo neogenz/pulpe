@@ -16,6 +16,7 @@ export const buildAsset = (overrides: Partial<Asset>): Asset => ({
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 10_000,
   latestValue: 10_000,
@@ -82,6 +83,7 @@ export const netWorthResponse = (
       { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
     ],
     assets,
+    rates: {},
   },
 });
 

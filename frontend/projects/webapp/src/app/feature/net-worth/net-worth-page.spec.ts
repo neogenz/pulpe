@@ -34,6 +34,7 @@ function makeAsset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) {
     currency: 'CHF',
     direction: 'own',
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: 0,
     latestRecordedAt: new Date().toISOString(),
@@ -90,6 +91,7 @@ const populated: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
+  rates: {},
 };
 
 @Component({ selector: 'pulpe-net-worth-sankey', template: '' })

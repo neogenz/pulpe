@@ -454,6 +454,7 @@ function account(
     currency: "CHF",
     direction,
     inPulpe,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: 100,
     recordedValue: 100,

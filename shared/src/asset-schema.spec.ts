@@ -8,6 +8,9 @@ import {
   netWorthResponseSchema,
   budgetLineSchema,
   templateLineSchema,
+  budgetDetailsResponseSchema,
+  budgetWithDetailsSchema,
+  templateLinesResponseSchema,
 } from '../schemas.js';
 
 const CATEGORY_ID = '550e8400-e29b-41d4-a716-446655440001';
@@ -219,5 +222,83 @@ describe('net worth read contract (PUL-377)', () => {
 
     expect(asset.latestValue).toBe(10_500);
     expect(asset.suggestion).toBeNull();
+  });
+});
+
+describe('separated accounts read contract (PUL-389)', () => {
+  // What a v0.67.0 server sends: no flag, no rates, no sections.
+  const olderPayload = {
+    success: true,
+    data: {
+      totals: {
+        baseCurrency: 'CHF',
+        gross: 0,
+        debts: 0,
+        net: 0,
+        incomplete: false,
+      },
+      categories: [],
+      assets: [
+        {
+          id: ASSET_ID,
+          categoryId: CATEGORY_ID,
+          name: 'Chantier Dupont',
+          currency: 'CHF',
+          direction: 'own',
+          inPulpe: false,
+          archivedAt: null,
+          latestValue: 20_000,
+          recordedValue: 20_000,
+          latestRecordedAt: '2026-11-01T08:00:00.000Z',
+          convertedValue: 20_000,
+          suggestion: null,
+        },
+      ],
+    },
+  };
+
+  it('should read an older payload as on the budget side, without rates', () => {
+    const { data } = netWorthResponseSchema.parse(olderPayload);
+
+    expect(data.assets[0].separatedFromBudget).toBe(false);
+    expect(data.rates).toEqual({});
+  });
+
+  it('should read the rates and refuse a rate that is not positive', () => {
+    const withRates = (rates: unknown) =>
+      netWorthResponseSchema.safeParse({
+        ...olderPayload,
+        data: { ...olderPayload.data, rates },
+      });
+
+    expect(withRates({ EUR: 0.95 }).data?.data.rates).toEqual({ EUR: 0.95 });
+    expect(withRates({ EUR: 0 }).success).toBe(false);
+    expect(withRates({ USD: 1.1 }).success).toBe(false);
+  });
+
+  it('should read details, export and template lines without sections as none', () => {
+    const detailsSections =
+      budgetDetailsResponseSchema.shape.data.shape.separatedAccounts;
+
+    expect(detailsSections.parse(undefined)).toEqual([]);
+    expect(
+      budgetWithDetailsSchema.shape.separatedAccounts.parse(undefined),
+    ).toEqual([]);
+    expect(
+      templateLinesResponseSchema.parse({ success: true, data: [] })
+        .separatedAccounts,
+    ).toEqual([]);
+  });
+
+  it('should default the flag on create and leave it out of a patch', () => {
+    expect(assetCreateSchema.parse(validCreate).separatedFromBudget).toBe(
+      false,
+    );
+    expect(assetUpdateSchema.parse({ name: 'Chantier' })).toEqual({
+      name: 'Chantier',
+    });
+    expect(assetUpdateSchema.parse({ separatedFromBudget: true })).toEqual({
+      separatedFromBudget: true,
+    });
   });
 });

@@ -35,6 +35,7 @@ const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 0,
   latestValue: 0,
