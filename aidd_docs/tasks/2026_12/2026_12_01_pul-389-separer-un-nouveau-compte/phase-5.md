@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Android : réglage, champ « Compte », sections, bloc d'effet, annonces
