@@ -47,6 +47,7 @@ import {
   usePendingCheck,
   useToggleCheck,
 } from "@/features/budgets/toggle-check-mutation";
+import { monthOf } from "@/features/budget-details/month-impact";
 import { isOverrun } from "@/features/budget-details/budget-details-selectors";
 import {
   hasBudgetForPeriod,
@@ -122,9 +123,14 @@ export default function BudgetLineDetailScreen() {
   }
 
   const budget = details.data?.budget;
-  const line = details.data?.budgetLines.find((row) => row.id === lineId);
+  const month = details.data === undefined ? null : monthOf(details.data);
+  const line = month?.lines.find((row) => row.id === lineId);
+  // The prévision of a separated account: its overrun leaves that account, not the disponible.
+  const separatedName = details.data?.separatedAccounts.find((section) =>
+    section.budgetLines.some((row) => row.id === lineId),
+  )?.accountName;
 
-  if (line === undefined || budget === undefined) {
+  if (line === undefined || budget === undefined || month === null) {
     return (
       <PlaceholderScreen
         icon="receipt-text-remove-outline"
@@ -135,7 +141,7 @@ export default function BudgetLineDetailScreen() {
     );
   }
 
-  const transactions = (details.data?.transactions ?? []).filter(
+  const transactions = month.transactions.filter(
     (transaction) => transaction.budgetLineId === lineId,
   );
   const consumption = BudgetFormulas.calculateConsumption(line, transactions);
@@ -240,7 +246,7 @@ export default function BudgetLineDetailScreen() {
               }}
             />
           )}
-          {isOverrun(line, transactions) && (
+          {separatedName === undefined && isOverrun(line, transactions) && (
             <Menu.Item
               leadingIcon="swap-horizontal"
               title={t("budgets.catchUp.fromForecast")}
@@ -319,6 +325,18 @@ export default function BudgetLineDetailScreen() {
               </Text>
             </Text>
           </View>
+
+          {separatedName !== undefined && consumption.available < 0 && (
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {t("budgets.actions.line.overrunSeparated", {
+                amount: formatAmount(Math.abs(consumption.available), currency),
+                account: separatedName,
+              })}
+            </Text>
+          )}
 
           <View style={styles.progressRow}>
             <View
@@ -425,11 +443,7 @@ export default function BudgetLineDetailScreen() {
         payDayOfMonth={payDayOfMonth}
         line={line}
         transactions={transactions}
-        ledger={{
-          lines: details.data?.budgetLines ?? [],
-          transactions: details.data?.transactions ?? [],
-          rollover: budget.rollover ?? 0,
-        }}
+        ledger={month}
         onLeave={() => router.back()}
       />
     </View>

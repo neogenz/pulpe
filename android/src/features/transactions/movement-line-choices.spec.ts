@@ -145,3 +145,29 @@ describe("matchingSections", () => {
     ).toEqual([]);
   });
 });
+
+describe("lineSections with a separated account (PUL-389 CA12)", () => {
+  const dupont = {
+    accountId: "dupont",
+    accountName: "Chantier Dupont",
+    budgetLines: [line("carreleur", { amount: 3000 })],
+    transactions: [],
+  };
+
+  it("lists the account's prévisions in its own group, never among the budget's", () => {
+    const sections = lineSections([line("loyer")], [], "expense", [dupont]);
+
+    expect(sections.margin.map((l) => l.id)).toEqual(["loyer"]);
+    expect(sections.separated).toEqual([
+      expect.objectContaining({
+        accountName: "Chantier Dupont",
+        lines: [expect.objectContaining({ id: "carreleur" })],
+      }),
+    ]);
+    expect(sections.available.get("carreleur")).toBe(3000);
+  });
+
+  it("drops an account with no prévision of that kind", () => {
+    expect(lineSections([], [], "income", [dupont]).separated).toEqual([]);
+  });
+});

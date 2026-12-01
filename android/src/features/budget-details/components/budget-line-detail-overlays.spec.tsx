@@ -31,6 +31,15 @@ const mockRemoval = {
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
+jest.mock("@/features/net-worth/use-effect-context", () => ({
+  useEffectContext: () => ({
+    accounts: [],
+    rates: {},
+    baseCurrency: "CHF",
+    separatedIds: new Set(),
+    accountNames: new Map(),
+  }),
+}));
 jest.mock("../budget-line-mutations", () => ({
   useDeleteBudgetLine: () => ({ mutate: mockDeleteLine, ...mockMutationState }),
   usePostponeBudgetLine: () => ({ mutate: mockPostpone, ...mockMutationState }),

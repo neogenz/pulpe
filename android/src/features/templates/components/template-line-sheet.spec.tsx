@@ -79,6 +79,7 @@ const mockGoals = { data: [{ id: "goal-1", name: "Voyage" }] };
 
 jest.mock("../template-queries", () => ({
   useBulkTemplateLines: () => mockBulk,
+  useTemplateLines: () => ({ data: { lines: [], separatedAccounts: [] } }),
   useCreateTemplateLine: () => mockCreate,
   useUpdateTemplateLine: () => mockUpdate,
 }));
@@ -127,7 +128,18 @@ jest.mock("@/core/ui/vocabulary", () => ({
     { value: "one_off", label: "recurrence:one_off" },
   ],
 }));
-jest.mock("@/core/ui/theme", () => ({ SPACING: { xs: 4 } }));
+jest.mock("@/core/ui/theme", () => ({
+  SPACING: { xs: 4, sm: 8, md: 16 },
+  RADIUS: { card: 16, full: 999 },
+  V2_COLORS: {
+    light: { card: "white", ink: "black", muted: "gray" },
+    dark: { card: "black", ink: "white", muted: "gray" },
+  },
+  FINANCIAL_COLORS: {
+    light: { overBudget: "red", income: "green", expense: "red" },
+    dark: { overBudget: "red", income: "green", expense: "red" },
+  },
+}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 jest.mock("@/core/ui/field-error", () => {
   const { Text } = jest.requireActual("react-native");

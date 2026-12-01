@@ -9,7 +9,11 @@ import { Button } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatMonthName } from "@/core/ui/date-format";
 import { useBudgetPeriods } from "@/features/budgets/budget-queries";
-import { ImpactConfirmSheet } from "@/features/budget-details/components/impact-confirm-sheet";
+import {
+  effectBlockFor,
+  ImpactConfirmSheet,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import type { MonthEffect } from "@/features/budget-details/month-impact";
 import {
   hasBudgetForPeriod,
   postponeTargetPeriod,
@@ -23,6 +27,8 @@ interface MovementPostponeActionProps {
   /** The month the movement sits in. */
   period: BudgetPeriod;
   currency: SupportedCurrency;
+  /** What leaving the month does to the disponible and its accounts. */
+  effect?: MonthEffect | null;
   onPostponed: () => void;
 }
 
@@ -34,6 +40,7 @@ export function MovementPostponeAction({
   transaction,
   period,
   currency,
+  effect = null,
   onPostponed,
 }: MovementPostponeActionProps) {
   const { locale, t } = useTranslation();
@@ -68,6 +75,11 @@ export function MovementPostponeAction({
         title={t("budgets.postpone.title", {
           month: formatMonthName(target.month, target.year, locale),
         })}
+        impact={
+          effect === null
+            ? undefined
+            : effectBlockFor(t, effect, currency, transaction.kind)
+        }
         currency={currency}
         confirmLabel={t("budgets.postpone.confirm")}
         isBusy={postpone.isPending}

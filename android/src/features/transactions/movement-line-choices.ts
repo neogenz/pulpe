@@ -1,6 +1,7 @@
 import {
   BudgetFormulas,
   type BudgetLine,
+  type SeparatedAccountMovements,
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
@@ -12,6 +13,8 @@ export interface LineSections {
   margin: BudgetLine[];
   over: BudgetLine[];
   others: BudgetLine[];
+  /** The prévisions of each separated account, under its name (CA12). */
+  separated: { accountId: string; accountName: string; lines: BudgetLine[] }[];
   /** What each sorted line has left, keyed by line id. */
   available: ReadonlyMap<string, number>;
 }
@@ -88,10 +91,15 @@ export function suggestedLine(input: {
   return best;
 }
 
+/**
+ * `transactions` are the whole month's, separated ones included, so a
+ * separated prévision shows what it has left too.
+ */
 export function lineSections(
   lines: readonly BudgetLine[],
   transactions: readonly Transaction[],
   kind: TransactionKind,
+  separated: readonly SeparatedAccountMovements[] = [],
 ): LineSections {
   const byLine = movementsByLine(transactions);
   const available = new Map<string, number>();
@@ -99,14 +107,27 @@ export function lineSections(
     margin: [],
     over: [],
     others: [],
+    separated: separated
+      .map(({ accountId, accountName, budgetLines }) => ({
+        accountId,
+        accountName,
+        lines: eligibleLines(budgetLines, kind),
+      }))
+      .filter((account) => account.lines.length > 0),
     available,
   };
-  for (const line of eligibleLines(lines, kind)) {
+  for (const line of [
+    ...eligibleLines(lines, kind),
+    ...sections.separated.flatMap((account) => account.lines),
+  ]) {
     const left = BudgetFormulas.calculateConsumption(
       line,
       byLine.get(line.id) ?? [],
     ).available;
     available.set(line.id, left);
+    if (sections.separated.some((account) => account.lines.includes(line))) {
+      continue;
+    }
     if (left < 0) sections.over.push(line);
     else if (line.checkedAt === null && left > 0) sections.margin.push(line);
     else sections.others.push(line);
@@ -130,6 +151,9 @@ export function matchingSections(
     margin: keep(sections.margin),
     over: keep(sections.over),
     others: keep(sections.others),
+    separated: sections.separated
+      .map((account) => ({ ...account, lines: keep(account.lines) }))
+      .filter((account) => account.lines.length > 0),
     available: sections.available,
   };
 }

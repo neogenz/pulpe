@@ -165,6 +165,10 @@
       "row": {
         "remaining": "%{amount} left",
         "overrun": "%{amount} over plan"
+      },
+      "separated": {
+        "totals": "Income %{income} · Spending %{expenses}",
+        "note": "Doesn't count in Available to spend"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "Its %{count} movements become unplanned: %{total} in total."
         },
         "deleteNoMove": "Your available amount doesn't move.",
-        "deleteTemplate": "Only %{month} is affected: your template keeps %{name}."
+        "deleteTemplate": "Only %{month} is affected: your template keeps %{name}.",
+        "overrunSeparated": "These %{amount} come out of %{account}."
       },
       "spread": {
         "complete": "Target reached",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "It was planned in %{name}: %{after} left instead of %{before}.",
             "overLine": "%{name} is over: the excess comes out of your available amount.",
-            "uncovered": "No forecast covers it."
+            "uncovered": "No forecast covers it.",
+            "overLineSeparated": "%{name} is over: the excess comes out of %{account}."
           }
         },
         "leftChip": "%{amount} left",
@@ -311,7 +317,9 @@
           "pointedRecurrence": "%{recurrence} · checked off",
           "search": "Search forecasts",
           "title": "Which forecast?",
-          "unplannedHint": "No forecast: your available amount drops"
+          "unplannedHint": "No forecast: your available amount drops",
+          "separatedSection": "%{name} · Separate from budget",
+          "unplannedVerdict": "No forecast: %{verdict}"
         },
         "placeholders": {
           "expense": "Restaurant, fuel…",
@@ -481,7 +489,11 @@
       "over": "Your available amount drops by %{amount}",
       "ok": "Your available amount rises by %{amount}",
       "availableOf": "Your available amount for %{month}",
-      "availableOfElided": "Your available amount for %{month}"
+      "availableOfElided": "Your available amount for %{month}",
+      "onceCheckedFeminine": "Once checked:",
+      "onceCheckedMasculine": "Once checked:",
+      "owedOn": "Still owed on %{name}",
+      "accountReading": "%{name}, before %{before}, after %{after}."
     },
     "postpone": {
       "title": "Move to %{month}?",
@@ -1317,7 +1329,10 @@
       "type": "Type",
       "otherType": "Other type…",
       "save": "Save",
-      "create": "Add"
+      "create": "Add",
+      "countsInBudget": "Count in my monthly budget",
+      "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
+      "separatedDefaultWarning": "%{name} will no longer be your default account"
     },
     "starter": {
       "accounts": "Accounts",
@@ -1378,7 +1393,9 @@
       "defaultSection": "My budget",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
       "setDefault": "Use as default in my budget",
-      "unsetDefault": "Stop using as default"
+      "unsetDefault": "Stop using as default",
+      "separatedGroup": "Separate from budget",
+      "separatedBadge": "Separate from budget"
     },
     "detail": {
       "back": "Back to My assets",
@@ -1935,8 +1952,6 @@
         "one": "This template is used by %{count} budget. Current and future budgets can follow your change. A forecast you changed by hand in a month never moves.",
         "other": "This template is used by %{count} budgets. Current and future budgets can follow your change. A forecast you changed by hand in a month never moves."
       },
-      "availableImpact": "Available: %{before} → %{after}",
-      "availableUnchanged": "Available unchanged.",
       "propagationTitle": "And your months already created?",
       "save": "Save",
       "templateOnly": "Template only",
@@ -1950,7 +1965,12 @@
         "one": "Planned item updated — %{count} budget updated",
         "other": "Planned item updated — %{count} budgets updated"
       },
-      "updatedTemplateOnly": "Planned item updated"
+      "updatedTemplateOnly": "Planned item updated",
+      "start": {
+        "neutral": "The template's starting available amount doesn't change",
+        "over": "The template's starting available amount drops by %{amount}",
+        "ok": "The template's starting available amount rises by %{amount}"
+      }
     },
     "detail": {
       "addLine": "Add a forecast",

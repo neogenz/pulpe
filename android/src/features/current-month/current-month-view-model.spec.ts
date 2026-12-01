@@ -475,3 +475,45 @@ describe("realized", () => {
     expect(model.realized.checkedItemsCount).toBe(2);
   });
 });
+
+describe("separated accounts to point (PUL-389 CA30)", () => {
+  const details = (separatedAccounts: BudgetDetails["separatedAccounts"]) =>
+    ({
+      budget: budget(),
+      budgetLines: [line()],
+      transactions: [],
+      history: null,
+      separatedAccounts,
+    }) as BudgetDetails;
+
+  it("groups what is left to point per account and counts it with the rest", () => {
+    const model = buildCurrentMonthViewModel(
+      details([
+        {
+          accountId: "dupont",
+          accountName: "Chantier Dupont",
+          budgetLines: [line({ id: "carreleur", name: "Carreleur" })],
+          transactions: [transaction({ id: "tx-dupont" })],
+        },
+        {
+          accountId: "done",
+          accountName: "Rien à pointer",
+          budgetLines: [
+            line({ id: "x", checkedAt: "2026-08-02T00:00:00.000Z" }),
+          ],
+          transactions: [],
+        },
+      ]),
+      { now: AUGUST_11, payDayOfMonth: null },
+    );
+
+    expect(model.separatedToPoint).toHaveLength(1);
+    expect(model.separatedToPoint[0]?.accountName).toBe("Chantier Dupont");
+    expect(model.separatedToPoint[0]?.items.map((item) => item.name)).toEqual(
+      expect.arrayContaining(["Carreleur", "Courses"]),
+    );
+    expect(model.uncheckedItems.map((item) => item.name)).toEqual(["Loyer"]);
+    expect(model.uncheckedCount).toBe(3);
+    expect(model.uncheckedMovementCount).toBe(1);
+  });
+});

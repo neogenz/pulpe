@@ -437,6 +437,7 @@ function readyMonth() {
       driftTotal: 0,
       savings: { isComplete: false, totalRealized: 0 },
       uncheckedCount: 1,
+      separatedToPoint: [],
       uncheckedItems: [{ id: "item-1", name: "Courses", type: "transaction" }],
       realized: {},
     },

@@ -28,6 +28,8 @@ interface MovementLinePickerProps {
   kind: TransactionKind;
   currency: SupportedCurrency;
   selectedLineId: string | null;
+  /** What leaving it unplanned does, under « Non, c'est un imprévu »; the sheet states it from the form. */
+  unplannedHint?: string;
   /** Null is « Non, c'est un imprévu ». */
   onPick: (lineId: string | null) => void;
 }
@@ -43,6 +45,7 @@ export function MovementLinePicker({
   kind,
   currency,
   selectedLineId,
+  unplannedHint,
   onPick,
 }: MovementLinePickerProps) {
   const { t } = useTranslation();
@@ -53,7 +56,11 @@ export function MovementLinePicker({
   const [query, setQuery] = useState("");
   const shown = matchingSections(sections, query);
   const hasMatch =
-    shown.margin.length + shown.over.length + shown.others.length > 0;
+    shown.margin.length +
+      shown.over.length +
+      shown.others.length +
+      shown.separated.length >
+    0;
 
   // A blank of the icon's size when not picked, so a row never shifts on
   // selection. Not a "transparent" glyph: Android still draws one.
@@ -142,10 +149,18 @@ export function MovementLinePicker({
     );
   }
 
+  // A separated prévision keeps the look its own standing gives it.
+  function standing(line: BudgetLine): "margin" | "over" | "others" {
+    const left = sections.available.get(line.id) ?? 0;
+    if (left < 0) return "over";
+    return line.checkedAt === null && left > 0 ? "margin" : "others";
+  }
+
   function section(
-    key: "margin" | "over" | "others",
+    key: string,
     title: string,
     lines: BudgetLine[],
+    kindOfRow?: "margin" | "over" | "others",
   ) {
     if (lines.length === 0) return null;
     return (
@@ -160,7 +175,7 @@ export function MovementLinePicker({
           {lines.map((line, index) => (
             <Fragment key={line.id}>
               {index > 0 && <Divider style={styles.divider} />}
-              {row(line, key)}
+              {row(line, kindOfRow ?? standing(line))}
             </Fragment>
           ))}
         </View>
@@ -194,7 +209,8 @@ export function MovementLinePicker({
             variant="labelMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
           >
-            {t("budgets.mutations.activity.picker.unplannedHint")}
+            {unplannedHint ??
+              t("budgets.mutations.activity.picker.unplannedHint")}
           </Text>
         </View>
         {check(selectedLineId === null, "movement-picker-check-unplanned")}
@@ -203,11 +219,13 @@ export function MovementLinePicker({
         "margin",
         t("budgets.mutations.activity.picker.margin"),
         shown.margin,
+        "margin",
       )}
       {section(
         "over",
         t("budgets.mutations.activity.picker.overSection"),
         shown.over,
+        "over",
       )}
       {section(
         "others",
@@ -215,6 +233,16 @@ export function MovementLinePicker({
           `budgets.mutations.activity.picker.${kind === "income" ? "otherIncome" : "otherExpense"}`,
         ),
         shown.others,
+        "others",
+      )}
+      {shown.separated.map((account) =>
+        section(
+          `separated-${account.accountId}`,
+          t("budgets.mutations.activity.picker.separatedSection", {
+            name: account.accountName,
+          }),
+          account.lines,
+        ),
       )}
       {!hasMatch && query.trim() !== "" && (
         <Text

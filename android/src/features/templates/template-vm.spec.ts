@@ -9,6 +9,7 @@ import {
   type TemplateUsage,
   templateAvailable,
   templateLineSections,
+  templateStartEffect,
 } from "./template-vm";
 
 function line(overrides: Partial<TemplateLine> = {}): TemplateLine {
@@ -227,5 +228,34 @@ describe("propagationAvailableImpact", () => {
         { amount: 1300, kind: "expense" },
       ),
     ).toBeNull();
+  });
+});
+
+describe("templateStartEffect (PUL-389 CA21)", () => {
+  const separated = new Set(["dupont"]);
+  const salary = line({ id: "salary", kind: "income", amount: 6000 });
+
+  it("counts a line of the budget in the starting disponible", () => {
+    const effect = templateStartEffect([salary], separated, null, {
+      kind: "expense",
+      amount: 200,
+      accountId: null,
+    });
+
+    expect(effect).toMatchObject({ before: 6000, after: 5800, tone: "over" });
+  });
+
+  it("leaves the starting disponible alone for a line of a separated account", () => {
+    const effect = templateStartEffect([salary], separated, null, {
+      kind: "expense",
+      amount: 200,
+      accountId: "dupont",
+    });
+
+    expect(effect).toMatchObject({
+      before: 6000,
+      after: 6000,
+      tone: "neutral",
+    });
   });
 });

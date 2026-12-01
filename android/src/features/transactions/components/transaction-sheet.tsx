@@ -29,6 +29,17 @@ import { useCurrencyRate } from "@/features/account/currency-queries";
 import { useSavingsGoalWithdrawalOptions } from "@/features/savings-goals/goals-queries";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
+import {
+  effectOf,
+  monthOf,
+  transactionItem,
+} from "@/features/budget-details/month-impact";
+import {
+  accountFigure,
+  effectBlockFor,
+  ImpactBlock,
+} from "@/features/budget-details/components/impact-confirm-sheet";
 
 import {
   computeMovementImpact,
@@ -39,7 +50,6 @@ import {
   lineSections,
   suggestedLine,
 } from "../movement-line-choices";
-import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
 import {
   loadFirstMovementState,
   type FirstMovementSource,
@@ -77,6 +87,28 @@ import {
 } from "../transaction-mutations";
 
 const NAME_MAX_LENGTH = 100;
+
+/** « Aucune prévision : ton disponible baisse de 80 · Chantier Dupont : 20 000 → 19 920 », from the block's own verdict. */
+function unplannedHintOf(
+  t: ReturnType<typeof useTranslation>["t"],
+  effect: NonNullable<ReturnType<typeof effectOf>>,
+  currency: SupportedCurrency,
+): string {
+  const { title, accounts = [] } = effectBlockFor(
+    t,
+    effect,
+    currency,
+    "expense",
+  );
+  const verdict = `${title.charAt(0).toLocaleLowerCase()}${title.slice(1)}`;
+  return [
+    t("budgets.mutations.activity.picker.unplannedVerdict", { verdict }),
+    ...accounts.map(
+      (account) =>
+        `${account.label} : ${accountFigure(account.before, account.currency, currency)} → ${accountFigure(account.after, account.currency, currency)}`,
+    ),
+  ].join(" · ");
+}
 
 /** The gutter `core/ui/sheet` keeps, and so the one the rail has to give back. */
 const SHEET_PADDING = SPACING.lg;
@@ -258,8 +290,11 @@ export function TransactionSheet({
     remainingAfterWithdrawal,
   });
 
-  const lines = details.data?.budgetLines ?? [];
-  const transactions = details.data?.transactions ?? [];
+  // Both sides: a prévision of a separated account can be chosen too (CA12).
+  const month = details.data === undefined ? null : monthOf(details.data);
+  const lines = month?.lines ?? [];
+  const transactions = month?.transactions ?? [];
+  const effectContext = useEffectContext(details.data?.separatedAccounts);
   // Savings drawn from a goal are free by backend rule: they carry no prévision.
   const isQuestionLockedByGoal = isOriginOffered && isFromSavingsGoal;
   const isQuestionLocked = isEditing || isQuestionLockedByGoal;
@@ -284,33 +319,61 @@ export function TransactionSheet({
     ? selectedLine
     : (lines.find((line) => line.id === pickedLineId) ??
       suggestedLine({
-        lines,
-        transactions,
+        lines: details.data?.budgetLines ?? [],
+        transactions: details.data?.transactions ?? [],
         kind: draft.kind,
         name: draft.name,
       }) ??
       undefined);
+  const accountChanged = showsAccount && "accountId" in account.change;
   const isUnchangedEdit =
     transaction !== undefined &&
     (foreign?.amount ?? transaction.amount) === draft.amount &&
-    transaction.kind === draft.kind;
+    transaction.kind === draft.kind &&
+    !accountChanged;
   const impact =
-    details.data === undefined ||
+    month === null ||
     bookedAmount === null ||
     bookedAmount <= 0 ||
     isUnchangedEdit
       ? null
       : computeMovementImpact({
-          lines,
-          transactions,
-          rollover: details.data.budget.rollover ?? 0,
+          ...month,
+          context: effectContext,
           replacingId: transaction?.id,
           draft: {
             kind: draft.kind,
             amount: bookedAmount,
             lineId: selectedLineId,
+            accountId: showsAccount
+              ? account.account
+              : (transaction?.accountId ?? null),
+            isChecked: draft.isChecked,
           },
         });
+  // What leaving the movement unplanned would do, said under « Imprévu » in the picker.
+  const unplannedEffect =
+    month === null || bookedAmount === null || bookedAmount <= 0
+      ? null
+      : effectOf(
+          month,
+          effectContext,
+          transaction === undefined ? null : transactionItem(transaction),
+          {
+            type: "transaction",
+            id: transaction?.id,
+            kind: draft.kind,
+            amount: bookedAmount,
+            accountId: account.isOffered ? account.account : null,
+            budgetLineId: null,
+            checkedAt: draft.isChecked ? new Date().toISOString() : null,
+          },
+        );
+  const separatedName =
+    selectedLine?.accountId != null &&
+    effectContext.separatedIds.has(selectedLine.accountId)
+      ? effectContext.accountNames.get(selectedLine.accountId)
+      : undefined;
 
   function change(changes: Partial<FormState>) {
     setForm((current) => ({ ...current, ...changes }));
@@ -490,6 +553,16 @@ export function TransactionSheet({
                   transaction={transaction}
                   period={details.data.budget}
                   currency={currency}
+                  effect={
+                    month === null
+                      ? null
+                      : effectOf(
+                          month,
+                          effectContext,
+                          transactionItem(transaction),
+                          null,
+                        )
+                  }
                   onPostponed={dismiss}
                 />
               )}
@@ -522,7 +595,17 @@ export function TransactionSheet({
       >
         {isPickingLine && (
           <MovementLinePicker
-            sections={lineSections(lines, transactions, draft.kind)}
+            sections={lineSections(
+              details.data?.budgetLines ?? [],
+              transactions,
+              draft.kind,
+              details.data?.separatedAccounts,
+            )}
+            unplannedHint={
+              unplannedEffect === null
+                ? undefined
+                : unplannedHintOf(t, unplannedEffect, currency)
+            }
             kind={draft.kind}
             currency={currency}
             selectedLineId={selectedLineId}
@@ -585,12 +668,6 @@ export function TransactionSheet({
               currency={inputCurrency}
               onChange={(amount) => change({ amount })}
             />
-            {impact !== null && (
-              <ImpactBlock
-                {...movementImpactContent(t, impact, selectedLine, currency)}
-                currency={currency}
-              />
-            )}
 
             <TextInput
               testID="transaction-description"
@@ -627,6 +704,20 @@ export function TransactionSheet({
                 choices={account.choices}
                 value={account.account}
                 onChange={account.setAccount}
+              />
+            )}
+
+            {impact !== null && (
+              <ImpactBlock
+                {...movementImpactContent(
+                  t,
+                  impact,
+                  selectedLine,
+                  currency,
+                  draft.kind,
+                  separatedName,
+                )}
+                currency={currency}
               />
             )}
 

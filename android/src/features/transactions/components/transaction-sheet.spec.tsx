@@ -525,6 +525,7 @@ describe("« C'était prévu dans ton budget ? »", () => {
       data: {
         budget: { rollover: 0 },
         transactions: [],
+        separatedAccounts: [],
         budgetLines: [
           {
             id: "line-1",
@@ -906,6 +907,7 @@ describe("« Compte » (PUL-378)", () => {
       data: {
         budget: { rollover: 0 },
         transactions: [],
+        separatedAccounts: [],
         budgetLines: [
           {
             id: "line-1",

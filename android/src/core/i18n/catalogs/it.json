@@ -165,6 +165,10 @@
       "row": {
         "remaining": "Restano %{amount}",
         "overrun": "%{amount} oltre il previsto"
+      },
+      "separated": {
+        "totals": "Entrate %{income} · Uscite %{expenses}",
+        "note": "Non conta in Disponibile da spendere"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "I suoi %{count} movimenti diventano imprevisti: %{total} in tutto."
         },
         "deleteNoMove": "Il tuo disponibile non cambia.",
-        "deleteTemplate": "Riguarda solo %{month}: il tuo modello mantiene %{name}."
+        "deleteTemplate": "Riguarda solo %{month}: il tuo modello mantiene %{name}.",
+        "overrunSeparated": "Questi %{amount} escono da %{account}."
       },
       "spread": {
         "complete": "Obiettivo raggiunto",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "Era previsto in %{name}: restano %{after} invece di %{before}.",
             "overLine": "%{name} è superata: l'eccedenza esce dal tuo disponibile.",
-            "uncovered": "Nessuna previsione la copre."
+            "uncovered": "Nessuna previsione la copre.",
+            "overLineSeparated": "%{name} è superata: l'eccedenza esce da %{account}."
           }
         },
         "leftChip": "resta %{amount}",
@@ -311,7 +317,9 @@
           "pointedRecurrence": "%{recurrence} · spuntato",
           "search": "Cerca una previsione",
           "title": "In quale previsione?",
-          "unplannedHint": "Nessuna previsione: il tuo disponibile scende"
+          "unplannedHint": "Nessuna previsione: il tuo disponibile scende",
+          "separatedSection": "%{name} · Separato dal budget",
+          "unplannedVerdict": "Nessuna previsione: %{verdict}"
         },
         "placeholders": {
           "expense": "Ristorante, benzina…",
@@ -481,7 +489,11 @@
       "over": "Il tuo disponibile scende di %{amount}",
       "ok": "Il tuo disponibile sale di %{amount}",
       "availableOf": "Il tuo disponibile di %{month}",
-      "availableOfElided": "Il tuo disponibile di %{month}"
+      "availableOfElided": "Il tuo disponibile di %{month}",
+      "onceCheckedFeminine": "Una volta spuntata:",
+      "onceCheckedMasculine": "Una volta spuntato:",
+      "owedOn": "Resta da pagare su %{name}",
+      "accountReading": "%{name}, prima %{before}, dopo %{after}."
     },
     "postpone": {
       "title": "Rinviare a %{month}?",
@@ -1317,7 +1329,10 @@
       "type": "Tipo",
       "otherType": "Altro tipo…",
       "save": "Salva",
-      "create": "Aggiungi"
+      "create": "Aggiungi",
+      "countsInBudget": "Conta nel mio budget del mese",
+      "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
+      "separatedDefaultWarning": "%{name} non sarà più il tuo conto predefinito"
     },
     "starter": {
       "accounts": "Conti",
@@ -1378,7 +1393,9 @@
       "defaultSection": "Il mio budget",
       "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
       "setDefault": "Usa come predefinito nel budget",
-      "unsetDefault": "Non usare più come predefinito"
+      "unsetDefault": "Non usare più come predefinito",
+      "separatedGroup": "Separati dal budget",
+      "separatedBadge": "Separato dal budget"
     },
     "detail": {
       "back": "Torna a Il mio patrimonio",
@@ -1935,8 +1952,6 @@
         "one": "Questo modello è usato da %{count} budget. I budget attuali e futuri possono seguire la tua modifica. Una previsione che hai cambiato a mano in un mese non si muove mai.",
         "other": "Questo modello è usato da %{count} budget. I budget attuali e futuri possono seguire la tua modifica. Una previsione che hai cambiato a mano in un mese non si muove mai."
       },
-      "availableImpact": "Disponibile: %{before} → %{after}",
-      "availableUnchanged": "Disponibile invariato.",
       "propagationTitle": "E i tuoi mesi già creati?",
       "save": "Salva",
       "templateOnly": "Solo modello",
@@ -1950,7 +1965,12 @@
         "one": "Previsione modificata — %{count} budget aggiornato",
         "other": "Previsione modificata — %{count} budget aggiornati"
       },
-      "updatedTemplateOnly": "Previsione modificata"
+      "updatedTemplateOnly": "Previsione modificata",
+      "start": {
+        "neutral": "Il disponibile iniziale del modello non cambia",
+        "over": "Il disponibile iniziale del modello scende di %{amount}",
+        "ok": "Il disponibile iniziale del modello sale di %{amount}"
+      }
     },
     "detail": {
       "addLine": "Aggiungi una previsione",

@@ -462,16 +462,17 @@ export default function HomeScreen() {
           <ContentZone style={styles.content}>
             {isFirstMonthStart ? (
               <HomeStartCard
-                uncheckedNames={viewModel.uncheckedItems.map(
-                  (item) => item.name,
-                )}
+                uncheckedNames={[
+                  ...viewModel.uncheckedItems,
+                  ...viewModel.separatedToPoint.flatMap(({ items }) => items),
+                ].map((item) => item.name)}
                 uncheckedCount={viewModel.uncheckedCount}
                 onAddFirstExpense={() => setAddOpen(true)}
                 onPoint={() => push("/to-point")}
               />
             ) : (
               <View style={styles.checking}>
-                {viewModel.uncheckedItems.length > 0 && (
+                {viewModel.uncheckedCount > 0 && (
                   <Tooltip
                     id="checking"
                     icon="check-circle-outline"

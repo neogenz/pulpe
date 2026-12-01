@@ -55,6 +55,13 @@ export interface CheckableItem extends CheckTarget {
     | { kind: "recurrence"; value: BudgetLine["recurrence"] };
 }
 
+/** What a separated account still has to point, under the budget's own items (CA30). */
+export interface SeparatedToPoint {
+  accountId: string;
+  accountName: string;
+  items: CheckableItem[];
+}
+
 export interface SavingsSummary {
   totalRealized: number;
   /** Every planned transfer reached its amount. */
@@ -92,6 +99,8 @@ export interface CurrentMonthViewModel {
   /** The part of `uncheckedCount` that is movements; the rest are forecasts. */
   uncheckedMovementCount: number;
   uncheckedItems: CheckableItem[];
+  /** Per separated account, in the server's order; counted in `uncheckedCount` too. */
+  separatedToPoint: SeparatedToPoint[];
   savings: SavingsSummary;
   realized: RealizedMetrics;
   periodProgress: PeriodProgress;
@@ -159,7 +168,14 @@ export function withRolloverLine(
 }
 
 export function buildCurrentMonthViewModel(
-  { budget, budgetLines, transactions, checkingDays, history }: BudgetDetails,
+  {
+    budget,
+    budgetLines,
+    transactions,
+    checkingDays,
+    history,
+    separatedAccounts,
+  }: BudgetDetails,
   { now, payDayOfMonth }: CurrentMonthContext,
 ): CurrentMonthViewModel {
   const metrics = BudgetFormulas.calculateAllMetrics(
@@ -169,6 +185,19 @@ export function buildCurrentMonthViewModel(
   );
   const driftLines = selectDriftLines(budgetLines, transactions);
   const periodProgress = measurePeriodProgress(budget, now, payDayOfMonth);
+  const separatedToPoint = separatedAccounts
+    .map((section) => ({
+      accountId: section.accountId,
+      accountName: section.accountName,
+      items: selectUncheckedItems(
+        section.budgetLines,
+        section.transactions,
+        checkingDays,
+        periodProgress.day,
+        Infinity,
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);
   const trajectory = calculateBalanceTrajectory({
     budgetLines,
     transactions,
@@ -184,14 +213,23 @@ export function buildCurrentMonthViewModel(
       (total, drift) => total - drift.consumption.available,
       0,
     ),
-    uncheckedCount: countUnchecked(budgetLines, transactions),
-    uncheckedMovementCount: transactions.filter(isUnchecked).length,
+    uncheckedCount:
+      countUnchecked(budgetLines, transactions) +
+      separatedToPoint.reduce((sum, { items }) => sum + items.length, 0),
+    uncheckedMovementCount:
+      transactions.filter(isUnchecked).length +
+      separatedToPoint.reduce(
+        (sum, { items }) =>
+          sum + items.filter((item) => item.source === "transaction").length,
+        0,
+      ),
     uncheckedItems: selectUncheckedItems(
       budgetLines,
       transactions,
       checkingDays,
       periodProgress.day,
     ),
+    separatedToPoint,
     savings: summarizeSavings(budgetLines, transactions),
     realized: summarizeRealized(
       withRolloverLine(budget, budgetLines),
@@ -298,6 +336,7 @@ function selectUncheckedItems(
   transactions: Transaction[],
   days: Record<string, number> = {},
   today: number,
+  limit = MAX_UNCHECKED_ITEMS,
 ): CheckableItem[] {
   const unchecked = transactions.filter(isUnchecked);
   const linesById = new Map(budgetLines.map((line) => [line.id, line]));
@@ -339,7 +378,7 @@ function selectUncheckedItems(
     ...freeTransactions,
     ...allocatedTransactions,
     ...uncheckedLines,
-  ].slice(0, MAX_UNCHECKED_ITEMS);
+  ].slice(0, limit);
 }
 
 /**

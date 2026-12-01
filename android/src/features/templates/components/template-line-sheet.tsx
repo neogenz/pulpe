@@ -18,7 +18,7 @@ import {
 
 import { kindOptions, recurrenceOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { AmountField } from "@/core/ui/amount-field";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
@@ -29,14 +29,24 @@ import { accountConflicts } from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { useAccountSelection } from "@/features/net-worth/use-account-selection";
 import type { MonthLedger } from "@/features/budget-details/month-impact";
+import {
+  effectBlockFor,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
 import {
   useBulkTemplateLines,
   useCreateTemplateLine,
+  useTemplateLines,
   useUpdateTemplateLine,
 } from "../template-queries";
-import { propagationAvailableImpact } from "../template-vm";
+import {
+  propagationAvailableImpact,
+  templateStartEffect,
+} from "../template-vm";
 
 const NAME_MAX_LENGTH = 100;
 
@@ -124,10 +134,38 @@ export function TemplateLineSheet({
     !mutation.isPending;
   // The backend guards the same way: only a saving carries a goal.
   const goalLink = kind === "saving" ? savingsGoalId : null;
+  const templateLines = useTemplateLines(templateId).data;
+  const sections = templateLines?.separatedAccounts;
+  const effectContext = useEffectContext();
+  // The model's own sections count too, so the flag off still keeps them out.
+  const separatedIds = new Set([
+    ...effectContext.separatedIds,
+    ...(sections ?? []).map((section) => section.accountId),
+  ]);
+  const chosenAccount = account.isOffered
+    ? account.account
+    : (line?.accountId ?? null);
+  const startEffect =
+    templateLines === undefined || amount === null || amount <= 0
+      ? null
+      : templateStartEffect(
+          [
+            ...templateLines.lines,
+            ...(sections ?? []).flatMap((section) => section.lines),
+          ],
+          separatedIds,
+          line ?? null,
+          { kind, amount, accountId: chosenAccount },
+        );
   const impact =
     line === undefined || monthLedger === null || amount === null
       ? null
-      : propagationAvailableImpact(monthLedger, line.id, { amount, kind });
+      : propagationAvailableImpact(
+          monthLedger,
+          line.id,
+          { amount, kind, accountId: chosenAccount },
+          effectContext,
+        );
 
   function dismiss() {
     setPropagationVisible(false);
@@ -284,6 +322,18 @@ export function TemplateLineSheet({
           />
         )}
 
+        {startEffect !== null && (
+          <ImpactBlock
+            {...impactBlockFor(
+              startEffect,
+              t(`templates.lines.start.${startEffect.tone}`, {
+                amount: formatAmount(Math.abs(startEffect.delta), currency),
+              }),
+            )}
+            currency={currency}
+          />
+        )}
+
         <View style={styles.when}>
           <Text
             variant="labelMedium"
@@ -358,14 +408,12 @@ export function TemplateLineSheet({
               })}
             </Text>
             {impact !== null && (
-              <Text variant="bodyMedium" style={styles.impact}>
-                {impact.delta === 0
-                  ? t("templates.lines.availableUnchanged")
-                  : t("templates.lines.availableImpact", {
-                      before: formatCurrency(impact.before, currency),
-                      after: formatCurrency(impact.after, currency),
-                    })}
-              </Text>
+              <View style={styles.impact}>
+                <ImpactBlock
+                  {...effectBlockFor(t, impact, currency, kind)}
+                  currency={currency}
+                />
+              </View>
             )}
           </Dialog.Content>
           <Dialog.Actions style={styles.dialogActions}>

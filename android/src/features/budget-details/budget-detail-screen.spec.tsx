@@ -200,7 +200,8 @@ jest.mock("@/core/ui/date-format", () => ({
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
   SCREEN_PADDING: 16,
-  SPACING: { sm: 8, md: 16, lg: 24, xl: 32 },
+  SPACING: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+  RADIUS: { sm: 8, card: 16, full: 999 },
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),

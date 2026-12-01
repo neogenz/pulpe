@@ -19,6 +19,8 @@ import { FieldError } from "@/core/ui/field-error";
 import { accountConflicts } from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
+import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
 import {
   budgetLineDraftFrom,
@@ -33,8 +35,10 @@ import {
   useCreateBudgetLine,
   useUpdateBudgetLine,
 } from "../budget-line-mutations";
+import { effectOf, lineItem, monthOf } from "../month-impact";
 import { SpreadFormSection } from "../spread/components/spread-form-section";
 
+import { effectBlockFor, ImpactBlock } from "./impact-confirm-sheet";
 import { SavingsGoalLinks } from "./savings-goal-links";
 import { useCreateSpread } from "../spread/spread-queries";
 import {
@@ -139,6 +143,30 @@ export function BudgetLineSheet({
       : []),
   ];
   const mutation = isSpreading ? spread : isEditing ? update : create;
+  const details = useBudgetDetails(budgetId);
+  const effectContext = useEffectContext(details.data?.separatedAccounts);
+  const effect =
+    details.data === undefined ||
+    isSpreading ||
+    draft.amount === null ||
+    draft.amount <= 0
+      ? null
+      : effectOf(
+          monthOf(details.data),
+          effectContext,
+          line === undefined ? null : lineItem(line),
+          {
+            type: "budgetLine",
+            id: line?.id,
+            kind: draft.kind,
+            amount: draft.amount,
+            accountId: account.isOffered
+              ? account.account
+              : (line?.accountId ?? null),
+            assetId: line?.assetId ?? null,
+            checkedAt: line?.checkedAt ?? null,
+          },
+        );
 
   function change(changes: Partial<BudgetLineDraft>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -302,6 +330,13 @@ export function BudgetLineSheet({
           value={account.account}
           onChange={account.setAccount}
           link={link}
+        />
+      )}
+
+      {effect !== null && (
+        <ImpactBlock
+          {...effectBlockFor(t, effect, currency, draft.kind)}
+          currency={currency}
         />
       )}
 

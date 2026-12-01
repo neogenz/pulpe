@@ -1,16 +1,40 @@
-import type { SupportedCurrency } from "pulpe-shared";
+import type { SupportedCurrency, TransactionKind } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
-import type { DisponibleImpact, ImpactTone } from "../month-impact";
+import type {
+  DisponibleImpact,
+  ImpactTone,
+  MonthEffect,
+} from "../month-impact";
 import { elidesMonth } from "../month-period";
+
+/** The base currency reads bare, as the disponible does; another keeps its code. */
+export function accountFigure(
+  value: number,
+  accountCurrency: SupportedCurrency,
+  baseCurrency: SupportedCurrency,
+): string {
+  return accountCurrency === baseCurrency
+    ? formatAmount(value, baseCurrency)
+    : formatCurrency(value, accountCurrency);
+}
+
+/** One account the change moves, in its own currency. */
+export interface ImpactAccountLine {
+  /** « Chantier Dupont », or « Reste dû sur Carte pro ». */
+  label: string;
+  before: number;
+  after: number;
+  currency: SupportedCurrency;
+}
 
 /** What the block says: its caption, and the figure it moves, when it moves. */
 export interface ImpactBlockContent {
@@ -19,6 +43,9 @@ export interface ImpactBlockContent {
   before?: number;
   after?: number;
   note?: string;
+  /** « Une fois pointée : », above the account lines of a change not checked yet. */
+  pendingLabel?: string;
+  accounts?: ImpactAccountLine[];
 }
 
 interface ImpactBlockProps extends ImpactBlockContent {
@@ -36,11 +63,16 @@ export function ImpactBlock({
   before,
   after,
   note,
+  pendingLabel,
+  accounts = [],
   currency,
 }: ImpactBlockProps) {
   const theme = useTheme();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
+  const { t } = useTranslation();
+  const figure = (value: number, accountCurrency: SupportedCurrency) =>
+    accountFigure(value, accountCurrency, currency);
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
   const titleColor =
@@ -54,13 +86,26 @@ export function ImpactBlock({
     <View
       accessible
       accessibilityLabel={[
-        title,
-        before === undefined ? null : formatAmount(before, currency),
-        after === undefined ? null : formatAmount(after, currency),
-        note ?? null,
-      ]
-        .filter((part) => part !== null)
-        .join(", ")}
+        [
+          title,
+          before === undefined ? null : formatAmount(before, currency),
+          after === undefined ? null : formatAmount(after, currency),
+          note ?? null,
+        ]
+          .filter((part) => part !== null)
+          .join(", "),
+        // One reading, as the epic asks: the verdict, then each account.
+        ...(accounts.length > 0 && pendingLabel !== undefined
+          ? [pendingLabel]
+          : []),
+        ...accounts.map((account) =>
+          t("budgets.impact.accountReading", {
+            name: account.label,
+            before: figure(account.before, account.currency),
+            after: figure(account.after, account.currency),
+          }),
+        ),
+      ].join(accounts.length > 0 ? ". " : "")}
       style={[styles.block, { backgroundColor: fill }]}
     >
       <Text variant="labelMedium" style={{ color: titleColor }}>
@@ -90,6 +135,23 @@ export function ImpactBlock({
           </Text>
         </View>
       )}
+      {accounts.length > 0 && pendingLabel !== undefined && (
+        <Text variant="labelMedium" style={{ color: v2.ink3 }}>
+          {pendingLabel}
+        </Text>
+      )}
+      {accounts.map((account) => (
+        <Text
+          key={account.label}
+          variant="bodyMedium"
+          style={[
+            TABULAR_DIGITS,
+            { color: account.after < 0 ? financial.overBudget : undefined },
+          ]}
+        >
+          {`${account.label} : ${figure(account.before, account.currency)} → ${figure(account.after, account.currency)}`}
+        </Text>
+      ))}
       {note !== undefined && (
         <Text
           variant="bodySmall"
@@ -117,6 +179,38 @@ export function impactBlockFor(
         after: impact.after,
         note,
       };
+}
+
+/**
+ * The block of a computed effect: the verdict on the disponible, then, flag on,
+ * the account lines. Every announcement reads the same effect.
+ */
+export function effectBlockFor(
+  t: Translate,
+  effect: MonthEffect,
+  currency: SupportedCurrency,
+  kind: TransactionKind,
+  note?: string,
+): ImpactBlockContent {
+  return {
+    ...impactBlockFor(effect, impactTitle(t, effect, currency), note),
+    accounts: effect.accounts.map((account) => ({
+      label:
+        account.direction === "owe"
+          ? t("budgets.impact.owedOn", { name: account.name })
+          : account.name,
+      before: account.before,
+      after: account.after,
+      currency: account.currency,
+    })),
+    pendingLabel: effect.onceChecked
+      ? t(
+          kind === "income"
+            ? "budgets.impact.onceCheckedMasculine"
+            : "budgets.impact.onceCheckedFeminine",
+        )
+      : undefined,
+  };
 }
 
 interface ImpactConfirmSheetProps {

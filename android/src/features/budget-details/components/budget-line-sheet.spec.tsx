@@ -27,6 +27,10 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
   }),
 }));
 
+jest.mock("@/features/budgets/budget-queries", () => ({
+  useBudgetDetails: () => ({ data: undefined }),
+}));
+
 const mockCreate = {
   mutate: jest.fn(),
   reset: jest.fn(),

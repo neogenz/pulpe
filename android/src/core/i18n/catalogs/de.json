@@ -165,6 +165,10 @@
       "row": {
         "remaining": "%{amount} übrig",
         "overrun": "%{amount} über dem Plan"
+      },
+      "separated": {
+        "totals": "Einnahmen %{income} · Ausgaben %{expenses}",
+        "note": "Zählt nicht zu Verfügbar zum Ausgeben"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "Die %{count} Bewegungen werden ungeplant: insgesamt %{total}."
         },
         "deleteNoMove": "Dein Verfügbares bleibt gleich.",
-        "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}."
+        "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}.",
+        "overrunSeparated": "Diese %{amount} gehen von %{account} ab."
       },
       "spread": {
         "complete": "Ziel erreicht",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "Das war in %{name} geplant: %{after} übrig statt %{before}.",
             "overLine": "%{name} ist überschritten: der Mehrbetrag geht von deinem Verfügbaren ab.",
-            "uncovered": "Keine Planung deckt das ab."
+            "uncovered": "Keine Planung deckt das ab.",
+            "overLineSeparated": "%{name} ist überschritten: der Mehrbetrag geht von %{account} ab."
           }
         },
         "leftChip": "noch %{amount}",
@@ -311,7 +317,9 @@
           "pointedRecurrence": "%{recurrence} · abgehakt",
           "search": "Planung suchen",
           "title": "In welcher Planung?",
-          "unplannedHint": "Keine Planung: dein Verfügbares sinkt"
+          "unplannedHint": "Keine Planung: dein Verfügbares sinkt",
+          "separatedSection": "%{name} · Getrennt vom Budget",
+          "unplannedVerdict": "Keine Planung: %{verdict}"
         },
         "placeholders": {
           "expense": "Restaurant, Benzin…",
@@ -481,7 +489,11 @@
       "over": "Dein Verfügbares sinkt um %{amount}",
       "ok": "Dein Verfügbares steigt um %{amount}",
       "availableOf": "Dein Verfügbares im %{month}",
-      "availableOfElided": "Dein Verfügbares im %{month}"
+      "availableOfElided": "Dein Verfügbares im %{month}",
+      "onceCheckedFeminine": "Sobald abgehakt:",
+      "onceCheckedMasculine": "Sobald abgehakt:",
+      "owedOn": "Noch geschuldet bei %{name}",
+      "accountReading": "%{name}, vorher %{before}, nachher %{after}."
     },
     "postpone": {
       "title": "In den %{month} verschieben?",
@@ -1317,7 +1329,10 @@
       "type": "Typ",
       "otherType": "Anderer Typ…",
       "save": "Speichern",
-      "create": "Hinzufügen"
+      "create": "Hinzufügen",
+      "countsInBudget": "In mein Monatsbudget einrechnen",
+      "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder Verfügbar zum Ausgeben noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
+      "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein"
     },
     "starter": {
       "accounts": "Konten",
@@ -1378,7 +1393,9 @@
       "defaultSection": "Mein Budget",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
       "setDefault": "Im Budget als Standard verwenden",
-      "unsetDefault": "Nicht mehr als Standard verwenden"
+      "unsetDefault": "Nicht mehr als Standard verwenden",
+      "separatedGroup": "Getrennt vom Budget",
+      "separatedBadge": "Getrennt vom Budget"
     },
     "detail": {
       "back": "Zurück zu Mein Vermögen",
@@ -1935,8 +1952,6 @@
         "one": "Diese Vorlage wird von %{count} Budget verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie.",
         "other": "Diese Vorlage wird von %{count} Budgets verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie."
       },
-      "availableImpact": "Verfügbar: %{before} → %{after}",
-      "availableUnchanged": "Verfügbar unverändert.",
       "propagationTitle": "Und deine bereits erstellten Monate?",
       "save": "Speichern",
       "templateOnly": "Nur Vorlage",
@@ -1950,7 +1965,12 @@
         "one": "Planposten geändert — %{count} Budget aktualisiert",
         "other": "Planposten geändert — %{count} Budgets aktualisiert"
       },
-      "updatedTemplateOnly": "Planposten geändert"
+      "updatedTemplateOnly": "Planposten geändert",
+      "start": {
+        "neutral": "Das Anfangsverfügbare der Vorlage ändert sich nicht",
+        "over": "Das Anfangsverfügbare der Vorlage sinkt um %{amount}",
+        "ok": "Das Anfangsverfügbare der Vorlage steigt um %{amount}"
+      }
     },
     "detail": {
       "addLine": "Planung hinzufügen",

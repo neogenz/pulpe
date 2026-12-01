@@ -58,6 +58,8 @@ import {
   freeTransactions,
   pointedAllocatedTransactions,
   type PointedAllocatedItem,
+  separatedSections,
+  type SeparatedSectionView,
   kindCounts,
   type LineItem,
 } from "@/features/budget-details/budget-details-selectors";
@@ -70,6 +72,7 @@ import {
   type BudgetDetailOverlaysHandle,
 } from "@/features/budget-details/components/budget-detail-overlays";
 import { BudgetLineRow } from "@/features/budget-details/components/budget-line-row";
+import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
 import { DetailsFilterBar } from "@/features/budget-details/components/details-filter-bar";
 import {
@@ -126,6 +129,7 @@ function offerUndo(context: UndoContext, target: ToggleTarget, name: string) {
  */
 type DetailRow =
   | { key: string; kind: "header"; titleKey: string; count: number }
+  | { key: string; kind: "separatedHeader"; view: SeparatedSectionView }
   | ({ key: string; kind: "line"; item: LineItem } & SegmentPosition)
   | ({
       key: string;
@@ -149,6 +153,7 @@ function detailRows(
   sections: ReturnType<typeof detailsSections>,
   pointedAllocated: PointedAllocatedItem[],
   free: Transaction[],
+  separated: SeparatedSectionView[],
 ): DetailRow[] {
   const rows: DetailRow[] = sections.flatMap((section) => [
     {
@@ -198,6 +203,44 @@ function detailRows(
         ...position(index, free.length),
       });
     });
+  }
+
+  // Under the budget's own rows, in the server's order, flag or not.
+  for (const view of separated) {
+    rows.push({
+      key: `separated-${view.accountId}`,
+      kind: "separatedHeader",
+      view,
+    });
+    const lines = view.sections.flatMap((section) => section.items);
+    const loose = [
+      ...view.pointedAllocated.map(({ transaction, envelopeName }) => ({
+        transaction,
+        envelopeName,
+      })),
+      ...view.free.map((transaction) => ({
+        transaction,
+        envelopeName: undefined,
+      })),
+    ];
+    const total = lines.length + loose.length;
+    lines.forEach((item, index) =>
+      rows.push({
+        key: item.line.id,
+        kind: "line",
+        item,
+        ...position(index, total),
+      }),
+    );
+    loose.forEach(({ transaction, envelopeName }, index) =>
+      rows.push({
+        key: transaction.id,
+        kind: "transaction",
+        transaction,
+        envelopeName,
+        ...position(lines.length + index, total),
+      }),
+    );
   }
 
   return rows;
@@ -350,6 +393,13 @@ export default function BudgetDetailScreen() {
           ),
     [details.data, filters],
   );
+  const separated = useMemo(
+    () =>
+      details.data === undefined
+        ? []
+        : separatedSections(details.data.separatedAccounts, filters),
+    [details.data, filters],
+  );
   const counts = useMemo(
     () =>
       details.data === undefined
@@ -450,7 +500,7 @@ export default function BudgetDetailScreen() {
     details.data.transactions,
     budget.rollover ?? 0,
   );
-  const rows = detailRows(sections, pointedAllocated, free);
+  const rows = detailRows(sections, pointedAllocated, free, separated);
   const isTight = shouldOfferWithdrawal({
     available: metrics.remaining,
     viewedPeriod: { year: budget.year, month: budget.month },
@@ -577,6 +627,18 @@ export default function BudgetDetailScreen() {
             return (
               <View style={styles.sectionHeader}>
                 <SectionHeader title={t(row.titleKey)} count={row.count} />
+              </View>
+            );
+          }
+          if (row.kind === "separatedHeader") {
+            return (
+              <View style={styles.sectionHeader}>
+                <SeparatedAccountHeader
+                  accountName={row.view.accountName}
+                  income={row.view.income}
+                  expenses={row.view.expenses}
+                  currency={currency}
+                />
               </View>
             );
           }

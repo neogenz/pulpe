@@ -1,4 +1,8 @@
-import { BudgetFormulas } from "pulpe-shared";
+import {
+  BudgetFormulas,
+  type BudgetLine,
+  type Transaction,
+} from "pulpe-shared";
 import { useState } from "react";
 import {
   Pressable,
@@ -21,6 +25,8 @@ import { useRipple } from "@/core/ui/ripple";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+
+import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 
 import { sortNewestFirst } from "../activity-window";
 import { isPointableLine, orderForChecking } from "../current-month-view-model";
@@ -63,7 +69,8 @@ function ToPoint({ month }: { month: LoadedMonth }) {
     month.period,
   );
   const { currency, viewModel } = month;
-  const { transactions, budgetLines, budget, checkingDays } = month.details;
+  const { transactions, budgetLines, budget, checkingDays, separatedAccounts } =
+    month.details;
   const balance = viewModel.realized.realizedBalance;
   // The pointed balance when the page opened: struck through once pointing moved it.
   const [openingBalance] = useState(balance);
@@ -78,23 +85,45 @@ function ToPoint({ month }: { month: LoadedMonth }) {
   );
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
 
-  const lineNames = new Map(budgetLines.map((line) => [line.id, line.name]));
-  const movements = sortNewestFirst(
-    transactions.filter(
-      (transaction) =>
-        transaction.checkedAt === null || pointedHere.has(transaction.id),
-    ),
+  const lineNames = new Map(
+    [
+      ...budgetLines,
+      ...separatedAccounts.flatMap((section) => section.budgetLines),
+    ].map((line) => [line.id, line.name]),
   );
-  const lines = orderForChecking(
-    budgetLines.filter(
-      (line) =>
-        isPointableLine(line) &&
-        (line.checkedAt === null || pointedHere.has(line.id)),
+  const toPointIn = (
+    sectionTransactions: Transaction[],
+    sectionLines: BudgetLine[],
+  ) => ({
+    transactions: sectionTransactions,
+    movements: sortNewestFirst(
+      sectionTransactions.filter(
+        (transaction) =>
+          transaction.checkedAt === null || pointedHere.has(transaction.id),
+      ),
     ),
-    checkingDays,
-    viewModel.periodProgress.day,
-  );
-  const remaining = movements.filter((item) => item.checkedAt === null).length;
+    lines: orderForChecking(
+      sectionLines.filter(
+        (line) =>
+          isPointableLine(line) &&
+          (line.checkedAt === null || pointedHere.has(line.id)),
+      ),
+      checkingDays,
+      viewModel.periodProgress.day,
+    ),
+  });
+  const own = toPointIn(transactions, budgetLines);
+  const { movements, lines } = own;
+  // Under the budget's own items, one group per separated account (CA30).
+  const groups = separatedAccounts
+    .map((section) => ({
+      ...section,
+      ...toPointIn(section.transactions, section.budgetLines),
+    }))
+    .filter((group) => group.movements.length + group.lines.length > 0);
+  const remaining = [movements, ...groups.map((group) => group.movements)]
+    .flat()
+    .filter((item) => item.checkedAt === null).length;
   const now = new Date();
 
   function toggle(
@@ -124,6 +153,80 @@ function ToPoint({ month }: { month: LoadedMonth }) {
         return next;
       });
     });
+  }
+
+  function movementRow(transaction: Transaction) {
+    const isChecked = transaction.checkedAt !== null;
+    return (
+      <PointRow
+        key={transaction.id}
+        title={transaction.name}
+        subtitle={toPointMovementFact(
+          t,
+          locale,
+          transaction,
+          transaction.budgetLineId === null
+            ? undefined
+            : lineNames.get(transaction.budgetLineId),
+          isPointedNow(pointedHere, transaction.id, isChecked),
+          now,
+        )}
+        amount={formatCurrency(transaction.amount, currency)}
+        isIncome={transaction.kind === "income"}
+        isPointed={isChecked}
+        isSyncing={pointing.isPending({
+          source: "transaction",
+          sourceId: transaction.id,
+        })}
+        onToggle={() =>
+          toggle(
+            {
+              source: "transaction",
+              sourceId: transaction.id,
+              name: transaction.name,
+            },
+            isChecked,
+          )
+        }
+        onOpen={() => editor.edit(transaction)}
+      />
+    );
+  }
+
+  function lineRow(line: BudgetLine, pool: Transaction[]) {
+    const fact = lineFact(
+      t,
+      line,
+      BudgetFormulas.calculateConsumption(line, pool),
+      currency,
+    );
+    const isChecked = line.checkedAt !== null;
+    return (
+      <PointRow
+        key={line.id}
+        title={line.name}
+        subtitle={fact.hasAmount && areAmountsHidden() ? undefined : fact.text}
+        isOverrun={fact.isOverrun}
+        amount={formatCurrency(line.amount, currency)}
+        isIncome={line.kind === "income"}
+        isPointed={isChecked}
+        isSyncing={pointing.isPending({
+          source: "budgetLine",
+          sourceId: line.id,
+        })}
+        onToggle={() =>
+          toggle(
+            {
+              source: "budgetLine",
+              sourceId: line.id,
+              name: line.name,
+            },
+            isChecked,
+          )
+        }
+        onOpen={() => router.push(`/budget/${budget.id}`)}
+      />
+    );
   }
 
   return (
@@ -195,43 +298,7 @@ function ToPoint({ month }: { month: LoadedMonth }) {
               subtitle={t("home.toPoint.remaining", { count: remaining })}
             />
             <LedgerCard>
-              {movements.map((transaction) => {
-                const isChecked = transaction.checkedAt !== null;
-                return (
-                  <PointRow
-                    key={transaction.id}
-                    title={transaction.name}
-                    subtitle={toPointMovementFact(
-                      t,
-                      locale,
-                      transaction,
-                      transaction.budgetLineId === null
-                        ? undefined
-                        : lineNames.get(transaction.budgetLineId),
-                      isPointedNow(pointedHere, transaction.id, isChecked),
-                      now,
-                    )}
-                    amount={formatCurrency(transaction.amount, currency)}
-                    isIncome={transaction.kind === "income"}
-                    isPointed={isChecked}
-                    isSyncing={pointing.isPending({
-                      source: "transaction",
-                      sourceId: transaction.id,
-                    })}
-                    onToggle={() =>
-                      toggle(
-                        {
-                          source: "transaction",
-                          sourceId: transaction.id,
-                          name: transaction.name,
-                        },
-                        isChecked,
-                      )
-                    }
-                    onOpen={() => editor.edit(transaction)}
-                  />
-                );
-              })}
+              {movements.map((transaction) => movementRow(transaction))}
             </LedgerCard>
           </View>
         )}
@@ -244,62 +311,47 @@ function ToPoint({ month }: { month: LoadedMonth }) {
               subtitle={t("home.toPoint.forecastsHint")}
             />
             <LedgerCard>
-              {lines.map((line) => {
-                const fact = lineFact(
-                  t,
-                  line,
-                  BudgetFormulas.calculateConsumption(line, transactions),
-                  currency,
-                );
-                const isChecked = line.checkedAt !== null;
-                return (
-                  <PointRow
-                    key={line.id}
-                    title={line.name}
-                    subtitle={
-                      fact.hasAmount && areAmountsHidden()
-                        ? undefined
-                        : fact.text
-                    }
-                    isOverrun={fact.isOverrun}
-                    amount={formatCurrency(line.amount, currency)}
-                    isIncome={line.kind === "income"}
-                    isPointed={isChecked}
-                    isSyncing={pointing.isPending({
-                      source: "budgetLine",
-                      sourceId: line.id,
-                    })}
-                    onToggle={() =>
-                      toggle(
-                        {
-                          source: "budgetLine",
-                          sourceId: line.id,
-                          name: line.name,
-                        },
-                        isChecked,
-                      )
-                    }
-                    onOpen={() => router.push(`/budget/${budget.id}`)}
-                  />
-                );
-              })}
+              {lines.map((line) => lineRow(line, transactions))}
             </LedgerCard>
           </View>
         )}
 
-        {movements.length === 0 && lines.length === 0 && (
-          <View style={[styles.done, { backgroundColor: v2.sunk }]}>
-            <Text
-              variant="bodyLarge"
-              style={[
-                styles.doneText,
-                { color: theme.colors.onSurfaceVariant },
-              ]}
-            >
-              {t("home.toPoint.done")}
-            </Text>
+        {groups.map((group) => (
+          <View key={group.accountId} style={styles.section}>
+            <SeparatedAccountHeader
+              accountName={group.accountName}
+              income={BudgetFormulas.calculateTotalIncome(
+                group.budgetLines,
+                group.transactions,
+              )}
+              expenses={BudgetFormulas.calculateTotalExpenses(
+                group.budgetLines,
+                group.transactions,
+              )}
+              currency={currency}
+            />
+            <LedgerCard>
+              {group.movements.map((transaction) => movementRow(transaction))}
+              {group.lines.map((line) => lineRow(line, group.transactions))}
+            </LedgerCard>
           </View>
-        )}
+        ))}
+
+        {movements.length === 0 &&
+          lines.length === 0 &&
+          groups.length === 0 && (
+            <View style={[styles.done, { backgroundColor: v2.sunk }]}>
+              <Text
+                variant="bodyLarge"
+                style={[
+                  styles.doneText,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {t("home.toPoint.done")}
+              </Text>
+            </View>
+          )}
       </ScrollView>
 
       <ReconcileAccountsSheet

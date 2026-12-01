@@ -3,14 +3,19 @@ import {
   compareBudgetPeriods,
   getBudgetPeriodForDate,
   type TemplateLine,
+  templateLineEffect,
   type TemplateUsageResponse,
   type TransactionKind,
 } from "pulpe-shared";
 
 import {
   type DisponibleImpact,
-  impactBetween,
+  effectOf,
+  type EffectContext,
+  lineItem,
+  type MonthEffect,
   type MonthLedger,
+  NO_EFFECT_CONTEXT,
 } from "@/features/budget-details/month-impact";
 
 /** Same ceiling as iOS (`AppConfiguration.maxTemplates`). */
@@ -88,24 +93,47 @@ export function templateAvailable(lines: TemplateLine[]): number {
 }
 
 /**
- * The current month's « disponible » before and after the edited model line
- * reaches it. Null when the month holds no copy of the line that follows the
- * model (never built from it, or changed by hand there): nothing would move.
+ * The current month's « disponible » and accounts before and after the edited
+ * model line reaches it. Null when the month holds no copy of the line that
+ * follows the model (never built from it, or changed by hand there), or when
+ * the edit changes nothing the shared calculator counts.
  */
 export function propagationAvailableImpact(
   ledger: MonthLedger,
   templateLineId: string,
-  edit: { amount: number; kind: TransactionKind },
-): DisponibleImpact | null {
+  edit: { amount: number; kind: TransactionKind; accountId?: string | null },
+  context: EffectContext = NO_EFFECT_CONTEXT,
+): MonthEffect | null {
   const monthLine = ledger.lines.find(
     (line) =>
       line.templateLineId === templateLineId && !line.isManuallyAdjusted,
   );
   if (monthLine === undefined) return null;
-  return impactBetween(ledger, {
-    ...ledger,
-    lines: ledger.lines.map((line) =>
-      line.id === monthLine.id ? { ...line, ...edit } : line,
-    ),
+  return effectOf(ledger, context, lineItem(monthLine), {
+    ...lineItem(monthLine),
+    ...edit,
+    accountId:
+      edit.accountId === undefined
+        ? (monthLine.accountId ?? null)
+        : edit.accountId,
   });
+}
+
+/**
+ * The model's starting disponible once the line is added, changed or removed:
+ * the lines of separated accounts stay out of it.
+ */
+export function templateStartEffect(
+  lines: TemplateLine[],
+  separatedIds: ReadonlySet<string>,
+  before: TemplateLine | null,
+  after: Pick<TemplateLine, "kind" | "amount" | "accountId"> | null,
+): DisponibleImpact | null {
+  const effect = templateLineEffect({ lines, separatedIds, before, after });
+  return effect === null
+    ? null
+    : {
+        ...effect,
+        tone: effect.delta === 0 ? "neutral" : effect.delta < 0 ? "over" : "ok",
+      };
 }
