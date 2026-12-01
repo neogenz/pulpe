@@ -212,6 +212,37 @@ function setupComponent(
   return TestBed.createComponent(BudgetItemsContainer);
 }
 
+describe('BudgetItemsContainer — separated account sections', () => {
+  it('renders each section with its movements', () => {
+    const mockStore = createMockStore();
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Chantier Dupont',
+        income: 0,
+        expenses: 5000,
+        budgetLines: [],
+        transactions: [
+          createMockTransaction({
+            id: 'sep-tx-1',
+            name: 'Menuisier',
+            amount: 5000,
+          }),
+        ],
+      },
+    ]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Chantier Dupont');
+    expect(text).toContain('Menuisier');
+  });
+});
+
 describe('BudgetItemsContainer — contextual empty states', () => {
   let mockStore: MockStore;
   let fixture: ComponentFixture<BudgetItemsContainer>;

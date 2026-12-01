@@ -312,13 +312,18 @@ import {
         }
       </div>
 
-      <ng-template #gridTemplate let-grid>
+      <ng-template
+        #gridTemplate
+        let-lines="lines"
+        let-transactionItems="transactionItems"
+        let-transactions="transactions"
+      >
         <pulpe-budget-grid
           [currency]="currency()"
-          [budgetLineItems]="grid.lines"
+          [budgetLineItems]="lines"
           [savingsGoalNameById]="store.savingsGoalNameById()"
-          [transactionItems]="grid.transactionItems"
-          [transactions]="grid.transactions"
+          [transactionItems]="transactionItems"
+          [transactions]="transactions"
           [isMobile]="isMobile()"
           [hasNextMonthBudget]="store.hasNextMonthBudget()"
           [nextMonthLabel]="store.nextMonthLabel()"
