@@ -63,6 +63,20 @@ struct AssetServiceTests {
         #expect(seen.body.flatMap { String(data: $0, encoding: .utf8) } == #"{"archived":true}"#)
     }
 
+    @Test(arguments: [true, false])
+    func budgetImpact_getsThePathWithTheRequestedSide(separated: Bool) async throws {
+        let data = """
+        {"movementCount":0,"firstMonth":null,"lastMonth":null,"currentMonth":{"month":11,"year":2026},"available":null}
+        """
+        let seen = try await capture(data: data) {
+            _ = try await $0.budgetImpact(id: "a1", separatedFromBudget: separated)
+        }
+
+        #expect(seen.method == "GET")
+        #expect(seen.path == "/assets/a1/budget-impact")
+        #expect(seen.query == "separatedFromBudget=\(separated)")
+    }
+
     @Test
     func delete_deletesAsset() async throws {
         let seen = try await capture(data: "null") { try await $0.delete(id: "a1") }

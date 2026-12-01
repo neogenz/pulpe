@@ -88,6 +88,7 @@ enum Endpoint {
     case assets
     case asset(id: String)
     case assetHistory(id: String, cursor: String?)
+    case assetBudgetImpact(id: String, separatedFromBudget: Bool)
     case assetSnapshots
     case assetCategories
     case assetCategory(id: String)
@@ -200,6 +201,7 @@ enum Endpoint {
         case .assets: return "/assets"
         case .asset(let id): return "/assets/\(id)"
         case .assetHistory(let id, _): return "/assets/\(id)/history"
+        case .assetBudgetImpact(let id, _): return "/assets/\(id)/budget-impact"
         case .assetSnapshots: return "/assets/snapshots"
         case .assetCategories: return "/asset-categories"
         case .assetCategory(let id): return "/asset-categories/\(id)"
@@ -255,7 +257,7 @@ enum Endpoint {
              .savingsGoalFutureLines, .savingsGoalDeletionImpact,
              .savingsGoalWithdrawalOptions, .savingsGoalWithdrawals,
              .encryptionVaultStatus, .encryptionSalt,
-             .assets, .asset, .assetHistory, .assetCategory,
+             .assets, .asset, .assetHistory, .assetBudgetImpact, .assetCategory,
              .userSettings, .tags, .currencyRate, .whatsNewIos,
              .mcpConnections, .mcpConnectionActivity:
             return .get
@@ -274,7 +276,7 @@ enum Endpoint {
     // MARK: - URL Request
 
     func urlRequest(baseURL: URL) -> URLRequest {
-        var url = urlWithHistoryCursor(urlWithConfirmLinks(baseURL.appendingPathComponent(path)))
+        var url = urlWithAssetSide(urlWithHistoryCursor(urlWithConfirmLinks(baseURL.appendingPathComponent(path))))
 
         // Add query parameters
         switch self {
@@ -332,6 +334,14 @@ private extension Endpoint {
         guard case let .budgetDelete(_, confirmLinks) = self else { return url }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.queryItems = [URLQueryItem(name: "confirmLinks", value: confirmLinks ? "true" : "false")]
+        return components?.url ?? url
+    }
+
+    /// The side the dry-run of an account's change is asked for (PUL-390).
+    func urlWithAssetSide(_ url: URL) -> URL {
+        guard case let .assetBudgetImpact(_, separated) = self else { return url }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "separatedFromBudget", value: separated ? "true" : "false")]
         return components?.url ?? url
     }
 

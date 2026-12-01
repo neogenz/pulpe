@@ -18,6 +18,12 @@ final class MockAssetService: AssetServicing {
     var stubbedHistory: [String?: AssetHistory] = [:]
     var getHistoryError: Error?
     var holdGetHistory = false
+    var stubbedImpact = AssetBudgetImpact(
+        movementCount: 0, firstMonth: nil, lastMonth: nil,
+        currentMonth: BudgetPeriod(month: 11, year: 2026), available: nil
+    )
+    var budgetImpactError: Error?
+    private(set) var impactRequests: [Bool] = []
 
     private(set) var getNetWorthCallCount = 0
     private(set) var createCallCount = 0
@@ -61,6 +67,12 @@ final class MockAssetService: AssetServicing {
         if let getHistoryError { throw getHistoryError }
         guard let page = stubbedHistory[cursor] else { throw APIError.assetNotFound }
         return page
+    }
+
+    func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact {
+        impactRequests.append(separatedFromBudget)
+        if let budgetImpactError { throw budgetImpactError }
+        return stubbedImpact
     }
 
     func create(_ data: AssetCreate) async throws -> AssetRecord {

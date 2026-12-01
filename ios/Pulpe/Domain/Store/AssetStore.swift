@@ -37,6 +37,12 @@ final class AssetStore: StoreProtocol {
     private var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
 
+    /// Called after a write that moves movements between the budget and the accounts (a side
+    /// change, a deletion), so the months, the dashboard and the templates are read again.
+    @ObservationIgnored var onBudgetDataMutation: (@MainActor () -> Void)?
+    /// Bumped with each such write: the template screens watch it to read their lines again.
+    private(set) var budgetMutationVersion = 0
+
     // MARK: - Services
 
     private let service: any AssetServicing
@@ -145,6 +151,7 @@ final class AssetStore: StoreProtocol {
         hasLoadedOnce = false
         lastLoadTime = nil
         error = nil
+        budgetMutationVersion = 0
     }
 
     // MARK: - Writes
@@ -161,12 +168,18 @@ final class AssetStore: StoreProtocol {
         }
     }
 
+    /// Never cached: the figures are the server's, read again at each opening.
+    func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact {
+        try await service.budgetImpact(id: id, separatedFromBudget: separatedFromBudget)
+    }
+
     /// The `PATCH` then the snapshot, each only when the edit carries it.
     func save(id: String, _ edit: AssetEdit) async throws {
         try await write {
             var updates = edit.updates ?? AssetUpdate()
             if let category = edit.category { updates.categoryId = try await self.resolve(category) }
             if updates != AssetUpdate() { _ = try await self.service.update(id: id, updates) }
+            if updates.separatedFromBudget != nil { self.notifyBudgetDataMutation() }
             if let value = edit.value {
                 let item = AssetSnapshotItem(assetId: id, value: value)
                 _ = try await self.service.recordSnapshots(AssetSnapshotsCreate(items: [item]))
@@ -179,7 +192,10 @@ final class AssetStore: StoreProtocol {
     }
 
     func delete(id: String) async throws {
-        try await write { try await self.service.delete(id: id) }
+        try await write {
+            try await self.service.delete(id: id)
+            self.notifyBudgetDataMutation()
+        }
     }
 
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws {
@@ -207,6 +223,11 @@ final class AssetStore: StoreProtocol {
     }
 
     // MARK: - Private
+
+    private func notifyBudgetDataMutation() {
+        budgetMutationVersion += 1
+        onBudgetDataMutation?()
+    }
 
     private func resolve(_ choice: AssetCategoryChoice) async throws -> String {
         switch choice {

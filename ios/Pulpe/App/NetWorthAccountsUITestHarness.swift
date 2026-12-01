@@ -210,6 +210,9 @@ private struct NetWorthUITestAssetService: AssetServicing {
     }
 
     func create(_: AssetCreate) async throws -> AssetRecord { throw URLError(.unsupportedURL) }
+    func budgetImpact(id _: String, separatedFromBudget _: Bool) async throws -> AssetBudgetImpact {
+        throw URLError(.unsupportedURL)
+    }
     func update(id _: String, _: AssetUpdate) async throws -> AssetRecord { throw URLError(.unsupportedURL) }
     func delete(id _: String) async throws { throw URLError(.unsupportedURL) }
     func recordSnapshots(_: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {

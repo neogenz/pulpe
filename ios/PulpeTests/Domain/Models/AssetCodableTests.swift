@@ -69,6 +69,28 @@ struct AssetCodableTests {
     }
 
     @Test
+    func budgetImpact_decodesThePayloadOfCA1_andAnAbsentAvailable() throws {
+        let ca1 = """
+        {"movementCount": 3, "firstMonth": {"month": 10, "year": 2026}, "lastMonth": {"month": 11, "year": 2026},
+         "currentMonth": {"month": 11, "year": 2026}, "available": {"before": 11000, "after": 6000}}
+        """
+        let none = """
+        {"movementCount": 0, "firstMonth": null, "lastMonth": null,
+         "currentMonth": {"month": 11, "year": 2026}, "available": null}
+        """
+
+        let impact = try decoder().decode(AssetBudgetImpact.self, from: Data(ca1.utf8))
+        let empty = try decoder().decode(AssetBudgetImpact.self, from: Data(none.utf8))
+
+        #expect(impact.movementCount == 3)
+        #expect(impact.firstMonth == BudgetPeriod(month: 10, year: 2026))
+        #expect(impact.available == .init(before: 11000, after: 6000))
+        #expect(impact.announces)
+        #expect(empty.firstMonth == nil && empty.available == nil)
+        #expect(!empty.announces)
+    }
+
+    @Test
     func assetUpdate_withOnlyArchived_encodesOneKey() throws {
         let data = try JSONEncoder().encode(AssetUpdate(archived: true))
 

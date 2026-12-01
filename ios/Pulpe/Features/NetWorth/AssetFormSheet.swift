@@ -16,7 +16,15 @@ struct AssetFormSheet: View {
     @State private var typedType = ""
     @State private var isTypingType = false
     @State private var errorMessage: String?
+    @State private var pendingAnnouncement: Announcement?
     @FocusState private var focus: Field?
+
+    /// What saving the side change will do to the budget, shown before anything is written.
+    private struct Announcement: Identifiable {
+        let id = UUID()
+        let edit: AssetEdit
+        let impact: AssetBudgetImpact
+    }
 
     private enum Field: Hashable {
         case amount
@@ -73,6 +81,9 @@ struct AssetFormSheet: View {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
             }
             saveButton
+        }
+        .sheet(item: $pendingAnnouncement) { announcement in
+            announcementSheet(announcement)
         }
         .onAppear {
             if draft.category == nil { draft.category = typeOptions.defaultChoice }
@@ -265,6 +276,40 @@ struct AssetFormSheet: View {
         typedType = ""
     }
 
+    private func saveEdit(_ edit: AssetEdit, of asset: Asset) async throws {
+        let losesDefault = defaultAccountWarning != nil
+        try await store.save(id: asset.id, edit)
+        // The server cleared the default account when it separated it (CA5).
+        if losesDefault { await userSettingsStore.forceRefresh() }
+    }
+
+    private func announcementSheet(_ announcement: Announcement) -> some View {
+        let separated = announcement.edit.updates?.separatedFromBudget ?? true
+        let name = asset?.name ?? ""
+        return ImpactConfirmSheet(
+            title: separated
+                ? AppLocale.string("Séparer \(name) du budget ?")
+                : AppLocale.string("Remettre \(name) dans le budget ?"),
+            message: AssetBudgetImpactWording.message(
+                announcement.impact,
+                leaving: separated,
+                currency: userSettingsStore.currency,
+                defaultAccountName: defaultAccountWarning == nil ? nil : name
+            ),
+            currency: userSettingsStore.currency,
+            primary: .init(title: AppLocale.string("Confirmer"), accessibilityIdentifier: "assetImpactConfirm") {
+                Task { await confirm(announcement) }
+            }
+        )
+    }
+
+    private func confirm(_ announcement: Announcement) async {
+        do {
+            if let asset { try await saveEdit(announcement.edit, of: asset) }
+            dismiss()
+        } catch { errorMessage = DomainErrorLocalizer.localize(error) }
+    }
+
     private func save() async {
         guard canSave, let category = draft.category else { return }
         errorMessage = nil
@@ -273,10 +318,15 @@ struct AssetFormSheet: View {
             case .close: break
             case .edit(let edit):
                 guard let asset else { return }
-                let losesDefault = defaultAccountWarning != nil
-                try await store.save(id: asset.id, edit)
-                // The server cleared the default account when it separated it (CA6).
-                if losesDefault { await userSettingsStore.forceRefresh() }
+                // A side change that moves movements is announced first; the sheet saves on confirm.
+                if let separated = edit.updates?.separatedFromBudget {
+                    let impact = try await store.budgetImpact(id: asset.id, separatedFromBudget: separated)
+                    if impact.announces {
+                        pendingAnnouncement = Announcement(edit: edit, impact: impact)
+                        return
+                    }
+                }
+                try await saveEdit(edit, of: asset)
             case .create:
                 var existingId = ""
                 if case .existing(let id) = category { existingId = id }

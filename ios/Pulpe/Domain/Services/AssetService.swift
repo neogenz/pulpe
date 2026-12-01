@@ -5,6 +5,8 @@ protocol AssetServicing: Sendable {
     func getNetWorth() async throws -> NetWorth
     /// One page of an element's history, newest first; `cursor` is the previous page's `nextCursor`.
     func getHistory(id: String, cursor: String?) async throws -> AssetHistory
+    /// What changes in the budget when the account takes `separatedFromBudget`; read only (PUL-390).
+    func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact
     func create(_ data: AssetCreate) async throws -> AssetRecord
     func update(id: String, _ data: AssetUpdate) async throws -> AssetRecord
     func delete(id: String) async throws
@@ -28,6 +30,10 @@ actor AssetService: AssetServicing {
 
     func getHistory(id: String, cursor: String?) async throws -> AssetHistory {
         try await apiClient.request(.assetHistory(id: id, cursor: cursor), method: .get)
+    }
+
+    func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact {
+        try await apiClient.request(.assetBudgetImpact(id: id, separatedFromBudget: separatedFromBudget), method: .get)
     }
 
     func create(_ data: AssetCreate) async throws -> AssetRecord {

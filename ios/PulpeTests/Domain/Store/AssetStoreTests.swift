@@ -46,6 +46,49 @@ struct AssetStoreTests {
         #expect(store.activeAssets.isEmpty)
     }
 
+    private func saveCountingMutations(_ edit: AssetEdit) async throws -> Int {
+        let store = AssetStore(service: MockAssetService())
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+        try await store.save(id: "a1", edit)
+        return mutations
+    }
+
+    @Test func save_aSideChange_tellsTheBudgetDataChanged() async throws {
+        var updates = AssetUpdate()
+        updates.separatedFromBudget = true
+
+        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 1)
+    }
+
+    @Test func save_aRename_leavesTheBudgetDataAlone() async throws {
+        var updates = AssetUpdate()
+        updates.name = "Nouveau nom"
+
+        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 0)
+    }
+
+    @Test func delete_tellsTheBudgetDataChanged() async throws {
+        let store = AssetStore(service: MockAssetService())
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+
+        try await store.delete(id: "a1")
+
+        #expect(mutations == 1)
+        #expect(store.budgetMutationVersion == 1)
+    }
+
+    @Test func budgetImpact_isReadEachTime_neverCached() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+
+        _ = try await store.budgetImpact(id: "a1", separatedFromBudget: true)
+        _ = try await store.budgetImpact(id: "a1", separatedFromBudget: false)
+
+        #expect(service.impactRequests == [true, false])
+    }
+
     @Test func create_starterCategory_createsCategoryThenAssetThenRefetches() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)

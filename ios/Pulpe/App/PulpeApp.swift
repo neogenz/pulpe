@@ -56,7 +56,7 @@ struct PulpeApp: App {
             featureFlagsStore: featureFlagsStore
         )
 
-        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore)
+        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore, assetStore)
         Self.wireCurrencyPersistence(appState, userSettingsStore)
 
         _appState = State(initialValue: appState)

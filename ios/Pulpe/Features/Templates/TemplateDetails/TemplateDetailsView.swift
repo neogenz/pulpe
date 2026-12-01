@@ -23,6 +23,7 @@ struct TemplateDetailsView: View {
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
+    @Environment(AssetStore.self) private var assetStore
     @Environment(TagStore.self) var tagStore
     @Environment(AppState.self) private var appState
     @Environment(ToastManager.self) private var toastManager
@@ -59,7 +60,9 @@ struct TemplateDetailsView: View {
         // The page states the model's name in its own header.
         .toolbar(removing: .title)
         .pulpeBackground()
-        .task(id: savingsGoalStore.templateDataVersion) {
+        // Both counters only grow, so their sum changes whenever either does: a deleted goal or an
+        // account that changed side moves lines in or out of the template.
+        .task(id: savingsGoalStore.templateDataVersion + assetStore.budgetMutationVersion) {
             await viewModel.loadDetails()
         }
         .task {
@@ -340,6 +343,7 @@ private struct TemplateDetailsSkeletonView: View {
     .environment(DashboardStore())
     .environment(CurrentMonthStore())
     .environment(SavingsGoalStore())
+    .environment(AssetStore())
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
