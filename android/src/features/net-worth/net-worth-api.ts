@@ -8,6 +8,8 @@ import {
   type AssetCreate,
   assetCreateSchema,
   assetDeleteResponseSchema,
+  type AssetBudgetImpact,
+  assetBudgetImpactResponseSchema,
   type AssetHistory,
   assetHistoryResponseSchema,
   type AssetRecord,
@@ -39,6 +41,20 @@ export function fetchAssetHistory(
     .get(ENDPOINTS.assetHistory(assetId), assetHistoryResponseSchema, {
       cursor: cursor ?? undefined,
     })
+    .then((response) => response.data);
+}
+
+/** What saving `separatedFromBudget` would move, read before anything is written. */
+export function fetchAssetBudgetImpact(
+  assetId: string,
+  separatedFromBudget: boolean,
+): Promise<AssetBudgetImpact> {
+  return api
+    .get(
+      ENDPOINTS.assetBudgetImpact(assetId),
+      assetBudgetImpactResponseSchema,
+      { separatedFromBudget: String(separatedFromBudget) },
+    )
     .then((response) => response.data);
 }
 

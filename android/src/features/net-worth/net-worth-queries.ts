@@ -8,12 +8,15 @@ import {
 import { queryClient } from "@/core/query/query-client";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
+import { budgetKeys } from "@/features/budgets/budget-queries";
+import { templateKeys } from "@/features/templates/template-queries";
 
 import { followAccounts } from "./follow-accounts";
 import {
   createAsset,
   createAssetCategory,
   deleteAsset,
+  fetchAssetBudgetImpact,
   fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
@@ -67,6 +70,23 @@ export function useAssetHistory(assetId: string) {
   });
 }
 
+/**
+ * What a side change or a deletion moves, read fresh each time: a stale read
+ * could announce figures the budget no longer has.
+ */
+export function useAssetBudgetImpact(
+  assetId: string | null,
+  separatedFromBudget: boolean,
+) {
+  return useQuery({
+    queryKey: netWorthKeys.budgetImpact(assetId ?? "", separatedFromBudget),
+    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", separatedFromBudget),
+    enabled: assetId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 /** One read carries totals, Types and assets, so every write refreshes it whole. */
 function useNetWorthMutation<TInput, TResult>(
   mutationFn: (input: TInput) => Promise<TResult>,
@@ -84,11 +104,25 @@ export function useCreateAsset() {
   return useNetWorthMutation(createAsset);
 }
 
+/**
+ * The server moves the account's movements to the other side and recomputes
+ * every month they touch: the months and the templates read it again.
+ */
+function invalidateBudgetReads() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    queryClient.invalidateQueries({ queryKey: templateKeys.all }),
+  ]);
+}
+
 /** Separating an account clears the default account on the server: read the settings again. */
 export function useUpdateAsset() {
   return useNetWorthMutation(
     async (input: Parameters<typeof updateAsset>[0]) => {
       const record = await updateAsset(input);
+      if (input.changes.separatedFromBudget !== undefined) {
+        await invalidateBudgetReads();
+      }
       if (input.changes.separatedFromBudget === true) {
         await invalidateUserSettings();
       }
@@ -97,8 +131,13 @@ export function useUpdateAsset() {
   );
 }
 
+/** A deleted account's movements lose it, so the months move whichever side it was on. */
 export function useDeleteAsset() {
-  return useNetWorthMutation(deleteAsset);
+  return useNetWorthMutation(async (assetId: string) => {
+    const result = await deleteAsset(assetId);
+    await invalidateBudgetReads();
+    return result;
+  });
 }
 
 export function useRecordAssetSnapshots() {

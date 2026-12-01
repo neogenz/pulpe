@@ -277,8 +277,15 @@ export default function AssetDetailScreen() {
       )}
       <DeleteAssetDialog
         asset={pendingDelete}
+        baseCurrency={netWorth.data?.totals.baseCurrency ?? "CHF"}
         onDismiss={() => setPendingDelete(null)}
         onConfirm={(removed) => deleteAsset.mutate(removed.id, afterRemoval)}
+        onArchive={(archived) =>
+          updateAsset.mutate(
+            { assetId: archived.id, changes: { archived: true } },
+            afterRemoval,
+          )
+        }
       />
       <Notice
         visible={hasWriteFailed}

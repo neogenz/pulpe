@@ -1,20 +1,78 @@
-import type { Asset } from "pulpe-shared";
+import type { Asset, SupportedCurrency } from "pulpe-shared";
 import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ImpactConfirmSheet } from "@/features/budget-details/components/impact-confirm-sheet";
 
-/** Asks before an element and its whole history of values are deleted. */
+import { budgetImpactMessage } from "../budget-impact-message";
+import { useAssetBudgetImpact } from "../net-worth-queries";
+
+/**
+ * Asks before an element and its whole history of values are deleted. A
+ * separated account with movements first announces their return to the budget,
+ * and offers to archive instead (an archived one has nothing to archive).
+ */
 export function DeleteAssetDialog({
   asset,
+  baseCurrency,
   onDismiss,
   onConfirm,
+  onArchive,
 }: {
   asset: Asset | null;
+  baseCurrency: SupportedCurrency;
   onDismiss: () => void;
   onConfirm: (asset: Asset) => void;
+  onArchive: (asset: Asset) => void;
 }) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
+  // Once deleted, the movements are on the budget side, as when the setting goes back to yes.
+  const impact = useAssetBudgetImpact(
+    asset?.separatedFromBudget === true ? asset.id : null,
+    false,
+  );
+  const announces =
+    asset !== null &&
+    asset.separatedFromBudget &&
+    !(impact.isSuccess && impact.data.movementCount === 0);
+
+  if (announces) {
+    return (
+      <ImpactConfirmSheet
+        isVisible
+        onDismiss={onDismiss}
+        title={t("netWorth.deleteTitle", { name: asset.name })}
+        message={
+          impact.isSuccess
+            ? `${budgetImpactMessage(impact.data, {
+                leaving: false,
+                currency: baseCurrency,
+                locale,
+                t,
+              })}\n${t("netWorth.deleteMessage")}`
+            : undefined
+        }
+        currency={baseCurrency}
+        isDestructive
+        confirmLabel={t("common.delete")}
+        onConfirm={() => {
+          onConfirm(asset);
+          onDismiss();
+        }}
+        confirmDisabled={!impact.isSuccess}
+        isLoading={impact.isPending}
+        error={impact.isError ? t("netWorth.saveError") : null}
+        secondaryLabel={
+          asset.archivedAt === null ? t("netWorth.archiveInstead") : undefined
+        }
+        onSecondary={() => {
+          onArchive(asset);
+          onDismiss();
+        }}
+      />
+    );
+  }
 
   return (
     <Portal>

@@ -90,12 +90,17 @@ jest.mock("@/features/net-worth/components/delete-asset-dialog", () => {
     DeleteAssetDialog: ({
       asset,
       onConfirm,
+      onArchive,
     }: {
       asset: Asset | null;
       onConfirm: (asset: Asset) => void;
+      onArchive: (asset: Asset) => void;
     }) =>
       asset === null ? null : (
-        <Text onPress={() => onConfirm(asset)}>dialog:confirm</Text>
+        <>
+          <Text onPress={() => onConfirm(asset)}>dialog:confirm</Text>
+          <Text onPress={() => onArchive(asset)}>dialog:archive</Text>
+        </>
       ),
   };
 });
@@ -491,6 +496,8 @@ describe("the detail of an element (PUL-379)", () => {
     beforeEach(() => {
       jest.mocked(api.patch).mockResolvedValue({ data: compteCourant });
       jest.mocked(api.delete).mockResolvedValue({ success: true });
+      jest.mocked(api.patch).mockClear();
+      jest.mocked(api.delete).mockClear();
     });
 
     async function removeWith(...steps: string[]) {
@@ -514,6 +521,18 @@ describe("the detail of an element (PUL-379)", () => {
       expect(
         screen.queryByText("Cet élément n'est plus disponible"),
       ).toBeNull();
+    });
+
+    it("CA10 archives from the deletion confirmation, then goes back", async () => {
+      await removeWith("sheet:delete", "dialog:archive");
+
+      expect(api.patch).toHaveBeenCalledWith(
+        expect.stringContaining(COMPTE_COURANT),
+        { archived: true },
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(api.delete).not.toHaveBeenCalled();
     });
 
     it("Q29 goes back after deleting without saying the element is gone", async () => {

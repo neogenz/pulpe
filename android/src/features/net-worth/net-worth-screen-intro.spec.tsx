@@ -36,6 +36,7 @@ jest.mock("@/features/net-worth/net-worth-queries", () => {
     refetchStaleNetWorth: jest.fn(),
     useNetWorth: jest.fn(),
     useDeleteAsset: mutation,
+    useAssetBudgetImpact: () => ({ isSuccess: false, isPending: false }),
     useUpdateAsset: () => mockUpdateAsset,
   };
 });

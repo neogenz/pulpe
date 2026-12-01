@@ -235,6 +235,9 @@ interface ImpactConfirmSheetProps {
   /** Shown instead of the body while what it states is still being read. */
   isLoading?: boolean;
   loadingLabel?: string;
+  /** A milder choice beside the confirmation, e.g. « Archiver plutôt ». */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }
 
 /**
@@ -259,6 +262,8 @@ export function ImpactConfirmSheet({
   error = null,
   isLoading = false,
   loadingLabel,
+  secondaryLabel,
+  onSecondary,
 }: ImpactConfirmSheetProps) {
   const theme = useTheme();
   const financial = useFinancialColors();
@@ -282,6 +287,15 @@ export function ImpactConfirmSheet({
           >
             {confirmLabel}
           </Button>
+          {secondaryLabel !== undefined && (
+            <Button
+              mode="outlined"
+              onPress={onSecondary}
+              disabled={isLoading || isBusy}
+            >
+              {secondaryLabel}
+            </Button>
+          )}
           <Button onPress={onDismiss} disabled={isBusy}>
             {t("common.cancel")}
           </Button>

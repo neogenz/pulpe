@@ -1,8 +1,15 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import type { Asset, AssetBudgetImpact } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
-import { contractAssets, REVOLUT } from "@/core/testing/net-worth-accounts";
+import {
+  COMPTE_COURANT,
+  contractAssets,
+  REVOLUT,
+  separatedAccounts,
+} from "@/core/testing/net-worth-accounts";
 
+import { fetchAssetBudgetImpact } from "../net-worth-api";
 import { AssetFormSheet } from "./asset-form-sheet";
 
 const mockState = {
@@ -18,6 +25,7 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
     data: { defaultAccountId: mockState.defaultAccountId },
   }),
 }));
+jest.mock("../net-worth-api", () => ({ fetchAssetBudgetImpact: jest.fn() }));
 jest.mock("../net-worth-queries", () => ({
   useCreateAsset: () => mockMutation,
   useUpdateAsset: () => mockMutation,
@@ -150,5 +158,170 @@ describe("« Compter dans mon budget du mois » (CA1, CA4, CA6)", () => {
     const view = await edit([{}]);
 
     expect(view.queryByLabelText("Compter dans mon budget du mois")).toBeNull();
+  });
+});
+
+describe("the announcement before saving a side change (PUL-390)", () => {
+  const november = { month: 11, year: 2026 };
+  const impact: AssetBudgetImpact = {
+    movementCount: 3,
+    firstMonth: { month: 10, year: 2026 },
+    lastMonth: november,
+    currentMonth: november,
+    available: { before: 11_000, after: 6_000 },
+  };
+  const countsLabel = "Compter dans mon budget du mois";
+
+  beforeEach(() => {
+    mockState.isFlagOn = true;
+    mockState.defaultAccountId = null;
+    mockMutation.mutateAsync.mockReset();
+    jest.mocked(fetchAssetBudgetImpact).mockReset();
+  });
+
+  async function editAccount(asset: Asset) {
+    const onDismiss = jest.fn();
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          asset={asset}
+          netWorth={undefined}
+          baseCurrency="CHF"
+          onDismiss={onDismiss}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+    return { view, onDismiss };
+  }
+  const [courant] = separatedAccounts();
+  const [, dupont] = separatedAccounts();
+
+  async function separateCourant(defaultAccount = false) {
+    mockState.defaultAccountId = defaultAccount ? COMPTE_COURANT : null;
+    jest.mocked(fetchAssetBudgetImpact).mockResolvedValue(impact);
+    const shown = await editAccount(courant);
+    await fireEvent(
+      shown.view.getByLabelText(countsLabel),
+      "valueChange",
+      false,
+    );
+    await fireEvent.press(shown.view.getByText("Enregistrer"));
+    await shown.view.findByText("Séparer Compte courant du budget ?");
+    return shown;
+  }
+
+  it("CA1 announces the server's figures and writes nothing yet", async () => {
+    const { view } = await separateCourant();
+
+    expect(fetchAssetBudgetImpact).toHaveBeenCalledWith(COMPTE_COURANT, true);
+    expect(
+      view.getByText("3 mouvements d'octobre à novembre quittent ton budget."),
+    ).toBeTruthy();
+    expect(
+      view.getByText("Ton disponible de novembre passe de 11’000 à 6’000."),
+    ).toBeTruthy();
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("CA1 cancel changes nothing and returns to the form", async () => {
+    const { view, onDismiss } = await separateCourant();
+
+    await fireEvent.press(view.getByText("Annuler"));
+
+    await waitFor(() =>
+      expect(view.queryByText("Séparer Compte courant du budget ?")).toBeNull(),
+    );
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(view.getByText("Enregistrer")).toBeTruthy();
+  });
+
+  it("CA2 confirming saves the side, then closes the form", async () => {
+    mockMutation.mutateAsync.mockResolvedValue({});
+    const { view, onDismiss } = await separateCourant();
+
+    await fireEvent.press(view.getByText("Confirmer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      assetId: COMPTE_COURANT,
+      changes: { separatedFromBudget: true },
+    });
+  });
+
+  it("CA4 announces the way back", async () => {
+    jest.mocked(fetchAssetBudgetImpact).mockResolvedValue({
+      ...impact,
+      available: { before: 6_000, after: 11_000 },
+    });
+    const { view } = await editAccount(dupont);
+
+    await fireEvent(view.getByLabelText(countsLabel), "valueChange", true);
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    expect(
+      await view.findByText("Remettre Chantier Dupont dans le budget ?"),
+    ).toBeTruthy();
+    expect(fetchAssetBudgetImpact).toHaveBeenCalledWith(dupont.id, false);
+    expect(
+      view.getByText(
+        "3 mouvements d'octobre à novembre reviennent dans ton budget.",
+      ),
+    ).toBeTruthy();
+    expect(
+      view.getByText("Ton disponible de novembre passe de 6’000 à 11’000."),
+    ).toBeTruthy();
+  });
+
+  it("CA5 ends with the default account sentence", async () => {
+    const { view } = await separateCourant(true);
+
+    expect(
+      view.getByText("Compte courant ne sera plus ton compte par défaut."),
+    ).toBeTruthy();
+  });
+
+  it("CA8 saves straight away when no movement changes side", async () => {
+    jest
+      .mocked(fetchAssetBudgetImpact)
+      .mockResolvedValue({ ...impact, movementCount: 0 });
+    mockMutation.mutateAsync.mockResolvedValue({});
+    const { view, onDismiss } = await editAccount(courant);
+
+    await fireEvent(view.getByLabelText(countsLabel), "valueChange", false);
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(view.queryByText("Séparer Compte courant du budget ?")).toBeNull();
+  });
+
+  it("asks for no announcement when the side does not change", async () => {
+    mockMutation.mutateAsync.mockResolvedValue({});
+    const { view, onDismiss } = await editAccount(courant);
+
+    await fireEvent(
+      view.getByLabelText("Solde négatif (découvert)"),
+      "valueChange",
+      true,
+    );
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(fetchAssetBudgetImpact).not.toHaveBeenCalled();
+  });
+
+  it("shows an error and cannot confirm when the dry run fails", async () => {
+    jest.mocked(fetchAssetBudgetImpact).mockRejectedValue(new Error("down"));
+    const { view } = await editAccount(courant);
+
+    await fireEvent(view.getByLabelText(countsLabel), "valueChange", false);
+    await fireEvent.press(view.getByText("Enregistrer"));
+    await view.findByText("Séparer Compte courant du budget ?");
+    await fireEvent.press(view.getByText("Confirmer"));
+
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
@@ -16,6 +16,7 @@ import {
   effectBlockFor,
   type ImpactAccountLine,
   ImpactBlock,
+  ImpactConfirmSheet,
 } from "./impact-confirm-sheet";
 
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -156,5 +157,48 @@ describe("deleting « Carreleur » once pointed (CA29)", () => {
         currency: "CHF",
       },
     ]);
+  });
+});
+
+describe("the optional secondary choice of the confirmation sheet (PUL-390)", () => {
+  jest.mock("react-native-safe-area-context", () => ({
+    ...jest.requireActual("react-native-safe-area-context"),
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  }));
+
+  async function renderSheet(
+    secondary: { secondaryLabel?: string; onSecondary?: () => void } = {},
+  ) {
+    return render(
+      <PaperProvider>
+        <ImpactConfirmSheet
+          isVisible
+          onDismiss={jest.fn()}
+          title="Supprimer ?"
+          currency="CHF"
+          confirmLabel="Supprimer"
+          onConfirm={jest.fn()}
+          {...secondary}
+        />
+      </PaperProvider>,
+    );
+  }
+
+  it("shows the choice and calls it", async () => {
+    const onSecondary = jest.fn();
+    const view = await renderSheet({
+      secondaryLabel: "Archiver plutôt",
+      onSecondary,
+    });
+
+    await fireEvent.press(view.getByText("Archiver plutôt"));
+
+    expect(onSecondary).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no extra button without a label", async () => {
+    const view = await renderSheet();
+
+    expect(view.queryByText("Archiver plutôt")).toBeNull();
   });
 });

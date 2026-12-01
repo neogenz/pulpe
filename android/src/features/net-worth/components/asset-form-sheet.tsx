@@ -1,5 +1,6 @@
 import {
   type Asset,
+  type AssetBudgetImpact,
   CURRENCY_METADATA,
   FEATURE_FLAGS,
   type NetWorth,
@@ -18,6 +19,7 @@ import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { FormModal } from "@/core/ui/sheet";
+import { ImpactConfirmSheet } from "@/features/budget-details/components/impact-confirm-sheet";
 import { SPACING } from "@/core/ui/theme";
 
 import {
@@ -32,6 +34,8 @@ import {
   STARTER_KEYS,
   typeOptions,
 } from "../asset-form-draft";
+import { budgetImpactMessage } from "../budget-impact-message";
+import { fetchAssetBudgetImpact } from "../net-worth-api";
 import { formatEntryDate, signedAmount } from "../net-worth-sections";
 import {
   useCreateAsset,
@@ -97,6 +101,10 @@ export function AssetFormSheet({
   const [isSaving, setSaving] = useState(false);
   const [hasFailed, setFailed] = useState(false);
   const [hasTouchedName, setTouchedName] = useState(false);
+  // The announcement over the form; `impact` is null when the dry run failed.
+  const [announcement, setAnnouncement] = useState<{
+    impact: AssetBudgetImpact | null;
+  } | null>(null);
 
   const options = optionsFor(draft.direction);
   const isSubmittable = isAssetDraftValid(draft) && !isSaving;
@@ -145,6 +153,26 @@ export function AssetFormSheet({
 
   async function submit() {
     if (!isSubmittable || draft.category === null) return;
+    const newSide =
+      asset === undefined
+        ? undefined
+        : assetEdit(draft, asset).separatedFromBudget;
+    if (asset === undefined || newSide === undefined) return void save();
+
+    setSaving(true);
+    setFailed(false);
+    try {
+      const impact = await fetchAssetBudgetImpact(asset.id, newSide);
+      if (impact.movementCount === 0) return void save();
+      setAnnouncement({ impact });
+    } catch {
+      setAnnouncement({ impact: null });
+    }
+    setSaving(false);
+  }
+
+  async function save() {
+    if (draft.category === null) return;
     setSaving(true);
     setFailed(false);
     try {
@@ -184,223 +212,263 @@ export function AssetFormSheet({
       ? t("netWorth.form.nameError")
       : null;
 
+  const leaving = !draft.countsInBudget;
+
   return (
-    <FormModal
-      isVisible
-      onDismiss={onDismiss}
-      isBusy={isSaving}
-      title={
-        asset === undefined
-          ? t("netWorth.form.addTitle")
-          : t("netWorth.form.editTitle", { name: asset.name })
-      }
-      footer={
-        <>
-          {hasFailed && (
-            <FieldError visible>{t("netWorth.saveError")}</FieldError>
-          )}
-          <Button
-            mode="contained"
-            onPress={() => void submit()}
-            disabled={!isSubmittable}
-            loading={isSaving}
+    <>
+      <FormModal
+        isVisible
+        onDismiss={onDismiss}
+        isBusy={isSaving}
+        title={
+          asset === undefined
+            ? t("netWorth.form.addTitle")
+            : t("netWorth.form.editTitle", { name: asset.name })
+        }
+        footer={
+          <>
+            {hasFailed && (
+              <FieldError visible>{t("netWorth.saveError")}</FieldError>
+            )}
+            <Button
+              mode="contained"
+              onPress={() => void submit()}
+              disabled={!isSubmittable}
+              loading={isSaving}
+            >
+              {t(isEditing ? "netWorth.form.save" : "netWorth.form.create")}
+            </Button>
+            {asset !== undefined && (
+              <View style={styles.footerActions}>
+                <Button
+                  mode="text"
+                  icon={
+                    asset.archivedAt === null
+                      ? "archive-outline"
+                      : "archive-arrow-up-outline"
+                  }
+                  disabled={isSaving}
+                  onPress={() => onToggleArchive(asset)}
+                >
+                  {t(
+                    asset.archivedAt === null
+                      ? "netWorth.archive"
+                      : "netWorth.unarchive",
+                  )}
+                </Button>
+                <Button
+                  mode="text"
+                  icon="delete-outline"
+                  textColor={theme.colors.error}
+                  disabled={isSaving}
+                  onPress={() => onDelete(asset)}
+                >
+                  {t("common.delete")}
+                </Button>
+              </View>
+            )}
+          </>
+        }
+      >
+        <AmountField
+          isProminent
+          autoFocus={!isEditing}
+          label={t("netWorth.form.value")}
+          amount={draft.amount}
+          currency={draft.currency}
+          onChange={(amount) => change({ amount })}
+        />
+        {asset !== undefined && (
+          <Text
+            variant="labelMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
           >
-            {t(isEditing ? "netWorth.form.save" : "netWorth.form.create")}
-          </Button>
-          {asset !== undefined && (
-            <View style={styles.footerActions}>
-              <Button
-                mode="text"
-                icon={
-                  asset.archivedAt === null
-                    ? "archive-outline"
-                    : "archive-arrow-up-outline"
-                }
-                disabled={isSaving}
-                onPress={() => onToggleArchive(asset)}
-              >
-                {t(
-                  asset.archivedAt === null
-                    ? "netWorth.archive"
-                    : "netWorth.unarchive",
-                )}
-              </Button>
-              <Button
-                mode="text"
-                icon="delete-outline"
-                textColor={theme.colors.error}
-                disabled={isSaving}
-                onPress={() => onDelete(asset)}
-              >
-                {t("common.delete")}
-              </Button>
-            </View>
-          )}
-        </>
-      }
-    >
-      <AmountField
-        isProminent
-        autoFocus={!isEditing}
-        label={t("netWorth.form.value")}
-        amount={draft.amount}
-        currency={draft.currency}
-        onChange={(amount) => change({ amount })}
-      />
-      {asset !== undefined && (
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("netWorth.form.lastValue", {
-            // The entry keeps its own sign: the overdraft switch follows the
-            // value today, which checked lines may have moved past zero.
-            amount: signedAmount(asset.recordedValue, asset.currency, false),
-            date: formatEntryDate(asset.latestRecordedAt, locale),
-          })}
-        </Text>
-      )}
-
-      {draft.direction === "own" && (
-        <View style={styles.toggleRow}>
-          <Text variant="bodyLarge" style={styles.toggleLabel}>
-            {t("netWorth.form.overdraft")}
+            {t("netWorth.form.lastValue", {
+              // The entry keeps its own sign: the overdraft switch follows the
+              // value today, which checked lines may have moved past zero.
+              amount: signedAmount(asset.recordedValue, asset.currency, false),
+              date: formatEntryDate(asset.latestRecordedAt, locale),
+            })}
           </Text>
-          <Switch
-            value={draft.isOverdraft}
-            onValueChange={(isOverdraft) => change({ isOverdraft })}
-            accessibilityLabel={t("netWorth.form.overdraft")}
-          />
-        </View>
-      )}
+        )}
 
-      {isFlagOn && (
-        <View style={styles.countsField}>
+        {draft.direction === "own" && (
           <View style={styles.toggleRow}>
             <Text variant="bodyLarge" style={styles.toggleLabel}>
-              {t("netWorth.form.countsInBudget")}
+              {t("netWorth.form.overdraft")}
             </Text>
             <Switch
-              testID="counts-in-budget"
-              value={draft.countsInBudget}
-              onValueChange={(countsInBudget) => change({ countsInBudget })}
-              accessibilityLabel={t("netWorth.form.countsInBudget")}
+              value={draft.isOverdraft}
+              onValueChange={(isOverdraft) => change({ isOverdraft })}
+              accessibilityLabel={t("netWorth.form.overdraft")}
             />
           </View>
-          {!draft.countsInBudget && (
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("netWorth.form.separatedHint")}
-            </Text>
-          )}
-          {!draft.countsInBudget &&
-            asset !== undefined &&
-            asset.id === defaultAccountId && (
+        )}
+
+        {isFlagOn && (
+          <View style={styles.countsField}>
+            <View style={styles.toggleRow}>
+              <Text variant="bodyLarge" style={styles.toggleLabel}>
+                {t("netWorth.form.countsInBudget")}
+              </Text>
+              <Switch
+                testID="counts-in-budget"
+                value={draft.countsInBudget}
+                onValueChange={(countsInBudget) => change({ countsInBudget })}
+                accessibilityLabel={t("netWorth.form.countsInBudget")}
+              />
+            </View>
+            {!draft.countsInBudget && (
               <Text
                 variant="labelMedium"
                 style={{ color: theme.colors.onSurfaceVariant }}
               >
-                {t("netWorth.form.separatedDefaultWarning", {
-                  name: asset.name,
-                })}
+                {t("netWorth.form.separatedHint")}
               </Text>
             )}
-        </View>
-      )}
+            {!draft.countsInBudget &&
+              asset !== undefined &&
+              asset.id === defaultAccountId && (
+                <Text
+                  variant="labelMedium"
+                  style={{ color: theme.colors.onSurfaceVariant }}
+                >
+                  {t("netWorth.form.separatedDefaultWarning", {
+                    name: asset.name,
+                  })}
+                </Text>
+              )}
+          </View>
+        )}
 
-      <TextInput
-        mode="outlined"
-        label={t("netWorth.form.name")}
-        placeholder={t("netWorth.form.namePlaceholder")}
-        value={draft.name}
-        onChangeText={(name) => {
-          setTouchedName(true);
-          change({ name });
-        }}
-        maxLength={NAME_MAX_LENGTH}
-        error={nameError !== null}
-      />
-      {nameError !== null && <FieldError visible>{nameError}</FieldError>}
-
-      <SegmentedPicker
-        accessibilityLabel={t("netWorth.form.side")}
-        value={draft.direction}
-        onValueChange={changeDirection}
-        buttons={(["own", "owe"] as const).map((direction) => ({
-          value: direction,
-          label: t(direction === "own" ? "netWorth.have" : "netWorth.owe"),
-          disabled: isEditing && direction !== draft.direction,
-        }))}
-      />
-      {isEditing ? (
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("netWorth.form.frozen")}
-        </Text>
-      ) : (
-        <SegmentedPicker
-          accessibilityLabel={t("netWorth.form.currency")}
-          value={draft.currency}
-          onValueChange={(currency) => change({ currency })}
-          buttons={CURRENCIES.map((currency) => ({
-            value: currency,
-            label: currency,
-          }))}
-        />
-      )}
-
-      {/* Chips rather than a menu: a Paper menu mounts in the app's portal
-          host, behind the native modal this sheet lives in. */}
-      <View style={styles.typeField}>
-        <Text variant="labelLarge">{t("netWorth.form.type")}</Text>
-        <View style={styles.typeChips}>
-          {options.used.map((category) => (
-            <FilterChip
-              key={category.id}
-              selected={!isTypingType && typeLabel() === category.name}
-              onPress={() => pick({ kind: "existing", id: category.id })}
-            >
-              {category.name}
-            </FilterChip>
-          ))}
-          {options.suggestions.map((name) => (
-            <FilterChip
-              key={name}
-              selected={!isTypingType && typeLabel() === name}
-              onPress={() => pick({ kind: "starter", name })}
-            >
-              {name}
-            </FilterChip>
-          ))}
-          <FilterChip
-            selected={isTypingType}
-            onPress={() => {
-              setTypingType(true);
-              change({ category: choiceForName(typedType, categories) });
-            }}
-          >
-            {t("netWorth.form.otherType")}
-          </FilterChip>
-        </View>
-      </View>
-      {isTypingType && (
         <TextInput
           mode="outlined"
-          autoFocus
-          label={t("netWorth.typeName")}
-          value={typedType}
-          maxLength={TYPE_MAX_LENGTH}
+          label={t("netWorth.form.name")}
+          placeholder={t("netWorth.form.namePlaceholder")}
+          value={draft.name}
           onChangeText={(name) => {
-            setTypedType(name);
-            change({ category: choiceForName(name, categories) });
+            setTouchedName(true);
+            change({ name });
           }}
+          maxLength={NAME_MAX_LENGTH}
+          error={nameError !== null}
+        />
+        {nameError !== null && <FieldError visible>{nameError}</FieldError>}
+
+        <SegmentedPicker
+          accessibilityLabel={t("netWorth.form.side")}
+          value={draft.direction}
+          onValueChange={changeDirection}
+          buttons={(["own", "owe"] as const).map((direction) => ({
+            value: direction,
+            label: t(direction === "own" ? "netWorth.have" : "netWorth.owe"),
+            disabled: isEditing && direction !== draft.direction,
+          }))}
+        />
+        {isEditing ? (
+          <Text
+            variant="labelMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            {t("netWorth.form.frozen")}
+          </Text>
+        ) : (
+          <SegmentedPicker
+            accessibilityLabel={t("netWorth.form.currency")}
+            value={draft.currency}
+            onValueChange={(currency) => change({ currency })}
+            buttons={CURRENCIES.map((currency) => ({
+              value: currency,
+              label: currency,
+            }))}
+          />
+        )}
+
+        {/* Chips rather than a menu: a Paper menu mounts in the app's portal
+          host, behind the native modal this sheet lives in. */}
+        <View style={styles.typeField}>
+          <Text variant="labelLarge">{t("netWorth.form.type")}</Text>
+          <View style={styles.typeChips}>
+            {options.used.map((category) => (
+              <FilterChip
+                key={category.id}
+                selected={!isTypingType && typeLabel() === category.name}
+                onPress={() => pick({ kind: "existing", id: category.id })}
+              >
+                {category.name}
+              </FilterChip>
+            ))}
+            {options.suggestions.map((name) => (
+              <FilterChip
+                key={name}
+                selected={!isTypingType && typeLabel() === name}
+                onPress={() => pick({ kind: "starter", name })}
+              >
+                {name}
+              </FilterChip>
+            ))}
+            <FilterChip
+              selected={isTypingType}
+              onPress={() => {
+                setTypingType(true);
+                change({ category: choiceForName(typedType, categories) });
+              }}
+            >
+              {t("netWorth.form.otherType")}
+            </FilterChip>
+          </View>
+        </View>
+        {isTypingType && (
+          <TextInput
+            mode="outlined"
+            autoFocus
+            label={t("netWorth.typeName")}
+            value={typedType}
+            maxLength={TYPE_MAX_LENGTH}
+            onChangeText={(name) => {
+              setTypedType(name);
+              change({ category: choiceForName(name, categories) });
+            }}
+          />
+        )}
+      </FormModal>
+      {asset !== undefined && announcement !== null && (
+        <ImpactConfirmSheet
+          isVisible
+          onDismiss={() => setAnnouncement(null)}
+          title={t(
+            leaving
+              ? "netWorth.budgetImpact.separateTitle"
+              : "netWorth.budgetImpact.returnTitle",
+            { name: asset.name },
+          )}
+          message={
+            announcement.impact === null
+              ? undefined
+              : budgetImpactMessage(announcement.impact, {
+                  leaving,
+                  defaultAccountName:
+                    leaving && asset.id === defaultAccountId
+                      ? asset.name
+                      : undefined,
+                  currency: baseCurrency,
+                  locale,
+                  t,
+                })
+          }
+          currency={baseCurrency}
+          confirmLabel={t("netWorth.budgetImpact.confirm")}
+          onConfirm={() => void save()}
+          confirmDisabled={announcement.impact === null}
+          isBusy={isSaving}
+          error={
+            announcement.impact === null || hasFailed
+              ? t("netWorth.saveError")
+              : null
+          }
         />
       )}
-    </FormModal>
+    </>
   );
 }
 

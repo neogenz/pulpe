@@ -292,8 +292,10 @@ export default function NetWorthScreen() {
 
       <DeleteAssetDialog
         asset={pendingDelete}
+        baseCurrency={netWorth.data?.totals.baseCurrency ?? "CHF"}
         onDismiss={() => setPendingDelete(null)}
         onConfirm={(asset) => deleteAsset.mutate(asset.id, afterRemoval)}
+        onArchive={actions.toggleArchive}
       />
 
       <Notice

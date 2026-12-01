@@ -1291,6 +1291,26 @@
     "openAccessibility": "Ouvre le détail de %{name}",
     "deleteTitle": "Supprimer %{name} ?",
     "deleteMessage": "Tout son historique de valeurs est supprimé aussi. Archive-le plutôt pour le sortir des totaux en gardant l'historique.",
+    "archiveInstead": "Archiver plutôt",
+    "budgetImpact": {
+      "separateTitle": "Séparer %{name} du budget ?",
+      "returnTitle": "Remettre %{name} dans le budget ?",
+      "leaving": {
+        "one": "%{count} mouvement%{where} quitte ton budget.",
+        "other": "%{count} mouvements%{where} quittent ton budget."
+      },
+      "returning": {
+        "one": "%{count} mouvement%{where} revient dans ton budget.",
+        "other": "%{count} mouvements%{where} reviennent dans ton budget."
+      },
+      "from": "de %{month}",
+      "fromElided": "d'%{month}",
+      "span": "%{from} à %{to}",
+      "moves": "%{title} passe de %{before} à %{after}.",
+      "unchanged": "%{title} ne change pas.",
+      "defaultAccount": "%{name} ne sera plus ton compte par défaut.",
+      "confirm": "Confirmer"
+    },
     "hideArchived": "Masquer les archives",
     "showArchived": "Voir les archives (%{count})",
     "updated": "Mis à jour %{when}",
