@@ -30,6 +30,7 @@ struct LedgerSides: Equatable {
         known.accounts = accounts
         known.rates = rates
         known.baseCurrency = baseCurrency
+        known.separatedIds.subtract(accounts.filter { !$0.separatedFromBudget }.map(\.id))
         known.separatedIds.formUnion(AccountSides.separatedAccountIds(accounts))
         for account in accounts where account.separatedFromBudget { known.accountNames[account.id] = account.name }
         return known

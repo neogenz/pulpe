@@ -66,11 +66,12 @@ struct MonthMovements: Equatable {
         return MonthMovements(storedLines: newLines, storedTransactions: newTransactions, accountNames: accountNames)
     }
 
-    /// Adds the separated accounts loaded in « Mon patrimoine »: a movement filed on one of them
-    /// leaves the budget before the next reload.
+    /// Follows the accounts loaded in « Mon patrimoine »: a movement filed on a separated one leaves
+    /// the budget before the next reload, and an account put back in the budget is forgotten.
     func knowing(_ assets: [Asset]) -> MonthMovements {
         let known = assets.filter(\.separatedFromBudget).map { ($0.id, $0.name) }
-        let names = accountNames.merging(known) { sent, _ in sent }
+        let putBack = Set(assets.filter { !$0.separatedFromBudget }.map(\.id))
+        let names = accountNames.filter { !putBack.contains($0.key) }.merging(known) { sent, _ in sent }
         guard names != accountNames else { return self }
         return MonthMovements(storedLines: storedLines, storedTransactions: storedTransactions, accountNames: names)
     }
