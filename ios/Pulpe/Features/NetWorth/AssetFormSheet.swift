@@ -68,7 +68,7 @@ struct AssetFormSheet: View {
             nameField
             directionAndCurrency
             typeBlock
-            if featureFlags.isNetWorthEnabled { countsInBudgetBlock }
+            if AssetFormDraft.showsCountsInBudget(flagEnabled: featureFlags.isNetWorthEnabled) { countsInBudgetBlock }
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
             }

@@ -27,8 +27,8 @@ struct EditTemplateLineSheet: View {
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(CurrentMonthStore.self) var currentMonthStore
-    @Environment(FeatureFlagsStore.self) private var featureFlags
-    @Environment(AssetStore.self) private var assetStore
+    @Environment(FeatureFlagsStore.self) var featureFlags
+    @Environment(AssetStore.self) var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind

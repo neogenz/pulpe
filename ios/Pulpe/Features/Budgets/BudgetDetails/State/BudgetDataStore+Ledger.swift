@@ -18,19 +18,20 @@ extension BudgetDataStore {
         Self.transactions(transactions, asLedgerOf: budgetLines)
     }
 
-    /// What taking one prévision out of the month does to the disponible. Its movements stay,
-    /// Hors prévision: the same reading the screen shows once a deletion is pending.
-    func impactOfRemoving(lineId: String) -> MovementImpact {
-        let rollover = budget?.rollover.orZero ?? 0
-        let remaining = budgetLines.filter { $0.id != lineId }
-        return .between(
-            MonthLedger(lines: budgetLines, transactions: ledgerTransactions, rollover: rollover),
-            MonthLedger(
-                lines: remaining,
-                transactions: Self.transactions(transactions, asLedgerOf: remaining),
-                rollover: rollover
-            )
-        )
+    /// What taking one prévision out of the month does to the disponible and to its account. Its
+    /// movements stay, Hors prévision: the same reading the screen shows once a deletion is pending.
+    /// `informing` adds the accounts and rates the account lines read (flag on).
+    func impactOfRemoving(lineId: String, informing: (MonthLedger) -> MonthLedger = { $0 }) -> MovementImpact {
+        let ledger = informing(MonthLedger(
+            lines: budgetLines, transactions: ledgerTransactions, rollover: budget?.rollover.orZero ?? 0,
+            sides: LedgerSides(sections: separatedSections)
+        ))
+        guard let line = ledger.storedLines.first(where: { $0.id == lineId }) else {
+            return MovementImpact(available: MovementEffect.Available(
+                before: ledger.available, after: ledger.available, delta: 0
+            ))
+        }
+        return .change(in: ledger, before: MovementEffect.Item(line: line), after: nil)
     }
 
     private static func transactions(_ rows: [Transaction], asLedgerOf lines: [BudgetLine]) -> [Transaction] {

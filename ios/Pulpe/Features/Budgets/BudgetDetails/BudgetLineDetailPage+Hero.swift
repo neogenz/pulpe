@@ -67,6 +67,11 @@ struct BudgetLineHeroCard: View {
         }
     }
 
+    /// « Ces 500 sortent de Chantier Dupont. »
+    static func separatedOverrunSentence(over: String, account: String) -> String {
+        AppLocale.string("Ces \(over) sortent de \(account).")
+    }
+
     @ViewBuilder
     private func statusSentence(isOverrun: Bool) -> some View {
         let left = line.amount - consumption.allocated
@@ -75,7 +80,7 @@ struct BudgetLineHeroCard: View {
             (Text("\(over) au-delà du prévu").bold().foregroundStyle(Color.financialOverBudget)
                 + Text(verbatim: ". ")
                 + (separatedAccountName.map {
-                    Text("Ces \(over) ne sortent pas de ton disponible : \($0) est séparé du budget.")
+                    Text(verbatim: Self.separatedOverrunSentence(over: over, account: $0))
                 } ?? Text("Ces \(over) sortent de ton disponible, sauf si tu les reprends sur une autre prévision.")))
                 .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.textPrimary)

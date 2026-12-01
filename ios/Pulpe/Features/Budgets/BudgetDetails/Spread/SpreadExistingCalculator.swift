@@ -136,6 +136,7 @@ extension SpreadExistingSource {
     /// What spreading this source does to M0's disponible: the source leaves the month and
     /// only M0's tranche (`share`) stays, as a prévision. Same formula as the budget.
     func impact(share: Decimal, on ledger: MonthLedger) -> MovementImpact {
+        if let separated = separatedImpact(share: share, on: ledger) { return separated }
         switch sourceType {
         case .budgetLine:
             // The server deletes the source: its Réels survive unlinked (`ON DELETE SET NULL`).
@@ -163,6 +164,26 @@ extension SpreadExistingSource {
                 lineAfter: nil
             )
         }
+    }
+
+    /// A source filed on a separated account leaves the disponible alone and moves its account: the
+    /// shared effect of the source becoming its tranche (CA29). `nil` for a source of the budget.
+    private func separatedImpact(share: Decimal, on ledger: MonthLedger) -> MovementImpact? {
+        let before: MovementEffect.Item
+        switch sourceType {
+        case .budgetLine:
+            guard let line = ledger.sides.lines.first(where: { $0.id == id }) else { return nil }
+            before = MovementEffect.Item(line: line)
+        case .transaction:
+            guard let transaction = ledger.sides.transactions.first(where: { $0.id == id }) else { return nil }
+            before = MovementEffect.Item(transaction: transaction)
+        }
+        var tranche = before
+        tranche.type = .budgetLine
+        tranche.id = nil
+        tranche.budgetLineId = nil
+        tranche.amount = share
+        return .change(in: ledger, before: before, after: tranche)
     }
 
     /// « Plutôt lisser » on a short month: its largest spreadable one-off dépense, if any.

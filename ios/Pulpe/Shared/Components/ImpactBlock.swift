@@ -40,6 +40,8 @@ struct ImpactBlock: View {
     /// movement is not checked.
     var accountLines: [AccountLine] = []
     var pendingTitle: String?
+    /// The amount written inside `title`, blurred alone under hidden amounts while the words stay.
+    var titleFigure: String?
     @Environment(\.amountsHidden) private var amountsHidden
 
     /// One account that moves, in its own currency. A debt says what is left to pay.
@@ -50,14 +52,37 @@ struct ImpactBlock: View {
         let before: Decimal
         let after: Decimal
 
+        init(_ account: MovementEffect.Account) {
+            self.init(
+                name: account.name, direction: account.direction, currency: account.currency,
+                before: account.before, after: account.after
+            )
+        }
+
+        init(name: String, direction: AssetDirection, currency: SupportedCurrency, before: Decimal, after: Decimal) {
+            self.name = name
+            self.direction = direction
+            self.currency = currency
+            self.before = before
+            self.after = after
+        }
+
         var label: String {
             direction == .owe ? AppLocale.string("Reste dû sur \(name) :") : AppLocale.string("\(name) :")
         }
+
+        /// An account in another currency reads in its own, with its symbol.
+        func text(_ value: Decimal, blockCurrency: SupportedCurrency) -> String {
+            currency == blockCurrency ? value.asAmount(for: blockCurrency) : value.asCurrency(currency)
+        }
+
+        /// Below zero the figure takes the ocre ink; its minus sign comes with the formatter.
+        static func isOverdrawn(_ value: Decimal) -> Bool { value < 0 }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text(title)
+            titleView
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(tone.titleColor)
 
@@ -95,7 +120,34 @@ struct ImpactBlock: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(tone.fill, in: .rect(cornerRadius: DesignTokens.CornerRadius.inset))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
+        .accessibilityLabel(accessibilitySummary(amountsHidden: amountsHidden))
+    }
+
+    /// The words around the figure of the title, `nil` when the title carries none.
+    var titleParts: TitleParts? {
+        guard let titleFigure, let range = title.range(of: titleFigure) else { return nil }
+        return TitleParts(
+            lead: String(title[..<range.lowerBound]), figure: titleFigure, tail: String(title[range.upperBound...])
+        )
+    }
+
+    struct TitleParts: Equatable {
+        let lead: String
+        let figure: String
+        let tail: String
+    }
+
+    @ViewBuilder
+    private var titleView: some View {
+        if let parts = titleParts {
+            HStack(spacing: 0) {
+                Text(verbatim: parts.lead)
+                Text(verbatim: parts.figure).sensitiveAmount()
+                Text(verbatim: parts.tail)
+            }
+        } else {
+            Text(title)
+        }
     }
 
     private var accountSection: some View {
@@ -112,13 +164,17 @@ struct ImpactBlock: View {
                         .foregroundStyle(Color.textPrimary)
                     HStack(spacing: DesignTokens.Spacing.xs) {
                         Text(figure(line.before, line))
-                            .foregroundStyle(line.before < 0 ? Color.financialOverBudget : Color.textTertiary)
+                            .foregroundStyle(
+                                AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
+                            )
                         Image(systemName: "arrow.right")
                             .font(PulpeTypography.metricMini)
                             .foregroundStyle(Color.textSecondary)
                             .accessibilityHidden(true)
                         Text(figure(line.after, line))
-                            .foregroundStyle(line.after < 0 ? Color.financialOverBudget : Color.textPrimary)
+                            .foregroundStyle(
+                                AccountLine.isOverdrawn(line.after) ? Color.financialOverBudget : Color.textPrimary
+                            )
                     }
                     .font(PulpeTypography.metricLabel)
                     .sensitiveAmount()
@@ -128,14 +184,13 @@ struct ImpactBlock: View {
         .padding(.top, DesignTokens.Spacing.xs)
     }
 
-    /// An account in another currency reads in its own, with its symbol.
     private func figure(_ value: Decimal, _ line: AccountLine) -> String {
-        line.currency == currency ? value.asAmount(for: currency) : value.asCurrency(line.currency)
+        line.text(value, blockCurrency: currency)
     }
 
     /// One reading: « Ton disponible ne bouge pas. Chantier Dupont, avant 20 000, après 19 920. »
-    private var accessibilitySummary: String {
-        var parts = [title]
+    func accessibilitySummary(amountsHidden: Bool) -> String {
+        var parts = [spokenTitle(amountsHidden: amountsHidden)]
         if showsFigures, !amountsHidden {
             if let before {
                 parts.append(AppLocale.string("avant") + " " + before.asCurrency(currency))
@@ -152,6 +207,14 @@ struct ImpactBlock: View {
             return [line.name, before, after].joined(separator: ", ")
         }
         return ([head] + (pendingTitle.map { [$0] } ?? []) + lines).joined(separator: ". ") + "."
+    }
+}
+
+extension ImpactBlock {
+    /// The title with its figure said as « Montant masqué » while amounts are hidden.
+    fileprivate func spokenTitle(amountsHidden: Bool) -> String {
+        guard amountsHidden, let titleFigure else { return title }
+        return title.replacingOccurrences(of: titleFigure, with: AppLocale.string("Montant masqué"))
     }
 }
 
@@ -202,12 +265,9 @@ extension ImpactBlock {
             tone: tone,
             showsFigures: impact.tone != .neutral,
             noteHasAmount: noteHasAmount,
-            accountLines: impact.accounts.map {
-                AccountLine(
-                    name: $0.name, direction: $0.direction, currency: $0.currency, before: $0.before, after: $0.after
-                )
-            },
-            pendingTitle: impact.pendingTitle
+            accountLines: impact.accounts.map(AccountLine.init),
+            pendingTitle: impact.pendingTitle,
+            titleFigure: impact.tone == .neutral ? nil : abs(impact.delta).asAmount(for: currency)
         )
     }
 }

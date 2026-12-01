@@ -10,6 +10,16 @@ struct BudgetLineEditImpact: Equatable {
     /// Whether the spending absorbs part of the change (the note has something to say).
     let isCutBySpending: Bool
 
+    /// The block shows only once the amount, the nature, the account or the linked account moves.
+    static func isChange(
+        of line: BudgetLine, amount: Decimal, kind: TransactionKind, place: (accountId: String?, assetId: String?)
+    ) -> Bool {
+        amount != line.amount || kind != line.kind || place.accountId != line.accountId || place.assetId != line.assetId
+    }
+
+    /// The block's caption: the verdict on the disponible (CA27).
+    func title(currency: SupportedCurrency) -> String { figures.title(currency: currency) }
+
     /// `place` is the form's account and linked element (`nil` = none): the effect reads where the line lands.
     static func compute(
         ledger: MonthLedger,

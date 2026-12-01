@@ -72,6 +72,14 @@ final class AssetStore: StoreProtocol {
         return informed
     }
 
+    /// `id` when it can still be the default account: a separated or archived one reads « Aucun ».
+    func offeredDefaultAccountId(_ id: String?) -> String? {
+        guard let id,
+              AccountSides.isAccountOffered(netWorth?.assets ?? [], request: .defaultAccount, accountId: id)
+        else { return nil }
+        return id
+    }
+
     /// `id` when it still names an active element: an archived or deleted one is not usable.
     func activeAssetId(_ id: String?) -> String? {
         activeAssets.contains { $0.id == id } ? id : nil

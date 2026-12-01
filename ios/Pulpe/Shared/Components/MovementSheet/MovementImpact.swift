@@ -42,9 +42,9 @@ struct MovementImpact: Equatable {
 
     /// The block read in one line, for a list that announces what a choice does: the verdict, then
     /// each account that moves. « ton disponible baisse de 80.00 · Chantier Dupont : 20 000 → 19 920 ».
-    func announcement(currency: SupportedCurrency) -> String {
+    func announcement(currency: SupportedCurrency, startsSentence: Bool = false) -> String {
         let verdict = title(currency: currency)
-        let lowered = verdict.prefix(1).lowercased() + verdict.dropFirst()
+        let lowered = startsSentence ? verdict : verdict.prefix(1).lowercased() + verdict.dropFirst()
         let lines = accounts.map { account in
             let figures = [account.before, account.after].map {
                 account.currency == currency ? $0.asAmount(for: currency) : $0.asCurrency(account.currency)

@@ -49684,25 +49684,25 @@
         }
       }
     },
-    "Ces %@ ne sortent pas de ton disponible : %@ est séparé du budget." : {
+    "Ces %@ sortent de %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese %@ gehen nicht von deinem Verfügbaren ab: %@ ist vom Budget getrennt."
+            "value" : "Diese %@ gehen von %@ ab."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "These %@ do not come out of your available amount: %@ is separate from the budget."
+            "value" : "These %@ come out of %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi %@ non escono dal tuo disponibile: %@ è separato dal budget."
+            "value" : "Questi %@ escono da %@."
           }
         }
       }

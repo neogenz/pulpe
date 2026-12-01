@@ -139,14 +139,13 @@ struct EditBudgetLineSheet: View {
                 }
             }
             AccountPickerField(selection: $accountId, link: linkedAssetId)
-            if let impact = availableImpact, let month = budgetPeriod?.month {
+            if let impact = availableImpact {
                 ImpactBlock(
-                    title: ReportWording.availableTitle(of: month),
+                    title: impact.title(currency: userSettingsStore.currency),
                     impact: impact.figures,
                     currency: userSettingsStore.currency,
                     note: impact.note(currency: userSettingsStore.currency)
                 )
-                .sensitiveAmount()
             }
             // PUL-329 v2 — the goal an income was announced to be drawn from is
             // read-only: the origin is fixed at creation, and a second picker
@@ -209,12 +208,13 @@ struct EditBudgetLineSheet: View {
     /// Shown once the amount, the nature or the account moves. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
     private var availableImpact: BudgetLineEditImpact? {
+        let place = (accountId: accountId, assetId: linkedAssetId)
         guard let ledger, !isAlternateCurrency, let amount, amount > 0,
-              amount != budgetLine.amount || kind != budgetLine.kind || accountId != budgetLine.accountId
-                  || linkedAssetId != budgetLine.assetId else { return nil }
+              BudgetLineEditImpact.isChange(of: budgetLine, amount: amount, kind: kind, place: place)
+        else { return nil }
         return BudgetLineEditImpact.compute(
             ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
-            line: budgetLine, amount: amount, kind: kind, place: (accountId, linkedAssetId)
+            line: budgetLine, amount: amount, kind: kind, place: place
         )
     }
 
