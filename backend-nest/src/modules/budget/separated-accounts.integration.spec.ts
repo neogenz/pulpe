@@ -28,16 +28,23 @@ import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infra
 import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { ExportAllBudgetsUseCase } from './application/export-all-budgets.use-case';
+import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budget-balances.use-case';
+import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
+import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 import { separatedSections } from './domain/separated-sections';
 import { isClosedMonth } from './domain/drift-history';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
   getDekFor: async () => Buffer.alloc(32),
+  ensureUserDEK: async () => Buffer.alloc(32),
   encryptAmount: (amount: number) => `enc:${amount}`,
   decryptAmount: (ciphertext: string) => Number(ciphertext.slice(4)),
   tryDecryptAmount: (ciphertext: string | null) =>
     ciphertext ? Number(ciphertext.slice(4)) : 0,
+  prepareAmountData: async (amount: number) => ({ amount: `enc:${amount}` }),
+  encryptOptionalAmount: async (amount: number | null | undefined) =>
+    amount == null ? null : `enc:${amount}`,
   decryptRowAmountFields: <T extends Record<string, unknown>>(row: T) => ({
     ...row,
     amount: Number(String(row.amount).slice(4)),
@@ -349,6 +356,95 @@ describe('separated accounts, server side (PUL-389)', () => {
       totalExpenses: 0,
       totalSavings: 0,
     });
+  });
+
+  it('persists 6 000 as the November ending balance and hands it to December as rollover (CA19)', async () => {
+    if (!env) return;
+    const december = crypto.randomUUID();
+    await ok(
+      admin.from('monthly_budget').insert({
+        id: december,
+        user_id: userId,
+        template_id: ids.template,
+        month: 12,
+        year: 2026,
+        description: '',
+      }),
+    );
+    const repo = new SupabaseBudgetRepository(provider(), encryption);
+    const recalculation = new RecalculateBudgetBalancesUseCase(repo, logger);
+
+    await recalculation.recalculate(ids.november);
+    const { data } = await admin
+      .from('monthly_budget')
+      .select('ending_balance')
+      .eq('id', ids.november)
+      .single();
+    const rollover = await recalculation.getRollover(december, 1);
+
+    expect(data?.ending_balance).toBe('enc:6000');
+    expect(rollover).toEqual({
+      rollover: 6000,
+      previousBudgetId: ids.november,
+    });
+  });
+
+  it('keeps every occurrence of a smoothed separated Expense on its side (CA22)', async () => {
+    if (!env) return;
+    const [january, february] = [crypto.randomUUID(), crypto.randomUUID()];
+    await ok(
+      admin.from('monthly_budget').insert(
+        [january, february].map((id, index) => ({
+          id,
+          user_id: userId,
+          template_id: ids.template,
+          month: index + 1,
+          year: 2027,
+          description: '',
+        })),
+      ),
+    );
+    const providerStub = provider();
+    const lines = new SupabaseBudgetLineRepository(
+      providerStub,
+      encryption,
+      logger,
+      new SupabaseBudgetLineSpreadReader(providerStub, encryption),
+    );
+
+    await lines.createSpread(
+      crypto.randomUUID(),
+      [january, february].map((budgetId) => ({
+        budgetId,
+        name: 'Menuisier lissé',
+        amount: 2500,
+        kind: 'expense' as const,
+        recurrence: 'one_off' as const,
+        accountId: ids.chantier,
+        savingsGoalId: null,
+        originalAmount: null,
+        originalCurrency: null,
+        targetCurrency: null,
+        exchangeRate: null,
+      })),
+    );
+
+    const budgets = new SupabaseBudgetRepository(provider(), encryption);
+    for (const budgetId of [january, february]) {
+      const data = await budgets.fetchBudgetData(budgetId);
+      const split = separatedSections(
+        data.budgetLines,
+        data.transactions,
+        data.accounts,
+      );
+      expect(split.budgetLines).toEqual([]);
+      expect(split.separatedAccounts.map((s) => s.accountName)).toEqual([
+        'Chantier Dupont',
+      ]);
+      expect(split.separatedAccounts[0].budgetLines.map((l) => l.name)).toEqual(
+        ['Menuisier lissé'],
+      );
+    }
   });
 
   it('closes October although its separated prévision is unchecked, and drops it from the tag history (CA20)', async () => {
