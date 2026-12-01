@@ -12,7 +12,9 @@ import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import {
   BudgetCalculator,
   calculateAllConsumptions,
+  flattenSections,
   isLineEffectivelyChecked,
+  placeBySide,
 } from '@core/budget';
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
@@ -71,7 +73,6 @@ import {
 import { normalizeText } from '../view-models/budget-item-constants';
 import { offsetMonth } from '../budget-line/create/spread.utils';
 import { createInitialBudgetDetailsState } from './budget-details-state';
-import { flattenSections, placeBySide } from './budget-details-sections';
 import {
   buildSpreadOccurrenceViewModels,
   buildSpreadTracker,
@@ -1125,10 +1126,11 @@ export class BudgetDetailsStore {
         this.#budgetApi.deleteBudgetLine$(id).pipe(map(() => void 0 as void)),
       onMutate: (id) => {
         const previous = this.budgetDetails();
-        // Freed movements keep the account of the prévision they leave (CA46).
+        // Freed movements keep the account of the prévision they leave (CA46),
+        // wherever it sits.
         const accountId =
-          previous?.budgetLines.find((line) => line.id === id)?.accountId ??
-          null;
+          this.ledger()?.budgetLines.find((line) => line.id === id)
+            ?.accountId ?? null;
         this.#updateDetails((details) => ({
           ...details,
           budgetLines: details.budgetLines.filter((line) => line.id !== id),

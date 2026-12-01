@@ -8,6 +8,8 @@ import {
 import {
   BudgetApi,
   calculateAllConsumptions,
+  flattenSections,
+  placeBySide,
   type BudgetLineConsumption,
 } from '@core/budget';
 import { DOCUMENT } from '@angular/common';
@@ -31,8 +33,6 @@ import {
   getBudgetPeriodForDate,
   isOutflowKind,
   moneyDifference,
-  movementSide,
-  separatedAccountIds,
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -960,46 +960,19 @@ export class DashboardStore {
     created: Transaction,
   ): DashboardData {
     const sections = data.separatedAccounts ?? [];
-    const assets = this.#netWorth?.value()?.assets ?? [];
-    const separatedIds = new Set([
-      ...separatedAccountIds(assets),
-      ...sections.map((section) => section.accountId),
-    ]);
-    const lineAccountIds = new Map(
-      [...data.budgetLines, ...sections.flatMap((s) => s.budgetLines)].map(
-        (line) => [line.id, line.accountId ?? null],
-      ),
+    const names = new Map(
+      (this.#netWorth?.value()?.assets ?? [])
+        .filter((asset) => asset.separatedFromBudget)
+        .map((asset) => [asset.id, asset.name]),
     );
-    if (movementSide(created, separatedIds, lineAccountIds) === 'budget') {
-      return { ...data, transactions: [...data.transactions, created] };
+    for (const section of sections) {
+      names.set(section.accountId, section.accountName);
     }
-
-    // An attached real follows its prévision's account, so that one decides.
-    const accountId =
-      created.budgetLineId != null
-        ? lineAccountIds.get(created.budgetLineId)
-        : created.accountId;
-    if (!accountId) return data;
-    const known = sections.some((section) => section.accountId === accountId);
-    return {
-      ...data,
-      separatedAccounts: known
-        ? sections.map((section) =>
-            section.accountId === accountId
-              ? { ...section, transactions: [...section.transactions, created] }
-              : section,
-          )
-        : [
-            ...sections,
-            {
-              accountId,
-              accountName:
-                assets.find((asset) => asset.id === accountId)?.name ?? '',
-              budgetLines: [],
-              transactions: [created],
-            },
-          ],
-    };
+    const flat = flattenSections({ ...data, separatedAccounts: sections });
+    return placeBySide(
+      { ...flat, transactions: [...flat.transactions, created] },
+      names,
+    );
   }
 
   #patchBudgetLineCheckedAt(

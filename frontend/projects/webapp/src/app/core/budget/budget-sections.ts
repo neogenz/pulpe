@@ -1,10 +1,18 @@
-import { splitBySide } from 'pulpe-shared';
-import type { BudgetDetailsViewModel } from '../view-models/budget-details.view-model';
+import {
+  splitBySide,
+  type BudgetLine,
+  type SeparatedAccountMovements,
+  type Transaction,
+} from 'pulpe-shared';
+
+interface SectionedLedger {
+  budgetLines: BudgetLine[];
+  transactions: Transaction[];
+  separatedAccounts: SeparatedAccountMovements[];
+}
 
 /** Both sides in one ledger, so a mutation finds a row wherever it sits. */
-export function flattenSections(
-  details: BudgetDetailsViewModel,
-): BudgetDetailsViewModel {
+export function flattenSections<T extends SectionedLedger>(details: T): T {
   return {
     ...details,
     budgetLines: [
@@ -24,10 +32,10 @@ export function flattenSections(
  * separated account that has a movement, sorted by name like the server.
  * `accountNames` maps every separated account id to its name.
  */
-export function placeBySide(
-  flat: BudgetDetailsViewModel,
+export function placeBySide<T extends SectionedLedger>(
+  flat: T,
   accountNames: ReadonlyMap<string, string>,
-): BudgetDetailsViewModel {
+): T {
   const { budget, separated } = splitBySide(
     flat.budgetLines,
     flat.transactions,

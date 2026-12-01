@@ -4,6 +4,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { of, throwError, NEVER, Subject, type Observable } from 'rxjs';
 import { DashboardStore, DASHBOARD_NOW } from './dashboard-store';
 import { BudgetApi } from '@core/budget';
+import { AssetApi } from '@core/asset/asset-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { UserSettingsStore } from '@core/user-settings';
 import { Logger } from '@core/logging/logger';
@@ -126,6 +127,10 @@ function createMocks() {
       error: signal<unknown>(undefined),
       reload: vi.fn(),
     },
+    assetApi: {
+      cache: createMockDataCache(),
+      getNetWorth$: vi.fn().mockReturnValue(NEVER),
+    },
     postHogService: {
       captureEvent: vi.fn(),
       isFeatureEnabled: vi.fn().mockReturnValue(false),
@@ -145,6 +150,7 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
       { provide: BudgetApi, useValue: mocks.budgetApi },
+      { provide: AssetApi, useValue: mocks.assetApi },
       { provide: SavingsGoalApi, useValue: mocks.savingsGoalApi },
       { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
       { provide: Logger, useValue: mocks.logger },
@@ -504,6 +510,64 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(
         store.separatedAccounts()[0].transactions.map((t) => t.id),
       ).toEqual(['tx-sep']);
+    });
+
+    it('should keep sections in name order when a movement opens a new one', async () => {
+      const budget = createMockBudget();
+      const zeta = {
+        accountId: 'zeta',
+        accountName: 'Zeta',
+        budgetLines: [],
+        transactions: [
+          createMockTransaction({ id: 'tx-zeta', accountId: 'zeta' }),
+        ],
+      };
+      const newTx = createMockTransaction({
+        id: 'tx-atelier',
+        accountId: 'atelier',
+      });
+
+      const mocks = createMocks();
+      mocks.postHogService.isFeatureEnabled.mockReturnValue(true);
+      mocks.assetApi.getNetWorth$.mockReturnValue(
+        of({
+          data: {
+            assets: [
+              { id: 'atelier', name: 'Atelier', separatedFromBudget: true },
+            ],
+          },
+        }),
+      );
+      mocks.budgetApi.getDashboardData$.mockReturnValue(
+        of({
+          budget,
+          transactions: [],
+          budgetLines: [],
+          separatedAccounts: [zeta],
+        }),
+      );
+      mocks.budgetApi.createTransaction$.mockReturnValue(
+        of({ success: true, data: newTx }),
+      );
+      const { store } = setup(mocks);
+
+      TestBed.tick();
+      await vi.waitFor(() => {
+        expect(store.dashboardData()).not.toBeNull();
+      });
+
+      await store.addTransaction({
+        budgetId: 'budget-1',
+        name: 'Bois',
+        amount: 80,
+        kind: 'expense',
+        accountId: 'atelier',
+      });
+
+      expect(store.separatedAccounts().map((s) => s.accountName)).toEqual([
+        'Atelier',
+        'Zeta',
+      ]);
     });
 
     it('should not insert transaction and should set error signal when addTransaction fails', async () => {

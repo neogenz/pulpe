@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BudgetApi } from '@core/budget/budget-api';
@@ -82,9 +82,10 @@ const response = createMockBudgetDetailsResponse({
 describe('BudgetDetailsStore - separated accounts', () => {
   let store: BudgetDetailsStore;
   const toggleBudgetLineCheck$ = vi.fn();
+  const deleteBudgetLine$ = vi.fn();
 
-  beforeEach(async () => {
-    toggleBudgetLineCheck$.mockReset();
+  async function createStore(budgetResponse = response) {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -96,9 +97,10 @@ describe('BudgetDetailsStore - separated accounts', () => {
         {
           provide: BudgetApi,
           useValue: {
-            getBudgetWithDetails$: vi.fn().mockReturnValue(of(response)),
+            getBudgetWithDetails$: vi.fn().mockReturnValue(of(budgetResponse)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             toggleBudgetLineCheck$,
+            deleteBudgetLine$,
             cache: createMockDataCache(),
           },
         },
@@ -134,6 +136,12 @@ describe('BudgetDetailsStore - separated accounts', () => {
     TestBed.tick();
     await vi.waitFor(() => expect(store.budgetDetails()).not.toBeNull());
     store.setIsShowingOnlyUnchecked(false);
+  }
+
+  beforeEach(async () => {
+    toggleBudgetLineCheck$.mockReset();
+    deleteBudgetLine$.mockReset();
+    await createStore();
   });
 
   it('CA11: a section totals its movements, a prévision counting its amount', () => {
@@ -187,6 +195,48 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(
       store.budgetDetails()?.separatedAccounts[0].budgetLines[0].checkedAt,
     ).toBe('2026-11-12T10:00:00.000Z');
+    expect(store.financialTotals().remaining).toBe(6000);
+  });
+
+  it('CA29: deleting a separated prévision keeps its freed real on the account', async () => {
+    const real = createMockTransaction({
+      id: 'carreleur-real',
+      budgetId: BUDGET,
+      budgetLineId: 'carreleur',
+      name: 'Acompte carreleur',
+      amount: 1000,
+      kind: 'expense',
+      accountId: DUPONT,
+    });
+    await createStore(
+      createMockBudgetDetailsResponse({
+        budget: { id: BUDGET },
+        budgetLines: [salaire],
+        transactions: [],
+        separatedAccounts: [
+          {
+            accountId: DUPONT,
+            accountName: 'Chantier Dupont',
+            budgetLines: [carreleur],
+            transactions: [real],
+          },
+        ],
+      }),
+    );
+    const server$ = new Subject<void>();
+    deleteBudgetLine$.mockReturnValue(server$);
+
+    const deletion = store.deleteBudgetLine('carreleur');
+
+    expect(store.financialTotals().remaining).toBe(6000);
+    expect(store.budgetDetails()?.transactions).toEqual([]);
+    expect(
+      store.budgetDetails()?.separatedAccounts[0].transactions[0],
+    ).toMatchObject({ id: 'carreleur-real', budgetLineId: null });
+
+    server$.next();
+    server$.complete();
+    await deletion;
     expect(store.financialTotals().remaining).toBe(6000);
   });
 });

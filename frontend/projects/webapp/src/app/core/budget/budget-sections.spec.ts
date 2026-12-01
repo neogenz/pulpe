@@ -4,8 +4,8 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
-import type { BudgetDetailsViewModel } from '../view-models/budget-details.view-model';
-import { flattenSections, placeBySide } from './budget-details-sections';
+import type { BudgetDetailsViewModel } from '@features/budget/budget-details/view-models/budget-details.view-model';
+import { flattenSections, placeBySide } from './budget-sections';
 
 const DUPONT = 'dupont';
 const COMPTE = 'compte-courant';
