@@ -48,12 +48,22 @@ struct MonthMovements: Equatable {
         )
     }
 
+    /// A real whose prévision leaves keeps its side, as the server's trigger does: it takes the
+    /// prévision's account, so it stays on a separated account while an undo window is open.
     func replacing(lines: [BudgetLine]? = nil, transactions: [Transaction]? = nil) -> MonthMovements {
-        MonthMovements(
-            storedLines: lines ?? storedLines,
-            storedTransactions: transactions ?? storedTransactions,
-            accountNames: accountNames
-        )
+        let newLines = lines ?? storedLines
+        let kept = Set(newLines.map(\.id))
+        let removedAccounts = storedLines.reduce(into: [String: String]()) { ids, line in
+            if !kept.contains(line.id), let accountId = line.accountId { ids[line.id] = accountId }
+        }
+        let newTransactions = (transactions ?? storedTransactions).map { transaction -> Transaction in
+            guard transaction.accountId == nil, let id = transaction.budgetLineId, let accountId = removedAccounts[id]
+            else { return transaction }
+            var carried = transaction
+            carried.accountId = accountId
+            return carried
+        }
+        return MonthMovements(storedLines: newLines, storedTransactions: newTransactions, accountNames: accountNames)
     }
 
     /// Adds the separated accounts loaded in « Mon patrimoine »: a movement filed on one of them

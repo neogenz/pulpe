@@ -103,8 +103,8 @@ struct SeparatedAccountMovements: Decodable, Equatable, Sendable, Identifiable {
 
 struct BudgetDetails: Decodable {
     let budget: Budget
-    let transactions: [Transaction]
-    let budgetLines: [BudgetLine]
+    var transactions: [Transaction]
+    var budgetLines: [BudgetLine]
     /// Sorted by account name. Absent on an older server: none.
     var separatedAccounts: [SeparatedAccountMovements] = []
     /// Absent on older backends and `null` until one month has closed: both mean no prior.

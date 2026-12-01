@@ -75,7 +75,7 @@ struct MovementImpact: Equatable {
         let after = MovementEffect.Item(
             type: .transaction, id: editing?.id, kind: draft.kind, amount: draft.amount,
             accountId: draft.accountId, assetId: nil, budgetLineId: draft.lineId,
-            checkedAt: draft.isChecked ? now : nil
+            checkedAt: draft.isChecked ? (editing?.checkedAt ?? now) : nil
         )
         let drafted = ledger.storedTransactions.filter { $0.id != editing?.id } + [draftTransaction(draft, now: now)]
         let line = ledger.storedLines.first { $0.id == draft.lineId }

@@ -167,11 +167,18 @@ extension BudgetDetailsCoordinator {
                 lineIds.insert(line.id)
             }
         }
-        return BudgetDetails(
-            budget: details.budget,
-            transactions: details.transactions.filter { !txIds.contains($0.id) },
-            budgetLines: details.budgetLines.filter { !lineIds.contains($0.id) }
-        )
+        var filtered = details
+        filtered.transactions = details.transactions.filter { !txIds.contains($0.id) }
+        filtered.budgetLines = details.budgetLines.filter { !lineIds.contains($0.id) }
+        filtered.separatedAccounts = details.separatedAccounts.map {
+            SeparatedAccountMovements(
+                accountId: $0.accountId,
+                accountName: $0.accountName,
+                budgetLines: $0.budgetLines.filter { !lineIds.contains($0.id) },
+                transactions: $0.transactions.filter { !txIds.contains($0.id) }
+            )
+        }
+        return filtered
     }
 
     /// Finalize pending soft-deletions before the screen navigates to another

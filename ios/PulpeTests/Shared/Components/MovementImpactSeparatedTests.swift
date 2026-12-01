@@ -57,4 +57,33 @@ struct MovementImpactSeparatedTests {
 
         #expect(impact.delta == 0)
     }
+
+    @Test("editing a checked separated movement keeps its pointing date: no account line when nothing moves")
+    func edit_ofCheckedMovement_keepsTheStoredCheckedAt() async throws {
+        let entryDate = TestDataFactory.fixedCheckedDate.addingTimeInterval(5 * 86400)
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(
+                id: "chantier", name: "Chantier Dupont", latestValue: 15000, latestRecordedAt: entryDate,
+                separatedFromBudget: true
+            ),
+        ])
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+        // Menuisier 5 000 was checked before the 15 000 entry of the account.
+        let menuisier = TestDataFactory.createTransaction(
+            id: "menuisier", amount: 5000, isChecked: true, accountId: "chantier"
+        )
+        var base = MonthLedger(lines: [], transactions: [], rollover: 0)
+        base.sides.transactions = [menuisier]
+        let ledger = store.informing(base, flagEnabled: true)
+
+        let impact = MovementImpact.compute(
+            ledger: ledger, editing: menuisier,
+            draft: .init(kind: .expense, amount: 5500, lineId: nil, accountId: "chantier", isChecked: true),
+            now: entryDate.addingTimeInterval(5 * 86400)
+        )
+
+        #expect(impact?.accounts.isEmpty ?? true)
+    }
 }
