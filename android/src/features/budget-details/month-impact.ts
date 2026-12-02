@@ -9,6 +9,8 @@ import {
   splitBySide,
   type SupportedCurrency,
   type Transaction,
+  transferEffect,
+  type TransferItem,
 } from "pulpe-shared";
 
 export type ImpactTone = "neutral" | "over" | "ok";
@@ -151,6 +153,8 @@ export interface AccountLine {
   currency: SupportedCurrency;
   before: number;
   after: number;
+  /** The entry that already holds a transfer: the line reads « déjà compris ». */
+  includedIn?: string;
 }
 
 /** The disponible and the accounts a change moves: the one verdict every announcement reads. */
@@ -189,6 +193,28 @@ export function effectOf(
   return {
     ...effect.available,
     tone: delta === 0 ? "neutral" : delta < 0 ? "over" : "ok",
+    accounts: effect.accounts,
+    onceChecked: effect.onceChecked,
+  };
+}
+
+/** What a transfer announces: the accounts it moves, the disponible never. */
+export function transferEffectOf(
+  context: EffectContext,
+  before: TransferItem | null,
+  after: TransferItem | null,
+): MonthEffect | null {
+  const effect = transferEffect({
+    accounts: context.accounts,
+    rates: context.rates,
+    baseCurrency: context.baseCurrency,
+    before,
+    after,
+  });
+  if (effect === null) return null;
+  return {
+    ...effect.available,
+    tone: "neutral",
     accounts: effect.accounts,
     onceChecked: effect.onceChecked,
   };

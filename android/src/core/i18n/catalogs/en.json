@@ -493,7 +493,8 @@
       "onceCheckedFeminine": "Once checked:",
       "onceCheckedMasculine": "Once checked:",
       "owedOn": "Still owed on %{name}",
-      "accountReading": "%{name}, before %{before}, after %{after}."
+      "accountReading": "%{name}, before %{before}, after %{after}.",
+      "included": "%{name}: already in your entry of %{date}"
     },
     "postpone": {
       "title": "Move to %{month}?",
@@ -1364,7 +1365,10 @@
       "countsInBudget": "Count in my monthly budget",
       "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
       "separatedDefaultWarning": "%{name} will no longer be your default account",
-      "impactError": "Couldn't work out the effect on your budget. Try again."
+      "impactError": "Couldn't work out the effect on your budget. Try again.",
+      "fundedFrom": "Is this money on one of your accounts?",
+      "fundedNone": "No",
+      "fundedSentence": "%{name} will go from %{before} to %{after}"
     },
     "starter": {
       "accounts": "Accounts",
@@ -1448,6 +1452,37 @@
       "notFound": "This item is no longer available",
       "monthEnd": "End of %{month}: %{amount}",
       "monthEndAccessibility": "End of %{month}: %{amount}, if everything goes as planned this month"
+    },
+    "transfer": {
+      "action": "Record a transfer",
+      "editTitle": "Edit transfer",
+      "amount": "Amount",
+      "date": "Date",
+      "from": "From",
+      "to": "To",
+      "submit": "Record transfer",
+      "noAccount": "No account available",
+      "deletedAccount": "Deleted account",
+      "hint": {
+        "separatedNotOffered": "Accounts separated from the budget aren't offered. To put money into one of them, add an expense or a saving paid into that account in your budget.",
+        "budgetNotOffered": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %{name}.",
+        "noOtherInCurrency": "No other account in %{currency}."
+      },
+      "delete": "Delete transfer",
+      "deleteTitle": "Delete this transfer?",
+      "deleteLine": "Delete line",
+      "deleteLineTitle": "Delete this line?",
+      "icon": "Transfer",
+      "label": {
+        "to": "Transfer to %{name}",
+        "from": "Transfer from %{name}",
+        "fromElided": "Transfer from %{name}",
+        "creation": "Opening of %{name}",
+        "creationElided": "Opening of %{name}",
+        "toDeleted": "Transfer to a deleted account",
+        "fromDeleted": "Transfer from a deleted account",
+        "creationDeleted": "Opening of a deleted account"
+      }
     }
   },
   "onboarding": {

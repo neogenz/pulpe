@@ -3,6 +3,7 @@ import {
   type AssetBudgetImpact,
   CURRENCY_METADATA,
   FEATURE_FLAGS,
+  isAccountOffered,
   type NetWorth,
   type SupportedCurrency,
 } from "pulpe-shared";
@@ -19,7 +20,14 @@ import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { FormModal } from "@/core/ui/sheet";
-import { ImpactConfirmSheet } from "@/features/budget-details/components/impact-confirm-sheet";
+import {
+  accountFigure,
+  ImpactConfirmSheet,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import {
+  NO_EFFECT_CONTEXT,
+  transferEffectOf,
+} from "@/features/budget-details/month-impact";
 import { SPACING } from "@/core/ui/theme";
 
 import {
@@ -30,10 +38,13 @@ import {
   choiceForName,
   defaultChoice,
   emptyAssetDraft,
+  fundingChoices,
   isAssetDraftValid,
+  signedValue,
   STARTER_KEYS,
   typeOptions,
 } from "../asset-form-draft";
+import { AccountField } from "./account-field";
 import { budgetImpactMessage } from "../budget-impact-message";
 import { fetchAssetBudgetImpact } from "../net-worth-api";
 import { formatEntryDate, signedAmount } from "../net-worth-sections";
@@ -178,7 +189,9 @@ export function AssetFormSheet({
     try {
       if (asset === undefined) {
         const categoryId = await resolveCategoryId(draft.category);
-        await createAsset.mutateAsync(assetCreatePayload(draft, categoryId));
+        await createAsset.mutateAsync(
+          assetCreatePayload(draft, categoryId, assets),
+        );
       } else {
         const edit = assetEdit(draft, asset);
         const changes = {
@@ -213,6 +226,58 @@ export function AssetFormSheet({
       : null;
 
   const leaving = !draft.countsInBudget;
+
+  // The question exists on creation only; its list is the shared one (CA11 to CA13).
+  const funding = fundingChoices(assets, draft);
+  const asksFunding =
+    !isEditing &&
+    isFlagOn &&
+    [...funding.own, ...funding.owe, ...funding.separated].length > 0;
+  const fundedFrom = draft.fundedFromAssetId;
+  const fundedSentence = (() => {
+    const value = signedValue(draft);
+    if (
+      !asksFunding ||
+      fundedFrom === null ||
+      value === null ||
+      !isAccountOffered(
+        assets,
+        {
+          list: "creationSource",
+          currency: draft.currency,
+          direction: draft.direction,
+          separatedFromBudget: !draft.countsInBudget,
+          value,
+        },
+        fundedFrom,
+      )
+    ) {
+      return null;
+    }
+    const line = transferEffectOf(
+      {
+        ...NO_EFFECT_CONTEXT,
+        accounts: assets,
+        rates: netWorth?.rates ?? {},
+        baseCurrency,
+      },
+      null,
+      {
+        amount: value,
+        fromAssetId: fundedFrom,
+        toAssetId: null,
+        transferredAt: new Date().toISOString(),
+        isCreation: true,
+      },
+    )?.accounts.find((account) => account.accountId === fundedFrom);
+    return line === undefined
+      ? null
+      : t("netWorth.form.fundedSentence", {
+          name: line.name,
+          before: accountFigure(line.before, line.currency, baseCurrency),
+          after: accountFigure(line.after, line.currency, baseCurrency),
+        });
+  })();
 
   return (
     <>
@@ -325,6 +390,24 @@ export function AssetFormSheet({
                 style={{ color: theme.colors.onSurfaceVariant }}
               >
                 {t("netWorth.form.separatedHint")}
+              </Text>
+            )}
+            {asksFunding && (
+              <AccountField
+                testID="funded-from"
+                label={t("netWorth.form.fundedFrom")}
+                choices={funding}
+                value={draft.fundedFromAssetId}
+                noneLabel={t("netWorth.form.fundedNone")}
+                onChange={(fundedFromAssetId) => change({ fundedFromAssetId })}
+              />
+            )}
+            {fundedSentence !== null && (
+              <Text
+                variant="labelMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {fundedSentence}
               </Text>
             )}
             {!draft.countsInBudget &&

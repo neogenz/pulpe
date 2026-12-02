@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
-import type { Asset, AssetBudgetImpact } from "pulpe-shared";
+import type { Asset, AssetBudgetImpact, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import {
@@ -7,6 +7,7 @@ import {
   contractAssets,
   REVOLUT,
   separatedAccounts,
+  transferAccounts,
 } from "@/core/testing/net-worth-accounts";
 
 import { fetchAssetBudgetImpact } from "../net-worth-api";
@@ -330,5 +331,157 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     await fireEvent.press(view.getByText("Confirmer"));
 
     expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA11 to CA13)", () => {
+  const question = "Cet argent est sur un de tes comptes ?";
+  const worth = {
+    totals: { baseCurrency: "CHF" },
+    categories: [],
+    assets: transferAccounts(),
+    rates: { EUR: 0.94 },
+  } as unknown as NetWorth;
+
+  beforeEach(() => {
+    mockState.isFlagOn = true;
+    mockState.defaultAccountId = null;
+    mockMutation.mutateAsync
+      .mockReset()
+      .mockResolvedValue({ id: "00000000-0000-4000-8000-0000000000aa" });
+  });
+
+  async function create(netWorth: NetWorth | undefined = worth) {
+    const onDismiss = jest.fn();
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          netWorth={netWorth}
+          baseCurrency="CHF"
+          onDismiss={onDismiss}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+    await fireEvent.changeText(view.getByLabelText(/^Valeur actuelle/), "3000");
+    await fireEvent.changeText(view.getByDisplayValue(""), "Chantier Martin");
+    return { view, onDismiss };
+  }
+  const setApart = (view: Awaited<ReturnType<typeof create>>["view"]) =>
+    fireEvent(
+      view.getByLabelText("Compter dans mon budget du mois"),
+      "valueChange",
+      false,
+    );
+  async function fund(view: Awaited<ReturnType<typeof create>>["view"]) {
+    await fireEvent.press(
+      view.getByRole("button", { name: `${question}, Non` }),
+    );
+    await fireEvent.press(view.getByTestId(`account-${COMPTE_COURANT}`));
+  }
+  const created = () =>
+    mockMutation.mutateAsync.mock.calls
+      .map(([payload]) => payload)
+      .find((payload) => payload.name === "Chantier Martin");
+
+  it("is absent while the account counts in the budget", async () => {
+    const { view } = await create();
+
+    expect(view.queryByText(question)).toBeNull();
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+  });
+
+  it("starts on « Non » for a separated account and says what the choice does", async () => {
+    const { view } = await create();
+    await setApart(view);
+
+    expect(view.getByRole("button", { name: `${question}, Non` })).toBeTruthy();
+    await fund(view);
+
+    expect(
+      view.getByText("Compte courant passera de 5’000.00 à 2’000.00"),
+    ).toBeTruthy();
+  });
+
+  it("sends the account it comes from", async () => {
+    const { view, onDismiss } = await create();
+    await setApart(view);
+    await fund(view);
+
+    await fireEvent.press(view.getByText("Ajouter"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(created()).toMatchObject({
+      separatedFromBudget: true,
+      value: 3000,
+      fundedFromAssetId: COMPTE_COURANT,
+    });
+  });
+
+  it("sends nothing for « Non »", async () => {
+    const { view, onDismiss } = await create();
+    await setApart(view);
+
+    await fireEvent.press(view.getByText("Ajouter"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(created()).not.toHaveProperty("fundedFromAssetId");
+  });
+
+  it("drops a choice once the value goes back to zero", async () => {
+    const { view, onDismiss } = await create();
+    await setApart(view);
+    await fund(view);
+    await fireEvent.changeText(view.getByLabelText(/^Valeur actuelle/), "0");
+
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+    await fireEvent.press(view.getByText("Ajouter"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(created()).not.toHaveProperty("fundedFromAssetId");
+  });
+
+  it("is absent for a debt and for an overdraft", async () => {
+    const { view } = await create();
+    await setApart(view);
+    await fireEvent.press(view.getByText("Ce que je dois"));
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+
+    await fireEvent.press(view.getByText("Ce que j'ai"));
+    expect(view.getByLabelText(new RegExp(`^${question}`))).toBeTruthy();
+    await fireEvent(
+      view.getByLabelText("Solde négatif (découvert)"),
+      "valueChange",
+      true,
+    );
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+  });
+
+  it("is absent when no account can be offered", async () => {
+    const [, , dupont] = transferAccounts();
+    const { view } = await create({ ...worth, assets: [dupont] } as NetWorth);
+    await setApart(view);
+
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+  });
+
+  it("is absent when editing an account", async () => {
+    const [, , dupont] = transferAccounts();
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          asset={dupont}
+          netWorth={worth}
+          baseCurrency="CHF"
+          onDismiss={jest.fn()}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByTestId("counts-in-budget").props.on).toBe(false);
+    expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
   });
 });

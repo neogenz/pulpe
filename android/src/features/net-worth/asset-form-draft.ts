@@ -1,9 +1,13 @@
-import type {
-  Asset,
-  AssetCategory,
-  AssetCreate,
-  AssetDirection,
-  SupportedCurrency,
+import {
+  accountChoices,
+  type AccountChoices,
+  type Asset,
+  type AssetCategory,
+  type AssetCreate,
+  type AssetDirection,
+  isAccountOffered,
+  type SideAccount,
+  type SupportedCurrency,
 } from "pulpe-shared";
 
 /** A Type already on the server, or a name still to create. */
@@ -21,6 +25,8 @@ export interface AssetFormDraft {
   isOverdraft: boolean;
   /** « Compter dans mon budget du mois »: off sets the account apart from the budget. */
   countsInBudget: boolean;
+  /** « Cet argent est sur un de tes comptes ? »: the budget account it comes from, `null` for « Non ». */
+  fundedFromAssetId: string | null;
 }
 
 /** Keys under `netWorth.starter.*`, translated where they are shown. */
@@ -38,6 +44,7 @@ export function emptyAssetDraft(currency: SupportedCurrency): AssetFormDraft {
     amount: null,
     isOverdraft: false,
     countsInBudget: true,
+    fundedFromAssetId: null,
   };
 }
 
@@ -50,6 +57,7 @@ export function assetDraftFrom(asset: Asset): AssetFormDraft {
     amount: Math.abs(asset.latestValue),
     isOverdraft: asset.direction === "own" && asset.latestValue < 0,
     countsInBudget: !asset.separatedFromBudget,
+    fundedFromAssetId: null,
   };
 }
 
@@ -131,10 +139,35 @@ export function signedValue(draft: AssetFormDraft): number | null {
     : draft.amount;
 }
 
+function fundingRequest(draft: AssetFormDraft) {
+  return {
+    list: "creationSource" as const,
+    currency: draft.currency,
+    direction: draft.direction,
+    separatedFromBudget: !draft.countsInBudget,
+    value: signedValue(draft) ?? 0,
+  };
+}
+
+/** The accounts the new account's money may come from (CA11, CA13). */
+export function fundingChoices(
+  accounts: readonly Asset[],
+  draft: AssetFormDraft,
+): AccountChoices<Asset> {
+  return accountChoices(accounts, fundingRequest(draft));
+}
+
 export function assetCreatePayload(
   draft: AssetFormDraft,
   categoryId: string,
+  accounts: readonly SideAccount[] = [],
 ): AssetCreate {
+  // A choice made before the value, the side or the currency changed is dropped, never sent.
+  const funded =
+    draft.fundedFromAssetId !== null &&
+    isAccountOffered(accounts, fundingRequest(draft), draft.fundedFromAssetId)
+      ? { fundedFromAssetId: draft.fundedFromAssetId }
+      : {};
   return {
     name: draft.name.trim(),
     categoryId,
@@ -143,6 +176,7 @@ export function assetCreatePayload(
     inPulpe: false,
     separatedFromBudget: !draft.countsInBudget,
     value: signedValue(draft) ?? 0,
+    ...funded,
   };
 }
 

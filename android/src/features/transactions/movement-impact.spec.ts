@@ -182,6 +182,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     expect(block.title).toBe("Ton disponible ne bouge pas");
     expect(block.accounts).toEqual([
       {
+        accountId: DUPONT,
         label: "Chantier Dupont",
         before: 20_000,
         after: 19_920,
@@ -266,6 +267,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
       movementImpactContent(t, owed, undefined, "CHF", "expense").accounts,
     ).toEqual([
       {
+        accountId: "carte",
         label: "Reste dû sur Carte pro",
         before: 0,
         after: 300,

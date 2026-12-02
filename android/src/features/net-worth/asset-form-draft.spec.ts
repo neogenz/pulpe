@@ -1,12 +1,19 @@
 import type { Asset, AssetCategory } from "pulpe-shared";
 
 import {
+  COMPTE_COURANT,
+  REVOLUT,
+  transferAccounts,
+} from "@/core/testing/net-worth-accounts";
+
+import {
   assetCreatePayload,
   assetDraftFrom,
   assetEdit,
   choiceForName,
   defaultChoice,
   emptyAssetDraft,
+  fundingChoices,
   isAssetDraftValid,
   signedValue,
   typeOptions,
@@ -149,5 +156,64 @@ describe("the setting « Compter dans mon budget du mois » (CA1, CA2, CA6)", ()
         asset({}),
       ),
     ).toEqual({ separatedFromBudget: true });
+  });
+});
+
+describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA11 to CA13)", () => {
+  const accounts = transferAccounts();
+  const martin = {
+    ...emptyAssetDraft("CHF"),
+    name: "Chantier Martin",
+    amount: 3000,
+    countsInBudget: false,
+    fundedFromAssetId: COMPTE_COURANT,
+  };
+  const offered = (draft: typeof martin) =>
+    fundingChoices(accounts, draft).own.map((a) => a.id);
+
+  it("starts on « Non »", () => {
+    expect(emptyAssetDraft("CHF").fundedFromAssetId).toBeNull();
+    expect(assetDraftFrom(asset({})).fundedFromAssetId).toBeNull();
+  });
+
+  it("offers the budget accounts of a separated account worth more than zero", () => {
+    expect(offered(martin)).toEqual([COMPTE_COURANT, REVOLUT]);
+  });
+
+  it.each([
+    ["a value of zero", { amount: 0 }],
+    ["an overdraft", { isOverdraft: true }],
+    ["a debt", { direction: "owe" as const }],
+    ["an account in the budget", { countsInBudget: true }],
+    ["another currency", { currency: "EUR" as const }],
+  ])("offers nothing for %s", (_, change) => {
+    expect(offered({ ...martin, ...change })).toEqual([]);
+  });
+
+  it("sends the chosen account with the creation", () => {
+    expect(assetCreatePayload(martin, A, accounts).fundedFromAssetId).toBe(
+      COMPTE_COURANT,
+    );
+  });
+
+  it("sends nothing for « Non »", () => {
+    const payload = assetCreatePayload(
+      { ...martin, fundedFromAssetId: null },
+      A,
+      accounts,
+    );
+
+    expect(payload).not.toHaveProperty("fundedFromAssetId");
+  });
+
+  it.each([
+    ["the value went back to zero", { amount: 0 }],
+    ["the account went back into the budget", { countsInBudget: true }],
+    ["the account became a debt", { direction: "owe" as const }],
+    ["the currency changed", { currency: "EUR" as const }],
+  ])("drops a choice the list no longer offers: %s", (_, change) => {
+    const payload = assetCreatePayload({ ...martin, ...change }, A, accounts);
+
+    expect(payload).not.toHaveProperty("fundedFromAssetId");
   });
 });

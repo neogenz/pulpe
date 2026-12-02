@@ -15,13 +15,16 @@ import { followAccounts } from "./follow-accounts";
 import {
   createAsset,
   createAssetCategory,
+  createTransfer,
   deleteAsset,
+  deleteTransfer,
   fetchAssetBudgetImpact,
   fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
   renameAssetCategory,
   updateAsset,
+  updateTransfer,
 } from "./net-worth-api";
 import { netWorthKeys } from "./net-worth-keys";
 
@@ -142,6 +145,19 @@ export function useDeleteAsset() {
 
 export function useRecordAssetSnapshots() {
   return useNetWorthMutation(recordAssetSnapshots);
+}
+
+/** A transfer moves no budget figure: only the accounts and their histories are read again. */
+export function useCreateTransfer() {
+  return useNetWorthMutation(createTransfer);
+}
+
+export function useUpdateTransfer() {
+  return useNetWorthMutation(updateTransfer);
+}
+
+export function useDeleteTransfer() {
+  return useNetWorthMutation(deleteTransfer);
 }
 
 export function useCreateAssetCategory() {

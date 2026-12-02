@@ -493,7 +493,8 @@
       "onceCheckedFeminine": "Una volta spuntata:",
       "onceCheckedMasculine": "Una volta spuntato:",
       "owedOn": "Resta da pagare su %{name}",
-      "accountReading": "%{name}, prima %{before}, dopo %{after}."
+      "accountReading": "%{name}, prima %{before}, dopo %{after}.",
+      "included": "%{name}: già compreso nel tuo inserimento del %{date}"
     },
     "postpone": {
       "title": "Rinviare a %{month}?",
@@ -1364,7 +1365,10 @@
       "countsInBudget": "Conta nel mio budget del mese",
       "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
       "separatedDefaultWarning": "%{name} non sarà più il tuo conto predefinito",
-      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova."
+      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova.",
+      "fundedFrom": "Questi soldi sono su uno dei tuoi conti?",
+      "fundedNone": "No",
+      "fundedSentence": "%{name} passerà da %{before} a %{after}"
     },
     "starter": {
       "accounts": "Conti",
@@ -1448,6 +1452,37 @@
       "notFound": "Questo elemento non è più disponibile",
       "monthEnd": "Fine %{month}: %{amount}",
       "monthEndAccessibility": "Fine %{month}: %{amount}, se questo mese tutto va come previsto"
+    },
+    "transfer": {
+      "action": "Registra un bonifico",
+      "editTitle": "Modifica bonifico",
+      "amount": "Importo",
+      "date": "Data",
+      "from": "Da",
+      "to": "A",
+      "submit": "Registra bonifico",
+      "noAccount": "Nessun conto disponibile",
+      "deletedAccount": "Conto eliminato",
+      "hint": {
+        "separatedNotOffered": "I conti separati dal budget non vengono proposti. Per mettere denaro su uno di essi, aggiungi nel tuo budget una spesa o un risparmio versato su quel conto.",
+        "budgetNotOffered": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da %{name}.",
+        "noOtherInCurrency": "Nessun altro conto in %{currency}."
+      },
+      "delete": "Elimina bonifico",
+      "deleteTitle": "Eliminare questo bonifico?",
+      "deleteLine": "Elimina riga",
+      "deleteLineTitle": "Eliminare questa riga?",
+      "icon": "Bonifico",
+      "label": {
+        "to": "Bonifico verso %{name}",
+        "from": "Bonifico da %{name}",
+        "fromElided": "Bonifico da %{name}",
+        "creation": "Apertura di %{name}",
+        "creationElided": "Apertura di %{name}",
+        "toDeleted": "Bonifico verso un conto eliminato",
+        "fromDeleted": "Bonifico da un conto eliminato",
+        "creationDeleted": "Apertura di un conto eliminato"
+      }
     }
   },
   "onboarding": {

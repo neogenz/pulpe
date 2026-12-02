@@ -16,6 +16,8 @@ interface AccountChoiceListProps {
   /** The element id, `null` for « Aucun ». */
   value: string | null;
   onChange: (id: string | null) => void;
+  /** The first choice, « Aucun » by default; `null` offers none. */
+  noneLabel?: string | null;
 }
 
 /**
@@ -26,8 +28,10 @@ export function AccountChoiceList({
   choices,
   value,
   onChange,
+  noneLabel,
 }: AccountChoiceListProps) {
   const { t } = useTranslation();
+  const none = noneLabel === undefined ? t("netWorth.account.none") : noneLabel;
   const theme = useTheme();
   const groups = [
     { key: "own", title: t("netWorth.have"), assets: choices.own },
@@ -45,14 +49,16 @@ export function AccountChoiceList({
       onValueChange={(next) => onChange(next === NONE ? null : next)}
     >
       <View style={styles.groups}>
-        <Card mode="contained">
-          <RadioButton.Item
-            testID="account-none"
-            value={NONE}
-            label={t("netWorth.account.none")}
-            accessibilityLabel={t("netWorth.account.none")}
-          />
-        </Card>
+        {none !== null && (
+          <Card mode="contained">
+            <RadioButton.Item
+              testID="account-none"
+              value={NONE}
+              label={none}
+              accessibilityLabel={none}
+            />
+          </Card>
+        )}
         {groups.map((group) => (
           <SettingsSection key={group.key} title={group.title}>
             {group.assets.map((asset) => (

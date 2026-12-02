@@ -2,7 +2,12 @@ import { render } from "@testing-library/react-native";
 import { accountChoices } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
-import { contractAssets, LIVRET } from "@/core/testing/net-worth-accounts";
+import {
+  COMPTE_COURANT,
+  contractAssets,
+  LIVRET,
+  transferAccounts,
+} from "@/core/testing/net-worth-accounts";
 
 import { AccountField } from "./account-field";
 
@@ -79,5 +84,74 @@ describe("AccountField label and testID (CA1, CA2)", () => {
     expect(
       view.getByRole("button", { name: "Versée sur, Livret" }),
     ).toBeTruthy();
+  });
+});
+
+describe("AccountField without « Aucun » (PUL-393 CA5)", () => {
+  const none = accountChoices(transferAccounts(), {
+    list: "transferTo",
+    fromId: null,
+  });
+
+  it("says nothing is possible and cannot be opened when the list is empty", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AccountField
+          choices={none}
+          value={null}
+          onChange={jest.fn()}
+          noneLabel={null}
+          emptyLabel="Aucun compte possible"
+          label="Vers"
+        />
+      </PaperProvider>,
+    );
+
+    const field = view.getByRole("button", {
+      name: "Vers, Aucun compte possible",
+    });
+    expect(field.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("shows the account chosen", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AccountField
+          choices={accountChoices(transferAccounts(), {
+            list: "transferFrom",
+          })}
+          value={COMPTE_COURANT}
+          onChange={jest.fn()}
+          noneLabel={null}
+          label="De"
+        />
+      </PaperProvider>,
+    );
+
+    expect(
+      view.getByRole("button", { name: "De, Compte courant" }),
+    ).toBeTruthy();
+  });
+
+  it("is read-only when told so", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AccountField
+          choices={accountChoices(transferAccounts(), {
+            list: "transferFrom",
+          })}
+          value={COMPTE_COURANT}
+          onChange={jest.fn()}
+          noneLabel={null}
+          disabled
+          label="De"
+        />
+      </PaperProvider>,
+    );
+
+    expect(
+      view.getByRole("button", { name: "De, Compte courant" }).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: true });
   });
 });

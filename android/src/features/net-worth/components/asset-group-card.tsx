@@ -1,6 +1,7 @@
 import {
   type Asset,
   isAccountOffered,
+  offersTransfer,
   type SupportedCurrency,
 } from "pulpe-shared";
 import { useState } from "react";
@@ -39,11 +40,15 @@ export interface AssetActions {
   remove: (asset: Asset) => void;
   /** « Utiliser par défaut dans le budget », on an active element (CA47). */
   toggleDefault: (asset: Asset) => void;
+  /** « Noter un virement », on an account that offers one (CA1). */
+  transfer: (asset: Asset) => void;
 }
 
 interface AssetGroupCardProps {
   group: NetWorthGroup;
   baseCurrency: SupportedCurrency;
+  /** Every account, not only this group's: whether a transfer is offered depends on the others. */
+  accounts: readonly Asset[];
   /** Absent for « Découverts », which is not a Type and cannot be renamed. */
   onRenameType?: (group: NetWorthGroup) => void;
   /** Names a row's Type where the card is not one (« Découverts »). */
@@ -57,6 +62,7 @@ interface AssetGroupCardProps {
 export function AssetGroupCard({
   group,
   baseCurrency,
+  accounts,
   onRenameType,
   categoryNames,
   actions,
@@ -108,6 +114,7 @@ export function AssetGroupCard({
       <AssetRows
         assets={group.assets}
         baseCurrency={baseCurrency}
+        accounts={accounts}
         categoryNames={group.isType ? undefined : categoryNames}
         actions={actions}
         defaultAccountId={defaultAccountId}
@@ -119,6 +126,7 @@ export function AssetGroupCard({
 interface AssetRowsProps {
   assets: Asset[];
   baseCurrency: SupportedCurrency;
+  accounts: readonly Asset[];
   categoryNames?: Record<string, string>;
   actions: AssetActions;
   defaultAccountId: string | null;
@@ -127,6 +135,7 @@ interface AssetRowsProps {
 export function AssetRows({
   assets,
   baseCurrency,
+  accounts,
   categoryNames,
   actions,
   defaultAccountId,
@@ -138,6 +147,7 @@ export function AssetRows({
           key={asset.id}
           asset={asset}
           baseCurrency={baseCurrency}
+          canTransfer={offersTransfer(accounts, asset.id)}
           categoryName={categoryNames?.[asset.categoryId]}
           actions={actions}
           isDefault={isDefaultAccount(asset, defaultAccountId)}
@@ -150,12 +160,14 @@ export function AssetRows({
 function AssetRow({
   asset,
   baseCurrency,
+  canTransfer,
   categoryName,
   actions,
   isDefault,
 }: {
   asset: Asset;
   baseCurrency: SupportedCurrency;
+  canTransfer: boolean;
   categoryName?: string;
   actions: AssetActions;
   isDefault: boolean;
@@ -278,6 +290,16 @@ function AssetRow({
               onPress={() => {
                 setMenuVisible(false);
                 actions.edit(asset);
+              }}
+            />
+          )}
+          {canTransfer && (
+            <Menu.Item
+              leadingIcon="swap-horizontal"
+              title={t("netWorth.transfer.action")}
+              onPress={() => {
+                setMenuVisible(false);
+                actions.transfer(asset);
               }}
             />
           )}

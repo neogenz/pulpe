@@ -493,7 +493,8 @@
       "onceCheckedFeminine": "Sobald abgehakt:",
       "onceCheckedMasculine": "Sobald abgehakt:",
       "owedOn": "Noch geschuldet bei %{name}",
-      "accountReading": "%{name}, vorher %{before}, nachher %{after}."
+      "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten"
     },
     "postpone": {
       "title": "In den %{month} verschieben?",
@@ -1364,7 +1365,10 @@
       "countsInBudget": "In mein Monatsbudget einrechnen",
       "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder Verfügbar zum Ausgeben noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
       "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein",
-      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut."
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
+      "fundedFrom": "Liegt dieses Geld auf einem deiner Konten?",
+      "fundedNone": "Nein",
+      "fundedSentence": "%{name} sinkt von %{before} auf %{after}"
     },
     "starter": {
       "accounts": "Konten",
@@ -1448,6 +1452,37 @@
       "notFound": "Dieses Element ist nicht mehr verfügbar",
       "monthEnd": "Ende %{month}: %{amount}",
       "monthEndAccessibility": "Ende %{month}: %{amount}, wenn diesen Monat alles wie geplant läuft"
+    },
+    "transfer": {
+      "action": "Überweisung erfassen",
+      "editTitle": "Überweisung bearbeiten",
+      "amount": "Betrag",
+      "date": "Datum",
+      "from": "Von",
+      "to": "An",
+      "submit": "Überweisung erfassen",
+      "noAccount": "Kein Konto möglich",
+      "deletedAccount": "Gelöschtes Konto",
+      "hint": {
+        "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
+        "budgetNotOffered": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "noOtherInCurrency": "Kein anderes Konto in %{currency}."
+      },
+      "delete": "Überweisung löschen",
+      "deleteTitle": "Diese Überweisung löschen?",
+      "deleteLine": "Zeile löschen",
+      "deleteLineTitle": "Diese Zeile löschen?",
+      "icon": "Überweisung",
+      "label": {
+        "to": "Überweisung an %{name}",
+        "from": "Überweisung von %{name}",
+        "fromElided": "Überweisung von %{name}",
+        "creation": "Eröffnung von %{name}",
+        "creationElided": "Eröffnung von %{name}",
+        "toDeleted": "Überweisung an ein gelöschtes Konto",
+        "fromDeleted": "Überweisung von einem gelöschten Konto",
+        "creationDeleted": "Eröffnung eines gelöschten Kontos"
+      }
     }
   },
   "onboarding": {

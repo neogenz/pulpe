@@ -102,3 +102,42 @@ export function counterpartAccounts(): Asset[] {
     },
   ];
 }
+
+export const MARTIN = "00000000-0000-4000-8000-0000000000e3";
+export const LYON = "00000000-0000-4000-8000-0000000000e4";
+export const ANCIEN = "00000000-0000-4000-8000-0000000000c4";
+
+/**
+ * The jeu d'essai of PUL-393, base CHF and rate EUR 0.94: Compte courant
+ * 5 000 and Revolut 200 in the budget, Chantier Dupont 20 000, Chantier
+ * Martin 3 000 and Chantier Lyon 1 000 EUR set apart, Crédit auto owed and
+ * Ancien archived.
+ */
+export function transferAccounts(): Asset[] {
+  return [
+    element(COMPTE_COURANT, "Compte courant", "own", 5000, {
+      latestRecordedAt: "2026-11-01T08:00:00.000Z",
+    }),
+    element(REVOLUT, "Revolut", "own", 200, {
+      latestRecordedAt: "2026-11-11T08:00:00.000Z",
+    }),
+    element(DUPONT, "Chantier Dupont", "own", 20_000, {
+      separatedFromBudget: true,
+      latestRecordedAt: "2026-11-01T08:00:00.000Z",
+    }),
+    element(MARTIN, "Chantier Martin", "own", 3000, {
+      separatedFromBudget: true,
+      latestRecordedAt: "2026-11-12T08:30:00.000Z",
+    }),
+    element(LYON, "Chantier Lyon", "own", 1000, {
+      currency: "EUR",
+      separatedFromBudget: true,
+      latestRecordedAt: "2026-11-05T08:00:00.000Z",
+      convertedValue: 940,
+    }),
+    element(CREDIT_AUTO, "Crédit auto", "owe", 12_000),
+    element(ANCIEN, "Ancien", "own", 300, {
+      archivedAt: "2026-10-01T08:00:00.000Z",
+    }),
+  ];
+}

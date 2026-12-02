@@ -6,6 +6,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import { FormModal } from "@/core/ui/sheet";
 import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
@@ -29,11 +30,14 @@ export function accountFigure(
 
 /** One account the change moves, in its own currency. */
 export interface ImpactAccountLine {
+  accountId: string;
   /** « Chantier Dupont », or « Reste dû sur Carte pro ». */
   label: string;
   before: number;
   after: number;
   currency: SupportedCurrency;
+  /** The entry that already holds a transfer: the line says so instead of a figure. */
+  includedIn?: string;
 }
 
 /** What the block says: its caption, and the figure it moves, when it moves. */
@@ -70,9 +74,16 @@ export function ImpactBlock({
   const theme = useTheme();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const figure = (value: number, accountCurrency: SupportedCurrency) =>
     accountFigure(value, accountCurrency, currency);
+  const accountText = (account: ImpactAccountLine) =>
+    account.includedIn === undefined
+      ? `${account.label} : ${figure(account.before, account.currency)} → ${figure(account.after, account.currency)}`
+      : t("budgets.impact.included", {
+          name: account.label,
+          date: formatEntryDate(account.includedIn, locale),
+        });
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
   const titleColor =
@@ -99,11 +110,13 @@ export function ImpactBlock({
           ? [pendingLabel]
           : []),
         ...accounts.map((account) =>
-          t("budgets.impact.accountReading", {
-            name: account.label,
-            before: figure(account.before, account.currency),
-            after: figure(account.after, account.currency),
-          }),
+          account.includedIn === undefined
+            ? t("budgets.impact.accountReading", {
+                name: account.label,
+                before: figure(account.before, account.currency),
+                after: figure(account.after, account.currency),
+              })
+            : `${accountText(account)}.`,
         ),
       ].join(accounts.length > 0 ? ". " : "")}
       style={[styles.block, { backgroundColor: fill }]}
@@ -142,14 +155,14 @@ export function ImpactBlock({
       )}
       {accounts.map((account) => (
         <Text
-          key={account.label}
+          key={account.accountId}
           variant="bodyMedium"
           style={[
             TABULAR_DIGITS,
             { color: account.after < 0 ? financial.overBudget : undefined },
           ]}
         >
-          {`${account.label} : ${figure(account.before, account.currency)} → ${figure(account.after, account.currency)}`}
+          {accountText(account)}
         </Text>
       ))}
       {note !== undefined && (
@@ -195,6 +208,8 @@ export function effectBlockFor(
   return {
     ...impactBlockFor(effect, impactTitle(t, effect, currency), note),
     accounts: effect.accounts.map((account) => ({
+      accountId: account.accountId,
+      includedIn: account.includedIn,
       label:
         account.direction === "owe"
           ? t("budgets.impact.owedOn", { name: account.name })

@@ -3,7 +3,13 @@ import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
-import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
+import {
+  COMPTE_COURANT,
+  DUPONT,
+  LYON,
+  REVOLUT,
+  separatedAccounts,
+} from "@/core/testing/net-worth-accounts";
 import { FINANCIAL_COLORS } from "@/core/ui/theme";
 
 import {
@@ -15,6 +21,7 @@ import {
 import {
   effectBlockFor,
   type ImpactAccountLine,
+  impactBlockFor,
   ImpactBlock,
   ImpactConfirmSheet,
 } from "./impact-confirm-sheet";
@@ -52,6 +59,7 @@ describe("the account lines of the impact block", () => {
   it("CA26 turns ochre with a minus below zero", async () => {
     const view = await renderBlock([
       {
+        accountId: DUPONT,
         label: "Chantier Dupont",
         before: 20_000,
         after: -5000,
@@ -66,6 +74,7 @@ describe("the account lines of the impact block", () => {
   it("CA26 keeps the ink plain while the account stays positive", async () => {
     const view = await renderBlock([
       {
+        accountId: DUPONT,
         label: "Chantier Dupont",
         before: 20_000,
         after: 19_920,
@@ -79,7 +88,13 @@ describe("the account lines of the impact block", () => {
 
   it("CA26 reads an account in another currency in its own", async () => {
     const view = await renderBlock([
-      { label: "Chantier Lyon", before: 1000, after: 790, currency: "EUR" },
+      {
+        accountId: LYON,
+        label: "Chantier Lyon",
+        before: 1000,
+        after: 790,
+        currency: "EUR",
+      },
     ]);
 
     expect(
@@ -90,6 +105,7 @@ describe("the account lines of the impact block", () => {
   it("CA26 says what is left owed on a debt", async () => {
     const view = await renderBlock([
       {
+        accountId: COMPTE_COURANT,
         label: "Reste dû sur Carte pro",
         before: 0,
         after: 300,
@@ -105,6 +121,7 @@ describe("the account lines of the impact block", () => {
   it("CA28 is read by the screen reader as one label", async () => {
     const view = await renderBlock([
       {
+        accountId: DUPONT,
         label: "Chantier Dupont",
         before: 20_000,
         after: 19_920,
@@ -117,6 +134,65 @@ describe("the account lines of the impact block", () => {
         "Ton disponible ne bouge pas. Chantier Dupont, avant 20’000.00, après 19’920.00.",
       ).props.accessible,
     ).toBe(true);
+  });
+});
+
+describe("the account lines of a transfer (PUL-393 CA10)", () => {
+  it("says which entry already holds the transfer, without a figure", async () => {
+    const view = await renderBlock([
+      {
+        accountId: REVOLUT,
+        label: "Revolut",
+        before: 200,
+        after: 200,
+        currency: "CHF",
+        includedIn: "2026-11-11T08:00:00.000Z",
+      },
+    ]);
+
+    expect(
+      view.getByText(
+        "Revolut : déjà compris dans ta saisie du 11\u00a0novembre",
+      ),
+    ).toBeTruthy();
+    expect(view.queryByText(/→/)).toBeNull();
+  });
+
+  it("keeps two accounts of the same name apart", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    const view = await renderBlock([
+      {
+        accountId: COMPTE_COURANT,
+        label: "Épargne",
+        before: 100,
+        after: 50,
+        currency: "CHF",
+      },
+      {
+        accountId: REVOLUT,
+        label: "Épargne",
+        before: 10,
+        after: 60,
+        currency: "CHF",
+      },
+    ]);
+
+    expect(view.getAllByText(/^Épargne : /)).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("shows no disponible figure when it does not move", () => {
+    expect(
+      impactBlockFor(
+        { before: 0, after: 0, delta: 0, tone: "neutral" },
+        "Ton disponible ne bouge pas",
+      ),
+    ).toEqual({
+      title: "Ton disponible ne bouge pas",
+      tone: "neutral",
+      note: undefined,
+    });
   });
 });
 
@@ -151,6 +227,7 @@ describe("deleting « Carreleur » once pointed (CA29)", () => {
     expect(block.title).toBe("Ton disponible ne bouge pas");
     expect(block.accounts).toEqual([
       {
+        accountId: DUPONT,
         label: "Chantier Dupont",
         before: 17_000,
         after: 20_000,

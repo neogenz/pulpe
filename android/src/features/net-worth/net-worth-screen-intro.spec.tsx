@@ -68,9 +68,21 @@ jest.mock("@/features/net-worth/components/asset-group-card", () => {
           testID="row-default"
           onPress={() => actions.toggleDefault(group.assets[0])}
         />
+        <Press
+          testID="row-transfer"
+          onPress={() => actions.transfer(group.assets[0])}
+        />
       </>
     ),
     AssetRows: () => null,
+  };
+});
+jest.mock("@/features/net-worth/components/transfer-sheet", () => {
+  const { Text: Label } = jest.requireActual("react-native");
+  return {
+    TransferSheet: ({ fromId }: { fromId: string }) => (
+      <Label>{`transfer-sheet:${fromId}`}</Label>
+    ),
   };
 });
 // The sheets are tested on their own; here they only say they are open and
@@ -286,4 +298,19 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     options.onSuccess();
     expect(mockInvalidateSettings).toHaveBeenCalledTimes(1);
   });
+});
+
+it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async () => {
+  mockHasSeenIntro = true;
+  const assets = contractAssets().slice(0, 2);
+  serve({
+    ...netWorth(assets),
+    categories: [{ id: assets[0].categoryId, name: "Comptes", total: 5400 }],
+  });
+  const view = await renderTab();
+  expect(view.queryByText(/^transfer-sheet:/)).toBeNull();
+
+  await fireEvent.press(view.getByTestId("row-transfer"));
+
+  expect(view.getByText(`transfer-sheet:${assets[0].id}`)).toBeTruthy();
 });

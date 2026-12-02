@@ -6,13 +6,29 @@ import { queryClient } from "@/core/query/query-client";
 import { budgetKeys } from "@/features/budgets/budget-queries";
 import { templateKeys } from "@/features/templates/template-queries";
 
-import { deleteAsset, updateAsset } from "./net-worth-api";
-import { useDeleteAsset, useUpdateAsset } from "./net-worth-queries";
+import {
+  createTransfer,
+  deleteAsset,
+  deleteTransfer,
+  updateAsset,
+  updateTransfer,
+} from "./net-worth-api";
+import {
+  netWorthKeys,
+  useCreateTransfer,
+  useDeleteAsset,
+  useDeleteTransfer,
+  useUpdateAsset,
+  useUpdateTransfer,
+} from "./net-worth-queries";
 
 jest.mock("@/core/api/api", () => ({ api: {} }));
 jest.mock("./net-worth-api", () => ({
   updateAsset: jest.fn(),
   deleteAsset: jest.fn(),
+  createTransfer: jest.fn(),
+  updateTransfer: jest.fn(),
+  deleteTransfer: jest.fn(),
 }));
 jest.mock("@/core/vault/vault-store", () => ({
   useVaultStore: (select: (state: { status: string }) => unknown) =>
@@ -87,5 +103,57 @@ describe("the budget reads after a side change or a deletion (PUL-390)", () => {
 
     expect(invalidated).toContainEqual(budgetKeys.all);
     expect(invalidated).toContainEqual(templateKeys.all);
+  });
+});
+
+describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
+  const body = {
+    fromAssetId: ID,
+    toAssetId: "00000000-0000-4000-8000-0000000000e2",
+    amount: 600,
+  };
+
+  beforeEach(() => {
+    jest.mocked(createTransfer).mockResolvedValue({} as never);
+    jest.mocked(updateTransfer).mockResolvedValue({} as never);
+    jest.mocked(deleteTransfer).mockResolvedValue({ success: true });
+  });
+
+  it("creates through the API and reads the accounts and every history again", async () => {
+    const { result } = await renderHook(() => useCreateTransfer(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(body);
+    });
+
+    expect(jest.mocked(createTransfer).mock.calls[0][0]).toEqual(body);
+    expect(invalidated).toContainEqual(netWorthKeys.all);
+    expect(netWorthKeys.history(ID).slice(0, 1)).toEqual(netWorthKeys.all);
+  });
+
+  it("updates through the API and reads them again", async () => {
+    const { result } = await renderHook(() => useUpdateTransfer(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: "t1", changes: { amount: 700 } });
+    });
+
+    expect(jest.mocked(updateTransfer).mock.calls[0][0]).toEqual({
+      id: "t1",
+      changes: { amount: 700 },
+    });
+    expect(invalidated).toContainEqual(netWorthKeys.all);
+  });
+
+  it("deletes through the API and reads them again, never the budget", async () => {
+    const { result } = await renderHook(() => useDeleteTransfer(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync("t1");
+    });
+
+    expect(jest.mocked(deleteTransfer).mock.calls[0][0]).toBe("t1");
+    expect(invalidated).toContainEqual(netWorthKeys.all);
+    expect(invalidated).not.toContainEqual(budgetKeys.all);
   });
 });

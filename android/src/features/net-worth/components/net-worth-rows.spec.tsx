@@ -2,7 +2,10 @@ import { fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
-import { contractAssets } from "@/core/testing/net-worth-accounts";
+import {
+  contractAssets,
+  transferAccounts,
+} from "@/core/testing/net-worth-accounts";
 
 import { AssetGroupCard, AssetRows } from "./asset-group-card";
 
@@ -72,6 +75,7 @@ const actions = {
   toggleArchive: jest.fn(),
   remove: jest.fn(),
   toggleDefault: jest.fn(),
+  transfer: jest.fn(),
 };
 
 function card(overrides: Parameters<typeof contractAssets>[0] = []) {
@@ -87,6 +91,7 @@ function card(overrides: Parameters<typeof contractAssets>[0] = []) {
           isType: true,
         }}
         baseCurrency="CHF"
+        accounts={assets}
         actions={actions}
         defaultAccountId={null}
       />
@@ -162,6 +167,7 @@ describe("a row opens the element's detail (PUL-379)", () => {
         <AssetRows
           assets={[{ ...livret, archivedAt: "2026-11-20T10:00:00.000Z" }]}
           baseCurrency="CHF"
+          accounts={[livret]}
           actions={actions}
           defaultAccountId={null}
         />
@@ -195,6 +201,65 @@ describe("a separated account (PUL-389 CA3, CA5)", () => {
     await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
     expect(view.getByText("Utiliser par défaut dans le budget")).toBeTruthy();
   });
+});
+
+describe("« Noter un virement » in the menu (PUL-393 CA1)", () => {
+  const accounts = transferAccounts();
+  const menuOf = async (name: string, all: typeof accounts = accounts) => {
+    const view = await render(
+      <PaperProvider>
+        <AssetRows
+          assets={all}
+          baseCurrency="CHF"
+          accounts={all}
+          actions={actions}
+          defaultAccountId={null}
+        />
+      </PaperProvider>,
+    );
+    await fireEvent.press(view.getByLabelText(`Actions pour ${name}`));
+    return view;
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it("comes right after « Modifier »", async () => {
+    const view = await menuOf("Compte courant");
+
+    expect(
+      view
+        .getAllByText(/^(Modifier|Noter un virement|Archiver|Supprimer)$/)
+        .map((item) => item.props.children),
+    ).toEqual(["Modifier", "Noter un virement", "Archiver", "Supprimer"]);
+  });
+
+  it("opens the transfer of that account", async () => {
+    const view = await menuOf("Revolut");
+
+    await fireEvent.press(view.getByText("Noter un virement"));
+
+    expect(actions.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Revolut" }),
+    );
+  });
+
+  it.each(["Chantier Dupont", "Chantier Martin"])(
+    "is offered on %s",
+    async (name) => {
+      const view = await menuOf(name);
+
+      expect(view.getByText("Noter un virement")).toBeTruthy();
+    },
+  );
+
+  it.each(["Crédit auto", "Chantier Lyon", "Ancien"])(
+    "is absent on %s",
+    async (name) => {
+      const view = await menuOf(name);
+
+      expect(view.queryByText("Noter un virement")).toBeNull();
+    },
+  );
 });
 
 describe("a row at large text", () => {

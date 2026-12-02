@@ -77,6 +77,8 @@ export const ENDPOINTS = {
   assetHistory: (id: string) => `/assets/${id}/history`,
   assetBudgetImpact: (id: string) => `/assets/${id}/budget-impact`,
   assetSnapshots: "/assets/snapshots",
+  assetTransfers: "/assets/transfers",
+  assetTransfer: (id: string) => `/assets/transfers/${id}`,
   assetCategories: "/asset-categories",
   assetCategory: (id: string) => `/asset-categories/${id}`,
 

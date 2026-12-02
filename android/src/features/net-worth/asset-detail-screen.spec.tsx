@@ -105,6 +105,19 @@ jest.mock("@/features/net-worth/components/delete-asset-dialog", () => {
   };
 });
 
+jest.mock("@/features/net-worth/components/transfer-sheet", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    TransferSheet: ({
+      fromId,
+      transfer,
+    }: {
+      fromId?: string;
+      transfer?: { id: string };
+    }) => <Text>{`transfer-sheet:${transfer?.id ?? fromId}`}</Text>,
+  };
+});
+
 const NOW = new Date("2026-11-24T12:00:00.000Z");
 const NBSP = " ";
 const NOV_1 = "2026-11-01T10:00:00.000Z";
@@ -542,6 +555,61 @@ describe("the detail of an element (PUL-379)", () => {
         screen.queryByText("Cet élément n'est plus disponible"),
       ).toBeNull();
     });
+  });
+});
+
+describe("« Noter un virement » in the detail (PUL-393 CA1, CA8)", () => {
+  const TRANSFER_ID = "00000000-0000-4000-8000-0000000000f1";
+  const transferLine: AssetHistoryEntry = {
+    type: "movement",
+    id: TRANSFER_ID,
+    at: "2026-11-12T09:00:00.000Z",
+    name: "Virement vers Livret",
+    effect: -600,
+    supersededAt: null,
+    transfer: {
+      id: TRANSFER_ID,
+      fromAssetId: COMPTE_COURANT,
+      toAssetId: LIVRET,
+      amount: 600,
+      transferredAt: "2026-11-12T09:00:00.000Z",
+      isCreation: false,
+      label: { kind: "to", name: "Livret", nameStartsWithVowel: false },
+    },
+  };
+
+  it("sits right after « Modifier » in the bar and opens the sheet on this account", async () => {
+    await open(COMPTE_COURANT);
+    await screen.findByText("Salaire");
+
+    const labels = screen
+      .getAllByLabelText(/^(Modifier|Noter un virement)$/)
+      .map((node) => node.props.accessibilityLabel);
+    expect(labels).toEqual(["Modifier", "Noter un virement"]);
+    await fireEvent.press(screen.getByLabelText("Noter un virement"));
+
+    expect(screen.getByText(`transfer-sheet:${COMPTE_COURANT}`)).toBeTruthy();
+  });
+
+  it("is absent on a debt", async () => {
+    pages[`${CARTE}:`] = page(carte, [snapshot(13, NOV_1, 200)]);
+    await open(CARTE);
+    await screen.findByLabelText("Modifier");
+
+    expect(screen.queryByLabelText("Noter un virement")).toBeNull();
+  });
+
+  it("opens a transfer line on a tap, and leaves the other lines inert", async () => {
+    pages[`${COMPTE_COURANT}:`] = page(compteCourant, [transferLine, LOYER]);
+    await open(COMPTE_COURANT);
+    await screen.findByText("Virement vers Livret");
+
+    expect(screen.queryByRole("button", { name: /^Loyer, / })).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: /^Virement vers Livret, / }),
+    );
+
+    expect(screen.getByText(`transfer-sheet:${TRANSFER_ID}`)).toBeTruthy();
   });
 });
 
