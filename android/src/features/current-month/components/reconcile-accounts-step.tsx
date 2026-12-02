@@ -38,6 +38,9 @@ interface ReconcileAccountsStepProps {
   onRemove: (id: number) => void;
   onAddAccount: () => void;
   onAddOwe: () => void;
+  /** Names of the separated accounts chosen; `null` hides the question: nothing to choose from. */
+  chosenNames: string[] | null;
+  onChooseSeparated: () => void;
 }
 
 /**
@@ -57,6 +60,8 @@ export function ReconcileAccountsStep({
   onRemove,
   onAddAccount,
   onAddOwe,
+  chosenNames,
+  onChooseSeparated,
 }: ReconcileAccountsStepProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -146,6 +151,26 @@ export function ReconcileAccountsStep({
             : formatCurrency(summary.totalCents / CENTS_PER_UNIT, currency)}
         </Amount>
       </View>
+      {rows !== null && chosenNames !== null && (
+        <View style={styles.help}>
+          <Text variant="bodyMedium" style={muted} textBreakStrategy="balanced">
+            {t("home.reconcile.accounts.separatedQuestion")}
+          </Text>
+          {chosenNames.length > 0 && (
+            <Text variant="bodyMedium" testID="reconcile-separated-chosen">
+              {chosenNames.join(", ")}
+            </Text>
+          )}
+          <Button
+            mode="outlined"
+            onPress={onChooseSeparated}
+            style={styles.choose}
+            testID="reconcile-separated-choose"
+          >
+            {t("home.reconcile.accounts.separatedChoose")}
+          </Button>
+        </View>
+      )}
     </>
   );
 }
@@ -156,6 +181,7 @@ const styles = StyleSheet.create({
   // it starts on the sentence's edge.
   add: { alignSelf: "flex-start", marginLeft: -(SPACING.sm + SPACING.xs) },
   addContent: { minHeight: TOUCH_TARGET },
+  choose: { alignSelf: "flex-start" },
   help: { gap: SPACING.xs },
   total: {
     flexDirection: "row",

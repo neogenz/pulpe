@@ -117,7 +117,7 @@ describe("planAccountLinks", () => {
     ).toBe(true);
   });
 
-  it("snapshots picked items, links new ones, unlinks dropped ones, never creates", () => {
+  it("links new items, unlinks dropped ones, and plans no balance (CA9)", () => {
     const plan = planAccountLinks(
       [
         { ...assetRow(0, IDLE), amountText: "-80,5" },
@@ -126,36 +126,10 @@ describe("planAccountLinks", () => {
       ],
       [FOLLOWED, IDLE, CARD],
     );
-    expect(plan).toEqual({
-      links: ["b"],
-      unlinks: ["a"],
-      snapshots: [
-        { assetId: "b", value: -80.5 },
-        { assetId: "card", value: 800 },
-      ],
-    });
+    expect(plan).toStrictEqual({ links: ["b"], unlinks: ["a"] });
   });
 
-  it("records a debt by its remaining balance, a positive figure", () => {
-    const plan = planAccountLinks(
-      [{ ...assetRow(0, CARD), amountText: "-800" }],
-      [CARD],
-    );
-    expect(plan.snapshots).toEqual([{ assetId: "card", value: 800 }]);
-  });
-
-  it.each(["800", "-800"])(
-    "records a debt of %s as 800, never negative",
-    (typed) => {
-      const plan = planAccountLinks(
-        [{ ...assetRow(0, CARD), amountText: typed }],
-        [CARD],
-      );
-      expect(plan.snapshots).toEqual([{ assetId: "card", value: 800 }]);
-    },
-  );
-
-  it("keeps a followed account with no balance typed, without a snapshot", () => {
+  it("keeps a followed account with no balance typed, so nothing is written", () => {
     expect(
       isEmptyPlan(planAccountLinks(seedRows([FOLLOWED], []), [FOLLOWED])),
     ).toBe(true);
@@ -214,10 +188,11 @@ describe("restoreRows", () => {
       ...drafted[1],
       account: { kind: "free" },
     });
-    // Nothing is left to write to the gone item.
-    expect(planAccountLinks(rows, linked.assets).snapshots).toEqual([
-      { assetId: "a", value: 1000 },
-    ]);
+    // Nothing is left to follow on the gone item.
+    expect(planAccountLinks(rows, linked.assets)).toEqual({
+      links: [],
+      unlinks: [],
+    });
   });
 
   it("keeps every link while Mon patrimoine cannot be read", () => {

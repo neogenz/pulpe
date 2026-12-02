@@ -557,7 +557,7 @@ it("reopens the reconciliation a lock took away, on its own month only", async (
       transactions: [],
     },
   };
-  const draft = { rows: [], hasCompleted: false };
+  const draft = { rows: [], chosenIds: [], hasCompleted: false };
   Object.assign(mockCurrentMonth, readyMonth(), loaded);
   keepReconcileDraft({ budgetId: "budget-1", ...draft });
   const view = await render(<HomeScreen />);

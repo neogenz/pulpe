@@ -1,6 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
-import type { Asset, BudgetLine, NetWorth, Transaction } from "pulpe-shared";
+import type {
+  Asset,
+  BudgetLine,
+  NetWorth,
+  SeparatedAccountMovements,
+  Transaction,
+} from "pulpe-shared";
 
 import { captureEvent } from "@/core/observability/analytics";
 
@@ -50,7 +56,13 @@ const mockNetWorth: {
   isOn: boolean;
   isFetching: boolean;
   data: NetWorth | undefined;
-} = { isOn: false, isFetching: false, data: undefined };
+  refetch: jest.Mock;
+} = {
+  isOn: false,
+  isFetching: false,
+  data: undefined,
+  refetch: jest.fn(() => Promise.resolve()),
+};
 /** `null`: flag off. `undefined`: still loading. Else the flag is on with this data. */
 function offer(linked: LinkedAccounts | null | undefined) {
   mockNetWorth.isOn = linked !== null;
@@ -165,11 +177,12 @@ jest.mock("@/core/ui/notice", () => {
     Notice: ({
       visible,
       children,
+      testID,
     }: {
       visible: boolean;
       children: React.ReactNode;
-    }) =>
-      visible ? <Text testID="reconcile-error-notice">{children}</Text> : null,
+      testID?: string;
+    }) => (visible ? <Text testID={testID}>{children}</Text> : null),
   };
 });
 jest.mock("react-native-paper", () => {
@@ -181,13 +194,16 @@ jest.mock("react-native-paper", () => {
       onPress,
       disabled,
       accessibilityLabel,
+      testID,
     }: {
       children: React.ReactNode;
       onPress?: () => void;
       disabled?: boolean;
       accessibilityLabel?: string;
+      testID?: string;
     }) => (
       <Pressable
+        testID={testID}
         onPress={onPress}
         disabled={disabled}
         accessibilityLabel={accessibilityLabel}
@@ -212,6 +228,7 @@ jest.mock("react-native-paper", () => {
       />
     ),
     ActivityIndicator: () => <View testID="reconcile-loading" />,
+    Checkbox: () => null,
     Icon: () => null,
     ProgressBar: () => <View testID="reconcile-progress" />,
     Text,
@@ -369,12 +386,14 @@ function renderSheet(
   budgetLines: BudgetLine[] = [],
   /** Needed by the real mutation hook, which the one wire-level test uses. */
   withQueryClient = false,
+  separatedAccounts: SeparatedAccountMovements[] = [],
 ) {
   const month: ReconcileMonth = {
     realized: { ...REALIZED, ...realized },
     available: 900,
     budgetLines,
     transactions,
+    separatedAccounts,
   };
   const props = {
     isVisible: true,
@@ -433,6 +452,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockSeenGuide = true;
   Object.assign(mockCreate, { isPending: false, isError: false });
+  mockFollow.isError = false;
   mockCreateHook = () => mockCreate;
   mockPayDay = null;
   offer(null);
@@ -480,6 +500,7 @@ describe("guide", () => {
     available: 900,
     budgetLines: [],
     transactions: [],
+    separatedAccounts: [],
   };
   async function open() {
     const { props, view } = renderSheet();
@@ -613,7 +634,7 @@ describe("with Mon patrimoine", () => {
     expect(mockFollow.mutate).not.toHaveBeenCalled();
   });
 
-  it("opens on my followed accounts and writes the finished ones on completion", async () => {
+  it("opens on my followed accounts and follows the finished ones on completion, with no balance", async () => {
     offer(
       linked(
         account("a", true),
@@ -624,8 +645,8 @@ describe("with Mon patrimoine", () => {
     const view = await renderSheet(REALIZED_LEVEL).view;
     expect(view.getByText("Compte a")).toBeTruthy();
     expect(
-      view.getAllByText("home.reconcile.accounts.linkedCaption"),
-    ).toHaveLength(2);
+      view.queryByText("home.reconcile.accounts.linkedCaption"),
+    ).toBeNull();
     expect(
       view.getAllByText("home.reconcile.accounts.cardCaption"),
     ).toHaveLength(1);
@@ -648,10 +669,6 @@ describe("with Mon patrimoine", () => {
     expect(mockFollow.mutate).toHaveBeenCalledWith({
       links: ["b"],
       unlinks: ["a"],
-      snapshots: [
-        { assetId: "card", value: 500 },
-        { assetId: "b", value: 2000 },
-      ],
     });
   });
 
@@ -698,6 +715,7 @@ describe("with Mon patrimoine", () => {
           account: { kind: "asset", id: "gone" },
         },
       ],
+      chosenIds: [],
     });
     const view = await renderSheet(REALIZED).view;
     expect(
@@ -706,11 +724,8 @@ describe("with Mon patrimoine", () => {
     await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
     await fireEvent.press(view.getByText(NOTE_INCOME));
     await act(() => mockCreate.mutate.mock.calls[0][1].onSuccess());
-    expect(mockFollow.mutate).toHaveBeenCalledWith({
-      links: [],
-      unlinks: [],
-      snapshots: [{ assetId: "a", value: 1500 }],
-    });
+    // Followed and kept: nothing to write, and nothing aimed at the gone item.
+    expect(mockFollow.mutate).not.toHaveBeenCalled();
   });
 
   it("gives a new row its own id: nothing is inherited from a removed one", async () => {
@@ -736,20 +751,26 @@ describe("with Mon patrimoine", () => {
     ).toBeNull();
   });
 
-  it("saves the balances once, as they stand when the sheet closes after a completed comparison", async () => {
-    offer(linked(account("a", true)));
+  it("follows once, as the rows stand when the sheet closes after a completed comparison", async () => {
+    offer(linked(account("a", true), account("b", false)));
     const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
     const view = await pending;
     await reachVerdict(view, "4000");
     await fireEvent.press(view.getByLabelText("android-back"));
+    await fireEvent.press(
+      view.getByLabelText("home.reconcile.accounts.remove:Compte a"),
+    );
+    await fireEvent.press(view.getByText("home.reconcile.accounts.addAccount"));
+    await fireEvent.press(view.getByTestId("reconcile-add-asset-b"));
     await fireEvent.changeText(view.getByLabelText(BALANCE), "4200");
     await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
     await fireEvent.press(view.getByText("home.reconcile.compare.finish"));
 
     expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
-    expect(mockFollow.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ snapshots: [{ assetId: "a", value: 4200 }] }),
-    );
+    expect(mockFollow.mutate).toHaveBeenCalledWith({
+      links: ["b"],
+      unlinks: ["a"],
+    });
 
     // The next opening, left before its end, saves nothing more.
     await view.rerender(
@@ -907,6 +928,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
     keepReconcileDraft({
       budgetId: "budget-1",
       rows: drafted,
+      chosenIds: [],
     });
     offer(undefined);
     const view = await renderSheet().view;
@@ -917,6 +939,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
     keepReconcileDraft({
       budgetId: "budget-1",
       rows: drafted,
+      chosenIds: [],
     });
     // Flag on, nothing came back: a network error.
     offer(undefined);
@@ -937,6 +960,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
     keepReconcileDraft({
       budgetId: "budget-1",
       rows: drafted,
+      chosenIds: [],
     });
     offer(null);
     const view = await renderSheet().view;
@@ -1130,25 +1154,32 @@ describe("step 2", () => {
     expect(view.getByText("Essence")).toBeTruthy();
   });
 
-  // CA44, through the real create mutation with only the HTTP layer faked: the
-  // body posted for the gap carries no `accountId` with the flag off.
-  it("posts the gap movement without accountId", async () => {
-    mockCreateHook = jest.requireActual(
-      "@/features/transactions/transaction-mutations",
-    ).useCreateTransaction;
-    mockHttpPost.mockResolvedValue({ data: { id: "adjustment-1" } });
-    const view = await renderSheet(PULPE, [essence], [], true).view;
-    await reachVerdict(view, "930");
-    await fireEvent.press(
-      view.getByText("home.reconcile.compare.noExpenseMatches"),
-    );
-    await fireEvent.press(view.getByText(NOTE_EXPENSE));
+  // CA10, through the real create mutation with only the HTTP layer faked: the
+  // body posted for the gap carries no `accountId`, the flag on as off.
+  it.each([
+    ["on", { categories: [], assets: [] }],
+    ["off", null],
+  ])(
+    "posts the gap movement without accountId, the flag %s",
+    async (_, data) => {
+      offer(data);
+      mockCreateHook = jest.requireActual(
+        "@/features/transactions/transaction-mutations",
+      ).useCreateTransaction;
+      mockHttpPost.mockResolvedValue({ data: { id: "adjustment-1" } });
+      const view = await renderSheet(PULPE, [essence], [], true).view;
+      await reachVerdict(view, "930");
+      await fireEvent.press(
+        view.getByText("home.reconcile.compare.noExpenseMatches"),
+      );
+      await fireEvent.press(view.getByText(NOTE_EXPENSE));
 
-    await waitFor(() => expect(mockHttpPost).toHaveBeenCalledTimes(1));
-    const [endpoint, body] = mockHttpPost.mock.calls[0] as [string, object];
-    expect(endpoint).toBe("/transactions");
-    expect(body).not.toHaveProperty("accountId");
-  });
+      await waitFor(() => expect(mockHttpPost).toHaveBeenCalledTimes(1));
+      const [endpoint, body] = mockHttpPost.mock.calls[0] as [string, object];
+      expect(endpoint).toBe("/transactions");
+      expect(body).not.toHaveProperty("accountId");
+    },
+  );
 
   it("goes from « Aucune dépense ne correspond » to one entry with a stable id, completed once", async () => {
     const { props, view: pending } = renderSheet(PULPE, [essence]);
@@ -1489,4 +1520,291 @@ it("completes once when a write already out succeeds after the month went away",
   expect(captureEvent).toHaveBeenCalledTimes(1);
   expect(props.onRecorded).toHaveBeenCalledTimes(1);
   expect(props.onRecordFailed).not.toHaveBeenCalled();
+});
+
+describe("separated accounts (PUL-391)", () => {
+  const STAMP = "2026-11-18T10:00:00.000Z";
+  const dupont: Asset = {
+    ...account("dupont", false),
+    name: "Chantier Dupont",
+    separatedFromBudget: true,
+    latestValue: 20_000,
+  };
+  const commun: Asset = {
+    ...dupont,
+    id: "commun",
+    name: "Compte commun",
+    latestValue: 3000,
+  };
+  const carreleur: Transaction = {
+    id: "t-carreleur",
+    budgetId: "budget-1",
+    budgetLineId: null,
+    name: "Carreleur",
+    amount: 3000,
+    kind: "expense",
+    transactionDate: STAMP,
+    checkedAt: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    accountId: "dupont",
+  };
+  const section = (
+    accountId: string,
+    transactions: Transaction[],
+  ): SeparatedAccountMovements => ({
+    accountId,
+    accountName: "",
+    budgetLines: [],
+    transactions,
+  });
+  const offered = (...assets: Asset[]) =>
+    offer({
+      categories: [{ id: "type", name: "Comptes", total: 0 }],
+      assets,
+    });
+  const QUESTION = "home.reconcile.accounts.separatedQuestion";
+  const FIVE_THOUSAND = { realizedBalance: 5000 };
+
+  // Midday: the comparison reads today to date its candidates.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(2026, 10, 18, 12),
+      doNotFake: [
+        "nextTick",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+        "queueMicrotask",
+        "performance",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  async function choose(
+    view: Awaited<ReturnType<typeof renderSheet>["view"]>,
+    ...ids: string[]
+  ) {
+    await fireEvent.press(view.getByTestId("reconcile-separated-choose"));
+    for (const id of ids) {
+      await fireEvent.press(view.getByTestId(`reconcile-separated-${id}`));
+    }
+    await fireEvent.press(view.getByTestId("reconcile-separated-done"));
+  }
+
+  it("is never a balance line, a prefilled row or an addable one, and is not unfollowed (CA1)", async () => {
+    offered(account("a", true), { ...dupont, inPulpe: true });
+    const view = await renderSheet(FIVE_THOUSAND).view;
+
+    expect(view.getByText("Compte a")).toBeTruthy();
+    expect(view.queryByText("Chantier Dupont")).toBeNull();
+    await fireEvent.press(view.getByText("home.reconcile.accounts.addAccount"));
+    expect(view.queryByTestId("reconcile-add-asset-dupont")).toBeNull();
+    await fireEvent.press(view.getAllByLabelText("scrim")[1]);
+    await reachVerdict(view, "5000");
+    await fireEvent.press(view.getByText("home.reconcile.compare.finish"));
+    expect(mockFollow.mutate).not.toHaveBeenCalled();
+  });
+
+  it("asks only with the flag on and a separated account offered (CA2)", async () => {
+    offer(null);
+    mockNetWorth.data = {
+      assets: [dupont],
+      categories: [],
+    } as unknown as NetWorth;
+    expect((await renderSheet().view).queryByText(QUESTION)).toBeNull();
+
+    offered(account("a", true));
+    expect((await renderSheet().view).queryByText(QUESTION)).toBeNull();
+
+    offered(
+      account("a", true),
+      { ...dupont, currency: "EUR" },
+      {
+        ...dupont,
+        id: "old",
+        archivedAt: "2026-01-01",
+      },
+      { ...dupont, id: "debt", direction: "owe" },
+    );
+    expect((await renderSheet().view).queryByText(QUESTION)).toBeNull();
+
+    offered(account("a", true), dupont);
+    expect((await renderSheet().view).getByText(QUESTION)).toBeTruthy();
+  });
+
+  it("steps the form aside for « Choisir », lists each account with its value, and names the chosen (CA7)", async () => {
+    offered(dupont, commun);
+    const view = await renderSheet().view;
+
+    await fireEvent.press(view.getByTestId("reconcile-separated-choose"));
+    expect(view.queryByLabelText(AMOUNT)).toBeNull();
+    expect(view.getByText("Chantier Dupont")).toBeTruthy();
+    expect(view.getByText(/20’000\.00/)).toBeTruthy();
+    await fireEvent.press(view.getByTestId("reconcile-separated-dupont"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-commun"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-commun"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-done"));
+
+    expect(view.getByLabelText(AMOUNT)).toBeTruthy();
+    expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+      "Chantier Dupont",
+    );
+  });
+
+  it("shows the bank breakdown and finds no gap (CA3)", async () => {
+    offered(dupont, commun);
+    const view = await renderSheet(FIVE_THOUSAND).view;
+    await choose(view, "dupont");
+    await reachVerdict(view, "25000");
+
+    expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+    expect(view.getByText("home.reconcile.compare.atBank")).toBeTruthy();
+    expect(
+      view.getByText("home.reconcile.compare.deduction:Chantier Dupont"),
+    ).toBeTruthy();
+    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
+      /25’000\.00.*20’000\.00.*5’000\.00/,
+    );
+    expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
+  });
+
+  it("moves the gap with a second chosen account, and back when it is dropped (CA4)", async () => {
+    offered(dupont, commun);
+    const view = await renderSheet(FIVE_THOUSAND).view;
+    await choose(view, "dupont", "commun");
+    await reachVerdict(view, "25000");
+    expect(view.getByTestId("reconcile-step-heading")).toHaveTextContent(
+      "home.reconcile.compare.less:3’000.00 CHF",
+    );
+
+    await fireEvent.press(view.getByLabelText("android-back"));
+    await choose(view, "commun");
+    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+    expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+  });
+
+  it("keeps today's step with no account chosen", async () => {
+    offered(dupont);
+    const view = await renderSheet(FIVE_THOUSAND).view;
+    await reachVerdict(view, "5000");
+
+    expect(view.getByText("home.reconcile.compare.onAccounts")).toBeTruthy();
+    expect(view.queryByText("home.reconcile.compare.atBank")).toBeNull();
+  });
+
+  it("proposes a chosen account's movement only, points it, and reads the values again (CA8, CA5)", async () => {
+    const autre: Transaction = {
+      ...carreleur,
+      id: "t-autre",
+      name: "Autre",
+      accountId: "commun",
+    };
+    offered(dupont, commun);
+    const sections = [
+      section("dupont", [carreleur]),
+      section("commun", [autre]),
+    ];
+    const { props, view: pending } = renderSheet(
+      FIVE_THOUSAND,
+      [],
+      [],
+      false,
+      sections,
+    );
+    const view = await pending;
+    await choose(view, "dupont");
+    await reachVerdict(view, "22000");
+
+    expect(view.getByText("Carreleur")).toBeTruthy();
+    expect(view.queryByText("Autre")).toBeNull();
+
+    mockNetWorth.refetch.mockClear();
+    await fireEvent.press(view.getByText("Carreleur"));
+    expect(mockToggle.mutateAsync).toHaveBeenCalledWith({
+      source: "transaction",
+      sourceId: "t-carreleur",
+    });
+    expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
+
+    // What the re-read brings: the account holds 3 000 less, the movement is checked.
+    offered({ ...dupont, latestValue: 17_000 }, commun);
+    await view.rerender(
+      <ReconcileAccountsSheet
+        {...props}
+        month={{
+          ...props.month,
+          separatedAccounts: [
+            section("dupont", [{ ...carreleur, checkedAt: STAMP }]),
+            section("commun", [autre]),
+          ],
+        }}
+      />,
+    );
+    expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
+      /17’000\.00/,
+    );
+  });
+
+  it("follows no chosen account, and starts the next comparison with none (CA6)", async () => {
+    offered(dupont);
+    const { props, view: pending } = renderSheet(FIVE_THOUSAND);
+    const view = await pending;
+    await choose(view, "dupont");
+    await reachVerdict(view, "25000");
+    await fireEvent.press(view.getByText("home.reconcile.compare.finish"));
+
+    expect(mockFollow.mutate).not.toHaveBeenCalled();
+    await view.rerender(<ReconcileAccountsSheet {...props} />);
+    expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+  });
+
+  it("gives the choice back to the comparison the lock interrupted, to no other (CA6)", async () => {
+    offered(dupont);
+    const { props, view: pending } = renderSheet();
+    const view = await pending;
+    await choose(view, "dupont");
+
+    mockVaultStatus = "locked";
+    await view.unmount();
+    mockVaultStatus = "unlocked";
+    const reopened = await renderSheet().view;
+    expect(
+      reopened.getByTestId("reconcile-separated-chosen"),
+    ).toHaveTextContent("Chantier Dupont");
+
+    await fireEvent.press(reopened.getByLabelText("scrim"));
+    await reopened.rerender(<ReconcileAccountsSheet {...props} />);
+    expect(reopened.queryByTestId("reconcile-separated-chosen")).toBeNull();
+  });
+
+  it("drops a chosen account that is no longer offered when the values are read again", async () => {
+    offered(dupont);
+    const { props, view: pending } = renderSheet(FIVE_THOUSAND);
+    const view = await pending;
+    await choose(view, "dupont");
+
+    offered();
+    await view.rerender(<ReconcileAccountsSheet {...props} />);
+    expect(view.queryByText(QUESTION)).toBeNull();
+    await reachVerdict(view, "5000");
+    expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+    expect(view.queryByText("home.reconcile.compare.atBank")).toBeNull();
+  });
+
+  it("says so when following the accounts fails (CA9)", async () => {
+    mockFollow.isError = true;
+    const view = await renderSheet().view;
+
+    expect(view.getByTestId("reconcile-follow-error-notice")).toHaveTextContent(
+      "home.reconcile.followFailed",
+    );
+  });
 });

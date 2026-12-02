@@ -996,7 +996,6 @@
         "own": "Ho",
         "owe": "Devo",
         "remove": "Rimuovi %{name} dall'elenco",
-        "linkedCaption": "Aggiornato in Il mio patrimonio.",
         "cardCaption": "Tutto ciò che devi, acquisti recenti compresi. Non il tuo limite.",
         "cardHelp": "Paghi anche con carta di credito, PayPal o Klarna?",
         "addOwe": "Aggiungi ciò che devo",
@@ -1009,9 +1008,10 @@
           "newHint": "Solo per confrontare",
           "oweTitle": "Una somma che devo",
           "oweHint": "PayPal, Klarna, fattura programmata",
-          "fromNetWorth": "Da Il mio patrimonio",
-          "fromNetWorthHint": "Aggiornato con ciò che digiti"
-        }
+          "fromNetWorth": "Da Il mio patrimonio"
+        },
+        "separatedQuestion": "Una parte di questi soldi è su un conto separato?",
+        "separatedChoose": "Scegli"
       },
       "compare": {
         "stepLabel": "Passo 2 di 2",
@@ -1052,9 +1052,12 @@
         "salaryQuestion": "Il tuo stipendio è arrivato in anticipo?",
         "salaryComeBack": "Torna a confrontare il %{day}, giorno di paga.",
         "seeOtherReasons": "Vedi le altre ragioni",
-        "cardQuestion": "Hai pagato con carta di credito, PayPal o Klarna?"
+        "cardQuestion": "Hai pagato con carta di credito, PayPal o Klarna?",
+        "atBank": "In banca",
+        "deduction": "Di cui %{name}",
+        "forBudget": "Per il tuo budget"
       },
-      "followFailed": "Confronto fatto, ma non ho potuto salvare i tuoi saldi in Il mio patrimonio.",
+      "followFailed": "Confronto fatto, ma non sono riuscito a ricordare i tuoi conti.",
       "guide": {
         "help": "Rivedi la guida",
         "next": "Avanti",
@@ -1108,6 +1111,11 @@
         "savingsSample": "Conto risparmio",
         "toRemove": "Da togliere",
         "reviewAccounts": "Rivedi i miei conti"
+      },
+      "separated": {
+        "title": "Conti separati",
+        "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
+        "done": "OK"
       }
     },
     "reminderPrime": {

@@ -1,5 +1,7 @@
 import {
   availableAfterNote,
+  bankBreakdown,
+  type Asset,
   type BudgetLine,
   type ComparisonScreen,
   comparisonScreen,
@@ -15,6 +17,8 @@ import {
   periodIndex,
   rankedPointingCandidates,
   type ReconciliationVerdict,
+  type SeparatedAccountMovements,
+  type SeparatedDeduction,
   type SupportedCurrency,
   type Transaction,
   type TransactionCreate,
@@ -38,7 +42,6 @@ export function buildAdjustmentPayload(input: {
   name: string;
   adjustment: ReconciliationAdjustment;
   now: Date;
-  isNetWorthEnabled: boolean;
 }): TransactionCreate {
   const stamp = input.now.toISOString();
   return {
@@ -48,9 +51,6 @@ export function buildAdjustmentPayload(input: {
     kind: input.adjustment.kind,
     transactionDate: stamp,
     checkedAt: stamp,
-    // Explicit « Aucun »: absent, the server would apply the default account.
-    // Without the account field the request stays the pre-feature one.
-    ...(input.isNetWorthEnabled ? { accountId: null } : {}),
   };
 }
 
@@ -81,7 +81,12 @@ export interface SuggestionRow {
 }
 
 export interface Comparison {
+  /** « À la banque »: the typed total. */
   onAccounts: number;
+  /** One per chosen separated account; empty keeps « Sur tes comptes ». */
+  deductions: readonly SeparatedDeduction[];
+  /** « Pour ton budget »: the typed total minus the chosen accounts' values. */
+  forBudget: number;
   compared: number;
   /** The figure before the first check of this comparison, once a check moved it. */
   comparedBefore: number | null;
@@ -110,6 +115,11 @@ export function buildComparison(input: {
   available: number;
   budgetLines: BudgetLine[];
   transactions: Transaction[];
+  /** The separated accounts chosen for this comparison, as read now. */
+  chosen: Asset[];
+  /** Every separated account's movements of the month. */
+  separatedAccounts: SeparatedAccountMovements[];
+  currency: SupportedCurrency;
   comparedBefore: number | null;
   realizedBefore: number | null;
   isDismissed: boolean;
@@ -117,21 +127,35 @@ export function buildComparison(input: {
   today: Date;
 }): Comparison {
   const { budgetLines, transactions } = input;
-  const onAccounts = input.onAccountsCents / 100;
-  // Pulpe's side is the « Solde pointé » alone (spec.md §4).
-  const compared = input.realizedBalance;
-  const gap = moneyDifference(onAccounts, compared);
+  const { chosen, separatedAccounts } = input;
+  // Pulpe's side is the « Solde pointé » plus what the chosen accounts hold.
+  const breakdown = bankBreakdown({
+    totalCents: input.onAccountsCents,
+    realizedBalance: input.realizedBalance,
+    chosen,
+  });
+  const { bank: onAccounts, compared, gap } = breakdown;
+  const chosenIds = new Set(chosen.map(({ id }) => id));
+  const chosenSections = separatedAccounts.filter(({ accountId }) =>
+    chosenIds.has(accountId),
+  );
+  const separatedLines = chosenSections.flatMap((s) => s.budgetLines);
+  const separatedTransactions = chosenSections.flatMap((s) => s.transactions);
   const comparedBefore =
     input.comparedBefore === compared ? null : input.comparedBefore;
-  const suggestions = rankedPointingCandidates(
-    gap,
-    budgetLines,
-    transactions,
-  ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
+  const suggestions = rankedPointingCandidates(gap, budgetLines, transactions, {
+    accounts: chosen,
+    budgetLines: separatedAccounts.flatMap((s) => s.budgetLines),
+    transactions: separatedAccounts.flatMap((s) => s.transactions),
+    baseCurrency: input.currency,
+    now: input.today.toISOString(),
+  }).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
     const item =
       source === "budgetLine"
-        ? budgetLines.find((line) => line.id === id)
-        : transactions.find((transaction) => transaction.id === id);
+        ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
+        : [...transactions, ...separatedTransactions].find(
+            (transaction) => transaction.id === id,
+          );
     if (item === undefined) return [];
     return [
       {
@@ -150,9 +174,10 @@ export function buildComparison(input: {
   });
   // What the « À pointer » page lists: unchecked movements and prévisions, savings withdrawals aside.
   const toCheckCount =
-    transactions.filter((transaction) => transaction.checkedAt === null)
-      .length +
-    budgetLines.filter(
+    [...transactions, ...separatedTransactions].filter(
+      (transaction) => transaction.checkedAt === null,
+    ).length +
+    [...budgetLines, ...separatedLines].filter(
       (line) => line.checkedAt === null && isPointableLine(line),
     ).length;
 
@@ -171,6 +196,8 @@ export function buildComparison(input: {
 
   return {
     onAccounts,
+    deductions: breakdown.deductions,
+    forBudget: breakdown.forBudget,
     compared,
     comparedBefore,
     realized: input.realizedBalance,
@@ -201,7 +228,7 @@ export function buildComparison(input: {
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({
       available: input.available,
-      compared,
+      compared: input.realizedBalance,
     }),
     nextPayDay: nextStart.getDate(),
   };

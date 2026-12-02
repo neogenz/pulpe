@@ -996,7 +996,6 @@
         "own": "I have",
         "owe": "I owe",
         "remove": "Remove %{name} from the list",
-        "linkedCaption": "Updated in My net worth.",
         "cardCaption": "Everything you owe, recent purchases included. Not your limit.",
         "cardHelp": "Do you also pay by credit card, PayPal or Klarna?",
         "addOwe": "Add what I owe",
@@ -1009,9 +1008,10 @@
           "newHint": "Just to compare",
           "oweTitle": "An amount I owe",
           "oweHint": "PayPal, Klarna, scheduled bill",
-          "fromNetWorth": "From My net worth",
-          "fromNetWorthHint": "Updated with what you type"
-        }
+          "fromNetWorth": "From My net worth"
+        },
+        "separatedQuestion": "Is some of this money in a separate account?",
+        "separatedChoose": "Choose"
       },
       "compare": {
         "stepLabel": "Step 2 of 2",
@@ -1052,9 +1052,12 @@
         "salaryQuestion": "Did your salary come in early?",
         "salaryComeBack": "Compare again on the %{day}, your pay day.",
         "seeOtherReasons": "See other reasons",
-        "cardQuestion": "Did you pay by credit card, PayPal or Klarna?"
+        "cardQuestion": "Did you pay by credit card, PayPal or Klarna?",
+        "atBank": "At the bank",
+        "deduction": "Of which %{name}",
+        "forBudget": "For your budget"
       },
-      "followFailed": "Comparison done, but I couldn't save your balances in My net worth.",
+      "followFailed": "Comparison done, but I couldn't remember your accounts.",
       "guide": {
         "help": "Show the guide again",
         "next": "Next",
@@ -1108,6 +1111,11 @@
         "savingsSample": "Savings account",
         "toRemove": "To remove",
         "reviewAccounts": "Review my accounts"
+      },
+      "separated": {
+        "title": "Separate accounts",
+        "hint": "Tick the ones whose money is in an account you are comparing.",
+        "done": "OK"
       }
     },
     "reminderPrime": {

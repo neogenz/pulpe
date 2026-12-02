@@ -375,6 +375,7 @@ function ToPoint({ month }: { month: LoadedMonth }) {
                 available: viewModel.metrics.remaining,
                 budgetLines,
                 transactions,
+                separatedAccounts,
               }
             : null
         }

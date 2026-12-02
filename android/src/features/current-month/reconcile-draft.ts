@@ -10,6 +10,8 @@ import type { AccountRow } from "./reconcile-account-links";
 export interface ReconcileDraft {
   budgetId: string;
   rows: AccountRow[];
+  /** The separated accounts chosen in this comparison, never kept for the next one. */
+  chosenIds: string[];
 }
 
 let kept: ReconcileDraft | null = null;

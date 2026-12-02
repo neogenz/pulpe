@@ -167,10 +167,7 @@ export function ReconcileCompareStep({
           </View>
           <View style={card} testID="reconcile-matched">
             {/* The figure the lines below start from, to redo the sum by eye. */}
-            <Figure
-              label={t("home.reconcile.compare.onAccounts")}
-              amount={money(comparison.onAccounts, currency)}
-            />
+            <BankFigures comparison={comparison} currency={currency} />
             {matched.stillPlanned !== 0 && (
               <Figure
                 label={t(
@@ -200,10 +197,7 @@ export function ReconcileCompareStep({
         </>
       ) : (
         <View style={card} testID="reconcile-figures">
-          <Figure
-            label={t("home.reconcile.compare.onAccounts")}
-            amount={money(comparison.onAccounts, currency)}
-          />
+          <BankFigures comparison={comparison} currency={currency} />
           {/* One stop for TalkBack, the new figure before the one it replaces. */}
           <View
             style={stacks ? styles.stacked : styles.figure}
@@ -446,6 +440,48 @@ function offersSaving(comparison: Comparison): boolean {
 /** A large font puts an amount under its label, as iOS does at accessibility sizes. */
 function useStacksAmounts(): boolean {
   return useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+}
+
+/**
+ * What the bank shows: « Sur tes comptes », or, with separated accounts chosen,
+ * « À la banque », what each holds and « Pour ton budget ».
+ */
+function BankFigures({
+  comparison,
+  currency,
+}: {
+  comparison: Comparison;
+  currency: SupportedCurrency;
+}) {
+  const { t } = useTranslation();
+  const { deductions } = comparison;
+  if (deductions.length === 0) {
+    return (
+      <Figure
+        label={t("home.reconcile.compare.onAccounts")}
+        amount={money(comparison.onAccounts, currency)}
+      />
+    );
+  }
+  return (
+    <>
+      <Figure
+        label={t("home.reconcile.compare.atBank")}
+        amount={money(comparison.onAccounts, currency)}
+      />
+      {deductions.map(({ accountId, name, value }) => (
+        <Figure
+          key={accountId}
+          label={t("home.reconcile.compare.deduction", { name })}
+          amount={signed(0 - value, currency)}
+        />
+      ))}
+      <Figure
+        label={t("home.reconcile.compare.forBudget")}
+        amount={money(comparison.forBudget, currency)}
+      />
+    </>
+  );
 }
 
 function Figure({ label, amount }: { label: string; amount: string }) {

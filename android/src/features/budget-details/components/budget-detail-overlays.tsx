@@ -2,6 +2,7 @@ import {
   type BudgetPeriod,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
 } from "pulpe-shared";
@@ -49,6 +50,8 @@ interface BudgetDetailOverlaysProps {
   viewModel: CurrentMonthViewModel | null;
   /** The whole month, for « Rattraper ». */
   ledger: MonthLedger;
+  /** The month's movements of each separated account, for « Comparer avec mes comptes ». */
+  separatedAccounts: SeparatedAccountMovements[];
   /** The month in a sentence: « novembre ». */
   monthName: string;
 }
@@ -66,6 +69,7 @@ export const BudgetDetailOverlays = forwardRef<
     missingAmount,
     viewModel,
     ledger,
+    separatedAccounts,
     monthName,
   },
   ref,
@@ -355,6 +359,7 @@ export const BudgetDetailOverlays = forwardRef<
                 available: viewModel.metrics.remaining,
                 budgetLines: ledger.lines,
                 transactions: ledger.transactions,
+                separatedAccounts,
               }
             : null
         }

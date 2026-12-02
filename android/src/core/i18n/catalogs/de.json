@@ -996,7 +996,6 @@
         "own": "Ich habe",
         "owe": "Ich schulde",
         "remove": "%{name} aus der Liste entfernen",
-        "linkedCaption": "In Mein Vermögen aktualisiert.",
         "cardCaption": "Alles, was du schuldest, auch die letzten Einkäufe. Nicht dein Limit.",
         "cardHelp": "Zahlst du auch mit Kreditkarte, PayPal oder Klarna?",
         "addOwe": "Hinzufügen, was ich schulde",
@@ -1009,9 +1008,10 @@
           "newHint": "Nur zum Vergleichen",
           "oweTitle": "Ein Betrag, den ich schulde",
           "oweHint": "PayPal, Klarna, geplante Rechnung",
-          "fromNetWorth": "Aus Mein Vermögen",
-          "fromNetWorthHint": "Wird mit deiner Eingabe aktualisiert"
-        }
+          "fromNetWorth": "Aus Mein Vermögen"
+        },
+        "separatedQuestion": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
+        "separatedChoose": "Auswählen"
       },
       "compare": {
         "stepLabel": "Schritt 2 von 2",
@@ -1052,9 +1052,12 @@
         "salaryQuestion": "Ist dein Lohn früher gekommen?",
         "salaryComeBack": "Vergleich am %{day}. nochmal, an deinem Zahltag.",
         "seeOtherReasons": "Andere Gründe ansehen",
-        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?"
+        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?",
+        "atBank": "Bei der Bank",
+        "deduction": "Davon %{name}",
+        "forBudget": "Für dein Budget"
       },
-      "followFailed": "Vergleich erledigt, aber ich konnte deine Salden nicht in Mein Vermögen speichern.",
+      "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "guide": {
         "help": "Anleitung nochmals ansehen",
         "next": "Weiter",
@@ -1108,6 +1111,11 @@
         "savingsSample": "Sparkonto",
         "toRemove": "Entfernen",
         "reviewAccounts": "Meine Konten prüfen"
+      },
+      "separated": {
+        "title": "Getrennte Konten",
+        "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
+        "done": "OK"
       }
     },
     "reminderPrime": {

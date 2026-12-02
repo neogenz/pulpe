@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { AccessibilityInfo, Text } from "react-native";
 
+import { contractAssets } from "@/core/testing/net-worth-accounts";
+
 import { buildComparison } from "../reconciliation";
 import {
   arrowed,
@@ -62,6 +64,9 @@ const happyPath = {
   available: 900,
   budgetLines: [assurance],
   transactions: [essence],
+  chosen: [],
+  separatedAccounts: [],
+  currency: "CHF" as const,
   comparedBefore: null,
   realizedBefore: null,
   isDismissed: false,
@@ -360,4 +365,55 @@ it("asks about less on the accounts with a true minus, as on web and iOS", async
   expect(view.getByTestId("reconcile-large-gap")).toHaveTextContent(
     "home.reconcile.compare.largeGapQuestion:−550.00 CHF",
   );
+});
+
+describe("with a separated account chosen", () => {
+  const chantier = {
+    ...contractAssets()[0],
+    id: "chantier",
+    name: "Chantier Dupont",
+    separatedFromBudget: true,
+    latestValue: 20_000,
+  };
+  const onBank = {
+    ...happyPath,
+    budgetLines: [],
+    transactions: [],
+    realizedBalance: 5000,
+    onAccountsCents: 2_500_000,
+    chosen: [chantier],
+  };
+
+  it("replaces « Sur tes comptes » by the bank, what the account holds and the budget's share (CA3)", async () => {
+    const view = await renderStep(buildComparison(onBank)).view;
+
+    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
+      /^home\.reconcile\.compare\.atBank25’000\.00 CHF.*deduction:Chantier Dupont−20’000\.00 CHF.*forBudget5’000\.00 CHF.*toSpend/,
+    );
+    expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
+  });
+
+  it("keeps the breakdown above « Dans Pulpe, déjà coché » while a gap remains", async () => {
+    const view = await renderStep(
+      buildComparison({ ...onBank, onAccountsCents: 2_200_000 }),
+    ).view;
+
+    expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
+      /atBank22’000\.00 CHF.*−20’000\.00 CHF.*forBudget2’000\.00 CHF.*inPulpe5’000\.00 CHF/,
+    );
+  });
+
+  it("shows an overdrawn account with a plus (CA7)", async () => {
+    const view = await renderStep(
+      buildComparison({
+        ...onBank,
+        onAccountsCents: 2_500_000,
+        chosen: [{ ...chantier, latestValue: -500 }],
+      }),
+    ).view;
+
+    expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
+      /deduction:Chantier Dupont\+500\.00 CHF.*forBudget25’500\.00 CHF/,
+    );
+  });
 });

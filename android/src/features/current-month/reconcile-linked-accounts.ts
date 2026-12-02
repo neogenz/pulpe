@@ -1,15 +1,17 @@
 import {
+  accountChoices,
   type Asset,
   type AssetCategory,
   FEATURE_FLAGS,
   type SupportedCurrency,
 } from "pulpe-shared";
+import { useEffect } from "react";
 
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 export interface LinkedAccounts {
-  /** Active items in this currency, mine or owed, followed or not. */
+  /** The budget side's active items in this currency, mine or owed, followed or not. Never a separated one. */
   assets: Asset[];
   /** Their Types, in the order of Mon patrimoine. */
   categories: AssetCategory[];
@@ -30,10 +32,35 @@ export function useReconcileLinkedAccounts(
   if (!isEnabled) return null;
   if (netWorth.isFetching) return undefined;
   if (netWorth.data === undefined) return null;
+  const { own, owe } = accountChoices(netWorth.data.assets, {
+    list: "reconcile",
+    currency,
+  });
+  return { categories: netWorth.data.categories, assets: [...own, ...owe] };
+}
+
+/**
+ * The separated accounts « Choisir » offers, with their current value: read
+ * again at each opening and after each pointing, and kept while it reads.
+ */
+export function useReconcileSeparatedAccounts(
+  isOpen: boolean,
+  currency: SupportedCurrency,
+) {
+  const isEnabled = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
+  const netWorth = useNetWorth(isEnabled && isOpen);
+  const { refetch } = netWorth;
+  useEffect(() => {
+    if (isEnabled && isOpen) void refetch({ cancelRefetch: false });
+  }, [isEnabled, isOpen, refetch]);
+
+  const accounts = netWorth.data
+    ? accountChoices(netWorth.data.assets, { list: "reconcile", currency })
+        .separated
+    : [];
   return {
-    categories: netWorth.data.categories,
-    assets: netWorth.data.assets.filter(
-      (asset) => asset.archivedAt === null && asset.currency === currency,
-    ),
+    accounts: isEnabled ? accounts : [],
+    // `refetch` ignores `enabled`: with the flag off nothing is read.
+    reread: () => (isEnabled ? refetch() : Promise.resolve()),
   };
 }

@@ -1,4 +1,10 @@
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import type {
+  BudgetLine,
+  SeparatedAccountMovements,
+  Transaction,
+} from "pulpe-shared";
+
+import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import { buildAdjustmentPayload, buildComparison } from "./reconciliation";
 
@@ -6,7 +12,7 @@ import { buildAdjustmentPayload, buildComparison } from "./reconciliation";
 // `shared/src/calculators/account-reconciliation.spec.ts`.
 
 describe("buildAdjustmentPayload", () => {
-  it("writes one checked, free entry on the active budget, with no account (CA44)", () => {
+  it("writes one checked, free entry on the active budget, and no account: the server picks the default one (CA10)", () => {
     const now = new Date("2026-10-02T09:30:00.000Z");
 
     expect(
@@ -15,29 +21,15 @@ describe("buildAdjustmentPayload", () => {
         name: "  Ajustement ",
         adjustment: { kind: "expense", amount: 170.3 },
         now,
-        isNetWorthEnabled: true,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       budgetId: "budget-1",
       name: "Ajustement",
       amount: 170.3,
       kind: "expense",
       transactionDate: "2026-10-02T09:30:00.000Z",
       checkedAt: "2026-10-02T09:30:00.000Z",
-      accountId: null,
     });
-  });
-
-  it("states no account at all with the flag off (CA2)", () => {
-    expect(
-      buildAdjustmentPayload({
-        budgetId: "budget-1",
-        name: "Ajustement",
-        adjustment: { kind: "expense", amount: 170.3 },
-        now: new Date("2026-10-02T09:30:00.000Z"),
-        isNetWorthEnabled: false,
-      }),
-    ).not.toHaveProperty("accountId");
   });
 });
 
@@ -84,6 +76,9 @@ describe("buildComparison", () => {
     available: 900,
     budgetLines: [assurance, withdrawal],
     transactions: [essence],
+    chosen: [],
+    separatedAccounts: [],
+    currency: "CHF" as const,
     comparedBefore: null,
     realizedBefore: null,
     isDismissed: false,
@@ -203,6 +198,88 @@ describe("buildComparison", () => {
         isDismissed: true,
       }).screen,
     ).toBe("smallGap");
+  });
+
+  describe("separated accounts chosen (PUL-391)", () => {
+    const [, dupont] = separatedAccounts();
+    const commun = {
+      ...dupont,
+      id: "commun",
+      name: "Compte commun",
+      latestValue: 3000,
+    };
+    const carreleur: Transaction = {
+      ...essence,
+      id: "t-carreleur",
+      name: "Carreleur",
+      amount: 3000,
+      accountId: DUPONT,
+    };
+    const section = (
+      accountId: string,
+      transactions: Transaction[],
+    ): SeparatedAccountMovements => ({
+      accountId,
+      accountName: "",
+      budgetLines: [],
+      transactions,
+    });
+    const onBank = {
+      ...base,
+      onAccountsCents: 2_500_000,
+      realizedBalance: 5000,
+      budgetLines: [],
+      transactions: [],
+      chosen: [dupont],
+    };
+
+    it("takes the chosen value off the bank total and finds no gap (CA3)", () => {
+      expect(buildComparison(onBank)).toMatchObject({
+        onAccounts: 25_000,
+        deductions: [{ name: "Chantier Dupont", value: 20_000 }],
+        forBudget: 5000,
+        gap: 0,
+        screen: "matched",
+      });
+    });
+
+    it("a second chosen account moves the gap, and removing it brings it back (CA4)", () => {
+      expect(
+        buildComparison({ ...onBank, chosen: [dupont, commun] }),
+      ).toMatchObject({
+        forBudget: 2000,
+        gap: -3000,
+      });
+      expect(buildComparison(onBank).gap).toBe(0);
+    });
+
+    it("offers a chosen account's unchecked movement, never an unchosen one's (CA8)", () => {
+      const comparison = buildComparison({
+        ...onBank,
+        onAccountsCents: 2_200_000,
+        separatedAccounts: [
+          section(DUPONT, [carreleur]),
+          section("commun", [{ ...carreleur, id: "t-other", name: "Autre" }]),
+        ],
+      });
+
+      expect(comparison.gap).toBe(-3000);
+      expect(comparison.suggestions).toMatchObject([
+        { name: "Carreleur", source: "transaction", settles: true },
+      ]);
+      expect(comparison.othersCount).toBe(0);
+    });
+
+    it("offers no separated movement without a chosen account", () => {
+      expect(
+        buildComparison({
+          ...onBank,
+          chosen: [],
+          onAccountsCents: 502_000,
+          separatedAccounts: [section(DUPONT, [carreleur])],
+        }).suggestions,
+      ).toEqual([]);
+    });
   });
 
   describe("salary early", () => {

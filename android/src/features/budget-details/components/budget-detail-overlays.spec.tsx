@@ -111,6 +111,7 @@ async function renderOverlays(month = 10) {
           missingAmount={0}
           monthName="octobre"
           ledger={{ lines: [], transactions: [], rollover: -120 }}
+          separatedAccounts={[]}
           viewModel={buildCurrentMonthViewModel(
             {
               budget: {

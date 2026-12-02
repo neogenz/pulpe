@@ -838,6 +838,7 @@ export default function BudgetDetailScreen() {
           transactions: details.data.transactions,
           rollover: budget.rollover ?? 0,
         }}
+        separatedAccounts={details.data.separatedAccounts}
         monthName={monthName}
       />
     </View>

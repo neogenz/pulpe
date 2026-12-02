@@ -2,8 +2,8 @@ import {
   ANALYTICS_EVENTS,
   type BudgetLine,
   type ComparisonScreen,
-  FEATURE_FLAGS,
   partlySpentBudgetLines,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
   type TransactionCreate,
@@ -16,7 +16,6 @@ import { randomUUID } from "react-native-quick-crypto";
 import { hasClientKey } from "@/core/crypto/client-key-manager";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
-import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { Notice } from "@/core/ui/notice";
 import { FormModal } from "@/core/ui/sheet";
@@ -47,7 +46,10 @@ import {
 } from "../reconcile-account-links";
 import { keepReconcileDraft, reconcileDraft } from "../reconcile-draft";
 import { readFreeAccounts, saveFreeAccounts } from "../reconcile-free-accounts";
-import { useReconcileLinkedAccounts } from "../reconcile-linked-accounts";
+import {
+  useReconcileLinkedAccounts,
+  useReconcileSeparatedAccounts,
+} from "../reconcile-linked-accounts";
 import {
   buildAdjustmentPayload,
   buildComparison,
@@ -62,6 +64,7 @@ import {
   ReconcileAddAccountSheet,
 } from "./reconcile-add-account-sheet";
 import { ReconcileAccountsStep } from "./reconcile-accounts-step";
+import { ReconcileSeparatedSheet } from "./reconcile-separated-sheet";
 import {
   ReconcileCompareActions,
   ReconcileCompareStep,
@@ -85,6 +88,8 @@ export interface ReconcileMonth {
   /** Its live rows: pointing one from here moves the gap. */
   budgetLines: BudgetLine[];
   transactions: Transaction[];
+  /** The month's movements of each separated account: the chosen ones are offered for pointing. */
+  separatedAccounts: SeparatedAccountMovements[];
 }
 
 interface ReconcileAccountsSheetProps {
@@ -128,7 +133,6 @@ export function ReconcileAccountsSheet({
   const { t } = useTranslation();
   const create = useCreateTransaction("reconciliation");
   const follow = useFollowAccounts();
-  const isNetWorthEnabled = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
   const toggle = useToggleCheck(budgetId);
   const checksSettled = useChecksSettled();
   const payDayOfMonth = useUserSettings().data?.payDayOfMonth ?? null;
@@ -145,6 +149,15 @@ export function ReconcileAccountsSheet({
     if (isVisible) void loadFirstMovementState();
   }, [isVisible]);
   const linked = useReconcileLinkedAccounts(isVisible, currency);
+  // Read live, unlike the balance lines: their values move with each pointing.
+  const { accounts: separated, reread } = useReconcileSeparatedAccounts(
+    isVisible,
+    currency,
+  );
+  // This comparison's choice only: nothing stores it for the next one.
+  const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const [isSeparatedOpen, setSeparatedOpen] = useState(false);
+  const chosen = separated.filter(({ id }) => chosenIds.includes(id));
   // My accounts as this opening found them: its rows are seeded once, and a
   // refetch never reshuffles them. `undefined` until they are read, `null`
   // when « Mon patrimoine » is off: plain lines, nothing written there.
@@ -202,6 +215,7 @@ export function ReconcileAccountsSheet({
         : restoreRows(draft.rows, linked);
     setNextId(nextRowId(seeded));
     setRows(seeded);
+    setChosenIds(draft?.chosenIds ?? []);
   }
 
   const summary = summarizeRows(rows);
@@ -214,6 +228,9 @@ export function ReconcileAccountsSheet({
           available: month.available,
           budgetLines: month.budgetLines,
           transactions: month.transactions,
+          chosen,
+          separatedAccounts: month.separatedAccounts,
+          currency,
           comparedBefore: before?.compared ?? null,
           realizedBefore: before?.realized ?? null,
           isDismissed,
@@ -243,6 +260,7 @@ export function ReconcileAccountsSheet({
     setStep(1);
     setAccounts(undefined);
     setRows([FIRST_ROW]);
+    setSeparatedOpen(false);
     setAddOpen(false);
     setFocusRowId(null);
     setLeftRowIds(new Set());
@@ -281,7 +299,7 @@ export function ReconcileAccountsSheet({
   const keepUnderLock = useEffectEvent(() => {
     const isLocked = useVaultStore.getState().status === "locked";
     if (!isLocked || !isVisible || accounts === undefined) return;
-    keepReconcileDraft({ budgetId, rows });
+    keepReconcileDraft({ budgetId, rows, chosenIds });
   });
   useEffect(() => () => keepUnderLock(), []);
 
@@ -416,6 +434,8 @@ export function ReconcileAccountsSheet({
     } finally {
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
+      // The chosen accounts' values moved with the pointing: the gap reads them again.
+      await reread();
       setCheckingId(null);
     }
   }
@@ -441,7 +461,6 @@ export function ReconcileAccountsSheet({
               name: t("home.reconcile.compare.entryName"),
               adjustment,
               now: new Date(),
-              isNetWorthEnabled,
             }),
             id: randomUUID(),
           };
@@ -531,7 +550,8 @@ export function ReconcileAccountsSheet({
   return (
     <>
       <FormModal
-        isVisible={isVisible}
+        // Never two modals at once: the form steps aside for « Choisir ».
+        isVisible={isVisible && !isSeparatedOpen}
         // Out of a replay, the scrim and ✕ go back to the step, typed values kept.
         onDismiss={isGuideRequested && guide !== null ? guide.skip : dismiss}
         onBack={guide === null ? back : guide.skip}
@@ -577,6 +597,10 @@ export function ReconcileAccountsSheet({
             }
             onAddAccount={() => setAddOpen(true)}
             onAddOwe={() => addRow(freeRow(0, "owe"))}
+            chosenNames={
+              separated.length === 0 ? null : chosen.map(({ name }) => name)
+            }
+            onChooseSeparated={() => setSeparatedOpen(true)}
           />
         )}
 
@@ -605,6 +629,20 @@ export function ReconcileAccountsSheet({
           onChoose={answerReasons}
         />
       )}
+      <ReconcileSeparatedSheet
+        isVisible={isSeparatedOpen && isVisible}
+        onDismiss={() => setSeparatedOpen(false)}
+        accounts={separated}
+        chosenIds={chosenIds}
+        onToggle={(id) =>
+          setChosenIds((current) =>
+            current.includes(id)
+              ? current.filter((other) => other !== id)
+              : [...current, id],
+          )
+        }
+        currency={currency}
+      />
       <ReconcileAddAccountSheet
         isVisible={isAddOpen && isVisible}
         onDismiss={() => setAddOpen(false)}

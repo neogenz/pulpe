@@ -243,6 +243,7 @@ export default function HomeScreen() {
           available: loadedMonth.viewModel.metrics.remaining,
           budgetLines: loadedMonth.details.budgetLines,
           transactions: loadedMonth.details.transactions,
+          separatedAccounts: loadedMonth.details.separatedAccounts,
         }
       : null;
 
