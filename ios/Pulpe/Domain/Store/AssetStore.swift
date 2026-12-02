@@ -249,3 +249,13 @@ final class AssetStore: StoreProtocol {
         await forceRefresh()
     }
 }
+
+extension AssetStore {
+    /// The separated accounts with their value now, `nil` when this read failed: a failure keeps the
+    /// earlier assets, so only `error` tells it.
+    func separatedAccounts(currency: SupportedCurrency) async -> [Asset]? {
+        await forceRefresh()
+        guard error == nil else { return nil }
+        return AccountSides.accountChoices(activeAssets, request: .reconcile(currency: currency)).separated
+    }
+}

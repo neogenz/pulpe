@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The chosen accounts' values read again after a pointing (PUL-391), and « Noter un revenu » aimed at them.
+/// The chosen accounts' values read again after a pointing or a choice (PUL-391), and « Noter un revenu » aimed at them.
 @MainActor
 struct ReconcileSeparatedReloadTests {
     private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
@@ -132,30 +132,39 @@ struct ReconcileSeparatedReloadTests {
         #expect(flow.hasStaleSeparatedValues)
     }
 
-    @Test("choosing an account reads the values again, and a failed read blocks the gap until one succeeds")
-    func toggleSeparated_choosing_rereadsAndBlocksOnFailure() async {
+    @Test("a read after choosing an account blocks the gap until one succeeds")
+    func reloadSeparatedValues_afterChoosing_blocksOnFailure() async {
         // A pointing done with nothing chosen moved Chantier from 20 000 to 18 000 unseen.
         let flow = makeFlow(bank: "22000", chosen: false)
         var reads = 0
+        await flow.reloadSeparatedValues {
+            reads += 1
+            return nil
+        }
+        #expect(reads == 0)
 
-        await flow.toggleSeparated(id: "chantier") {
+        flow.toggleSeparated(id: "chantier")
+        await flow.reloadSeparatedValues {
             reads += 1
             return nil
         }
         #expect(reads == 1)
-        #expect(flow.hasStaleSeparatedValues)
         #expect(!flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
 
-        await flow.toggleSeparated(id: "chantier") {
-            reads += 1
-            return [Self.chantier(18_000)]
-        }
-        #expect(reads == 1)
-        #expect(flow.chosenSeparated.isEmpty)
-
-        await flow.toggleSeparated(id: "chantier") { [Self.chantier(18_000)] }
-        #expect(!flow.hasStaleSeparatedValues)
+        await flow.reloadSeparatedValues { [Self.chantier(18_000)] }
         #expect(flow.chosenSeparated.map(\.latestValue) == [18_000])
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+    }
+
+    @Test("« Noter l'écart » waits while a read of the chosen accounts is out")
+    func canSubmitAdjustment_whileReloading_isFalse() async {
+        let flow = makeFlow(bank: "22500", chosen: true)
+        var duringRead: Bool?
+        await flow.reloadSeparatedValues {
+            duringRead = flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current")
+            return [Self.chantier(20_000)]
+        }
+        #expect(duringRead == false)
         #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
     }
 

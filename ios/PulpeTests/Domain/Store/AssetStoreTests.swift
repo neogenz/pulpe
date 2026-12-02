@@ -35,6 +35,16 @@ struct AssetStoreTests {
         #expect(store.netWorth == service.stubbedNetWorth)
     }
 
+    @Test func separatedAccounts_failsAfterALoad_returnsNil() async {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        #expect(await store.separatedAccounts(currency: .chf) != nil)
+
+        service.getNetWorthError = APIError.networkError(URLError(.notConnectedToInternet))
+
+        #expect(await store.separatedAccounts(currency: .chf) == nil)
+    }
+
     @Test func forceRefresh_failsWithNothingLoaded_hasError() async {
         let service = MockAssetService()
         service.getNetWorthError = APIError.networkError(URLError(.notConnectedToInternet))

@@ -2,13 +2,12 @@ import SwiftUI
 
 /// « Choisir »: the separated accounts whose money is on the bank account I am comparing. Each tap
 /// toggles one in the comparison's flow; the value shown is the one read when the comparison opened,
-/// then after each pointing or choice.
+/// then after each pointing and when « Choisir » closes.
 struct ReconcileSeparatedSheet: View {
     let flow: ReconcileAccountsFlow
     let currency: SupportedCurrency
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(AssetStore.self) private var assetStore
 
     var body: some View {
         NavigationStack {
@@ -40,9 +39,7 @@ struct ReconcileSeparatedSheet: View {
         let isChosen = flow.chosenSeparatedIds.contains(account.id)
         let value = account.latestValue.asCurrency(currency)
         return Button {
-            Task {
-                await flow.toggleSeparated(id: account.id) { await assetStore.separatedAccounts(currency: currency) }
-            }
+            flow.toggleSeparated(id: account.id)
         } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
@@ -66,14 +63,5 @@ struct ReconcileSeparatedSheet: View {
         .accessibilityLabel(AppLocale.string("\(account.name), \(value)"))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("reconcileSeparatedRow")
-    }
-}
-
-extension AssetStore {
-    /// The separated accounts with their value now, `nil` when the read failed.
-    func separatedAccounts(currency: SupportedCurrency) async -> [Asset]? {
-        await forceRefresh()
-        guard !hasError else { return nil }
-        return AccountSides.accountChoices(activeAssets, request: .reconcile(currency: currency)).separated
     }
 }

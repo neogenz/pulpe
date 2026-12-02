@@ -231,14 +231,8 @@ final class ReconcileAccountsFlow {
         if !chosenSeparatedIds.insert(id).inserted { chosenSeparatedIds.remove(id) }
     }
 
-    /// « Choisir »: a pointing done while nothing was chosen moved the account without anyone reading it,
-    /// so choosing reads the values again, as after a pointing.
-    func toggleSeparated(id: String, reloadingWith reload: () async -> [Asset]?) async {
-        toggleSeparated(id: id)
-        await reloadSeparatedValues(using: reload)
-    }
-
-    /// The values read again after a pointing: a pointing can move a chosen account.
+    /// The values read again after a pointing or a choice: a pointing can move a chosen account, and one
+    /// done while nothing was chosen moved it unseen.
     func updateSeparated(_ accounts: [Asset]) {
         separatedAccounts = accounts
         chosenSeparatedIds.formIntersection(accounts.map(\.id))
@@ -291,10 +285,12 @@ final class ReconcileAccountsFlow {
         return true
     }
 
-    /// Reads the chosen accounts again, only when one is chosen. A failed read keeps the old values on screen
+    /// Reads the chosen accounts again after a pointing or a choice, only when one is chosen. A failed read keeps the old values on screen
     /// and blocks the write until a read succeeds: it would count a pointed amount a second time.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
         guard !chosenSeparated.isEmpty else { return }
+        isReloadingSeparated = true
+        defer { isReloadingSeparated = false }
         if let reloaded = await reload() {
             updateSeparated(reloaded)
             isSeparatedReloadFailed = false
@@ -304,6 +300,8 @@ final class ReconcileAccountsFlow {
     }
 
     private(set) var isSeparatedReloadFailed = false
+    /// A read of the chosen accounts is out: the gap is one read behind until it answers.
+    private(set) var isReloadingSeparated = false
 
     /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
     var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
@@ -328,7 +326,7 @@ final class ReconcileAccountsFlow {
     /// The balance must be read from the month this flow opened on: a refresh can load
     /// another one under the sheet, and its balance never meets a draft aimed at this budget.
     func canSubmitAdjustment(realizedBalance: Decimal, of loadedBudgetId: String) -> Bool {
-        guard canFinish(of: loadedBudgetId), !hasStaleSeparatedValues else { return false }
+        guard canFinish(of: loadedBudgetId), !hasStaleSeparatedValues, !isReloadingSeparated else { return false }
         return adjustmentPayload(realizedBalance: realizedBalance) != nil
     }
 

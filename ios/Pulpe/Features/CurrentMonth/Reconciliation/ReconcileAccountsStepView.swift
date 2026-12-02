@@ -10,6 +10,7 @@ struct ReconcileAccountsStepView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(AssetStore.self) private var assetStore
     @FocusState private var focus: ReconcileAccountField?
     @State private var isAdding = false
     @State private var isChoosingSeparated = false
@@ -36,9 +37,12 @@ struct ReconcileAccountsStepView: View {
         .sheet(isPresented: $isAdding, onDismiss: { focus = pendingFocus }, content: {
             ReconcileAddAccountSheet(flow: flow, fedAssetIds: fedAssetIds) { pendingFocus = $0 }
         })
-        .sheet(isPresented: $isChoosingSeparated) {
+        .sheet(isPresented: $isChoosingSeparated, onDismiss: {
+            // One read when « Choisir » closes: a pointing done while nothing was chosen moved the account unseen.
+            Task { await flow.reloadSeparatedValues { await assetStore.separatedAccounts(currency: currency) } }
+        }, content: {
             ReconcileSeparatedSheet(flow: flow, currency: currency)
-        }
+        })
         .task {
             // « Ajouter ce que je dois » on step 2 hands over the row to name; otherwise opening on an empty
             // row focuses it, as the add sheets do.
