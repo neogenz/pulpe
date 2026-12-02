@@ -398,7 +398,7 @@ extension ReconcileComparisonTests {
         )]
 
         let opened = try #require(flow.comparison(
-            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections, currency: .chf
         ))
         #expect(opened.gap == -3_000)
         #expect(opened.suggestions.map(\.id) == ["bl-carreleur"])
@@ -416,7 +416,8 @@ extension ReconcileComparisonTests {
             realizedBalance: 5_000, lines: [], transactions: [],
             separatedSections: [SeparatedAccountMovements(
                 accountId: "chantier", accountName: "Chantier Dupont", budgetLines: [checkedLine], transactions: []
-            )]
+            )],
+            currency: .chf
         ))
         #expect(after.deductions.map(\.value) == [17_000])
         #expect(after.gap == 0)
@@ -432,11 +433,11 @@ extension ReconcileComparisonTests {
         )]
 
         let comparison = try #require(flow.comparison(
-            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections, currency: .chf
         ))
 
         #expect(comparison.suggestions.isEmpty)
-        #expect(flow.separatedItems(in: sections).isEmpty)
+        #expect(flow.separatedItems(in: sections, currency: .chf).isEmpty)
     }
 
     @Test("« Voir les autres » also lists the unchecked movements of the chosen accounts")
@@ -453,7 +454,7 @@ extension ReconcileComparisonTests {
             ),
         ]
 
-        #expect(flow.separatedItems(in: sections).map(\.id) == ["bl-carreleur"])
+        #expect(flow.separatedItems(in: sections, currency: .chf).map(\.id) == ["bl-carreleur"])
     }
 
     @Test("an account re-read as archived drops out of the choice")

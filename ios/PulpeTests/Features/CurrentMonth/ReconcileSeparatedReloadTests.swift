@@ -1,0 +1,146 @@
+import Foundation
+@testable import Pulpe
+import Testing
+
+extension ReconcileAccountsFlow {
+    /// A month without separated accounts: the tests that do not choose one read the step as it was.
+    func comparison(
+        realizedBalance: Decimal, lines: [BudgetLine], transactions: [Transaction], payDayOfMonth: Int? = nil
+    ) -> Comparison? {
+        comparison(
+            realizedBalance: realizedBalance, lines: lines, transactions: transactions, payDayOfMonth: payDayOfMonth,
+            separatedSections: [], currency: .chf
+        )
+    }
+}
+
+/// The chosen accounts' values read again after a pointing (PUL-391), and « Noter un revenu » aimed at them.
+@MainActor
+struct ReconcileSeparatedReloadTests {
+    private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
+    private static let entry = ISO8601DateFormatter().date(from: "2026-11-01T08:00:00Z") ?? .distantPast
+
+    private static func chantier(_ value: Decimal) -> Asset {
+        TestDataFactory.makeAsset(
+            id: "chantier", name: "Chantier Dupont", latestValue: value, latestRecordedAt: entry,
+            separatedFromBudget: true
+        )
+    }
+
+    private func makeFlow(bank: String, chosen: Bool, succeeds: Bool = false) -> ReconcileAccountsFlow {
+        let flow = ReconcileAccountsFlow(
+            budgetId: "budget-current", entryName: "Écart avec mes comptes",
+            createTransaction: { _ in
+                guard succeeds else { throw CancellationError() }
+                return TestDataFactory.createTransaction()
+            },
+            onAdjustmentCreated: { _ in }, onCompleted: { _ in },
+            separatedAccounts: [Self.chantier(20_000)], now: { Self.now }
+        )
+        flow.accounts[0].amountText = bank
+        if chosen { flow.toggleSeparated(id: "chantier") }
+        flow.compare()
+        return flow
+    }
+
+    private func carreleurSection(isChecked: Bool = false) -> SeparatedAccountMovements {
+        var line = TestDataFactory.createBudgetLine(
+            id: "carreleur", budgetId: "budget-current", name: "Carreleur", amount: 3_000, recurrence: .oneOff
+        )
+        line.accountId = "chantier"
+        return SeparatedAccountMovements(
+            accountId: "chantier", accountName: "Chantier Dupont",
+            budgetLines: [isChecked ? line.toggled() : line], transactions: []
+        )
+    }
+
+    @Test("« Noter un revenu » answers the comparison read with the chosen accounts' movements")
+    func submitReasonIncome_withChosenAccount_writes() async throws {
+        let flow = makeFlow(bank: "26000", chosen: true, succeeds: true)
+        var prime = TestDataFactory.createTransaction(id: "prime", amount: 1_000, kind: .income)
+        prime.accountId = "chantier"
+        let section = SeparatedAccountMovements(
+            accountId: "chantier", accountName: "Chantier Dupont", budgetLines: [], transactions: [prime]
+        )
+        let withAccounts = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: [section], currency: .chf
+        ))
+        let withoutAccounts = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: []))
+        #expect(withAccounts.screen != withoutAccounts.screen)
+
+        let stale = await flow.submitReasonIncome(
+            gap: 1_000, screen: withAccounts.screen, current: withoutAccounts,
+            realizedBalance: 5_000, of: "budget-current"
+        )
+        #expect(stale == .ignored)
+        let written = await flow.submitReasonIncome(
+            gap: 1_000, screen: withAccounts.screen, current: withAccounts,
+            realizedBalance: 5_000, of: "budget-current"
+        )
+        #expect(written == .written)
+    }
+
+    @Test("a pointing with no chosen account does not read the accounts again")
+    func check_withoutChosenAccount_skipsTheReload() async throws {
+        let flow = makeFlow(bank: "5000", chosen: false)
+        let suggestion = ReconcileAccountsFlow.Suggestion(.budgetLine(
+            TestDataFactory.createBudgetLine(id: "l", budgetId: "budget-current", name: "L", amount: 10)
+        ))
+        var reads = 0
+
+        #expect(flow.beginCheck())
+        #expect(await flow.check(suggestion, realizedBalance: 5_000, reloadSeparated: {
+            reads += 1
+            return nil
+        }, using: { true }))
+
+        #expect(reads == 0)
+        #expect(!flow.hasStaleSeparatedValues)
+    }
+
+    @Test("a failed re-read keeps the old values and blocks « Noter l'écart » until a read succeeds")
+    func reloadSeparatedValues_failure_blocksTheWriteUntilItSucceeds() async throws {
+        let flow = makeFlow(bank: "22500", chosen: true)
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+
+        await flow.reloadSeparatedValues { nil }
+
+        #expect(flow.hasStaleSeparatedValues)
+        #expect(flow.chosenSeparated.map(\.latestValue) == [20_000])
+        #expect(!flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+
+        await flow.reloadSeparatedValues { [Self.chantier(17_000)] }
+
+        #expect(!flow.hasStaleSeparatedValues)
+        #expect(flow.chosenSeparated.map(\.latestValue) == [17_000])
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+    }
+
+    @Test("choosing no account any more clears the failure")
+    func reloadSeparatedValues_failure_clearsOnceNoAccountIsChosen() async {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        await flow.reloadSeparatedValues { nil }
+        #expect(flow.hasStaleSeparatedValues)
+
+        flow.toggleSeparated(id: "chantier")
+
+        #expect(!flow.hasStaleSeparatedValues)
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+    }
+
+    @Test("a pointing whose re-read fails flags the values as stale")
+    func check_reloadFailure_flagsStale() async throws {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        let section = carreleurSection()
+        let opened = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: [section], currency: .chf
+        ))
+
+        #expect(flow.beginCheck())
+        #expect(await flow.check(
+            try #require(opened.suggestions.first), realizedBalance: 5_000, reloadSeparated: { nil }, using: { true }
+        ))
+
+        #expect(flow.hasStaleSeparatedValues)
+    }
+}

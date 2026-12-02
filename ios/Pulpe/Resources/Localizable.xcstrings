@@ -50563,19 +50563,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hake die an, deren Geld auf einem Konto liegt, das du vergleichst."
+            "value" : "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tick the ones whose money is in an account you compare."
+            "value" : "Tick the ones whose money sits in an account you're comparing."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spunta quelli i cui soldi sono su un conto che confronti."
+            "value" : "Spunta quelli i cui soldi sono su un conto che stai confrontando."
           }
         }
       }
@@ -50657,13 +50657,35 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comparison done, but I couldn't remember your accounts."
+            "value" : "Comparison done, but I couldn't keep your accounts."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confronto fatto, ma non sono riuscito a ricordare i tuoi conti."
+            "value" : "Confronto fatto, ma non ho potuto ricordare i tuoi conti."
+          }
+        }
+      }
+    },
+    "Je n'ai pas pu mettre à jour la valeur des comptes choisis." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konnte die Werte der gewählten Konten nicht aktualisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I couldn't update the chosen accounts' values."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non sono riuscito ad aggiornare i valori dei conti scelti."
           }
         }
       }

@@ -95,7 +95,8 @@ extension ReconcileCompareStepView {
             isTitleFocused = true
             let current = flow.comparison(
                 realizedBalance: realizedBalance, lines: checking.budgetLines, transactions: checking.transactions,
-                payDayOfMonth: userSettingsStore.payDayOfMonth
+                payDayOfMonth: userSettingsStore.payDayOfMonth,
+                separatedSections: checking.separatedSections, currency: currency
             )
             Task {
                 report(entry: await flow.submitReasonIncome(

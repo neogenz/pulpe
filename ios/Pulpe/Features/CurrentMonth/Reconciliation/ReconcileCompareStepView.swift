@@ -58,6 +58,7 @@ struct ReconcileCompareStepView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                 header(comparison.gap)
+                if flow.hasStaleSeparatedValues { staleSeparatedNotice }
                 // Once they match, the title says it all: the card below explains the rest.
                 if comparison.screen != .matched { figures(comparison) }
                 switch comparison.screen {
@@ -78,6 +79,21 @@ struct ReconcileCompareStepView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { if !isStacked { footer(comparison) } }
+    }
+
+    private var staleSeparatedNotice: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(AppLocale.string("Je n'ai pas pu mettre à jour la valeur des comptes choisis."))
+                .font(PulpeTypography.rowTitleRegular)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(AppLocale.string("Réessayer")) {
+                Task { await flow.reloadSeparatedValues(using: reloadSeparated) }
+            }
+            .textLinkButtonStyle()
+            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            .accessibilityIdentifier("reconcileRetrySeparated")
+        }
     }
 
     // MARK: - Header and figures
@@ -180,7 +196,8 @@ extension ReconcileCompareStepView {
         // A checked row leaves: the bar and the struck figure carry what it found.
         let rows = comparison.suggestions
         let shown = Set(rows.map(\.id))
-        let others = (checking.items + flow.separatedItems(in: checking.separatedSections)).filter { item in
+        let separatedItems = flow.separatedItems(in: checking.separatedSections, currency: currency)
+        let others = (checking.items + separatedItems).filter { item in
             // A planned savings withdrawal is realized by its real income: the API refuses to check it.
             if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
             return !shown.contains(item.id)
@@ -416,7 +433,6 @@ extension ReconcileCompareStepView {
 
     /// A pointing can move a chosen account (a budget movement « versée sur » it), so its value is read again.
     private func reloadSeparated() async -> [Asset]? {
-        guard flow.linksToNetWorth else { return nil }
         await assetStore.forceRefresh()
         guard !assetStore.hasError else { return nil }
         return AccountSides.accountChoices(assetStore.activeAssets, request: .reconcile(currency: currency)).separated

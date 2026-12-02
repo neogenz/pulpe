@@ -217,16 +217,16 @@ struct AccountLinkTests {
         #expect(try json(movement)["accountId"] is NSNull)
     }
 
-    // MARK: - CA44: the reconciliation gap
+    // MARK: - CA10: the reconciliation gap
 
-    @Test("CA44: the gap noted by the reconciliation is sent with an explicit null account")
-    func ca44_adjustment() throws {
+    @Test("CA10: the gap noted by the reconciliation sends no account, the server puts the default one")
+    func ca10_adjustmentLeavesTheAccountOut() throws {
         let payload = try #require(AccountReconciliation.adjustmentPayload(
             budgetId: "b", label: "Écart avec mes comptes", verdict: .adjustment(kind: .expense, amount: 80),
             now: TestDataFactory.fixedDate
         ))
         let body = try json(payload)
-        #expect(body["accountId"] is NSNull)
+        #expect(body["accountId"] == nil)
         #expect(body["name"] as? String == "Écart avec mes comptes")
     }
 

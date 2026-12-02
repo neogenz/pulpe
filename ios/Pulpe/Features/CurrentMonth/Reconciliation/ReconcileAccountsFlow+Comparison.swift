@@ -86,14 +86,11 @@ extension ReconcileAccountsFlow {
     /// `payDayOfMonth` `nil` is the calendar month, which never says the salary may be early.
     func comparison(
         realizedBalance: Decimal, lines: [BudgetLine], transactions: [Transaction], payDayOfMonth: Int? = nil,
-        separatedSections: [SeparatedAccountMovements] = [], currency: SupportedCurrency = .chf
+        separatedSections: [SeparatedAccountMovements], currency: SupportedCurrency
     ) -> Comparison? {
         guard let totalCents, let breakdown = bankBreakdown(realizedBalance: realizedBalance) else { return nil }
         let gap = breakdown.gap
-        let separated = chosenSeparated.isEmpty ? nil : AccountReconciliation.Separated(
-            accounts: chosenSeparated, lines: separatedSections.flatMap(\.budgetLines),
-            transactions: separatedSections.flatMap(\.transactions), baseCurrency: currency, now: now()
-        )
+        let separated = separated(in: separatedSections, currency: currency)
         let candidates = AccountReconciliation.rankedPointingCandidates(
             gap: gap, lines: lines, transactions: transactions, separated: separated
         )
@@ -185,13 +182,22 @@ extension ReconcileAccountsFlow {
         }
     }
 
-    /// The unchecked items of the chosen separated accounts: « Voir les autres » lists them with the budget's.
-    func separatedItems(in sections: [SeparatedAccountMovements]) -> [CurrentMonthStore.CheckableItem] {
-        let chosen = Set(chosenSeparatedIds)
-        let kept = sections.filter { chosen.contains($0.accountId) }
-        return CurrentMonthStore.uncheckedItems(
-            budgetLines: kept.flatMap(\.budgetLines), transactions: kept.flatMap(\.transactions)
+    private func separated(
+        in sections: [SeparatedAccountMovements], currency: SupportedCurrency
+    ) -> AccountReconciliation.Separated? {
+        chosenSeparated.isEmpty ? nil : AccountReconciliation.Separated(
+            accounts: chosenSeparated, lines: sections.flatMap(\.budgetLines),
+            transactions: sections.flatMap(\.transactions), baseCurrency: currency, now: now()
         )
+    }
+
+    /// The unchecked items of the chosen separated accounts: « Voir les autres » lists them with the budget's.
+    func separatedItems(
+        in sections: [SeparatedAccountMovements], currency: SupportedCurrency
+    ) -> [CurrentMonthStore.CheckableItem] {
+        guard let separated = separated(in: sections, currency: currency) else { return [] }
+        let unchecked = AccountReconciliation.chosenUncheckedMovements(separated)
+        return CurrentMonthStore.uncheckedItems(budgetLines: unchecked.lines, transactions: unchecked.transactions)
     }
 
     /// The « Voir les autres » list hands back to step 2 once the figures match. Never while a check is out:

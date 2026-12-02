@@ -276,13 +276,30 @@ final class ReconcileAccountsFlow {
         defer { isChecking = false }
         let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
         guard await toggle() else { return false }
-        if let reloaded = await reloadSeparated() { updateSeparated(reloaded) }
+        await reloadSeparatedValues(using: reloadSeparated)
         if beforeChecks?.compared == nil {
             beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
         }
         checkedSuggestions.append(suggestion)
         return true
     }
+
+    /// Reads the chosen accounts again, only when one is chosen. A failed read keeps the old values on screen
+    /// and blocks the write until a read succeeds: it would count a pointed amount a second time.
+    func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
+        guard !chosenSeparated.isEmpty else { return }
+        if let reloaded = await reload() {
+            updateSeparated(reloaded)
+            isSeparatedReloadFailed = false
+        } else {
+            isSeparatedReloadFailed = true
+        }
+    }
+
+    private(set) var isSeparatedReloadFailed = false
+
+    /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
+    var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
 
     func dismissSuggestions() {
         isDismissed = true
@@ -304,7 +321,7 @@ final class ReconcileAccountsFlow {
     /// The balance must be read from the month this flow opened on: a refresh can load
     /// another one under the sheet, and its balance never meets a draft aimed at this budget.
     func canSubmitAdjustment(realizedBalance: Decimal, of loadedBudgetId: String) -> Bool {
-        guard canFinish(of: loadedBudgetId) else { return false }
+        guard canFinish(of: loadedBudgetId), !hasStaleSeparatedValues else { return false }
         return adjustmentPayload(realizedBalance: realizedBalance) != nil
     }
 
