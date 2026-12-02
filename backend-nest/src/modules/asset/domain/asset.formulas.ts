@@ -1,6 +1,7 @@
 import {
   countedCents,
   linkSign,
+  nameStartsWithVowel,
   retainedMoves,
   toCents,
   toUnits,
@@ -326,9 +327,7 @@ export function transferLabel(
   return {
     kind,
     name,
-    // French elides « de » before a vowel, accented or not: « Virement d'Épargne ».
-    nameStartsWithVowel:
-      name !== null && /^[aeiouyœæ]/i.test(name.normalize('NFD')),
+    nameStartsWithVowel: name !== null && nameStartsWithVowel(name),
   };
 }
 

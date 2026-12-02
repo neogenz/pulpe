@@ -2042,6 +2042,19 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     });
   });
 
+  it('keeps « de » before a y: « Virement de Yuh »', () => {
+    const names = new Map([...NAMES, [CC.id, 'Yuh']]);
+
+    expect(historyOfRevolut([transfer()], names)[0]).toMatchObject({
+      name: 'Virement de Yuh',
+    });
+    expect(transferLabel(transfer(), REV.id, names)).toEqual({
+      kind: 'from',
+      name: 'Yuh',
+      nameStartsWithVowel: false,
+    });
+  });
+
   it('keeps the open effects equal to the value minus the last entry with movements and transfers mixed', () => {
     const transfers = [
       transfer({ id: 'avant', transferredAt: OCT_28, amount: 150 }),
