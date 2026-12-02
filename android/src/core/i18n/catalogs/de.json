@@ -1057,7 +1057,7 @@
         "deduction": "Davon %{name}",
         "forBudget": "Für dein Budget",
         "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
-        "separatedRetry": "Erneut versuchen"
+        "separatedRetry": "Nochmal versuchen"
       },
       "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "guide": {

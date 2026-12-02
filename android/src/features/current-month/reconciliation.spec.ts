@@ -282,6 +282,34 @@ describe("buildComparison", () => {
       expect(comparison.othersCount).toBe(0);
     });
 
+    it("never counts a chosen account's savings withdrawal, pointed income or not", () => {
+      const comparison = buildComparison({
+        ...onBank,
+        onAccountsCents: 2_200_000,
+        separatedAccounts: [
+          {
+            accountId: DUPONT,
+            accountName: "",
+            budgetLines: [{ ...withdrawal, id: "l-w", accountId: DUPONT }],
+            transactions: [
+              {
+                ...carreleur,
+                id: "t-in",
+                kind: "income",
+                budgetLineId: "l-w",
+                checkedAt: STAMP,
+              },
+              carreleur,
+            ],
+          },
+        ],
+      });
+
+      // Only Carreleur is left to point.
+      expect(comparison.suggestions).toHaveLength(1);
+      expect(comparison.othersCount).toBe(0);
+    });
+
     it("hands the ranking the separated candidates only once an account is chosen", () => {
       ranking.mockClear();
       const sections = [section(DUPONT, [carreleur])];

@@ -1815,20 +1815,42 @@ describe("separated accounts (PUL-391)", () => {
       expect(mockCreate.mutate).toHaveBeenCalledTimes(1);
     });
 
-    it("forgets the failure once no account is chosen any more", async () => {
+    it("hides the failure while nothing is chosen, and shows it again when the re-read on choosing fails", async () => {
       const view = await pointCarreleur();
       expect(view.getByText(STALE)).toBeTruthy();
 
+      // Nothing chosen: no stale value to warn about.
       await fireEvent.press(view.getByLabelText("android-back"));
       await choose(view, "dupont");
       await reachVerdict(view, "22000");
       expect(view.queryByText(STALE)).toBeNull();
-      // Choosing it again does not bring the old failure back.
+      // Choosing again: the re-read on choosing fails too, so the warning is back.
+      mockNetWorth.refetch.mockResolvedValueOnce({ isError: true });
       await fireEvent.press(view.getByLabelText("android-back"));
       await choose(view, "dupont");
       await reachVerdict(view, "22000");
-      expect(view.queryByText(STALE)).toBeNull();
+      expect(view.getByText(STALE)).toBeTruthy();
     });
+  });
+
+  it("reads the values again when an account is chosen, for a pointing done before (CA5)", async () => {
+    offered(dupont);
+    const view = await renderSheet(FIVE_THOUSAND, [], [], false, [
+      section("dupont", [carreleur]),
+    ]).view;
+    mockNetWorth.refetch.mockClear();
+    await fireEvent.press(view.getByTestId("reconcile-separated-choose"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-dupont"));
+    expect(mockNetWorth.refetch).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("reconcile-separated-done"));
+    expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
+
+    // Choosing nothing reads nothing.
+    mockNetWorth.refetch.mockClear();
+    await fireEvent.press(view.getByTestId("reconcile-separated-choose"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-dupont"));
+    await fireEvent.press(view.getByTestId("reconcile-separated-done"));
+    expect(mockNetWorth.refetch).not.toHaveBeenCalled();
   });
 
   it("follows no chosen account, and starts the next comparison with none (CA6)", async () => {

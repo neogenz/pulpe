@@ -161,7 +161,7 @@ export function ReconcileAccountsSheet({
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [isSeparatedOpen, setSeparatedOpen] = useState(false);
   const chosen = separated.filter(({ id }) => chosenIds.includes(id));
-  if (chosen.length === 0 && hasRereadFailed) setRereadFailed(false);
+  const isRereadStale = hasRereadFailed && chosen.length > 0;
   // My accounts as this opening found them: its rows are seeded once, and a
   // refetch never reshuffles them. `undefined` until they are read, `null`
   // when « Mon patrimoine » is off: plain lines, nothing written there.
@@ -450,7 +450,7 @@ export function ReconcileAccountsSheet({
 
   function record() {
     if (comparison === null || comparison.gap === 0) return;
-    if (hasRereadFailed) return;
+    if (isRereadStale) return;
     if (isBusy || isSubmitting.current || isCompleted.current) return;
     isSubmitting.current = true;
 
@@ -545,7 +545,7 @@ export function ReconcileAccountsSheet({
             comparison={comparison}
             currency={currency}
             isBusy={isBusy}
-            isRecordBlocked={hasRereadFailed}
+            isRecordBlocked={isRereadStale}
             isRecording={create.isPending}
             onLeave={leave}
             onDismiss={() => setDismissed(true)}
@@ -622,7 +622,7 @@ export function ReconcileAccountsSheet({
             oweTotal={oweTotal}
             checkingId={checkingId}
             isBusy={isBusy}
-            isRereadFailed={hasRereadFailed}
+            isRereadFailed={isRereadStale}
             onRetryReread={() => void retryReread()}
             onCheck={(row) => void check(row)}
             onRemoveOwe={removeOwe}
@@ -643,7 +643,11 @@ export function ReconcileAccountsSheet({
       )}
       <ReconcileSeparatedSheet
         isVisible={isSeparatedOpen && isVisible}
-        onDismiss={() => setSeparatedOpen(false)}
+        onDismiss={() => {
+          setSeparatedOpen(false);
+          // A pointing done while nothing was chosen did not read them: they may be stale.
+          if (chosen.length > 0) void retryReread();
+        }}
         accounts={separated}
         chosenIds={chosenIds}
         onToggle={(id) =>
