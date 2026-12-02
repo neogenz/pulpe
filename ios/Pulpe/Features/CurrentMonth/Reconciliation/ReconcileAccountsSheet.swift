@@ -51,6 +51,8 @@ struct ReconcileAccountsSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(UserSettingsStore.self) private var userSettingsStore
+    @Environment(AssetStore.self) private var assetStore
+    @Environment(ToastManager.self) private var toastManager
     @State private var flow: ReconcileAccountsFlow
     /// The guide page, shown instead of the form while set; `nil` shows the form.
     @State private var guideSource: ReconcileGuideSource?
@@ -151,6 +153,8 @@ struct ReconcileAccountsSheet: View {
         .onDisappear { onLeave?(flow.draft) }
         .appliesAccountLinks(of: flow)
         .suppressesTips()
+        // The compare step is replaced by the notice in the same update as its own success trigger: it never plays.
+        .sensoryFeedback(.success, trigger: showsValuesNotice) { _, shown in shown }
     }
 
     private var comparisonTitle: some ToolbarContent {
@@ -172,6 +176,8 @@ struct ReconcileAccountsSheet: View {
         case .show:
             hasSeenValuesNotice = true
             showsValuesNotice = true
+            // The notice keeps the sheet open until « Compris »: an app lock there must not drop the plan.
+            Task { await flow.applyAccountLinks(into: assetStore, toastManager: toastManager) }
         case .mark:
             hasSeenValuesNotice = true
             dismiss()

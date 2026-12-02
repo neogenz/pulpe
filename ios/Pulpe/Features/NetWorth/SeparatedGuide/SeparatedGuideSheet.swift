@@ -5,7 +5,6 @@ import SwiftUI
 ///
 /// `onClose` fires once per opening, whichever way it ends.
 struct SeparatedGuideSheet: View {
-    let source: SeparatedGuideSource
     let currency: SupportedCurrency
     let onClose: () -> Void
 
@@ -18,13 +17,11 @@ struct SeparatedGuideSheet: View {
     init(
         source: SeparatedGuideSource,
         currency: SupportedCurrency,
-        session: SeparatedGuideSession? = nil,
         onClose: @escaping () -> Void
     ) {
-        self.source = source
         self.currency = currency
         self.onClose = onClose
-        _session = State(initialValue: session ?? SeparatedGuideSession(source: source))
+        _session = State(initialValue: SeparatedGuideSession(source: source))
     }
 
     var body: some View {

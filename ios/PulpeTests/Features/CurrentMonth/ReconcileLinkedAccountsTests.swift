@@ -139,6 +139,19 @@ struct ReconcileLinkedAccountsTests {
         ])
     }
 
+    @Test func plannedWriteAtTheNotice_isNotRepeatedWhenTheSheetCloses() async {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        let flow = makeFlow([bcge, revolut])
+        flow.addAsset(revolut)
+        _ = flow.finishWithoutEntry(of: "b")
+
+        await flow.applyAccountLinks(into: store, toastManager: ToastManager())
+        await flow.applyAccountLinks(into: store, toastManager: ToastManager())
+
+        #expect(service.calls == ["update", "get"])
+    }
+
     @Test func refusedLink_showsItsOwnToast() async {
         let service = MockAssetService()
         service.updateError = APIError.assetCreateFailed
