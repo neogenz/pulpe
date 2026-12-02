@@ -5,7 +5,7 @@
  * Android clients import it from here.
  *
  * SWIFT TWIN: `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
- * `rankedPointingCandidates` and the screen rules
+ * `rankedPointingCandidates`, `chosenUncheckedMovements` and the screen rules
  * (`comparisonScreen`, `isSalaryMaybeEarly`,
  * `availableAfterNote`, `gapClosedByChecks`, `partlySpentBudgetLines`,
  * `matchedBreakdown`) in

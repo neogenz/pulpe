@@ -31,10 +31,7 @@ export interface SideMovements<L, T> {
   transactions: T[];
 }
 
-/**
- * The lists a form asks for. Each later story adds its own list without
- * changing the others.
- */
+/** The lists a form asks for. */
 export type AccountListRequest =
   | {
       list: 'account';

@@ -79,10 +79,7 @@ export interface RetainedMove {
  * subtracts, a Dépense repays what I owe. Any other pairing (the database
  * refuses to link them) moves nothing.
  */
-export function linkedAssetSign(
-  direction: Asset['direction'],
-  kind: TransactionKind,
-) {
+function linkedAssetSign(direction: Asset['direction'], kind: TransactionKind) {
   if (direction === 'own') {
     return kind === 'income' ? -1 : 1;
   }
@@ -93,10 +90,7 @@ export function linkedAssetSign(
  * How a checked movement moves its account (`accountId`): a Revenu raises what
  * I own, a Dépense or an Épargne lowers it. A debt is the other way round.
  */
-export function accountSign(
-  direction: Asset['direction'],
-  kind: TransactionKind,
-) {
+function accountSign(direction: Asset['direction'], kind: TransactionKind) {
   const inflow = kind === 'income' ? 1 : -1;
   return direction === 'own' ? inflow : -inflow;
 }
@@ -143,7 +137,7 @@ export function countedCents(
  * its own check and each of its checked movements. The sum is what it counts
  * now minus what it counted at `since`, both from the current amounts.
  */
-export function lineEvents(line: MovementLine, since: number): MoveEvent[] {
+function lineEvents(line: MovementLine, since: number): MoveEvent[] {
   const instants = [
     ...new Set(
       [line.checkedAt, ...line.checkedReals.map((real) => real.checkedAt)]

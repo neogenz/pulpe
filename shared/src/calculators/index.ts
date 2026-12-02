@@ -125,10 +125,7 @@ export {
   type TransferToHint,
 } from './account-sides.js';
 export {
-  accountSign,
   countedCents,
-  lineEvents,
-  linkedAssetSign,
   linkSign,
   retainedMoves,
   toCents,
@@ -139,11 +136,9 @@ export {
   type AssetMovements,
   type CheckedReal,
   type FreeMovement,
-  type MoveEvent,
   type MovementLine,
   type RetainedMove,
   type TransferMove,
-  type ValueAccount,
 } from './account-value.js';
 export {
   movementEffect,
