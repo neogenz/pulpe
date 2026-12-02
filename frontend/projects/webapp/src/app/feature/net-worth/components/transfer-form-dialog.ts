@@ -1,9 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -34,7 +38,6 @@ import { AccountPickerField } from '@pattern/account-picker/account-picker-field
 import { MovementEffectBlock } from '@pattern/movement-effect/movement-effect-block';
 import { CurrencyInput } from '@ui/currency-input';
 import { transferLabelKey } from './transfer-label';
-import type { TransferWrite } from '../services/net-worth-store';
 
 export type TransferFormDialogData = {
   isFullScreen?: boolean;
@@ -193,12 +196,13 @@ export type TransferFormDialogData = {
       @if (isConfirmingDelete()) {
         <button
           matButton
-          (click)="isConfirmingDelete.set(false)"
+          (click)="setConfirmingDelete(false)"
           data-testid="transfer-delete-back-button"
         >
           {{ 'common.cancel' | transloco }}
         </button>
         <button
+          #deleteConfirm
           matButton="filled"
           class="confirm-warn"
           (click)="confirmDelete()"
@@ -209,9 +213,10 @@ export type TransferFormDialogData = {
       } @else {
         @if (isEdit) {
           <button
+            #deleteStart
             matButton
             class="mr-auto text-error"
-            (click)="isConfirmingDelete.set(true)"
+            (click)="setConfirmingDelete(true)"
             data-testid="transfer-delete-button"
           >
             {{
@@ -253,8 +258,8 @@ export type TransferFormDialogData = {
       }
     }
     .confirm-warn {
-      --mdc-filled-button-container-color: var(--mat-sys-error);
-      --mdc-filled-button-label-text-color: var(--mat-sys-on-error);
+      --mat-button-filled-container-color: var(--mat-sys-error);
+      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
 })
@@ -286,6 +291,24 @@ export class TransferFormDialog {
     this.#stored ? this.#stored.toAssetId : undefined,
   );
   protected readonly isConfirmingDelete = signal(false);
+  readonly #injector = inject(Injector);
+  private readonly deleteConfirm = viewChild('deleteConfirm', {
+    read: ElementRef,
+  });
+  private readonly deleteStart = viewChild('deleteStart', { read: ElementRef });
+
+  // The focused button leaves the DOM with the swap: hand the focus to its successor.
+  protected setConfirmingDelete(value: boolean): void {
+    this.isConfirmingDelete.set(value);
+    afterNextRender(
+      () =>
+        (value
+          ? this.deleteConfirm()
+          : this.deleteStart()
+        )?.nativeElement.focus(),
+      { injector: this.#injector },
+    );
+  }
 
   protected readonly toId = computed(() => {
     const choice = this.toChoice();
@@ -491,7 +514,7 @@ export class TransferFormDialog {
         amount,
         ...(sentAt && { transferredAt: sentAt }),
       };
-      this.#close({ kind: 'create', transfer });
+      this.#dialogRef.close({ kind: 'create', transfer });
       return;
     }
     const updates: AssetTransferUpdate = {
@@ -502,7 +525,7 @@ export class TransferFormDialog {
         !this.areAccountsLocked() && { toAssetId: this.toId() as string }),
       ...(this.#isDayChanged() && { transferredAt: sentAt ?? null }),
     };
-    this.#close(
+    this.#dialogRef.close(
       Object.keys(updates).length > 0
         ? { kind: 'update', id: stored.id, updates }
         : undefined,
@@ -510,14 +533,11 @@ export class TransferFormDialog {
   }
 
   protected confirmDelete(): void {
-    if (this.#stored) this.#close({ kind: 'delete', id: this.#stored.id });
+    if (this.#stored)
+      this.#dialogRef.close({ kind: 'delete', id: this.#stored.id });
   }
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #close(result: TransferWrite | undefined): void {
-    this.#dialogRef.close(result);
   }
 }

@@ -1,5 +1,9 @@
 import { formatNumber } from '@angular/common';
-import type { AssetBudgetImpact } from 'pulpe-shared';
+import {
+  hasCents,
+  nameStartsWithVowel,
+  type AssetBudgetImpact,
+} from 'pulpe-shared';
 
 export interface BudgetImpactMessageOptions {
   /** `true` when the movements leave the budget, `false` when they come back. */
@@ -12,9 +16,6 @@ export interface BudgetImpactMessageOptions {
   /** Format of the amounts, the currency's `numberLocale`. */
   numberLocale: string;
 }
-
-// French elides « de » before a vowel; the other catalogs repeat the plain key.
-const VOWEL_START = /^[aeiouàâéè]/i;
 
 /** The sentences of the announcement, from the server's figures. */
 export function budgetImpactMessage(
@@ -34,13 +35,11 @@ export function budgetImpactMessage(
       ? monthName(period.month)
       : `${monthName(period.month)} ${period.year}`;
   const key = (base: string, month: string) =>
-    `netWorth.impact.${base}${VOWEL_START.test(month) ? 'Elided' : ''}`;
+    `netWorth.impact.${base}${nameStartsWithVowel(month) ? 'Elided' : ''}`;
   const t = (base: string, month: string, params: Record<string, unknown>) =>
     translate(key(base, month), { month, ...params });
-  const amount = (value: number) => {
-    const cents = Math.round(value * 100) % 100 !== 0;
-    return formatNumber(value, numberLocale, cents ? '1.2-2' : '1.0-0');
-  };
+  const amount = (value: number) =>
+    formatNumber(value, numberLocale, hasCents(value) ? '1.2-2' : '1.0-0');
 
   // Without a budget this month, only the count is announced.
   let months = '';

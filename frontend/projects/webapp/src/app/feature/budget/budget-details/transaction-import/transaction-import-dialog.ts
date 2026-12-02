@@ -546,7 +546,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                   track (group.accountName ?? '') + group.kind
                 ) {
                   <p
-                    class="px-4 pb-1 pt-2 text-label-medium text-on-surface-variant"
+                    class="ph-no-capture px-4 pb-1 pt-2 text-label-medium text-on-surface-variant"
                     aria-hidden="true"
                   >
                     @if (group.accountName) {

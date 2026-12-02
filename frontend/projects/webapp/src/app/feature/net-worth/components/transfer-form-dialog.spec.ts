@@ -423,6 +423,36 @@ describe('TransferFormDialog', () => {
       expect(close).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
     });
 
+    it('moves the focus to the confirm button, then back to the delete button', async () => {
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(
+        byTestId(fixture, 'transfer-delete-confirm-button'),
+      );
+
+      byTestId(fixture, 'transfer-delete-back-button')!.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(
+        byTestId(fixture, 'transfer-delete-button'),
+      );
+    });
+
+    it('paints the confirm button with the error color', async () => {
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+
+      const style = getComputedStyle(
+        byTestId(fixture, 'transfer-delete-confirm-button')!,
+      );
+      expect(
+        style.getPropertyValue('--mat-button-filled-container-color'),
+      ).toBe('var(--mat-sys-error)');
+    });
+
     it('going back from the confirmation returns to the form', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
 

@@ -66,8 +66,8 @@ export type AccountDeletionChoice = 'delete' | 'archive' | undefined;
     }
 
     .confirm-warn {
-      --mdc-filled-button-container-color: var(--mat-sys-error);
-      --mdc-filled-button-label-text-color: var(--mat-sys-on-error);
+      --mat-button-filled-container-color: var(--mat-sys-error);
+      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

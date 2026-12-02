@@ -804,12 +804,22 @@ export class DashboardStore {
   async deleteTransaction(transactionId: string): Promise<string | null> {
     const deleteFailed = () =>
       this.#transloco.translate('currentMonth.undoTransactionError');
-    const removed = this.transactions().find((t) => t.id === transactionId);
+    const removed = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
     if (!removed) return deleteFailed();
 
-    this.#patchTransactions((transactions) =>
-      transactions.filter((t) => t.id !== transactionId),
-    );
+    this.#updateDashboard((data) => ({
+      ...data,
+      transactions: data.transactions.filter((t) => t.id !== transactionId),
+      separatedAccounts: data.separatedAccounts?.map((section) => ({
+        ...section,
+        transactions: section.transactions.filter(
+          (t) => t.id !== transactionId,
+        ),
+      })),
+    }));
 
     try {
       await firstValueFrom(this.#budgetApi.deleteTransaction$(transactionId));
@@ -820,7 +830,9 @@ export class DashboardStore {
     } catch (error: unknown) {
       // Appended rather than spliced back at its index: `recentTransactions`
       // sorts by date, so position in this array carries nothing.
-      this.#patchTransactions((transactions) => [...transactions, removed]);
+      this.#updateDashboard((data) =>
+        this.#withCreatedTransaction(data, removed),
+      );
       this.#logger.error('Delete transaction failed', {
         transactionId,
         error,
@@ -938,13 +950,6 @@ export class DashboardStore {
     const current = this.#dashboardResource.value();
     if (!current) return;
     this.#dashboardResource.update(() => fn(current));
-  }
-
-  #patchTransactions(fn: (transactions: Transaction[]) => Transaction[]): void {
-    this.#updateDashboard((data) => ({
-      ...data,
-      transactions: fn(data.transactions),
-    }));
   }
 
   // A separated account's movement is pointed in its section, like its prévisions.

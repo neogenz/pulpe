@@ -348,6 +348,37 @@ describe('TemplateLineStore', () => {
       expect(lines.find((line) => line.id === 'line-b')).toEqual(updated);
     });
 
+    it('keeps an edited line at its place when it stays on the same side', async () => {
+      linesSignal.set([
+        createLine({ id: 'line-a', amount: 100 }),
+        createLine({ id: 'line-b', amount: 200 }),
+      ]);
+      viewModelSignal.set({
+        template: mockTemplate,
+        transactions: linesSignal(),
+        separatedAccounts: [],
+      });
+      templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
+        of(
+          createBulkResponse({
+            updated: [createLine({ id: 'line-a', amount: 150 })],
+          }),
+        ),
+      );
+
+      await store.updateLine(
+        TEMPLATE_ID,
+        'line-a',
+        { ...input, amount: 150 },
+        false,
+      );
+
+      expect(linesSignal().map((line) => line.id)).toEqual([
+        'line-a',
+        'line-b',
+      ]);
+    });
+
     it('should send assetId, null included, only when the input carries one', async () => {
       templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
         of(createBulkResponse({ updated: [createLine()] })),

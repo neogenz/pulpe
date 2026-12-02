@@ -89,6 +89,14 @@ describe('SeparatedGuideDialog', () => {
     );
   });
 
+  it('should announce the scene text to a screen reader when it changes', async () => {
+    await setup();
+    const live = byTestId('separated-guide-live')!;
+
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.contains(byTestId('separated-guide-title'))).toBe(true);
+  });
+
   it('should walk the three scenes with their title, sentence, button and step label', async () => {
     await setup();
     const expected = [

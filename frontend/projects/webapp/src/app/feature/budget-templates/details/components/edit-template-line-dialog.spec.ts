@@ -25,6 +25,7 @@ import { CurrencyConverterService } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
+import { TemplateDetailsStore } from '../services/template-details-store';
 import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
@@ -821,5 +822,80 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
     component['setAccount'](CHANTIER_DUPONT.id);
 
     expect(component['model']().assetId).toBeNull();
+  });
+});
+
+describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const open = async (options: SetupOptions) => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const context = setup({
+      ...options,
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () =>
+              of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+          },
+        },
+        {
+          provide: TemplateDetailsStore,
+          useValue: {
+            allLines: () => [baseLine],
+            separatedAccounts: () => [],
+          },
+        },
+      ],
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const lines = (
+    { fixture }: Awaited<ReturnType<typeof open>>,
+    testId: string,
+  ) =>
+    Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+    ).map((node) =>
+      (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+    );
+
+  it('CA28: a separated line leaves the starting disponible still and shows no account line', async () => {
+    const context = await open({});
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
+
+    context.component['model'].update((m) => ({
+      ...m,
+      money: { amount: 200, inputCurrency: 'CHF' },
+      accountId: CHANTIER_DUPONT.id,
+    }));
+    context.fixture.detectChanges();
+
+    expect(lines(context, 'movement-effect-verdict')).toEqual([
+      'Le disponible de départ du modèle ne bouge pas',
+    ]);
+    expect(lines(context, 'movement-effect-account')).toEqual([]);
+  });
+
+  it('CA27: editing shows nothing until the account changes, then only that change', async () => {
+    const context = await open({ line: baseLine });
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
+
+    context.component['model'].update((m) => ({
+      ...m,
+      accountId: CHANTIER_DUPONT.id,
+    }));
+    context.fixture.detectChanges();
+
+    expect(lines(context, 'movement-effect-verdict')).toEqual([
+      'Le disponible de départ du modèle monte de 1’500',
+    ]);
   });
 });

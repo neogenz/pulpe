@@ -240,6 +240,17 @@ export class TemplateLineStore {
     if (!current) return;
     const keep = (lines: TemplateLine[]) =>
       lines.filter((candidate) => candidate.id !== removeId);
+    // A line that stays on its side keeps its position until the reload.
+    const put = (
+      lines: TemplateLine[],
+      original: TemplateLine[],
+      placed: TemplateLine,
+    ) => {
+      const index = original.findIndex(
+        (candidate) => candidate.id === removeId,
+      );
+      lines.splice(index < 0 ? lines.length : index, 0, placed);
+    };
     const assets = this.#netWorth?.value()?.assets ?? [];
     const sections = (current.separatedAccounts ?? []).map((section) => ({
       ...section,
@@ -253,12 +264,17 @@ export class TemplateLineStore {
         ...sections.map((section) => section.accountId),
       ]);
       if (movementSide(line, separatedIds, new Map()) === 'budget') {
-        budgetLines.push(line);
+        put(budgetLines, current.transactions, line);
       } else {
         const accountId = line.accountId as string;
         const section = sections.find((s) => s.accountId === accountId);
         if (section) {
-          section.lines.push(line);
+          put(
+            section.lines,
+            current.separatedAccounts?.find((s) => s.accountId === accountId)
+              ?.lines ?? [],
+            line,
+          );
         } else {
           sections.push({
             accountId,

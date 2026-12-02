@@ -174,7 +174,7 @@ interface AnimatingForecast {
                   accountNameOf(displayedForecasts()[$index - 1]?.id)
               ) {
                 <p
-                  class="px-3 pt-3 text-label-large font-semibold text-on-surface-variant"
+                  class="ph-no-capture px-3 pt-3 text-label-large font-semibold text-on-surface-variant"
                   data-testid="dashboard-forecasts-account"
                 >
                   {{ accountName }} ·

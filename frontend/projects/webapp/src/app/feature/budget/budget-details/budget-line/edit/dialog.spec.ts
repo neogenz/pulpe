@@ -26,6 +26,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
@@ -732,5 +733,92 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     component['setAccount'](CHANTIER_DUPONT.id);
 
     expect(component['model']().assetId).toBeNull();
+  });
+});
+
+describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const CHECKED_AT = '2026-11-02T08:00:00.000Z';
+  const salaire = createMockBudgetLine({
+    id: '00000000-0000-4000-8000-0000000000a1',
+    kind: 'income',
+    amount: 6000,
+    accountId: COMPTE_COURANT.id,
+    checkedAt: CHECKED_AT,
+  });
+  const menuisier = createMockBudgetLine({
+    id: '00000000-0000-4000-8000-0000000000a2',
+    kind: 'expense',
+    amount: 5000,
+    accountId: CHANTIER_DUPONT.id,
+    checkedAt: CHECKED_AT,
+  });
+
+  const open = async () => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const context = configureDialog(menuisier, {
+      userCurrency: 'CHF',
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () =>
+              of(
+                netWorthResponse([
+                  COMPTE_COURANT,
+                  {
+                    ...CHANTIER_DUPONT,
+                    latestValue: 15_000,
+                    convertedValue: 15_000,
+                  },
+                ]),
+              ),
+          },
+        },
+        {
+          provide: BudgetDetailsStore,
+          useValue: {
+            movementEffectMonth: () => ({
+              ledger: {
+                budgetLines: [salaire, menuisier],
+                transactions: [],
+                rollover: 0,
+              },
+              sectionAccountIds: [CHANTIER_DUPONT.id],
+            }),
+          },
+        },
+      ],
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const lines = (fixture: { nativeElement: HTMLElement }, testId: string) =>
+    Array.from(
+      fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+    ).map((node) =>
+      (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+    );
+
+  it('CA27: shows nothing until the account changes, then only that change', async () => {
+    const { fixture, component } = await open();
+    expect(lines(fixture, 'movement-effect-verdict')).toEqual([]);
+
+    component['setAccount'](COMPTE_COURANT.id);
+    fixture.detectChanges();
+
+    expect(lines(fixture, 'movement-effect-verdict')).toEqual([
+      'Ton disponible baisse de 5’000',
+    ]);
+    expect(lines(fixture, 'movement-effect-account')).toEqual([
+      'Compte courant : 5’000 → 0',
+      'Chantier Dupont : 15’000 → 20’000',
+    ]);
   });
 });

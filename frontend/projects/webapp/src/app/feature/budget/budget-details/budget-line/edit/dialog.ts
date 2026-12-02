@@ -332,8 +332,6 @@ export class EditBudgetLineDialog {
       this.accountErrorKey() === null,
   );
 
-  // Which assets the kind can be linked to; null hides the field (flag off, or
-  // a Revenu: its asset origin is read-only here).
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   readonly #month = inject(BudgetDetailsStore, { optional: true });
   protected readonly amount = injectBaseAmount(() => this.model().money);

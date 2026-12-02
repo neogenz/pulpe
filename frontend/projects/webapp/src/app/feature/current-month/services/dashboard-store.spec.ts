@@ -683,6 +683,58 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.transactions()).toEqual([]);
     });
 
+    describe('movement of a separated account', () => {
+      async function setupSeparated(deleteResult: Observable<unknown>) {
+        const sepTx = createMockTransaction({
+          id: 'tx-sep',
+          accountId: 'chantier',
+        });
+        const mocks = createMocks();
+        mocks.budgetApi.getDashboardData$.mockReturnValue(
+          of({
+            budget: createMockBudget(),
+            transactions: [],
+            budgetLines: [],
+            separatedAccounts: [
+              {
+                accountId: 'chantier',
+                accountName: 'Chantier Dupont',
+                budgetLines: [],
+                transactions: [sepTx],
+              },
+            ],
+          }),
+        );
+        mocks.budgetApi.deleteTransaction$.mockReturnValue(deleteResult);
+        const { store } = setup(mocks);
+        TestBed.tick();
+        await vi.waitFor(() => {
+          expect(store.separatedAccounts()).toHaveLength(1);
+        });
+        return { store, sepTx, budgetApi: mocks.budgetApi };
+      }
+
+      it('should undo it from its section', async () => {
+        const { store, budgetApi } = await setupSeparated(of(undefined));
+
+        expect(await store.deleteTransaction('tx-sep')).toBeNull();
+
+        expect(budgetApi.deleteTransaction$).toHaveBeenCalledWith('tx-sep');
+        expect(store.separatedAccounts()[0].transactions).toEqual([]);
+      });
+
+      it('should put it back in its section when the undo fails', async () => {
+        const { store, sepTx } = await setupSeparated(
+          throwError(() => new Error('API error')),
+        );
+
+        expect(await store.deleteTransaction('tx-sep')).toBeTruthy();
+
+        expect(store.separatedAccounts()[0].transactions).toEqual([sepTx]);
+        expect(store.transactions()).toEqual([]);
+      });
+    });
+
     it('should put the transaction back when the undo fails', async () => {
       const budget = createMockBudget();
       const existingTx = createMockTransaction({ id: 'tx-existing' });

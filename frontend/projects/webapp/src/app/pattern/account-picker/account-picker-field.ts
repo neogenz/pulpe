@@ -30,13 +30,12 @@ import { UserSettingsStore } from '@core/user-settings';
  * or its counterpart (« Versée sur », « Dette remboursée », « Tiré de »). One
  * component for the forms and for the « Compte par défaut » setting.
  *
- * Value-based: `[value]` in, `(valueChanged)` out, the
- * first option maps to `null`. Groups follow: what I have, what I owe, then
- * the accounts set apart from the budget, read from the cache « Mon patrimoine »
- * already fills. It renders nothing with
- * the `net_worth` flag off, while the list loads or fails, or with nothing to
- * offer. The groups come from `accountChoices` (shared): this field filters
- * nothing itself.
+ * Value-based: `[value]` in, `(valueChanged)` out, an optional first option
+ * maps to `null`. Groups follow: what I have, what I owe, then the accounts
+ * set apart from the budget, read from the cache « Mon patrimoine » already
+ * fills. It renders nothing with the `net_worth` flag off, while the list loads
+ * or fails, or with nothing to offer. The groups come from `accountChoices`
+ * (shared): this field filters nothing itself.
  */
 @Component({
   selector: 'pulpe-account-picker-field',

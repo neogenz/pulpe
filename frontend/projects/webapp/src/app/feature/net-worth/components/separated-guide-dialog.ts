@@ -158,27 +158,31 @@ export type SeparatedGuideResult = 'completed' | undefined;
           }
         }
       </div>
-      <p class="sr-only">
-        {{
-          'netWorth.separatedGuide.scenes.' + sceneName() + '.example'
-            | transloco: sceneParams()
-        }}
-      </p>
+      <div aria-live="polite" data-testid="separated-guide-live">
+        <p class="sr-only">
+          {{
+            'netWorth.separatedGuide.scenes.' + sceneName() + '.example'
+              | transloco: sceneParams()
+          }}
+        </p>
 
-      <h2
-        id="separated-guide-title"
-        class="m-0 mt-6 text-headline-small font-bold"
-      >
-        {{
-          'netWorth.separatedGuide.scenes.' + sceneName() + '.title' | transloco
-        }}
-      </h2>
-      <p class="body-text m-0 mt-2 text-body-large text-on-surface-variant">
-        {{
-          'netWorth.separatedGuide.scenes.' + sceneName() + '.body'
-            | transloco: sceneParams()
-        }}
-      </p>
+        <h2
+          id="separated-guide-title"
+          data-testid="separated-guide-title"
+          class="m-0 mt-6 text-headline-small font-bold"
+        >
+          {{
+            'netWorth.separatedGuide.scenes.' + sceneName() + '.title'
+              | transloco
+          }}
+        </h2>
+        <p class="body-text m-0 mt-2 text-body-large text-on-surface-variant">
+          {{
+            'netWorth.separatedGuide.scenes.' + sceneName() + '.body'
+              | transloco: sceneParams()
+          }}
+        </p>
+      </div>
     </mat-dialog-content>
 
     <mat-dialog-actions class="!px-6 !pb-6">

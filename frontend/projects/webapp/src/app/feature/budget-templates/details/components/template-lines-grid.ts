@@ -77,7 +77,9 @@ interface TemplateLineGroup {
           >
             <header class="flex flex-col gap-1">
               <div class="flex items-center gap-2 text-title-medium">
-                <span class="font-medium">{{ section.accountName }}</span>
+                <span class="ph-no-capture font-medium">{{
+                  section.accountName
+                }}</span>
                 <span
                   class="text-label-medium text-on-surface-variant rounded-full bg-surface-container-high px-2 py-0.5"
                 >
