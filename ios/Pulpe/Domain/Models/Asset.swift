@@ -162,19 +162,9 @@ struct AssetCategoryWrite: Codable, Hashable, Sendable {
 // MARK: - Link from a prévision (PUL-366)
 
 extension TransactionKind {
-    /// Which assets a prévision of this kind can be linked to: an Épargne feeds one
-    /// the user owns, a Dépense repays a debt. A Revenu links to nothing.
-    var assetDirection: AssetDirection? {
-        switch self {
-        case .saving: .own
-        case .expense: .owe
-        case .income: nil
-        }
-    }
-
-    /// The link to write for this kind: a kind without a direction carries none.
+    /// The link to write for this kind: a Revenu carries none here (its origin is its own thing).
     func assetLink(_ assetId: String?) -> String? {
-        assetDirection == nil ? nil : assetId
+        self == .income ? nil : assetId
     }
 }
 
@@ -185,11 +175,13 @@ func assetLinkChange(initial: String?, current: String?) -> String?? {
 }
 
 /// `assetLinkChange` for a line that may be an income: an income's origin is fixed at
-/// creation, so while it stays an income the link is never touched (and never cleared,
-/// since `TransactionKind.assetLink` is `nil` for it).
+/// creation, so while it stays an income the link is never touched. A change of nature always
+/// states the link it keeps (`null` included): the server clears a link the PATCH does not mention
+/// when the nature changes.
 func lineAssetChange(
     initialKind: TransactionKind, kind: TransactionKind, initialAssetId: String?, assetId: String?
 ) -> String?? {
     if kind == .income, initialKind == .income { return nil }
+    if kind != initialKind { return .some(kind.assetLink(assetId)) }
     return assetLinkChange(initial: initialAssetId, current: kind.assetLink(assetId))
 }

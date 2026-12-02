@@ -54,6 +54,8 @@ struct AccountPickerField: View {
     var title = AppLocale.string("Compte")
     /// The « Versée sur » / « Dette remboursée » / « Tiré de » element.
     var link: String?
+    /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered (CA3).
+    var counterpartId: String?
     /// Starts on the default account once the elements are loaded (creation only): `nil` never
     /// prefills. The sheet owns the flag, because the field leaves the screen and comes back
     /// (a prévision picked then dropped) and must not prefill over « Aucun » a second time.
@@ -69,7 +71,9 @@ struct AccountPickerField: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var choices: AccountChoices {
-        store.accountChoices(isDefaultAccountSetting ? .defaultAccount : .account(selectedId: selection))
+        store.accountChoices(
+            isDefaultAccountSetting ? .defaultAccount : .account(selectedId: selection, counterpartId: counterpartId)
+        )
     }
 
     private var selectedAsset: Asset? {
@@ -129,13 +133,7 @@ struct AccountPickerField: View {
         let none = AppLocale.string("Aucun")
         return Menu {
             savingsGoalPickerButton(title: none, isSelected: selection == nil) { selection = nil }
-            let choices = choices
-            section(AppLocale.string("Ce que j'ai"), assets: choices.own)
-            section(AppLocale.string("Ce que je dois"), assets: choices.owe)
-            section(
-                AppLocale.string("Séparés du budget"), assets: choices.separated,
-                subtitle: AppLocale.string("Séparé du budget")
-            )
+            AccountChoiceSections(choices: choices, selection: $selection)
         } label: {
             label(value: selectedAsset?.name ?? none, isPlaceholder: selectedAsset == nil)
         }
@@ -181,18 +179,5 @@ struct AccountPickerField: View {
 
     private var rowTitle: some View {
         Text(title).font(PulpeTypography.listRowTitle).foregroundStyle(Color.textPrimary)
-    }
-
-    @ViewBuilder
-    private func section(_ name: String, assets: [Asset], subtitle: String? = nil) -> some View {
-        if !assets.isEmpty {
-            Section(name) {
-                ForEach(assets) { asset in
-                    savingsGoalPickerButton(title: asset.name, subtitle: subtitle, isSelected: asset.id == selection) {
-                        selection = asset.id
-                    }
-                }
-            }
-        }
     }
 }

@@ -133,12 +133,16 @@ struct EditBudgetLineSheet: View {
                     SavingsGoalPickerField(selection: $savingsGoalId, budgetPeriod: budgetPeriod, style: .row)
                 }
             }
-            if AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled) {
+            if showsAssetPicker {
                 FormCard {
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
             }
-            AccountPickerField(selection: $accountId, link: linkedAssetId)
+            AccountPickerField(selection: $accountId, link: linkedAssetId, counterpartId: frozenOriginId)
             if let impact = availableImpact {
                 ImpactBlock(
                     title: impact.title(currency: userSettingsStore.currency),
@@ -171,11 +175,12 @@ struct EditBudgetLineSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task { await loadTemplateAmount() }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
             if newKind != .saving { savingsGoalId = nil }
-            assetId = newKind == budgetLine.kind ? budgetLine.assetId : nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
         }
+        .onChange(of: accountId) { _, _ in assetId = keptAssetId(from: kind, to: kind) }
     }
 
     // MARK: - Month context
@@ -458,4 +463,31 @@ private struct DrawnFromAssetCard: View {
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
+}
+
+extension EditBudgetLineSheet {
+    /// A Revenu keeps the origin it was created with: only its « Compte » may give way (CA3).
+    fileprivate var frozenOriginId: String? {
+        kind == .income && budgetLine.kind == .income ? budgetLine.assetId : nil
+    }
+
+    fileprivate var showsAssetPicker: Bool {
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte »: back on the stored
+    /// nature and « Compte », the stored one returns.
+    fileprivate func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: StoredCounterpart(
+                kind: budgetLine.kind, accountId: budgetLine.accountId, counterpartId: budgetLine.assetId
+            )
+        )
+    }
 }

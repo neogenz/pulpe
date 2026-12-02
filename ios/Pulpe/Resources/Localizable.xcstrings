@@ -21286,28 +21286,6 @@
         }
       }
     },
-    "Une fois pointé, il baisse la valeur de %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobald sie abgehakt ist, senkt sie den Wert von %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once checked, it lowers the value of %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una volta spuntata, abbassa il valore di %@."
-          }
-        }
-      }
-    },
     "Pris sur %@" : {
       "localizations" : {
         "de" : {
@@ -47078,7 +47056,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved to"
+            "value" : "Paid into"
           }
         },
         "it" : {
@@ -47107,28 +47085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Debito rimborsato"
-          }
-        }
-      }
-    },
-    "Une fois pointée, elle baisse ce qu'il reste dû sur %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobald er abgehakt ist, senkt er den noch offenen Betrag bei %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once checked, it lowers what's still owed on %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una volta spuntata, abbassa quanto resta da pagare su %@."
           }
         }
       }
@@ -50686,6 +50642,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non sono riuscito ad aggiornare i valori dei conti scelti."
+          }
+        }
+      }
+    },
+    "Si ces %@ paient un loyer ou des courses, c'est une Dépense." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn diese %@ Miete oder Einkäufe bezahlen, ist es eine Ausgabe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If this %@ pays rent or groceries, it's an Expense."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se questi %@ pagano l'affitto o la spesa, è una Spesa."
+          }
+        }
+      }
+    },
+    "En faire une Dépense" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Ausgabe erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make it an Expense"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasformala in Spesa"
           }
         }
       }

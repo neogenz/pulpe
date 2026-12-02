@@ -8,23 +8,90 @@ import Testing
 @Suite("Asset link on prévisions")
 @MainActor
 struct AssetLinkTests {
-    // MARK: - Direction
+    // MARK: - Counterpart list (PUL-392)
 
-    @Test("Épargne feeds own assets, Dépense repays debts, Revenu links to nothing")
-    func direction_perKind() {
-        #expect(TransactionKind.saving.assetDirection == .own)
-        #expect(TransactionKind.expense.assetDirection == .owe)
-        #expect(TransactionKind.income.assetDirection == nil)
-        #expect(TransactionKind.income.assetLink("a1") == nil)
-        #expect(TransactionKind.saving.assetLink("a1") == "a1")
+    private static let book = [
+        TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),
+        TestDataFactory.makeAsset(id: "livret", name: "Livret"),
+        TestDataFactory.makeAsset(id: "credit", name: "Crédit auto", direction: .owe),
+        TestDataFactory.makeAsset(id: "chantier", name: "Chantier Dupont", separatedFromBudget: true),
+        TestDataFactory.makeAsset(id: "commun", name: "Compte commun", separatedFromBudget: true)
+    ]
+
+    private func loadedStore() async -> AssetStore {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: Self.book)
+        let store = AssetStore(service: service)
+        await store.loadIfNeeded()
+        return store
     }
 
-    @Test("The picker is shown only with the flag on and a kind that has a direction")
-    func pickerVisibility() {
-        #expect(AssetPickerField.isShown(kind: .saving, flagEnabled: true))
-        #expect(AssetPickerField.isShown(kind: .expense, flagEnabled: true))
-        #expect(!AssetPickerField.isShown(kind: .income, flagEnabled: true))
-        #expect(!AssetPickerField.isShown(kind: .saving, flagEnabled: false))
+    @Test("A Dépense on a budget account offers debts and separated accounts, titled « Versée sur »")
+    func counterpart_expense() async {
+        let store = await loadedStore()
+        let choices = store.accountChoices(.counterpart(kind: .expense, accountId: "courant", selectedId: nil))
+        #expect(choices.own.isEmpty)
+        #expect(choices.owe.map(\.id) == ["credit"])
+        #expect(choices.separated.map(\.id) == ["chantier", "commun"])
+        #expect(AccountSides.counterpartLabel(kind: .expense, choices: choices) == .paidInto)
+    }
+
+    @Test("An Épargne and a Revenu on a budget account offer my accounts, the separated ones last")
+    func counterpart_savingAndIncome() async {
+        let store = await loadedStore()
+        for kind in [TransactionKind.saving, .income] {
+            let choices = store.accountChoices(.counterpart(kind: kind, accountId: "courant", selectedId: nil))
+            #expect(choices.own.map(\.id) == ["courant", "livret"])
+            #expect(choices.owe.isEmpty)
+            #expect(choices.separated.map(\.id) == ["chantier", "commun"])
+        }
+    }
+
+    @Test("The picker is shown only with the flag on and a non-empty list")
+    func pickerVisibility() async {
+        let store = await loadedStore()
+        let offered = store.accountChoices(.counterpart(kind: .saving, accountId: "courant", selectedId: nil))
+        let none = store.accountChoices(.counterpart(kind: .income, accountId: "chantier", selectedId: nil))
+        #expect(AssetPickerField.isShown(flagEnabled: true, choices: offered))
+        #expect(!AssetPickerField.isShown(flagEnabled: false, choices: offered))
+        #expect(!AssetPickerField.isShown(flagEnabled: true, choices: none))
+    }
+
+    @Test("A Revenu carries no link of this kind; the others carry theirs")
+    func assetLink_perKind() {
+        #expect(TransactionKind.income.assetLink("a1") == nil)
+        #expect(TransactionKind.saving.assetLink("a1") == "a1")
+        #expect(TransactionKind.expense.assetLink("a1") == "a1")
+    }
+
+    @Test("A nature change states the link it keeps, null included; no change keeps the old contract")
+    func lineAssetChange_natureChange() {
+        #expect(lineAssetChange(initialKind: .expense, kind: .saving, initialAssetId: "commun", assetId: "commun")
+            == .some("commun"))
+        #expect(lineAssetChange(initialKind: .expense, kind: .saving, initialAssetId: "credit", assetId: nil)
+            == .some(nil))
+        #expect(lineAssetChange(initialKind: .expense, kind: .income, initialAssetId: "credit", assetId: "x")
+            == .some(nil))
+        #expect(lineAssetChange(initialKind: .expense, kind: .expense, initialAssetId: "commun", assetId: "commun")
+            == nil)
+        #expect(lineAssetChange(initialKind: .income, kind: .income, initialAssetId: "livret", assetId: nil) == nil)
+    }
+
+    @Test("« En faire une Dépense » shows for an Épargne without goal paid into a separated account")
+    func expenseSuggestion_visibility() {
+        func shown(
+            _ kind: TransactionKind = .saving, goal: String? = nil, amount: Decimal? = 1500, separated: Bool = true
+        ) -> Bool {
+            ExpenseSuggestion.isShown(
+                kind: kind, savingsGoalId: goal, amount: amount, counterpartIsSeparated: separated
+            )
+        }
+        #expect(shown())
+        #expect(!shown(goal: "g1"))
+        #expect(!shown(separated: false))
+        #expect(!shown(amount: 0))
+        #expect(!shown(amount: nil))
+        #expect(!shown(.expense))
     }
 
     // MARK: - Tri-state change

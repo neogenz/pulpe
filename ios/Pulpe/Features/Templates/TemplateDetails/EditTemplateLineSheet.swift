@@ -146,9 +146,13 @@ struct EditTemplateLineSheet: View {
                     SavingsGoalPickerField(selection: $savingsGoalId, style: .row)
                 }
             }
-            if AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled) {
+            if showsAssetPicker {
                 FormCard {
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
             }
             AccountPickerField(
@@ -176,11 +180,12 @@ struct EditTemplateLineSheet: View {
             saveButton
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
             if newKind != .saving { savingsGoalId = nil }
-            assetId = newKind == templateLine.kind ? templateLine.assetId : nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
         }
+        .onChange(of: accountId) { _, _ in assetId = keptAssetId(from: kind, to: kind) }
         .task {
             do {
                 usageData = try await dependencies.checkTemplateUsage(templateLine.templateId)
@@ -467,4 +472,26 @@ struct EditTemplateLineDependencies: Sendable {
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
+}
+
+extension EditTemplateLineSheet {
+    fileprivate var showsAssetPicker: Bool {
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte »: back on the stored
+    /// nature and « Compte », the stored one returns.
+    fileprivate func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: StoredCounterpart(
+                kind: templateLine.kind, accountId: templateLine.accountId, counterpartId: templateLine.assetId
+            )
+        )
+    }
 }

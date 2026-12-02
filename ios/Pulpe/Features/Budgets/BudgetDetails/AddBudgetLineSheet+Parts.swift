@@ -132,7 +132,10 @@ extension AddBudgetLineSheet {
     }
 
     private var showsAssetPicker: Bool {
-        AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled)
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
     }
 
     /// Only the pickers that apply: a goal for a saving, an origin for an income.
@@ -153,13 +156,17 @@ extension AddBudgetLineSheet {
                 }
                 if showsAssetPicker {
                     if Self.showsSavingsGoalPicker(kind: kind) { FormRowDivider() }
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
                 if kind == .income {
                     originPicker
                     if incomeOrigin == .asset {
                         FormRowDivider()
-                        AssetPickerField(selection: $assetId, kind: .income, drawn: true)
+                        AssetPickerField(selection: $assetId, kind: .income, accountId: accountId)
                     }
                 }
                 if isPlannedWithdrawalMode {
