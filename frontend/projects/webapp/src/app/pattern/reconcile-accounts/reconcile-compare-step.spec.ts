@@ -409,6 +409,43 @@ describe('buildComparison with separated accounts', () => {
     expect(view.deductions[0].value).toBe(17_000);
   });
 
+  it('should not list a goal withdrawal already consumed by a pointed income of a chosen account', () => {
+    const withdrawal = createMockBudgetLine({
+      id: 'line-withdrawal',
+      name: 'Retrait voyage',
+      amount: 500,
+      kind: 'income',
+      accountId: CHANTIER.id,
+      sourceSavingsGoalId: 'goal-1',
+    });
+    const view = buildComparison(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 2_500_000,
+        chosen: [CHANTIER],
+        separatedAccounts: [
+          {
+            accountId: CHANTIER.id,
+            accountName: CHANTIER.name,
+            budgetLines: [withdrawal],
+            transactions: [
+              createMockTransaction({
+                id: 'tx-withdrawal',
+                budgetLineId: withdrawal.id,
+                accountId: CHANTIER.id,
+                amount: 500,
+                kind: 'income',
+                checkedAt: '2026-11-03T10:00:00Z',
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(view.othersCount).toBe(0);
+  });
+
   it("should keep today's comparison with no account chosen", () => {
     const view = buildComparison(
       input({ separatedAccounts: sections(CARRELEUR) }),

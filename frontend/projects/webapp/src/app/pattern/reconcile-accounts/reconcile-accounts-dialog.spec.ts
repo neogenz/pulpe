@@ -115,6 +115,8 @@ async function setup(
     free?: { name: string; side: 'own' | 'owe' }[];
     /** What the reasons sheet answers. */
     sheetAnswer?: unknown;
+    /** One answer per opening, in order; wins over `sheetAnswer`. */
+    sheetAnswers?: unknown[];
     payDayOfMonth?: number;
   } = {},
 ) {
@@ -177,7 +179,7 @@ async function setup(
             incomplete: false,
           },
           categories: [],
-          assets: options.reread?.() ?? [],
+          assets: options.reread?.() ?? options.separated ?? [],
           rates: {},
         },
       }),
@@ -192,7 +194,13 @@ async function setup(
     ),
   };
   const sheet = {
-    open: vi.fn(() => Promise.resolve(options.sheetAnswer)),
+    open: vi.fn(() =>
+      Promise.resolve(
+        options.sheetAnswers
+          ? options.sheetAnswers.shift()
+          : options.sheetAnswer,
+      ),
+    ),
   };
   const snackBar = { open: vi.fn() };
 
@@ -1211,6 +1219,7 @@ describe('ReconcileAccountsDialog', () => {
     });
 
     it('should read the values again after a pointing, before handing back the screen (CA5, CA8)', async () => {
+      const pointing = { done: false };
       const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
       const view = await setup({
         accounts: [PRO],
@@ -1222,8 +1231,14 @@ describe('ReconcileAccountsDialog', () => {
           transactions: [],
           separatedAccounts: sections(),
         },
-        reread: () => [{ ...CHANTIER, latestValue: 17_000 }],
+        reread: () => [
+          {
+            ...CHANTIER,
+            latestValue: pointing.done ? 17_000 : 20_000,
+          },
+        ],
         checkItem: vi.fn(async () => {
+          pointing.done = true;
           holder.view?.ledger.set({
             budgetLines: [],
             transactions: [],
@@ -1239,14 +1254,14 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '22000');
       expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
       expect(view.host.textContent).toContain('Carreleur');
-      expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
 
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
       expect(view.data.checkItem).toHaveBeenCalledWith(
         expect.objectContaining({ source: 'transaction', id: 'tx-carreleur' }),
       );
-      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
         '17’000.00',
       );
@@ -1314,14 +1329,84 @@ describe('ReconcileAccountsDialog', () => {
       expect(recordButton(view)?.disabled).toBe(false);
     });
 
-    it('should drop a chosen account that the next read no longer offers', async () => {
+    it('should read the values when an account is chosen, even if a pointing moved them before', async () => {
       const view = await setup({
         accounts: [PRO],
         separated: [CHANTIER],
         sheetAnswer: [CHANTIER.id],
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
-        reread: () => [],
+        reread: () => [{ ...CHANTIER, latestValue: 18_000 }],
+      });
+
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '23000');
+
+      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '18’000.00',
+      );
+    });
+
+    it("should keep « Noter l'écart » disabled after un-choosing and choosing again until a read succeeds", async () => {
+      const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+      const read = { fails: false, value: 20_000 };
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswers: [[CHANTIER.id], [], [CHANTIER.id]],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+        checkItem: vi.fn(async () => {
+          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+        }),
+        reread: () => {
+          if (read.fails) throw new Error('offline');
+          return [{ ...CHANTIER, latestValue: read.value }];
+        },
+      });
+      holder.view = view;
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '25000');
+      read.fails = true;
+      read.value = 17_000;
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      expect(view.byTestId('reconcile-separated-stale')).not.toBeNull();
+
+      const chooseAndCompare = async () => {
+        await view.click(view.byTestId('reconcile-back-button'));
+        await view.click(view.byTestId('reconcile-separated-button'));
+        await view.click(view.byTestId('reconcile-next-button'));
+      };
+      await chooseAndCompare();
+      expect(view.byTestId('reconcile-separated-stale')).toBeNull();
+      await chooseAndCompare();
+
+      expect(view.byTestId('reconcile-separated-stale')).not.toBeNull();
+      expect(recordButton(view)?.disabled).toBe(true);
+
+      read.fails = false;
+      await view.click(view.byTestId('reconcile-separated-retry-button'));
+
+      expect(view.byTestId('reconcile-separated-stale')).toBeNull();
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '17’000.00',
+      );
+      expect(recordButton(view)?.disabled).toBe(false);
+    });
+
+    it('should drop a chosen account that the next read no longer offers', async () => {
+      const read = { dropped: false };
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+        reread: () => (read.dropped ? [] : [CHANTIER]),
+        checkItem: vi.fn(async () => {
+          read.dropped = true;
+        }),
       });
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '25000');

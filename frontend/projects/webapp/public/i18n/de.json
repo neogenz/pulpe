@@ -1264,7 +1264,7 @@
         "atBank": "Bei der Bank",
         "separatedLine": "Davon {{ name }}",
         "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
-        "separatedRetry": "Erneut versuchen",
+        "separatedRetry": "Nochmal versuchen",
         "forBudget": "Für dein Budget"
       },
       "reasons": {

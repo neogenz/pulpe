@@ -294,7 +294,12 @@ export class ReconcileAccountsDialog {
   // disappear behind a write that lands anyway.
   protected readonly isRecording = signal(false);
   // The last re-read of the chosen accounts' values failed: the gap may be off.
-  protected readonly isSeparatedStale = signal(false);
+  readonly #isReadFailed = signal(false);
+  // A failure only matters while an account is chosen: un-choosing hides it,
+  // choosing again re-reads.
+  protected readonly isSeparatedStale = computed(
+    () => this.#isReadFailed() && this.chosen().length > 0,
+  );
   protected readonly isRetrying = signal(false);
   protected readonly isBusy = computed(
     () => this.isRecording() || this.checkingId() !== null,
@@ -462,9 +467,9 @@ export class ReconcileAccountsDialog {
           this.data.currency(),
         ).separated,
       );
-      this.isSeparatedStale.set(false);
+      this.#isReadFailed.set(false);
     } catch {
-      this.isSeparatedStale.set(true);
+      this.#isReadFailed.set(true);
     }
   }
 
@@ -497,7 +502,8 @@ export class ReconcileAccountsDialog {
     );
     if (!ids) return;
     this.#chosenIds.set(ids);
-    if (ids.length === 0) this.isSeparatedStale.set(false);
+    // A pointing done while nothing was chosen moved these values unseen.
+    await this.#readSeparated();
   }
 
   // Both leave with the button that had the focus: the heading takes it.

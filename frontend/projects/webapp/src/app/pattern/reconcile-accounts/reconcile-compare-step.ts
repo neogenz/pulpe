@@ -176,7 +176,11 @@ export function buildComparison(input: ComparisonInput): Comparison {
   const chosenUnchecked = chosenUncheckedMovements(separated);
   const shownLines = [...budgetLines, ...chosenUnchecked.budgetLines];
   const shownTransactions = [...transactions, ...chosenUnchecked.transactions];
-  const consumption = calculateAllConsumptions(shownLines, shownTransactions);
+  // Pointed movements count too: an income already consumed a withdrawal.
+  const consumption = calculateAllConsumptions(shownLines, [
+    ...transactions,
+    ...separatedTransactions,
+  ]);
   const shownLineIds = new Set(
     shownLines
       .filter((line) => !isLineEffectivelyChecked(line, consumption))

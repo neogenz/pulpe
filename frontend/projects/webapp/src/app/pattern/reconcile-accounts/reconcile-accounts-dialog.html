@@ -78,7 +78,25 @@
     (addOwe)="addOwe()"
     data-testid="reconcile-compare-step"
   />
-  } @else {
+  @if (isSeparatedStale()) {
+  <div
+    class="mt-4 flex items-center justify-between gap-3 text-sm text-error"
+    role="alert"
+    data-testid="reconcile-separated-stale"
+  >
+    <span
+      >{{ 'currentMonth.reconcile.compare.separatedStale' | transloco }}</span
+    >
+    <button
+      matButton
+      [disabled]="isRetrying()"
+      (click)="retryReadSeparated()"
+      data-testid="reconcile-separated-retry-button"
+    >
+      {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
+    </button>
+  </div>
+  } } @else {
   <div class="flex justify-center py-12">
     <mat-spinner
       diameter="32"
@@ -161,25 +179,8 @@
       {{ 'currentMonth.reconcile.accounts.compare' | transloco }}
       <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
     </button>
-    } @else if (comparison(); as view) { @if (isSeparatedStale()) {
-    <div
-      class="flex items-center justify-between gap-3 text-sm text-error"
-      role="alert"
-      data-testid="reconcile-separated-stale"
-    >
-      <span
-        >{{ 'currentMonth.reconcile.compare.separatedStale' | transloco }}</span
-      >
-      <button
-        matButton
-        [disabled]="isRetrying()"
-        (click)="retryReadSeparated()"
-        data-testid="reconcile-separated-retry-button"
-      >
-        {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
-      </button>
-    </div>
-    } @switch (view.screen) { @case ('matched') {
+    } @else if (comparison(); as view) { @switch (view.screen) { @case
+    ('matched') {
     <button
       matButton="filled"
       class="primary-action"
