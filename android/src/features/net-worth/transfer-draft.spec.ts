@@ -142,6 +142,12 @@ describe("what can be saved", () => {
       false,
     );
   });
+
+  it("needs only an amount when the accounts are fixed", () => {
+    const fixed = { ...draft, amount: 650, toId: null };
+    expect(canSubmitTransfer(fixed, true)).toBe(true);
+    expect(canSubmitTransfer({ ...fixed, amount: 0 }, true)).toBe(false);
+  });
 });
 
 describe("editing a transfer (CA8)", () => {

@@ -3,6 +3,7 @@ import {
   accountChoices,
   type AssetHistoryTransfer,
   type NetWorth,
+  nameStartsWithVowel,
   transferToHint,
 } from "pulpe-shared";
 import { useState } from "react";
@@ -108,9 +109,15 @@ export function TransferSheet({
         ? t("netWorth.transfer.hint.noOtherInCurrency", {
             currency: hint.currency,
           })
-        : t(`netWorth.transfer.hint.${hint.kind}`, {
-            name: fromAccount?.name ?? "",
-          });
+        : t(
+            `netWorth.transfer.hint.${hint.kind}${
+              hint.kind === "budgetNotOffered" &&
+              nameStartsWithVowel(fromAccount?.name ?? "")
+                ? "Elided"
+                : ""
+            }`,
+            { name: fromAccount?.name ?? "" },
+          );
 
   const currency =
     accounts.find((account) => account.id === (draft.fromId ?? draft.toId))
@@ -184,7 +191,7 @@ export function TransferSheet({
             <Button
               mode="contained"
               onPress={() => void save()}
-              disabled={!canSubmitTransfer(draft) || isSaving}
+              disabled={!canSubmitTransfer(draft, areAccountsFixed) || isSaving}
               loading={isSaving}
             >
               {t(isEditing ? "netWorth.form.save" : "netWorth.transfer.submit")}

@@ -1466,6 +1466,7 @@
       "hint": {
         "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
         "budgetNotOffered": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "budgetNotOfferedElided": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
         "noOtherInCurrency": "Kein anderes Konto in %{currency}."
       },
       "delete": "Überweisung löschen",

@@ -62,10 +62,12 @@ export function changeTransferFrom(
   };
 }
 
-export function canSubmitTransfer(draft: TransferDraft): boolean {
+export function canSubmitTransfer(
+  draft: TransferDraft,
+  areAccountsFixed = false,
+): boolean {
   return (
-    draft.fromId !== null &&
-    draft.toId !== null &&
+    (areAccountsFixed || (draft.fromId !== null && draft.toId !== null)) &&
     draft.amount !== null &&
     draft.amount > 0
   );

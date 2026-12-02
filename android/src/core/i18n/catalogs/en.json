@@ -1466,6 +1466,7 @@
       "hint": {
         "separatedNotOffered": "Accounts separated from the budget aren't offered. To put money into one of them, add an expense or a saving paid into that account in your budget.",
         "budgetNotOffered": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %{name}.",
+        "budgetNotOfferedElided": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %{name}.",
         "noOtherInCurrency": "No other account in %{currency}."
       },
       "delete": "Delete transfer",

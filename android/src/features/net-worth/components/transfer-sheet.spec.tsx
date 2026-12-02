@@ -247,6 +247,23 @@ describe("the day (CA10)", () => {
 });
 
 describe("editing and deleting a transfer (CA8, CA9)", () => {
+  it("elides the name of a separated account that starts with a vowel, never before a y", async () => {
+    const renamed = (name: string) =>
+      netWorth(
+        transferAccounts().map((a) => (a.id === DUPONT ? { ...a, name } : a)),
+      );
+    const text = (name: string) =>
+      `Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré ${name}.`;
+
+    const first = await open({
+      fromId: DUPONT,
+      netWorth: renamed("Épargne projet"),
+    });
+    expect(first.view.getByText(text("d'Épargne projet"))).toBeTruthy();
+    const second = await open({ fromId: DUPONT, netWorth: renamed("Yuh") });
+    expect(second.view.getByText(text("de Yuh"))).toBeTruthy();
+  });
+
   const accounts = () =>
     netWorth(withValues({ [COMPTE_COURANT]: 4400, [REVOLUT]: 800 }));
 
@@ -374,6 +391,25 @@ describe("a transfer whose account was deleted", () => {
         .accessibilityState,
     ).toMatchObject({ disabled: true });
     expect(view.getByText("Supprimer le virement")).toBeTruthy();
+  });
+
+  it("saves a new amount while the deleted account stays as it was", async () => {
+    const { view, onDismiss } = await open({
+      fromId: undefined,
+      transfer: storedTransfer({
+        toAssetId: null,
+        label: { kind: "to", name: null, nameStartsWithVowel: false },
+      }),
+    });
+
+    await fireEvent.changeText(amountField(view), "650");
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockUpdate.mutateAsync).toHaveBeenCalledWith({
+      id: storedTransfer().id,
+      changes: { amount: 650 },
+    });
   });
 
   it("an archived end stays editable for the amount", async () => {
