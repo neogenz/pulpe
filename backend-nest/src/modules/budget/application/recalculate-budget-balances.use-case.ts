@@ -64,6 +64,14 @@ export class RecalculateBudgetBalancesUseCase
         this.repo.persistEndingBalance(budgetId, endingBalance),
       ),
     );
+
+    this.logger.info(
+      {
+        budgetIds: results.map(({ budgetId }) => budgetId),
+        operation: 'balance.recalculated',
+      },
+      'Ending balances recalculated and persisted',
+    );
   }
 
   /** `null` when an amount cannot be decrypted: the stored balance is kept. */
@@ -74,11 +82,7 @@ export class RecalculateBudgetBalancesUseCase
     try {
       return await this.calculateEndingBalance(budgetId, sideAccounts);
     } catch (error) {
-      // Fail-safe over fail-closed: an undecryptable amount (e.g. a legacy
-      // cross-DEK row) must NOT be persisted as a wrong balance, but it also
-      // must not brick every mutation to this budget — the caller's write has
-      // already committed. Skip the update (last correct balance survives) and
-      // surface the poisoned row via logs. Any other error still propagates.
+      // An undecryptable amount (e.g. a legacy cross-DEK row) is skipped and logged instead of failing the caller, so one bad row neither persists a wrong balance nor blocks every recalculation or preview of this budget.
       if (this.#isDecryptFailure(error)) {
         this.logger.warn(
           { budgetId, operation: 'balance.recalc.skipped_undecryptable' },

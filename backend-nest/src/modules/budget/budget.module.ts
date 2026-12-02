@@ -5,7 +5,10 @@ import { BudgetController } from './infrastructure/http/budget.controller';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { BUDGET_REPOSITORY } from './domain/ports/budget-repository.port';
-import { BUDGET_RECALCULATION_PORT } from './domain/ports/budget-recalculation.port';
+import {
+  BUDGET_RECALCULATION_PORT,
+  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
+} from './domain/ports/budget-recalculation.port';
 import { BUDGET_AVAILABLE_PREVIEW_PORT } from './domain/ports/budget-available-preview.port';
 import { BUDGET_PERIOD_LOOKUP_PORT } from './domain/ports/budget-period-lookup.port';
 import { HasBudgetsUseCase } from './application/has-budgets.use-case';
@@ -60,6 +63,10 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
       useExisting: RecalculateBudgetBalancesUseCase,
     },
     {
+      provide: BUDGET_PRECOMPUTED_RECALCULATION_PORT,
+      useExisting: RecalculateBudgetBalancesUseCase,
+    },
+    {
       provide: BUDGET_AVAILABLE_PREVIEW_PORT,
       useExisting: RecalculateBudgetBalancesUseCase,
     },
@@ -91,6 +98,7 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
   ],
   exports: [
     BUDGET_RECALCULATION_PORT,
+    BUDGET_PRECOMPUTED_RECALCULATION_PORT,
     BUDGET_AVAILABLE_PREVIEW_PORT,
     BUDGET_PERIOD_LOOKUP_PORT,
     BUDGET_PROVISIONING_PORT,

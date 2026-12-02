@@ -9,7 +9,7 @@ import {
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
-  BUDGET_RECALCULATION_PORT,
+  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
   type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { CacheService } from '@modules/cache/cache.service';
@@ -22,7 +22,7 @@ export class UpdateAssetUseCase {
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
     private readonly cacheService: CacheService,
-    @Inject(BUDGET_RECALCULATION_PORT)
+    @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
     private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
     @InjectInfoLogger(UpdateAssetUseCase.name)
     private readonly logger: InfoLogger,

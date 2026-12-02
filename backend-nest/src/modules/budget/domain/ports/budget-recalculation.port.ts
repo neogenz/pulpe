@@ -11,6 +11,10 @@ export interface BudgetRecalculationPort {
   recalculate(budgetId: string): Promise<void>;
 }
 
+export const BUDGET_PRECOMPUTED_RECALCULATION_PORT = Symbol(
+  'BUDGET_PRECOMPUTED_RECALCULATION_PORT',
+);
+
 /** Recalculation split in two, for a write that must not fail halfway. */
 export interface PrecomputedBudgetRecalculationPort extends BudgetRecalculationPort {
   /**
