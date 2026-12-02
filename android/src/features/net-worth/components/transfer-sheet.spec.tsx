@@ -421,3 +421,48 @@ describe("a transfer whose account was deleted", () => {
     expect(view.getByRole("button", { name: "Vers, Ancien" })).toBeTruthy();
   });
 });
+
+describe("what the form says it does (PUL-394 CA9)", () => {
+  const SUBTITLE =
+    "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.";
+
+  it("says under the title that no money is sent, when noting a transfer", async () => {
+    const { view } = await open();
+
+    expect(view.getByText("Noter un virement")).toBeTruthy();
+    expect(view.getByText(SUBTITLE)).toBeTruthy();
+  });
+
+  it("says it too when editing a transfer, and not on the delete step", async () => {
+    const { view } = await open({
+      fromId: undefined,
+      transfer: storedTransfer(),
+    });
+    expect(view.getByText("Modifier le virement")).toBeTruthy();
+    expect(view.getByText(SUBTITLE)).toBeTruthy();
+
+    await fireEvent.press(view.getByText("Supprimer le virement"));
+
+    expect(await view.findByText("Supprimer ce virement ?")).toBeTruthy();
+    expect(view.queryByText(SUBTITLE)).toBeNull();
+  });
+
+  it("says nothing on a « Création de … » line: it is not a bank transfer", async () => {
+    const { view } = await open({
+      fromId: undefined,
+      transfer: storedTransfer({
+        toAssetId: MARTIN,
+        amount: 3000,
+        isCreation: true,
+        label: {
+          kind: "creation",
+          name: "Chantier Martin",
+          nameStartsWithVowel: false,
+        },
+      }),
+    });
+
+    expect(view.getByText("Création de Chantier Martin")).toBeTruthy();
+    expect(view.queryByText(SUBTITLE)).toBeNull();
+  });
+});

@@ -185,6 +185,7 @@ export function TransferSheet({
         onDismiss={onDismiss}
         isBusy={isSaving}
         title={title}
+        subtitle={isCreationLine ? undefined : t("netWorth.transfer.subtitle")}
         footer={
           <>
             {failure !== null && <FieldError visible>{failure}</FieldError>}

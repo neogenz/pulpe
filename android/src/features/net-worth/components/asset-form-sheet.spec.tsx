@@ -42,6 +42,32 @@ jest.mock("@/core/i18n/locale-store", () => ({
         .translateForLocale("fr", key, options),
   }),
 }));
+let mockHasSeenGuide = true;
+const mockMarkGuideSeen = jest.fn(() => {
+  mockHasSeenGuide = true;
+});
+jest.mock("../separated-guide-gate", () => ({
+  hasSeenSeparatedGuide: () => mockHasSeenGuide,
+  markSeparatedGuideSeen: () => mockMarkGuideSeen(),
+}));
+// The guide's own behavior is its sheet's spec; here it only has to open and end.
+jest.mock("./separated-guide-sheet", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  return {
+    SeparatedGuideSheet: ({
+      source,
+      onFinish,
+    }: {
+      source: string;
+      onFinish: () => void;
+    }) => (
+      <View>
+        <Text>{`guide:${source}`}</Text>
+        <Pressable accessibilityLabel="guide-finish" onPress={onFinish} />
+      </View>
+    ),
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
@@ -483,5 +509,114 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
 
     expect(view.getByTestId("counts-in-budget").props.on).toBe(false);
     expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
+  });
+});
+
+describe("the guide « Séparé du budget » at the setting (PUL-394 CA1, CA5, CA6)", () => {
+  const COUNTS = "Compter dans mon budget du mois";
+  const LINK_ID = "separated-guide-link";
+
+  beforeEach(() => {
+    mockState.isFlagOn = true;
+    mockState.defaultAccountId = null;
+    mockHasSeenGuide = false;
+    mockMarkGuideSeen.mockClear();
+    mockMutation.mutateAsync.mockReset();
+    jest.mocked(fetchAssetBudgetImpact).mockReset();
+  });
+  afterAll(() => {
+    mockHasSeenGuide = true;
+  });
+
+  const turnOff = (view: Awaited<ReturnType<typeof edit>>) =>
+    fireEvent(view.getByLabelText(COUNTS), "valueChange", false);
+
+  it("opens over the form when I move the setting to no the first time, and marks it seen", async () => {
+    const view = await edit([{}]);
+
+    await turnOff(view);
+
+    expect(view.getByText("guide:auto")).toBeTruthy();
+    expect(view.queryByLabelText(COUNTS)).toBeNull();
+    expect(mockMarkGuideSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the same way on the form that adds an account", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          netWorth={undefined}
+          baseCurrency="CHF"
+          onDismiss={jest.fn()}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+
+    await turnOff(view);
+
+    expect(view.getByText("guide:auto")).toBeTruthy();
+  });
+
+  it("gives the form back as I left it, setting on no, with nothing saved", async () => {
+    const view = await edit([{}]);
+    await fireEvent.changeText(
+      view.getByDisplayValue("Compte courant"),
+      "Compte commun",
+    );
+    await turnOff(view);
+
+    await fireEvent.press(view.getByLabelText("guide-finish"));
+
+    expect(view.queryByText("guide:auto")).toBeNull();
+    expect(view.getByLabelText(COUNTS).props.on).toBe(false);
+    expect(view.getByDisplayValue("Compte commun")).toBeTruthy();
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(fetchAssetBudgetImpact).not.toHaveBeenCalled();
+  });
+
+  it("does not open again by itself once seen: no, yes, no", async () => {
+    const view = await edit([{}]);
+    await turnOff(view);
+    await fireEvent.press(view.getByLabelText("guide-finish"));
+
+    await fireEvent(view.getByLabelText(COUNTS), "valueChange", true);
+    await turnOff(view);
+
+    expect(view.queryByText(/^guide:/)).toBeNull();
+    expect(mockMarkGuideSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("never opens by itself on yes, or on a form that starts on no", async () => {
+    const view = await edit([{ separatedFromBudget: true }]);
+    expect(view.queryByText(/^guide:/)).toBeNull();
+
+    await fireEvent(view.getByLabelText(COUNTS), "valueChange", true);
+
+    expect(view.queryByText(/^guide:/)).toBeNull();
+    expect(mockMarkGuideSeen).not.toHaveBeenCalled();
+  });
+
+  it("reopens at will from the link, on yes as on no, once seen", async () => {
+    mockHasSeenGuide = true;
+    const view = await edit([{}]);
+
+    await fireEvent.press(view.getByTestId(LINK_ID));
+    expect(view.getByText("guide:help")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText("guide-finish"));
+
+    await turnOff(view);
+    expect(view.queryByText(/^guide:/)).toBeNull();
+    await fireEvent.press(view.getByTestId(LINK_ID));
+    expect(view.getByText("guide:help")).toBeTruthy();
+  });
+
+  it("has neither the setting nor the link with the flag off", async () => {
+    mockState.isFlagOn = false;
+    const view = await edit([{}]);
+
+    expect(view.queryByLabelText(COUNTS)).toBeNull();
+    expect(view.queryByTestId(LINK_ID)).toBeNull();
   });
 });

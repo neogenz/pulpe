@@ -60,6 +60,11 @@ import {
   useHasSeenReconcileGuide,
 } from "../reconcile-guide-gate";
 import {
+  hasSeenReconcileValuesNotice,
+  markReconcileValuesNoticeSeen,
+  valuesNoticeOutcome,
+} from "../reconcile-values-notice-gate";
+import {
   type AddAccountChoice,
   ReconcileAddAccountSheet,
 } from "./reconcile-add-account-sheet";
@@ -70,6 +75,10 @@ import {
   ReconcileCompareStep,
 } from "./reconcile-compare-step";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
+import {
+  type ValuesNotice,
+  useReconcileValuesNoticePage,
+} from "./reconcile-values-notice";
 import {
   type ReasonChoice,
   type ReasonsSnapshot,
@@ -135,7 +144,9 @@ export function ReconcileAccountsSheet({
   const follow = useFollowAccounts();
   const toggle = useToggleCheck(budgetId);
   const checksSettled = useChecksSettled();
-  const payDayOfMonth = useUserSettings().data?.payDayOfMonth ?? null;
+  const settings = useUserSettings().data;
+  const payDayOfMonth = settings?.payDayOfMonth ?? null;
+  const defaultAccountId = settings?.defaultAccountId ?? null;
   // What the reasons sheet shows, as step 2 was when it opened it, and from which screen.
   const [reasons, setReasons] = useState<
     (ReasonsSnapshot & { screen: ComparisonScreen }) | null
@@ -190,6 +201,8 @@ export function ReconcileAccountsSheet({
       setGuideRequested(false);
     },
   });
+  // The last page, after the end of the first comparison that had a followed account.
+  const [valuesNotice, setValuesNotice] = useState<ValuesNotice | null>(null);
   const [rows, setRows] = useState<AccountRow[]>([FIRST_ROW]);
   // Ids only go up: a row added after another was removed never inherits its
   // « field left » state.
@@ -263,6 +276,7 @@ export function ReconcileAccountsSheet({
     keepReconcileDraft(null);
     setReasons(null);
     setGuideRequested(false);
+    setValuesNotice(null);
     setStep(1);
     setAccounts(undefined);
     setRows([FIRST_ROW]);
@@ -371,6 +385,33 @@ export function ReconcileAccountsSheet({
       adjustment_kind: adjustmentKind,
     });
     return true;
+  }
+
+  // The end of the comparison, once it is counted: the first one on this device
+  // tells who followed an account that the values no longer move, before the
+  // sheet closes. Read from the accounts as they were at opening, before the
+  // follow plan wrote.
+  function endComparison(after: ValuesNotice["after"]) {
+    const outcome = valuesNoticeOutcome({
+      hasSeen: hasSeenReconcileValuesNotice(),
+      followedBefore:
+        accounts == null ? null : accounts.assets.some((a) => a.inPulpe),
+    });
+    if (outcome !== "none") markReconcileValuesNoticeSeen();
+    if (outcome === "show") {
+      setValuesNotice({
+        text: defaultAccountId === null ? "withoutDefault" : "withDefault",
+        after,
+      });
+      return;
+    }
+    close(after);
+  }
+
+  function close(after: ValuesNotice["after"]) {
+    reset();
+    if (after === "recorded") onRecorded();
+    else onDismiss();
   }
 
   // « Voir les autres raisons ».
@@ -486,8 +527,7 @@ export function ReconcileAccountsSheet({
       onSuccess: () => {
         complete(adjustment.kind);
         hapticSuccess();
-        reset();
-        onRecorded();
+        endComparison("recorded");
       },
       // A refusal keeps the screen: retrying is one press.
       onSettled: () => {
@@ -500,8 +540,7 @@ export function ReconcileAccountsSheet({
   function leave() {
     if (comparison === null || isBusy || isSubmitting.current) return;
     if (!complete("none")) return;
-    reset();
-    onDismiss();
+    endComparison("dismissed");
   }
 
   function removeOwe() {
@@ -520,6 +559,10 @@ export function ReconcileAccountsSheet({
     onViewItemsToCheck();
   }
 
+  const noticePage = useReconcileValuesNoticePage({
+    notice: valuesNotice,
+    onDone: () => valuesNotice !== null && close(valuesNotice.after),
+  });
   const footer = (
     <>
       <Notice
@@ -570,19 +613,37 @@ export function ReconcileAccountsSheet({
         // Never two modals at once: the form steps aside for « Choisir ».
         isVisible={isVisible && !isSeparatedOpen}
         // Out of a replay, the scrim and ✕ go back to the step, typed values kept.
-        onDismiss={isGuideRequested && guide !== null ? guide.skip : dismiss}
-        onBack={guide === null ? back : guide.skip}
+        onDismiss={
+          noticePage !== null
+            ? noticePage.done
+            : isGuideRequested && guide !== null
+              ? guide.skip
+              : dismiss
+        }
+        onBack={
+          noticePage !== null
+            ? noticePage.done
+            : guide === null
+              ? back
+              : guide.skip
+        }
         isBusy={isBusy}
         // The guide has its own title; each step its own question below this name.
         title={guide === null ? t("home.reconcile.title") : undefined}
-        hasBodyHeading
-        footer={guide === null ? footer : guide.footer}
+        hasBodyHeading={noticePage === null}
+        footer={
+          noticePage !== null
+            ? noticePage.footer
+            : guide === null
+              ? footer
+              : guide.footer
+        }
         fillsHeight
         // Step 2 goes back to step 1 by its arrow; the scrim still leaves.
-        showsBackButton={guide === null && step === 2}
+        showsBackButton={guide === null && noticePage === null && step === 2}
         showsCloseButton={guide === null && step === 1}
         headerAction={
-          guide !== null ? (
+          noticePage !== null ? undefined : guide !== null ? (
             guide.skipAction
           ) : (
             <IconButton
@@ -598,8 +659,9 @@ export function ReconcileAccountsSheet({
           )
         }
       >
-        {guide !== null && guide.body}
-        {guide === null && step === 1 && (
+        {noticePage !== null && noticePage.body}
+        {noticePage === null && guide !== null && guide.body}
+        {noticePage === null && guide === null && step === 1 && (
           <ReconcileAccountsStep
             rows={accounts === undefined ? null : rows}
             summary={summary}
@@ -621,7 +683,7 @@ export function ReconcileAccountsSheet({
           />
         )}
 
-        {guide === null && comparison !== null && (
+        {noticePage === null && guide === null && comparison !== null && (
           <ReconcileCompareStep
             comparison={comparison}
             currency={currency}

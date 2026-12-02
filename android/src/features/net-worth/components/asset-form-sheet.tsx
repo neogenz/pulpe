@@ -8,7 +8,7 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -46,6 +46,12 @@ import {
 } from "../asset-form-draft";
 import { AccountField } from "./account-field";
 import { budgetImpactMessage } from "../budget-impact-message";
+import type { SeparatedGuideSource } from "../separated-guide";
+import {
+  hasSeenSeparatedGuide,
+  markSeparatedGuideSeen,
+} from "../separated-guide-gate";
+import { SeparatedGuideSheet } from "./separated-guide-sheet";
 import { fetchAssetBudgetImpact } from "../net-worth-api";
 import { formatEntryDate, signedAmount } from "../net-worth-sections";
 import {
@@ -116,6 +122,10 @@ export function AssetFormSheet({
   const [announcement, setAnnouncement] = useState<{
     impact: AssetBudgetImpact | null;
   } | null>(null);
+  // The guide over the form; the form steps aside and its draft waits here.
+  const [guideSource, setGuideSource] = useState<SeparatedGuideSource | null>(
+    null,
+  );
 
   const options = optionsFor(draft.direction);
   const isSubmittable = isAssetDraftValid(draft) && !isSaving;
@@ -134,6 +144,19 @@ export function AssetFormSheet({
       isOverdraft: false,
       category: defaultChoice(optionsFor(direction)),
     });
+  }
+
+  // Never two modals at once: nothing opens over the guide or the announcement.
+  function openGuide(source: SeparatedGuideSource) {
+    if (guideSource !== null || announcement !== null) return;
+    Keyboard.dismiss();
+    markSeparatedGuideSeen();
+    setGuideSource(source);
+  }
+
+  function changeCountsInBudget(countsInBudget: boolean) {
+    change({ countsInBudget });
+    if (!countsInBudget && !hasSeenSeparatedGuide()) openGuide("auto");
   }
 
   function pick(choice: AssetCategoryChoice) {
@@ -282,8 +305,8 @@ export function AssetFormSheet({
   return (
     <>
       <FormModal
-        // Hidden under the announcement, like a template line under its propagation dialog.
-        isVisible={announcement === null}
+        // Hidden under the announcement or the guide, like a template line under its propagation dialog.
+        isVisible={announcement === null && guideSource === null}
         onDismiss={onDismiss}
         isBusy={isSaving}
         title={
@@ -380,7 +403,7 @@ export function AssetFormSheet({
               <Switch
                 testID="counts-in-budget"
                 value={draft.countsInBudget}
-                onValueChange={(countsInBudget) => change({ countsInBudget })}
+                onValueChange={changeCountsInBudget}
                 accessibilityLabel={t("netWorth.form.countsInBudget")}
               />
             </View>
@@ -392,6 +415,15 @@ export function AssetFormSheet({
                 {t("netWorth.form.separatedHint")}
               </Text>
             )}
+            <Button
+              mode="text"
+              compact
+              style={styles.guideLink}
+              onPress={() => openGuide("help")}
+              testID="separated-guide-link"
+            >
+              {t("netWorth.separatedGuide.help")}
+            </Button>
             {asksFunding && (
               <AccountField
                 testID="funded-from"
@@ -516,6 +548,13 @@ export function AssetFormSheet({
           />
         )}
       </FormModal>
+      {guideSource !== null && (
+        <SeparatedGuideSheet
+          source={guideSource}
+          currency={baseCurrency}
+          onFinish={() => setGuideSource(null)}
+        />
+      )}
       {asset !== undefined && announcement !== null && (
         <ImpactConfirmSheet
           isVisible
@@ -567,6 +606,7 @@ const styles = StyleSheet.create({
   },
   toggleLabel: { flex: 1 },
   countsField: { gap: SPACING.xs },
+  guideLink: { alignSelf: "flex-start" },
   typeField: { gap: SPACING.sm },
   typeChips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   footerActions: { flexDirection: "row", justifyContent: "space-between" },

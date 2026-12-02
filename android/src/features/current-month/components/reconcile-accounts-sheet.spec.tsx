@@ -116,8 +116,11 @@ jest.mock("@/core/ui/segmented-picker", () => {
   };
 });
 let mockPayDay: number | null = null;
+let mockDefaultAccountId: string | null = null;
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
-  useUserSettings: () => ({ data: { payDayOfMonth: mockPayDay } }),
+  useUserSettings: () => ({
+    data: { payDayOfMonth: mockPayDay, defaultAccountId: mockDefaultAccountId },
+  }),
 }));
 jest.mock("@/core/observability/analytics", () => ({
   captureEvent: jest.fn(),
@@ -292,6 +295,16 @@ jest.mock("../reconcile-guide-gate", () => {
     },
   };
 });
+// Seen by default: the comparisons below end as they always did.
+let mockSeenNotice = true;
+const mockMarkNoticeSeen = jest.fn(() => {
+  mockSeenNotice = true;
+});
+jest.mock("../reconcile-values-notice-gate", () => ({
+  ...jest.requireActual("../reconcile-values-notice-gate"),
+  hasSeenReconcileValuesNotice: () => mockSeenNotice,
+  markReconcileValuesNoticeSeen: () => mockMarkNoticeSeen(),
+}));
 // The guide's own behavior is its page's spec; here it only has to be a page.
 const mockGuideSkip = jest.fn();
 jest.mock("./reconcile-guide-page", () => {
@@ -451,6 +464,8 @@ const NOTE_EXPENSE = /home\.reconcile\.compare\.yesNoteExpense/;
 beforeEach(() => {
   jest.clearAllMocks();
   mockSeenGuide = true;
+  mockSeenNotice = true;
+  mockDefaultAccountId = null;
   Object.assign(mockCreate, { isPending: false, isError: false });
   mockFollow.isError = false;
   mockCreateHook = () => mockCreate;
@@ -1931,5 +1946,130 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.getByTestId("reconcile-follow-error-notice")).toHaveTextContent(
       "home.reconcile.followFailed",
     );
+  });
+});
+
+describe("the message about the accounts' values (PUL-394 CA8)", () => {
+  const BALANCE = AMOUNT;
+  const WITHOUT_DEFAULT = "home.reconcile.valuesNotice.withoutDefault";
+  const WITH_DEFAULT = "home.reconcile.valuesNotice.withDefault";
+  const DONE = "home.reconcile.valuesNotice.done";
+  const FINISH = "home.reconcile.compare.finish";
+  const linked = (...assets: Asset[]): LinkedAccounts => ({
+    categories: [{ id: "type", name: "Comptes", total: 0 }],
+    assets,
+  });
+  const completed = () =>
+    jest
+      .mocked(captureEvent)
+      .mock.calls.filter(
+        ([event]) => event === "account_reconciliation_completed",
+      );
+
+  beforeEach(() => {
+    mockSeenNotice = false;
+  });
+
+  /** Compte a, followed before this comparison, leaves for b: the follow plan has a write. */
+  async function endWithFollowedAccount() {
+    offer(linked(account("a", true), account("b", false)));
+    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
+    const view = await pending;
+    await fireEvent.press(
+      view.getByLabelText("home.reconcile.accounts.remove:Compte a"),
+    );
+    await fireEvent.press(view.getByText("home.reconcile.accounts.addAccount"));
+    await fireEvent.press(view.getByTestId("reconcile-add-asset-b"));
+    await fireEvent.changeText(view.getByLabelText(BALANCE), "4200");
+    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+    await fireEvent.press(view.getByText(FINISH));
+    return { props, view };
+  }
+
+  it("says it once after the first comparison that had a followed account, and leaves on « Compris »", async () => {
+    const { props, view } = await endWithFollowedAccount();
+
+    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
+    expect(view.getByText("home.reconcile.title")).toBeTruthy();
+    expect(view.queryByText(STEP_2)).toBeNull();
+    expect(props.onDismiss).not.toHaveBeenCalled();
+    expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
+    expect(completed()).toHaveLength(1);
+    expect(mockMarkNoticeSeen).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(view.getByText(DONE));
+
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(props.onRecorded).not.toHaveBeenCalled();
+    expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
+    expect(completed()).toHaveLength(1);
+  });
+
+  it("holds « Écart noté » back until « Compris » when an adjustment was written", async () => {
+    offer(linked(account("a", true)));
+    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
+    const view = await pending;
+    await fireEvent.changeText(view.getByLabelText(BALANCE), "4220");
+    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+    await fireEvent.press(view.getByText(NOTE_INCOME));
+    await act(() => mockCreate.mutate.mock.calls[0][1].onSuccess());
+
+    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
+    expect(props.onRecorded).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByText(DONE));
+
+    expect(props.onRecorded).toHaveBeenCalledTimes(1);
+    expect(props.onDismiss).not.toHaveBeenCalled();
+  });
+
+  it("is also left by the scrim or back, as « Compris »", async () => {
+    const { props, view } = await endWithFollowedAccount();
+
+    await fireEvent.press(view.getByLabelText("android-back"));
+
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("names « un mouvement où tu as choisi un compte » unless a default account is set", async () => {
+    mockDefaultAccountId = "a";
+    const { view } = await endWithFollowedAccount();
+
+    expect(view.getByText(WITH_DEFAULT)).toBeTruthy();
+    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
+  });
+
+  it("shows nothing and marks it seen when no account was followed before", async () => {
+    offer(linked(account("a", false)));
+    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
+    const view = await pending;
+    await fireEvent.changeText(view.getByLabelText(BALANCE), "4200");
+    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+    await fireEvent.press(view.getByText(FINISH));
+
+    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockMarkNoticeSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows nothing and marks nothing with Mon patrimoine off: the accounts were not read", async () => {
+    offer(null);
+    const { props, view: pending } = renderSheet(REALIZED_LEVEL);
+    const view = await pending;
+    await reachVerdict(view, "1500");
+    await fireEvent.press(view.getByText(FINISH));
+
+    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockMarkNoticeSeen).not.toHaveBeenCalled();
+  });
+
+  it("ends as it always did once seen", async () => {
+    mockSeenNotice = true;
+    const { props, view } = await endWithFollowedAccount();
+
+    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockMarkNoticeSeen).not.toHaveBeenCalled();
   });
 });

@@ -1061,6 +1061,11 @@
         "separatedRetry": "Nochmal versuchen"
       },
       "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
+      "valuesNotice": {
+        "withDefault": "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "withoutDefault": "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "done": "Verstanden"
+      },
       "guide": {
         "help": "Anleitung nochmals ansehen",
         "next": "Weiter",
@@ -1441,6 +1446,35 @@
       "separatedGroup": "Vom Budget getrennt",
       "separatedBadge": "Vom Budget getrennt"
     },
+    "separatedGuide": {
+      "help": "Wie funktioniert das?",
+      "next": "Weiter",
+      "skip": "Überspringen",
+      "done": "Verstanden",
+      "stepOf": "Schritt %{current} von %{total}",
+      "sample": {
+        "account": "Gemeinschaftskonto",
+        "rent": "Miete",
+        "share": "Dein Anteil"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Geld zum Verfolgen, nicht zum Ausgeben",
+          "body": "Ein Gemeinschaftskonto, das Geld für eine Baustelle: Ich verfolge es hier, aber es zählt nicht zu deinem Verfügbaren.",
+          "example": "Beispiel: verfügbar zum Ausgeben %{available}, Gemeinschaftskonto %{account}, vom Budget getrennt."
+        },
+        "spend": {
+          "title": "Seine Ausgaben betreffen nur dieses Konto",
+          "body": "Die Miete von %{rent} geht vom Gemeinschaftskonto ab: Es sinkt, dein Verfügbares bleibt gleich.",
+          "example": "Beispiel: Die Miete von %{rent} senkt das Gemeinschaftskonto von %{from} auf %{to}, dein Verfügbares bleibt gleich."
+        },
+        "share": {
+          "title": "Dein Anteil kommt aus deinem Budget",
+          "body": "Dein Anteil von %{share} ist eine Ausgabe deines Budgets, eingezahlt auf das Gemeinschaftskonto: Dein Verfügbares sinkt einmal, das Gemeinschaftskonto steigt.",
+          "example": "Beispiel: Dein Anteil von %{share} senkt dein Verfügbares von %{availableFrom} auf %{availableTo} und hebt das Gemeinschaftskonto von %{accountFrom} auf %{accountTo}."
+        }
+      }
+    },
     "detail": {
       "back": "Zurück zu Mein Vermögen",
       "history": "Verlauf",
@@ -1456,6 +1490,7 @@
     "transfer": {
       "action": "Überweisung erfassen",
       "editTitle": "Überweisung bearbeiten",
+      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld.",
       "amount": "Betrag",
       "date": "Datum",
       "from": "Von",
