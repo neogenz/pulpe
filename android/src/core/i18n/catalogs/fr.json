@@ -1416,6 +1416,14 @@
       "updatedToday": "Mis à jour aujourd'hui",
       "budgetHint": "%{amount} mis de côté et pointé dans ton budget → +%{amount} ici."
     },
+    "link": {
+      "ownLabel": "Versée sur",
+      "oweLabel": "Dette remboursée",
+      "drawnLabel": "Tiré de",
+      "drawnFrom": "Pris sur",
+      "expenseSuggestion": "Si ces %{amount} paient un loyer ou des courses, c'est une Dépense.",
+      "makeExpense": "En faire une Dépense"
+    },
     "account": {
       "label": "Compte",
       "none": "Aucun",

@@ -67,3 +67,38 @@ export function separatedAccounts(overrides: Partial<Asset>[] = []): Asset[] {
     },
   ];
 }
+
+export const COMPTE_COMMUN = "00000000-0000-4000-8000-0000000000e2";
+export const CREDIT_AUTO = "00000000-0000-4000-8000-0000000000d3";
+
+/**
+ * The jeu d'essai of PUL-392: Compte courant 5 000 and Livret 10 000 and
+ * Crédit auto 12 000 in the budget, Chantier Dupont 20 000 and Compte commun
+ * 4 000 set apart from it.
+ */
+export function counterpartAccounts(): Asset[] {
+  const [courant, , livret] = contractAssets();
+  const [, dupont] = separatedAccounts();
+  return [
+    courant,
+    livret,
+    {
+      ...courant,
+      id: CREDIT_AUTO,
+      name: "Crédit auto",
+      direction: "owe",
+      latestValue: 12_000,
+      recordedValue: 12_000,
+      convertedValue: 12_000,
+    },
+    dupont,
+    {
+      ...dupont,
+      id: COMPTE_COMMUN,
+      name: "Compte commun",
+      latestValue: 4000,
+      recordedValue: 4000,
+      convertedValue: 4000,
+    },
+  ];
+}

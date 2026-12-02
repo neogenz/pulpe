@@ -1,4 +1,4 @@
-import type { AccountChoices, Asset } from "pulpe-shared";
+import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 
 /** Absent with the flag off or with no account to choose from (CA2, CA4, CA28). */
 export function isAccountFieldShown(
@@ -35,6 +35,20 @@ export function accountConflicts(
 }
 
 /**
+ * A counterpart that lands on the prefilled default account puts « Compte »
+ * back on « Aucun » (CA45); one chosen on purpose stays, with the CA25 message.
+ */
+export function accountAfterLinkChange(
+  account: string | null,
+  link: string | null,
+  defaultId: string | null,
+): string | null {
+  return accountConflicts(account, link) && account === defaultId
+    ? null
+    : account;
+}
+
+/**
  * What a PATCH sends: nothing while the field is untouched, so an edit keeps
  * the account (CA26); `null` is « Aucun ».
  */
@@ -43,6 +57,21 @@ export function accountChange(
   current: string | null,
 ): { accountId?: string | null } {
   return current === initial ? {} : { accountId: current };
+}
+
+/**
+ * What a PATCH sends of the counterpart: the new one when it moved or the
+ * nature changed (the server clears it otherwise), never for a Revenu that
+ * stays one, whose origin is frozen.
+ */
+export function assetChange(
+  initial: { kind: TransactionKind; assetId: string | null },
+  current: { kind: TransactionKind; assetId: string | null },
+): { assetId?: string | null } {
+  if (current.kind === "income" && initial.kind === "income") return {};
+  return current.kind !== initial.kind || current.assetId !== initial.assetId
+    ? { assetId: current.assetId }
+    : {};
 }
 
 /** An archived element is never the default: archiving clears the setting (CA35). */

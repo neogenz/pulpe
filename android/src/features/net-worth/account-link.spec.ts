@@ -2,6 +2,7 @@ import { accountChoices, isAccountOffered } from "pulpe-shared";
 
 import {
   CARTE,
+  COMPTE_COMMUN,
   COMPTE_COURANT,
   contractAssets,
   LEASING,
@@ -10,7 +11,9 @@ import {
 } from "@/core/testing/net-worth-accounts";
 
 import {
+  accountAfterLinkChange,
   accountChange,
+  assetChange,
   accountConflicts,
   defaultAfterToggle,
   isAccountFieldShown,
@@ -137,6 +140,51 @@ describe("accountChange (CA26)", () => {
       accountId: REVOLUT,
     });
     expect(accountChange(COMPTE_COURANT, null)).toEqual({ accountId: null });
+  });
+});
+
+describe("accountAfterLinkChange (PUL-378 CA45, PUL-392)", () => {
+  it("puts the prefilled default « Compte » back on « Aucun » when the counterpart lands on it", () => {
+    expect(
+      accountAfterLinkChange(COMPTE_COURANT, COMPTE_COURANT, COMPTE_COURANT),
+    ).toBeNull();
+  });
+
+  it("keeps a « Compte » chosen on purpose, so the CA25 message shows", () => {
+    expect(accountAfterLinkChange(COMPTE_COURANT, COMPTE_COURANT, null)).toBe(
+      COMPTE_COURANT,
+    );
+    expect(accountAfterLinkChange(REVOLUT, COMPTE_COURANT, REVOLUT)).toBe(
+      REVOLUT,
+    );
+  });
+});
+
+describe("assetChange (CA9, CA13, CA14)", () => {
+  const expense = { kind: "expense", assetId: COMPTE_COMMUN } as const;
+
+  it("sends nothing while the counterpart and the nature are untouched", () => {
+    expect(assetChange(expense, expense)).toEqual({});
+  });
+
+  it("states the counterpart on a change of nature, kept or cleared", () => {
+    expect(assetChange(expense, { ...expense, kind: "saving" })).toEqual({
+      assetId: COMPTE_COMMUN,
+    });
+    expect(assetChange(expense, { kind: "income", assetId: null })).toEqual({
+      assetId: null,
+    });
+  });
+
+  it("sends a counterpart that moved", () => {
+    expect(assetChange(expense, { ...expense, assetId: null })).toEqual({
+      assetId: null,
+    });
+  });
+
+  it("never sends the frozen origin of a Revenu that stays one", () => {
+    const income = { kind: "income", assetId: LIVRET } as const;
+    expect(assetChange(income, { ...income, assetId: null })).toEqual({});
   });
 });
 

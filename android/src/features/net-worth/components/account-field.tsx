@@ -19,6 +19,9 @@ interface AccountFieldProps {
   onChange: (id: string | null) => void;
   /** The element the line already feeds, repays or is drawn from (CA25). */
   link?: string | null;
+  /** The field's name; « Compte » by default. */
+  label?: string;
+  testID?: string;
 }
 
 /**
@@ -31,11 +34,13 @@ export function AccountField({
   value,
   onChange,
   link = null,
+  label: customLabel,
+  testID = "account-field",
 }: AccountFieldProps) {
   const { t } = useTranslation();
   const ripple = useRipple();
   const [isPicking, setPicking] = useState(false);
-  const label = t("netWorth.account.label");
+  const label = customLabel ?? t("netWorth.account.label");
   const shown =
     [...choices.own, ...choices.owe, ...choices.separated].find(
       (asset) => asset.id === value,
@@ -45,7 +50,7 @@ export function AccountField({
   return (
     <View style={styles.field}>
       <Pressable
-        testID="account-field"
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${shown}`}
         onPress={() => setPicking(true)}

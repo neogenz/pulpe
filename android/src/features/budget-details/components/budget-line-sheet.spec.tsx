@@ -2,8 +2,12 @@ import type { BudgetLine } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import {
+  COMPTE_COMMUN,
   COMPTE_COURANT,
   contractAssets,
+  counterpartAccounts,
+  CREDIT_AUTO,
+  DUPONT,
   LIVRET,
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
@@ -27,8 +31,9 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
   }),
 }));
 
+let mockDetails: unknown;
 jest.mock("@/features/budgets/budget-queries", () => ({
-  useBudgetDetails: () => ({ data: undefined }),
+  useBudgetDetails: () => ({ data: mockDetails }),
 }));
 
 const mockCreate = {
@@ -60,8 +65,19 @@ jest.mock("../spread/spread-queries", () => ({
 jest.mock("react-native-quick-crypto", () => ({
   randomUUID: () => "spread-1",
 }));
+// Keys by default; the French text of the effect block and the counterpart
+// field, where a spec reads them.
+let mockIsFrench = false;
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    locale: "fr",
+    t: (key: string, options?: Record<string, unknown>) =>
+      mockIsFrench && /^(budgets\.impact|netWorth\.link)/.test(key)
+        ? jest
+            .requireActual("@/core/i18n/i18n")
+            .translateForLocale("fr", key, options)
+        : key,
+  }),
 }));
 jest.mock("@/core/ui/haptics", () => ({
   hapticSelection: jest.fn(),
@@ -119,6 +135,8 @@ const AMOUNT_LABEL = "common.amountInCurrency";
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockDetails = undefined;
+  mockIsFrench = false;
   for (const mutation of [mockCreate, mockUpdate, mockSpread])
     Object.assign(mutation, { isPending: false, isError: false });
   mockAccounts = {
@@ -455,5 +473,282 @@ describe("« Compte » (PUL-378)", () => {
 
     expect(view.queryByText("Revolut")).toBeNull();
     expect(view.getByText("Leasing")).toBeTruthy();
+  });
+});
+
+describe("Compte d'en face (PUL-392)", () => {
+  const FIELD = "counterpart-field";
+  const OWN = "netWorth.link.ownLabel";
+  const NONE = "netWorth.account.none";
+  const forecast = {
+    id: "line-1",
+    budgetId: "budget-1",
+    name: "Ma part",
+    amount: 1500,
+    kind: "expense",
+    recurrence: "fixed",
+    templateLineId: null,
+    savingsGoalId: null,
+    assetId: COMPTE_COMMUN,
+    accountId: COMPTE_COURANT,
+    sourceSavingsGoalId: null,
+    isManuallyAdjusted: false,
+  } as BudgetLine;
+  type View = Awaited<ReturnType<typeof render>>;
+  const press = (view: View, id: string) =>
+    fireEvent.press(view.getByTestId(id));
+  const pickAccount = async (view: View, id: string | null) => {
+    await press(view, "account-field");
+    await press(view, `account-${id ?? "none"}`);
+  };
+  const pickCounterpart = async (view: View, id: string | null) => {
+    await press(view, FIELD);
+    await press(view, `account-${id ?? "none"}`);
+  };
+  const kind = (view: View, value: string) =>
+    fireEvent.press(view.getByText(`vocabulary.kind.${value}`));
+
+  beforeEach(() => {
+    mockAccounts = {
+      isFlagOn: true,
+      defaultAccountId: null,
+      assets: counterpartAccounts(),
+    };
+  });
+
+  it("CA1 offers « Aucun », the debts, then the separated accounts, never Livret", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, COMPTE_COURANT);
+    await press(view, FIELD);
+
+    expect(view.getByRole("button", { name: `${OWN}, ${NONE}` })).toBeTruthy();
+    expect(view.getByTestId("account-none")).toBeTruthy();
+    for (const name of ["Crédit auto", "Chantier Dupont", "Compte commun"]) {
+      expect(view.getByText(name)).toBeTruthy();
+    }
+    expect(view.getByText("netWorth.account.separatedGroup")).toBeTruthy();
+    expect(view.getAllByText("netWorth.account.separatedBadge")).toHaveLength(
+      2,
+    );
+    expect(view.queryByText("Livret")).toBeNull();
+  });
+
+  it("CA2 an Épargne is paid into, a Revenu is drawn from, and the body carries assetId", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await kind(view, "saving");
+    await fill(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    expect(
+      view.getByRole("button", { name: `${OWN}, Compte commun` }),
+    ).toBeTruthy();
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+
+    await kind(view, "income");
+    expect(
+      view.getByRole("button", { name: /^netWorth\.link\.drawnLabel, / }),
+    ).toBeTruthy();
+    await pickCounterpart(view, DUPONT);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[1][0]).toMatchObject({
+      kind: "income",
+      assetId: DUPONT,
+    });
+  });
+
+  it("CA2 the flag off hides the field and keeps today's body", async () => {
+    mockAccounts = { ...mockAccounts, isFlagOn: false };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    expect(view.queryByTestId(FIELD)).toBeNull();
+    await fill(view);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+  });
+
+  it("CA3 a separated « Compte » turns a Dépense into « Dette remboursée » and clears the counterpart", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await pickAccount(view, DUPONT);
+
+    expect(
+      view.getByRole("button", {
+        name: "netWorth.link.oweLabel, netWorth.account.none",
+      }),
+    ).toBeTruthy();
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: DUPONT,
+    });
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+  });
+
+  it("CA3 a separated « Compte » removes the field from an Épargne and a Revenu", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, DUPONT);
+    for (const value of ["saving", "income"]) {
+      await kind(view, value);
+      expect(view.queryByTestId(FIELD)).toBeNull();
+    }
+  });
+
+  it("CA4 CA11 shows the disponible, then each account in the way the money goes", async () => {
+    mockIsFrench = true;
+    mockDetails = {
+      budget: { rollover: 0 },
+      budgetLines: [
+        {
+          id: "salary",
+          budgetId: "budget-1",
+          name: "Salaire",
+          amount: 6000,
+          kind: "income",
+          recurrence: "fixed",
+          accountId: COMPTE_COURANT,
+          assetId: null,
+          checkedAt: null,
+        },
+      ],
+      transactions: [],
+      separatedAccounts: [],
+    };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, COMPTE_COURANT);
+    await fill(view, 1500, "Ma part");
+    await pickCounterpart(view, COMPTE_COMMUN);
+
+    const block = view.getByLabelText(/avant 5’000.00, après 3’500.00/);
+    const reading = block.props.accessibilityLabel as string;
+    expect(reading).toMatch(/6’000.00, 4’500.00/);
+    expect(reading.indexOf("Compte courant")).toBeLessThan(
+      reading.indexOf("Compte commun, avant 4’000.00, après 5’500.00"),
+    );
+  });
+
+  it("CA9 a change of nature keeps the counterpart from Dépense to Épargne, then clears it for a Revenu", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    await kind(view, "saving");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+
+    await kind(view, "income");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[1][0]).toEqual({
+      id: "line-1",
+      kind: "income",
+      assetId: null,
+    });
+  });
+
+  it("CA14 an edit of the amount alone keeps the field and sends no assetId", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    expect(
+      view.getByRole("button", { name: `${OWN}, Compte commun` }),
+    ).toBeTruthy();
+    await fill(view, 1600, "Ma part");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      amount: 1600,
+    });
+  });
+
+  it("CA13 a saved Revenu shows its origin read-only and sends no assetId", async () => {
+    const income = {
+      ...forecast,
+      kind: "income",
+      assetId: DUPONT,
+    } as BudgetLine;
+    const view = await render(<BudgetLineSheet {...baseProps} line={income} />);
+    expect(
+      view.getByText("netWorth.link.drawnFrom · Chantier Dupont"),
+    ).toBeTruthy();
+    expect(view.queryByTestId(FIELD)).toBeNull();
+
+    await press(view, "account-field");
+    expect(view.queryByText("Chantier Dupont")).toBeNull();
+    await press(view, `account-${COMPTE_COURANT}`);
+
+    await fill(view, 1600, "Ma part");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      amount: 1600,
+    });
+  });
+
+  it("PUL-378 CA45 a counterpart on the prefilled default « Compte » puts it back on « Aucun », without message", async () => {
+    mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await kind(view, "saving");
+    await fill(view);
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.label, Compte courant`,
+      }),
+    ).toBeTruthy();
+    await pickCounterpart(view, COMPTE_COURANT);
+
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.label, ${NONE}`,
+      }),
+    ).toBeTruthy();
+    expect(view.queryByText(/^netWorth\.account\.sameAsLink/)).toBeNull();
+  });
+
+  it("CA25 a « Compte » chosen by hand stays, with the message", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await kind(view, "saving");
+    await pickCounterpart(view, COMPTE_COURANT);
+    await pickAccount(view, COMPTE_COURANT);
+
+    expect(view.getByText(/^netWorth\.account\.sameAsLink/)).toBeTruthy();
+  });
+
+  it("CA10 offers to make a separated Épargne an Expense, and keeps the amount, « Compte » and link", async () => {
+    mockIsFrench = true;
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fireEvent.press(view.getByText("vocabulary.kind.saving"));
+    await pickAccount(view, COMPTE_COURANT);
+    await fill(view, 1500, "Ma part");
+    await pickCounterpart(view, COMPTE_COMMUN);
+    expect(
+      view.getByText(
+        "Si ces 1’500.00 paient un loyer ou des courses, c'est une Dépense.",
+      ),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("En faire une Dépense"));
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "expense",
+      amount: 1500,
+      accountId: COMPTE_COURANT,
+      assetId: COMPTE_COMMUN,
+    });
+  });
+
+  it("CA16 a spread carries the counterpart", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await pickCounterpart(view, CREDIT_AUTO);
+    await fireEvent.press(view.getByText("budgets.detail.spread"));
+    await fireEvent.press(view.getByText("budgets.mutations.spread"));
+
+    expect(mockSpread.mutate.mock.calls[0][0]).toMatchObject({
+      assetId: CREDIT_AUTO,
+    });
   });
 });

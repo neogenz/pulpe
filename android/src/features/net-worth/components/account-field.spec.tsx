@@ -59,3 +59,25 @@ describe("AccountField for TalkBack", () => {
     ).toHaveLength(1);
   });
 });
+
+describe("AccountField label and testID (CA1, CA2)", () => {
+  it("names the field and its sheet after `label`, and tags it with `testID`", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AccountField
+          choices={accountChoices(contractAssets(), { list: "account" })}
+          value={LIVRET}
+          onChange={jest.fn()}
+          label="Versée sur"
+          testID="counterpart-field"
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByTestId("counterpart-field")).toBeTruthy();
+    expect(view.queryByTestId("account-field")).toBeNull();
+    expect(
+      view.getByRole("button", { name: "Versée sur, Livret" }),
+    ).toBeTruthy();
+  });
+});

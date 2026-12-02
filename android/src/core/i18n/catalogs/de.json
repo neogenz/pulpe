@@ -1416,6 +1416,14 @@
       "updatedToday": "Heute aktualisiert",
       "budgetHint": "%{amount} in deinem Budget zur Seite gelegt und abgehakt → hier +%{amount}."
     },
+    "link": {
+      "ownLabel": "Eingezahlt auf",
+      "oweLabel": "Getilgte Schuld",
+      "drawnLabel": "Entnommen aus",
+      "drawnFrom": "Geholt von",
+      "expenseSuggestion": "Wenn diese %{amount} Miete oder Einkäufe bezahlen, ist es eine Ausgabe.",
+      "makeExpense": "Als Ausgabe erfassen"
+    },
     "account": {
       "label": "Konto",
       "none": "Keine",

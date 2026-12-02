@@ -1416,6 +1416,14 @@
       "updatedToday": "Updated today",
       "budgetHint": "%{amount} set aside and checked in your budget → +%{amount} here."
     },
+    "link": {
+      "ownLabel": "Paid into",
+      "oweLabel": "Debt repaid",
+      "drawnLabel": "Drawn from",
+      "drawnFrom": "Taken from",
+      "expenseSuggestion": "If this %{amount} pays rent or groceries, it's an Expense.",
+      "makeExpense": "Make it an Expense"
+    },
     "account": {
       "label": "Account",
       "none": "None",

@@ -3,8 +3,11 @@ import type { TemplateLine } from "pulpe-shared";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import {
+  COMPTE_COMMUN,
   COMPTE_COURANT,
   contractAssets,
+  counterpartAccounts,
+  DUPONT,
   LIVRET,
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
@@ -36,7 +39,11 @@ jest.mock("@/features/net-worth/components/account-choice-list", () => {
       value,
       onChange,
     }: {
-      choices: { own: { id: string; name: string }[]; owe: typeof choices.own };
+      choices: {
+        own: { id: string; name: string }[];
+        owe: typeof choices.own;
+        separated: typeof choices.own;
+      };
       value: string | null;
       onChange: (id: string | null) => void;
     }) =>
@@ -44,6 +51,7 @@ jest.mock("@/features/net-worth/components/account-choice-list", () => {
         { id: null, name: "netWorth.account.none" },
         ...choices.own,
         ...choices.owe,
+        ...choices.separated,
       ].map((choice) => (
         <Pressable
           key={choice.id ?? "none"}
@@ -588,6 +596,129 @@ describe("« Compte » (PUL-378)", () => {
     await fireEvent.press(view.getByText("templates.lines.save"));
     expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
       accountId: COMPTE_COURANT,
+    });
+  });
+});
+
+describe("Compte d'en face (PUL-392)", () => {
+  const FIELD = "counterpart-field";
+  type View = Awaited<ReturnType<typeof render>>;
+  const pickCounterpart = async (view: View, id: string | null) => {
+    await fireEvent.press(view.getByTestId(FIELD));
+    await fireEvent.press(view.getByTestId(`account-${id ?? "none"}`));
+  };
+  const paid = {
+    ...existingLine,
+    assetId: COMPTE_COMMUN,
+    accountId: COMPTE_COURANT,
+  } as TemplateLine;
+
+  beforeEach(() => {
+    mockAccounts = {
+      isFlagOn: true,
+      defaultAccountId: null,
+      assets: counterpartAccounts(),
+    };
+  });
+
+  it("CA5 creates a Dépense paid into Compte commun with its assetId", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    await editFields(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await fireEvent.press(view.getByText("templates.lines.add"));
+
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "expense",
+      assetId: COMPTE_COMMUN,
+    });
+  });
+
+  it("CA5 sends the counterpart to the model, and to the budgets it propagates to", async () => {
+    const line = { ...existingLine, assetId: null } as TemplateLine;
+    const view = await render(
+      <TemplateLineSheet {...baseProps} line={line} propagationCount={3} />,
+    );
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await fireEvent.press(view.getByText("templates.lines.save"));
+    await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+    expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
+      assetId: COMPTE_COMMUN,
+    });
+
+    await fireEvent.press(view.getByText("templates.lines.apply"));
+    expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
+      { assetId: COMPTE_COMMUN },
+    );
+  });
+
+  it("CA2 the flag off drops the field and the assetId from a creation", async () => {
+    mockAccounts = { ...mockAccounts, isFlagOn: false };
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    expect(view.queryByTestId(FIELD)).toBeNull();
+    await editFields(view);
+    await fireEvent.press(view.getByText("templates.lines.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+  });
+
+  it("CA9 keeps the counterpart from Dépense to Épargne", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
+    await fireEvent.press(view.getByText("kind:saving"));
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+  });
+
+  it("CA14 an edit of the name alone sends no assetId", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
+    await editFields(view, "Nouveau nom");
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(mockUpdate.mutate.mock.calls[0][0].changes).not.toHaveProperty(
+      "assetId",
+    );
+  });
+
+  it("CA3 a separated « Compte » clears the counterpart it no longer offers", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} line={paid} />);
+    await fireEvent.press(view.getByTestId("account-field"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
+      accountId: DUPONT,
+      assetId: null,
+    });
+  });
+
+  it("CA10 offers to make a separated Épargne an Expense", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    await fireEvent.press(view.getByText("kind:saving"));
+    await editFields(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await fireEvent.press(view.getByText("netWorth.link.makeExpense"));
+    await fireEvent.press(view.getByText("templates.lines.add"));
+
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "expense",
+      amount: 250,
+      assetId: COMPTE_COMMUN,
+    });
+  });
+
+  it("CA45 a counterpart on the prefilled default « Compte » puts it back on « Aucun »", async () => {
+    mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    await fireEvent.press(view.getByText("kind:saving"));
+    await editFields(view);
+    await pickCounterpart(view, COMPTE_COURANT);
+    await fireEvent.press(view.getByText("templates.lines.add"));
+
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: null,
+      assetId: COMPTE_COURANT,
     });
   });
 });
