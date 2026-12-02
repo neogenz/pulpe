@@ -192,7 +192,7 @@ struct ImpactBlock: View {
                         .foregroundStyle(
                             AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
                         )
-                    Image(systemName: "arrow.right")
+                    Image(systemName: dynamicTypeSize.isAccessibilitySize ? "arrow.down" : "arrow.right")
                         .font(PulpeTypography.metricMini)
                         .foregroundStyle(Color.textSecondary)
                         .accessibilityHidden(true)

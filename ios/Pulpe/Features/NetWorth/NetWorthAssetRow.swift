@@ -33,9 +33,10 @@ extension Asset {
 /// The default account as « Mon patrimoine » shows it (PUL-378): the badge, and the menu entry
 /// that sets or unsets it. The setting itself lives in `UserSettingsStore`.
 enum NetWorthDefaultAccount {
-    /// An archived element is never the default: archiving clears the setting.
+    /// An archived or separated element is never the default: archiving clears the setting, and a
+    /// separated account can be separated from another device while still stored as the default.
     static func isDefault(_ asset: Asset, defaultId: String?) -> Bool {
-        asset.archivedAt == nil && asset.id == defaultId
+        asset.archivedAt == nil && !asset.separatedFromBudget && asset.id == defaultId
     }
 
     /// A separated account is never the default (CA5): the shared function decides.

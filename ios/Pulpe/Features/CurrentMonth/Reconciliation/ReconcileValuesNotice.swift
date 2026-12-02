@@ -14,7 +14,6 @@ enum ReconcileValuesNoticeGate {
         case none
     }
 
-    /// `followedBefore` is `nil` when the accounts were not read.
     static func outcome(hasSeen: Bool, followedBefore: Bool?) -> Outcome {
         guard !hasSeen, let followedBefore else { return .none }
         return followedBefore ? .show : .mark

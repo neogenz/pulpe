@@ -27,7 +27,7 @@ struct ReconcileReasonsSheet: View {
     let partlySpent: PartlySpent?
     /// « Disponible : avant → après » once the gap is noted as an income.
     let note: AccountReconciliation.AvailableNote
-    /// `false` while the chosen accounts are being read again: the entry could not be written.
+    /// `false` when the income cannot be written now: the chosen accounts are being read again or are out of date.
     var canNoteIncome = true
     let onChoose: (Choice) -> Void
 

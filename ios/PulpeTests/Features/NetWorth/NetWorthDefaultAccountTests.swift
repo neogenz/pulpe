@@ -24,6 +24,12 @@ struct NetWorthDefaultAccountTests {
 
     // MARK: - CA47: the badge and the menu
 
+    @Test("a separated account never carries the default badge")
+    func separatedAccount_noBadge() {
+        let separated = TestDataFactory.makeAsset(id: "chantier", separatedFromBudget: true)
+        #expect(!NetWorthDefaultAccount.isDefault(separated, defaultId: "chantier"))
+    }
+
     @Test("CA47: only the default element carries the badge")
     func ca47_badge() {
         #expect(NetWorthDefaultAccount.isDefault(Self.checking, defaultId: "checking"))

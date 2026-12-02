@@ -134,6 +134,11 @@ struct TemplateLinePropagation: Equatable {
 }
 
 extension EditTemplateLineSheet {
+    /// The origin asset the line has once saved: an Income line keeps the one it had.
+    static func savedAssetId(line: TemplateLine, kind: TransactionKind, assetId: String?) -> String? {
+        assetChange(line: line, kind: kind, assetId: assetId) ?? line.assetId
+    }
+
     var propagation: TemplateLinePropagation {
         let editedKind = pendingUpdate?.kind ?? templateLine.kind
         let monthLine = TemplateLinePropagation.monthLine(
@@ -159,7 +164,7 @@ extension EditTemplateLineSheet {
                 amount: pendingUpdate?.amount ?? templateLine.amount,
                 kind: editedKind,
                 accountId: accountId,
-                assetId: Self.linkedAssetId(kind: editedKind, assetId: assetId)
+                assetId: Self.savedAssetId(line: templateLine, kind: editedKind, assetId: assetId)
             )
         )
     }

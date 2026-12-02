@@ -176,11 +176,11 @@ final class BudgetDetailsProjector {
             separated: ctx.separated,
             free: ctx.free,
             kindCounts: ctx.filtersStore.kindCounts(
-                for: ctx.dataStore.budgetLines,
+                for: ctx.dataStore.storedBudgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
             checkedCounts: ctx.filtersStore.checkedCounts(
-                for: ctx.dataStore.budgetLines,
+                for: ctx.dataStore.storedBudgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
             pagerMonths: makePagerMonths(from: ctx.dataStore.pagerMonths),
@@ -243,7 +243,7 @@ final class BudgetDetailsProjector {
             && ctx.filtersStore.checkedFilter == .over
             && !ctx.dataStore.budgetLines.isEmpty
             && FiltersStore.checkedCounts(
-                for: ctx.dataStore.budgetLines,
+                for: ctx.dataStore.storedBudgetLines,
                 typeFilter: .all,
                 consumptionByLineId: ctx.consumptionByLineId
             ).over == 0
