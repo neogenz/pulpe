@@ -1207,7 +1207,6 @@
           "newTitle": "Nouveau compte",
           "newHint": "Juste pour comparer",
           "oweTitle": "Une somme que je dois",
-          "oweHint": "PayPal, Klarna, facture programmée",
           "fromNetWorth": "Depuis Mon patrimoine"
         },
         "separated": {
@@ -1618,10 +1617,10 @@
       "none": "Aucun",
       "ownLabel": "Versée sur",
       "oweLabel": "Dette remboursée",
-      "oweHint": "Une fois pointée, elle baisse ce qu'il reste dû sur {{debt}}.",
       "drawnLabel": "Tiré de",
-      "drawnHint": "Une fois pointé, il baisse la valeur de {{asset}}.",
-      "drawnFrom": "Pris sur"
+      "drawnFrom": "Pris sur",
+      "expenseSuggestion": "Si ces {{amount}} paient un loyer ou des courses, c'est une Dépense.",
+      "makeExpense": "En faire une Dépense"
     },
     "starter": {
       "accounts": "Comptes",

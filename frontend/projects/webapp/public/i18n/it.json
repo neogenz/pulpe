@@ -1207,7 +1207,6 @@
           "newTitle": "Nuovo conto",
           "newHint": "Solo per confrontare",
           "oweTitle": "Una somma che devo",
-          "oweHint": "PayPal, Klarna, fattura programmata",
           "fromNetWorth": "Da Il mio patrimonio"
         },
         "separated": {
@@ -1618,10 +1617,10 @@
       "none": "Nessuno",
       "ownLabel": "Versato su",
       "oweLabel": "Debito rimborsato",
-      "oweHint": "Una volta spuntata, abbassa quanto resta da pagare su {{debt}}.",
       "drawnLabel": "Prelevata da",
-      "drawnHint": "Una volta spuntata, abbassa il valore di {{asset}}.",
-      "drawnFrom": "Presa da"
+      "drawnFrom": "Presa da",
+      "expenseSuggestion": "Se questi {{amount}} pagano l'affitto o la spesa, è una Spesa.",
+      "makeExpense": "Trasformala in Spesa"
     },
     "starter": {
       "accounts": "Conti",

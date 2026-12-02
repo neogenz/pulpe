@@ -12,17 +12,24 @@ import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { accountChoices, FEATURE_FLAGS } from 'pulpe-shared';
+import {
+  accountChoices,
+  counterpartLabel,
+  FEATURE_FLAGS,
+  type CounterpartLabel,
+  type TransactionKind,
+} from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { UserSettingsStore } from '@core/user-settings';
 
 /**
- * « Compte » picker: the asset a movement leaves from or arrives on. One
+ * Account picker: « Compte », the asset a movement leaves from or arrives on,
+ * or its counterpart (« Versée sur », « Dette remboursée », « Tiré de »). One
  * component for the forms and for the « Compte par défaut » setting.
  *
- * Value-based like the asset picker: `[value]` in, `(valueChanged)` out, the
+ * Value-based: `[value]` in, `(valueChanged)` out, the
  * first option maps to `null`. Groups follow: what I have, what I owe, then
  * the accounts set apart from the budget, read from the cache « Mon patrimoine »
  * already fills. It renders nothing with
@@ -46,7 +53,7 @@ import { UserSettingsStore } from '@core/user-settings';
         floatLabel="always"
         class="w-full"
       >
-        <mat-label>{{ labelKey() | transloco }}</mat-label>
+        <mat-label>{{ label() | transloco }}</mat-label>
         <mat-select
           [value]="value()"
           [placeholder]="'netWorth.link.none' | transloco"
@@ -55,8 +62,12 @@ import { UserSettingsStore } from '@core/user-settings';
           (selectionChange)="valueChanged.emit($event.value)"
           [attr.aria-invalid]="errorKey() ? 'true' : null"
           [errorStateMatcher]="conflictState"
-          data-testid="account-picker-select"
+          [attr.data-testid]="testId() + '-select'"
         >
+          <!-- The badge only helps tell options apart in the open list. -->
+          <mat-select-trigger>
+            <span class="ph-no-capture">{{ selectedName() }}</span>
+          </mat-select-trigger>
           <mat-option [value]="null">{{
             'netWorth.link.none' | transloco
           }}</mat-option>
@@ -65,7 +76,7 @@ import { UserSettingsStore } from '@core/user-settings';
               @for (account of groups.own; track account.id) {
                 <mat-option
                   [value]="account.id"
-                  [attr.data-testid]="'account-picker-option-' + account.id"
+                  [attr.data-testid]="testId() + '-option-' + account.id"
                   ><span class="ph-no-capture">{{
                     account.name
                   }}</span></mat-option
@@ -78,7 +89,7 @@ import { UserSettingsStore } from '@core/user-settings';
               @for (account of groups.owe; track account.id) {
                 <mat-option
                   [value]="account.id"
-                  [attr.data-testid]="'account-picker-option-' + account.id"
+                  [attr.data-testid]="testId() + '-option-' + account.id"
                   ><span class="ph-no-capture">{{
                     account.name
                   }}</span></mat-option
@@ -93,7 +104,7 @@ import { UserSettingsStore } from '@core/user-settings';
               @for (account of groups.separated; track account.id) {
                 <mat-option
                   [value]="account.id"
-                  [attr.data-testid]="'account-picker-option-' + account.id"
+                  [attr.data-testid]="testId() + '-option-' + account.id"
                   ><span class="ph-no-capture">{{ account.name }}</span>
                   <span class="ml-2 text-body-small text-on-surface-variant">{{
                     'budget.separatedAccount.badge' | transloco
@@ -107,11 +118,11 @@ import { UserSettingsStore } from '@core/user-settings';
           <mat-hint
             class="ph-no-capture text-error"
             role="alert"
-            data-testid="account-picker-error"
+            [attr.data-testid]="testId() + '-error'"
             >{{ key | transloco: { name: selectedName() } }}</mat-hint
           >
         } @else if (hintKey(); as key) {
-          <mat-hint data-testid="account-picker-hint">{{
+          <mat-hint [attr.data-testid]="testId() + '-hint'">{{
             key | transloco
           }}</mat-hint>
         }
@@ -121,8 +132,20 @@ import { UserSettingsStore } from '@core/user-settings';
 })
 export class AccountPickerField {
   readonly value = input<string | null>(null);
-  /** `defaultAccount` offers the budget's accounts only: a separated one never starts a movement. */
-  readonly list = input<'account' | 'defaultAccount'>('account');
+  /**
+   * `defaultAccount` offers the budget's accounts only: a separated one never
+   * starts a movement. `counterpart` offers the other end of a movement of
+   * `kind` on `accountId`.
+   */
+  readonly list = input<'account' | 'defaultAccount' | 'counterpart'>(
+    'account',
+  );
+  readonly kind = input<TransactionKind | null>(null);
+  /** The movement's « Compte », for the `counterpart` list. */
+  readonly accountId = input<string | null>(null);
+  /** A Revenu's frozen origin, for the `account` list. */
+  readonly counterpartId = input<string | null>(null);
+  readonly testId = input('account-picker');
   readonly labelKey = input('netWorth.account.label');
   /** Translation key of a standing hint under the field, shown when there is no error. */
   readonly hintKey = input<string | null>(null);
@@ -158,23 +181,59 @@ export class AccountPickerField {
         ?.name ?? '',
   );
 
-  protected readonly groups = computed(() => {
+  readonly #choices = computed(() => {
     const assets = this.#netWorth?.value()?.assets ?? [];
-    const choices = accountChoices(
-      assets,
-      this.list() === 'account'
-        ? { list: 'account', selectedId: this.value() }
-        : { list: 'defaultAccount' },
-    );
+    const kind = this.kind();
+    switch (this.list()) {
+      case 'counterpart':
+        return kind === null
+          ? null
+          : accountChoices(assets, {
+              list: 'counterpart',
+              kind,
+              accountId: this.accountId(),
+              selectedId: this.value(),
+            });
+      case 'account':
+        return accountChoices(assets, {
+          list: 'account',
+          selectedId: this.value(),
+          counterpartId: this.counterpartId(),
+        });
+      case 'defaultAccount':
+        return accountChoices(assets, { list: 'defaultAccount' });
+    }
+  });
+
+  protected readonly groups = computed(() => {
+    const choices = this.#choices();
+    if (choices === null) return null;
     const total =
       choices.own.length + choices.owe.length + choices.separated.length;
     // Every account separated: the default setting still reads « Aucun ».
     const onlySeparated =
       this.list() === 'defaultAccount' &&
-      assets.some((asset) => asset.archivedAt === null);
+      (this.#netWorth?.value()?.assets ?? []).some(
+        (asset) => asset.archivedAt === null,
+      );
     return total === 0 && !onlySeparated ? null : choices;
   });
+
+  protected readonly label = computed(() => {
+    const kind = this.kind();
+    const choices = this.#choices();
+    if (this.list() !== 'counterpart' || kind === null || choices === null) {
+      return this.labelKey();
+    }
+    return COUNTERPART_LABEL_KEYS[counterpartLabel(kind, choices)];
+  });
 }
+
+const COUNTERPART_LABEL_KEYS: Record<CounterpartLabel, string> = {
+  paidInto: 'netWorth.link.ownLabel',
+  repaid: 'netWorth.link.oweLabel',
+  drawnFrom: 'netWorth.link.drawnLabel',
+};
 
 /**
  * The account a new form starts on: the default account, or none with the

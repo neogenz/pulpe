@@ -13,7 +13,9 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   CHANTIER_DUPONT,
+  COMPTE_COMMUN,
   COMPTE_COURANT,
+  CREDIT_AUTO,
   LEASING,
   LIVRET,
   OLD_ACCOUNT,
@@ -177,6 +179,148 @@ describe('AccountPickerField', () => {
 
     expect(emitted).toHaveBeenNthCalledWith(1, REVOLUT.id);
     expect(emitted).toHaveBeenNthCalledWith(2, null);
+  });
+
+  describe('counterpart list (PUL-392)', () => {
+    const ticket = [
+      COMPTE_COURANT,
+      LIVRET,
+      CREDIT_AUTO,
+      CHANTIER_DUPONT,
+      COMPTE_COMMUN,
+    ];
+    const open = async (
+      inputs: Record<string, unknown>,
+      assets = ticket,
+      value: string | null = null,
+    ) => {
+      getNetWorth$.mockReturnValue(of(netWorthResponse(assets)));
+      const fixture = await render(value, { list: 'counterpart', ...inputs });
+      return {
+        fixture,
+        label: () =>
+          fixture.nativeElement.querySelector('mat-label')?.textContent.trim(),
+      };
+    };
+
+    it('CA1: a Dépense on Compte courant offers « Aucun », my debts, then the accounts set apart', async () => {
+      const { fixture, label } = await open({
+        kind: 'expense',
+        accountId: COMPTE_COURANT.id,
+      });
+
+      expect(label()).toBe('Versée sur');
+      expect(
+        (await readOptions(fixture)).filter((text) => text !== ''),
+      ).toEqual([
+        'Aucun',
+        'Ce que je dois',
+        'Crédit auto',
+        'Séparés du budget',
+        'Chantier DupontSéparé du budget',
+        'Compte communSéparé du budget',
+      ]);
+    });
+
+    it('CA1: on « Aucun », the Dépense list is the same', async () => {
+      const { fixture } = await open({ kind: 'expense', accountId: null });
+
+      expect(await readOptions(fixture)).toContain('Crédit auto');
+    });
+
+    it('CA2: an Épargne offers what I have, then the accounts set apart', async () => {
+      const saving = await open({
+        kind: 'saving',
+        accountId: COMPTE_COURANT.id,
+      });
+      expect(saving.label()).toBe('Versée sur');
+      expect(
+        (await readOptions(saving.fixture)).filter((text) => text !== ''),
+      ).toEqual([
+        'Aucun',
+        "Ce que j'ai",
+        'Compte courant',
+        'Livret',
+        'Séparés du budget',
+        'Chantier DupontSéparé du budget',
+        'Compte communSéparé du budget',
+      ]);
+    });
+
+    it('CA2: a Revenu is named « Tiré de »', async () => {
+      const { label } = await open({ kind: 'income', accountId: null });
+
+      expect(label()).toBe('Tiré de');
+    });
+
+    it('CA1: with no account set apart, the Dépense list is named « Dette remboursée »', async () => {
+      const { label } = await open({ kind: 'expense', accountId: null }, [
+        COMPTE_COURANT,
+        CREDIT_AUTO,
+      ]);
+
+      expect(label()).toBe('Dette remboursée');
+    });
+
+    it('CA3: on an account set apart, an Épargne has nothing to offer and the field is not rendered', async () => {
+      const { fixture } = await open({
+        kind: 'saving',
+        accountId: CHANTIER_DUPONT.id,
+      });
+
+      expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
+    });
+
+    it('CA3: on an account set apart, a Dépense offers only my debts', async () => {
+      const { fixture, label } = await open({
+        kind: 'expense',
+        accountId: CHANTIER_DUPONT.id,
+      });
+
+      expect(label()).toBe('Dette remboursée');
+      expect(
+        (await readOptions(fixture)).filter((text) => text !== ''),
+      ).toEqual(['Aucun', 'Ce que je dois', 'Crédit auto']);
+    });
+
+    it('CA14: a stored counterpart the list no longer offers stays shown', async () => {
+      const { fixture } = await open(
+        { kind: 'expense', accountId: COMPTE_COURANT.id },
+        [
+          COMPTE_COURANT,
+          CREDIT_AUTO,
+          { ...COMPTE_COMMUN, separatedFromBudget: false },
+        ],
+        COMPTE_COMMUN.id,
+      );
+
+      expect(await readOptions(fixture)).toContain('Compte commun');
+    });
+
+    it('names its test ids after `testId`', async () => {
+      const { fixture } = await open({
+        kind: 'saving',
+        accountId: null,
+        testId: 'counterpart-picker',
+      });
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="counterpart-picker-select"]',
+        ),
+      ).not.toBeNull();
+    });
+  });
+
+  it("a Revenu 's frozen origin keeps the accounts set apart out of « Compte »", async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([COMPTE_COURANT, LIVRET, CHANTIER_DUPONT])),
+    );
+    const fixture = await render(null, { counterpartId: LIVRET.id });
+
+    expect((await readOptions(fixture)).join('|')).not.toContain(
+      'Chantier Dupont',
+    );
   });
 
   it('CA2: renders nothing with the flag off, and reads nothing', async () => {

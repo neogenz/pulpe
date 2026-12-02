@@ -1,24 +1,11 @@
 import { inject } from '@angular/core';
 import { cachedResource } from 'ngx-ziflux';
 import { map, type Observable } from 'rxjs';
-import type { AssetDirection, NetWorth, TransactionKind } from 'pulpe-shared';
+import { FEATURE_FLAGS, keptCounterpart, type NetWorth } from 'pulpe-shared';
+
+import { PostHogService } from '@core/analytics/posthog';
 
 import { AssetApi, NET_WORTH_CACHE_KEY } from './asset-api';
-
-/**
- * Which assets a prévision of this kind can be linked to: an Épargne lands on
- * something I own, a Dépense repays something I owe. A Revenu has no field of
- * its own: it only gets the picker through its origin « Tiré de mon patrimoine »
- * (`kind="income"`, `direction="own"`). Mirrors the `asset_id` guard trigger,
- * which refuses any other pairing.
- */
-export function assetDirectionForKind(
-  kind: TransactionKind,
-): AssetDirection | null {
-  if (kind === 'saving') return 'own';
-  if (kind === 'expense') return 'owe';
-  return null;
-}
 
 /** The payload every `NET_WORTH_CACHE_KEY` reader stores. */
 export function loadNetWorth(api: AssetApi): Observable<NetWorth> {
@@ -36,4 +23,18 @@ export function injectNetWorthResource() {
     cacheKey: NET_WORTH_CACHE_KEY,
     loader: () => loadNetWorth(api),
   });
+}
+
+/**
+ * `keptCounterpart` over the cached accounts, for a form whose nature or
+ * « Compte » changes. Call it from an injection context.
+ */
+export function injectKeptCounterpart() {
+  const netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
+  return (change: Parameters<typeof keptCounterpart>[1]) =>
+    keptCounterpart(netWorth?.value()?.assets ?? [], change);
 }

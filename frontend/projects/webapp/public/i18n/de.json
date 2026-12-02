@@ -1207,7 +1207,6 @@
           "newTitle": "Neues Konto",
           "newHint": "Nur zum Vergleichen",
           "oweTitle": "Ein Betrag, den ich schulde",
-          "oweHint": "PayPal, Klarna, geplante Rechnung",
           "fromNetWorth": "Aus Mein Vermögen"
         },
         "separated": {
@@ -1618,10 +1617,10 @@
       "none": "Keine",
       "ownLabel": "Eingezahlt auf",
       "oweLabel": "Getilgte Schuld",
-      "oweHint": "Sobald er abgehakt ist, senkt er den noch offenen Betrag bei {{debt}}.",
       "drawnLabel": "Entnommen aus",
-      "drawnHint": "Sobald sie abgehakt ist, senkt sie den Wert von {{asset}}.",
-      "drawnFrom": "Geholt von"
+      "drawnFrom": "Geholt von",
+      "expenseSuggestion": "Wenn diese {{amount}} Miete oder Einkäufe bezahlen, ist es eine Ausgabe.",
+      "makeExpense": "Als Ausgabe erfassen"
     },
     "starter": {
       "accounts": "Konten",

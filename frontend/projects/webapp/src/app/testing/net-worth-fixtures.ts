@@ -87,6 +87,25 @@ export const CHANTIER_LYON = buildAsset({
   convertedValue: 952.38,
 });
 
+/** PUL-392 jeu d'essai: the accounts a Dépense can be paid into. */
+export const CREDIT_AUTO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000e01',
+  categoryId: DEBTS_CATEGORY_ID,
+  name: 'Crédit auto',
+  direction: 'owe',
+  recordedValue: 12_000,
+  latestValue: 12_000,
+  convertedValue: 12_000,
+});
+export const COMPTE_COMMUN = buildAsset({
+  id: '00000000-0000-4000-8000-000000000e02',
+  name: 'Compte commun',
+  separatedFromBudget: true,
+  recordedValue: 4_000,
+  latestValue: 4_000,
+  convertedValue: 4_000,
+});
+
 /** The ticket's net worth: gross 15 400, debts 8 000, net 7 400. */
 export const TICKET_ASSETS: Asset[] = [
   COMPTE_COURANT,

@@ -1207,7 +1207,6 @@
           "newTitle": "New account",
           "newHint": "Just to compare",
           "oweTitle": "An amount I owe",
-          "oweHint": "PayPal, Klarna, scheduled bill",
           "fromNetWorth": "From My net worth"
         },
         "separated": {
@@ -1616,12 +1615,12 @@
     },
     "link": {
       "none": "None",
-      "ownLabel": "Saved to",
+      "ownLabel": "Paid into",
       "oweLabel": "Debt repaid",
-      "oweHint": "Once checked, it lowers what's still owed on {{debt}}.",
       "drawnLabel": "Drawn from",
-      "drawnHint": "Once checked, it lowers the value of {{asset}}.",
-      "drawnFrom": "Taken from"
+      "drawnFrom": "Taken from",
+      "expenseSuggestion": "If these {{amount}} pay for rent or groceries, it's an Expense.",
+      "makeExpense": "Make it an Expense"
     },
     "starter": {
       "accounts": "Accounts",
