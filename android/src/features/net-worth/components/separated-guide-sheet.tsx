@@ -280,13 +280,13 @@ function Scene({ step, figure }: { step: SeparatedGuideStep; figure: Figure }) {
           to={FIGURES.accountAfterRent}
           figure={figure}
         />
-        {note(`${t(`${BASE}.sample.rent`)} −${figure(SAMPLE.rent)}`)}
+        {note(`${t(`${BASE}.sample.rent`)} ${figure(SAMPLE.rent)}`)}
       </>
     );
   }
   return (
     <>
-      {note(`${t(`${BASE}.sample.share`)} −${figure(SAMPLE.share)}`)}
+      {note(`${t(`${BASE}.sample.share`)} ${figure(SAMPLE.share)}`)}
       <Line
         label={available}
         from={SAMPLE.available}

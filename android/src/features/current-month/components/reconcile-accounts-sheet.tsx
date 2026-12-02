@@ -317,6 +317,8 @@ export function ReconcileAccountsSheet({
 
   // The lock closes every screen, this one with it: keep what was typed.
   const keepUnderLock = useEffectEvent(() => {
+    // The comparison is over: only the message is left, nothing to resume.
+    if (valuesNotice !== null) return;
     const isLocked = useVaultStore.getState().status === "locked";
     if (!isLocked || !isVisible || accounts === undefined) return;
     keepReconcileDraft({ budgetId, rows, chosenIds });

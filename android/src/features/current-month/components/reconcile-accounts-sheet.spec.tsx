@@ -2031,6 +2031,16 @@ describe("the message about the accounts' values (PUL-394 CA8)", () => {
     expect(props.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps nothing when the vault locks on the message's page", async () => {
+    const { view } = await endWithFollowedAccount();
+    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
+
+    mockVaultStatus = "locked";
+    await view.unmount();
+
+    expect(pendingReconcileResume()).toBeNull();
+  });
+
   it("names « un mouvement où tu as choisi un compte » unless a default account is set", async () => {
     mockDefaultAccountId = "a";
     const { view } = await endWithFollowedAccount();
