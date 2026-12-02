@@ -102,13 +102,16 @@ struct AccountReconciliationSeparatedTests {
         _ id: String,
         kind: TransactionKind = .expense,
         amount: Decimal,
-        budgetLineId: String,
-        checkedAt: Date? = nil
+        budgetLineId: String? = nil,
+        checkedAt: Date? = nil,
+        accountId: String? = nil
     ) -> Transaction {
-        Transaction(
+        var transaction = Transaction(
             id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: kind,
             transactionDate: checked, category: nil, checkedAt: checkedAt, createdAt: checked, updatedAt: checked
         )
+        transaction.accountId = accountId
+        return transaction
     }
 
     private func separated(
@@ -117,6 +120,26 @@ struct AccountReconciliationSeparatedTests {
         accounts: [Asset] = [AccountReconciliationSeparatedTests.chantier]
     ) -> AccountReconciliation.Separated {
         .init(accounts: accounts, lines: lines, transactions: transactions, baseCurrency: .chf, now: Self.now)
+    }
+
+    @Test("chosenUncheckedMovements keeps the chosen accounts' unchecked movements, in order")
+    func chosenUncheckedMovements_keepsTheChosenAccountsUncheckedOnes() {
+        let open = Self.line("open", amount: 0, accountId: "chantier-dupont")
+        let done = TestDataFactory.createBudgetLine(
+            id: "done", budgetId: "novembre", amount: 0, checkedAt: Self.checked, accountId: "chantier-dupont"
+        )
+        let commun = Self.line("commun", amount: 0, accountId: "compte-commun")
+        let spent = Self.real("spent", amount: 0, accountId: "chantier-dupont")
+        let spentOnLine = Self.real("spent-on-line", amount: 0, budgetLineId: "open")
+        let paid = Self.real("paid", amount: 0, checkedAt: Self.checked, accountId: "chantier-dupont")
+        let other = Self.real("other", amount: 0, accountId: "compte-commun")
+
+        let result = AccountReconciliation.chosenUncheckedMovements(
+            separated([commun, open, done], [spent, paid, other, spentOnLine])
+        )
+
+        #expect(result.lines.map(\.id) == ["open"])
+        #expect(result.transactions.map(\.id) == ["spent", "spent-on-line"])
     }
 
     @Test("CA8: Carreleur on Chantier Dupont is offered and settles the gap")

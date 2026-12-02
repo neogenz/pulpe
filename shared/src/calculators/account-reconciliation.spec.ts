@@ -4,6 +4,7 @@ import { moneyDifference } from '../money.js';
 import {
   availableAfterNote,
   bankBreakdown,
+  chosenUncheckedMovements,
   comparisonScreen,
   gapClosedByChecks,
   isSalaryMaybeEarly,
@@ -552,6 +553,32 @@ describe('rankedPointingCandidates with chosen separated accounts (PUL-391)', ()
     expect(
       rankedPointingCandidates(-600, [], [], separated([chantier], [acompte])),
     ).toEqual([{ source: 'budgetLine', id: 'chantier', remainingGap: 0 }]);
+  });
+
+  it("chosenUncheckedMovements keeps the chosen accounts' unchecked movements, in order", () => {
+    const open = line('open', { accountId: 'chantier-dupont' });
+    const done = line('done', {
+      accountId: 'chantier-dupont',
+      checkedAt: CHECKED,
+    });
+    const commun = line('commun', { accountId: 'compte-commun' });
+    const spent = real('spent', { accountId: 'chantier-dupont' });
+    const spentOnLine = real('spent-on-line', { budgetLineId: 'open' });
+    const paid = real('paid', {
+      accountId: 'chantier-dupont',
+      checkedAt: CHECKED,
+    });
+    const other = real('other', { accountId: 'compte-commun' });
+
+    const result = chosenUncheckedMovements(
+      separated([commun, open, done], [spent, paid, other, spentOnLine]),
+    );
+
+    expect(result.budgetLines.map(({ id }) => id)).toEqual(['open']);
+    expect(result.transactions.map(({ id }) => id)).toEqual([
+      'spent',
+      'spent-on-line',
+    ]);
   });
 });
 

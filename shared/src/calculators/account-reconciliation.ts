@@ -286,6 +286,7 @@ export function rankedPointingCandidates(
   );
   const chosen =
     separated && chosenAccountsMoves(separated, budgetLines, transactions);
+  const unchecked = separated && chosenUncheckedMovements(separated);
   const entries = [
     // A planned savings withdrawal is realized by its real income: the API refuses to check it.
     ...budgetLines
@@ -314,24 +315,61 @@ export function rankedPointingCandidates(
           chosen?.transactionMove(transaction) ?? 0,
         ),
       })),
-    ...(chosen?.budgetLines ?? [])
-      .filter((line) => line.checkedAt == null && !line.sourceSavingsGoalId)
+    ...(unchecked?.budgetLines ?? [])
+      .filter((line) => !line.sourceSavingsGoalId)
       .map((line) => ({
         source: 'budgetLine' as const,
         id: line.id,
         effect: toUnits(chosen?.lineMove(line) ?? 0),
       })),
-    ...(chosen?.transactions ?? [])
-      .filter((transaction) => transaction.checkedAt == null)
-      .map((transaction) => ({
-        source: 'transaction' as const,
-        id: transaction.id,
-        effect: toUnits(chosen?.transactionMove(transaction) ?? 0),
-      })),
+    ...(unchecked?.transactions ?? []).map((transaction) => ({
+      source: 'transaction' as const,
+      id: transaction.id,
+      effect: toUnits(chosen?.transactionMove(transaction) ?? 0),
+    })),
   ];
   return rankByRemainingGap(gap, entries).map(
     ({ source, id, remainingGap }) => ({ source, id, remainingGap }),
   );
+}
+
+function selectChosenMovements(
+  separated: SeparatedCandidates,
+  chosenIds: ReadonlySet<string>,
+) {
+  const separatedLineAccountIds = new Map(
+    separated.budgetLines.map((line) => [line.id, line.accountId ?? null]),
+  );
+  const isChosen = (movement: {
+    accountId?: string | null;
+    budgetLineId?: string | null;
+  }) =>
+    movementSide(movement, chosenIds, separatedLineAccountIds) === 'separated';
+  return {
+    budgetLines: separated.budgetLines.filter(isChosen),
+    transactions: separated.transactions.filter(isChosen),
+  };
+}
+
+/**
+ * The chosen accounts' budget lines and transactions of the month not pointed
+ * yet, in their input order: what « autres à cocher » counts and looks up. A
+ * movement of an account not chosen is never in it.
+ */
+export function chosenUncheckedMovements(separated: SeparatedCandidates): {
+  readonly budgetLines: readonly BudgetLine[];
+  readonly transactions: readonly Transaction[];
+} {
+  const { budgetLines, transactions } = selectChosenMovements(
+    separated,
+    new Set(separated.accounts.map(({ id }) => id)),
+  );
+  return {
+    budgetLines: budgetLines.filter((line) => line.checkedAt == null),
+    transactions: transactions.filter(
+      (transaction) => transaction.checkedAt == null,
+    ),
+  };
 }
 
 /** The pointed balance's move plus the chosen accounts' move, in cents. */
@@ -340,8 +378,7 @@ function withValueMove(balanceMove: number, valueMoveCents: number): number {
 }
 
 /**
- * The chosen accounts' movements of the month, kept in their input order, and
- * what pointing one item at `now` moves on the chosen accounts' values, in
+ * What pointing one item at `now` moves on the chosen accounts' values, in
  * cents, read from `movementEffect`: a budget movement moves them only through
  * its account « d'en face ».
  */
@@ -351,16 +388,8 @@ function chosenAccountsMoves(
   transactions: readonly CandidateTransaction[],
 ) {
   const chosenIds = new Set(separated.accounts.map(({ id }) => id));
-  const separatedLineAccountIds = new Map(
-    separated.budgetLines.map((line) => [line.id, line.accountId ?? null]),
-  );
-  const isChosen = (movement: {
-    accountId?: string | null;
-    budgetLineId?: string | null;
-  }) =>
-    movementSide(movement, chosenIds, separatedLineAccountIds) === 'separated';
-  const chosenLines = separated.budgetLines.filter(isChosen);
-  const chosenTransactions = separated.transactions.filter(isChosen);
+  const { budgetLines: chosenLines, transactions: chosenTransactions } =
+    selectChosenMovements(separated, chosenIds);
 
   const ledgerLines = [...budgetLines, ...chosenLines].map((line) => ({
     ...line,
@@ -397,8 +426,6 @@ function chosenAccountsMoves(
     );
   };
   return {
-    budgetLines: chosenLines,
-    transactions: chosenTransactions,
     lineMove: (line: CandidateLine) =>
       move({
         type: 'budgetLine',

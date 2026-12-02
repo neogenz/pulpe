@@ -66,12 +66,6 @@ enum AccountReconciliation {
         case adjustment(kind: TransactionKind, amount: Decimal)
     }
 
-    /// Accounts total minus the checked balance, both settled in cents first: the
-    /// balance is summed from decoded amounts and can carry binary noise.
-    static func difference(totalCents: Int, realizedBalance: Decimal) -> Decimal {
-        amount(cents: totalCents) - realizedBalance.rounded(maxCentDigits)
-    }
-
     /// Exact in base 10, so a cent total converts with no binary noise.
     static func amount(cents: Int) -> Decimal {
         Decimal(cents) / Decimal(centsPerUnit)
@@ -79,7 +73,8 @@ enum AccountReconciliation {
 
     /// Strictly zero in cents is up to date — no tolerance threshold.
     static func verdict(totalCents: Int, realizedBalance: Decimal) -> Verdict {
-        let gap = difference(totalCents: totalCents, realizedBalance: realizedBalance)
+        // Both settled in cents first: the balance is summed from decoded amounts and can carry binary noise.
+        let gap = amount(cents: totalCents) - realizedBalance.rounded(maxCentDigits)
         if gap == 0 { return .upToDate }
         return gap > 0
             ? .adjustment(kind: .income, amount: gap)
@@ -262,17 +257,20 @@ extension AccountReconciliation {
                     ) + (chosen?.transactionMove(transaction) ?? 0)
                 )
             }
-        let separatedEntries: [(RankedPointingCandidate, Decimal)] = chosen.map { chosen in
-            chosen.lines.filter { !$0.isChecked && $0.sourceSavingsGoalId == nil }.map { line in
-                (RankedPointingCandidate(source: .budgetLine, id: line.id, remainingGap: 0), chosen.lineMove(line))
-            }
-            + chosen.transactions.filter { !$0.isChecked }.map { transaction in
-                (
-                    RankedPointingCandidate(source: .transaction, id: transaction.id, remainingGap: 0),
-                    chosen.transactionMove(transaction)
-                )
-            }
-        } ?? []
+        var separatedEntries: [(RankedPointingCandidate, Decimal)] = []
+        if let separated, let chosen {
+            let unchecked = chosenUncheckedMovements(separated)
+            separatedEntries =
+                unchecked.lines.filter { $0.sourceSavingsGoalId == nil }.map { line in
+                    (RankedPointingCandidate(source: .budgetLine, id: line.id, remainingGap: 0), chosen.lineMove(line))
+                }
+                + unchecked.transactions.map { transaction in
+                    (
+                        RankedPointingCandidate(source: .transaction, id: transaction.id, remainingGap: 0),
+                        chosen.transactionMove(transaction)
+                    )
+                }
+        }
         return rankByRemainingGap(gap: gap, entries: budgetEntries + separatedEntries).map {
             RankedPointingCandidate(source: $0.item.source, id: $0.item.id, remainingGap: $0.remainingGap)
         }
@@ -401,6 +399,33 @@ extension AccountReconciliation {
         let transactions: [Transaction]
         let baseCurrency: SupportedCurrency
         let now: Date
+
+        fileprivate var chosenIds: Set<String> { Set(accounts.map(\.id)) }
+
+        fileprivate var chosenMovements: (lines: [BudgetLine], transactions: [Transaction]) {
+            let chosenIds = chosenIds
+            let lineAccountIds = AccountSides.lineAccountIds(lines)
+            let isChosen = { (accountId: String?, budgetLineId: String?) in
+                AccountSides.movementSide(
+                    accountId: accountId, budgetLineId: budgetLineId, separatedIds: chosenIds,
+                    lineAccountIds: lineAccountIds
+                ) == .separated
+            }
+            return (
+                lines.filter { isChosen($0.accountId, nil) },
+                transactions.filter { isChosen($0.accountId, $0.budgetLineId) }
+            )
+        }
+    }
+
+    /// The chosen accounts' budget lines and transactions of the month not checked yet, in their input
+    /// order: what « autres à cocher » counts and looks up. A movement of an account not chosen is never
+    /// in it. Twin of `chosenUncheckedMovements`.
+    static func chosenUncheckedMovements(
+        _ separated: Separated
+    ) -> (lines: [BudgetLine], transactions: [Transaction]) {
+        let chosen = separated.chosenMovements
+        return (chosen.lines.filter { !$0.isChecked }, chosen.transactions.filter { !$0.isChecked })
     }
 
     /// The chosen accounts' movements of the month, kept in their input order, and what checking one
@@ -415,16 +440,8 @@ extension AccountReconciliation {
         private let ledgerTransactions: [Transaction]
 
         init(_ separated: Separated, lines budgetLines: [BudgetLine], transactions budgetTransactions: [Transaction]) {
-            let chosenIds = Set(separated.accounts.map(\.id))
-            let lineAccountIds = AccountSides.lineAccountIds(separated.lines)
-            let isChosen = { (accountId: String?, budgetLineId: String?) in
-                AccountSides.movementSide(
-                    accountId: accountId, budgetLineId: budgetLineId, separatedIds: chosenIds,
-                    lineAccountIds: lineAccountIds
-                ) == .separated
-            }
-            lines = separated.lines.filter { isChosen($0.accountId, nil) }
-            transactions = separated.transactions.filter { isChosen($0.accountId, $0.budgetLineId) }
+            let chosenIds = separated.chosenIds
+            (lines, transactions) = separated.chosenMovements
             self.separated = separated
             self.chosenIds = chosenIds
             ledgerLines = budgetLines + lines
