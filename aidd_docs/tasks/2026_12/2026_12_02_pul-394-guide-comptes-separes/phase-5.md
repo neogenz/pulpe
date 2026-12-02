@@ -1,5 +1,5 @@
 ---
-status: pending
+status: implemented
 ---
 
 # Instruction: Branche : vérifications d'ensemble, ticket rejoué sur les trois apps, mouvements réduits et lecteur d'écran

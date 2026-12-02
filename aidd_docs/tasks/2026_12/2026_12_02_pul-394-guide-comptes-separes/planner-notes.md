@@ -119,7 +119,13 @@ Runtime replay = phase 5 task 2 (task 3 for CA7), with the ticket's data on web,
 - CA8: phases 2, 3, 4, 5. Gate tests (`none`, `none`, `mark`, `show`); web `reconcile-accounts-dialog.spec.ts` and e2e `account-reconciliation.spec.ts`; iOS `ReconcileValuesNoticeTests`; Android `reconcile-accounts-sheet.spec.tsx` (message before `onRecorded`, follow written once, `account_reconciliation_completed` once, `withoutDefault`); replay of the four scenarios.
 - CA9: phases 2, 3, 4, 5. `transfer-form-dialog.spec.ts`, `transfer-sheet.spec.tsx` (subtitle on create and edit, absent on a creation line and the delete step); iOS by replay; replay on the three apps.
 
-Proof recorded by phase 5: to fill in here (driven by hand, test only, not checked, per app).
+Proof recorded by phase 5 (detail in [assert.md](./assert.md)):
+
+- CA1 to CA9: driven by hand on the web, the iOS simulator and the Android emulator, each also covered by the tests above.
+- CA2 badge on the web: round 1 found it unstyled; fixed, measured in round 2.
+- CA7: reduced motion driven on the three apps; the screen-reader sentence read from the accessibility tree (web, iOS) and `uiautomator` (Android). VoiceOver and TalkBack themselves not run.
+- CA8: users with a followed account, without one, without a default account, and with the flag off, on the three apps; app lock on the message page driven on Android, covered by tests on iOS.
+- PostHog events: seen in the local debug console on the web; tests only on iOS and Android (capture off in local builds).
 
 ## Docs updates (phase 1, same change)
 

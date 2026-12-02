@@ -1,5 +1,5 @@
 ---
-status: pending
+status: implemented
 ---
 
 # Instruction: Couche D : Android (guide, lien, message de la comparaison, sous-titre du virement)

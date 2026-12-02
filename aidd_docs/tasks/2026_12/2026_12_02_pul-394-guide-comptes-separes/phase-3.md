@@ -1,5 +1,5 @@
 ---
-status: pending
+status: implemented
 ---
 
 # Instruction: Couche C : iOS (guide, lien, message de la comparaison, sous-titre du virement)

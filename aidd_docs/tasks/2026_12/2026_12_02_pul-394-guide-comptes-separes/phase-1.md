@@ -1,5 +1,5 @@
 ---
-status: pending
+status: implemented
 ---
 
 # Instruction: Couche A : événements PostHog partagés, leur jumeau iOS et les règles métier

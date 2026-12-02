@@ -1,6 +1,6 @@
 ---
 objective: "La première fois que je passe un compte sur « Compter dans mon budget du mois » non, un guide « Séparé du budget » en trois scènes s'ouvre par-dessus le formulaire du compte, se revoit par « Comment ça marche ? », respecte « Réduire les animations » et le lecteur d'écran et envoie ses trois événements PostHog ; ma première comparaison terminée sur l'appareil dit une fois, à qui suivait déjà un compte, qu'elle ne change plus leurs valeurs ; le formulaire « Noter un virement » dit sous son titre que Pulpe n'envoie pas d'argent ; le tout sur le web, iOS et Android, sans changement d'API ni de base."
-status: pending
+status: implemented
 ---
 
 # Plan: PUL-394 : comprendre les comptes séparés et la nouvelle comparaison
