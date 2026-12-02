@@ -64,6 +64,13 @@ struct AccountPickerField: View {
     var style: FormRowStyle = .standalone
     /// The « Compte par défaut » setting: never a separated account (CA5).
     var isDefaultAccountSetting = false
+    /// The list the shared rules ask for, instead of the « Compte » one (« De », « Vers », the funding
+    /// account of a new account: PUL-393).
+    var request: AccountListRequest?
+    /// The empty choice's name; `nil` leaves it out, so a choice is always made.
+    var noneTitle: String? = AppLocale.string("Aucun")
+    /// Shown, disabled, when the list is empty.
+    var emptyTitle: String?
 
     @Environment(AssetStore.self) private var store
     @Environment(FeatureFlagsStore.self) private var featureFlags
@@ -72,7 +79,9 @@ struct AccountPickerField: View {
 
     private var choices: AccountChoices {
         store.accountChoices(
-            isDefaultAccountSetting ? .defaultAccount : .account(selectedId: selection, counterpartId: counterpartId)
+            request ?? (isDefaultAccountSetting
+                ? .defaultAccount
+                : .account(selectedId: selection, counterpartId: counterpartId))
         )
     }
 
@@ -102,9 +111,9 @@ struct AccountPickerField: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 if isShown {
                     if style == .standalone {
-                        FormCard { menu }
+                        FormCard { field }
                     } else {
-                        menu
+                        field
                     }
                     if let conflictMessage {
                         Text(conflictMessage)
@@ -129,10 +138,24 @@ struct AccountPickerField: View {
         }
     }
 
+    /// The menu, or its disabled stand-in when nothing can be chosen and the caller says so.
+    @ViewBuilder
+    private var field: some View {
+        if let emptyTitle, choices.isEmpty {
+            label(value: emptyTitle, isPlaceholder: true)
+                .accessibilityElement(children: .combine)
+                .disabled(true)
+        } else {
+            menu
+        }
+    }
+
     private var menu: some View {
-        let none = AppLocale.string("Aucun")
+        let none = noneTitle ?? AppLocale.string("Choisir")
         return Menu {
-            savingsGoalPickerButton(title: none, isSelected: selection == nil) { selection = nil }
+            if let noneTitle {
+                savingsGoalPickerButton(title: noneTitle, isSelected: selection == nil) { selection = nil }
+            }
             AccountChoiceSections(choices: choices, selection: $selection)
         } label: {
             label(value: selectedAsset?.name ?? none, isPlaceholder: selectedAsset == nil)

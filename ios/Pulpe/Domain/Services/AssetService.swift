@@ -11,6 +11,10 @@ protocol AssetServicing: Sendable {
     func update(id: String, _ data: AssetUpdate) async throws -> AssetRecord
     func delete(id: String) async throws
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult
+    /// Notes a transfer between two accounts (PUL-393).
+    func createTransfer(_ data: AssetTransferCreate) async throws -> AssetTransfer
+    func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws -> AssetTransfer
+    func deleteTransfer(id: String) async throws
     func createCategory(_ data: AssetCategoryWrite) async throws -> AssetCategoryRecord
     func renameCategory(id: String, _ data: AssetCategoryWrite) async throws -> AssetCategoryRecord
 }
@@ -50,6 +54,18 @@ actor AssetService: AssetServicing {
 
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {
         try await apiClient.request(.assetSnapshots, body: data, method: .post)
+    }
+
+    func createTransfer(_ data: AssetTransferCreate) async throws -> AssetTransfer {
+        try await apiClient.request(.assetTransfers, body: data, method: .post)
+    }
+
+    func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws -> AssetTransfer {
+        try await apiClient.request(.assetTransfer(id: id), body: data, method: .patch)
+    }
+
+    func deleteTransfer(id: String) async throws {
+        try await apiClient.requestVoid(.assetTransfer(id: id), method: .delete)
     }
 
     func createCategory(_ data: AssetCategoryWrite) async throws -> AssetCategoryRecord {

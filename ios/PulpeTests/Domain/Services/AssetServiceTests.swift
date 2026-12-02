@@ -156,25 +156,25 @@ struct AssetServiceTests {
         let titles = page.entries.map { entry -> String in
             switch entry.kind {
             case .snapshot(let value): "\(value)"
-            case let .movement(name, _, _): name
+            case let .movement(name, _, _, _): name
             }
         }
         #expect(titles == ["Salaire", "Restaurant", "Loyer", "5000", "Assurance", "4800"])
         let effects = page.entries.compactMap { entry -> Decimal? in
-            if case let .movement(_, effect, _) = entry.kind { return effect }
+            if case let .movement(_, effect, _, _) = entry.kind { return effect }
             return nil
         }
         #expect(effects == [6000, -80, -1500, -300])
         // Dates carry milliseconds: the second is kept exactly.
         #expect(page.entries[3].at == ISO8601DateFormatter().date(from: "2026-11-01T10:00:00Z"))
-        guard case let .movement(_, _, supersededAt) = page.entries[4].kind else {
+        guard case let .movement(_, _, supersededAt, _) = page.entries[4].kind else {
             Issue.record("Assurance should be a movement")
             return
         }
         #expect(supersededAt == page.entries[3].at)
         // CA5: what counts in the value is the value minus the last entry.
         let counted = page.entries.reduce(Decimal(0)) { sum, entry in
-            if case let .movement(_, effect?, nil) = entry.kind { return sum + effect }
+            if case let .movement(_, effect?, nil, _) = entry.kind { return sum + effect }
             return sum
         }
         #expect(counted == page.asset.latestValue - page.asset.recordedValue)

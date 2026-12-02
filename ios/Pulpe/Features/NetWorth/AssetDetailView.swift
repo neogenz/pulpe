@@ -7,6 +7,7 @@ struct AssetDetailView: View {
     @Environment(AssetStore.self) private var store
     @State private var model: AssetHistoryModel
     @State private var isEditing = false
+    @State private var transferTarget: TransferTarget?
 
     init(assetId: String, service: any AssetServicing = AssetService.shared) {
         _model = State(initialValue: AssetHistoryModel(assetId: assetId, service: service))
@@ -38,6 +39,9 @@ struct AssetDetailView: View {
             if let asset = model.asset {
                 AssetFormSheet(asset: asset, currency: store.totals?.baseCurrency ?? .chf)
             }
+        }
+        .sheet(item: $transferTarget, onDismiss: editDismissed) {
+            TransferFormSheet(target: $0, accounts: store.netWorth?.assets ?? [])
         }
         .trackScreen(AnalyticsScreen.netWorthAssetDetail)
         .accessibilityIdentifier("assetDetailRoot")
@@ -78,9 +82,21 @@ struct AssetDetailView: View {
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
                 .sensitiveAmount()
+            actions(asset)
+        }
+    }
+
+    /// « Noter un virement » sits beside « Modifier » where the shared rule offers it (PUL-393).
+    private func actions(_ asset: Asset) -> some View {
+        HStack(spacing: DesignTokens.Spacing.md) {
             Button(AppLocale.string("Modifier")) { isEditing = true }
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("assetDetailEdit")
+            if NetWorthTransfer.offersEntry(for: asset, in: store.netWorth?.assets ?? []) {
+                Button(AppLocale.string("Noter un virement")) { transferTarget = .new(fromId: asset.id) }
+                    .secondaryButtonStyle()
+                    .accessibilityIdentifier("assetDetailTransfer")
+            }
         }
     }
 
@@ -95,7 +111,7 @@ struct AssetDetailView: View {
             LazyVStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(model.entries) { entry in
                     if entry.id != model.entries.first?.id { Divider().overlay(Color.outlineVariant) }
-                    AssetHistoryRow(line: AssetHistoryLine(entry, currency: asset.currency))
+                    historyRow(AssetHistoryLine(entry, currency: asset.currency))
                         .task {
                             if entry.id == model.entries.last?.id, !model.loadMoreFailed {
                                 await model.loadMore()
@@ -107,6 +123,19 @@ struct AssetDetailView: View {
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
             .accessibilityIdentifier("assetDetailHistory")
+        }
+    }
+
+    /// A transfer line opens its form; the others are inert.
+    @ViewBuilder
+    private func historyRow(_ line: AssetHistoryLine) -> some View {
+        if let transfer = line.transfer {
+            Button { transferTarget = .edit(transfer) } label: { AssetHistoryRow(line: line) }
+                .contentShape(Rectangle())
+                .plainPressedButtonStyle()
+                .accessibilityIdentifier("assetHistoryTransfer")
+        } else {
+            AssetHistoryRow(line: line)
         }
     }
 

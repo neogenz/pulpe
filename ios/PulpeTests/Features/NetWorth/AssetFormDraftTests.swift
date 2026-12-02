@@ -171,4 +171,80 @@ struct AssetFormDraftTests {
         overdraft.isOverdraft = true
         #expect(overdraft.submission(original: original) == .edit(AssetEdit(value: -1000)))
     }
+
+    // MARK: - PUL-393: « Cet argent est sur un de tes comptes ? »
+
+    private func separated(_ amount: Decimal = 3000) -> AssetFormDraft {
+        var draft = AssetFormDraft(currency: .chf)
+        draft.name = "Chantier Martin"
+        draft.category = .existing(id: "c1")
+        draft.amount = amount
+        draft.countsInBudget = false
+        return draft
+    }
+
+    private let book = TransferFixtures.book
+
+    @Test("CA11: a separated own account with a value is asked, and the sentence says 5 000 → 2 000")
+    func ca11_questionAndSentence() throws {
+        var draft = separated()
+        #expect(draft.offersCreationSource(accounts: book))
+        #expect(draft.creationSourceChoices(accounts: book).own.map(\.id) == ["compte-courant", "revolut"])
+
+        draft.fundedFromAssetId = "compte-courant"
+        let sentence = try #require(draft.creationSourceSentence(
+            accounts: book, rates: TransferFixtures.rates, baseCurrency: .chf, now: TransferFixtures.now, language: .fr
+        ))
+        let (before, after) = (Decimal(5000).asAmount(for: .chf), Decimal(2000).asAmount(for: .chf))
+        #expect(sentence == "Compte courant passera de \(before) à \(after)")
+        #expect(!sentence.contains("CHF"))
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == "compte-courant")
+    }
+
+    @Test("CA13: no question for a debt, a value of 0 or less, an account in the budget or another currency")
+    func ca13_questionAbsent() {
+        var debt = separated()
+        debt.direction = .owe
+        var zero = separated(0)
+        zero.fundedFromAssetId = "compte-courant"
+        var overdraft = separated(50)
+        overdraft.isOverdraft = true
+        var inBudget = separated()
+        inBudget.countsInBudget = true
+        var euro = separated()
+        euro.currency = .eur
+
+        #expect(!debt.offersCreationSource(accounts: book))
+        #expect(!zero.offersCreationSource(accounts: book))
+        #expect(!overdraft.offersCreationSource(accounts: book))
+        #expect(!inBudget.offersCreationSource(accounts: book))
+        #expect(euro.creationSourceChoices(accounts: book).own.isEmpty)
+        #expect(!separated().offersCreationSource(accounts: [TransferFixtures.dupont]))
+    }
+
+    @Test("CA13: a choice the list no longer offers is not sent")
+    func ca13_staleChoiceIsDropped() {
+        var draft = separated()
+        draft.fundedFromAssetId = "compte-courant"
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == "compte-courant")
+
+        draft.amount = 0
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
+        draft.amount = 3000
+        draft.countsInBudget = true
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
+        draft.countsInBudget = false
+        draft.currency = .eur
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
+    }
+
+    @Test("CA12, CA13: without a choice, nothing is sent, and an edit never asks")
+    func ca12_noChoiceNothingSent() {
+        let draft = separated()
+        #expect(draft.createPayload(categoryId: "c1", accounts: book).fundedFromAssetId == nil)
+
+        let existing = TransferFixtures.martin
+        #expect(!AssetFormDraft(asset: existing).showsCreationSource(isEditing: true, accounts: book))
+        #expect(draft.showsCreationSource(isEditing: false, accounts: book))
+    }
 }

@@ -90,6 +90,8 @@ enum Endpoint {
     case assetHistory(id: String, cursor: String?)
     case assetBudgetImpact(id: String, separatedFromBudget: Bool)
     case assetSnapshots
+    case assetTransfers
+    case assetTransfer(id: String)
     case assetCategories
     case assetCategory(id: String)
 
@@ -203,6 +205,8 @@ enum Endpoint {
         case .assetHistory(let id, _): return "/assets/\(id)/history"
         case .assetBudgetImpact(let id, _): return "/assets/\(id)/budget-impact"
         case .assetSnapshots: return "/assets/snapshots"
+        case .assetTransfers: return "/assets/transfers"
+        case .assetTransfer(let id): return "/assets/transfers/\(id)"
         case .assetCategories: return "/asset-categories"
         case .assetCategory(let id): return "/asset-categories/\(id)"
 
@@ -247,7 +251,7 @@ enum Endpoint {
              .encryptionValidateKey, .encryptionSetupRecovery, .encryptionRegenerateRecovery, .encryptionRecover,
              .encryptionVerifyRecoveryKey, .encryptionChangePin,
              .savingsGoalPlanApply, .savingsGoalGenerationStop, .savingsGoalDeletion,
-             .assetSnapshots, .assetCategories:
+             .assetSnapshots, .assetTransfers, .assetCategories:
             return .post
 
         case .validateSession, .userProfile, .budget, .budgetDetails, .budgetDeletionImpact, .budgetsExport,
@@ -257,7 +261,7 @@ enum Endpoint {
              .savingsGoalFutureLines, .savingsGoalDeletionImpact,
              .savingsGoalWithdrawalOptions, .savingsGoalWithdrawals,
              .encryptionVaultStatus, .encryptionSalt,
-             .assets, .asset, .assetHistory, .assetBudgetImpact, .assetCategory,
+             .assets, .asset, .assetHistory, .assetBudgetImpact, .assetTransfer, .assetCategory,
              .userSettings, .tags, .currencyRate, .whatsNewIos,
              .mcpConnections, .mcpConnectionActivity:
             return .get

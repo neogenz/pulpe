@@ -12,6 +12,8 @@ struct AssetFormDraft: Equatable {
     var isOverdraft = false
     /// « Compter dans mon budget du mois »: on for a new element (CA1).
     var countsInBudget = true
+    /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
+    var fundedFromAssetId: String?
 
     /// The setting is absent with the `net_worth` flag off (CA4).
     static func showsCountsInBudget(flagEnabled: Bool) -> Bool { flagEnabled }
@@ -128,11 +130,13 @@ struct AssetFormDraft: Equatable {
         amount.map { direction == .own && isOverdraft ? -$0 : $0 }
     }
 
-    /// `categoryId` is overwritten by `AssetStore.create` from the Type choice.
-    func createPayload(categoryId: String) -> AssetCreate {
+    /// `categoryId` is overwritten by `AssetStore.create` from the Type choice. The funding account
+    /// is sent only while the list still offers it: a stale choice never meets the server's refusal.
+    func createPayload(categoryId: String, accounts: [Asset] = []) -> AssetCreate {
         AssetCreate(
             name: trimmedName, categoryId: categoryId, currency: currency, direction: direction,
-            inPulpe: false, value: signedValue ?? 0, separatedFromBudget: !countsInBudget
+            inPulpe: false, value: signedValue ?? 0, separatedFromBudget: !countsInBudget,
+            fundedFromAssetId: offeredFundedFromAssetId(accounts: accounts)
         )
     }
 
@@ -156,5 +160,56 @@ struct AssetFormDraft: Equatable {
         if category != .existing(id: original.categoryId) { edit.category = category }
         if let signedValue, signedValue != original.latestValue { edit.value = signedValue }
         return edit == AssetEdit() ? .close : .edit(edit)
+    }
+}
+
+// MARK: - Funded creation (PUL-393)
+
+extension AssetFormDraft {
+    var creationSourceRequest: AccountListRequest {
+        .creationSource(currency: currency, direction: direction, separated: !countsInBudget, value: signedValue ?? 0)
+    }
+
+    func creationSourceChoices(accounts: [Asset]) -> AccountChoices {
+        AccountSides.accountChoices(accounts, request: creationSourceRequest)
+    }
+
+    func offersCreationSource(accounts: [Asset]) -> Bool {
+        !creationSourceChoices(accounts: accounts).isEmpty
+    }
+
+    /// Asked on a new account only, and only while there is an account to propose.
+    func showsCreationSource(isEditing: Bool, accounts: [Asset]) -> Bool {
+        !isEditing && offersCreationSource(accounts: accounts)
+    }
+
+    private func offeredFundedFromAssetId(accounts: [Asset]) -> String? {
+        let offered = creationSourceChoices(accounts: accounts).own
+        guard let fundedFromAssetId, offered.contains(where: { $0.id == fundedFromAssetId }) else { return nil }
+        return fundedFromAssetId
+    }
+
+    /// « Compte courant passera de 5 000 à 2 000 », `nil` without a choice the list still offers.
+    func creationSourceSentence(
+        accounts: [Asset],
+        rates: [SupportedCurrency: Decimal],
+        baseCurrency: SupportedCurrency,
+        now: Date,
+        language: SupportedLocale = AppLocale.current
+    ) -> String? {
+        guard let funded = offeredFundedFromAssetId(accounts: accounts), let value = signedValue else { return nil }
+        let item = MovementEffect.TransferItem(
+            amount: value, fromAssetId: funded, toAssetId: nil, transferredAt: now, isCreation: true
+        )
+        guard let account = MovementEffect.transfer(
+            accounts: accounts, rates: rates, baseCurrency: baseCurrency, before: nil, after: item
+        )?.accounts.first else { return nil }
+        // The effect block's format: no code for the base currency, the code for a foreign one.
+        let line = ImpactBlock.AccountLine(account)
+        let before = line.text(account.before, blockCurrency: baseCurrency)
+        let after = line.text(account.after, blockCurrency: baseCurrency)
+        return AppLocale.string(
+            "\(account.name) passera de \(before) à \(after)", locale: AppLocale.uiLocale(for: language)
+        )
     }
 }

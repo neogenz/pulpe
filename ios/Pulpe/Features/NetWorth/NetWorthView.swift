@@ -13,6 +13,7 @@ struct NetWorthView: View {
     @AppStorage(NetWorthSections.collapsedStorageKey) private var collapsedGroupIds = ""
     @State private var form: FormTarget?
     @State private var deletionRequest: Asset?
+    @State private var transferTarget: TransferTarget?
     @State private var renameTarget: NetWorthSections.Group?
     @AppStorage(NetWorthIntroGate.storageKey) private var hasSeenIntro = false
     @State private var introSource: NetWorthIntroSource?
@@ -86,6 +87,7 @@ struct NetWorthView: View {
             }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }
+        .sheet(item: $transferTarget) { TransferFormSheet(target: $0, accounts: store.netWorth?.assets ?? []) }
         .modifier(AccountDeletionConfirmation(request: $deletionRequest))
         .sheet(item: $introSource, onDismiss: introDismissed) { source in
             NetWorthIntroSheet(
@@ -265,7 +267,10 @@ struct NetWorthView: View {
                     }
                 },
                 delete: { deletionRequest = asset },
-                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil
+                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil,
+                transfer: NetWorthTransfer.offersEntry(for: asset, in: store.netWorth?.assets ?? [])
+                    ? { transferTarget = .new(fromId: asset.id) }
+                    : nil
             ),
             isDefault: NetWorthDefaultAccount.isDefault(asset, defaultId: userSettingsStore.defaultAccountId)
         )

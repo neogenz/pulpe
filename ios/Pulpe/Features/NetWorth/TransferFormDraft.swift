@@ -1,0 +1,191 @@
+import Foundation
+
+/// What the transfer sheet holds (PUL-393): a new transfer, one being edited or removed, or a
+/// « Création de … » line whose accounts and date cannot change. Lists, hints and effects come from
+/// the shared twins; nothing is filtered or computed here.
+struct TransferFormDraft: Equatable {
+    var amount: Decimal?
+    /// The chosen day; any time of it.
+    var day: Date
+    private(set) var fromId: String?
+    private(set) var toId: String?
+    let stored: AssetTransfer?
+
+    /// A new transfer out of `fromId`, « Vers » prefilled when only one account is possible.
+    init(from fromId: String, accounts: [Asset], now: Date) {
+        day = now
+        self.fromId = fromId
+        stored = nil
+        toId = AccountSides.keptTransferTo(
+            accounts, fromId: fromId, toId: nil, previousFromId: nil, storedFromId: nil, storedToId: nil
+        )
+    }
+
+    init(editing transfer: AssetTransfer) {
+        amount = transfer.amount
+        day = transfer.transferredAt
+        fromId = transfer.fromAssetId
+        toId = transfer.toAssetId
+        stored = transfer
+    }
+
+    var isEditing: Bool { stored != nil }
+    var isCreationLine: Bool { stored?.isCreation == true }
+
+    var hasDeletedAccount: Bool {
+        stored.map { $0.fromAssetId == nil || $0.toAssetId == nil } ?? false
+    }
+
+    /// A creation line keeps its accounts, and so does a transfer whose other account is gone.
+    var locksAccounts: Bool { isCreationLine || hasDeletedAccount }
+
+    // MARK: - Choices
+
+    mutating func selectFrom(_ id: String?, accounts: [Asset]) {
+        guard !locksAccounts else { return }
+        let previous = fromId
+        fromId = id
+        toId = AccountSides.keptTransferTo(
+            accounts, fromId: id, toId: toId, previousFromId: previous,
+            storedFromId: stored?.fromAssetId, storedToId: stored?.toAssetId
+        )
+    }
+
+    mutating func selectTo(_ id: String?) {
+        guard !locksAccounts else { return }
+        toId = id
+    }
+
+    /// « De » keeps the stored account in its list even once archived.
+    var fromRequest: AccountListRequest {
+        .transferFrom(selectedId: fromId == stored?.fromAssetId ? fromId : nil)
+    }
+
+    /// The stored « Vers » is a stored choice only while « De » is still the stored « De ».
+    var toRequest: AccountListRequest {
+        .transferTo(fromId: fromId, selectedId: fromId == stored?.fromAssetId ? stored?.toAssetId : nil)
+    }
+
+    func toHint(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String? {
+        guard !locksAccounts, let hint = AccountSides.transferToHint(accounts, fromId: fromId) else { return nil }
+        let locale = AppLocale.uiLocale(for: language)
+        switch hint {
+        case .noOtherInCurrency(let currency):
+            return AppLocale.string("Aucun autre compte en \(currency.rawValue).", locale: locale)
+        case .separatedNotOffered:
+            return AppLocale.string("""
+                Les comptes séparés du budget ne sont pas proposés. Pour mettre de l'argent sur l'un d'eux, \
+                ajoute dans ton budget une dépense ou une épargne versée sur ce compte.
+                """, locale: locale)
+        case .budgetNotOffered:
+            let name = accounts.first { $0.id == fromId }?.name ?? ""
+            return AppLocale.string("""
+                Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, \
+                ajoute un revenu tiré de \(name).
+                """, locale: locale)
+        }
+    }
+
+    // MARK: - Day
+
+    /// The date picker stops at today.
+    static func dayRange(now: Date) -> ClosedRange<Date> { Date.distantPast...now }
+
+    private func isToday(now: Date, calendar: Calendar) -> Bool { calendar.isDate(day, inSameDayAs: now) }
+
+    private func dayChanged(calendar: Calendar) -> Bool {
+        stored.map { !calendar.isDate(day, inSameDayAs: $0.transferredAt) } ?? false
+    }
+
+    /// Today leaves the instant to the server; a past day is the start of that day on this device.
+    private func requestedInstant(now: Date, calendar: Calendar) -> Date? {
+        isToday(now: now, calendar: calendar) ? nil : calendar.startOfDay(for: day)
+    }
+
+    // MARK: - Submission
+
+    func canSubmit(accounts: [Asset], now: Date, calendar: Calendar = .current) -> Bool {
+        guard (amount ?? 0) > 0, calendar.startOfDay(for: day) <= now else { return false }
+        if locksAccounts { return true }
+        guard let fromId, let toId else { return false }
+        return AccountSides.isAccountOffered(accounts, request: fromRequest, accountId: fromId)
+            && AccountSides.isAccountOffered(accounts, request: toRequest, accountId: toId)
+    }
+
+    func createBody(now: Date, calendar: Calendar = .current) -> AssetTransferCreate? {
+        guard !isEditing, let amount, amount > 0, let fromId, let toId else { return nil }
+        return AssetTransferCreate(
+            fromAssetId: fromId, toAssetId: toId, amount: amount,
+            transferredAt: requestedInstant(now: now, calendar: calendar)
+        )
+    }
+
+    /// Only what changed; `nil` when nothing did. A creation line only moves its amount.
+    func updateBody(now: Date, calendar: Calendar = .current) -> AssetTransferUpdate? {
+        guard let stored else { return nil }
+        var update = AssetTransferUpdate()
+        if !locksAccounts {
+            if fromId != stored.fromAssetId { update.fromAssetId = fromId }
+            if toId != stored.toAssetId { update.toAssetId = toId }
+        }
+        if let amount, amount != stored.amount { update.amount = amount }
+        if !isCreationLine, dayChanged(calendar: calendar) {
+            update.transferredAt = .some(requestedInstant(now: now, calendar: calendar))
+        }
+        return update.isEmpty ? nil : update
+    }
+
+    // MARK: - Effect
+
+    /// The transfer as it stands in the form; `nil` while an account is still missing.
+    func item(now: Date, calendar: Calendar = .current) -> MovementEffect.TransferItem? {
+        guard locksAccounts || (fromId != nil && toId != nil) else { return nil }
+        var instant = requestedInstant(now: now, calendar: calendar) ?? now
+        if let stored, isCreationLine || !dayChanged(calendar: calendar) { instant = stored.transferredAt }
+        return MovementEffect.TransferItem(
+            id: stored?.id, amount: amount ?? 0, fromAssetId: fromId, toAssetId: toId,
+            transferredAt: instant, isCreation: isCreationLine
+        )
+    }
+
+    /// The stored transfer, to announce an edit or a removal.
+    var storedItem: MovementEffect.TransferItem? {
+        stored.map {
+            MovementEffect.TransferItem(
+                id: $0.id, amount: $0.amount, fromAssetId: $0.fromAssetId, toAssetId: $0.toAssetId,
+                transferredAt: $0.transferredAt, isCreation: $0.isCreation
+            )
+        }
+    }
+
+    // MARK: - Texts
+
+    func title(language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        if isCreationLine, let label = stored?.label { return label.text(language: language) }
+        return isEditing
+            ? AppLocale.string("Modifier le virement", locale: locale)
+            : AppLocale.string("Noter un virement", locale: locale)
+    }
+
+    func submitTitle(language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        return isEditing
+            ? AppLocale.string("Enregistrer", locale: locale)
+            : AppLocale.string("Noter le virement", locale: locale)
+    }
+
+    func deleteTitle(language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        return isCreationLine
+            ? AppLocale.string("Supprimer la ligne", locale: locale)
+            : AppLocale.string("Supprimer le virement", locale: locale)
+    }
+
+    func deleteQuestion(language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        return isCreationLine
+            ? AppLocale.string("Supprimer cette ligne ?", locale: locale)
+            : AppLocale.string("Supprimer ce virement ?", locale: locale)
+    }
+}

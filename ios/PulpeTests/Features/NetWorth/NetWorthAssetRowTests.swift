@@ -39,4 +39,34 @@ struct NetWorthAssetRowTests {
         #expect(!Self.archived.opensDetail)
         #expect(Self.archived.rowMenuEntries(offersDefault: false) == [.unarchive, .delete])
     }
+
+    @Test("PUL-393 CA1: « Noter un virement » follows « Modifier » in the menu, before the default entry")
+    func ca1_transferEntryFollowsEdit() {
+        #expect(Self.active.rowMenuEntries(offersDefault: false, offersTransfer: true)
+            == [.edit, .transfer, .archive, .delete])
+        #expect(Self.active.rowMenuEntries(offersDefault: true, offersTransfer: true)
+            == [.edit, .transfer, .toggleDefault, .archive, .delete])
+        #expect(Self.active.rowMenuEntries(offersDefault: false) == [.edit, .archive, .delete])
+    }
+
+    @Test("PUL-393 CA1: an archived row never offers a transfer")
+    func ca1_archivedRowHasNoTransferEntry() {
+        #expect(Self.archived.rowMenuEntries(offersDefault: false, offersTransfer: true) == [.unarchive, .delete])
+    }
+
+    @Test("PUL-393 CA1, CA5, CA7: offered where the shared rule says, absent on debt, archived, other currency")
+    func ca1_transferOfferComesFromTheSharedRule() {
+        let book = TransferFixtures.book
+        func offered(_ account: Asset) -> Bool { NetWorthTransfer.offersEntry(for: account, in: book) }
+
+        #expect([TransferFixtures.courant, TransferFixtures.revolut, TransferFixtures.dupont, TransferFixtures.martin]
+            .allSatisfy(offered))
+        #expect(!offered(TransferFixtures.credit))
+        #expect(!offered(TransferFixtures.ancien))
+        #expect(!offered(TransferFixtures.lyon))
+        // Chantier Dupont is CHF: it keeps the action even when Revolut and Martin are gone (CA5).
+        #expect(NetWorthTransfer.offersEntry(
+            for: TransferFixtures.courant, in: [TransferFixtures.courant, TransferFixtures.dupont]
+        ))
+    }
 }

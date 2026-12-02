@@ -129,6 +129,8 @@ struct AssetCreate: Codable, Hashable, Sendable {
     let value: Decimal
     /// `true`: its movements stay out of « Disponible à dépenser » (PUL-389).
     var separatedFromBudget = false
+    /// The account whose money opens this one (PUL-393): sent only while `creationSource` offers it.
+    var fundedFromAssetId: String?
 }
 
 /// Currency and direction are frozen at creation. `nil` keys are omitted from the body.

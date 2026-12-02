@@ -74,6 +74,18 @@ final class AssetStore: StoreProtocol {
         return informed
     }
 
+    /// What noting, editing or removing a transfer does to the accounts it touches, from the
+    /// accounts and rates loaded (PUL-393).
+    func transferEffect(
+        before: MovementEffect.TransferItem?, after: MovementEffect.TransferItem?
+    ) -> MovementEffect? {
+        guard let netWorth else { return nil }
+        return MovementEffect.transfer(
+            accounts: netWorth.assets, rates: netWorth.rates, baseCurrency: netWorth.totals.baseCurrency,
+            before: before, after: after
+        )
+    }
+
     /// `id` when it can still be the default account: a separated or archived one reads « Aucun ».
     func offeredDefaultAccountId(_ id: String?) -> String? {
         guard let id,
@@ -159,7 +171,7 @@ final class AssetStore: StoreProtocol {
             _ = try await self.service.create(AssetCreate(
                 name: asset.name, categoryId: categoryId, currency: asset.currency,
                 direction: asset.direction, inPulpe: asset.inPulpe, value: asset.value,
-                separatedFromBudget: asset.separatedFromBudget
+                separatedFromBudget: asset.separatedFromBudget, fundedFromAssetId: asset.fundedFromAssetId
             ))
         }
     }
@@ -205,6 +217,18 @@ final class AssetStore: StoreProtocol {
             for id in links { _ = try await self.service.update(id: id, AssetUpdate(inPulpe: true)) }
             for id in unlinks { _ = try await self.service.update(id: id, AssetUpdate(inPulpe: false)) }
         }
+    }
+
+    func createTransfer(_ data: AssetTransferCreate) async throws {
+        try await write { _ = try await self.service.createTransfer(data) }
+    }
+
+    func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws {
+        try await write { _ = try await self.service.updateTransfer(id: id, data) }
+    }
+
+    func deleteTransfer(id: String) async throws {
+        try await write { try await self.service.deleteTransfer(id: id) }
     }
 
     func renameCategory(id: String, name: String) async throws {

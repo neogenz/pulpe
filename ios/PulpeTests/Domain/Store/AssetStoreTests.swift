@@ -109,6 +109,60 @@ struct AssetStoreTests {
         #expect(service.lastCreate?.categoryId == "new-category")
     }
 
+    @Test("PUL-393: the funding account is copied into the body the service gets")
+    func create_sendsFundedFromAssetId() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        var funded = makeCreate()
+        funded.fundedFromAssetId = "compte-courant"
+
+        try await store.create(funded, category: .existing(id: "c9"))
+
+        #expect(service.lastCreate?.fundedFromAssetId == "compte-courant")
+    }
+
+    @Test("PUL-393: each transfer write is followed by a refetch")
+    func transferWrites_refetchTheAccounts() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+
+        try await store.createTransfer(AssetTransferCreate(fromAssetId: "a1", toAssetId: "a2", amount: 600))
+        try await store.updateTransfer(id: "t1", AssetTransferUpdate(amount: 700))
+        try await store.deleteTransfer(id: "t1")
+
+        #expect(service.calls == ["createTransfer", "get", "updateTransfer", "get", "deleteTransfer", "get"])
+        #expect(service.createdTransfers.first?.amount == 600)
+        #expect(service.updatedTransfers["t1"] == AssetTransferUpdate(amount: 700))
+        #expect(service.deletedTransferIds == ["t1"])
+    }
+
+    @Test("PUL-393: a failed transfer write still refetches and throws")
+    func transferWrite_failure_refetchesAndThrows() async {
+        let service = MockAssetService()
+        service.transferError = APIError.networkError(URLError(.notConnectedToInternet))
+        let store = AssetStore(service: service)
+
+        await #expect(throws: APIError.self) { try await store.deleteTransfer(id: "t1") }
+
+        #expect(service.calls == ["deleteTransfer", "get"])
+    }
+
+    @Test("PUL-393: the store announces a transfer with its accounts and rates")
+    func transferEffect_readsTheLoadedAccounts() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: TransferFixtures.book)
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+
+        let item = MovementEffect.TransferItem(
+            amount: 600, fromAssetId: "compte-courant", toAssetId: "revolut",
+            transferredAt: TransferFixtures.now, isCreation: false
+        )
+        let effect = store.transferEffect(before: nil, after: item)
+
+        #expect(effect?.accounts.map(\.accountId) == ["compte-courant", "revolut"])
+    }
+
     @Test func create_existingCategory_skipsCategoryCreation() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)

@@ -77,6 +77,7 @@ struct AssetFormSheet: View {
             directionAndCurrency
             typeBlock
             if AssetFormDraft.showsCountsInBudget(flagEnabled: featureFlags.isNetWorthEnabled) { countsInBudgetBlock }
+            AssetCreationSourceField(draft: draft, selection: $draft.fundedFromAssetId, isEditing: isEditing)
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
             }
@@ -329,9 +330,9 @@ struct AssetFormSheet: View {
                 }
                 try await saveEdit(edit, of: asset)
             case .create:
-                var existingId = ""
-                if case .existing(let id) = category { existingId = id }
-                try await store.create(draft.createPayload(categoryId: existingId), category: category)
+                let existingId = if case .existing(let id) = category { id } else { "" }
+                let payload = draft.createPayload(categoryId: existingId, accounts: store.netWorth?.assets ?? [])
+                try await store.create(payload, category: category)
             }
             dismiss()
         } catch {

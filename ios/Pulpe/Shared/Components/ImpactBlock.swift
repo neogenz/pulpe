@@ -45,26 +45,37 @@ struct ImpactBlock: View {
     @Environment(\.amountsHidden) private var amountsHidden
 
     /// One account that moves, in its own currency. A debt says what is left to pay.
-    struct AccountLine: Equatable {
+    struct AccountLine: Equatable, Identifiable {
+        /// The account's id: two accounts may carry the same name.
+        let id: String
         let name: String
         let direction: AssetDirection
         let currency: SupportedCurrency
         let before: Decimal
         let after: Decimal
+        /// The entry that already holds a transfer (PUL-393): the line then shows no figure.
+        let includedIn: Date?
 
         init(_ account: MovementEffect.Account) {
-            self.init(
-                name: account.name, direction: account.direction, currency: account.currency,
-                before: account.before, after: account.after
-            )
+            id = account.accountId
+            name = account.name
+            direction = account.direction
+            currency = account.currency
+            before = account.before
+            after = account.after
+            includedIn = account.includedIn
         }
 
-        init(name: String, direction: AssetDirection, currency: SupportedCurrency, before: Decimal, after: Decimal) {
-            self.name = name
-            self.direction = direction
-            self.currency = currency
-            self.before = before
-            self.after = after
+        /// « Revolut : déjà compris dans ta saisie du 11 novembre ».
+        func includedText(
+            now: Date = Date(), calendar: Calendar = .current, language: SupportedLocale = AppLocale.current
+        ) -> String? {
+            includedIn.map {
+                let day = AssetHistoryLine.dayLabel($0, now: now, calendar: calendar, language: language)
+                return AppLocale.string(
+                    "\(name) : déjà compris dans ta saisie du \(day)", locale: AppLocale.uiLocale(for: language)
+                )
+            }
         }
 
         var label: String {
@@ -157,31 +168,42 @@ struct ImpactBlock: View {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
-            ForEach(accountLines, id: \.name) { line in
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                    Text(line.label)
-                        .font(PulpeTypography.metricLabel)
-                        .foregroundStyle(Color.textPrimary)
-                    HStack(spacing: DesignTokens.Spacing.xs) {
-                        Text(figure(line.before, line))
-                            .foregroundStyle(
-                                AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
-                            )
-                        Image(systemName: "arrow.right")
-                            .font(PulpeTypography.metricMini)
-                            .foregroundStyle(Color.textSecondary)
-                            .accessibilityHidden(true)
-                        Text(figure(line.after, line))
-                            .foregroundStyle(
-                                AccountLine.isOverdrawn(line.after) ? Color.financialOverBudget : Color.textPrimary
-                            )
-                    }
-                    .font(PulpeTypography.metricLabel)
-                    .sensitiveAmount()
-                }
+            ForEach(accountLines) { line in
+                accountRow(line)
             }
         }
         .padding(.top, DesignTokens.Spacing.xs)
+    }
+
+    @ViewBuilder
+    private func accountRow(_ line: AccountLine) -> some View {
+        if let included = line.includedText() {
+            Text(included)
+                .font(PulpeTypography.captionRegular)
+                .foregroundStyle(Color.textSecondary)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+                Text(line.label)
+                    .font(PulpeTypography.metricLabel)
+                    .foregroundStyle(Color.textPrimary)
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    Text(figure(line.before, line))
+                        .foregroundStyle(
+                            AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
+                        )
+                    Image(systemName: "arrow.right")
+                        .font(PulpeTypography.metricMini)
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityHidden(true)
+                    Text(figure(line.after, line))
+                        .foregroundStyle(
+                            AccountLine.isOverdrawn(line.after) ? Color.financialOverBudget : Color.textPrimary
+                        )
+                }
+                .font(PulpeTypography.metricLabel)
+                .sensitiveAmount()
+            }
+        }
     }
 
     private func figure(_ value: Decimal, _ line: AccountLine) -> String {
@@ -201,6 +223,7 @@ struct ImpactBlock: View {
         let head = parts.joined(separator: ", ")
         guard !accountLines.isEmpty else { return head }
         let lines = accountLines.map { line -> String in
+            if let included = line.includedText() { return included }
             guard !amountsHidden else { return line.name }
             let before = AppLocale.string("avant") + " " + figure(line.before, line)
             let after = AppLocale.string("après") + " " + figure(line.after, line)
