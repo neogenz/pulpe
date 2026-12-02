@@ -4,7 +4,7 @@
  * finger — the total and the verdict follow every keystroke — so the web and
  * Android clients import it from here.
  *
- * SWIFT TWIN: `parseAmount`, `totalCents(of:)`, `verdict`,
+ * SWIFT TWIN: `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
  * `rankedPointingCandidates` and the screen rules
  * (`comparisonScreen`, `isSalaryMaybeEarly`,
  * `availableAfterNote`, `gapClosedByChecks`, `partlySpentBudgetLines`,
@@ -15,8 +15,21 @@
  * `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
+import type {
+  Asset,
+  BudgetLine,
+  SupportedCurrency,
+  Transaction,
+} from '../../schemas.js';
 import { moneyDifference } from '../money.js';
+import { movementSide } from './account-sides.js';
+import { toCents, toUnits } from './account-value.js';
 import { BudgetFormulas } from './budget-formulas.js';
+import {
+  movementEffect,
+  type EffectAccount,
+  type EffectItem,
+} from './movement-effect.js';
 
 // A bank balance as typed: an optional minus (an overdraft), at most nine
 // digits of units and two of cents. Anything else is refused rather than read
@@ -103,6 +116,56 @@ export function reconciliationVerdict(
     : { kind: 'expense', amount: -gap };
 }
 
+export interface SeparatedDeduction {
+  readonly accountId: string;
+  readonly name: string;
+  /** The account's `latestValue`; shown negated: « Dont {name} : −value ». */
+  readonly value: number;
+}
+
+/** Summed in integer cents, returned in units like `reconciliationVerdict`. */
+export interface BankBreakdown {
+  /** « À la banque »: the typed total. */
+  readonly bank: number;
+  /** One per chosen account, in the order given. Empty: the step stays as today. */
+  readonly deductions: readonly SeparatedDeduction[];
+  /** « Pour ton budget » = bank − Σ value. */
+  readonly forBudget: number;
+  /** Pulpe's side against `bank`: realizedBalance + Σ value. Feeds « trouvés » and the progress bar. */
+  readonly compared: number;
+  /** forBudget − realizedBalance = bank − compared. */
+  readonly gap: number;
+}
+
+/**
+ * The typed bank total minus the current value of each separated account whose
+ * money is on the compared bank account (PUL-391). An overdrawn one is
+ * subtracted at its negative value, so « Pour ton budget » goes up.
+ */
+export function bankBreakdown(input: {
+  readonly totalCents: number;
+  readonly realizedBalance: number;
+  readonly chosen: readonly Pick<Asset, 'id' | 'name' | 'latestValue'>[];
+}): BankBreakdown {
+  const realizedCents = toCents(input.realizedBalance);
+  const chosenCents = input.chosen.reduce(
+    (sum, account) => sum + toCents(account.latestValue),
+    0,
+  );
+  const forBudgetCents = input.totalCents - chosenCents;
+  return {
+    bank: toUnits(input.totalCents),
+    deductions: input.chosen.map(({ id, name, latestValue }) => ({
+      accountId: id,
+      name,
+      value: latestValue,
+    })),
+    forBudget: toUnits(forBudgetCents),
+    compared: toUnits(realizedCents + chosenCents),
+    gap: toUnits(forBudgetCents - realizedCents),
+  };
+}
+
 type FormulaLines = Parameters<
   typeof BudgetFormulas.calculateRealizedBalance
 >[0];
@@ -177,6 +240,26 @@ export interface RankedPointingCandidate {
   readonly remainingGap: number;
 }
 
+export interface SeparatedCandidates {
+  /** The chosen accounts, as `GET /v1/assets` sends them. */
+  readonly accounts: readonly EffectAccount[];
+  /** Every separated movement of the month, all `separatedAccounts` sections; the function keeps the chosen accounts' ones. */
+  readonly budgetLines: readonly BudgetLine[];
+  readonly transactions: readonly Transaction[];
+  readonly baseCurrency: SupportedCurrency;
+  readonly now: string;
+}
+
+type CandidateLine = FormulaLines[number] & {
+  readonly sourceSavingsGoalId?: string | null;
+  readonly accountId?: string | null;
+  readonly assetId?: string | null;
+};
+type CandidateTransaction = FormulaTransaction & {
+  readonly id: string;
+  readonly accountId?: string | null;
+};
+
 /**
  * The items not pointed yet that most likely explain the gap: each one,
  * pointed alone, brings the pointed balance nearer the accounts total. An
@@ -184,19 +267,25 @@ export interface RankedPointingCandidate {
  * unchecked movements; closest to settling first (ties keep that source
  * order), at most three. Previous months are closed by the month-end recap,
  * never here.
+ *
+ * With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
+ * values: an item's effect adds what pointing it moves on them, and their own
+ * unchecked movements are offered after the budget's. A movement of an
+ * account not chosen is never offered.
  */
 export function rankedPointingCandidates(
   gap: number,
-  budgetLines: readonly (FormulaLines[number] & {
-    readonly sourceSavingsGoalId?: string | null;
-  })[],
-  transactions: readonly (FormulaTransaction & { readonly id: string })[],
+  budgetLines: readonly CandidateLine[],
+  transactions: readonly CandidateTransaction[],
+  separated?: SeparatedCandidates,
 ): RankedPointingCandidate[] {
   if (gap === 0) return [];
   const balanceBefore = BudgetFormulas.calculateRealizedBalance(
     [...budgetLines],
     [...transactions],
   );
+  const chosen =
+    separated && chosenAccountsMoves(separated, budgetLines, transactions);
   const entries = [
     // A planned savings withdrawal is realized by its real income: the API refuses to check it.
     ...budgetLines
@@ -204,25 +293,137 @@ export function rankedPointingCandidates(
       .map((line) => ({
         source: 'budgetLine' as const,
         id: line.id,
-        effect: effectAfterPointing(budgetLines, transactions, balanceBefore, {
-          kind: 'budgetLine',
-          id: line.id,
-        }),
+        effect: withValueMove(
+          effectAfterPointing(budgetLines, transactions, balanceBefore, {
+            kind: 'budgetLine',
+            id: line.id,
+          }),
+          chosen?.lineMove(line) ?? 0,
+        ),
       })),
     ...transactions
       .filter((transaction) => transaction.checkedAt == null)
       .map((transaction) => ({
         source: 'transaction' as const,
         id: transaction.id,
-        effect: effectAfterPointing(budgetLines, transactions, balanceBefore, {
-          kind: 'transaction',
-          id: transaction.id,
-        }),
+        effect: withValueMove(
+          effectAfterPointing(budgetLines, transactions, balanceBefore, {
+            kind: 'transaction',
+            id: transaction.id,
+          }),
+          chosen?.transactionMove(transaction) ?? 0,
+        ),
+      })),
+    ...(chosen?.budgetLines ?? [])
+      .filter((line) => line.checkedAt == null && !line.sourceSavingsGoalId)
+      .map((line) => ({
+        source: 'budgetLine' as const,
+        id: line.id,
+        effect: toUnits(chosen?.lineMove(line) ?? 0),
+      })),
+    ...(chosen?.transactions ?? [])
+      .filter((transaction) => transaction.checkedAt == null)
+      .map((transaction) => ({
+        source: 'transaction' as const,
+        id: transaction.id,
+        effect: toUnits(chosen?.transactionMove(transaction) ?? 0),
       })),
   ];
   return rankByRemainingGap(gap, entries).map(
     ({ source, id, remainingGap }) => ({ source, id, remainingGap }),
   );
+}
+
+/** The pointed balance's move plus the chosen accounts' move, in cents. */
+function withValueMove(balanceMove: number, valueMoveCents: number): number {
+  return toUnits(toCents(balanceMove) + valueMoveCents);
+}
+
+/**
+ * The chosen accounts' movements of the month, kept in their input order, and
+ * what pointing one item at `now` moves on the chosen accounts' values, in
+ * cents, read from `movementEffect`: a budget movement moves them only through
+ * its account « d'en face ».
+ */
+function chosenAccountsMoves(
+  separated: SeparatedCandidates,
+  budgetLines: readonly CandidateLine[],
+  transactions: readonly CandidateTransaction[],
+) {
+  const chosenIds = new Set(separated.accounts.map(({ id }) => id));
+  const separatedLineAccountIds = new Map(
+    separated.budgetLines.map((line) => [line.id, line.accountId ?? null]),
+  );
+  const isChosen = (movement: {
+    accountId?: string | null;
+    budgetLineId?: string | null;
+  }) =>
+    movementSide(movement, chosenIds, separatedLineAccountIds) === 'separated';
+  const chosenLines = separated.budgetLines.filter(isChosen);
+  const chosenTransactions = separated.transactions.filter(isChosen);
+
+  const ledgerLines = [...budgetLines, ...chosenLines].map((line) => ({
+    ...line,
+    checkedAt: line.checkedAt ?? null,
+  }));
+  const ledger = {
+    budgetLines: ledgerLines,
+    transactions: [...transactions, ...chosenTransactions].map(
+      (transaction) => ({
+        ...transaction,
+        checkedAt: transaction.checkedAt ?? null,
+      }),
+    ),
+    rollover: 0,
+  };
+  const lineAssetIds = new Map(
+    ledgerLines.map((line) => [line.id, line.assetId ?? null]),
+  );
+
+  const move = (item: EffectItem): number => {
+    const effect = movementEffect({
+      ledger,
+      separatedIds: chosenIds,
+      accounts: separated.accounts,
+      rates: {},
+      baseCurrency: separated.baseCurrency,
+      before: item,
+      after: { ...item, checkedAt: separated.now },
+      now: separated.now,
+    });
+    return (effect?.accounts ?? []).reduce(
+      (sum, account) => sum + toCents(account.after) - toCents(account.before),
+      0,
+    );
+  };
+  return {
+    budgetLines: chosenLines,
+    transactions: chosenTransactions,
+    lineMove: (line: CandidateLine) =>
+      move({
+        type: 'budgetLine',
+        id: line.id,
+        kind: line.kind,
+        amount: line.amount,
+        accountId: line.accountId ?? null,
+        assetId: line.assetId ?? null,
+        checkedAt: null,
+      }),
+    transactionMove: (transaction: CandidateTransaction) => {
+      const budgetLineId = transaction.budgetLineId ?? null;
+      return move({
+        type: 'transaction',
+        id: transaction.id,
+        kind: transaction.kind,
+        amount: transaction.amount,
+        accountId: transaction.accountId ?? null,
+        // Without its prévision's account « d'en face », `movementEffect` would not see it move.
+        assetId: budgetLineId && (lineAssetIds.get(budgetLineId) ?? null),
+        budgetLineId,
+        checkedAt: null,
+      });
+    },
+  };
 }
 
 /** In the budget currency. */

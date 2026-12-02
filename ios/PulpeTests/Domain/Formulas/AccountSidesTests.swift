@@ -100,6 +100,27 @@ struct AccountSidesTests {
         #expect(ids(storedBudget.own) == ["compte-courant"])
     }
 
+    /// The ticket's data set (PUL-391), plus a separated debt, an archived separated account, a
+    /// separated account in EUR and a debt of the budget, as in `account-sides.spec.ts`.
+    @Test
+    func accountChoices_pul391_reconcileOffersBudgetLinesAndActiveSeparatedOwnInTheBudgetCurrency() {
+        let accounts = [
+            Self.account("compte-pro", .own, separated: false),
+            Self.account("chantier-dupont", .own, separated: true),
+            Self.account("compte-commun", .own, separated: true),
+            Self.account("carte-separee", .owe, separated: true),
+            Self.account("chantier-archive", .own, separated: true, archivedAt: Self.archivedAt),
+            TestDataFactory.makeAsset(id: "chantier-lyon", currency: .eur, separatedFromBudget: true),
+            Self.account("leasing", .owe, separated: false),
+        ]
+
+        let choices = AccountSides.accountChoices(accounts, request: .reconcile(currency: .chf))
+
+        #expect(ids(choices.own) == ["compte-pro"])
+        #expect(ids(choices.owe) == ["leasing"])
+        #expect(ids(choices.separated) == ["chantier-dupont", "compte-commun"])
+    }
+
     // MARK: - isAccountOffered
 
     @Test

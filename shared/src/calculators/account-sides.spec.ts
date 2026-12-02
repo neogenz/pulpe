@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Asset } from '../../schemas.js';
 import {
   accountChoices,
   isAccountOffered,
@@ -95,6 +96,47 @@ describe('accountChoices', () => {
       'chantier-lyon',
     ]);
     expect(ids(storedBudget.own)).toEqual(['compte-courant']);
+  });
+});
+
+describe('accountChoices for the comparison (PUL-391)', () => {
+  // The ticket's data set, the same in AccountSidesTests.swift, plus a
+  // separated debt, an archived separated account, a separated account in EUR
+  // and a debt of the budget.
+  const choice = (
+    id: string,
+    direction: Account['direction'],
+    separatedFromBudget: boolean,
+    {
+      currency = 'CHF',
+      archivedAt = null,
+    }: Partial<Pick<Asset, 'currency' | 'archivedAt'>> = {},
+  ) => ({
+    ...account(id, direction, separatedFromBudget, archivedAt),
+    currency,
+  });
+  const COMPARISON_ACCOUNTS = [
+    choice('compte-pro', 'own', false),
+    choice('chantier-dupont', 'own', true),
+    choice('compte-commun', 'own', true),
+    choice('carte-separee', 'owe', true),
+    choice('chantier-archive', 'own', true, { archivedAt: ARCHIVED_AT }),
+    choice('chantier-lyon', 'own', true, { currency: 'EUR' }),
+    choice('leasing', 'owe', false),
+  ];
+
+  it('CA1, CA7: balance lines are the budget accounts; « Choisir » the separated own ones, active, in the budget currency', () => {
+    const choices = accountChoices(COMPARISON_ACCOUNTS, {
+      list: 'reconcile',
+      currency: 'CHF',
+    });
+
+    expect(ids(choices.own)).toEqual(['compte-pro']);
+    expect(ids(choices.owe)).toEqual(['leasing']);
+    expect(ids(choices.separated)).toEqual([
+      'chantier-dupont',
+      'compte-commun',
+    ]);
   });
 });
 

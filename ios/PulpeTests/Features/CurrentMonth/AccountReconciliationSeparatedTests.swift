@@ -1,0 +1,177 @@
+import Foundation
+@testable import Pulpe
+import Testing
+
+/// PUL-391 — the twin of the `bankBreakdown` and separated `rankedPointingCandidates` cases of
+/// `shared/src/calculators/account-reconciliation.spec.ts`, same data set: Compte pro holds the 5 000
+/// checked this month; Chantier Dupont (20 000) and Compte commun (3 000) are separated, last entered
+/// on 1 November; we compare on 12 November.
+@Suite("AccountReconciliation, separated accounts")
+struct AccountReconciliationSeparatedTests {
+    private static func date(_ iso: String) -> Date {
+        ISO8601DateFormatter().date(from: iso) ?? .distantPast
+    }
+
+    private static let entry = date("2026-11-01T08:00:00Z")
+    private static let checked = date("2026-11-05T09:00:00Z")
+    private static let now = date("2026-11-12T10:00:00Z")
+
+    private static func separatedAccount(_ id: String, _ name: String, _ value: Decimal) -> Asset {
+        TestDataFactory.makeAsset(
+            id: id, name: name, latestValue: value, latestRecordedAt: entry, separatedFromBudget: true
+        )
+    }
+
+    private static let chantier = separatedAccount("chantier-dupont", "Chantier Dupont", 20_000)
+    private static let commun = separatedAccount("compte-commun", "Compte commun", 3_000)
+
+    private func breakdown(_ totalCents: Int, _ chosen: [Asset]) -> AccountReconciliation.BankBreakdown {
+        AccountReconciliation.bankBreakdown(totalCents: totalCents, realizedBalance: 5_000, chosen: chosen)
+    }
+
+    // MARK: - bankBreakdown
+
+    @Test("CA3: 25 000 at the bank with Chantier Dupont chosen leaves 5 000 for the budget, no gap")
+    func bankBreakdown_ca3_leavesNoGap() {
+        #expect(breakdown(2_500_000, [Self.chantier]) == .init(
+            bank: 25_000,
+            deductions: [.init(accountId: "chantier-dupont", name: "Chantier Dupont", value: 20_000)],
+            forBudget: 5_000,
+            compared: 25_000,
+            gap: 0
+        ))
+    }
+
+    @Test("CA4: Compte commun chosen by mistake leaves 2 000 and a gap of −3 000; removed, no gap again")
+    func bankBreakdown_ca4_mistakeThenUndone() {
+        let both = breakdown(2_500_000, [Self.chantier, Self.commun])
+        let undone = breakdown(2_500_000, [Self.chantier])
+
+        #expect(both.deductions.map(\.accountId) == ["chantier-dupont", "compte-commun"])
+        #expect([both.forBudget, both.gap] == [2_000, -3_000])
+        #expect([undone.forBudget, undone.gap] == [5_000, 0])
+    }
+
+    @Test("CA5: deducts the current value, after Menuisier 5 000")
+    func bankBreakdown_ca5_deductsTheCurrentValue() {
+        let afterMenuisier = Self.separatedAccount("chantier-dupont", "Chantier Dupont", 15_000)
+
+        let result = breakdown(2_500_000, [afterMenuisier])
+
+        #expect(result.deductions.map(\.value) == [15_000])
+        #expect([result.forBudget, result.gap] == [10_000, 5_000])
+    }
+
+    @Test("an overdrawn separated account is deducted at its negative value")
+    func bankBreakdown_overdraft_addsItBack() {
+        let overdrawn = Self.separatedAccount("compte-commun", "Compte commun", -500)
+
+        let result = breakdown(2_500_000, [overdrawn])
+
+        #expect([result.forBudget, result.compared, result.gap] == [25_500, 4_500, 20_500])
+    }
+
+    @Test("without a chosen account, the step stays as today")
+    func bankBreakdown_noChoice_isTodaysStep() throws {
+        let realized = try #require(Decimal(string: "-1832.48"))
+        let gap = try #require(Decimal(string: "-29.52"))
+
+        let result = AccountReconciliation.bankBreakdown(totalCents: -186_200, realizedBalance: realized, chosen: [])
+
+        #expect(result == .init(bank: -1_862, deductions: [], forBudget: -1_862, compared: realized, gap: gap))
+    }
+
+    // MARK: - rankedPointingCandidates
+
+    private static func line(
+        _ id: String,
+        kind: TransactionKind = .expense,
+        amount: Decimal,
+        accountId: String? = nil,
+        assetId: String? = nil
+    ) -> BudgetLine {
+        var line = TestDataFactory.createBudgetLine(
+            id: id, budgetId: "novembre", name: id, amount: amount, kind: kind, recurrence: .oneOff
+        )
+        line.accountId = accountId
+        line.assetId = assetId
+        return line
+    }
+
+    private static func real(
+        _ id: String,
+        kind: TransactionKind = .expense,
+        amount: Decimal,
+        budgetLineId: String,
+        checkedAt: Date? = nil
+    ) -> Transaction {
+        Transaction(
+            id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: kind,
+            transactionDate: checked, category: nil, checkedAt: checkedAt, createdAt: checked, updatedAt: checked
+        )
+    }
+
+    private func separated(
+        _ lines: [BudgetLine],
+        _ transactions: [Transaction] = [],
+        accounts: [Asset] = [AccountReconciliationSeparatedTests.chantier]
+    ) -> AccountReconciliation.Separated {
+        .init(accounts: accounts, lines: lines, transactions: transactions, baseCurrency: .chf, now: Self.now)
+    }
+
+    @Test("CA8: Carreleur on Chantier Dupont is offered and settles the gap")
+    func rankedPointingCandidates_ca8_offersCarreleur() {
+        let carreleur = Self.line("carreleur", amount: 3_000, accountId: "chantier-dupont")
+        let gap = AccountReconciliation.bankBreakdown(
+            totalCents: 2_200_000, realizedBalance: 5_000, chosen: [Self.chantier]
+        ).gap
+        let pointed = AccountReconciliation.bankBreakdown(
+            totalCents: 2_200_000, realizedBalance: 5_000,
+            chosen: [Self.separatedAccount("chantier-dupont", "Chantier Dupont", 17_000)]
+        )
+
+        #expect(gap == -3_000)
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: gap, lines: [], transactions: [], separated: separated([carreleur])
+        ) == [.init(source: .budgetLine, id: "carreleur", remainingGap: 0)])
+        #expect(pointed.gap == 0)
+    }
+
+    @Test("a movement of an account not chosen is never offered, even one « Versée sur » a chosen account")
+    func rankedPointingCandidates_neverOffersAnAccountNotChosen() {
+        let commun = Self.line("commun", amount: 3_000, accountId: "compte-commun")
+        let versee = Self.line(
+            "versee", kind: .saving, amount: 3_000, accountId: "compte-commun", assetId: "chantier-dupont"
+        )
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: 3_000, lines: [], transactions: [], separated: separated([commun, versee])
+        ).isEmpty)
+    }
+
+    @Test("a budget Épargne « Versée sur » a chosen account is never offered, nor its real: −500 + 500")
+    func rankedPointingCandidates_neverOffersASavingIntoAChosenAccount() {
+        let epargne = Self.line("epargne", kind: .saving, amount: 500, assetId: "chantier-dupont")
+        let virement = Self.real("virement", kind: .saving, amount: 200, budgetLineId: "epargne")
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -500, lines: [epargne], transactions: []
+        ) == [.init(source: .budgetLine, id: "epargne", remainingGap: 0)])
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -500, lines: [epargne], transactions: [], separated: separated([])
+        ).isEmpty)
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -200, lines: [epargne], transactions: [virement], separated: separated([])
+        ).isEmpty)
+    }
+
+    @Test("a separated prévision counts only what it adds over its checked real: −600")
+    func rankedPointingCandidates_countsTheSurplusOverACheckedReal() {
+        let prevision = Self.line("chantier", amount: 1_000, accountId: "chantier-dupont")
+        let acompte = Self.real("acompte", amount: 400, budgetLineId: "chantier", checkedAt: Self.checked)
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -600, lines: [], transactions: [], separated: separated([prevision], [acompte])
+        ) == [.init(source: .budgetLine, id: "chantier", remainingGap: 0)])
+    }
+}

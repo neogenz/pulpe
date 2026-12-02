@@ -25,6 +25,8 @@ enum AccountSide: Sendable {
 enum AccountListRequest: Hashable, Sendable {
     case account(selectedId: String?)
     case defaultAccount
+    /// « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ».
+    case reconcile(currency: SupportedCurrency)
 }
 
 /// `own` and `owe` are the budget side; each group keeps the input order.
@@ -109,24 +111,26 @@ enum AccountSides {
 
     /// What a list offers. « Compte »: the budget's own and owe accounts, then the separated ones;
     /// an archived account only when it is the stored choice, in its own group (CA18). « Compte
-    /// par défaut »: the budget's accounts only, never a separated one (CA5).
+    /// par défaut »: the budget's accounts only, never a separated one (CA5). The comparison: its
+    /// balance lines are the budget's active accounts in the budget currency, and « Choisir » the
+    /// separated own ones, active, in that currency (PUL-391 CA1, CA7).
     static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
-        let selectedId: String?
-        let offersSeparated: Bool
+        var selectedId: String?
+        var currency: SupportedCurrency?
         switch request {
-        case let .account(id):
-            selectedId = id
-            offersSeparated = true
-        case .defaultAccount:
-            selectedId = nil
-            offersSeparated = false
+        case let .account(id): selectedId = id
+        case .defaultAccount: break
+        case let .reconcile(budgetCurrency): currency = budgetCurrency
         }
-        let offered = accounts.filter { $0.archivedAt == nil || $0.id == selectedId }
+        let offered = accounts.filter {
+            ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
+        }
         let budgetSide = offered.filter { !$0.separatedFromBudget }
+        let separated = offered.filter { $0.separatedFromBudget && (currency == nil || $0.direction == .own) }
         return AccountChoices(
             own: budgetSide.filter { $0.direction == .own },
             owe: budgetSide.filter { $0.direction == .owe },
-            separated: offersSeparated ? offered.filter(\.separatedFromBudget) : []
+            separated: request == .defaultAccount ? [] : separated
         )
     }
 

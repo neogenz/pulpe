@@ -10,7 +10,7 @@
  * `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
-import type { Asset } from '../../schemas.js';
+import type { Asset, SupportedCurrency } from '../../schemas.js';
 
 export type AccountSide = 'budget' | 'separated';
 
@@ -33,6 +33,13 @@ export interface SideMovements<L, T> {
 export type AccountListRequest =
   | { list: 'account'; selectedId?: string | null }
   | { list: 'defaultAccount' };
+
+/** « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ». */
+export interface ReconcileListRequest {
+  list: 'reconcile';
+  /** The budget currency. */
+  currency: SupportedCurrency;
+}
 
 /** `own` and `owe` are the budget side; each group keeps the input order. */
 export interface AccountChoices<A> {
@@ -127,24 +134,41 @@ export function splitBySide<
  * What a list offers. « Compte »: the budget's own and owe accounts, then the
  * separated ones; an archived account only when it is the stored choice, in
  * its own group (CA18). « Compte par défaut »: the budget's accounts only,
- * never a separated one (CA5).
+ * never a separated one (CA5). The comparison: its balance lines are the
+ * budget's active accounts in the budget currency, and « Choisir » the
+ * separated own ones, active, in that currency (PUL-391 CA1, CA7).
  */
+export function accountChoices<A extends SideAccount & Pick<Asset, 'currency'>>(
+  accounts: readonly A[],
+  request: ReconcileListRequest,
+): AccountChoices<A>;
 export function accountChoices<A extends SideAccount>(
   accounts: readonly A[],
   request: AccountListRequest,
+): AccountChoices<A>;
+export function accountChoices<
+  A extends SideAccount & Partial<Pick<Asset, 'currency'>>,
+>(
+  accounts: readonly A[],
+  request: AccountListRequest | ReconcileListRequest,
 ): AccountChoices<A> {
   const selectedId = request.list === 'account' ? request.selectedId : null;
+  const currency = request.list === 'reconcile' ? request.currency : null;
   const offered = accounts.filter(
-    (account) => account.archivedAt === null || account.id === selectedId,
+    (account) =>
+      (account.archivedAt === null || account.id === selectedId) &&
+      (currency === null || account.currency === currency),
   );
   const budgetSide = offered.filter((account) => !account.separatedFromBudget);
+  const separated = offered.filter(
+    (account) =>
+      account.separatedFromBudget &&
+      (request.list !== 'reconcile' || account.direction === 'own'),
+  );
   return {
     own: budgetSide.filter((account) => account.direction === 'own'),
     owe: budgetSide.filter((account) => account.direction === 'owe'),
-    separated:
-      request.list === 'account'
-        ? offered.filter((account) => account.separatedFromBudget)
-        : [],
+    separated: request.list === 'defaultAccount' ? [] : separated,
   };
 }
 

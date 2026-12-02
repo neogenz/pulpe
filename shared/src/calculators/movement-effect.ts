@@ -79,10 +79,10 @@ export interface MovementEffect {
 }
 
 export interface MovementEffectInput {
-  /** The month as stored, both sides merged. */
+  /** The month as stored, both sides merged: a `BudgetLine` and a `Transaction` fit. */
   ledger: {
-    budgetLines: readonly BudgetLine[];
-    transactions: readonly Transaction[];
+    budgetLines: readonly LedgerLine[];
+    transactions: readonly LedgerTransaction[];
     rollover: number;
   };
   /**

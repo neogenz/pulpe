@@ -316,6 +316,7 @@ export {
 export { splitTotalPreserving } from './src/calculators/index.js';
 export {
   availableAfterNote,
+  bankBreakdown,
   comparisonScreen,
   gapClosedByChecks,
   isSalaryMaybeEarly,
@@ -327,12 +328,15 @@ export {
   summarizeAccounts,
   type AccountAmount,
   type AccountsSummary,
+  type BankBreakdown,
   type ComparisonScreen,
   type MatchedBreakdown,
   type PartlySpentBudgetLine,
   type PointingSource,
   type RankedPointingCandidate,
   type ReconciliationVerdict,
+  type SeparatedCandidates,
+  type SeparatedDeduction,
 } from './src/calculators/index.js';
 export {
   PACE_TOLERANCE_PERCENT,
@@ -376,6 +380,7 @@ export {
   type AccountChoices,
   type AccountListRequest,
   type AccountSide,
+  type ReconcileListRequest,
   type SideAccount,
   type SideMovements,
 } from './src/calculators/index.js';
