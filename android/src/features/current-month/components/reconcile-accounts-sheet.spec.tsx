@@ -2041,6 +2041,28 @@ describe("the message about the accounts' values (PUL-394 CA8)", () => {
     expect(pendingReconcileResume()).toBeNull();
   });
 
+  it("forgets the draft of an earlier lock when the comparison ends on the message", async () => {
+    keepReconcileDraft({
+      budgetId: "budget-1",
+      rows: [
+        {
+          id: 0,
+          label: "Compte a",
+          amountText: "1500",
+          side: "own",
+          account: { kind: "asset", id: "a" },
+        },
+      ],
+      chosenIds: [],
+    });
+    const { view } = await endWithFollowedAccount();
+
+    mockVaultStatus = "locked";
+    await view.unmount();
+
+    expect(pendingReconcileResume()).toBeNull();
+  });
+
   it("names « un mouvement où tu as choisi un compte » unless a default account is set", async () => {
     mockDefaultAccountId = "a";
     const { view } = await endWithFollowedAccount();

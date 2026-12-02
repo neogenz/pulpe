@@ -401,6 +401,7 @@ export function ReconcileAccountsSheet({
     });
     if (outcome !== "none") markReconcileValuesNoticeSeen();
     if (outcome === "show") {
+      keepReconcileDraft(null);
       setValuesNotice({
         text: defaultAccountId === null ? "withoutDefault" : "withDefault",
         after,
