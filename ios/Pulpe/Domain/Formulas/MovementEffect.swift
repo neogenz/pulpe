@@ -72,6 +72,8 @@ struct MovementEffect: Equatable, Sendable {
         let currency: SupportedCurrency
         let before: Decimal
         let after: Decimal
+        /// The entry that already holds the transfer: the line reads « déjà compris dans ta saisie du … ».
+        var includedIn: Date?
     }
 
     /// « Disponible à dépenser », budget side only.
@@ -347,7 +349,7 @@ extension MovementEffect {
         return max(toCents(line.amount), realsCents)
     }
 
-    private static func toCents(_ amount: Decimal) -> Int {
+    static func toCents(_ amount: Decimal) -> Int {
         roundedCents(amount * 100)
     }
 
@@ -356,7 +358,7 @@ extension MovementEffect {
         NSDecimalNumber(decimal: (cents + 0.5).rounded(0, .down)).intValue
     }
 
-    private static func toUnits(_ cents: Int) -> Decimal {
+    static func toUnits(_ cents: Int) -> Decimal {
         Decimal(cents) / 100
     }
 }

@@ -8,7 +8,7 @@
  * (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
-import type { Asset, TransactionKind } from '../../schemas.js';
+import type { Asset, AssetTransfer, TransactionKind } from '../../schemas.js';
 
 const CENTS_PER_UNIT = 100;
 
@@ -212,6 +212,52 @@ export function retainedMoves(
       valueCents += retained;
       return { ...move, cents: retained };
     });
+}
+
+/** A transfer as the value rules read it. */
+export type TransferMove = Pick<
+  AssetTransfer,
+  'fromAssetId' | 'toAssetId' | 'amount' | 'transferredAt' | 'isCreation'
+>;
+
+/** −1 on its « De », +1 on its « Vers », 0 elsewhere. */
+export function transferSign(
+  accountId: string,
+  transfer: TransferMove,
+): -1 | 0 | 1 {
+  if (transfer.fromAssetId === accountId) return -1;
+  return transfer.toAssetId === accountId ? 1 : 0;
+}
+
+/**
+ * Counts after an entry at `since`: strictly after it, or at it for the
+ * account a creation line opens, whose starting entry falls at the same instant.
+ */
+export function transferCounts(
+  transfer: TransferMove,
+  accountId: string,
+  since: number,
+): boolean {
+  const at = Date.parse(transfer.transferredAt);
+  return (
+    at > since ||
+    (at === since && transfer.isCreation && transfer.toAssetId === accountId)
+  );
+}
+
+/** Signed cents in the account's own currency of the transfers that count after `since`. */
+export function transferredSince(
+  accountId: string,
+  transfers: readonly TransferMove[],
+  since: number,
+): number {
+  return transfers.reduce(
+    (sum, transfer) =>
+      transferCounts(transfer, accountId, since)
+        ? sum + transferSign(accountId, transfer) * toCents(transfer.amount)
+        : sum,
+    0,
+  );
 }
 
 export function toCents(amount: number): number {

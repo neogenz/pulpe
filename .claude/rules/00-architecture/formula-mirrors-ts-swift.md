@@ -21,19 +21,19 @@ The account reconciliation calculator has a feature-local twin beside its flow.
 
 ## The mirrored pairs
 
-| TypeScript (source of truth)                       | Swift twin                                                                   |
-| -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `shared/src/calculators/budget-formulas.ts`        | `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`                             |
-| `shared/src/calculators/budget-period.ts`          | `ios/Pulpe/Domain/Formulas/BudgetPeriodCalculator.swift`                     |
-| `shared/src/calculators/spread-split.ts`           | `ios/Pulpe/Domain/Formulas/SpreadSplit.swift`                                |
-| `shared/src/calculators/savings-goal-plan.ts`      | `ios/Pulpe/Domain/Formulas/SavingsPlanCalculator.swift`                      |
-| `shared/src/calculators/balance-trajectory.ts`     | `ios/Pulpe/Domain/Formulas/BalanceTrajectory.swift`                          |
-| `shared/src/calculators/spread-progress.ts`        | `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`                             |
-| `shared/src/calculators/account-sides.ts`          | `ios/Pulpe/Domain/Formulas/AccountSides.swift`                               |
-| `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`                             |
-| `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift` |
+| TypeScript (source of truth)                       | Swift twin                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `shared/src/calculators/budget-formulas.ts`        | `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`                                  |
+| `shared/src/calculators/budget-period.ts`          | `ios/Pulpe/Domain/Formulas/BudgetPeriodCalculator.swift`                          |
+| `shared/src/calculators/spread-split.ts`           | `ios/Pulpe/Domain/Formulas/SpreadSplit.swift`                                     |
+| `shared/src/calculators/savings-goal-plan.ts`      | `ios/Pulpe/Domain/Formulas/SavingsPlanCalculator.swift`                           |
+| `shared/src/calculators/balance-trajectory.ts`     | `ios/Pulpe/Domain/Formulas/BalanceTrajectory.swift`                               |
+| `shared/src/calculators/spread-progress.ts`        | `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`                                  |
+| `shared/src/calculators/account-sides.ts`          | `ios/Pulpe/Domain/Formulas/AccountSides.swift`, `AccountSides+Transfer.swift`     |
+| `shared/src/calculators/movement-effect.ts`        | `ios/Pulpe/Domain/Formulas/MovementEffect.swift`, `MovementEffect+Transfer.swift` |
+| `shared/src/calculators/account-reconciliation.ts` | `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift`      |
 
-The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Likewise the value rules of `account-value.ts` that `movement-effect.ts` reads are private helpers of `MovementEffect.swift`. Grep the function name across both trees before assuming it has no twin.
+The mapping is **per function, not strictly per file**: `suggestedMonthlyContribution` lives in `savings-goal-progress.ts` on the TS side and in `SavingsPlanCalculator.swift` on the Swift side. Likewise the value rules of `account-value.ts` that `movement-effect.ts` reads are private helpers of `MovementEffect.swift` (the transfer rules, `transferSign`, `transferCounts` and `transferredSince`, of `MovementEffect+Transfer.swift`). The transfer specs `account-sides-transfer.spec.ts` and `movement-effect-transfer.spec.ts` have the twins `AccountSidesTransferTests` and `MovementEffectTransferTests`. Grep the function name across both trees before assuming it has no twin.
 
 ## What is deliberately NOT mirrored
 

@@ -163,6 +163,11 @@ export {
   assetHistoryEntrySchema,
   assetHistorySchema,
   assetHistoryResponseSchema,
+  assetHistoryTransferSchema,
+  assetTransferSchema,
+  assetTransferCreateSchema,
+  assetTransferUpdateSchema,
+  assetTransferResponseSchema,
 
   // Account reconciliation
   reconciliationStateSchema,
@@ -377,9 +382,12 @@ export {
   counterpartLabel,
   isAccountOffered,
   keptCounterpart,
+  keptTransferTo,
   movementSide,
+  offersTransfer,
   separatedAccountIds,
   splitBySide,
+  transferToHint,
   type AccountChoices,
   type AccountListRequest,
   type AccountSide,
@@ -388,6 +396,7 @@ export {
   type SideAccount,
   type SideMovements,
   type StoredCounterpart,
+  type TransferToHint,
 } from './src/calculators/index.js';
 export {
   accountSign,
@@ -398,23 +407,29 @@ export {
   retainedMoves,
   toCents,
   toUnits,
+  transferCounts,
+  transferredSince,
+  transferSign,
   type AssetMovements,
   type CheckedReal,
   type FreeMovement,
   type MoveEvent,
   type MovementLine,
   type RetainedMove,
+  type TransferMove,
   type ValueAccount,
 } from './src/calculators/index.js';
 export {
   movementEffect,
   templateLineEffect,
+  transferEffect,
   type AccountEffect,
   type AvailableEffect,
   type EffectAccount,
   type EffectItem,
   type MovementEffect,
   type MovementEffectInput,
+  type TransferItem,
 } from './src/calculators/index.js';
 
 // Export budget period utilities
@@ -642,6 +657,11 @@ export type {
   AssetHistoryEntry,
   AssetHistory,
   AssetHistoryResponse,
+  AssetHistoryTransfer,
+  AssetTransfer,
+  AssetTransferCreate,
+  AssetTransferUpdate,
+  AssetTransferResponse,
 
   // Account reconciliation types
   ReconciliationState,

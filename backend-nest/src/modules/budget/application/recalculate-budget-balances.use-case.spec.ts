@@ -159,6 +159,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
         direction: 'own' as const,
         archivedAt: null,
         separatedFromBudget: true,
+        currency: 'CHF' as const,
       },
     ];
 
@@ -217,6 +218,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       direction: 'own' as const,
       archivedAt: null,
       separatedFromBudget: true,
+      currency: 'CHF' as const,
     };
     const stored = (october: number | null) => [
       { id: 'oct', month: 10, year: 2026, endingBalance: october },

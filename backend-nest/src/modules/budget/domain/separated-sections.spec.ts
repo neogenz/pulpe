@@ -19,6 +19,7 @@ const account = (id: string, name: string, separatedFromBudget: boolean) => ({
   direction: 'own' as const,
   archivedAt: null,
   separatedFromBudget,
+  currency: 'CHF' as const,
 });
 
 const accounts = [

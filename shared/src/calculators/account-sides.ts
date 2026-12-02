@@ -12,6 +12,7 @@
 
 import type {
   Asset,
+  AssetDirection,
   SupportedCurrency,
   TransactionKind,
 } from '../../schemas.js';
@@ -21,7 +22,7 @@ export type AccountSide = 'budget' | 'separated';
 /** The part of an account the side rules read. */
 export type SideAccount = Pick<
   Asset,
-  'id' | 'direction' | 'archivedAt' | 'separatedFromBudget'
+  'id' | 'direction' | 'archivedAt' | 'separatedFromBudget' | 'currency'
 >;
 
 /** A side's movements, in their input order. */
@@ -48,6 +49,18 @@ export type AccountListRequest =
       /** The movement's « Compte »: `null` is « Aucun », on the budget side. */
       accountId: string | null;
       selectedId?: string | null;
+    }
+  /** « De » of a transfer: my own accounts, both sides. */
+  | { list: 'transferFrom'; selectedId?: string | null }
+  /** « Vers »: my own accounts of the same side and currency as « De ». */
+  | { list: 'transferTo'; fromId: string | null; selectedId?: string | null }
+  /** « Cet argent est sur un de tes comptes ? » (CA13), on a new account. */
+  | {
+      list: 'creationSource';
+      currency: SupportedCurrency;
+      direction: AssetDirection;
+      separatedFromBudget: boolean;
+      value: number;
     };
 
 /** « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ». */
@@ -154,22 +167,18 @@ export function splitBySide<
  * budget's active accounts in the budget currency, and « Choisir » the
  * separated own ones, active, in that currency (PUL-391 CA1, CA7).
  */
-export function accountChoices<A extends SideAccount & Pick<Asset, 'currency'>>(
-  accounts: readonly A[],
-  request: ReconcileListRequest,
-): AccountChoices<A>;
 export function accountChoices<A extends SideAccount>(
-  accounts: readonly A[],
-  request: AccountListRequest,
-): AccountChoices<A>;
-export function accountChoices<
-  A extends SideAccount & Partial<Pick<Asset, 'currency'>>,
->(
   accounts: readonly A[],
   request: AccountListRequest | ReconcileListRequest,
 ): AccountChoices<A> {
+  if (request.list === 'creationSource') {
+    return creationSourceChoices(accounts, request);
+  }
   const selectedId =
-    request.list === 'account' || request.list === 'counterpart'
+    request.list === 'account' ||
+    request.list === 'counterpart' ||
+    request.list === 'transferFrom' ||
+    request.list === 'transferTo'
       ? request.selectedId
       : null;
   const currency = request.list === 'reconcile' ? request.currency : null;
@@ -180,6 +189,10 @@ export function accountChoices<
   );
   if (request.list === 'counterpart') {
     return counterpartChoices(accounts, offered, request);
+  }
+  if (request.list === 'transferFrom') return ownChoices(offered);
+  if (request.list === 'transferTo') {
+    return transferToChoices(accounts, offered, request.fromId, selectedId);
   }
   const budgetSide = offered.filter((account) => !account.separatedFromBudget);
   const separated = offered.filter(
@@ -236,6 +249,60 @@ function counterpartChoices<A extends SideAccount>(
       (account) => !account.separatedFromBudget && account.direction === 'owe',
     ),
     separated: kept.filter((account) => account.separatedFromBudget),
+  };
+}
+
+function ownChoices<A extends SideAccount>(
+  accounts: readonly A[],
+): AccountChoices<A> {
+  const own = accounts.filter((account) => account.direction === 'own');
+  return {
+    own: own.filter((account) => !account.separatedFromBudget),
+    owe: [],
+    separated: own.filter((account) => account.separatedFromBudget),
+  };
+}
+
+/** The chosen one stays unless it crosses the currency or is « De » itself. */
+function transferToChoices<A extends SideAccount>(
+  accounts: readonly A[],
+  offered: readonly A[],
+  fromId: string | null,
+  selectedId: string | null | undefined,
+): AccountChoices<A> {
+  const from = accounts.find((account) => account.id === fromId);
+  if (from === undefined) return { own: [], owe: [], separated: [] };
+  return ownChoices(
+    offered.filter(
+      (account) =>
+        account.id !== from.id &&
+        account.currency === from.currency &&
+        (account.id === selectedId ||
+          account.separatedFromBudget === from.separatedFromBudget),
+    ),
+  );
+}
+
+function creationSourceChoices<A extends SideAccount>(
+  accounts: readonly A[],
+  request: Extract<AccountListRequest, { list: 'creationSource' }>,
+): AccountChoices<A> {
+  const funded =
+    request.direction === 'own' &&
+    request.separatedFromBudget &&
+    request.value > 0;
+  return {
+    own: funded
+      ? accounts.filter(
+          (account) =>
+            account.archivedAt === null &&
+            account.direction === 'own' &&
+            !account.separatedFromBudget &&
+            account.currency === request.currency,
+        )
+      : [],
+    owe: [],
+    separated: [],
   };
 }
 
@@ -323,4 +390,84 @@ export function isAccountOffered(
   return [...own, ...owe, ...separated].some(
     (account) => account.id === accountId,
   );
+}
+
+/** « Noter un virement » on this account (CA1, CA5, CA7). */
+export function offersTransfer(
+  accounts: readonly SideAccount[],
+  accountId: string,
+): boolean {
+  const active = accounts.filter(
+    (account) => account.archivedAt === null && account.direction === 'own',
+  );
+  const account = active.find(({ id }) => id === accountId);
+  return (
+    account !== undefined &&
+    active.some(
+      ({ id, currency }) => id !== accountId && currency === account.currency,
+    )
+  );
+}
+
+export type TransferToHint =
+  | { kind: 'noOtherInCurrency'; currency: SupportedCurrency }
+  | { kind: 'separatedNotOffered' }
+  | { kind: 'budgetNotOffered' };
+
+/** The sentence under « Vers » (CA4 to CA7), `null` without one. */
+export function transferToHint(
+  accounts: readonly SideAccount[],
+  fromId: string | null,
+): TransferToHint | null {
+  const from = accounts.find((account) => account.id === fromId);
+  if (from === undefined) return null;
+  const others = accounts.filter(
+    (account) =>
+      account.id !== from.id &&
+      account.archivedAt === null &&
+      account.direction === 'own' &&
+      account.currency === from.currency,
+  );
+  if (others.length === 0) {
+    return { kind: 'noOtherInCurrency', currency: from.currency };
+  }
+  const otherSide = others.some(
+    (account) => account.separatedFromBudget !== from.separatedFromBudget,
+  );
+  if (!otherSide) return null;
+  return {
+    kind: from.separatedFromBudget ? 'budgetNotOffered' : 'separatedNotOffered',
+  };
+}
+
+/**
+ * « Vers » after « De » changed: « De » picked as « Vers » swaps them (CA4),
+ * else the current « Vers » while the new list offers it (the stored one only
+ * while « De » is the stored « De »), else the only account offered (CA2).
+ */
+export function keptTransferTo(
+  accounts: readonly SideAccount[],
+  change: {
+    fromId: string | null;
+    toId: string | null;
+    previousFromId: string | null;
+    stored?: { fromId: string | null; toId: string | null };
+  },
+): string | null {
+  const { fromId, toId, previousFromId, stored } = change;
+  const request: AccountListRequest = {
+    list: 'transferTo',
+    fromId,
+    selectedId: fromId === stored?.fromId ? stored?.toId : undefined,
+  };
+  if (fromId !== null && fromId === toId) {
+    return previousFromId !== null &&
+      isAccountOffered(accounts, request, previousFromId)
+      ? previousFromId
+      : null;
+  }
+  if (toId !== null && isAccountOffered(accounts, request, toId)) return toId;
+  const { own, owe, separated } = accountChoices(accounts, request);
+  const only = [...own, ...owe, ...separated];
+  return only.length === 1 ? only[0].id : null;
 }

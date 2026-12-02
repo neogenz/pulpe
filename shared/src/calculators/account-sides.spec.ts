@@ -22,7 +22,14 @@ function account(
   separatedFromBudget: boolean,
   archivedAt: string | null = null,
 ): Account {
-  return { id, name: id, direction, separatedFromBudget, archivedAt };
+  return {
+    id,
+    name: id,
+    direction,
+    separatedFromBudget,
+    archivedAt,
+    currency: 'CHF',
+  };
 }
 
 const COMPTE_COURANT = account('compte-courant', 'own', false);

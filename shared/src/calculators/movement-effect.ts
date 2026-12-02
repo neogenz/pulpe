@@ -30,7 +30,10 @@ import {
   linkSign,
   toCents,
   toUnits,
+  transferCounts,
+  transferredSince,
   type CheckedReal,
+  type TransferMove,
 } from './account-value.js';
 import { BudgetFormulas } from './budget-formulas.js';
 
@@ -68,6 +71,8 @@ export interface AccountEffect {
   currency: SupportedCurrency;
   before: number;
   after: number;
+  /** The entry that already holds the transfer: the line reads « déjà compris dans ta saisie du … ». */
+  includedIn?: string;
 }
 
 export interface MovementEffect {
@@ -206,6 +211,84 @@ export function templateLineEffect(input: {
     before: beforeValue,
     after: afterValue,
     delta: moneyDifference(afterValue, beforeValue),
+  };
+}
+
+export interface TransferItem extends TransferMove {
+  /** The stored transfer being edited or removed. */
+  id?: string;
+}
+
+/**
+ * What noting, editing or deleting a transfer announces: no figure for the
+ * disponible, and the accounts it moves, in their own currency with no
+ * conversion and no floor. An account whose last entry already holds the
+ * transfer shows `before === after` and `includedIn`. `null` as in
+ * `movementEffect`, and when none of amount, accounts or instant changes.
+ */
+export function transferEffect(input: {
+  accounts: readonly EffectAccount[];
+  rates: Partial<Record<SupportedCurrency, number>>;
+  baseCurrency: SupportedCurrency;
+  before: TransferItem | null;
+  after: TransferItem | null;
+}): MovementEffect | null {
+  const { before, after } = input;
+  if (after === null ? before === null : after.amount <= 0) return null;
+  if (
+    before !== null &&
+    after !== null &&
+    before.amount === after.amount &&
+    before.fromAssetId === after.fromAssetId &&
+    before.toAssetId === after.toAssetId &&
+    before.transferredAt === after.transferredAt
+  ) {
+    return null;
+  }
+
+  const item = after ?? before;
+  const effects = input.accounts.flatMap((account): AccountEffect[] => {
+    const rate =
+      account.currency === input.baseCurrency
+        ? 1
+        : input.rates[account.currency];
+    if (account.archivedAt !== null || rate === undefined) return [];
+
+    const since = Date.parse(account.latestRecordedAt);
+    const sinceFor = (move: TransferItem | null) =>
+      move === null ? 0 : transferredSince(account.id, [move], since);
+    const beforeCents = toCents(account.latestValue);
+    const afterCents = beforeCents + sinceFor(after) - sinceFor(before);
+    const isEnd =
+      item !== null &&
+      (item.fromAssetId === account.id || item.toAssetId === account.id);
+    const included =
+      afterCents === beforeCents &&
+      isEnd &&
+      !transferCounts(item, account.id, since);
+    if (afterCents === beforeCents && !included) return [];
+    return [
+      {
+        accountId: account.id,
+        name: account.name,
+        direction: account.direction,
+        currency: account.currency,
+        before: toUnits(beforeCents),
+        after: toUnits(afterCents),
+        ...(included ? { includedIn: account.latestRecordedAt } : {}),
+      },
+    ];
+  });
+  // Money's way: « De » then « Vers ».
+  const order = [item?.fromAssetId, item?.toAssetId];
+  const rank = ({ accountId }: AccountEffect) => {
+    const index = order.indexOf(accountId);
+    return index === -1 ? order.length : index;
+  };
+  return {
+    available: { before: 0, after: 0, delta: 0 },
+    accounts: effects.sort((a, b) => rank(a) - rank(b)),
+    onceChecked: false,
   };
 }
 

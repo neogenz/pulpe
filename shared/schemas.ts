@@ -3249,6 +3249,8 @@ export const assetCreateSchema = z.strictObject({
   /** Première photo de l'avoir. */
   value: assetValueSchema,
   separatedFromBudget: z.boolean().default(false),
+  /** Compte du budget dont l'argent ouvre ce compte séparé (CA11). */
+  fundedFromAssetId: z.uuid().optional(),
 });
 export type AssetCreate = z.infer<typeof assetCreateSchema>;
 
@@ -3280,6 +3282,61 @@ export const assetSnapshotsCreateSchema = z.strictObject({
     ),
 });
 export type AssetSnapshotsCreate = z.infer<typeof assetSnapshotsCreateSchema>;
+
+/**
+ * Un virement relie deux comptes « ce que j'ai » de même côté et de même
+ * devise ; `amount` est dans cette devise. Un compte supprimé laisse `null`.
+ * `isCreation` : la ligne « Création de … » d'un compte séparé financé.
+ */
+export const assetTransferSchema = z.object({
+  id: z.uuid(),
+  fromAssetId: z.uuid().nullable(),
+  toAssetId: z.uuid().nullable(),
+  amount: z.number().positive(),
+  transferredAt: z.iso.datetime({ offset: true }),
+  isCreation: z.boolean(),
+});
+export type AssetTransfer = z.infer<typeof assetTransferSchema>;
+
+export const assetTransferCreateSchema = z.strictObject({
+  fromAssetId: z.uuid(),
+  toAssetId: z.uuid(),
+  amount: z.number().positive(),
+  /** Absent : maintenant. */
+  transferredAt: z.iso.datetime({ offset: true }).optional(),
+});
+export type AssetTransferCreate = z.infer<typeof assetTransferCreateSchema>;
+
+export const assetTransferUpdateSchema = z
+  .strictObject({
+    fromAssetId: z.uuid().optional(),
+    toAssetId: z.uuid().optional(),
+    amount: z.number().positive().optional(),
+    /** `null` : maintenant. */
+    transferredAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  })
+  .refine((patch) => Object.keys(patch).length > 0, {
+    error: 'Au moins un champ à modifier est requis.',
+  });
+export type AssetTransferUpdate = z.infer<typeof assetTransferUpdateSchema>;
+
+export const assetTransferResponseSchema =
+  createSuccessResponse(assetTransferSchema);
+export type AssetTransferResponse = z.infer<typeof assetTransferResponseSchema>;
+
+/**
+ * Ce qu'une ligne d'historique doit pour se nommer dans chaque app, pour le
+ * compte dont c'est l'historique. `name` est `null` quand le compte nommé est
+ * supprimé ; `nameStartsWithVowel` porte l'élision française (« d'Épargne »).
+ */
+export const assetHistoryTransferSchema = assetTransferSchema.extend({
+  label: z.object({
+    kind: z.enum(['to', 'from', 'creation']),
+    name: z.string().nullable(),
+    nameStartsWithVowel: z.boolean(),
+  }),
+});
+export type AssetHistoryTransfer = z.infer<typeof assetHistoryTransferSchema>;
 
 export const assetCategoryCreateSchema = z.strictObject({
   name: assetCategoryNameSchema,
@@ -3367,6 +3424,8 @@ export type AssetBudgetImpactResponse = z.infer<
  * l'autre. `effect` est ce qu'il a fait bouger la valeur (borné par le zéro
  * d'une dette), `null` sans taux de change. `supersededAt` est la date de la
  * saisie qui le suit et fait foi, `null` s'il compte encore dans la valeur.
+ * Un virement y est une entrée `movement` : `name` en français pour les apps
+ * installées, `transfer.label` pour le libellé traduit des nouvelles apps.
  */
 export const assetHistoryEntrySchema = z.discriminatedUnion('type', [
   z.object({
@@ -3382,6 +3441,7 @@ export const assetHistoryEntrySchema = z.discriminatedUnion('type', [
     name: z.string(),
     effect: z.number().nullable(),
     supersededAt: z.iso.datetime({ offset: true }).nullable(),
+    transfer: assetHistoryTransferSchema.optional(),
   }),
 ]);
 export type AssetHistoryEntry = z.infer<typeof assetHistoryEntrySchema>;

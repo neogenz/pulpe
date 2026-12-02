@@ -200,7 +200,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
 
     const { data: asset, error: assetError } = await client
       .from('asset')
-      .select('id, direction, archived_at, separated_from_budget')
+      .select('id, direction, archived_at, separated_from_budget, currency')
       .eq('id', assetId)
       .eq('user_id', userId)
       .is('archived_at', null)
@@ -229,6 +229,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
           direction: asset.direction as 'own' | 'owe',
           archivedAt: asset.archived_at,
           separatedFromBudget: asset.separated_from_budget,
+          currency: asset.currency as SupportedCurrency,
         },
       ],
       { list: 'defaultAccount' },

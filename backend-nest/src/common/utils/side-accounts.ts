@@ -23,7 +23,9 @@ export async function fetchSideAccounts(
 ): Promise<NamedSideAccount[]> {
   const { data, error } = await client
     .from('asset')
-    .select('id, name, direction, archived_at, separated_from_budget');
+    .select(
+      'id, name, direction, archived_at, separated_from_budget, currency',
+    );
   if (error) throw error;
   return data.map((row) => ({
     id: row.id,
@@ -32,6 +34,7 @@ export async function fetchSideAccounts(
     direction: row.direction as AssetDirection,
     archivedAt: row.archived_at,
     separatedFromBudget: row.separated_from_budget,
+    currency: row.currency as SupportedCurrency,
   }));
 }
 

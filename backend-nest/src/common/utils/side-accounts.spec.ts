@@ -17,6 +17,7 @@ const account = (
   direction: 'own',
   archivedAt: null,
   separatedFromBudget: false,
+  currency: 'CHF',
   ...overrides,
 });
 

@@ -30,6 +30,12 @@ enum AccountListRequest: Hashable, Sendable {
     case reconcile(currency: SupportedCurrency)
     /// The accounts « d'en face » of a movement (PUL-392); `accountId` is its « Compte », `nil` is « Aucun ».
     case counterpart(kind: TransactionKind, accountId: String?, selectedId: String?)
+    /// « De » of a transfer: my own accounts, both sides.
+    case transferFrom(selectedId: String?)
+    /// « Vers »: my own accounts of the same side and currency as « De ».
+    case transferTo(fromId: String?, selectedId: String?)
+    /// « Cet argent est sur un de tes comptes ? » (CA13), on a new account.
+    case creationSource(currency: SupportedCurrency, direction: AssetDirection, separated: Bool, value: Decimal)
 }
 
 enum CounterpartLabel: Sendable {
@@ -139,6 +145,12 @@ enum AccountSides {
         case .defaultAccount: break
         case let .reconcile(budgetCurrency): currency = budgetCurrency
         case let .counterpart(_, _, id): selectedId = id
+        case let .transferFrom(id): selectedId = id
+        case let .transferTo(_, id): selectedId = id
+        case let .creationSource(currency, direction, separated, value):
+            return creationSourceChoices(
+                accounts, currency: currency, direction: direction, separated: separated, value: value
+            )
         }
         let offered = accounts.filter {
             ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
@@ -147,6 +159,10 @@ enum AccountSides {
             return counterpartChoices(
                 accounts, offered: offered, kind: kind, accountId: accountId, selectedId: selectedId
             )
+        }
+        if case .transferFrom = request { return ownChoices(offered) }
+        if case let .transferTo(fromId, selectedId) = request {
+            return transferToChoices(accounts, offered: offered, fromId: fromId, selectedId: selectedId)
         }
         let budgetSide = offered.filter { !$0.separatedFromBudget }
         let separated = offered.filter { $0.separatedFromBudget && (currency == nil || $0.direction == .own) }
