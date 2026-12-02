@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetCreate } from 'pulpe-shared';
+import { assertFollowable } from '@common/utils/side-accounts';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
@@ -20,6 +21,10 @@ export class CreateAssetUseCase {
 
   async execute(dto: AssetCreate, user: AuthenticatedUser): Promise<Asset> {
     AssetInvariants.validateValue(dto.direction, dto.value);
+    assertFollowable({ ...dto, archivedAt: null, inPulpe: false }, dto, {
+      operation: 'asset.create',
+      userId: user.id,
+    });
     const asset = await this.repo.insertAsset(dto);
 
     this.logger.info(

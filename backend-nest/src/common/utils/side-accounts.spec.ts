@@ -1,7 +1,11 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { SideAccount } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { assertAccountChoice } from './side-accounts';
+import {
+  assertAccountChoice,
+  assertFollowable,
+  type FollowableAccount,
+} from './side-accounts';
 
 const account = (
   id: string,
@@ -59,5 +63,72 @@ describe('assertAccountChoice', () => {
     await expect(check('inconnu', null)).rejects.toBeInstanceOf(
       BusinessException,
     );
+  });
+});
+
+describe('assertFollowable (PUL-391 CA1)', () => {
+  const comptePro: FollowableAccount = {
+    direction: 'own',
+    archivedAt: null,
+    separatedFromBudget: false,
+    currency: 'CHF',
+    inPulpe: true,
+  };
+  const chantier: FollowableAccount = {
+    ...comptePro,
+    separatedFromBudget: true,
+    inPulpe: false,
+  };
+  const follow =
+    (
+      stored: FollowableAccount,
+      patch: Parameters<typeof assertFollowable>[1],
+    ) =>
+    () =>
+      assertFollowable(stored, patch, {});
+
+  it('refuses to follow a separated account', () => {
+    expect(follow(chantier, { inPulpe: true })).toThrow(
+      expect.objectContaining({ code: 'ERR_BUSINESS_RULE_VIOLATION' }),
+    );
+  });
+
+  it('follows a budget account, in any currency', () => {
+    expect(
+      follow(
+        { ...comptePro, inPulpe: false, currency: 'EUR' },
+        { inPulpe: true },
+      ),
+    ).not.toThrow();
+    expect(
+      follow(
+        { ...comptePro, inPulpe: false, direction: 'owe' },
+        { inPulpe: true },
+      ),
+    ).not.toThrow();
+  });
+
+  it('follows a separated account put back in the budget by the same patch', () => {
+    expect(
+      follow(chantier, { separatedFromBudget: false, inPulpe: true }),
+    ).not.toThrow();
+  });
+
+  it('refuses to keep following an account the same patch separates or archives', () => {
+    expect(
+      follow(comptePro, { separatedFromBudget: true, inPulpe: true }),
+    ).toThrow(BusinessException);
+    expect(follow(comptePro, { archived: true, inPulpe: true })).toThrow(
+      BusinessException,
+    );
+  });
+
+  it('never checks a patch that does not follow, nor the stored following', () => {
+    expect(follow(chantier, {})).not.toThrow();
+    expect(follow(chantier, { inPulpe: false })).not.toThrow();
+    expect(follow(comptePro, { separatedFromBudget: true })).not.toThrow();
+    expect(
+      follow({ ...chantier, inPulpe: true }, { inPulpe: true }),
+    ).not.toThrow();
   });
 });

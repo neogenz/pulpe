@@ -247,8 +247,10 @@ Separating the default account after CA11, 36 monthly budgets with one unchecked
 
 | Step | Duration | Bounded to 6 in flight |
 | --- | --- | --- |
-| `GetAssetBudgetImpactUseCase` | to fill | to fill |
-| `UpdateAssetUseCase` | to fill | to fill |
+| `GetAssetBudgetImpactUseCase` | 51-56 ms | no (under 5 s) |
+| `UpdateAssetUseCase` | 62-118 ms over 4 runs, 36 results rewritten | no (under 5 s) |
+
+The spec uses the `enc:N` encryption stub, so these times leave out real AES decryption.
 
 CA11 backfill rows in production (read-only count by Maxime, phase 6 task 4): to fill.
 

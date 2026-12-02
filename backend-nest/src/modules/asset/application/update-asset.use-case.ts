@@ -13,7 +13,10 @@ import {
   type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { CacheService } from '@modules/cache/cache.service';
-import type { NamedSideAccount } from '@common/utils/side-accounts';
+import {
+  assertFollowable,
+  type NamedSideAccount,
+} from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
 
 @Injectable()
@@ -34,7 +37,18 @@ export class UpdateAssetUseCase {
     user: AuthenticatedUser,
   ): Promise<Asset> {
     const { archived, ...fields } = dto;
-    const sideChange = await this.#sideChange(id, dto, user);
+    const read =
+      dto.inPulpe === true || dto.separatedFromBudget !== undefined
+        ? await this.#read(id, user)
+        : null;
+    if (read) {
+      assertFollowable(read.stored, dto, {
+        operation: 'asset.update',
+        userId: user.id,
+        entityId: id,
+      });
+    }
+    const sideChange = read && (await this.#sideChange(read, dto, user));
     // Computed before any write: a failure here leaves nothing half done.
     const endingBalances = sideChange
       ? await this.budgetRecalculation.computeEndingBalances(
@@ -81,21 +95,11 @@ export class UpdateAssetUseCase {
     return asset;
   }
 
-  /**
-   * When the patch really moves the account to the other side: the budgets
-   * holding a movement of it and the accounts as they will be, read before the
-   * write; `null` otherwise.
-   */
-  async #sideChange(
+  /** Every account of the caller and the one being updated, before any write. */
+  async #read(
     id: string,
-    dto: AssetUpdate,
     user: AuthenticatedUser,
-  ): Promise<{
-    budgetIds: string[];
-    sideAccounts: NamedSideAccount[];
-  } | null> {
-    if (dto.separatedFromBudget === undefined) return null;
-
+  ): Promise<{ assets: Asset[]; stored: Asset }> {
     const assets = await this.repo.findAll();
     const stored = assets.find((asset) => asset.id === id);
     if (!stored) {
@@ -105,7 +109,29 @@ export class UpdateAssetUseCase {
         { operation: 'asset.update', userId: user.id, entityId: id },
       );
     }
-    if (stored.separatedFromBudget === dto.separatedFromBudget) return null;
+    return { assets, stored };
+  }
+
+  /**
+   * When the patch really moves the account to the other side: the budgets
+   * holding a movement of it and the accounts as they will be, read before the
+   * write; `null` otherwise.
+   */
+  async #sideChange(
+    { assets, stored }: { assets: Asset[]; stored: Asset },
+    dto: AssetUpdate,
+    user: AuthenticatedUser,
+  ): Promise<{
+    budgetIds: string[];
+    sideAccounts: NamedSideAccount[];
+  } | null> {
+    const id = stored.id;
+    if (
+      dto.separatedFromBudget === undefined ||
+      stored.separatedFromBudget === dto.separatedFromBudget
+    ) {
+      return null;
+    }
 
     if (stored.archivedAt !== null && dto.archived !== false) {
       throw new BusinessException(

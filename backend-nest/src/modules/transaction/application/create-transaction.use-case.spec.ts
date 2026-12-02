@@ -564,7 +564,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
     });
 
-    it('CA32, CA44: an explicit « Aucun » stays without account, the default is not read', async () => {
+    it('CA32, PUL-391 CA10: an explicit « Aucun » stays without account, the default is not read', async () => {
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(
@@ -586,31 +586,22 @@ describe('CreateTransactionUseCase', () => {
       'Ausgleich',
       'Allineamento',
     ])(
-      'CA44: the gap « %s » from an app that sends no account stays without account',
+      'PUL-391 CA10: the gap « %s » sent without account takes the default',
       async (name) => {
         mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
-        // iOS 1.14.2 notes a gap of −80: free, checked now, no `accountId`.
+        // A gap of −60 noted by the comparison: free, checked now, no `accountId`.
         await useCase.execute(
           { ...restaurant, name, checkedAt: '2026-11-24T10:00:00.000Z' },
           mockUser,
         );
 
-        expect(mockRepo.insert.mock.calls[0][0].accountId).toBeNull();
-        expect(mockUserRepo.findDefaultAccountId).not.toHaveBeenCalled();
+        expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(
+          compteCourantId,
+        );
+        expect(mockUserRepo.findDefaultAccountId).toHaveBeenCalledTimes(1);
       },
     );
-
-    it('CA32: a movement named like the gap but not yet checked takes the default', async () => {
-      mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
-
-      await useCase.execute(
-        { ...restaurant, name: 'Écart avec mes comptes' },
-        mockUser,
-      );
-
-      expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
-    });
 
     it('CA29: a chosen account wins over the default', async () => {
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);

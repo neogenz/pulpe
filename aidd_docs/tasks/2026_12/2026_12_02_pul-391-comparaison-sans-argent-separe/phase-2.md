@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Couche B : serveur (écart sur le compte par défaut, preuves d'intégration, mesure, docs)

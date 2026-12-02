@@ -1,7 +1,9 @@
 import {
+  accountChoices,
   isAccountOffered,
   type AssetDirection,
   type SideAccount,
+  type SupportedCurrency,
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -55,6 +57,61 @@ export async function assertAccountChoice(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       { rule: 'this account cannot be chosen' },
       { ...context, accountId: requested },
+    );
+  }
+}
+
+/** The part of a stored or new account the comparison's balance lines read. */
+export type FollowableAccount = Omit<SideAccount, 'id'> & {
+  currency: SupportedCurrency;
+  inPulpe: boolean;
+};
+
+/**
+ * The comparison never follows an account its balance lines do not offer: a
+ * separated or archived one (PUL-391 CA1). Checked only when the request
+ * follows an account that was not followed, or moves it in the same patch;
+ * any other request passes, as `assertAccountChoice` lets the stored value
+ * pass. Its own currency is asked: the rule is about the side and the archive.
+ */
+export function assertFollowable(
+  stored: FollowableAccount,
+  patch: {
+    inPulpe?: boolean;
+    separatedFromBudget?: boolean;
+    archived?: boolean;
+  },
+  context: Record<string, unknown>,
+): void {
+  if (patch.inPulpe !== true) return;
+  if (
+    stored.inPulpe &&
+    patch.separatedFromBudget === undefined &&
+    patch.archived === undefined
+  ) {
+    return;
+  }
+  const after = {
+    id: '',
+    ...stored,
+    separatedFromBudget:
+      patch.separatedFromBudget ?? stored.separatedFromBudget,
+    archivedAt:
+      patch.archived === undefined
+        ? stored.archivedAt
+        : patch.archived
+          ? new Date().toISOString()
+          : null,
+  };
+  const { own, owe } = accountChoices([after], {
+    list: 'reconcile',
+    currency: after.currency,
+  });
+  if (own.length + owe.length === 0) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'a separated account cannot be followed' },
+      context,
     );
   }
 }

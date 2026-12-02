@@ -67,7 +67,7 @@ function setup(asset: Asset = stored()) {
 }
 
 describe('UpdateAssetUseCase', () => {
-  it('computes each touched month, writes the separation, clears the cache, then persists the results (CA2)', async () => {
+  it('computes each touched month, writes the separation of a followed account, clears the cache, then persists the results (CA2, PUL-391 CA1)', async () => {
     const { useCase, calls, update } = setup();
 
     await useCase.execute('asset-1', { separatedFromBudget: true }, user);
@@ -184,6 +184,20 @@ describe('UpdateAssetUseCase', () => {
     expect(persistEndingBalances).toHaveBeenCalledWith([
       { budgetId: 'nov', endingBalance: 6000 },
     ]);
+  });
+
+  it('refuses to follow a separated account and writes nothing (PUL-391 CA1)', async () => {
+    const { useCase, update, invalidateForUser } = setup(
+      stored({ separatedFromBudget: true, inPulpe: false }),
+    );
+
+    await expect(
+      useCase.execute('asset-1', { inPulpe: true }, user),
+    ).rejects.toMatchObject({
+      code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(invalidateForUser).not.toHaveBeenCalled();
   });
 
   it('answers a critical partial failure when persisting fails after the write', async () => {
