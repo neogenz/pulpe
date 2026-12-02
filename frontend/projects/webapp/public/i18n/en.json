@@ -1207,6 +1207,7 @@
           "newTitle": "New account",
           "newHint": "Just to compare",
           "oweTitle": "An amount I owe",
+          "oweHint": "PayPal, Klarna, scheduled bill",
           "fromNetWorth": "From My net worth"
         },
         "separated": {
@@ -1619,7 +1620,7 @@
       "oweLabel": "Debt repaid",
       "drawnLabel": "Drawn from",
       "drawnFrom": "Taken from",
-      "expenseSuggestion": "If these {{amount}} pay for rent or groceries, it's an Expense.",
+      "expenseSuggestion": "If this {{amount}} pays rent or groceries, it's an Expense.",
       "makeExpense": "Make it an Expense"
     },
     "starter": {

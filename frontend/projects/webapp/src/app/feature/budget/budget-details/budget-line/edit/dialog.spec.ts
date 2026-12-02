@@ -702,6 +702,27 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
     expect(options.join('|')).not.toMatch(/Chantier Dupont|Compte commun/);
   });
 
+  it('keeps a frozen Revenu origin on an archived account when the « Compte » changes', async () => {
+    const archived = { ...LIVRET, archivedAt: '2026-11-30T08:00:00.000Z' };
+    const { component, dialogRef, converter } = await open(
+      stored({
+        kind: 'income',
+        assetId: archived.id,
+        accountId: CHANTIER_DUPONT.id,
+      }),
+      [COMPTE_COURANT, archived, CHANTIER_DUPONT],
+    );
+    converter.convertWithMetadata.mockResolvedValue({
+      convertedAmount: 100,
+      metadata: null,
+    });
+
+    component['setAccount'](COMPTE_COURANT.id);
+    await component.handleSubmit();
+
+    expect(dialogRef.close.mock.calls[0][0].assetId).toBe(archived.id);
+  });
+
   it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
     const { component } = await open(
       stored({ kind: 'saving', assetId: LIVRET.id }),

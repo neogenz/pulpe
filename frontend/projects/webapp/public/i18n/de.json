@@ -1207,6 +1207,7 @@
           "newTitle": "Neues Konto",
           "newHint": "Nur zum Vergleichen",
           "oweTitle": "Ein Betrag, den ich schulde",
+          "oweHint": "PayPal, Klarna, geplante Rechnung",
           "fromNetWorth": "Aus Mein Vermögen"
         },
         "separated": {
