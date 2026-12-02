@@ -41,13 +41,6 @@ struct AccountLinkTests {
 
     // MARK: - CA1, CA2, CA3: the field
 
-    @Test("CA1: the picker lists what I have, then what I owe, active elements only")
-    func ca1_sections() async {
-        let store = await Self.loadedStore(archivingCard: true)
-        #expect(store.activeAssets(direction: .own).map(\.name) == ["Compte courant", "Revolut", "Livret"])
-        #expect(store.activeAssets(direction: .owe).map(\.name) == ["Leasing"])
-    }
-
     @Test("CA2: the picker is absent with the flag off or no active element")
     func ca2_absent() async {
         let store = await Self.loadedStore()

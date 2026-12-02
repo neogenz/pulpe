@@ -234,7 +234,6 @@ struct AssetStoreTests {
         await store.forceRefresh()
 
         #expect(store.archivedAssets.map(\.id) == ["old"])
-        #expect(store.activeAssets(direction: .owe).map(\.id) == ["debt"])
         #expect(store.accountChoices(.account(selectedId: nil)).own.map(\.id).contains("old") == false)
         #expect(store.accountChoices(.account(selectedId: "old")).own.map(\.id).contains("old"))
     }

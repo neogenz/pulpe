@@ -58,10 +58,6 @@ final class AssetStore: StoreProtocol {
     var categories: [AssetCategory] { netWorth?.categories ?? [] }
     var totals: NetWorthTotals? { netWorth?.totals }
 
-    func activeAssets(direction: AssetDirection) -> [Asset] {
-        activeAssets.filter { $0.direction == direction }
-    }
-
     /// The lists a form offers, decided by the shared function (PUL-389): no form filters on its own.
     func accountChoices(_ request: AccountListRequest) -> AccountChoices {
         AccountSides.accountChoices(netWorth?.assets ?? [], request: request)
