@@ -176,7 +176,7 @@ describe('SupabaseTransactionImportRepository.findAttachableLines', () => {
     }
     query.range = async () => ({ data: rows, error: null });
     const assetQuery = {
-      select: async () => ({ data: assets, error: null }),
+      select: () => ({ eq: async () => ({ data: assets, error: null }) }),
     };
     const client = {
       from: mock((table: string) => (table === 'asset' ? assetQuery : query)),

@@ -103,7 +103,7 @@ describe('CreateAssetUseCase', () => {
       expect(insertAsset).toHaveBeenCalledWith(
         expect.objectContaining({
           value: 3000,
-          funding: { fromAssetId: 'compte-courant', amount: 3000 },
+          funding: { fromAssetId: 'compte-courant' },
         }),
       );
     });

@@ -122,7 +122,6 @@ function withDefaultAccountTables(
   client: ReturnType<typeof buildAuthenticatedClient>,
   stored: string | null,
   activeAssetIds: string[] = [],
-  separatedAssetIds: string[] = [],
 ) {
   let assetId: string | undefined;
   const defaultQuery = {
@@ -149,14 +148,7 @@ function withDefaultAccountTables(
     maybeSingle: mock(() =>
       Promise.resolve({
         data:
-          assetId && activeAssetIds.includes(assetId)
-            ? {
-                id: assetId,
-                direction: 'own',
-                archived_at: null,
-                separated_from_budget: separatedAssetIds.includes(assetId),
-              }
-            : null,
+          assetId && activeAssetIds.includes(assetId) ? { id: assetId } : null,
         error: null,
       }),
     ),
@@ -496,29 +488,6 @@ describe('SupabaseUserRepository', () => {
         code: 'ERR_ASSET_NOT_FOUND',
       });
       expect(assetQuery.is).toHaveBeenCalledWith('archived_at', null);
-      expect(defaultQuery.upsert).not.toHaveBeenCalled();
-    });
-
-    // CA5: a separated account is refused, whatever the app that sends it.
-    it('refuses a separated account with a 400 and keeps the setting', async () => {
-      const client = buildAuthenticatedClient({});
-      const { defaultQuery } = withDefaultAccountTables(
-        client,
-        COMPTE_COURANT_ID,
-        [COMPTE_COURANT_ID, REVOLUT_ID],
-        [REVOLUT_ID],
-      );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
-
-      const promise = repo.updateSettings('user-1', {
-        defaultAccountId: REVOLUT_ID,
-      });
-
-      await expect(promise).rejects.toMatchObject({
-        code: 'ERR_BUSINESS_RULE_VIOLATION',
-      });
       expect(defaultQuery.upsert).not.toHaveBeenCalled();
     });
 

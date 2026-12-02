@@ -758,7 +758,7 @@ describe('SupabaseAssetRepository', () => {
         currency: 'CHF',
         separatedFromBudget: true,
         value: 3000,
-        funding: { fromAssetId: 'courant', amount: 3000 },
+        funding: { fromAssetId: 'courant' },
       });
 
       expect(create.argsOf('rpc')[0]?.[0]).toMatchObject({

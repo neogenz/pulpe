@@ -17,7 +17,7 @@ import {
 } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { BudgetFormulas, isAccountOffered } from 'pulpe-shared';
+import { BudgetFormulas } from 'pulpe-shared';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -26,7 +26,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import { assertAccountChoice } from '@common/utils/side-accounts';
 import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
@@ -447,23 +446,6 @@ describe('changing the side of an account that holds movements (PUL-390)', () =>
         s.lines.map((l) => l.name),
       ]),
     ).toEqual([['Chantier Dupont', ['Assurance chantier']]]);
-  });
-
-  it('keeps the stored « Compte » of a movement offered and accepted after the flip', async () => {
-    if (!env) return;
-
-    const accounts = await assets.findAll();
-
-    expect(
-      isAccountOffered(
-        accounts,
-        { list: 'account', selectedId: ids.chantier },
-        ids.chantier,
-      ),
-    ).toBe(true);
-    await expect(
-      assertAccountChoice(async () => accounts, ids.chantier, ids.chantier, {}),
-    ).resolves.toBeUndefined();
   });
 
   it('announces the way back, then restores the data set (CA4)', async () => {

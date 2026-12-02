@@ -324,19 +324,21 @@ describe('SupabaseTagRepository', () => {
       }
       if (table === 'asset') {
         return {
-          select: () =>
-            Promise.resolve({
-              data: [
-                {
-                  id: 'chantier',
-                  name: 'Chantier Dupont',
-                  direction: 'own',
-                  archived_at: null,
-                  separated_from_budget: true,
-                },
-              ],
-              error: null,
-            }),
+          select: () => ({
+            eq: () =>
+              Promise.resolve({
+                data: [
+                  {
+                    id: 'chantier',
+                    name: 'Chantier Dupont',
+                    direction: 'own',
+                    archived_at: null,
+                    separated_from_budget: true,
+                  },
+                ],
+                error: null,
+              }),
+          }),
         };
       }
       if (table === 'budget_line_tag') {

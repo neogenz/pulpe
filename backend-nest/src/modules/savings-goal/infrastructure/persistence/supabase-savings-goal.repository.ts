@@ -374,7 +374,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
     const supabase = this.supabaseProvider.client;
     try {
       const [accounts, lines] = await Promise.all([
-        fetchSideAccounts(supabase),
+        fetchSideAccounts(supabase, this.supabaseProvider.user.id),
         fetchRowsByParentIds(lineIds, (ids, from, to) =>
           supabase
             .from('budget_line')

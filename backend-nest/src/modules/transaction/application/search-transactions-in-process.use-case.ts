@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { TransactionSearchQuery } from 'pulpe-shared';
-import { fetchSideAccounts } from '@common/utils/side-accounts';
+import {
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from '@modules/user/domain/ports/user-repository.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
   SearchedMovement,
@@ -14,12 +17,13 @@ export class SearchTransactionsInProcessUseCase implements TransactionSearchPort
   constructor(
     private readonly searchTransactions: SearchTransactionsUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
+    @Inject(USER_REPOSITORY) private readonly userRepo: UserRepositoryPort,
   ) {}
 
   async search(query: TransactionSearchQuery): Promise<SearchedMovement[]> {
     const [hits, accounts] = await Promise.all([
       this.searchTransactions.execute(query, this.session.user),
-      fetchSideAccounts(this.session.client),
+      this.userRepo.findSideAccounts(),
     ]);
     const separated = new Map(
       accounts.filter((a) => a.separatedFromBudget).map((a) => [a.id, a]),

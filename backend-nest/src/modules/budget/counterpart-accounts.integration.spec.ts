@@ -448,7 +448,7 @@ describe('counterpart of a prévision (PUL-392)', () => {
       .eq('budget_id', (data as { budget: { id: string } }).budget.id)
       .eq('name', 'Ma part du compte commun')
       .single();
-    const accounts = () => fetchSideAccounts(client);
+    const accounts = () => fetchSideAccounts(client, userId);
     const stored = {
       kind: 'expense' as const,
       accountId: ids.courant,

@@ -10,7 +10,6 @@ import {
 } from '@common/utils/side-accounts';
 import {
   type SupportedCurrency,
-  isAccountOffered,
   payDayOfMonthSchema,
   supportedCurrencySchema,
   supportedLocaleSchema,
@@ -113,7 +112,10 @@ export class SupabaseUserRepository implements UserRepositoryPort {
 
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
-      return await fetchSideAccounts(this.authenticatedProvider.client);
+      return await fetchSideAccounts(
+        this.authenticatedProvider.client,
+        this.authenticatedProvider.user.id,
+      );
     } catch (cause) {
       throw new BusinessException(
         ERROR_DEFINITIONS.USER_FETCH_FAILED,
@@ -172,8 +174,6 @@ export class SupabaseUserRepository implements UserRepositoryPort {
   /**
    * `null` deletes the row. An id must be an active asset of the caller (RLS
    * hides the others): archived or foreign is a 404, like the asset routes.
-   * A separated account is refused with a 400: the default account is the
-   * budget's.
    */
   async #writeDefaultAccount(
     userId: string,
@@ -200,7 +200,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
 
     const { data: asset, error: assetError } = await client
       .from('asset')
-      .select('id, direction, archived_at, separated_from_budget, currency')
+      .select('id')
       .eq('id', assetId)
       .eq('user_id', userId)
       .is('archived_at', null)
@@ -217,28 +217,6 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id: assetId },
-        context,
-      );
-    }
-
-    const offered = isAccountOffered(
-      [
-        {
-          id: asset.id,
-          // The CHECK constraint on the table guarantees both values.
-          direction: asset.direction as 'own' | 'owe',
-          archivedAt: asset.archived_at,
-          separatedFromBudget: asset.separated_from_budget,
-          currency: asset.currency as SupportedCurrency,
-        },
-      ],
-      { list: 'defaultAccount' },
-      assetId,
-    );
-    if (!offered) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
-        { rule: 'a separated account cannot be the default account' },
         context,
       );
     }

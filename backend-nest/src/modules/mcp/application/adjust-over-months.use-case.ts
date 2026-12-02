@@ -121,12 +121,6 @@ function equivalentForecasts(
   );
 }
 
-/**
- * The same change on a forecast, or on a movement allocated to a forecast,
- * across consecutive months. It never creates a month and never guesses: an
- * item that cannot be matched with certainty is listed, and several candidates
- * come back as a question before anything is written.
- */
 /** A separated account's prévisions and movements can be adjusted like any other. */
 function withSeparatedAccounts(details: BudgetWithDetails): BudgetWithDetails {
   return {
@@ -143,6 +137,12 @@ function withSeparatedAccounts(details: BudgetWithDetails): BudgetWithDetails {
   };
 }
 
+/**
+ * The same change on a forecast, or on a movement allocated to a forecast,
+ * across consecutive months. It never creates a month and never guesses: an
+ * item that cannot be matched with certainty is listed, and several candidates
+ * come back as a question before anything is written.
+ */
 @Injectable()
 export class AdjustOverMonthsUseCase {
   constructor(

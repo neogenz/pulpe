@@ -134,7 +134,7 @@ export interface AssetCreateInput {
   /** First snapshot; the creation line's amount when funded (CA11). */
   value: number;
   /** The budget account the money comes from: the first snapshot is then 0. */
-  funding?: { fromAssetId: string; amount: number };
+  funding?: { fromAssetId: string };
 }
 
 /** `undefined` means "do not touch"; `archivedAt: null` unarchives. */

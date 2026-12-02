@@ -35,7 +35,7 @@ export class CreateAssetUseCase {
     const asset = await this.repo.insertAsset({
       ...fields,
       funding: fundedFromAssetId
-        ? { fromAssetId: fundedFromAssetId, amount: dto.value }
+        ? { fromAssetId: fundedFromAssetId }
         : undefined,
     });
 

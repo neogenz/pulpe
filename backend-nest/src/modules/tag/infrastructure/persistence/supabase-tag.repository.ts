@@ -147,9 +147,11 @@ export class SupabaseTagRepository implements TagRepositoryPort {
         .eq('tag_id', id)
         .in('transaction.budget_id', budgetIds)
         .eq('transaction.kind', 'expense'),
-      fetchSideAccounts(supabase).catch((error: unknown) => {
-        throw this.historyFetchError(id, error);
-      }),
+      fetchSideAccounts(supabase, this.supabaseProvider.user.id).catch(
+        (error: unknown) => {
+          throw this.historyFetchError(id, error);
+        },
+      ),
     ]);
 
     const historyError = plannedResult.error ?? actualResult.error;

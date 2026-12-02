@@ -431,7 +431,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         p_value: this.encryption.encryptAmount(funding ? 0 : input.value, dek),
         p_funded_from_asset_id: funding?.fromAssetId,
         p_funded_amount:
-          funding && this.encryption.encryptAmount(funding.amount, dek),
+          funding && this.encryption.encryptAmount(input.value, dek),
       })
       .single();
 

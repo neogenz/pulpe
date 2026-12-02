@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SearchTransactionsInProcessUseCase } from './search-transactions-in-process.use-case';
 import type { SearchTransactionsUseCase } from './search-transactions.use-case';
 
-const asset = (id: string, name: string, separated: boolean) => ({
+const account = (id: string, name: string, separated: boolean) => ({
   id,
   name,
-  direction: 'own',
-  archived_at: null,
-  separated_from_budget: separated,
+  direction: 'own' as const,
+  archivedAt: null,
+  separatedFromBudget: separated,
+  currency: 'CHF' as const,
 });
 
 describe('SearchTransactionsInProcessUseCase', () => {
@@ -24,18 +26,13 @@ describe('SearchTransactionsInProcessUseCase', () => {
       } as unknown as SearchTransactionsUseCase,
       {
         user: { id: 'user' },
-        client: {
-          from: () => ({
-            select: async () => ({
-              data: [
-                asset('chantier', 'Chantier Dupont', true),
-                asset('courant', 'Compte courant', false),
-              ],
-              error: null,
-            }),
-          }),
-        },
       } as unknown as AuthenticatedSupabaseProvider,
+      {
+        findSideAccounts: async () => [
+          account('chantier', 'Chantier Dupont', true),
+          account('courant', 'Compte courant', false),
+        ],
+      } as unknown as UserRepositoryPort,
     );
 
     const results = await useCase.search({ q: 'x' });

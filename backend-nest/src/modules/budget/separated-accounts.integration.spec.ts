@@ -22,6 +22,7 @@ import type {
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
 import { SupabaseTagRepository } from '@modules/tag/infrastructure/persistence/supabase-tag.repository';
+import { UpdateUserSettingsUseCase } from '@modules/user/application/update-user-settings.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseTransactionImportRepository } from '@modules/transaction-import/infrastructure/persistence/supabase-transaction-import.repository';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
@@ -352,6 +353,7 @@ describe('separated accounts, server side (PUL-389)', () => {
         logger,
       ),
       provider(),
+      new SupabaseUserRepository(provider(), {} as SupabaseService, logger),
     );
     const accountOf = async (q: string) =>
       Object.fromEntries(
@@ -565,8 +567,10 @@ describe('separated accounts, server side (PUL-389)', () => {
       logger,
     );
 
+    const update = new UpdateUserSettingsUseCase(users, logger);
+
     await expect(
-      users.updateSettings(userId, { defaultAccountId: ids.chantier }),
+      update.execute({ defaultAccountId: ids.chantier }, authUser()),
     ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
     expect(await users.findDefaultAccountId()).toBe(ids.courant);
   });

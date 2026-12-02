@@ -78,7 +78,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
 
       const dek = await this.encryption.getDekFor(user);
       const separatedNames = new Map(
-        (await fetchSideAccounts(supabase))
+        (await fetchSideAccounts(supabase, user.id))
           .filter((account) => account.separatedFromBudget)
           .map((account) => [account.id, account.name]),
       );

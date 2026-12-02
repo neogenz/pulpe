@@ -1251,7 +1251,10 @@ export class SupabaseBudgetRepository
 
   async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {
     try {
-      return await fetchSideAccounts(this.supabaseProvider.client);
+      return await fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
+      );
     } catch (cause) {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,

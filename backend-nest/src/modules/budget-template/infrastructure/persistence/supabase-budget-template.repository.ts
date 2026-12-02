@@ -241,7 +241,10 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
 
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
-      return await fetchSideAccounts(this.supabaseProvider.client);
+      return await fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
+      );
     } catch (cause) {
       throw new BusinessException(
         ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,

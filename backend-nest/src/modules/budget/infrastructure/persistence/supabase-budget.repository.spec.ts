@@ -107,7 +107,11 @@ function pagedRowsQuery(
 
 /** `.from('asset').select(...)`: the accounts that tell a movement's side. */
 function accountsQuery(rows: unknown[] = []) {
-  return { select: () => Promise.resolve({ data: rows, error: null }) };
+  return {
+    select: () => ({
+      eq: () => Promise.resolve({ data: rows, error: null }),
+    }),
+  };
 }
 
 const assetRow = (id: string, name: string, separated: boolean) => ({
@@ -1201,6 +1205,7 @@ describe('SupabaseBudgetRepository row cap', () => {
       };
       chain.select = () => chain;
       chain.in = () => chain;
+      chain.eq = () => chain;
       chain.order = (column: string, opts: { ascending: boolean }) => {
         orderCalls.push([table, column, opts]);
         return chain;
