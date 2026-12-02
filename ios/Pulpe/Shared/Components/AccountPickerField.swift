@@ -2,11 +2,11 @@ import SwiftUI
 
 /// What the « Compte » of a movement may be, given the element it is also linked to (PUL-378).
 enum AccountLink {
-    /// The default account as a start value: still active, and never the element the movement
+    /// The default account as a start value: still offered (not archived, not separated), and never the element the movement
     /// already feeds, repays or draws from (CA45).
     @MainActor
     static func start(defaultId: String?, link: String?, store: AssetStore) -> String? {
-        let active = store.activeAssetId(defaultId)
+        let active = store.offeredDefaultAccountId(defaultId)
         return active == link ? nil : active
     }
 
@@ -46,7 +46,7 @@ enum AccountLink {
 }
 
 /// Form field that says which net-worth element a movement moves once pointed (PUL-378):
-/// « Aucun », then what I have, then what I owe. Renders nothing when the `net_worth` flag is
+/// « Aucun », then what I have, what I owe, and the separated accounts the shared rule offers. Renders nothing when the `net_worth` flag is
 /// off or no element is active, so callers place it unconditionally. `selection` is the element
 /// id (`nil` = « Aucun »).
 struct AccountPickerField: View {

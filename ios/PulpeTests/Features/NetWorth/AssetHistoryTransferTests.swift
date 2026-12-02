@@ -71,7 +71,7 @@ struct AssetHistoryTransferTests {
         )
 
         #expect(transfer.transfer?.id == "t1")
-        #expect(transfer.accessibilityLabel(amountsHidden: true).hasPrefix("Virement, Création de Chantier Martin"))
+        #expect(transfer.accessibilityLabel(amountsHidden: true).hasPrefix("Création de Chantier Martin"))
         #expect(plain.transfer == nil)
     }
 

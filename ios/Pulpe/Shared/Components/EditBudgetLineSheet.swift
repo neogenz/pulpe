@@ -384,7 +384,8 @@ extension EditBudgetLineSheet {
 struct EditBudgetLineDependencies: Sendable {
     var updateBudgetLine: @Sendable (String, BudgetLineUpdate) async throws -> BudgetLine
     var templateLines: @Sendable (String) async throws -> [TemplateLine] = { templateId in
-        try await TemplateService.shared.getTemplateLines(templateId: templateId)
+        let response = try await TemplateService.shared.getTemplateLinesBySide(templateId: templateId)
+        return response.data + response.separatedAccounts.flatMap(\.lines)
     }
 
     static let live = EditBudgetLineDependencies(

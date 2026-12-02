@@ -18,6 +18,7 @@ struct AssetFormSheet: View {
     @State private var errorMessage: String?
     @State private var pendingAnnouncement: Announcement?
     @State private var guideSource: SeparatedGuideSource?
+    @State private var isCheckingImpact = false
     @AppStorage(SeparatedGuideGate.storageKey) private var hasSeenSeparatedGuide = false
     @FocusState private var focus: Field?
 
@@ -48,8 +49,6 @@ struct AssetFormSheet: View {
         return AppLocale.string("Ajouter à mon patrimoine")
     }
 
-    private var canSave: Bool { draft.isValid && !store.isSaving }
-
     private var typeOptions: AssetFormDraft.TypeOptions {
         AssetFormDraft.typeOptions(
             direction: draft.direction,
@@ -78,7 +77,7 @@ struct AssetFormSheet: View {
             nameField
             directionAndCurrency
             typeBlock
-            if AssetFormDraft.showsCountsInBudget(flagEnabled: featureFlags.isNetWorthEnabled) { countsInBudgetBlock }
+            if featureFlags.isNetWorthEnabled { countsInBudgetBlock }
             AssetCreationSourceField(draft: draft, selection: $draft.fundedFromAssetId, isEditing: isEditing)
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
@@ -301,13 +300,10 @@ struct AssetFormSheet: View {
             case .edit(let edit):
                 guard let asset else { return }
                 // A side change that moves movements is announced first; the sheet saves on confirm.
-                if let separated = edit.updates?.separatedFromBudget {
-                    let impact = try await store.budgetImpact(id: asset.id, separatedFromBudget: separated)
-                    if impact.announces {
-                        focus = nil
-                        pendingAnnouncement = Announcement(edit: edit, impact: impact)
-                        return
-                    }
+                if let announcement = try await announcement(for: edit, of: asset) {
+                    focus = nil
+                    pendingAnnouncement = announcement
+                    return
                 }
                 try await saveEdit(edit, of: asset)
             case .create:
@@ -322,8 +318,19 @@ struct AssetFormSheet: View {
     }
 }
 
-// SwiftLint's `type_body_length` does not count an extension: the setting and its guide live here.
+// SwiftLint's `type_body_length` does not count an extension: the setting, its guide and the impact lookup live here.
 extension AssetFormSheet {
+    /// Saving waits for the impact lookup: a second tap would announce the same change twice.
+    private var canSave: Bool { draft.isValid && !store.isSaving && !isCheckingImpact }
+
+    private func announcement(for edit: AssetEdit, of asset: Asset) async throws -> Announcement? {
+        guard let separated = edit.updates?.separatedFromBudget else { return nil }
+        isCheckingImpact = true
+        defer { isCheckingImpact = false }
+        let impact = try await store.budgetImpact(id: asset.id, separatedFromBudget: separated)
+        return impact.announces ? Announcement(edit: edit, impact: impact) : nil
+    }
+
     /// « Compter dans mon budget du mois » (PUL-389): off, the movements of this account leave every
     /// budget total and only its own value moves. « Comment ça marche ? » opens the guide (PUL-394).
     private var countsInBudgetBlock: some View {
@@ -368,7 +375,7 @@ extension AssetFormSheet {
 
     /// One sheet at a time: never over the announcement, nor while the guide is already up.
     private func openGuide(_ source: SeparatedGuideSource) {
-        guard guideSource == nil, pendingAnnouncement == nil else { return }
+        guard guideSource == nil, pendingAnnouncement == nil, !isCheckingImpact else { return }
         focus = nil
         hasSeenSeparatedGuide = true
         guideSource = source

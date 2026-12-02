@@ -5,7 +5,7 @@ import Foundation
 /// and the sheet read every rule from here. `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
 /// `rankedPointingCandidates`, `gapClosedByChecks` and the screen rules (`comparisonScreen`,
 /// `isSalaryMaybeEarly`, `availableAfterNote`, `partlySpentBudgetLines`,
-/// `matchedBreakdown`) are the Swift twin of `shared/src/calculators/account-reconciliation.ts`,
+/// `matchedBreakdown`, `chosenUncheckedMovements`) are the Swift twin of `shared/src/calculators/account-reconciliation.ts`,
 /// fixtures included (see `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
 enum AccountReconciliation {
     /// A balance as typed. `blank` is a row nobody filled; `invalid` is never read as zero.

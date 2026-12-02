@@ -185,10 +185,10 @@ struct NetWorthDefaultAccountTests {
         ])
         let store = AssetStore(service: service)
         await store.forceRefresh()
-        #expect(store.activeAssetId("checking") == nil)
-        #expect(store.activeAssetId("gone") == nil)
-        #expect(store.activeAssetId("revolut") == "revolut")
-        #expect(store.activeAssetId(nil) == nil)
+        #expect(store.offeredDefaultAccountId("checking") == nil)
+        #expect(store.offeredDefaultAccountId("gone") == nil)
+        #expect(store.offeredDefaultAccountId("revolut") == "revolut")
+        #expect(store.offeredDefaultAccountId(nil) == nil)
     }
 
     @Test("Signing out forgets the default account")

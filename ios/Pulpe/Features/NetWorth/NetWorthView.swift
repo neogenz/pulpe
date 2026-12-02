@@ -268,7 +268,7 @@ struct NetWorthView: View {
                 },
                 delete: { deletionRequest = asset },
                 toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil,
-                transfer: NetWorthTransfer.offersEntry(for: asset, in: store.netWorth?.assets ?? [])
+                transfer: AccountSides.offersTransfer(store.netWorth?.assets ?? [], accountId: asset.id)
                     ? { transferTarget = .new(fromId: asset.id) }
                     : nil
             ),

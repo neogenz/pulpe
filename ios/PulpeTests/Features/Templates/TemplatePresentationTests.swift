@@ -107,7 +107,7 @@ struct TemplatePresentationTests {
 
         let propagation = TemplateLinePropagation.make(
             monthLine: monthLine, monthName: "novembre", ledger: ledger,
-            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense)
+            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
         )
 
         let available = try #require(propagation.available)
@@ -118,7 +118,7 @@ struct TemplatePresentationTests {
 
         let detached = TemplateLinePropagation.make(
             monthLine: nil, monthName: "novembre", ledger: ledger,
-            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense)
+            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
         )
         #expect(detached.available == nil)
         #expect(detached.monthName == nil)

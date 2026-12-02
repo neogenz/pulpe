@@ -40,12 +40,4 @@ struct ReconcileValuesNoticeTests {
     @Test func followedBeforeIsFalseWhenNoneFollowed() {
         #expect(makeFlow([TestDataFactory.makeAsset(id: "a2")]).followedBefore == false)
     }
-
-    @Test func followedBeforeKeepsTheOpeningAnswerAfterLinkPlan() {
-        let flow = makeFlow([TestDataFactory.makeAsset(id: "a2", name: "Courant")])
-        let account = TestDataFactory.makeAsset(id: "a2", name: "Courant")
-        flow.addAsset(account)
-        #expect(!flow.linkPlan.isEmpty)
-        #expect(flow.followedBefore == false)
-    }
 }

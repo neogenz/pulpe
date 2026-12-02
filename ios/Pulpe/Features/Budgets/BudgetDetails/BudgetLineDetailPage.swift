@@ -103,9 +103,8 @@ struct BudgetLineDetailPage: View {
                     consumption: projector.screenState.consumptionByLineId[line.id]
                         ?? BudgetFormulas.Consumption(allocated: 0, available: line.amount, percentage: 0),
                     currency: userSettingsStore.currency,
-                    separatedAccountName: projector.screenState.separated.first {
-                        $0.items.contains { $0.line.id == line.id }
-                    }?.name,
+                    // From the month itself: the filtered sections drop a line the filter hides.
+                    separatedAccountName: line.accountId.flatMap { coordinator.dataStore.month.accountNames[$0] },
                     onCatchUp: { router.present(.catchUp(focusLineId: line.id)) }
                 )
                 .padding(.horizontal, DesignTokens.Spacing.lg)

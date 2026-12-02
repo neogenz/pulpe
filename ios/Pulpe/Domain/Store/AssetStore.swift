@@ -94,11 +94,6 @@ final class AssetStore: StoreProtocol {
         return id
     }
 
-    /// `id` when it still names an active element: an archived or deleted one is not usable.
-    func activeAssetId(_ id: String?) -> String? {
-        activeAssets.contains { $0.id == id } ? id : nil
-    }
-
     // MARK: - Smart Loading (StoreProtocol)
 
     func loadIfNeeded() async {

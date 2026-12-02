@@ -21,7 +21,7 @@ enum AccountSide: Sendable {
     case separated
 }
 
-/// The lists a form asks for. Each later story adds its own list without changing the others.
+/// The lists a form asks for.
 enum AccountListRequest: Hashable, Sendable {
     /// `counterpartId` is a Revenu's frozen origin: when it is an `own`, no separated « Compte » is offered.
     case account(selectedId: String?, counterpartId: String? = nil)

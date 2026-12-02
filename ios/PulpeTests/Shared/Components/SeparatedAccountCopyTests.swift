@@ -62,11 +62,13 @@ struct SeparatedAccountCopyTests {
 
         let propagation = TemplateLinePropagation.make(
             monthLine: line, monthName: "novembre", ledger: store.informing(base, flagEnabled: true),
-            budgetCount: 1, edit: .init(name: "Assurance", amount: 300, kind: .expense)
+            budgetCount: 1,
+            edit: .init(name: "Assurance", amount: 300, kind: .expense, accountId: "chantier", assetId: nil)
         )
         let flagOff = TemplateLinePropagation.make(
             monthLine: line, monthName: "novembre", ledger: store.informing(base, flagEnabled: false),
-            budgetCount: 1, edit: .init(name: "Assurance", amount: 300, kind: .expense)
+            budgetCount: 1,
+            edit: .init(name: "Assurance", amount: 300, kind: .expense, accountId: "chantier", assetId: nil)
         )
 
         #expect(propagation.bothDetail(currency: .chf).contains("Ton disponible ne bouge pas"))
@@ -74,12 +76,28 @@ struct SeparatedAccountCopyTests {
         #expect(!flagOff.bothDetail(currency: .chf).contains("Chantier Dupont"))
     }
 
-    // MARK: - CA4
+    @Test("CA29: a checked model line moved onto a separated account announces that account")
+    func propagationAnnouncesTheNewCounterpart() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(
+                id: "commun", name: "Compte commun", latestValue: 1600, separatedFromBudget: true
+            ),
+        ])
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+        let line = TestDataFactory.createBudgetLine(
+            id: "ta-part", name: "Ta part", amount: 1500, kind: .saving, isChecked: true
+        )
+        var base = MonthLedger(lines: [line], transactions: [], rollover: 0)
+        base.sides.separatedIds = ["commun"]
 
-    @Test("CA4: the setting is absent with the flag off")
-    func settingAbsentFlagOff() {
-        #expect(!AssetFormDraft.showsCountsInBudget(flagEnabled: false))
-        #expect(AssetFormDraft.showsCountsInBudget(flagEnabled: true))
+        let propagation = TemplateLinePropagation.make(
+            monthLine: line, monthName: "novembre", ledger: store.informing(base, flagEnabled: true),
+            budgetCount: 1, edit: .init(name: "Ta part", amount: 1500, kind: .saving, accountId: nil, assetId: "commun")
+        )
+
+        #expect(propagation.bothDetail(currency: .chf).contains("Compte commun : "))
     }
 
     // MARK: - Default account

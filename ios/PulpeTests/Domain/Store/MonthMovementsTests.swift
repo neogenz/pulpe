@@ -23,4 +23,16 @@ struct MonthMovementsTests {
         #expect(reloaded.sections.isEmpty)
         #expect(reloaded.budgetSide.transactions.map(\.id) == ["menuisier"])
     }
+
+    @Test("an account the server files on the budget side is dropped, even when this device knew it as separated")
+    func accountPutBackElsewhere_isDroppedByTheServerResponse() {
+        let loyer = TestDataFactory.createTransaction(id: "loyer", name: "Loyer", amount: 2400, accountId: "chantier")
+
+        let reloaded = MonthMovements(
+            budgetLines: [], transactions: [loyer], separated: [], knownAccounts: ["chantier": "Chantier Dupont"]
+        )
+
+        #expect(reloaded.separatedIds.isEmpty)
+        #expect(reloaded.budgetSide.transactions.map(\.id) == ["loyer"])
+    }
 }

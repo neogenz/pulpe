@@ -92,7 +92,7 @@ struct AssetDetailView: View {
             Button(AppLocale.string("Modifier")) { isEditing = true }
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("assetDetailEdit")
-            if NetWorthTransfer.offersEntry(for: asset, in: store.netWorth?.assets ?? []) {
+            if AccountSides.offersTransfer(store.netWorth?.assets ?? [], accountId: asset.id) {
                 Button(AppLocale.string("Noter un virement")) { transferTarget = .new(fromId: asset.id) }
                     .secondaryButtonStyle()
                     .accessibilityIdentifier("assetDetailTransfer")

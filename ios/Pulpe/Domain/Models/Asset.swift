@@ -81,7 +81,7 @@ struct NetWorthTotals: Codable, Hashable, Sendable {
     let incomplete: Bool
 }
 
-struct NetWorth: Codable, Hashable, Sendable {
+struct NetWorth: Decodable, Hashable, Sendable {
     let totals: NetWorthTotals
     let categories: [AssetCategory]
     let assets: [Asset]
@@ -105,15 +105,6 @@ extension NetWorth {
         rates = raw.reduce(into: [:]) { result, entry in
             if let currency = SupportedCurrency(rawValue: entry.key) { result[currency] = entry.value }
         }
-    }
-
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(totals, forKey: .totals)
-        try container.encode(categories, forKey: .categories)
-        try container.encode(assets, forKey: .assets)
-        let raw = Dictionary(uniqueKeysWithValues: rates.map { ($0.key.rawValue, $0.value) })
-        try container.encode(raw, forKey: .rates)
     }
 }
 

@@ -9,7 +9,6 @@ final class MockAssetService: AssetServicing {
     var stubbedCategory = AssetCategoryRecord(id: "new-category", name: "Starter")
     /// When set, `create` throws it after the category step.
     var createError: Error?
-    var snapshotsError: Error?
     var updateError: Error?
     var getNetWorthError: Error?
     var holdGetNetWorth = false
@@ -99,7 +98,6 @@ final class MockAssetService: AssetServicing {
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {
         calls.append("snapshots")
         snapshotItems += data.items
-        if let snapshotsError { throw snapshotsError }
         return AssetSnapshotsResult(recordedAt: TestDataFactory.fixedDate)
     }
 

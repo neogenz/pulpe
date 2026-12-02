@@ -17,10 +17,9 @@ private struct AppliesAccountLinks: ViewModifier {
 
 extension ReconcileAccountsFlow {
     /// The link plan, written once as the sheet closes when one of its comparisons was completed, from the
-    /// rows as they are then: which items are followed. One save per
-    /// sheet, so two never race and a row removed between two comparisons is unfollowed. A failure only
-    /// toasts, in words of its own: the reconciliation itself stays done.
-    /// The lock taking the sheet is no close.
+    /// rows as they are then. One save per sheet, so two never race and a row removed between two
+    /// comparisons is unfollowed. A failure only toasts, in words of its own: the reconciliation itself
+    /// stays done. The lock taking the sheet is no close.
     func applyAccountLinks(into assetStore: AssetStore, toastManager: ToastManager, isLocked: Bool = false) async {
         let plan = linkPlan
         guard !isLocked, isCompleted, !hasAppliedAccountLinks, !plan.isEmpty else { return }

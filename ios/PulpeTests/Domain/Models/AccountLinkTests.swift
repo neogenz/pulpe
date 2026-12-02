@@ -167,6 +167,18 @@ struct AccountLinkTests {
         #expect(AccountLink.start(defaultId: "card", link: nil, store: store) == nil)
     }
 
+    @Test("A default account separated since the setting was read is not prefilled")
+    func separatedDefault_isNotPrefilled() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(id: "checking", name: "Compte courant", separatedFromBudget: true)
+        ])
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+
+        #expect(AccountLink.start(defaultId: "checking", link: nil, store: store) == nil)
+    }
+
     // MARK: - CA26: an edit that does not touch the field
 
     @Test("CA26: an untouched edit omits accountId, a change sends the id, a clear sends null")

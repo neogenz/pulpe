@@ -43,6 +43,7 @@ struct ImpactBlock: View {
     /// The amount written inside `title`, blurred alone under hidden amounts while the words stay.
     var titleFigure: String?
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// One account that moves, in its own currency. A debt says what is left to pay.
     struct AccountLine: Equatable, Identifiable {
@@ -150,7 +151,7 @@ struct ImpactBlock: View {
 
     @ViewBuilder
     private var titleView: some View {
-        if let parts = titleParts {
+        if amountsHidden, let parts = titleParts {
             HStack(spacing: 0) {
                 Text(verbatim: parts.lead)
                 Text(verbatim: parts.figure).sensitiveAmount()
@@ -182,11 +183,11 @@ struct ImpactBlock: View {
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+            accountRowLayout {
                 Text(line.label)
                     .font(PulpeTypography.metricLabel)
                     .foregroundStyle(Color.textPrimary)
-                HStack(spacing: DesignTokens.Spacing.xs) {
+                accountFigureLayout {
                     Text(figure(line.before, line))
                         .foregroundStyle(
                             AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
@@ -204,6 +205,19 @@ struct ImpactBlock: View {
                 .sensitiveAmount()
             }
         }
+    }
+
+    /// Stacked at accessibility sizes, where label and figures side by side cut the digits.
+    private var accountRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs))
+    }
+
+    private var accountFigureLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xs))
     }
 
     private func figure(_ value: Decimal, _ line: AccountLine) -> String {

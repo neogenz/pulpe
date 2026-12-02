@@ -46,7 +46,7 @@ struct BudgetDetailsView: View {
     /// `SavingsGoalStore` directly, keeping the projection layer independent of the
     /// goals cache. Re-evaluates via Observation when goals load, surfacing the
     /// "Objectif" chip on the saving rows once resolved.
-    private var savingsGoalNamesById: [String: String] {
+    var savingsGoalNamesById: [String: String] {
         var names: [String: String] = [:]
         for goal in savingsGoalStore.goals {
             names[goal.id] = goal.name

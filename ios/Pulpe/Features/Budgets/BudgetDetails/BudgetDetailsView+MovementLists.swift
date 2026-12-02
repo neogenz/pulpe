@@ -30,7 +30,7 @@ extension BudgetDetailsView {
             SeparatedAccountSection(
                 section: section,
                 currency: userSettingsStore.currency,
-                goalNamesById: [:],
+                goalNamesById: savingsGoalNamesById,
                 tagNamesById: tagStore.namesById,
                 onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
                 onTapLine: { router.push(.lineDetail(lineId: $0.id)) },

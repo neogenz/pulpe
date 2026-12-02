@@ -34,17 +34,20 @@ struct MonthMovements: Equatable {
         .sorted { $0.accountName.compare($1.accountName, locale: Locale(identifier: "fr")) == .orderedAscending }
     }
 
-    /// What the server sent: the budget's rows and, apart, each separated account's.
+    /// What the server sent: the budget's rows and, apart, each separated account's. An account the
+    /// server files on the budget side is no longer separated, whatever this device knew.
     init(
         budgetLines: [BudgetLine],
         transactions: [Transaction],
         separated: [SeparatedAccountMovements],
         knownAccounts: [String: String] = [:]
     ) {
+        let inBudget = Set(budgetLines.compactMap(\.accountId) + transactions.compactMap(\.accountId))
         self.init(
             storedLines: budgetLines + separated.flatMap(\.budgetLines),
             storedTransactions: transactions + separated.flatMap(\.transactions),
-            accountNames: knownAccounts.merging(separated.map { ($0.accountId, $0.accountName) }) { _, sent in sent }
+            accountNames: knownAccounts.filter { !inBudget.contains($0.key) }
+                .merging(separated.map { ($0.accountId, $0.accountName) }) { _, sent in sent }
         )
     }
 

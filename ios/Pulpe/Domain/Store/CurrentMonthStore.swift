@@ -3,7 +3,6 @@ import Foundation
 import OSLog
 
 @Observable @MainActor
-// swiftlint:disable:next type_body_length
 final class CurrentMonthStore: StoreProtocol {
     // MARK: - Types
 
@@ -83,24 +82,6 @@ final class CurrentMonthStore: StoreProtocol {
     var transactions: [Transaction] { month.budgetSide.transactions }
     /// One section per separated account with a movement: counted in « à pointer », never in a total.
     var separatedSections: [SeparatedAccountMovements] { month.sections }
-    /// The separated accounts loaded in « Mon patrimoine »: a movement filed on one leaves the budget side
-    /// before the next reload.
-    func registerSeparatedAccounts(_ assets: [Asset]) {
-        let known = month.knowing(assets)
-        guard known != month else { return }
-        month = known
-        recomputeMetrics()
-    }
-
-    /// Every prévision and movement, for the writes that find their row on either side.
-    private var storedBudgetLines: [BudgetLine] {
-        get { month.storedLines }
-        set { month = month.replacing(lines: newValue) }
-    }
-    private var storedTransactions: [Transaction] {
-        get { month.storedTransactions }
-        set { month = month.replacing(transactions: newValue) }
-    }
     /// The server's reading of the user's closed months; `nil` until the details load.
     private(set) var history: DriftHistory?
     private var checkingDays: [String: Int] = [:]
@@ -165,16 +146,16 @@ final class CurrentMonthStore: StoreProtocol {
     // MARK: - Services
 
     private let budgetService: BudgetService
-    private let budgetLineService: BudgetLineService
-    private let transactionService: TransactionService
+    private let budgetLineService: any BudgetLineServicing
+    private let transactionService: any TransactionServicing
     private let widgetSyncService: WidgetDataSyncService
 
     // MARK: - Initialization
 
     init(
         budgetService: BudgetService = .shared,
-        budgetLineService: BudgetLineService = .shared,
-        transactionService: TransactionService = .shared,
+        budgetLineService: any BudgetLineServicing = BudgetLineService.shared,
+        transactionService: any TransactionServicing = TransactionService.shared,
         widgetSyncService: WidgetDataSyncService = .shared
     ) {
         self.budgetService = budgetService
@@ -307,7 +288,7 @@ final class CurrentMonthStore: StoreProtocol {
         widgetSyncTask = nil
         contentState = .idle
         budget = nil
-        month = MonthMovements(accountNames: month.accountNames)
+        month = MonthMovements()
         history = nil
         checkingDays = [:]
         payDayOfMonth = nil
@@ -520,10 +501,13 @@ extension CurrentMonthStore {
         budgetLines: [BudgetLine] = [],
         transactions: [Transaction] = [],
         history: DriftHistory? = nil,
-        checkingDays: [String: Int] = [:]
+        checkingDays: [String: Int] = [:],
+        separatedAccounts: [String: String] = [:]
     ) {
         self.budget = budget
-        self.month = MonthMovements(storedLines: budgetLines, storedTransactions: transactions)
+        self.month = MonthMovements(
+            storedLines: budgetLines, storedTransactions: transactions, accountNames: separatedAccounts
+        )
         self.history = history
         self.checkingDays = checkingDays
         contentState = budget != nil ? .loaded : .empty
@@ -535,6 +519,24 @@ extension CurrentMonthStore {
 // MARK: - Computed Properties
 
 extension CurrentMonthStore {
+    /// The separated accounts loaded in « Mon patrimoine »: a movement filed on one leaves the budget side
+    /// before the next reload.
+    func registerSeparatedAccounts(_ assets: [Asset]) {
+        let known = month.knowing(assets)
+        guard known != month else { return }
+        month = known
+        recomputeMetrics()
+    }
+
+    /// Every prévision and movement, for the writes that find their row on either side.
+    private var storedBudgetLines: [BudgetLine] {
+        get { month.storedLines }
+        set { month = month.replacing(lines: newValue) }
+    }
+    private var storedTransactions: [Transaction] {
+        get { month.storedTransactions }
+        set { month = month.replacing(transactions: newValue) }
+    }
     /// Recompute and cache metrics - call after data changes
     private func recomputeMetrics() {
         cachedMetrics = BudgetFormulas.calculateAllMetrics(

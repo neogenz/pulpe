@@ -8,6 +8,7 @@ struct ReconcileSeparatedSheet: View {
     let currency: SupportedCurrency
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amountsHidden) private var amountsHidden
 
     var body: some View {
         NavigationStack {
@@ -60,7 +61,7 @@ struct ReconcileSeparatedSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AppLocale.string("\(account.name), \(value)"))
+        .accessibilityLabel(amountsHidden ? account.name : AppLocale.string("\(account.name), \(value)"))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("reconcileSeparatedRow")
     }

@@ -51311,6 +51311,29 @@
         }
       }
     },
+    "%@ :" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@:"
+          }
+        }
+      }
+    },
     "%@ : déjà compris dans ta saisie du %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51399,29 +51422,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ passerà da %@ a %@"
-          }
-        }
-      }
-    },
-    "Virement" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Überweisung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transfer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bonifico"
           }
         }
       }

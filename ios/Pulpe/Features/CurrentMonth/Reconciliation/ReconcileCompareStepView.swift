@@ -429,7 +429,6 @@ extension ReconcileCompareStepView {
         }
     }
 
-    /// A pointing can move a chosen account (a budget movement « versée sur » it), so its value is read again.
     private func reloadSeparated() async -> [Asset]? {
         await assetStore.separatedAccounts(currency: currency)
     }

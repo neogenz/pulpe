@@ -57,7 +57,7 @@ struct NetWorthAssetRowTests {
     @Test("PUL-393 CA1, CA5, CA7: offered where the shared rule says, absent on debt, archived, other currency")
     func ca1_transferOfferComesFromTheSharedRule() {
         let book = TransferFixtures.book
-        func offered(_ account: Asset) -> Bool { NetWorthTransfer.offersEntry(for: account, in: book) }
+        func offered(_ account: Asset) -> Bool { AccountSides.offersTransfer(book, accountId: account.id) }
 
         #expect([TransferFixtures.courant, TransferFixtures.revolut, TransferFixtures.dupont, TransferFixtures.martin]
             .allSatisfy(offered))
@@ -65,8 +65,8 @@ struct NetWorthAssetRowTests {
         #expect(!offered(TransferFixtures.ancien))
         #expect(!offered(TransferFixtures.lyon))
         // Chantier Dupont is CHF: it keeps the action even when Revolut and Martin are gone (CA5).
-        #expect(NetWorthTransfer.offersEntry(
-            for: TransferFixtures.courant, in: [TransferFixtures.courant, TransferFixtures.dupont]
+        #expect(AccountSides.offersTransfer(
+            [TransferFixtures.courant, TransferFixtures.dupont], accountId: TransferFixtures.courant.id
         ))
     }
 }

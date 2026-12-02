@@ -34,8 +34,8 @@ struct EditTemplateLineSheet: View {
     @State private var kind: TransactionKind
     @State private var recurrence: TransactionRecurrence
     @State private var savingsGoalId: String?
-    @State private var assetId: String?
-    @State private var accountId: String?
+    @State var assetId: String?
+    @State var accountId: String?
     @State private var selectedTagIds: Set<String>
     @State var isLoading = false
     @State var error: Error?
@@ -166,9 +166,9 @@ struct EditTemplateLineSheet: View {
                     after: impact.after,
                     currency: userSettingsStore.currency,
                     tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
-                    showsFigures: impact.delta != 0
+                    showsFigures: impact.delta != 0,
+                    titleFigure: impact.delta == 0 ? nil : abs(impact.delta).asAmount(for: userSettingsStore.currency)
                 )
-                .sensitiveAmount()
             }
 
             if let error {

@@ -79,7 +79,8 @@ extension ReconcileCompareStepView {
             partlySpent: partly.flatMap { partly in
                 line.map { .init(name: $0.name, amount: $0.amount, spent: partly.spent, left: partly.left) }
             },
-            note: AccountReconciliation.availableAfterNote(available: month.available, gap: request.gap)
+            note: AccountReconciliation.availableAfterNote(available: month.available, gap: request.gap),
+            canNoteIncome: flow.canSubmitAdjustment(realizedBalance: realizedBalance, of: month.budgetId)
         ) { reasonAnswer = ($0, request) }
     }
 

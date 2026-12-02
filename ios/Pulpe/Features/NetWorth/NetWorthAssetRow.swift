@@ -30,13 +30,6 @@ extension Asset {
     }
 }
 
-/// « Noter un virement » (PUL-393): where it is offered is the shared rule's call.
-enum NetWorthTransfer {
-    static func offersEntry(for asset: Asset, in assets: [Asset]) -> Bool {
-        AccountSides.offersTransfer(assets, accountId: asset.id)
-    }
-}
-
 /// The default account as « Mon patrimoine » shows it (PUL-378): the badge, and the menu entry
 /// that sets or unsets it. The setting itself lives in `UserSettingsStore`.
 enum NetWorthDefaultAccount {

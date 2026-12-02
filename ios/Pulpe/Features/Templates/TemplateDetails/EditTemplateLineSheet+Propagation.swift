@@ -36,6 +36,9 @@ struct TemplateLinePropagation: Equatable {
         let name: String
         let amount: Decimal
         let kind: TransactionKind
+        /// The month's line takes both accounts from the model line too, a checked one included.
+        let accountId: String?
+        let assetId: String?
     }
 
     /// The month's line made from the model line and still following it, on either side of the budget.
@@ -67,6 +70,8 @@ struct TemplateLinePropagation: Equatable {
             var after = MovementEffect.Item(line: monthLine)
             after.amount = newAmount
             after.kind = kind
+            after.accountId = edit.accountId
+            after.assetId = edit.assetId
             return MovementImpact.change(in: ledger, before: MovementEffect.Item(line: monthLine), after: after)
         }
         return TemplateLinePropagation(
@@ -130,6 +135,7 @@ struct TemplateLinePropagation: Equatable {
 
 extension EditTemplateLineSheet {
     var propagation: TemplateLinePropagation {
+        let editedKind = pendingUpdate?.kind ?? templateLine.kind
         let monthLine = TemplateLinePropagation.monthLine(
             of: templateLine.id, lines: currentMonthStore.budgetLines, sections: currentMonthStore.separatedSections
         )
@@ -151,7 +157,9 @@ extension EditTemplateLineSheet {
             edit: .init(
                 name: pendingUpdate?.name ?? templateLine.name,
                 amount: pendingUpdate?.amount ?? templateLine.amount,
-                kind: pendingUpdate?.kind ?? templateLine.kind
+                kind: editedKind,
+                accountId: accountId,
+                assetId: Self.linkedAssetId(kind: editedKind, assetId: assetId)
             )
         )
     }

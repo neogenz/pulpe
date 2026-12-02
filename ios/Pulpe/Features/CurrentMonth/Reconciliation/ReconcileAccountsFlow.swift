@@ -225,8 +225,6 @@ final class ReconcileAccountsFlow {
         accounts.first { $0.id == id }?.amount == .invalid
     }
 
-    // MARK: - Separated accounts
-
     /// The accounts chosen in this comparison, as « Choisir » lists them: one archived or put back in
     /// the budget since drops out.
     var chosenSeparated: [Asset] { separatedAccounts.filter { chosenSeparatedIds.contains($0.id) } }
@@ -235,8 +233,6 @@ final class ReconcileAccountsFlow {
         if !chosenSeparatedIds.insert(id).inserted { chosenSeparatedIds.remove(id) }
     }
 
-    /// The values read again after a pointing or a choice: a pointing can move a chosen account, and one
-    /// done while nothing was chosen moved it unseen.
     func updateSeparated(_ accounts: [Asset]) {
         separatedAccounts = accounts
         chosenSeparatedIds.formIntersection(accounts.map(\.id))
@@ -270,8 +266,6 @@ final class ReconcileAccountsFlow {
 
     /// Sends the check `beginCheck()` started through the screen that opened me: the month's items move
     /// the balance the screen already reads. `false` when refused.
-    /// A pointing that held reads the separated accounts again before it frees the next one, so the
-    /// chosen values and the gap are never one pointing behind.
     func check(
         _ suggestion: Suggestion, realizedBalance: Decimal,
         reloadSeparated: () async -> [Asset]? = { nil },
@@ -289,8 +283,9 @@ final class ReconcileAccountsFlow {
         return true
     }
 
-    /// Reads the chosen accounts again after a pointing or a choice, only when one is chosen. A failed read keeps the old values on screen
-    /// and blocks the write until a read succeeds: it would count a pointed amount a second time.
+    /// A pointing can move a chosen account, and one made while nothing was chosen moved it unseen, so
+    /// the values are read again after each pointing and when « Choisir » closes. A failed read keeps the
+    /// old values and blocks the write until one succeeds, or a pointed amount would count twice.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
         guard !chosenSeparated.isEmpty else { return }
         isReloadingSeparated = true

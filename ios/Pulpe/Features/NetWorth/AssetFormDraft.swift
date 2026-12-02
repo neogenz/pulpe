@@ -15,9 +15,6 @@ struct AssetFormDraft: Equatable {
     /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
     var fundedFromAssetId: String?
 
-    /// The setting is absent with the `net_worth` flag off (CA4).
-    static func showsCountsInBudget(flagEnabled: Bool) -> Bool { flagEnabled }
-
     init(currency: SupportedCurrency = .chf) {
         self.currency = currency
     }
