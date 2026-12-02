@@ -125,7 +125,7 @@ export function TemplateLineSheet({
 
   const isEditing = line !== undefined;
   const account = useAccountSelection(line?.accountId ?? null, !isEditing);
-  // The element the line already feeds or repays (CA25).
+  // The account opposite the line: the one it feeds or repays.
   const link = assetId;
   const hasAccountConflict = accountConflicts(account.account, link);
   // The one asked last — starting either resets the other — so a failure
@@ -217,7 +217,7 @@ export function TemplateLineSheet({
       : propagationAvailableImpact(
           monthLedger,
           line.id,
-          { amount, kind, accountId: chosenAccount },
+          { amount, kind, accountId: chosenAccount, assetId },
           effectContext,
         );
 

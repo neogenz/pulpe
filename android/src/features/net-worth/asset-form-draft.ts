@@ -149,7 +149,6 @@ function fundingRequest(draft: AssetFormDraft) {
   };
 }
 
-/** The accounts the new account's money may come from (CA11, CA13). */
 export function fundingChoices(
   accounts: readonly Asset[],
   draft: AssetFormDraft,

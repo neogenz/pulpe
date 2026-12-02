@@ -11,6 +11,10 @@ import {
   type BudgetDetailOverlaysHandle,
 } from "./budget-detail-overlays";
 
+const mockRefetchStaleNetWorth = jest.fn();
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
+}));
 const mockCurrentMonth = { budgetId: "budget-10" as string | null };
 jest.mock("@/features/current-month/current-month-queries", () => ({
   useCurrentMonth: () => mockCurrentMonth,
@@ -152,6 +156,21 @@ it("adds a forecast or a loose operation from its FAB menu", async () => {
   );
   expect(view.getByText("add-line")).toBeTruthy();
 });
+
+it.each(["budget-add-forecast", "budget-add-activity"])(
+  "rereads a net worth a pointing left stale when %s opens its sheet",
+  async (action) => {
+    const { view } = await renderOverlays();
+    mockRefetchStaleNetWorth.mockClear();
+
+    await fireEvent.press(view.getByLabelText("budgets.mutations.add"));
+    await fireEvent.press(
+      view.getByTestId(action, { includeHiddenElements: true }),
+    );
+
+    expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("offers the loose operation as the menu's second action", async () => {
   const { view } = await renderOverlays();

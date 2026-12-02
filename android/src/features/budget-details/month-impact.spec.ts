@@ -152,7 +152,7 @@ describe("transferEffectOf (PUL-393 CA2, CA10)", () => {
         accountId: REVOLUT,
         before: 200,
         after: 200,
-        includedIn: "2026-11-11T08:00:00.000Z",
+        includedIn: new Date(2026, 10, 11, 10).toISOString(),
       }),
     );
   });

@@ -116,7 +116,7 @@ export function BudgetLineSheet({
   // after the rows were written must not leave a second group behind.
   const [spreadGroupId, setSpreadGroupId] = useState(() => randomUUID());
   const isEditing = line !== undefined;
-  // A saved Revenu keeps its origin: the « Compte » then offers no separated account (CA13).
+  // A saved Revenu keeps its origin: the « Compte » then offers no separated account.
   const savedOrigin =
     line?.kind === "income" && draft.kind === "income" ? draft.assetId : null;
   const account = useAccountSelection(

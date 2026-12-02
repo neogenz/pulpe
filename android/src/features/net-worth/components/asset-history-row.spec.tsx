@@ -24,7 +24,7 @@ const entry = (
 ): AssetHistoryEntry => ({
   type: "movement",
   id: TRANSFER_ID,
-  at: "2026-11-12T09:00:00.000Z",
+  at: new Date(2026, 10, 12, 10).toISOString(),
   // The French name for installed apps: never what a new app shows.
   name: "Virement vers Revolut (serveur)",
   effect: -600,
@@ -34,7 +34,7 @@ const entry = (
     fromAssetId: "00000000-0000-4000-8000-0000000000c1",
     toAssetId: "00000000-0000-4000-8000-0000000000c2",
     amount: 600,
-    transferredAt: "2026-11-12T09:00:00.000Z",
+    transferredAt: new Date(2026, 10, 12, 10).toISOString(),
     isCreation: label.kind === "creation",
     label: { ...label, nameStartsWithVowel },
   },
@@ -120,7 +120,11 @@ describe("a transfer line in the history (PUL-393 CA3, CA8)", () => {
 
   it("keeps its legend when a later entry already holds it", async () => {
     const { view } = await row(
-      entry({ kind: "to", name: "Revolut" }, false, "2026-11-13T09:00:00.000Z"),
+      entry(
+        { kind: "to", name: "Revolut" },
+        false,
+        new Date(2026, 10, 13, 10).toISOString(),
+      ),
     );
 
     expect(
@@ -134,7 +138,7 @@ describe("a line that is not a transfer", () => {
     const plain: AssetHistoryEntry = {
       type: "movement",
       id: TRANSFER_ID,
-      at: "2026-11-10T09:00:00.000Z",
+      at: new Date(2026, 10, 10, 10).toISOString(),
       name: "Salaire",
       effect: 6000,
       supersededAt: null,

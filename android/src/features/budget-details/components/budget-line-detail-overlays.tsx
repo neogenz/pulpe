@@ -16,6 +16,7 @@ import { formatMonthName } from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
 import { Notice } from "@/core/ui/notice";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
@@ -101,15 +102,22 @@ export const BudgetLineDetailOverlays = forwardRef<
   const [hasToggleFailed, setToggleFailed] = useState(false);
   const [failure, setFailure] = useState<"deletePair" | null>(null);
 
+  // A pointing only marks the accounts stale; the sheets stay mounted, so reread when they open.
   useImperativeHandle(ref, () => ({
     editLine: () => setEditVisible(true),
     editTransaction: setEdited,
-    addTransaction: () => setAddVisible(true),
+    addTransaction: () => {
+      void refetchStaleNetWorth();
+      setAddVisible(true);
+    },
     showSpread: () => setSpreadVisible(true),
     showOccurrences: () => setOccurrencesVisible(true),
     postpone: () => setPostponeVisible(true),
     catchUp: () => setCatchUpVisible(true),
-    confirmDelete: () => setDeleteVisible(true),
+    confirmDelete: () => {
+      void refetchStaleNetWorth();
+      setDeleteVisible(true);
+    },
     showToggleFailure: () => setToggleFailed(true),
   }));
 

@@ -56,7 +56,7 @@ jest.mock("@react-native-community/datetimepicker", () => {
   };
 });
 
-const NOW = new Date("2026-11-12T09:00:00.000Z");
+const NOW = new Date(2026, 10, 12, 10);
 
 function netWorth(assets: Asset[] = transferAccounts()): NetWorth {
   return {
@@ -315,7 +315,7 @@ describe("a « Création de … » line (CA14, CA15)", () => {
     toAssetId: MARTIN,
     amount: 3000,
     isCreation: true,
-    transferredAt: "2026-11-12T08:30:00.000Z",
+    transferredAt: new Date(2026, 10, 12, 9, 30).toISOString(),
     label: {
       kind: "creation",
       name: "Chantier Martin",

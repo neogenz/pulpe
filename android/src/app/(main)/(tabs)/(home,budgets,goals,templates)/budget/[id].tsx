@@ -71,6 +71,7 @@ import {
   BudgetDetailOverlays,
   type BudgetDetailOverlaysHandle,
 } from "@/features/budget-details/components/budget-detail-overlays";
+import { monthOf } from "@/features/budget-details/month-impact";
 import { BudgetLineRow } from "@/features/budget-details/components/budget-line-row";
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
@@ -400,27 +401,23 @@ export default function BudgetDetailScreen() {
         : separatedSections(details.data.separatedAccounts, filters),
     [details.data, filters],
   );
+  const bothSides = useMemo(
+    () => (details.data === undefined ? null : monthOf(details.data)),
+    [details.data],
+  );
   const counts = useMemo(
     () =>
-      details.data === undefined
+      bothSides === null
         ? { all: 0, income: 0, saving: 0, expense: 0 }
-        : kindCounts(
-            details.data.budgetLines,
-            details.data.transactions,
-            filters.checked,
-          ),
-    [details.data, filters.checked],
+        : kindCounts(bothSides.lines, bothSides.transactions, filters.checked),
+    [bothSides, filters.checked],
   );
   const stateCounts = useMemo(
     () =>
-      details.data === undefined
+      bothSides === null
         ? { unchecked: 0, all: 0, over: 0 }
-        : checkedCounts(
-            details.data.budgetLines,
-            details.data.transactions,
-            filters.kind,
-          ),
-    [details.data, filters.kind],
+        : checkedCounts(bothSides.lines, bothSides.transactions, filters.kind),
+    [bothSides, filters.kind],
   );
   // The dashboard's own view model, reused whole: the realized sheet asks the
   // same question of any budget, not only of the month being lived in.

@@ -21,13 +21,13 @@ import {
 } from "./transfer-draft";
 
 const accounts = transferAccounts();
-const now = new Date("2026-11-12T09:00:00.000Z");
+const now = new Date(2026, 10, 12, 10);
 const stored: AssetTransfer = {
   id: "00000000-0000-4000-8000-0000000000f1",
   fromAssetId: COMPTE_COURANT,
   toAssetId: REVOLUT,
   amount: 600,
-  transferredAt: "2026-11-12T09:00:00.000Z",
+  transferredAt: new Date(2026, 10, 12, 10).toISOString(),
   isCreation: false,
 };
 

@@ -6,8 +6,9 @@ export interface FollowAccountsInput {
 }
 
 /**
- * What a comparison leaves in « Mon patrimoine »: the accounts now followed or
- * no longer, never a balance. It never creates an account. `AssetStore.followAccounts` on iOS. The first refusal stops the rest.
+ * Follows or unfollows the accounts a comparison chose, and never records a
+ * balance or creates an account. The first refusal stops the rest.
+ * Mirrors `AssetStore.followAccounts` on iOS.
  */
 export async function followAccounts(
   input: FollowAccountsInput,

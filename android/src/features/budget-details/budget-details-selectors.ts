@@ -119,7 +119,7 @@ export function freeTransactions(
 export interface SeparatedSectionView {
   accountId: string;
   accountName: string;
-  /** Planned-included totals of the whole section, whatever the filters (CA11). */
+  /** Totals of the whole section: the filters never change them. */
   income: number;
   expenses: number;
   sections: DetailsSection[];

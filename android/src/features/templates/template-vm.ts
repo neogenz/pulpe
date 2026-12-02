@@ -101,7 +101,12 @@ export function templateAvailable(lines: TemplateLine[]): number {
 export function propagationAvailableImpact(
   ledger: MonthLedger,
   templateLineId: string,
-  edit: { amount: number; kind: TransactionKind; accountId?: string | null },
+  edit: {
+    amount: number;
+    kind: TransactionKind;
+    accountId?: string | null;
+    assetId?: string | null;
+  },
   context: EffectContext = NO_EFFECT_CONTEXT,
 ): MonthEffect | null {
   const monthLine = ledger.lines.find(

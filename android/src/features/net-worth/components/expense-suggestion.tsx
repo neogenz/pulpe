@@ -24,7 +24,7 @@ interface ExpenseSuggestionProps {
 
 /**
  * An Épargne paid into an account set apart, with no goal, is usually money
- * that gets spent: offer to make it an Expense (CA10).
+ * that gets spent: offer to make it an Expense.
  */
 export function ExpenseSuggestion({
   kind,

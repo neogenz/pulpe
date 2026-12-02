@@ -250,7 +250,6 @@ export function AssetFormSheet({
 
   const leaving = !draft.countsInBudget;
 
-  // The question exists on creation only; its list is the shared one (CA11 to CA13).
   const funding = fundingChoices(assets, draft);
   const asksFunding =
     !isEditing &&

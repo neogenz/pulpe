@@ -55,7 +55,6 @@ export interface CheckableItem extends CheckTarget {
     | { kind: "recurrence"; value: BudgetLine["recurrence"] };
 }
 
-/** What a separated account still has to point, under the budget's own items (CA30). */
 export interface SeparatedToPoint {
   accountId: string;
   accountName: string;

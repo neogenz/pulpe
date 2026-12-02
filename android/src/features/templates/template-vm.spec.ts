@@ -1,5 +1,8 @@
 import type { BudgetLine, TemplateLine } from "pulpe-shared";
 
+import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
+import { NO_EFFECT_CONTEXT } from "@/features/budget-details/month-impact";
+
 import {
   canCreateTemplate,
   MAX_TEMPLATES,
@@ -218,6 +221,19 @@ describe("propagationAvailableImpact", () => {
 
     expect(impact?.delta).toBe(-100);
     expect(impact?.after).toBe((impact?.before ?? 0) - 100);
+  });
+
+  it("moves the account opposite a pointed copy when the edit changes it", () => {
+    const impact = propagationAvailableImpact(
+      ledgerWith([monthLine({ checkedAt: "2026-11-10T10:00:00.000Z" })]),
+      "tpl-rent",
+      { amount: 1200, kind: "expense", assetId: DUPONT },
+      { ...NO_EFFECT_CONTEXT, accounts: separatedAccounts() },
+    );
+
+    expect(impact?.accounts).toContainEqual(
+      expect.objectContaining({ accountId: DUPONT, before: 20_000 }),
+    );
   });
 
   it("is null when the month's copy was changed by hand", () => {

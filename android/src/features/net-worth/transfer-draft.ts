@@ -40,7 +40,6 @@ export function storedTransferDraft(transfer: AssetTransfer): TransferDraft {
   };
 }
 
-/** « Vers » follows « De »: kept, swapped, or the only account left (CA4, CA7). */
 export function changeTransferFrom(
   draft: TransferDraft,
   accounts: readonly SideAccount[],
@@ -101,7 +100,7 @@ export function transferCreateBody(
   };
 }
 
-/** Only what changed; a creation line only ever changes its amount (CA14). */
+/** Only what changed; a creation line sends its amount alone. */
 export function transferUpdateBody(
   draft: TransferDraft,
   stored: AssetTransfer,

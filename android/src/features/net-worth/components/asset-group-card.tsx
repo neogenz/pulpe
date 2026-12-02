@@ -40,7 +40,6 @@ export interface AssetActions {
   remove: (asset: Asset) => void;
   /** « Utiliser par défaut dans le budget », on an active element (CA47). */
   toggleDefault: (asset: Asset) => void;
-  /** « Noter un virement », on an account that offers one (CA1). */
   transfer: (asset: Asset) => void;
 }
 

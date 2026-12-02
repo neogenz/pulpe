@@ -119,7 +119,7 @@ export function transferAccounts(): Asset[] {
       latestRecordedAt: "2026-11-01T08:00:00.000Z",
     }),
     element(REVOLUT, "Revolut", "own", 200, {
-      latestRecordedAt: "2026-11-11T08:00:00.000Z",
+      latestRecordedAt: new Date(2026, 10, 11, 10).toISOString(),
     }),
     element(DUPONT, "Chantier Dupont", "own", 20_000, {
       separatedFromBudget: true,
@@ -127,7 +127,7 @@ export function transferAccounts(): Asset[] {
     }),
     element(MARTIN, "Chantier Martin", "own", 3000, {
       separatedFromBudget: true,
-      latestRecordedAt: "2026-11-12T08:30:00.000Z",
+      latestRecordedAt: new Date(2026, 10, 12, 9, 30).toISOString(),
     }),
     element(LYON, "Chantier Lyon", "own", 1000, {
       currency: "EUR",

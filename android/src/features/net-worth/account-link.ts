@@ -1,6 +1,5 @@
 import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 
-/** Absent with the flag off or with no account to choose from (CA2, CA4, CA28). */
 export function isAccountFieldShown(
   isFlagOn: boolean,
   choices: AccountChoices<Asset>,
@@ -36,7 +35,7 @@ export function accountConflicts(
 
 /**
  * A counterpart that lands on the prefilled default account puts « Compte »
- * back on « Aucun » (CA45); one chosen on purpose stays, with the CA25 message.
+ * back on « Aucun », since nobody chose it; one chosen on purpose stays, with its message.
  */
 export function accountAfterLinkChange(
   account: string | null,

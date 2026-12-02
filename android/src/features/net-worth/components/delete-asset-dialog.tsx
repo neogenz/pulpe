@@ -63,7 +63,6 @@ export function DeleteAssetDialog({
           onDismiss();
         }}
         confirmDisabled={!impact.isSuccess}
-        isLoading={impact.isPending}
         error={impact.isError ? t("netWorth.form.impactError") : null}
         secondaryLabel={
           asset.archivedAt === null ? t("netWorth.archiveInstead") : undefined

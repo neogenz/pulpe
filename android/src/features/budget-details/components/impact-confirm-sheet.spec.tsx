@@ -146,7 +146,7 @@ describe("the account lines of a transfer (PUL-393 CA10)", () => {
         before: 200,
         after: 200,
         currency: "CHF",
-        includedIn: "2026-11-11T08:00:00.000Z",
+        includedIn: new Date(2026, 10, 11, 10).toISOString(),
       },
     ]);
 

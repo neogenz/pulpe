@@ -290,7 +290,7 @@ export function TransactionSheet({
     remainingAfterWithdrawal,
   });
 
-  // Both sides: a prévision of a separated account can be chosen too (CA12).
+  // Both sides: a prévision of a separated account can be chosen too.
   const month = details.data === undefined ? null : monthOf(details.data);
   const lines = month?.lines ?? [];
   const transactions = month?.transactions ?? [];

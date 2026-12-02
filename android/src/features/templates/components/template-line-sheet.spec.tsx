@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import type { TemplateLine } from "pulpe-shared";
 
+import type { MonthLedger } from "@/features/budget-details/month-impact";
 import { hapticSuccess } from "@/core/ui/haptics";
 import {
   COMPTE_COMMUN,
@@ -649,6 +650,41 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
       { assetId: COMPTE_COMMUN },
     );
+  });
+
+  it("announces the opposite account a propagation moves on a pointed forecast", async () => {
+    const line = { ...existingLine, assetId: null } as TemplateLine;
+    const monthLedger = {
+      lines: [
+        {
+          id: "month-line",
+          budgetId: "budget-1",
+          templateLineId: "line-1",
+          savingsGoalId: null,
+          assetId: null,
+          name: "Ancien nom",
+          amount: 100,
+          kind: "expense",
+          recurrence: "fixed",
+          isManuallyAdjusted: false,
+          checkedAt: "2026-11-10T10:00:00.000Z",
+        },
+      ],
+      transactions: [],
+      rollover: 0,
+    } as unknown as MonthLedger;
+    const view = await render(
+      <TemplateLineSheet
+        {...baseProps}
+        line={line}
+        propagationCount={3}
+        monthLedger={monthLedger}
+      />,
+    );
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(view.getByText(/Compte commun : .*4.000.* → .*4.100/)).toBeTruthy();
   });
 
   it("CA2 the flag off drops the field and the assetId from a creation", async () => {

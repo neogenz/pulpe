@@ -13,7 +13,6 @@ export interface LineSections {
   margin: BudgetLine[];
   over: BudgetLine[];
   others: BudgetLine[];
-  /** The prévisions of each separated account, under its name (CA12). */
   separated: { accountId: string; accountName: string; lines: BudgetLine[] }[];
   /** What each sorted line has left, keyed by line id. */
   available: ReadonlyMap<string, number>;

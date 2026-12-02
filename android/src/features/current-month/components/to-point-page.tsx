@@ -114,7 +114,6 @@ function ToPoint({ month }: { month: LoadedMonth }) {
   });
   const own = toPointIn(transactions, budgetLines);
   const { movements, lines } = own;
-  // Under the budget's own items, one group per separated account (CA30).
   const groups = separatedAccounts
     .map((section) => ({
       ...section,

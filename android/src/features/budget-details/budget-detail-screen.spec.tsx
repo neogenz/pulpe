@@ -368,6 +368,9 @@ jest.mock("./components/transaction-row", () => {
     ),
   };
 });
+jest.mock("./components/separated-account-section", () => ({
+  SeparatedAccountHeader: () => null,
+}));
 jest.mock("./components/details-filter-bar", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
@@ -621,6 +624,24 @@ it("filters, searches and navigates between rendered budget months", async () =>
   await fireEvent.press(view.getByText("month:budget-2"));
   expect(router.replace).toHaveBeenCalledWith("/budget/budget-2");
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2026);
+});
+
+it("counts the separated forecasts its filtered list shows", async () => {
+  const details = readyDetails();
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 150 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("rail:shown:over=1")).toBeTruthy();
 });
 
 it("loads the previous-year neighbor when January opens directly", async () => {
