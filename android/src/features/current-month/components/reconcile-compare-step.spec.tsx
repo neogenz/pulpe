@@ -85,6 +85,8 @@ function renderStep(
     oweTotal: null,
     checkingId: null,
     isBusy: false,
+    isRereadFailed: false,
+    onRetryReread: jest.fn(),
     onCheck: jest.fn(),
     onRemoveOwe: jest.fn(),
     onViewOthers: jest.fn(),
@@ -313,6 +315,7 @@ describe("a saving among the suggestions", () => {
         comparison={comparison}
         currency="CHF"
         isBusy={false}
+        isRecordBlocked={false}
         isRecording={false}
         onLeave={jest.fn()}
         onDismiss={jest.fn()}

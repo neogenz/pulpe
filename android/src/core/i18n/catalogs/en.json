@@ -1010,7 +1010,7 @@
           "oweHint": "PayPal, Klarna, scheduled bill",
           "fromNetWorth": "From My net worth"
         },
-        "separatedQuestion": "Is some of this money in a separate account?",
+        "separatedQuestion": "Is part of this money in a separate account?",
         "separatedChoose": "Choose"
       },
       "compare": {
@@ -1055,9 +1055,11 @@
         "cardQuestion": "Did you pay by credit card, PayPal or Klarna?",
         "atBank": "At the bank",
         "deduction": "Of which %{name}",
-        "forBudget": "For your budget"
+        "forBudget": "For your budget",
+        "separatedStale": "I couldn't update the chosen accounts' values.",
+        "separatedRetry": "Try again"
       },
-      "followFailed": "Comparison done, but I couldn't remember your accounts.",
+      "followFailed": "Comparison done, but I couldn't keep your accounts.",
       "guide": {
         "help": "Show the guide again",
         "next": "Next",
@@ -1114,7 +1116,7 @@
       },
       "separated": {
         "title": "Separate accounts",
-        "hint": "Tick the ones whose money is in an account you are comparing.",
+        "hint": "Tick the ones whose money sits in an account you're comparing.",
         "done": "OK"
       }
     },

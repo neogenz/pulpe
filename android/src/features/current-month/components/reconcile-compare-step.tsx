@@ -58,6 +58,9 @@ interface ReconcileCompareStepProps {
   oweTotal: number | null;
   checkingId: string | null;
   isBusy: boolean;
+  /** The chosen accounts' values could not be read again: the figures are stale. */
+  isRereadFailed: boolean;
+  onRetryReread: () => void;
   onCheck: (row: SuggestionRow) => void;
   onRemoveOwe: () => void;
   onViewOthers: () => void;
@@ -77,6 +80,8 @@ export function ReconcileCompareStep({
   oweTotal,
   checkingId,
   isBusy,
+  isRereadFailed,
+  onRetryReread,
   onCheck,
   onRemoveOwe,
   onViewOthers,
@@ -152,6 +157,17 @@ export function ReconcileCompareStep({
           </Text>
         </View>
       </View>
+
+      {isRereadFailed && (
+        <View style={styles.stale} testID="reconcile-stale">
+          <Text variant="bodyMedium" style={styles.grow}>
+            {t("home.reconcile.compare.separatedStale")}
+          </Text>
+          <Button mode="text" onPress={onRetryReread} disabled={isBusy}>
+            {t("home.reconcile.compare.separatedRetry")}
+          </Button>
+        </View>
+      )}
 
       {screen === "matched" ? (
         <>
@@ -509,6 +525,8 @@ interface ReconcileCompareActionsProps {
   comparison: Comparison;
   currency: SupportedCurrency;
   isBusy: boolean;
+  /** Stale accounts' values: « Noter l'écart » would count a pointed movement twice. */
+  isRecordBlocked: boolean;
   isRecording: boolean;
   /** [Terminer], « Laisser comme ça » and « Non, laisser comme ça »: completed, nothing written. */
   onLeave: () => void;
@@ -524,6 +542,7 @@ export function ReconcileCompareActions({
   comparison,
   currency,
   isBusy,
+  isRecordBlocked,
   isRecording,
   onLeave,
   onDismiss,
@@ -604,7 +623,7 @@ export function ReconcileCompareActions({
           { amount: money(Math.abs(gap), currency) },
         )}
         onPress={onRecord}
-        isDisabled={isBusy}
+        isDisabled={isBusy || isRecordBlocked}
         isLoading={isRecording}
       />
       <Text
@@ -710,6 +729,7 @@ const styles = StyleSheet.create({
   figures: { alignItems: "flex-end" },
   stacked: { alignItems: "flex-start" },
   grow: { flex: 1 },
+  stale: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   struck: { textDecorationLine: "line-through" },
   found: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   mark: {

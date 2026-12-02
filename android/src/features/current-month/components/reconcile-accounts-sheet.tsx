@@ -144,6 +144,9 @@ export function ReconcileAccountsSheet({
   // moves with each one, so nothing is written or ended meanwhile.
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [hasPointFailed, setPointFailed] = useState(false);
+  // The last re-read of the chosen accounts' values failed: the gap still counts
+  // the old ones, so noting it would count a pointed movement twice.
+  const [hasRereadFailed, setRereadFailed] = useState(false);
   // Asked before the adjustment is saved: afterwards the server always says yes.
   useEffect(() => {
     if (isVisible) void loadFirstMovementState();
@@ -158,6 +161,7 @@ export function ReconcileAccountsSheet({
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [isSeparatedOpen, setSeparatedOpen] = useState(false);
   const chosen = separated.filter(({ id }) => chosenIds.includes(id));
+  if (chosen.length === 0 && hasRereadFailed) setRereadFailed(false);
   // My accounts as this opening found them: its rows are seeded once, and a
   // refetch never reshuffles them. `undefined` until they are read, `null`
   // when « Mon patrimoine » is off: plain lines, nothing written there.
@@ -435,13 +439,18 @@ export function ReconcileAccountsSheet({
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
       // The chosen accounts' values moved with the pointing: the gap reads them again.
-      await reread();
+      if (chosen.length > 0) setRereadFailed(!(await reread()));
       setCheckingId(null);
     }
   }
 
+  async function retryReread() {
+    setRereadFailed(!(await reread()));
+  }
+
   function record() {
     if (comparison === null || comparison.gap === 0) return;
+    if (hasRereadFailed) return;
     if (isBusy || isSubmitting.current || isCompleted.current) return;
     isSubmitting.current = true;
 
@@ -536,6 +545,7 @@ export function ReconcileAccountsSheet({
             comparison={comparison}
             currency={currency}
             isBusy={isBusy}
+            isRecordBlocked={hasRereadFailed}
             isRecording={create.isPending}
             onLeave={leave}
             onDismiss={() => setDismissed(true)}
@@ -612,6 +622,8 @@ export function ReconcileAccountsSheet({
             oweTotal={oweTotal}
             checkingId={checkingId}
             isBusy={isBusy}
+            isRereadFailed={hasRereadFailed}
+            onRetryReread={() => void retryReread()}
             onCheck={(row) => void check(row)}
             onRemoveOwe={removeOwe}
             onViewOthers={viewItemsToCheck}

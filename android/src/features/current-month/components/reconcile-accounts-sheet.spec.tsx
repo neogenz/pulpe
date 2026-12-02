@@ -61,7 +61,7 @@ const mockNetWorth: {
   isOn: false,
   isFetching: false,
   data: undefined,
-  refetch: jest.fn(() => Promise.resolve()),
+  refetch: jest.fn(() => Promise.resolve({ isError: false })),
 };
 /** `null`: flag off. `undefined`: still loading. Else the flag is on with this data. */
 function offer(linked: LinkedAccounts | null | undefined) {
@@ -1751,6 +1751,84 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
       /17’000\.00/,
     );
+  });
+
+  it("reads the values again only when an account is chosen", async () => {
+    const plain: Transaction = {
+      ...carreleur,
+      id: "t-plain",
+      name: "Essence",
+      amount: 60,
+      accountId: undefined,
+    };
+    offered(dupont);
+    const view = await renderSheet(FIVE_THOUSAND, [plain]).view;
+    await reachVerdict(view, "4940");
+
+    mockNetWorth.refetch.mockClear();
+    await fireEvent.press(view.getByText("Essence"));
+    expect(mockToggle.mutateAsync).toHaveBeenCalled();
+    expect(mockNetWorth.refetch).not.toHaveBeenCalled();
+  });
+
+  describe("when the values cannot be read again", () => {
+    const STALE = "home.reconcile.compare.separatedStale";
+    const RETRY = "home.reconcile.compare.separatedRetry";
+
+    async function pointCarreleur() {
+      offered(dupont);
+      const view = await renderSheet(FIVE_THOUSAND, [], [], false, [
+        section("dupont", [carreleur]),
+      ]).view;
+      await choose(view, "dupont");
+      await reachVerdict(view, "22000");
+      mockNetWorth.refetch.mockClear();
+      mockNetWorth.refetch.mockResolvedValueOnce({ isError: true });
+      await fireEvent.press(view.getByText("Carreleur"));
+      return view;
+    }
+
+    async function dismissToNote(
+      view: Awaited<ReturnType<typeof renderSheet>["view"]>,
+    ) {
+      await fireEvent.press(
+        view.getByText("home.reconcile.compare.noExpenseMatches"),
+      );
+      return view.getByText(NOTE_EXPENSE);
+    }
+
+    it("says so, keeps « Noter l'écart » off, and a retry that reads clears it", async () => {
+      const view = await pointCarreleur();
+      expect(view.getByText(STALE)).toBeTruthy();
+      const note = await dismissToNote(view);
+      expect(note.parent).toHaveProp("accessibilityState", {
+        busy: false,
+        disabled: true,
+      });
+      await fireEvent.press(note);
+      expect(mockCreate.mutate).not.toHaveBeenCalled();
+
+      await fireEvent.press(view.getByText(RETRY));
+      expect(mockNetWorth.refetch).toHaveBeenCalledTimes(2);
+      expect(view.queryByText(STALE)).toBeNull();
+      await fireEvent.press(view.getByText(NOTE_EXPENSE));
+      expect(mockCreate.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it("forgets the failure once no account is chosen any more", async () => {
+      const view = await pointCarreleur();
+      expect(view.getByText(STALE)).toBeTruthy();
+
+      await fireEvent.press(view.getByLabelText("android-back"));
+      await choose(view, "dupont");
+      await reachVerdict(view, "22000");
+      expect(view.queryByText(STALE)).toBeNull();
+      // Choosing it again does not bring the old failure back.
+      await fireEvent.press(view.getByLabelText("android-back"));
+      await choose(view, "dupont");
+      await reachVerdict(view, "22000");
+      expect(view.queryByText(STALE)).toBeNull();
+    });
   });
 
   it("follows no chosen account, and starts the next comparison with none (CA6)", async () => {

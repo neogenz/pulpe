@@ -1,6 +1,7 @@
 import {
   availableAfterNote,
   bankBreakdown,
+  chosenUncheckedMovements,
   type Asset,
   type BudgetLine,
   type ComparisonScreen,
@@ -135,21 +136,29 @@ export function buildComparison(input: {
     chosen,
   });
   const { bank: onAccounts, compared, gap } = breakdown;
-  const chosenIds = new Set(chosen.map(({ id }) => id));
-  const chosenSections = separatedAccounts.filter(({ accountId }) =>
-    chosenIds.has(accountId),
-  );
-  const separatedLines = chosenSections.flatMap((s) => s.budgetLines);
-  const separatedTransactions = chosenSections.flatMap((s) => s.transactions);
   const comparedBefore =
     input.comparedBefore === compared ? null : input.comparedBefore;
-  const suggestions = rankedPointingCandidates(gap, budgetLines, transactions, {
-    accounts: chosen,
-    budgetLines: separatedAccounts.flatMap((s) => s.budgetLines),
-    transactions: separatedAccounts.flatMap((s) => s.transactions),
-    baseCurrency: input.currency,
-    now: input.today.toISOString(),
-  }).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
+  const separatedLines = separatedAccounts.flatMap((s) => s.budgetLines);
+  const separatedTransactions = separatedAccounts.flatMap(
+    (s) => s.transactions,
+  );
+  // Nothing chosen: today's ranking, no separated candidate at all.
+  const separated =
+    chosen.length > 0
+      ? {
+          accounts: chosen,
+          budgetLines: separatedLines,
+          transactions: separatedTransactions,
+          baseCurrency: input.currency,
+          now: input.today.toISOString(),
+        }
+      : undefined;
+  const suggestions = rankedPointingCandidates(
+    gap,
+    budgetLines,
+    transactions,
+    separated,
+  ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
     const item =
       source === "budgetLine"
         ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
@@ -173,11 +182,12 @@ export function buildComparison(input: {
     ];
   });
   // What the « À pointer » page lists: unchecked movements and prévisions, savings withdrawals aside.
+  const chosenUnchecked = separated && chosenUncheckedMovements(separated);
   const toCheckCount =
-    [...transactions, ...separatedTransactions].filter(
+    [...transactions, ...(chosenUnchecked?.transactions ?? [])].filter(
       (transaction) => transaction.checkedAt === null,
     ).length +
-    [...budgetLines, ...separatedLines].filter(
+    [...budgetLines, ...(chosenUnchecked?.budgetLines ?? [])].filter(
       (line) => line.checkedAt === null && isPointableLine(line),
     ).length;
 

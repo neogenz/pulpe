@@ -61,6 +61,7 @@ export function useReconcileSeparatedAccounts(
   return {
     accounts: isEnabled ? accounts : [],
     // `refetch` ignores `enabled`: with the flag off nothing is read.
-    reread: () => (isEnabled ? refetch() : Promise.resolve()),
+    // True once the values are the server's; false when the read failed and the old ones stay.
+    reread: async () => !isEnabled || !(await refetch()).isError,
   };
 }

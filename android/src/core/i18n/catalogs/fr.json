@@ -1055,7 +1055,9 @@
         "cardQuestion": "Tu as payé par carte de crédit, PayPal ou Klarna ?",
         "atBank": "À la banque",
         "deduction": "Dont %{name}",
-        "forBudget": "Pour ton budget"
+        "forBudget": "Pour ton budget",
+        "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
+        "separatedRetry": "Réessayer"
       },
       "followFailed": "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
       "guide": {

@@ -1,12 +1,22 @@
-import type {
-  BudgetLine,
-  SeparatedAccountMovements,
-  Transaction,
+import {
+  type BudgetLine,
+  rankedPointingCandidates,
+  type SeparatedAccountMovements,
+  type Transaction,
 } from "pulpe-shared";
 
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import { buildAdjustmentPayload, buildComparison } from "./reconciliation";
+
+jest.mock("pulpe-shared", () => {
+  const actual = jest.requireActual("pulpe-shared");
+  return {
+    ...actual,
+    rankedPointingCandidates: jest.fn(actual.rankedPointingCandidates),
+  };
+});
+const ranking = jest.mocked(rankedPointingCandidates);
 
 // Parsing, total and verdict are shared with the web: their cases live in
 // `shared/src/calculators/account-reconciliation.spec.ts`.
@@ -259,7 +269,9 @@ describe("buildComparison", () => {
         onAccountsCents: 2_200_000,
         separatedAccounts: [
           section(DUPONT, [carreleur]),
-          section("commun", [{ ...carreleur, id: "t-other", name: "Autre" }]),
+          section("commun", [
+            { ...carreleur, id: "t-other", name: "Autre", accountId: "commun" },
+          ]),
         ],
       });
 
@@ -268,6 +280,17 @@ describe("buildComparison", () => {
         { name: "Carreleur", source: "transaction", settles: true },
       ]);
       expect(comparison.othersCount).toBe(0);
+    });
+
+    it("hands the ranking the separated candidates only once an account is chosen", () => {
+      ranking.mockClear();
+      const sections = [section(DUPONT, [carreleur])];
+
+      buildComparison({ ...onBank, chosen: [], separatedAccounts: sections });
+      expect(ranking.mock.calls[0][3]).toBeUndefined();
+
+      buildComparison({ ...onBank, separatedAccounts: sections });
+      expect(ranking.mock.calls[1][3]).toMatchObject({ accounts: [dupont] });
     });
 
     it("offers no separated movement without a chosen account", () => {

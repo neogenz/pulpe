@@ -1055,7 +1055,9 @@
         "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?",
         "atBank": "Bei der Bank",
         "deduction": "Davon %{name}",
-        "forBudget": "Für dein Budget"
+        "forBudget": "Für dein Budget",
+        "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
+        "separatedRetry": "Erneut versuchen"
       },
       "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "guide": {
