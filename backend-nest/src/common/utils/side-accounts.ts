@@ -14,29 +14,6 @@ import type { SupabaseClient } from '../../types/supabase-helpers';
 /** A side account with the name its section is titled with. */
 export type NamedSideAccount = SideAccount & { name: string };
 
-const SIDE_ACCOUNT_COLUMNS =
-  'id, name, direction, archived_at, separated_from_budget, currency';
-
-/** The one place an `asset` row becomes a side account. */
-export function toNamedSideAccount(row: {
-  id: string;
-  name: string;
-  direction: string;
-  archived_at: string | null;
-  separated_from_budget: boolean;
-  currency: string;
-}): NamedSideAccount {
-  return {
-    id: row.id,
-    name: row.name,
-    // The CHECK constraints on the table guarantee both values.
-    direction: row.direction as AssetDirection,
-    archivedAt: row.archived_at,
-    separatedFromBudget: row.separated_from_budget,
-    currency: row.currency as SupportedCurrency,
-  };
-}
-
 /**
  * Every account of the caller, archived ones included: a separated
  * account keeps its movements apart after it is archived. One query tells a
@@ -48,10 +25,18 @@ export async function fetchSideAccounts(
 ): Promise<NamedSideAccount[]> {
   const { data, error } = await client
     .from('asset')
-    .select(SIDE_ACCOUNT_COLUMNS)
+    .select('id, name, direction, archived_at, separated_from_budget, currency')
     .eq('user_id', userId);
   if (error) throw error;
-  return data.map(toNamedSideAccount);
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    // The CHECK constraints on the table guarantee both values.
+    direction: row.direction as AssetDirection,
+    archivedAt: row.archived_at,
+    separatedFromBudget: row.separated_from_budget,
+    currency: row.currency as SupportedCurrency,
+  }));
 }
 
 /**

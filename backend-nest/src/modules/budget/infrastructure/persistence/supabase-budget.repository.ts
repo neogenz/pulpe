@@ -985,12 +985,7 @@ export class SupabaseBudgetRepository
     return aggregatesMap;
   }
 
-  async fetchHistoryData(
-    budgets: { id: string; month: number; year: number }[],
-  ): Promise<HistoryMonth[]> {
-    if (budgets.length === 0) return [];
-    const budgetIds = budgets.map((b) => b.id);
-
+  async #fetchHistoryRows(budgetIds: string[]) {
     const supabase = this.supabaseProvider.client;
     // Paged for the same reason as `fetchBudgetAggregates`: the drift prior reads
     // every previous budget at once, so it crosses PostgREST's row cap first.
@@ -1037,6 +1032,17 @@ export class SupabaseBudgetRepository
       allTransactions,
       accounts,
     );
+    return { budgetLines, transactions };
+  }
+
+  async fetchHistoryData(
+    budgets: { id: string; month: number; year: number }[],
+  ): Promise<HistoryMonth[]> {
+    if (budgets.length === 0) return [];
+    const budgetIds = budgets.map((b) => b.id);
+
+    const { budgetLines, transactions } =
+      await this.#fetchHistoryRows(budgetIds);
 
     const hasEncryptedData =
       budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
