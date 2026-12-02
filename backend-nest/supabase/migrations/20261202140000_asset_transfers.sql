@@ -57,7 +57,11 @@ CREATE POLICY "Users can delete own asset transfers" ON public.asset_transfer
   FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);
 
 REVOKE ALL ON public.asset_transfer FROM anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.asset_transfer TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.asset_transfer TO authenticated;
+-- Only what the API edits: a PATCH sent straight to PostgREST must not move a
+-- line to another owner or turn it into a creation line.
+GRANT UPDATE (from_asset_id, to_asset_id, amount, transferred_at)
+  ON public.asset_transfer TO authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 2. Funded creation: the account, its starting entry and its creation line

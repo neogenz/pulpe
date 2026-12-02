@@ -85,6 +85,19 @@ BEGIN
   SET from_asset_id = v_compte_id, to_asset_id = v_revolut_id
   WHERE id = v_transfer_id;
 
+  -- The owner and the creation flag are fixed at insert: only the columns the
+  -- API edits are writable.
+  BEGIN
+    UPDATE public.asset_transfer SET user_id = v_owner_id WHERE id = v_transfer_id;
+    RAISE EXCEPTION 'FAIL: changing the owner must be refused';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.asset_transfer SET is_creation = true WHERE id = v_transfer_id;
+    RAISE EXCEPTION 'FAIL: changing the creation flag must be refused';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
   -- Another user's transfer is invisible to UPDATE and DELETE.
   UPDATE public.asset_transfer SET amount = 'pirate' WHERE id = v_other_transfer_id;
   IF FOUND THEN RAISE EXCEPTION 'FAIL: foreign transfer update must be hidden by RLS'; END IF;
