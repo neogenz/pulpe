@@ -516,6 +516,16 @@ describe('Dashboard (TestBed)', () => {
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
+      budgetLines: signal([]),
+      transactions: signal([]),
+      separatedAccounts: signal([
+        {
+          accountId: '22222222-2222-4222-8222-222222222222',
+          accountName: 'Chantier Dupont',
+          budgetLines: [],
+          transactions: [],
+        },
+      ]),
       realizedBalance: signal(1499.99),
       realizedIncome: signal(5000),
       realizedExpenses: signal(3380.01),
@@ -836,6 +846,9 @@ describe('Dashboard (TestBed)', () => {
       const { data, isHandset } = openedWith(mockReconcileDialog);
       expect(isHandset).toBe(false);
       expect(data.realized()).toEqual({ balance: 1499.99, available: 3491 });
+      expect(data.ledger()?.separatedAccounts).toEqual(
+        mockStore.separatedAccounts(),
+      );
 
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
@@ -906,7 +919,7 @@ describe('Dashboard (TestBed)', () => {
       );
     });
 
-    it('CA2, CA44: with the flag off the adjustment carries no accountId; on, an explicit null', async () => {
+    it('CA10: the adjustment carries no accountId, flag on or off, so the server applies the default account', async () => {
       const record = async (isNetWorthEnabled: boolean) => {
         const { component, mockReconcileDialog, mockStore } = await setup(
           budgetId,
@@ -923,7 +936,7 @@ describe('Dashboard (TestBed)', () => {
       };
 
       expect(await record(false)).not.toHaveProperty('accountId');
-      expect(await record(true)).toHaveProperty('accountId', null);
+      expect(await record(true)).not.toHaveProperty('accountId');
     });
 
     it('should toast a refusal and report it to the dialog, which keeps the entry', async () => {

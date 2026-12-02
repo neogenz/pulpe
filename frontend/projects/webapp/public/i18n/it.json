@@ -1194,7 +1194,6 @@
         "own": "Ho",
         "owe": "Devo",
         "remove": "Rimuovi {{ name }} dall'elenco",
-        "linkedCaption": "Aggiornato in Il mio patrimonio, dove oggi vale {{amount}}.",
         "cardCaption": "Tutto ciò che devi, acquisti recenti compresi. Non il tuo limite.",
         "cardHelp": "Paghi anche con carta di credito, PayPal o Klarna?",
         "addOwe": "Aggiungi ciò che devo",
@@ -1209,11 +1208,18 @@
           "newHint": "Solo per confrontare",
           "oweTitle": "Una somma che devo",
           "oweHint": "PayPal, Klarna, fattura programmata",
-          "fromNetWorth": "Da Il mio patrimonio",
-          "fromNetWorthHint": "Aggiornato con ciò che digiti"
+          "fromNetWorth": "Da Il mio patrimonio"
+        },
+        "separated": {
+          "question": "Una parte di questi soldi è su un conto separato?",
+          "choose": "Scegli",
+          "title": "Conti separati",
+          "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
+          "ok": "OK",
+          "optionLabel": "{{ name }}, {{ amount }}"
         }
       },
-      "balancesNotSaved": "Confronto fatto, ma non ho potuto salvare i tuoi saldi in Il mio patrimonio.",
+      "balancesNotSaved": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
       "compare": {
         "stepLabel": "Passo 2 di 2",
         "less": "I tuoi conti hanno {{ amount }} in meno di Pulpe",
@@ -1254,7 +1260,10 @@
         "toSpend": "Da spendere questo mese",
         "finish": "Fatto",
         "entryName": "Scarto con i miei conti",
-        "seeOtherReasons": "Vedi le altre ragioni"
+        "seeOtherReasons": "Vedi le altre ragioni",
+        "atBank": "In banca",
+        "separatedLine": "Di cui {{ name }}",
+        "forBudget": "Per il tuo budget"
       },
       "reasons": {
         "label": "Altre ragioni",

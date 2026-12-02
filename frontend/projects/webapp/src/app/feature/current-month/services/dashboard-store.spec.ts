@@ -736,6 +736,48 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.transactions()[0].checkedAt).not.toBeNull();
     });
 
+    it('should point a movement of a separated account in its section, never in the budget list', async () => {
+      const sepTx = createMockTransaction({
+        id: 'tx-sep',
+        accountId: 'chantier',
+        checkedAt: null,
+      });
+      const mocks = createMocks();
+      mocks.budgetApi.getDashboardData$.mockReturnValue(
+        of({
+          budget: createMockBudget(),
+          transactions: [],
+          budgetLines: [],
+          separatedAccounts: [
+            {
+              accountId: 'chantier',
+              accountName: 'Chantier Dupont',
+              budgetLines: [],
+              transactions: [sepTx],
+            },
+          ],
+        }),
+      );
+      mocks.budgetApi.toggleTransactionCheck$.mockReturnValue(
+        of({ success: true, data: {} }),
+      );
+      const { store } = setup(mocks);
+      TestBed.tick();
+      await vi.waitFor(() => {
+        expect(store.separatedAccounts()).toHaveLength(1);
+      });
+
+      expect(await store.checkTransaction('tx-sep')).toBeNull();
+
+      expect(mocks.budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
+        'tx-sep',
+      );
+      expect(store.transactions()).toEqual([]);
+      expect(
+        store.separatedAccounts()[0].transactions[0].checkedAt,
+      ).not.toBeNull();
+    });
+
     it('should leave it unpointed and give a reason when the toggle fails', async () => {
       const { store } = await setupWithMovement(
         throwError(() => new Error('API error')),

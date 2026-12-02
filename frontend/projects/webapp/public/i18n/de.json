@@ -1194,7 +1194,6 @@
         "own": "Ich habe",
         "owe": "Ich schulde",
         "remove": "{{ name }} aus der Liste entfernen",
-        "linkedCaption": "In Mein Vermögen aktualisiert, wo es heute {{amount}} wert ist.",
         "cardCaption": "Alles, was du schuldest, auch die letzten Einkäufe. Nicht dein Limit.",
         "cardHelp": "Zahlst du auch mit Kreditkarte, PayPal oder Klarna?",
         "addOwe": "Hinzufügen, was ich schulde",
@@ -1209,11 +1208,18 @@
           "newHint": "Nur zum Vergleichen",
           "oweTitle": "Ein Betrag, den ich schulde",
           "oweHint": "PayPal, Klarna, geplante Rechnung",
-          "fromNetWorth": "Aus Mein Vermögen",
-          "fromNetWorthHint": "Wird mit deiner Eingabe aktualisiert"
+          "fromNetWorth": "Aus Mein Vermögen"
+        },
+        "separated": {
+          "question": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
+          "choose": "Auswählen",
+          "title": "Getrennte Konten",
+          "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
+          "ok": "OK",
+          "optionLabel": "{{ name }}, {{ amount }}"
         }
       },
-      "balancesNotSaved": "Vergleich erledigt, aber ich konnte deine Salden nicht in Mein Vermögen speichern.",
+      "balancesNotSaved": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "compare": {
         "stepLabel": "Schritt 2 von 2",
         "less": "Deine Konten haben {{ amount }} weniger als Pulpe",
@@ -1254,7 +1260,10 @@
         "toSpend": "Diesen Monat auszugeben",
         "finish": "Fertig",
         "entryName": "Abweichung zu meinen Konten",
-        "seeOtherReasons": "Andere Gründe ansehen"
+        "seeOtherReasons": "Andere Gründe ansehen",
+        "atBank": "Bei der Bank",
+        "separatedLine": "Davon {{ name }}",
+        "forBudget": "Für dein Budget"
       },
       "reasons": {
         "label": "Andere Gründe",

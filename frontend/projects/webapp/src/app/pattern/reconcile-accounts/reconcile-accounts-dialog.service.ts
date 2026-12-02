@@ -1,20 +1,17 @@
 import { inject, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import {
-  FEATURE_FLAGS,
-  type NetWorth,
-  type SupportedCurrency,
-} from 'pulpe-shared';
+import { FEATURE_FLAGS, type SupportedCurrency } from 'pulpe-shared';
 import { firstValueFrom } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
-import { AssetApi, NET_WORTH_CACHE_KEY } from '@core/asset/asset-api';
+import { AssetApi } from '@core/asset/asset-api';
 import { loadNetWorth } from '@core/asset/net-worth';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
   ReconcileAccountsDialog,
   type ReconcileAccountsDialogData,
   type ReconcileNetWorth,
+  toReconcileNetWorth,
 } from './reconcile-accounts-dialog';
 
 @Service()
@@ -80,26 +77,17 @@ export class ReconcileAccountsDialogService {
     }
   }
 
-  // A failed read is already reported by the HTTP interceptor; the user loses
-  // only the link to « Mon patrimoine » and reconciles as before.
+  // Read from the server, not the shared cache: the deduction of a separated
+  // account is its value today. A failed read is already reported by the HTTP
+  // interceptor; the user loses only « Mon patrimoine » and reconciles as before.
   async #readNetWorth(
     currency: SupportedCurrency,
   ): Promise<ReconcileNetWorth | null> {
     try {
-      const cache = this.#assetApi.cache;
-      if (!cache.get<NetWorth>(NET_WORTH_CACHE_KEY)?.fresh) {
-        await cache.prefetch(NET_WORTH_CACHE_KEY, () =>
-          firstValueFrom(loadNetWorth(this.#assetApi)),
-        );
-      }
-      const netWorth = cache.get<NetWorth>(NET_WORTH_CACHE_KEY)?.data;
-      if (!netWorth) return null;
-      return {
-        categories: netWorth.categories,
-        items: netWorth.assets.filter(
-          (asset) => asset.archivedAt === null && asset.currency === currency,
-        ),
-      };
+      return toReconcileNetWorth(
+        await firstValueFrom(loadNetWorth(this.#assetApi)),
+        currency,
+      );
     } catch {
       return null;
     }

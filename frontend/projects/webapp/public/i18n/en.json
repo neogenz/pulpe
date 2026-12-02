@@ -1194,7 +1194,6 @@
         "own": "I have",
         "owe": "I owe",
         "remove": "Remove {{ name }} from the list",
-        "linkedCaption": "Updated in My net worth, where it's worth {{amount}} today.",
         "cardCaption": "Everything you owe, recent purchases included. Not your limit.",
         "cardHelp": "Do you also pay by credit card, PayPal or Klarna?",
         "addOwe": "Add what I owe",
@@ -1209,11 +1208,18 @@
           "newHint": "Just to compare",
           "oweTitle": "An amount I owe",
           "oweHint": "PayPal, Klarna, scheduled bill",
-          "fromNetWorth": "From My net worth",
-          "fromNetWorthHint": "Updated with what you type"
+          "fromNetWorth": "From My net worth"
+        },
+        "separated": {
+          "question": "Is part of this money in a separate account?",
+          "choose": "Choose",
+          "title": "Separate accounts",
+          "hint": "Tick the ones whose money sits in an account you're comparing.",
+          "ok": "OK",
+          "optionLabel": "{{ name }}, {{ amount }}"
         }
       },
-      "balancesNotSaved": "Comparison done, but I couldn't save your balances in My net worth.",
+      "balancesNotSaved": "Comparison done, but I couldn't keep your accounts.",
       "compare": {
         "stepLabel": "Step 2 of 2",
         "less": "Your accounts hold {{ amount }} less than Pulpe",
@@ -1254,7 +1260,10 @@
         "toSpend": "To spend this month",
         "finish": "Done",
         "entryName": "Gap with my accounts",
-        "seeOtherReasons": "See other reasons"
+        "seeOtherReasons": "See other reasons",
+        "atBank": "At the bank",
+        "separatedLine": "Of which {{ name }}",
+        "forBudget": "For your budget"
       },
       "reasons": {
         "label": "Other reasons",

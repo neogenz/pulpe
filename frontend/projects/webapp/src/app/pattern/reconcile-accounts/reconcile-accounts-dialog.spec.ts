@@ -88,10 +88,22 @@ const REVOLUT = linkedAsset({
   inPulpe: false,
 });
 
+// The month's separated movements, left out unless a scenario is about them.
+type SpecLedger = Omit<ReconcileLedger, 'separatedAccounts'> &
+  Partial<Pick<ReconcileLedger, 'separatedAccounts'>>;
+const withSeparated = (ledger: SpecLedger): ReconcileLedger => ({
+  separatedAccounts: [],
+  ...ledger,
+});
+
 async function setup(
   options: {
     realized?: RealizedPosition;
-    ledger?: ReconcileLedger;
+    ledger?: SpecLedger;
+    /** The separated accounts « Choisir » offers; left out, none. */
+    separated?: Asset[];
+    /** What the server answers after a pointing, for the next read of the accounts. */
+    reread?: () => Asset[];
     checkItem?: ReconcileAccountsDialogData['checkItem'];
     /** What the server says about past comparisons; `'error'` refuses it. */
     recordAdjustment?: ReconcileAccountsDialogData['recordAdjustment'];
@@ -102,7 +114,7 @@ async function setup(
     /** Names and sides remembered on this device. */
     free?: { name: string; side: 'own' | 'owe' }[];
     /** What the reasons sheet answers. */
-    sheetAnswer?: string;
+    sheetAnswer?: unknown;
     payDayOfMonth?: number;
   } = {},
 ) {
@@ -129,7 +141,7 @@ async function setup(
     options.realized ?? REALIZED,
   );
   const ledger = signal<ReconcileLedger | null>(
-    options.ledger ?? { budgetLines: [], transactions: [] },
+    withSeparated(options.ledger ?? { budgetLines: [], transactions: [] }),
   );
   const data: ReconcileAccountsDialogData = {
     realized,
@@ -142,6 +154,7 @@ async function setup(
     netWorth: options.accounts
       ? {
           items: options.accounts,
+          separated: options.separated ?? [],
           categories: [{ id: CATEGORY_ID, name: 'Comptes', total: 0 }],
         }
       : null,
@@ -152,6 +165,23 @@ async function setup(
     update$: vi.fn(() => of({ success: true as const, data: UBS })),
     create$: vi.fn(() => of({ success: true as const, data: UBS })),
     createCategory$: vi.fn(),
+    getNetWorth$: vi.fn(() =>
+      of({
+        success: true as const,
+        data: {
+          totals: {
+            baseCurrency: 'CHF' as const,
+            gross: 0,
+            debts: 0,
+            net: 0,
+            incomplete: false,
+          },
+          categories: [],
+          assets: options.reread?.() ?? [],
+          rates: {},
+        },
+      }),
+    ),
     recordSnapshots$: vi.fn(
       options.recordSnapshots ??
         (() =>
@@ -222,7 +252,9 @@ async function setup(
     dialogRef,
     data,
     realized,
-    ledger,
+    ledger: {
+      set: (next: SpecLedger) => ledger.set(withSeparated(next)),
+    },
     postHog,
     assetApi,
     snackBar,
@@ -1069,20 +1101,196 @@ describe('ReconcileAccountsDialog', () => {
     });
   });
 
-  describe('balances in « Mon patrimoine »', () => {
-    it('should save the balances once when the dialog goes without close(), as on browser back', async () => {
+  describe('separated accounts', () => {
+    const CHANTIER = linkedAsset({
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Chantier Dupont',
+      inPulpe: false,
+      separatedFromBudget: true,
+      latestValue: 20_000,
+      recordedValue: 20_000,
+      latestRecordedAt: '2026-11-01T08:00:00.000Z',
+    });
+    const COMMUN = linkedAsset({
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Compte commun',
+      inPulpe: false,
+      separatedFromBudget: true,
+      latestValue: 3_000,
+      latestRecordedAt: '2026-11-01T08:00:00.000Z',
+    });
+    const CARRELEUR = createMockTransaction({
+      id: 'tx-carreleur',
+      name: 'Carreleur',
+      amount: 3_000,
+      kind: 'expense',
+      accountId: CHANTIER.id,
+      checkedAt: null,
+      transactionDate: '2026-11-20T10:00:00+01:00',
+    });
+    const sections = (carreleur = CARRELEUR) => [
+      {
+        accountId: CHANTIER.id,
+        accountName: CHANTIER.name,
+        budgetLines: [],
+        transactions: [carreleur],
+      },
+    ];
+    const PRO = linkedAsset({ name: 'Compte pro' });
+    const pointed = { ...REALIZED, balance: 5_000 };
+
+    it('should ask the question and offer « Choisir » only with an offerable separated account', async () => {
+      const offered = await setup({ accounts: [PRO], separated: [CHANTIER] });
+      expect(offered.byTestId('reconcile-separated')?.textContent).toContain(
+        'Une partie de cet argent est à un compte séparé ?',
+      );
+      expect(
+        offered.byTestId('reconcile-separated-button')?.textContent,
+      ).toContain('Choisir');
+
+      TestBed.resetTestingModule();
+      const none = await setup({ accounts: [PRO], separated: [] });
+      expect(none.byTestId('reconcile-separated')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const flagOff = await setup();
+      expect(flagOff.byTestId('reconcile-separated')).toBeNull();
+    });
+
+    it('should list the chosen names under the question, and compare without the chosen account', async () => {
       const view = await setup({
-        realized: { balance: 900, available: 900 },
-        accounts: [UBS],
+        accounts: [PRO],
+        separated: [CHANTIER, COMMUN],
+        sheetAnswer: [CHANTIER.id],
+        realized: pointed,
       });
-      await compare(view, '4000');
-      await view.click(view.byTestId('reconcile-leave-button'));
+
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '25000');
+
+      expect(view.sheet.open).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          accounts: [CHANTIER, COMMUN],
+          chosenIds: [],
+        }),
+        'Comptes séparés',
+        expect.anything(),
+      );
+      expect(view.byTestId('reconcile-at-bank')?.textContent).toContain(
+        '25’000.00',
+      );
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '20’000.00',
+      );
+      expect(view.byTestId('reconcile-for-budget')?.textContent).toContain(
+        '5’000.00',
+      );
+      expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+        'Pareil des deux côtés',
+      );
+    });
+
+    it('should show the chosen names on step 1 and remember none of them (CA6)', async () => {
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+      });
+
+      await view.click(view.byTestId('reconcile-separated-button'));
+      expect(
+        view.byTestId('reconcile-separated-chosen')?.textContent,
+      ).toContain('Chantier Dupont');
+      view.fixture.destroy();
+      TestBed.resetTestingModule();
+      const next = await setup({ accounts: [PRO], separated: [CHANTIER] });
+
+      expect(next.byTestId('reconcile-separated-chosen')).toBeNull();
+      expect(JSON.stringify({ ...localStorage })).not.toContain(CHANTIER.id);
+    });
+
+    it('should read the values again after a pointing, before handing back the screen (CA5, CA8)', async () => {
+      const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+        realized: pointed,
+        ledger: {
+          budgetLines: [],
+          transactions: [],
+          separatedAccounts: sections(),
+        },
+        reread: () => [{ ...CHANTIER, latestValue: 17_000 }],
+        checkItem: vi.fn(async () => {
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [],
+            separatedAccounts: sections({
+              ...CARRELEUR,
+              checkedAt: '2026-11-21T10:00:00Z',
+            }),
+          });
+        }),
+      });
+      holder.view = view;
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '22000');
+      expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
+      expect(view.host.textContent).toContain('Carreleur');
+      expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+      expect(view.data.checkItem).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'transaction', id: 'tx-carreleur' }),
+      );
+      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '17’000.00',
+      );
+      expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+        'Pareil des deux côtés',
+      );
+    });
+
+    it('should drop a chosen account that the next read no longer offers', async () => {
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+        reread: () => [],
+      });
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '25000');
+      expect(view.byTestId('reconcile-deduction')).not.toBeNull();
+
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+      expect(view.byTestId('reconcile-deduction')).toBeNull();
+    });
+  });
+
+  describe('followed accounts', () => {
+    it('should save the followed accounts once when the dialog goes without close(), as on browser back', async () => {
+      const view = await setup({
+        realized: { balance: 300, available: 900 },
+        accounts: [UBS, POSTFINANCE],
+      });
+      await view.click(view.byTestId('reconcile-remove-button'));
+      await view.type(view.byTestId('reconcile-amount-input'), '300');
+      await view.click(view.byTestId('reconcile-next-button'));
+      await view.click(view.byTestId('reconcile-finish-button'));
 
       view.fixture.destroy();
 
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledExactlyOnceWith({
-        items: [{ assetId: UBS_ID, value: 4000 }],
+      expect(view.assetApi.update$).toHaveBeenCalledExactlyOnceWith(UBS_ID, {
+        inPulpe: false,
       });
+      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
     });
   });
 
@@ -1401,8 +1609,8 @@ describe('ReconcileAccountsDialog', () => {
           .allByTestId<HTMLInputElement>('reconcile-amount-input')
           .map((input) => input.value),
       ).toEqual(['', '', '']);
-      expect(view.host.textContent).toContain(
-        "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui 12’000.00 CHF.",
+      expect(view.host.textContent).not.toContain(
+        'Mis à jour dans Mon patrimoine',
       );
       expect(view.host.textContent).toContain(
         'Tout ce que tu dois, achats récents compris. Pas ta limite.',
@@ -1420,7 +1628,7 @@ describe('ReconcileAccountsDialog', () => {
       ).toEqual([]);
     });
 
-    it('should record one snapshot batch of the filled linked rows when the adjustment is recorded', async () => {
+    it('should write no balance for the filled linked rows when the adjustment is recorded', async () => {
       const view = await setup({
         accounts: [UBS, POSTFINANCE],
         free: [{ name: 'Cash', side: 'own' }],
@@ -1430,30 +1638,13 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-record-button'));
 
       expect(view.data.recordAdjustment).toHaveBeenCalledTimes(1);
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledTimes(1);
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledWith({
-        items: [{ assetId: UBS_ID, value: 12340 }],
-      });
-      expect(view.assetApi.cache.invalidate).toHaveBeenCalledWith(['assets']);
+      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
+      expect(view.assetApi.update$).not.toHaveBeenCalled();
       expect(view.snackBar.open).not.toHaveBeenCalled();
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
     });
 
-    it('should record the snapshots of an overdraft and of every filled linked row', async () => {
-      const view = await setup({ accounts: [UBS, POSTFINANCE] });
-      await compareOn(view, { 0: '100', 1: '-20.5' });
-
-      await view.click(view.byTestId('reconcile-record-button'));
-
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledWith({
-        items: [
-          { assetId: UBS_ID, value: 100 },
-          { assetId: POSTFINANCE_ID, value: -20.5 },
-        ],
-      });
-    });
-
-    it('should record the snapshots when the accounts are already up to date', async () => {
+    it('should write no balance when the accounts are already up to date', async () => {
       const view = await setup({
         accounts: [UBS],
         realized: { ...REALIZED, balance: 12340 },
@@ -1463,13 +1654,11 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-finish-button'));
 
       expect(view.data.recordAdjustment).not.toHaveBeenCalled();
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledWith({
-        items: [{ assetId: UBS_ID, value: 12340 }],
-      });
+      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
     });
 
-    it('should stop following an account whose row is removed, without a snapshot for it', async () => {
+    it('should stop following an account whose row is removed', async () => {
       const view = await setup({
         accounts: [UBS, POSTFINANCE],
         realized: { ...REALIZED, balance: 300 },
@@ -1487,32 +1676,7 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
         inPulpe: false,
       });
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledWith({
-        items: [{ assetId: POSTFINANCE_ID, value: 300 }],
-      });
-    });
-
-    it('should record a « Je dois » card as typed, from its own side of the total', async () => {
-      const card = linkedAsset({
-        id: '55555555-5555-4555-8555-555555555555',
-        name: 'Carte Cembra',
-        direction: 'owe',
-      });
-      const view = await setup({
-        accounts: [UBS, card],
-        realized: { ...REALIZED, balance: 200 },
-      });
-      await compareOn(view, { 0: '1000', 1: '800' });
-
-      await view.click(view.byTestId('reconcile-finish-button'));
-      await view.render();
-
-      expect(view.assetApi.recordSnapshots$).toHaveBeenCalledWith({
-        items: [
-          { assetId: UBS_ID, value: 1000 },
-          { assetId: card.id, value: 800 },
-        ],
-      });
+      expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
     });
 
     it('should create nothing in Mon patrimoine for a free row, whatever it holds', async () => {
@@ -1593,18 +1757,22 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
     });
 
-    it('should end the same way and say so in a toast when the snapshots are not saved', async () => {
+    it('should end the same way and say so in a toast when the followed accounts are not kept', async () => {
       const view = await setup({
-        accounts: [UBS],
-        recordSnapshots: () => throwError(() => new Error('offline')),
+        accounts: [UBS, POSTFINANCE],
+        realized: { ...REALIZED, balance: 300 },
       });
+      view.assetApi.update$.mockReturnValueOnce(
+        throwError(() => new Error('offline')),
+      );
+      await view.click(view.byTestId('reconcile-remove-button'));
       await compareOn(view, { 0: '1500' });
 
       await view.click(view.byTestId('reconcile-record-button'));
 
       expect(view.snackBar.open).toHaveBeenCalledTimes(1);
       expect(view.snackBar.open).toHaveBeenCalledWith(
-        "Comparaison faite, mais je n'ai pas pu enregistrer tes soldes dans Mon patrimoine.",
+        "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
         'Fermer',
         expect.objectContaining({ duration: 5000 }),
       );

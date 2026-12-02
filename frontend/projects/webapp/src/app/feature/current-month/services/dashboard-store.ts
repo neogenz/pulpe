@@ -874,7 +874,10 @@ export class DashboardStore {
   /** Returns the localized reason on refusal, or `null` when it went through. */
   async checkTransaction(transactionId: string): Promise<string | null> {
     if (this.#pendingChecks().has(transactionId)) return null;
-    const transaction = this.transactions().find((t) => t.id === transactionId);
+    const transaction = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
     if (!transaction || transaction.checkedAt !== null) return null;
 
     return this.#sendCheckToggle(
@@ -900,9 +903,7 @@ export class DashboardStore {
     const patch = (checkedAt: string | null) =>
       row === 'budgetLine'
         ? this.#patchBudgetLineCheckedAt(id, checkedAt)
-        : this.#patchTransactions((transactions) =>
-            transactions.map((t) => (t.id === id ? { ...t, checkedAt } : t)),
-          );
+        : this.#patchTransactionCheckedAt(id, checkedAt);
     this.#pendingChecks.update((s) => new Set([...s, id]));
     patch(optimisticCheckedAt);
 
@@ -943,6 +944,25 @@ export class DashboardStore {
     this.#updateDashboard((data) => ({
       ...data,
       transactions: fn(data.transactions),
+    }));
+  }
+
+  // A separated account's movement is pointed in its section, like its prévisions.
+  #patchTransactionCheckedAt(
+    transactionId: string,
+    checkedAt: string | null,
+  ): void {
+    const patch = (transaction: Transaction) =>
+      transaction.id === transactionId
+        ? { ...transaction, checkedAt }
+        : transaction;
+    this.#updateDashboard((data) => ({
+      ...data,
+      transactions: data.transactions.map(patch),
+      separatedAccounts: data.separatedAccounts?.map((section) => ({
+        ...section,
+        transactions: section.transactions.map(patch),
+      })),
     }));
   }
 

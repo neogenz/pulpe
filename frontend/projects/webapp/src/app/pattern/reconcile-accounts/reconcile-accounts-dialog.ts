@@ -26,11 +26,14 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { cachedMutation } from 'ngx-ziflux';
 import {
+  accountChoices,
   ANALYTICS_EVENTS,
   partlySpentBudgetLines,
   type Asset,
   type AssetCategory,
   type BudgetLine,
+  type NetWorth,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
 } from 'pulpe-shared';
@@ -38,6 +41,7 @@ import { filter, firstValueFrom, merge } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
+import { loadNetWorth } from '@core/asset/net-worth';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { LoadingButton } from '@ui/loading-button';
@@ -66,6 +70,10 @@ import {
   type ReasonsSheetChoice,
   type ReasonsSheetData,
 } from './reconcile-reasons-sheet';
+import {
+  ReconcileSeparatedSheet,
+  type SeparatedSheetData,
+} from './reconcile-separated-sheet';
 import { ReconcileSheet } from './reconcile-sheet';
 
 /** The viewed month, as the page already computes it. */
@@ -86,6 +94,8 @@ export interface ReconciliationAdjustment {
 export interface ReconcileLedger {
   readonly budgetLines: BudgetLine[];
   readonly transactions: Transaction[];
+  /** Each separated account's movements of the month: the chosen ones are offered for pointing. */
+  readonly separatedAccounts: SeparatedAccountMovements[];
 }
 
 /** A movement or a prévision of the month the dialog opened on. */
@@ -93,9 +103,27 @@ export type CheckTarget = Pick<SuggestionRow, 'source' | 'id'>;
 
 /** What the reconciliation reads from « Mon patrimoine ». */
 export interface ReconcileNetWorth {
-  /** My active items, own and owe, in the budget's currency, followed or not. */
+  /** The budget side's active items, own and owe, in the budget's currency, followed or not. */
   readonly items: readonly Asset[];
+  /** What « Choisir » offers: the separated own accounts, active, in the budget's currency. */
+  readonly separated: readonly Asset[];
   readonly categories: readonly AssetCategory[];
+}
+
+/** Both lists come from the shared function: no screen filters on its own. */
+export function toReconcileNetWorth(
+  netWorth: NetWorth,
+  currency: SupportedCurrency,
+): ReconcileNetWorth {
+  const { own, owe, separated } = accountChoices(netWorth.assets, {
+    list: 'reconcile',
+    currency,
+  });
+  return {
+    categories: netWorth.categories,
+    items: [...own, ...owe],
+    separated,
+  };
 }
 
 export interface ReconcileAccountsDialogData {
@@ -174,6 +202,21 @@ export class ReconcileAccountsDialog {
   );
   readonly #items = this.data.netWorth?.items ?? [];
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
+  // Read again after each pointing: a separated account's value moves with it.
+  readonly #separated = signal(this.data.netWorth?.separated ?? []);
+  // One-off: never stored, so the next comparison starts with nothing chosen.
+  readonly #chosenIds = signal<readonly string[]>([]);
+  protected readonly chosen = computed(() =>
+    this.#separated().filter(({ id }) => this.#chosenIds().includes(id)),
+  );
+  protected readonly chosenNames = computed(() =>
+    this.chosen()
+      .map(({ name }) => name)
+      .join(', '),
+  );
+  protected readonly isSeparatedOffered = computed(
+    () => this.#separated().length > 0,
+  );
   // Mon patrimoine's followed items, then the free names remembered on this
   // device (amounts empty), else one blank row to type in.
   protected readonly accounts = signal<AccountRow[]>(
@@ -200,11 +243,6 @@ export class ReconcileAccountsDialog {
           await firstValueFrom(this.#assetApi.update$(id, { inPulpe }));
         }
       }
-      if (plan.snapshots.length > 0) {
-        await firstValueFrom(
-          this.#assetApi.recordSnapshots$({ items: plan.snapshots }),
-        );
-      }
       return true as const;
     },
     // A write that stopped halfway still changed « Mon patrimoine ».
@@ -229,6 +267,9 @@ export class ReconcileAccountsDialog {
     if (totalCents === null || !realized || !ledger) return null;
     return buildComparison({
       onAccountsCents: totalCents,
+      chosen: this.chosen(),
+      separatedAccounts: ledger.separatedAccounts,
+      currency: this.data.currency(),
       realizedBalance: realized.balance,
       available: realized.available,
       budgetLines: ledger.budgetLines,
@@ -255,8 +296,8 @@ export class ReconcileAccountsDialog {
   protected readonly isBusy = computed(
     () => this.isRecording() || this.checkingId() !== null,
   );
-  // A comparison was completed in this dialog: its balances reach « Mon patrimoine »
-  // once, as it ends, with the rows as they are then.
+  // A comparison was completed in this dialog: the accounts it ends with are
+  // followed once, as it ends, with the rows as they are then.
   #isDone = false;
   readonly #isHeadingToFocus = signal(false);
 
@@ -393,9 +434,47 @@ export class ReconcileAccountsDialog {
     }));
     try {
       await this.data.checkItem(row);
+      await this.#readSeparated();
     } finally {
       this.checkingId.set(null);
     }
+  }
+
+  // The chosen accounts' values after a pointing, so the deduction follows it.
+  // A failed read is already reported by the HTTP interceptor: the figures stay as they were.
+  async #readSeparated(): Promise<void> {
+    if (!this.isSeparatedOffered()) return;
+    try {
+      this.#separated.set(
+        toReconcileNetWorth(
+          await firstValueFrom(loadNetWorth(this.#assetApi)),
+          this.data.currency(),
+        ).separated,
+      );
+    } catch {
+      // Nothing to add: the pointing itself went through.
+    }
+  }
+
+  protected async chooseSeparated(): Promise<void> {
+    if (this.isBusy()) return;
+    const ids = await this.#sheet.open<
+      ReconcileSeparatedSheet,
+      SeparatedSheetData,
+      readonly string[]
+    >(
+      ReconcileSeparatedSheet,
+      {
+        accounts: this.#separated(),
+        chosenIds: this.#chosenIds(),
+        currency: this.data.currency(),
+      },
+      this.#transloco.translate(
+        'currentMonth.reconcile.accounts.separated.title',
+      ),
+      this.#destroyRef,
+    );
+    if (ids) this.#chosenIds.set(ids);
   }
 
   // Both leave with the button that had the focus: the heading takes it.
@@ -491,7 +570,7 @@ export class ReconcileAccountsDialog {
     );
   }
 
-  // Once per dialog: the event, then the dialog ends with the balances saved.
+  // Once per dialog: the event, then the dialog ends with the followed accounts saved.
   #complete(kind: 'income' | 'expense' | 'none'): void {
     if (this.#isDone) return;
     this.#isDone = true;
@@ -500,14 +579,14 @@ export class ReconcileAccountsDialog {
       { adjustment_kind: kind },
     );
     // Once, behind #isDone: a second plan would read links the first one already changed.
-    void this.#saveBalances();
+    void this.#saveLinks();
     this.#dialogRef.close();
   }
 
   // The reconciliation is done by the time this runs, so a failure changes
   // nothing about how the dialog ends: the rows are read before the first
-  // await, and only a toast says the balances did not reach « Mon patrimoine ».
-  async #saveBalances(): Promise<void> {
+  // await, and only a toast says the followed accounts were not kept.
+  async #saveLinks(): Promise<void> {
     if (this.data.netWorth === null) return;
     const plan = planAccountLinks(
       this.accounts(),

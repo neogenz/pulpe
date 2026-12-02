@@ -13,7 +13,6 @@ import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
-import { createMockDataCache } from '@core/testing';
 import {
   ReconcileAccountsDialog,
   type ReconcileAccountsDialogData,
@@ -64,15 +63,7 @@ function setup(
     currency?: SupportedCurrency;
   } = {},
 ) {
-  const cache = createMockDataCache();
-  let stored: { data: NetWorth; fresh: boolean } | null = null;
-  cache.get.mockImplementation(() => stored);
-  cache.prefetch.mockImplementation(
-    async (_key: string[], fetch: () => Promise<NetWorth>) => {
-      stored = { data: await fetch(), fresh: true };
-    },
-  );
-  const assetApi = { cache, getNetWorth$: vi.fn() };
+  const assetApi = { getNetWorth$: vi.fn() };
   const dialog = { open: vi.fn() };
   const postHog = createMockPostHogService();
   postHog.isFeatureEnabled.mockReturnValue(options.isFlagOn ?? true);
@@ -116,7 +107,6 @@ function setup(
 
   return {
     service: TestBed.inject(ReconcileAccountsDialogService),
-    cache,
     assetApi,
     dialog,
     postHog,
@@ -218,20 +208,56 @@ describe('ReconcileAccountsDialogService', () => {
     expect(view.openedData()?.netWorth?.items).toEqual([eur]);
   });
 
-  it('should read through the shared cache and skip the request when it is fresh', async () => {
+  it('should read the values again at every opening, never from the cache', async () => {
     const view = setup();
     view.seed([UBS]);
     await view.service.open(view.data, false);
 
     await view.service.open(view.data, false);
 
-    expect(view.cache.prefetch).toHaveBeenCalledTimes(1);
-    expect(view.cache.prefetch).toHaveBeenCalledWith(
-      ['assets', 'net-worth'],
-      expect.any(Function),
-    );
-    expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+    expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
     expect(view.dialog.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('should keep a separated account out of the balance lines and offer only the permitted ones in « Choisir »', async () => {
+    const view = setup();
+    const chantier = makeAsset({
+      id: 'a-chantier',
+      name: 'Chantier Dupont',
+      inPulpe: false,
+      separatedFromBudget: true,
+    });
+    const commun = makeAsset({
+      id: 'a-commun',
+      name: 'Compte commun',
+      separatedFromBudget: true,
+    });
+    view.seed([
+      UBS,
+      chantier,
+      commun,
+      makeAsset({
+        id: 'a-sep-debt',
+        direction: 'owe',
+        separatedFromBudget: true,
+      }),
+      makeAsset({
+        id: 'a-sep-eur',
+        currency: 'EUR',
+        separatedFromBudget: true,
+      }),
+      makeAsset({
+        id: 'a-sep-old',
+        separatedFromBudget: true,
+        archivedAt: '2026-10-01T00:00:00.000Z',
+      }),
+    ]);
+
+    await view.service.open(view.data, false);
+
+    const netWorth = view.openedData()?.netWorth;
+    expect(netWorth?.items).toEqual([UBS]);
+    expect(netWorth?.separated).toEqual([chantier, commun]);
   });
 
   it('should open without « Mon patrimoine » when the read fails', async () => {

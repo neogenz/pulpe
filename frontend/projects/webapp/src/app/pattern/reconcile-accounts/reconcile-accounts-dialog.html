@@ -60,7 +60,6 @@
     <pulpe-reconcile-accounts-step
       [(accounts)]="accounts"
       [currency]="data.currency()"
-      [items]="data.netWorth?.items ?? []"
       [offers]="offers()"
       [categories]="data.netWorth?.categories ?? []"
     />
@@ -117,7 +116,36 @@
       {{ money((summary().totalCents ?? 0) / 100) }}
     </strong>
   </div>
-  }
+  @if (isSeparatedOffered()) {
+  <div
+    class="separated-row flex items-center justify-between gap-3"
+    data-testid="reconcile-separated"
+  >
+    <div class="flex min-w-0 flex-col">
+      <span class="text-sm text-pretty"
+        >{{ 'currentMonth.reconcile.accounts.separated.question' | transloco
+        }}</span
+      >
+      @if (chosen().length > 0) {
+      <span
+        class="ph-no-capture text-xs text-on-surface-variant break-words"
+        data-testid="reconcile-separated-chosen"
+        >{{ chosenNames() }}</span
+      >
+      }
+    </div>
+    <button
+      matButton="outlined"
+      type="button"
+      class="shrink-0"
+      (click)="chooseSeparated()"
+      [disabled]="isBusy()"
+      data-testid="reconcile-separated-button"
+    >
+      {{ 'currentMonth.reconcile.accounts.separated.choose' | transloco }}
+    </button>
+  </div>
+  } }
   <mat-dialog-actions
     class="reconcile-actions"
     [class.compare-actions]="step() === 2"
