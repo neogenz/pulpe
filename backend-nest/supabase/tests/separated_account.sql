@@ -2,7 +2,8 @@
 -- `create_asset_with_first_snapshot` still answers the six named arguments the
 -- v0.67.0 API sends and writes the flag from the seventh, separating the
 -- default account clears the setting, and another user's flag stays out of
--- reach.
+-- reach. PUL-391 CA1: a separated account is never followed by the comparison,
+-- whatever the write.
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
@@ -51,6 +52,8 @@ DECLARE
   v_category_id uuid;
   v_revolut public.asset;
   v_chantier public.asset;
+  v_pro public.asset;
+  v_lyon public.asset;
 BEGIN
   SELECT id INTO v_category_id FROM public.asset_category WHERE user_id = v_owner_id;
 
@@ -119,6 +122,52 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.user_default_account WHERE asset_id = v_revolut.id) THEN
     RAISE EXCEPTION 'FAIL: bringing Revolut back must not restore it as default account';
+  END IF;
+
+  -- ---------- PUL-391 CA1: a separated account is never followed ----------
+  v_pro := public.create_asset_with_first_snapshot(
+    p_category_id => v_category_id,
+    p_name => 'Compte pro',
+    p_currency => 'CHF',
+    p_direction => 'own',
+    p_in_pulpe => true,
+    p_value => 'pro-ciphertext'
+  );
+  v_lyon := public.create_asset_with_first_snapshot(
+    p_category_id => v_category_id,
+    p_name => 'Chantier Lyon',
+    p_currency => 'CHF',
+    p_direction => 'own',
+    p_in_pulpe => true,
+    p_value => 'lyon-ciphertext',
+    p_separated_from_budget => true
+  );
+  IF v_lyon.in_pulpe THEN
+    RAISE EXCEPTION 'FAIL: CA1 an account created separated must not be followed';
+  END IF;
+
+  UPDATE public.asset SET separated_from_budget = true WHERE id = v_pro.id;
+  IF (SELECT in_pulpe FROM public.asset WHERE id = v_pro.id) THEN
+    RAISE EXCEPTION 'FAIL: CA1 separating a followed account must stop following it';
+  END IF;
+  UPDATE public.asset SET separated_from_budget = false WHERE id = v_pro.id;
+  IF (SELECT in_pulpe FROM public.asset WHERE id = v_pro.id) THEN
+    RAISE EXCEPTION 'FAIL: CA1 bringing an account back must not follow it';
+  END IF;
+
+  -- A direct write, outside the API, succeeds and leaves it unfollowed.
+  UPDATE public.asset SET in_pulpe = true WHERE id = v_lyon.id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'FAIL: a direct write on a separated account must not be refused';
+  END IF;
+  IF (SELECT in_pulpe FROM public.asset WHERE id = v_lyon.id) THEN
+    RAISE EXCEPTION 'FAIL: CA1 a direct write must leave a separated account unfollowed';
+  END IF;
+
+  UPDATE public.asset SET in_pulpe = true WHERE id = v_pro.id;
+  UPDATE public.asset SET name = 'Compte pro', separated_from_budget = false WHERE id = v_pro.id;
+  IF NOT (SELECT in_pulpe FROM public.asset WHERE id = v_pro.id) THEN
+    RAISE EXCEPTION 'FAIL: an account of the budget must stay followed';
   END IF;
 
   -- ---------- RLS: another user's flag is neither read nor changed ----------
