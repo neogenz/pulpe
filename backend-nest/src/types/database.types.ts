@@ -143,6 +143,51 @@ export type Database = {
           },
         ]
       }
+      asset_transfer: {
+        Row: {
+          amount: string
+          from_asset_id: string | null
+          id: string
+          is_creation: boolean
+          to_asset_id: string | null
+          transferred_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: string
+          from_asset_id?: string | null
+          id?: string
+          is_creation?: boolean
+          to_asset_id?: string | null
+          transferred_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: string
+          from_asset_id?: string | null
+          id?: string
+          is_creation?: boolean
+          to_asset_id?: string | null
+          transferred_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_transfer_from_fkey"
+            columns: ["from_asset_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "asset_transfer_to_fkey"
+            columns: ["to_asset_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       budget_line: {
         Row: {
           account_id: string | null
@@ -1311,6 +1356,8 @@ export type Database = {
           p_category_id: string
           p_currency: string
           p_direction: string
+          p_funded_amount?: string
+          p_funded_from_asset_id?: string
           p_in_pulpe: boolean
           p_name: string
           p_separated_from_budget?: boolean
@@ -1572,6 +1619,22 @@ export type Database = {
           p_monthly_budgets?: Json
           p_plan_withdrawals?: Json
           p_savings_goals?: Json
+          p_template_lines?: Json
+          p_transactions?: Json
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      rekey_user_encrypted_data_with_asset_transfers: {
+        Args: {
+          p_asset_snapshots?: Json
+          p_asset_transfers?: Json
+          p_budget_lines?: Json
+          p_key_check?: string
+          p_monthly_budgets?: Json
+          p_plan_withdrawals?: Json
+          p_savings_goals?: Json
+          p_starting_amount?: string
           p_template_lines?: Json
           p_transactions?: Json
           p_user_id: string

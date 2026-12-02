@@ -3,7 +3,8 @@
 -- v0.67.0 API sends and writes the flag from the seventh, separating the
 -- default account clears the setting, and another user's flag stays out of
 -- reach. PUL-391 CA1: a separated account is never followed by the comparison,
--- whatever the write.
+-- whatever the write. PUL-393 CA11: the two funding arguments write the
+-- account, its starting entry and its creation line at one instant, or nothing.
 --
 -- Run from backend-nest/ (the \ir path is relative to this file).
 BEGIN;
@@ -56,6 +57,10 @@ DECLARE
   v_chantier public.asset;
   v_pro public.asset;
   v_lyon public.asset;
+  v_martin public.asset;
+  v_snapshot public.asset_snapshot;
+  v_transfer public.asset_transfer;
+  v_state text;
 BEGIN
   SELECT id INTO v_category_id FROM public.asset_category WHERE user_id = v_owner_id;
 
@@ -96,6 +101,87 @@ BEGIN
   IF NOT v_chantier.separated_from_budget THEN
     RAISE EXCEPTION 'FAIL: the seventh argument must create a separated account';
   END IF;
+
+  IF EXISTS (SELECT 1 FROM public.asset_transfer) THEN
+    RAISE EXCEPTION 'FAIL: six or seven arguments must write no transfer';
+  END IF;
+
+  -- ---------- PUL-393 CA11: a funded creation ----------
+  v_martin := public.create_asset_with_first_snapshot(
+    p_category_id => v_category_id,
+    p_name => 'Chantier Martin',
+    p_currency => 'CHF',
+    p_direction => 'own',
+    p_in_pulpe => false,
+    p_value => 'zero-ciphertext',
+    p_separated_from_budget => true,
+    p_funded_from_asset_id => v_compte_id,
+    p_funded_amount => 'funded-ciphertext'
+  );
+  SELECT * INTO v_snapshot FROM public.asset_snapshot WHERE asset_id = v_martin.id;
+  SELECT * INTO v_transfer FROM public.asset_transfer;
+  IF (SELECT count(*) FROM public.asset_snapshot WHERE asset_id = v_martin.id) <> 1
+    OR v_snapshot.value IS DISTINCT FROM 'zero-ciphertext'
+    OR (SELECT count(*) FROM public.asset_transfer) <> 1
+    OR v_transfer.user_id IS DISTINCT FROM v_owner_id
+    OR v_transfer.from_asset_id IS DISTINCT FROM v_compte_id
+    OR v_transfer.to_asset_id IS DISTINCT FROM v_martin.id
+    OR v_transfer.amount IS DISTINCT FROM 'funded-ciphertext'
+    OR NOT v_transfer.is_creation
+  THEN
+    RAISE EXCEPTION 'FAIL: CA11 a funded creation writes one entry and one creation line';
+  END IF;
+  IF v_transfer.transferred_at IS DISTINCT FROM v_snapshot.recorded_at THEN
+    RAISE EXCEPTION 'FAIL: CA11 the creation line and the starting entry share their instant';
+  END IF;
+
+  -- Funded from another user's account: the transfer is refused and the
+  -- account and its entry go with it.
+  BEGIN
+    PERFORM public.create_asset_with_first_snapshot(
+      p_category_id => v_category_id,
+      p_name => 'Chantier Pirate',
+      p_currency => 'CHF',
+      p_direction => 'own',
+      p_in_pulpe => false,
+      p_value => 'zero-ciphertext',
+      p_separated_from_budget => true,
+      p_funded_from_asset_id => v_other_asset_id,
+      p_funded_amount => 'pirate-ciphertext'
+    );
+    RAISE EXCEPTION 'FAIL: CA11 funding from another user''s account must be refused';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
+  IF EXISTS (SELECT 1 FROM public.asset WHERE name = 'Chantier Pirate')
+    OR (SELECT count(*) FROM public.asset_transfer) <> 1
+  THEN
+    RAISE EXCEPTION 'FAIL: CA11 a refused funding must write nothing';
+  END IF;
+
+  -- Funding needs both the account and the amount.
+  FOR i IN 1..2 LOOP
+    v_state := NULL;
+    BEGIN
+      PERFORM public.create_asset_with_first_snapshot(
+        p_category_id => v_category_id,
+        p_name => 'Chantier Seul',
+        p_currency => 'CHF',
+        p_direction => 'own',
+        p_in_pulpe => false,
+        p_value => 'zero-ciphertext',
+        p_separated_from_budget => true,
+        p_funded_from_asset_id => CASE WHEN i = 1 THEN v_compte_id END,
+        p_funded_amount => CASE WHEN i = 2 THEN 'funded-ciphertext' END
+      );
+    EXCEPTION WHEN OTHERS THEN
+      v_state := SQLSTATE;
+    END;
+    IF v_state IS DISTINCT FROM '22023'
+      OR EXISTS (SELECT 1 FROM public.asset WHERE name = 'Chantier Seul')
+    THEN
+      RAISE EXCEPTION 'FAIL: CA11 funding with one argument must be refused (%)', v_state;
+    END IF;
+  END LOOP;
 
   -- ---------- CA6: separating the default account clears the setting ----------
   INSERT INTO public.user_default_account (user_id, asset_id)
@@ -195,7 +281,11 @@ ALTER TABLE public.asset ENABLE TRIGGER stop_following_separated_account;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.asset WHERE name = 'Ancien chantier' AND in_pulpe) THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.asset
+    WHERE name = 'Ancien chantier' AND in_pulpe
+      AND user_id = current_setting('test.owner_id')::uuid
+  ) THEN
     RAISE EXCEPTION 'FAIL: the old separated account must start followed';
   END IF;
 END $$;
@@ -204,7 +294,8 @@ END $$;
 
 DO $$
 BEGIN
-  IF (SELECT in_pulpe FROM public.asset WHERE name = 'Ancien chantier') THEN
+  IF (SELECT in_pulpe FROM public.asset
+      WHERE name = 'Ancien chantier' AND user_id = current_setting('test.owner_id')::uuid) THEN
     RAISE EXCEPTION 'FAIL: CA1 the migration must stop following an account separated before it';
   END IF;
 END $$;
@@ -215,13 +306,18 @@ BEGIN
       WHERE id = current_setting('test.other_asset_id')::uuid) THEN
     RAISE EXCEPTION 'FAIL: another user''s flag must be untouched';
   END IF;
+  IF to_regprocedure(
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)'
+  ) IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: the seven-parameter creation must be gone, or calls are ambiguous';
+  END IF;
   IF NOT has_function_privilege(
     'authenticated',
-    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text)',
     'EXECUTE'
   ) OR has_function_privilege(
     'anon',
-    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'FAIL: asset creation must stay open to authenticated only';

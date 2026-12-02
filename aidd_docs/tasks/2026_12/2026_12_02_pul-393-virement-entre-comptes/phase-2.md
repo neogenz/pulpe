@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Couche B : base (table chiffrée, création financée, rekey v5, suites SQL), modèle par défaut
