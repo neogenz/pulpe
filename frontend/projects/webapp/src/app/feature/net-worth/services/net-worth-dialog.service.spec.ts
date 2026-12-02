@@ -14,6 +14,7 @@ import { buildAsset } from '@app/testing/net-worth-fixtures';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { AccountDeletionDialog } from '../components/account-deletion-dialog';
+import { TransferFormDialog } from '../components/transfer-form-dialog';
 import { NetWorthDialogService } from './net-worth-dialog.service';
 
 const impact = {
@@ -48,6 +49,28 @@ describe('NetWorthDialogService.confirmDelete', () => {
     });
     service = TestBed.inject(NetWorthDialogService);
     budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
+  });
+
+  describe('openTransfer (PUL-393)', () => {
+    it('opens the transfer dialog on the account and resolves with what it writes', async () => {
+      const write = {
+        kind: 'create',
+        transfer: { fromAssetId: 'a', toAssetId: 'b', amount: 600 },
+      };
+      closeWith(write);
+
+      expect(await service.openTransfer({ fromId: 'a' })).toBe(write);
+
+      const [component, config] = open.mock.calls[0];
+      expect(component).toBe(TransferFormDialog);
+      expect(config.data).toEqual({ fromId: 'a', isFullScreen: false });
+    });
+
+    it('resolves with nothing when the dialog is left', async () => {
+      closeWith(undefined);
+
+      expect(await service.openTransfer({ fromId: 'a' })).toBeUndefined();
+    });
   });
 
   it('CA10: a separated account with movements announces their return and offers « Archiver plutôt »', async () => {

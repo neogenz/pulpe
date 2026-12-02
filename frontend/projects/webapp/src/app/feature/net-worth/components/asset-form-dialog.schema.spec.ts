@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import {
+  CHANTIER_LYON_TRANSFER,
+  COMPTE_COURANT,
+  TRANSFER_ASSETS,
+} from '@app/testing/net-worth-fixtures';
+import {
   buildAssetCreate,
   buildAssetEdit,
   defaultCategoryKey,
@@ -22,6 +27,7 @@ const value: AssetFormValue = {
   value: 1200,
   isOverdraft: false,
   countedInBudget: true,
+  fundedFromAssetId: null,
 };
 
 const asset: Asset = {
@@ -188,6 +194,51 @@ describe('asset form schema', () => {
     expect(buildAssetEdit({ ...value, value: 10_500 }, livret)).toEqual({});
     expect(buildAssetEdit({ ...value, value: 10_000 }, livret)).toEqual({
       value: 10_000,
+    });
+  });
+
+  describe('funded creation (PUL-393)', () => {
+    const separated: AssetFormValue = {
+      ...value,
+      name: 'Chantier Martin',
+      value: 3000,
+      countedInBudget: false,
+      fundedFromAssetId: COMPTE_COURANT.id,
+    };
+
+    it('CA11: sends the account the money comes from while the list still offers it', () => {
+      expect(
+        buildAssetCreate(separated, TRANSFER_ASSETS).asset.fundedFromAssetId,
+      ).toBe(COMPTE_COURANT.id);
+    });
+
+    it('CA12: sends nothing for « Non »', () => {
+      expect(
+        buildAssetCreate(
+          { ...separated, fundedFromAssetId: null },
+          TRANSFER_ASSETS,
+        ).asset,
+      ).not.toHaveProperty('fundedFromAssetId');
+    });
+
+    it.each([
+      ['a value passed to 0', { value: 0 }],
+      ['a debt', { direction: 'owe' as const }],
+      ['an account put back in the budget', { countedInBudget: true }],
+      ['another currency', { currency: 'EUR' as const }],
+    ])('CA13: drops a stale choice after %s', (_label, change) => {
+      expect(
+        buildAssetCreate({ ...separated, ...change }, TRANSFER_ASSETS).asset,
+      ).not.toHaveProperty('fundedFromAssetId');
+    });
+
+    it('CA13: drops a source that is not a budget account of that currency', () => {
+      expect(
+        buildAssetCreate(
+          { ...separated, fundedFromAssetId: CHANTIER_LYON_TRANSFER.id },
+          TRANSFER_ASSETS,
+        ).asset,
+      ).not.toHaveProperty('fundedFromAssetId');
     });
   });
 });

@@ -2,6 +2,7 @@ import type {
   Asset,
   AssetHistory,
   AssetHistoryEntry,
+  AssetHistoryTransfer,
   NetWorth,
 } from 'pulpe-shared';
 
@@ -106,6 +107,37 @@ export const COMPTE_COMMUN = buildAsset({
   convertedValue: 4_000,
 });
 
+/** PUL-393 jeu d'essai: the accounts of the transfer ticket (« maintenant » is 12 November 2026). */
+export const REVOLUT_TRANSFER = buildAsset({
+  ...REVOLUT,
+  recordedValue: 200,
+  latestValue: 200,
+  convertedValue: 200,
+  latestRecordedAt: '2026-11-11T08:00:00.000Z',
+});
+export const CHANTIER_MARTIN = buildAsset({
+  id: '00000000-0000-4000-8000-000000000f01',
+  name: 'Chantier Martin',
+  separatedFromBudget: true,
+  recordedValue: 3_000,
+  latestValue: 3_000,
+  convertedValue: 3_000,
+  latestRecordedAt: '2026-11-12T08:30:00.000Z',
+});
+export const CHANTIER_LYON_TRANSFER = {
+  ...CHANTIER_LYON,
+  latestRecordedAt: '2026-11-05T08:00:00.000Z',
+};
+export const TRANSFER_ASSETS: Asset[] = [
+  COMPTE_COURANT,
+  REVOLUT_TRANSFER,
+  CHANTIER_DUPONT,
+  CHANTIER_MARTIN,
+  CHANTIER_LYON_TRANSFER,
+  CREDIT_AUTO,
+  OLD_ACCOUNT,
+];
+
 /** The ticket's net worth: gross 15 400, debts 8 000, net 7 400. */
 export const TICKET_ASSETS: Asset[] = [
   COMPTE_COURANT,
@@ -194,5 +226,30 @@ export const historyResponse = (
     entries: HISTORY_ENTRIES,
     nextCursor: null,
     ...history,
+  },
+});
+
+/** A history line of a transfer, as the server names it for the account whose history it is. */
+export const transferEntry = (
+  n: number,
+  at: string,
+  transfer: Pick<AssetHistoryTransfer, 'fromAssetId' | 'toAssetId'> &
+    Partial<Pick<AssetHistoryTransfer, 'amount' | 'isCreation' | 'label'>>,
+  effect: number | null = -600,
+  supersededAt: string | null = null,
+): AssetHistoryEntry => ({
+  type: 'movement',
+  id: historyId(n),
+  at,
+  name: 'Virement',
+  effect,
+  supersededAt,
+  transfer: {
+    id: historyId(n),
+    amount: 600,
+    transferredAt: at,
+    isCreation: false,
+    label: { kind: 'to', name: 'Revolut', nameStartsWithVowel: false },
+    ...transfer,
   },
 });

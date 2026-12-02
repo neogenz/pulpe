@@ -1608,7 +1608,10 @@
       "countedInBudget": "In mein Monatsbudget einrechnen",
       "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder „Verfügbar zum Ausgeben“ noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
       "defaultLost": "{{name}} ist nicht mehr dein Standardkonto",
-      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut."
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
+      "fundedFromLabel": "Liegt dieses Geld auf einem deiner Konten?",
+      "fundedFromNone": "Nein",
+      "fundedFromEffect": "{{name}} sinkt von {{before}} auf {{after}}"
     },
     "value": {
       "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",
@@ -1714,7 +1717,39 @@
     },
     "separateTitle": "{{name}} vom Budget trennen?",
     "returnTitle": "{{name}} wieder ins Budget aufnehmen?",
-    "archiveInstead": "Stattdessen archivieren"
+    "archiveInstead": "Stattdessen archivieren",
+    "transfer": {
+      "action": "Überweisung erfassen",
+      "title": "Überweisung erfassen",
+      "editTitle": "Überweisung bearbeiten",
+      "amount": "Betrag",
+      "date": "Datum",
+      "from": "Von",
+      "to": "An",
+      "submit": "Überweisung erfassen",
+      "empty": "Kein Konto möglich",
+      "hint": {
+        "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
+        "budgetNotOffered": "Konten deines Budgets werden nicht angeboten. Um dieses Geld zurück in dein Budget zu holen, füge eine Einnahme aus {{name}} hinzu.",
+        "noOtherInCurrency": "Kein anderes Konto in {{currency}}."
+      },
+      "delete": "Überweisung löschen",
+      "deleteTitle": "Diese Überweisung löschen?",
+      "deleteLine": "Zeile löschen",
+      "deleteLineTitle": "Diese Zeile löschen?",
+      "icon": "Überweisung",
+      "deletedAccount": "Gelöschtes Konto",
+      "label": {
+        "to": "Überweisung an {{name}}",
+        "from": "Überweisung von {{name}}",
+        "fromElided": "Überweisung von {{name}}",
+        "creation": "Eröffnung von {{name}}",
+        "creationElided": "Eröffnung von {{name}}",
+        "toDeleted": "Überweisung an ein gelöschtes Konto",
+        "fromDeleted": "Überweisung von einem gelöschten Konto",
+        "creationDeleted": "Eröffnung eines gelöschten Kontos"
+      }
+    }
   },
   "completeProfile": {
     "loading": "Dein Freiraum wird vorbereitet...",
@@ -2538,6 +2573,7 @@
       "verdictFigures": "{{verdict}}, von {{before}} auf {{after}}.",
       "account": "{{name}}, vorher {{before}}, nachher {{after}}.",
       "debt": "Noch geschuldet auf {{name}}, vorher {{before}}, nachher {{after}}."
-    }
+    },
+    "included": "{{name}}: bereits in deiner Eingabe vom {{date}} enthalten"
   }
 }

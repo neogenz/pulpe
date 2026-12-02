@@ -11,6 +11,12 @@ import {
 } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
+import { createMockDataCache } from '@core/testing';
+import {
+  COMPTE_COURANT,
+  TRANSFER_ASSETS,
+  netWorthResponse,
+} from '@app/testing/net-worth-fixtures';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -56,7 +62,16 @@ describe('AssetFormDialog', () => {
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: AssetApi, useValue: { budgetImpact$ } },
+        {
+          provide: AssetApi,
+          useValue: {
+            budgetImpact$,
+            cache: createMockDataCache(),
+            getNetWorth$: vi
+              .fn()
+              .mockReturnValue(of(netWorthResponse(TRANSFER_ASSETS))),
+          },
+        },
         { provide: MAT_DIALOG_DATA, useValue: data },
         {
           provide: PostHogService,
@@ -502,6 +517,129 @@ describe('AssetFormDialog', () => {
       expect(
         fixture.nativeElement.querySelector('mat-hint').textContent,
       ).toContain('Ta dernière saisie : 400.00 CHF, le 3\u00a0novembre');
+    });
+  });
+
+  describe('funded creation (PUL-393)', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const budgetAccounts = [COMPTE_COURANT, ...TRANSFER_ASSETS.slice(1)];
+
+    async function openFundedForm(
+      overrides: { separated?: boolean; value?: string } = {},
+    ): Promise<ComponentFixture<AssetFormDialog>> {
+      const fixture = render({ categories, assets: budgetAccounts });
+      type(fixture, 'asset-name-input', 'Chantier Martin');
+      type(fixture, 'asset-value-input', overrides.value ?? '3000');
+      if (overrides.separated !== false) {
+        byTestId(fixture, 'asset-counted-in-budget-toggle')
+          .querySelector<HTMLElement>('button')!
+          .click();
+      }
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    async function pickSource(
+      fixture: ComponentFixture<AssetFormDialog>,
+      id: string,
+    ): Promise<void> {
+      byTestId(fixture, 'asset-funded-from-select')
+        .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+        .click();
+      fixture.detectChanges();
+      await settle();
+      document
+        .querySelector<HTMLElement>(
+          `[data-testid="asset-funded-from-option-${id}"]`,
+        )!
+        .click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+    }
+
+    it('CA11: asks where the money is, on « Non », then announces the account and sends it', async () => {
+      const fixture = await openFundedForm();
+      const select = byTestId(fixture, 'asset-funded-from-select');
+
+      expect(select).not.toBeNull();
+      expect(select.textContent).toContain('Non');
+      expect(byTestId(fixture, 'asset-funded-from-sentence')).toBeNull();
+
+      await pickSource(fixture, COMPTE_COURANT.id);
+
+      expect(
+        byTestId(fixture, 'asset-funded-from-sentence').textContent?.replace(
+          /[\s\u202f\u00a0]+/g,
+          ' ',
+        ),
+      ).toContain('Compte courant passera de 5’000 à 2’000');
+      submitButton(fixture).click();
+      expect(close.mock.calls[0][0].asset.fundedFromAssetId).toBe(
+        COMPTE_COURANT.id,
+      );
+    });
+
+    it('CA12: « Non » sends no source', async () => {
+      const fixture = await openFundedForm();
+
+      submitButton(fixture).click();
+
+      expect(close.mock.calls[0][0].asset).not.toHaveProperty(
+        'fundedFromAssetId',
+      );
+    });
+
+    it.each([
+      ['an account counted in the budget', { separated: false }],
+      ['a value of 0', { value: '0' }],
+    ])('CA13: does not ask for %s', async (_label, overrides) => {
+      const fixture = await openFundedForm(overrides);
+
+      expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
+    });
+
+    it('CA13: does not ask for a debt', async () => {
+      const fixture = await openFundedForm();
+      byTestId(fixture, 'asset-direction-toggle')
+        .querySelectorAll<HTMLElement>('button')[1]
+        .click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
+    });
+
+    it('CA13: does not ask when editing', async () => {
+      const fixture = render({
+        categories,
+        assets: budgetAccounts,
+        asset: {
+          ...asset,
+          currency: 'CHF',
+          separatedFromBudget: true,
+          latestValue: 3000,
+        },
+      });
+      await settle();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
+    });
+
+    it('CA13: sends nothing once the value went back to 0 after the choice', async () => {
+      const fixture = await openFundedForm();
+      await pickSource(fixture, COMPTE_COURANT.id);
+      type(fixture, 'asset-value-input', '0');
+
+      submitButton(fixture).click();
+
+      expect(close.mock.calls[0][0].asset).not.toHaveProperty(
+        'fundedFromAssetId',
+      );
     });
   });
 });

@@ -1,9 +1,12 @@
 import {
   assetCreateSchema,
   assetUpdateSchema,
+  isAccountOffered,
+  type AccountListRequest,
   type Asset,
   type AssetCategory,
   type AssetDirection,
+  type SideAccount,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import type { CategoryChoice } from '@core/asset/asset-category';
@@ -25,6 +28,8 @@ export interface AssetFormValue {
   isOverdraft: boolean;
   /** « Compter dans mon budget du mois »: off sets the account apart from the budget. */
   countedInBudget: boolean;
+  /** « Cet argent est sur un de tes comptes ? »: the budget account the money comes from, `null` for « Non ». */
+  fundedFromAssetId: string | null;
 }
 
 export const NEW_CATEGORY_PREFIX = 'new:';
@@ -95,14 +100,44 @@ function toCategoryChoice(value: AssetFormValue): CategoryChoice {
 }
 
 // Only an account I own can be overdrawn; a debt is never negative.
-function signedValue(value: AssetFormValue): number {
+export function signedValue(value: AssetFormValue): number {
   const magnitude = value.value ?? 0;
   return value.direction === 'own' && value.isOverdraft && magnitude !== 0
     ? -magnitude
     : magnitude;
 }
 
-export function buildAssetCreate(value: AssetFormValue): AssetCreateRequest {
+/** The list of accounts the new account's money can come from (CA11, CA13). */
+export function creationSourceRequest(
+  value: AssetFormValue,
+): AccountListRequest {
+  return {
+    list: 'creationSource',
+    currency: value.currency,
+    direction: value.direction,
+    separatedFromBudget: !value.countedInBudget,
+    value: signedValue(value),
+  };
+}
+
+/**
+ * `fundedFromAssetId` only goes out while the source is still offered: a value
+ * passed to 0, a debt, an account put back in the budget or another currency
+ * since the choice send nothing, so the server never refuses a stale choice.
+ */
+export function buildAssetCreate(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[] = [],
+): AssetCreateRequest {
+  const fundedFromAssetId =
+    value.fundedFromAssetId !== null &&
+    isAccountOffered(
+      accounts,
+      creationSourceRequest(value),
+      value.fundedFromAssetId,
+    )
+      ? value.fundedFromAssetId
+      : undefined;
   return {
     asset: assetCreateWithoutCategorySchema.parse({
       name: value.name,
@@ -110,6 +145,7 @@ export function buildAssetCreate(value: AssetFormValue): AssetCreateRequest {
       direction: value.direction,
       value: signedValue(value),
       separatedFromBudget: !value.countedInBudget,
+      ...(fundedFromAssetId && { fundedFromAssetId }),
     }),
     category: toCategoryChoice(value),
   };

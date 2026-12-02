@@ -3,7 +3,7 @@ import { inject, LOCALE_ID, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import type { Asset, AssetCategory } from 'pulpe-shared';
+import type { Asset, AssetCategory, AssetHistoryTransfer } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
@@ -26,7 +26,15 @@ import {
   type NetWorthIntroDialogData,
   type NetWorthIntroResult,
 } from '../components/net-worth-intro-dialog';
-import type { AssetCreateRequest, AssetEditRequest } from './net-worth-store';
+import {
+  TransferFormDialog,
+  type TransferFormDialogData,
+} from '../components/transfer-form-dialog';
+import type {
+  AssetCreateRequest,
+  AssetEditRequest,
+  TransferWrite,
+} from './net-worth-store';
 
 export type DeletionChoice = 'delete' | 'archive';
 
@@ -53,6 +61,20 @@ export class NetWorthDialogService {
     assets: Asset[],
   ): Promise<AssetEditRequest | undefined> {
     return this.#openForm({ categories, assets, asset });
+  }
+
+  /** Resolves with what to write, or nothing when the sheet was left or untouched. */
+  async openTransfer(
+    data: { fromId: string } | { transfer: AssetHistoryTransfer },
+  ): Promise<TransferWrite | undefined> {
+    const dialogRef = this.#dialog.open(TransferFormDialog, {
+      data: {
+        ...data,
+        isFullScreen: this.#breakpoints.isMatched(Breakpoints.Handset),
+      } as TransferFormDialogData,
+      ...this.#size(),
+    });
+    return firstValueFrom(dialogRef.afterClosed());
   }
 
   /** Resolves with `'add'` when the explainer ends on « Ajouter mon premier compte ». */

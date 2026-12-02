@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import type { Asset } from 'pulpe-shared';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { of, throwError } from 'rxjs';
@@ -20,7 +21,11 @@ import {
   LIVRET,
   OLD_ACCOUNT,
   REVOLUT,
+  CHANTIER_LYON_TRANSFER,
+  CHANTIER_MARTIN,
+  REVOLUT_TRANSFER,
   TICKET_ASSETS,
+  TRANSFER_ASSETS,
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
 import {
@@ -382,6 +387,155 @@ describe('AccountPickerField', () => {
     expect(
       fixture.nativeElement.querySelector('mat-label').textContent.trim(),
     ).toBe('Compte par défaut');
+  });
+});
+
+describe('AccountPickerField transfer lists (PUL-393)', () => {
+  const getNetWorth$ = vi.fn();
+  const postHog = createMockPostHogService();
+
+  beforeEach(async () => {
+    getNetWorth$.mockReset();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    await TestBed.configureTestingModule({
+      imports: [AccountPickerField],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideAnimationsAsync(),
+        ...provideTranslocoForTest(),
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: { cache: createMockDataCache(), getNetWorth$ },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  const render = async (
+    assets: Asset[],
+    inputs: Record<string, unknown>,
+  ): Promise<ComponentFixture<AccountPickerField>> => {
+    getNetWorth$.mockReturnValue(of(netWorthResponse(assets)));
+    const fixture = TestBed.createComponent(AccountPickerField);
+    for (const [name, input] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, input);
+    }
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const options = async (
+    fixture: ComponentFixture<AccountPickerField>,
+  ): Promise<string[]> => {
+    fixture.nativeElement
+      .querySelector('.mat-mdc-select-trigger')
+      .dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    await settle();
+    return Array.from(
+      document.querySelectorAll(
+        '.cdk-overlay-container mat-option, .cdk-overlay-container mat-optgroup .mat-mdc-optgroup-label',
+      ),
+    )
+      .map((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .filter((text) => text !== '');
+  };
+
+  it('« De » offers every active account I have, both sides, with no empty choice', async () => {
+    const fixture = await render(TRANSFER_ASSETS, {
+      request: { list: 'transferFrom' },
+      noneKey: null,
+    });
+
+    expect(await options(fixture)).toEqual([
+      "Ce que j'ai",
+      'Compte courant',
+      'Revolut',
+      'Séparés du budget',
+      'Chantier DupontSéparé du budget',
+      'Chantier MartinSéparé du budget',
+      'Chantier LyonSéparé du budget',
+    ]);
+  });
+
+  it('« Vers » from Compte courant offers Revolut only', async () => {
+    const fixture = await render(TRANSFER_ASSETS, {
+      request: { list: 'transferTo', fromId: COMPTE_COURANT.id },
+      noneKey: null,
+    });
+
+    expect(await options(fixture)).toEqual([
+      "Ce que j'ai",
+      REVOLUT_TRANSFER.name,
+    ]);
+  });
+
+  it('CA5: an empty « Vers » stays shown, disabled, with its own text', async () => {
+    const fixture = await render(
+      [COMPTE_COURANT, CHANTIER_DUPONT, CHANTIER_LYON_TRANSFER],
+      {
+        request: { list: 'transferTo', fromId: COMPTE_COURANT.id },
+        noneKey: null,
+        emptyKey: 'netWorth.transfer.empty',
+      },
+    );
+    const select = fixture.debugElement.query(By.directive(MatSelect));
+
+    expect(select.componentInstance.disabled).toBe(true);
+    expect(
+      fixture.nativeElement
+        .querySelector('.mat-mdc-select-trigger')
+        .textContent.trim(),
+    ).toBe('Aucun compte possible');
+  });
+
+  it('hides an empty field when no `emptyKey` is given', async () => {
+    const fixture = await render([COMPTE_COURANT], {
+      request: { list: 'transferTo', fromId: COMPTE_COURANT.id },
+    });
+
+    expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
+  });
+
+  it('CA11: the creation source offers my budget accounts of that currency, with « Non »', async () => {
+    const fixture = await render(TRANSFER_ASSETS, {
+      request: {
+        list: 'creationSource',
+        currency: 'CHF',
+        direction: 'own',
+        separatedFromBudget: true,
+        value: 3000,
+      },
+      noneKey: 'netWorth.form.fundedFromNone',
+      labelKey: 'netWorth.form.fundedFromLabel',
+    });
+
+    expect(
+      fixture.nativeElement.querySelector('mat-label').textContent.trim(),
+    ).toBe('Cet argent est sur un de tes comptes ?');
+    expect(await options(fixture)).toEqual([
+      'Non',
+      "Ce que j'ai",
+      'Compte courant',
+      'Revolut',
+    ]);
+  });
+
+  it('CA13: a creation source for a value of 0 renders nothing', async () => {
+    const fixture = await render([COMPTE_COURANT, CHANTIER_MARTIN], {
+      request: {
+        list: 'creationSource',
+        currency: 'CHF',
+        direction: 'own',
+        separatedFromBudget: true,
+        value: 0,
+      },
+    });
+
+    expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
   });
 });
 

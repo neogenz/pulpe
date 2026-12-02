@@ -243,6 +243,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
                     [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [renamable]="true"
                     [collapsed]="collapsedTypeIds().has(group.category.id)"
                     (toggleCollapsed)="toggleType(group.category.id)"
@@ -274,6 +275,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
                       [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [renamable]="true"
                       [collapsed]="collapsedTypeIds().has(category.id)"
@@ -289,6 +291,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
                       [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [showCategory]="true"
                       [categoryNames]="categoryNames()"
@@ -327,6 +330,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
                     [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [showCategory]="true"
                     [categoryNames]="categoryNames()"
                     (action)="onAction($event)"
@@ -522,6 +526,11 @@ export default class NetWorthPage {
           // The server clears the default account when it is set apart (CA6).
           if (request.updates?.separatedFromBudget) this.#settings.reload();
         }
+        return;
+      }
+      case 'transfer': {
+        const write = await this.#dialogs.openTransfer({ fromId: asset.id });
+        if (write) await this.#attempt(() => this.store.saveTransfer(write));
         return;
       }
       case 'archive':

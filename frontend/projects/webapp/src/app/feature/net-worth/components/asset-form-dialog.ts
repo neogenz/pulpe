@@ -25,6 +25,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
   FEATURE_FLAGS,
+  transferEffect,
   type Asset,
   type AssetBudgetImpact,
   type AssetCategory,
@@ -33,15 +34,19 @@ import {
 } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
+import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
+import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { CurrencyInput } from '@ui/currency-input';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { budgetImpactMessage } from './budget-impact-message';
 import {
   buildAssetCreate,
   buildAssetEdit,
+  creationSourceRequest,
   defaultCategoryKey,
   MAX_TYPE_NAME_LENGTH,
   NEW_CATEGORY_PREFIX,
@@ -50,7 +55,7 @@ import {
   typeOptionsFor,
   type AssetFormValue,
 } from './asset-form-dialog.schema';
-import { formatEntryDate } from './entry-date';
+import { formatEntryDate } from '@core/date/entry-date';
 
 export interface AssetFormDialogData {
   categories: AssetCategory[];
@@ -77,6 +82,7 @@ export interface AssetFormDialogData {
     TranslocoPipe,
     FormField,
     CurrencyInput,
+    AccountPickerField,
   ],
   providers: [AppCurrencyPipe],
   host: { 'data-testid': 'asset-form-dialog' },
@@ -246,6 +252,28 @@ export interface AssetFormDialogData {
           </div>
         }
 
+        @if (isNetWorthEnabled && !isEdit()) {
+          <div class="flex flex-col gap-1">
+            <pulpe-account-picker-field
+              [value]="model().fundedFromAssetId"
+              [request]="creationSourceRequest()"
+              noneKey="netWorth.form.fundedFromNone"
+              labelKey="netWorth.form.fundedFromLabel"
+              testId="asset-funded-from"
+              (valueChanged)="setFundedFrom($event)"
+            />
+            @if (fundedFromSentence(); as sentence) {
+              <p
+                class="ph-no-capture text-body-small text-on-surface-variant"
+                role="status"
+                data-testid="asset-funded-from-sentence"
+              >
+                {{ sentence }}
+              </p>
+            }
+          </div>
+        }
+
         @if (impactFailed()) {
           <p
             class="text-body-small text-error"
@@ -306,6 +334,41 @@ export class AssetFormDialog {
   protected readonly model = signal<AssetFormValue>(this.#initialValue());
   protected readonly impactFailed = signal(false);
   #checking = false;
+
+  readonly #netWorth = this.isNetWorthEnabled ? injectNetWorthResource() : null;
+
+  protected readonly creationSourceRequest = computed(() =>
+    creationSourceRequest(this.model()),
+  );
+
+  /** « Compte courant passera de 5 000 à 2 000 », from the shared transfer effect. */
+  protected readonly fundedFromSentence = computed(() => {
+    const { fundedFromAssetId, value } = this.model();
+    const worth = this.#netWorth?.value();
+    if (fundedFromAssetId === null || !worth || !value) return null;
+    const line = transferEffect({
+      accounts: worth.assets,
+      rates: worth.rates,
+      baseCurrency: this.#settings.currency(),
+      before: null,
+      after: {
+        fromAssetId: fundedFromAssetId,
+        toAssetId: null,
+        amount: value,
+        transferredAt: new Date().toISOString(),
+        isCreation: true,
+      },
+    })?.accounts.find(({ accountId }) => accountId === fundedFromAssetId);
+    if (!line) return null;
+    const base = this.#settings.currency();
+    const format = (amount: number) =>
+      formatEffectFigure(amount, line.currency, base);
+    return this.#transloco.translate('netWorth.form.fundedFromEffect', {
+      name: line.name,
+      before: format(line.before),
+      after: format(line.after),
+    });
+  });
 
   protected readonly typeOptions = computed(() =>
     this.#typeOptions(this.model().direction),
@@ -390,6 +453,10 @@ export class AssetFormDialog {
     this.model.update((m) => ({ ...m, countedInBudget }));
   }
 
+  protected setFundedFrom(fundedFromAssetId: string | null): void {
+    this.model.update((m) => ({ ...m, fundedFromAssetId }));
+  }
+
   protected setOverdraft(isOverdraft: boolean): void {
     this.model.update((m) => ({ ...m, isOverdraft }));
   }
@@ -398,7 +465,7 @@ export class AssetFormDialog {
     if (!this.canSubmit() || this.#checking) return;
     const asset = this.asset();
     if (!asset) {
-      this.#dialogRef.close(buildAssetCreate(this.model()));
+      this.#dialogRef.close(buildAssetCreate(this.model(), this.#data.assets));
       return;
     }
     const edit = buildAssetEdit(this.model(), asset);
@@ -467,6 +534,7 @@ export class AssetFormDialog {
         value: Math.abs(asset.latestValue),
         isOverdraft: asset.latestValue < 0,
         countedInBudget: !asset.separatedFromBudget,
+        fundedFromAssetId: null,
       };
     }
     return {
@@ -478,6 +546,7 @@ export class AssetFormDialog {
       value: null,
       isOverdraft: false,
       countedInBudget: true,
+      fundedFromAssetId: null,
     };
   }
 

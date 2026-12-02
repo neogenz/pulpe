@@ -134,6 +134,7 @@ describe('NetWorthPage', () => {
     saveAsset: vi.fn(),
     deleteAsset: vi.fn(),
     renameCategory: vi.fn(),
+    saveTransfer: vi.fn(),
   };
   const defaultAccountId = signal<string | null>(null);
   const settings = {
@@ -146,6 +147,7 @@ describe('NetWorthPage', () => {
     openEdit: vi.fn(),
     openIntro: vi.fn(),
     confirmDelete: vi.fn(),
+    openTransfer: vi.fn(),
   };
   const matDialog = { open: vi.fn() };
   const snackBar = { open: vi.fn() };
@@ -181,6 +183,7 @@ describe('NetWorthPage', () => {
     store.setArchived.mockResolvedValue(undefined);
     store.saveAsset.mockResolvedValue(undefined);
     store.deleteAsset.mockResolvedValue(undefined);
+    store.saveTransfer.mockResolvedValue(undefined);
     dialogs.confirmDelete.mockResolvedValue('delete');
     defaultAccountId.set(null);
     // The server answers with the account it now holds: both screens read it.
@@ -615,6 +618,55 @@ describe('NetWorthPage', () => {
 
       expect(snackBar.open).toHaveBeenCalledOnce();
       expect(badgeNames()).toEqual([]);
+    });
+  });
+
+  describe('« Noter un virement » (PUL-393)', () => {
+    const openMenuOf = (name: string) => {
+      [...fixture.nativeElement.querySelectorAll('[data-testid="asset-row"]')]
+        .find((row) => row.textContent?.includes(name))!
+        .querySelector('[data-testid="asset-row-menu-button"]')
+        .click();
+      fixture.detectChanges();
+    };
+    const entry = () =>
+      document.querySelector<HTMLElement>(
+        '[data-testid="asset-transfer-action"]',
+      );
+
+    it('CA1: opens the transfer dialog on the account and writes what it returns', async () => {
+      const write = {
+        kind: 'create',
+        transfer: { fromAssetId: 'a1', toAssetId: 'a2', amount: 600 },
+      };
+      dialogs.openTransfer.mockResolvedValue(write);
+      render(populated);
+
+      openMenuOf('UBS');
+      entry()!.click();
+      await fixture.whenStable();
+
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({ fromId: 'a1' });
+      expect(store.saveTransfer).toHaveBeenCalledWith(write);
+    });
+
+    it('writes nothing when the dialog is left', async () => {
+      dialogs.openTransfer.mockResolvedValue(undefined);
+      render(populated);
+
+      openMenuOf('UBS');
+      entry()!.click();
+      await fixture.whenStable();
+
+      expect(store.saveTransfer).not.toHaveBeenCalled();
+    });
+
+    it('CA1: a debt has no such entry', () => {
+      render(populated);
+
+      openMenuOf('Leasing');
+
+      expect(entry()).toBeNull();
     });
   });
 

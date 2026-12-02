@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   input,
+  LOCALE_ID,
   type Signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -25,6 +26,7 @@ import {
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { CURRENCY_CONFIG, injectLiveConversionPreview } from '@core/currency';
+import { formatEntryDate } from '@core/date/entry-date';
 import { UserSettingsStore } from '@core/user-settings';
 
 /** The save button names the block with this id (`aria-describedby`). */
@@ -183,12 +185,7 @@ const TEMPLATE_VERDICT_KEYS = {
             {{ key | transloco }}&ngsp;
           }
           @for (line of view.accounts; track line.key) {
-            {{
-              (line.owed
-                ? 'movementEffect.aria.debt'
-                : 'movementEffect.aria.account'
-              ) | transloco: line.params
-            }}&ngsp;
+            {{ line.ariaKey | transloco: line.params }}&ngsp;
           }
         </span>
         <div aria-hidden="true" class="flex flex-col gap-1">
@@ -209,10 +206,7 @@ const TEMPLATE_VERDICT_KEYS = {
               [class.text-pulpe-amber]="line.isNegative"
               data-testid="movement-effect-account"
             >
-              {{
-                (line.owed ? 'movementEffect.debt' : 'movementEffect.account')
-                  | transloco: line.params
-              }}
+              {{ line.textKey | transloco: line.params }}
             </p>
           }
         </div>
@@ -222,6 +216,7 @@ const TEMPLATE_VERDICT_KEYS = {
 })
 export class MovementEffectBlock {
   readonly #baseCurrency = inject(UserSettingsStore).currency;
+  readonly #locale = inject(LOCALE_ID);
 
   /** Flag off: the form passes `null` and the block stays empty. */
   readonly effect = input<MovementEffect | null>(null);
@@ -242,11 +237,11 @@ export class MovementEffectBlock {
       moves: direction !== 'same',
       verdictKey: (effect ? VERDICT_KEYS : TEMPLATE_VERDICT_KEYS)[direction],
       verdictParams: {
-        amount: this.#format(Math.abs(available.delta), base, base),
+        amount: formatEffectFigure(Math.abs(available.delta), base, base),
       },
       figures: {
-        before: this.#format(available.before, base, base),
-        after: this.#format(available.after, base, base),
+        before: formatEffectFigure(available.before, base, base),
+        after: formatEffectFigure(available.after, base, base),
       },
       pendingKey:
         effect?.onceChecked && effect.accounts.length > 0
@@ -254,29 +249,46 @@ export class MovementEffectBlock {
             ? 'movementEffect.onceIncome'
             : 'movementEffect.oncePointed'
           : null,
-      accounts: (effect?.accounts ?? []).map((account) => ({
-        key: account.accountId,
-        owed: account.direction === 'owe',
-        isNegative: account.after < 0,
-        params: {
-          name: account.name,
-          before: this.#format(account.before, account.currency, base),
-          after: this.#format(account.after, account.currency, base),
-        },
-      })),
+      accounts: (effect?.accounts ?? []).map((account) => {
+        const owed = account.direction === 'owe';
+        // A transfer an entry already holds moves nothing: no figures, only where it is.
+        const included = account.includedIn !== undefined;
+        return {
+          key: account.accountId,
+          textKey: included
+            ? 'movementEffect.included'
+            : owed
+              ? 'movementEffect.debt'
+              : 'movementEffect.account',
+          ariaKey: included
+            ? 'movementEffect.included'
+            : owed
+              ? 'movementEffect.aria.debt'
+              : 'movementEffect.aria.account',
+          isNegative: account.after < 0,
+          params: {
+            name: account.name,
+            before: formatEffectFigure(account.before, account.currency, base),
+            after: formatEffectFigure(account.after, account.currency, base),
+            date: account.includedIn
+              ? formatEntryDate(account.includedIn, this.#locale)
+              : '',
+          },
+        };
+      }),
     };
   });
+}
 
-  /** The number alone in the base currency, with its code in another (« 1 000 EUR »); a negative gets a minus sign. */
-  #format(
-    value: number,
-    currency: SupportedCurrency,
-    base: SupportedCurrency,
-  ): string {
-    const { numberLocale } = CURRENCY_CONFIG[currency];
-    const digits = hasCents(value) ? '1.2-2' : '1.0-0';
-    const number = formatNumber(Math.abs(value), numberLocale, digits);
-    const text = currency === base ? number : `${number} ${currency}`;
-    return value < 0 ? `−${text}` : text;
-  }
+/** The number alone in the base currency, with its code in another (« 1 000 EUR »); a negative gets a minus sign. */
+export function formatEffectFigure(
+  value: number,
+  currency: SupportedCurrency,
+  base: SupportedCurrency,
+): string {
+  const { numberLocale } = CURRENCY_CONFIG[currency];
+  const digits = hasCents(value) ? '1.2-2' : '1.0-0';
+  const number = formatNumber(Math.abs(value), numberLocale, digits);
+  const text = currency === base ? number : `${number} ${currency}`;
+  return value < 0 ? `−${text}` : text;
 }

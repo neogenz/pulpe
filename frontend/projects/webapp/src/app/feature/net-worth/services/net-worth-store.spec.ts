@@ -86,6 +86,11 @@ describe('NetWorthStore', () => {
         }),
       ),
       updateCategory$: vi.fn(),
+      createTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      updateTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      deleteTransfer$: vi
+        .fn()
+        .mockReturnValue(of({ success: true, message: 'ok' })),
     };
 
     TestBed.configureTestingModule({
@@ -268,5 +273,32 @@ describe('NetWorthStore', () => {
     await expect(store.renameCategory(CHECKING, 'Épargne')).rejects.toBe(
       refusal,
     );
+  });
+
+  it('writes a transfer, edits it and removes it through the API', async () => {
+    const transfer = {
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    };
+    await store.addTransfer(transfer);
+    await store.updateTransfer(ASSET_ID, { amount: 700 });
+    await store.removeTransfer(ASSET_ID);
+
+    expect(api['createTransfer$']).toHaveBeenCalledWith(transfer);
+    expect(api['updateTransfer$']).toHaveBeenCalledWith(ASSET_ID, {
+      amount: 700,
+    });
+    expect(api['deleteTransfer$']).toHaveBeenCalledWith(ASSET_ID);
+  });
+
+  it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {
+    await store.addTransfer({
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    });
+
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 });

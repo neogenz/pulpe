@@ -17,6 +17,12 @@ import {
   assetHistoryResponseSchema,
   type AssetResponse,
   assetResponseSchema,
+  type AssetTransferCreate,
+  assetTransferCreateSchema,
+  type AssetTransferResponse,
+  assetTransferResponseSchema,
+  type AssetTransferUpdate,
+  assetTransferUpdateSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
   type AssetSnapshotsResponse,
@@ -123,6 +129,37 @@ export class AssetApi {
         this.#budgetApi.cache.invalidate(['budget']);
         this.#templatesApi.cache.invalidate(['templates']);
       }),
+    );
+  }
+
+  /** A transfer moves no budget figure: only the asset cache is stale, which the store invalidates. */
+  createTransfer$(
+    transfer: AssetTransferCreate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.post$(
+      '/assets/transfers',
+      transfer,
+      assetTransferResponseSchema,
+      assetTransferCreateSchema,
+    );
+  }
+
+  updateTransfer$(
+    id: string,
+    updates: AssetTransferUpdate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.patch$(
+      `/assets/transfers/${id}`,
+      updates,
+      assetTransferResponseSchema,
+      assetTransferUpdateSchema,
+    );
+  }
+
+  deleteTransfer$(id: string): Observable<AssetDeleteResponse> {
+    return this.#api.delete$(
+      `/assets/transfers/${id}`,
+      assetDeleteResponseSchema,
     );
   }
 

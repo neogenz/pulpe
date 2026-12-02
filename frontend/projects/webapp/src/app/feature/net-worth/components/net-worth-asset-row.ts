@@ -17,15 +17,17 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
 import {
   isAccountOffered,
+  offersTransfer,
   type Asset,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
-import { formatEntryDate } from './entry-date';
+import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =
   | 'open'
   | 'edit'
+  | 'transfer'
   | 'archive'
   | 'unarchive'
   | 'delete'
@@ -187,6 +189,16 @@ const DAYS_PER_YEAR = 365;
           <mat-icon>edit</mat-icon>
           <span>{{ 'netWorth.menu.edit' | transloco }}</span>
         </button>
+        @if (offersTransfer()) {
+          <button
+            mat-menu-item
+            (click)="emit('transfer')"
+            data-testid="asset-transfer-action"
+          >
+            <mat-icon>swap_horiz</mat-icon>
+            <span>{{ 'netWorth.transfer.action' | transloco }}</span>
+          </button>
+        }
         <!-- The default account of the budget: one at a time, set from here or from Réglages. -->
         @if (isDefault() || canBeDefault()) {
           <button
@@ -288,8 +300,14 @@ export class NetWorthAssetRow {
   readonly categoryName = input<string | null>(null);
   /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
   readonly isDefault = input(false);
+  /** Every account of « Mon patrimoine »: « Noter un virement » needs another one in the same currency. */
+  readonly accounts = input<readonly Asset[]>([]);
   readonly busy = input(false);
   readonly action = output<AssetRowEvent>();
+
+  protected readonly offersTransfer = computed(() =>
+    offersTransfer(this.accounts(), this.asset().id),
+  );
 
   protected readonly canBeDefault = computed(() =>
     isAccountOffered(

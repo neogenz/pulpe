@@ -5,6 +5,8 @@ import type {
   Asset,
   AssetCategory,
   AssetCreate,
+  AssetTransferCreate,
+  AssetTransferUpdate,
   AssetUpdate,
   NetWorthTotals,
 } from 'pulpe-shared';
@@ -26,6 +28,12 @@ export interface AssetEditRequest {
   category?: CategoryChoice;
   value?: number;
 }
+
+/** What the transfer dialog asks the store to write. */
+export type TransferWrite =
+  | { kind: 'create'; transfer: AssetTransferCreate }
+  | { kind: 'update'; id: string; updates: AssetTransferUpdate }
+  | { kind: 'delete'; id: string };
 
 /**
  * « Mon patrimoine » state. Every figure is read from the API response; the
@@ -105,6 +113,31 @@ export class NetWorthStore {
 
   setArchived(id: string, archived: boolean): Promise<void> {
     return this.#run(() => firstValueFrom(this.#api.update$(id, { archived })));
+  }
+
+  saveTransfer(write: TransferWrite): Promise<void> {
+    switch (write.kind) {
+      case 'create':
+        return this.addTransfer(write.transfer);
+      case 'update':
+        return this.updateTransfer(write.id, write.updates);
+      case 'delete':
+        return this.removeTransfer(write.id);
+    }
+  }
+
+  addTransfer(transfer: AssetTransferCreate): Promise<void> {
+    return this.#run(() => firstValueFrom(this.#api.createTransfer$(transfer)));
+  }
+
+  updateTransfer(id: string, updates: AssetTransferUpdate): Promise<void> {
+    return this.#run(() =>
+      firstValueFrom(this.#api.updateTransfer$(id, updates)),
+    );
+  }
+
+  removeTransfer(id: string): Promise<void> {
+    return this.#run(() => firstValueFrom(this.#api.deleteTransfer$(id)));
   }
 
   deleteAsset(id: string): Promise<void> {

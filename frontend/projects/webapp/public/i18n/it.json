@@ -1608,7 +1608,10 @@
       "countedInBudget": "Conta nel mio budget del mese",
       "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
       "defaultLost": "{{name}} non sarà più il tuo conto predefinito",
-      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova."
+      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova.",
+      "fundedFromLabel": "Questi soldi sono su uno dei tuoi conti?",
+      "fundedFromNone": "No",
+      "fundedFromEffect": "{{name}} passerà da {{before}} a {{after}}"
     },
     "value": {
       "lastValue": "Il tuo ultimo inserimento: {{amount}}, il {{date}}",
@@ -1714,7 +1717,39 @@
     },
     "separateTitle": "Separare {{name}} dal budget?",
     "returnTitle": "Rimettere {{name}} nel budget?",
-    "archiveInstead": "Archivia invece"
+    "archiveInstead": "Archivia invece",
+    "transfer": {
+      "action": "Registra un bonifico",
+      "title": "Registra un bonifico",
+      "editTitle": "Modifica bonifico",
+      "amount": "Importo",
+      "date": "Data",
+      "from": "Da",
+      "to": "A",
+      "submit": "Registra bonifico",
+      "empty": "Nessun conto disponibile",
+      "hint": {
+        "separatedNotOffered": "I conti separati dal budget non vengono proposti. Per mettere denaro su uno di essi, aggiungi nel tuo budget una spesa o un risparmio versato su quel conto.",
+        "budgetNotOffered": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da {{name}}.",
+        "noOtherInCurrency": "Nessun altro conto in {{currency}}."
+      },
+      "delete": "Elimina bonifico",
+      "deleteTitle": "Eliminare questo bonifico?",
+      "deleteLine": "Elimina riga",
+      "deleteLineTitle": "Eliminare questa riga?",
+      "icon": "Bonifico",
+      "deletedAccount": "Conto eliminato",
+      "label": {
+        "to": "Bonifico verso {{name}}",
+        "from": "Bonifico da {{name}}",
+        "fromElided": "Bonifico da {{name}}",
+        "creation": "Apertura di {{name}}",
+        "creationElided": "Apertura di {{name}}",
+        "toDeleted": "Bonifico verso un conto eliminato",
+        "fromDeleted": "Bonifico da un conto eliminato",
+        "creationDeleted": "Apertura di un conto eliminato"
+      }
+    }
   },
   "completeProfile": {
     "loading": "Preparo il tuo spazio di libertà...",
@@ -2538,6 +2573,7 @@
       "verdictFigures": "{{verdict}}, da {{before}} a {{after}}.",
       "account": "{{name}}, prima {{before}}, dopo {{after}}.",
       "debt": "Ancora da pagare su {{name}}, prima {{before}}, dopo {{after}}."
-    }
+    },
+    "included": "{{name}}: già compreso nel tuo inserimento del {{date}}"
   }
 }

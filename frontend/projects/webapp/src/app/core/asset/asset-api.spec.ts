@@ -251,6 +251,61 @@ describe('AssetApi', () => {
     expect((await renamed).data.name).toBe('Placements');
   });
 
+  describe('transfers (PUL-393)', () => {
+    const FROM = '11111111-1111-4111-8111-111111111111';
+    const TO = '22222222-2222-4222-8222-222222222222';
+    const TRANSFER_ID = '33333333-3333-4333-8333-333333333333';
+    const transfer = {
+      id: TRANSFER_ID,
+      fromAssetId: FROM,
+      toAssetId: TO,
+      amount: 600,
+      transferredAt: '2026-11-12T09:00:00.000Z',
+      isCreation: false,
+    };
+
+    it('createTransfer$ POSTs the pair and the amount, without a date for today', async () => {
+      const response = firstValueFrom(
+        api.createTransfer$({ fromAssetId: FROM, toAssetId: TO, amount: 600 }),
+      );
+      const req = httpTesting.expectOne(`${BASE_URL}/assets/transfers`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        fromAssetId: FROM,
+        toAssetId: TO,
+        amount: 600,
+      });
+      req.flush({ success: true, data: transfer });
+      expect((await response).data.id).toBe(TRANSFER_ID);
+    });
+
+    it('updateTransfer$ PATCHes the given fields only', async () => {
+      const response = firstValueFrom(
+        api.updateTransfer$(TRANSFER_ID, { amount: 700 }),
+      );
+      const req = httpTesting.expectOne(
+        `${BASE_URL}/assets/transfers/${TRANSFER_ID}`,
+      );
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ amount: 700 });
+      req.flush({ success: true, data: { ...transfer, amount: 700 } });
+      expect((await response).data.amount).toBe(700);
+    });
+
+    it('deleteTransfer$ DELETEs it and leaves the budget cache alone', async () => {
+      const budgetCache = TestBed.inject(BudgetApi).cache;
+      budgetCache.set(['budget', 'details', 'x'], {});
+      const response = firstValueFrom(api.deleteTransfer$(TRANSFER_ID));
+      const req = httpTesting.expectOne(
+        `${BASE_URL}/assets/transfers/${TRANSFER_ID}`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush({ success: true, message: 'deleted' });
+      await response;
+      expect(budgetCache.get(['budget', 'details', 'x'])?.fresh).toBe(true);
+    });
+  });
+
   it('clearCache wipes every cached entry', () => {
     api.cache.set(['assets', 'net-worth'], netWorth);
 

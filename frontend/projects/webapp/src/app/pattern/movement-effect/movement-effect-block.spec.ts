@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { MovementEffect } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -36,6 +36,7 @@ describe('MovementEffectBlock', () => {
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: UserSettingsStore, useValue: { currency: () => 'CHF' } },
       ],
     }).compileComponents();
@@ -163,5 +164,56 @@ describe('MovementEffectBlock', () => {
       'Le disponible de départ du modèle ne bouge pas',
     );
     expect(accountLines()).toEqual([]);
+  });
+
+  describe('transfer (PUL-393)', () => {
+    const thisYear = new Date().getFullYear();
+
+    it('CA2: a transfer keeps the disponible still and shows no figures', () => {
+      render({
+        effect: {
+          available: available(0, 0),
+          accounts: [
+            accountLine('Compte courant', 5000, 4400),
+            accountLine('Revolut', 200, 800),
+          ],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+      expect(text('[data-testid="movement-effect-verdict"]')).toBe(
+        'Ton disponible ne bouge pas',
+      );
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-block"] p.tabular-nums:not([data-testid])',
+        ),
+      ).toBeNull();
+      expect(accountLines()).toEqual([
+        'Compte courant : 5’000 → 4’400',
+        'Revolut : 200 → 800',
+      ]);
+    });
+
+    it('CA10: an account whose entry already holds the transfer reads « déjà compris », without figures', () => {
+      render({
+        effect: {
+          available: available(0, 0),
+          accounts: [
+            accountLine('Compte courant', 5000, 4400),
+            accountLine('Revolut', 200, 200, {
+              includedIn: `${thisYear}-11-11T08:00:00.000Z`,
+            }),
+          ],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+      expect(accountLines()).toEqual([
+        'Compte courant : 5’000 → 4’400',
+        'Revolut : déjà compris dans ta saisie du 11 novembre',
+      ]);
+      expect(text('[data-testid="movement-effect-reading"]')).toContain(
+        'Revolut : déjà compris dans ta saisie du 11 novembre',
+      );
+    });
   });
 });

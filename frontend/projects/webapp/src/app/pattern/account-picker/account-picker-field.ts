@@ -16,6 +16,7 @@ import {
   accountChoices,
   counterpartLabel,
   FEATURE_FLAGS,
+  type AccountListRequest,
   type CounterpartLabel,
   type TransactionKind,
 } from 'pulpe-shared';
@@ -56,7 +57,8 @@ import { UserSettingsStore } from '@core/user-settings';
         <mat-label>{{ label() | transloco }}</mat-label>
         <mat-select
           [value]="value()"
-          [placeholder]="'netWorth.link.none' | transloco"
+          [placeholder]="placeholderKey() | transloco"
+          [disabled]="isEmpty()"
           [disableOptionCentering]="true"
           panelClass="pulpe-account-select-panel"
           (selectionChange)="valueChanged.emit($event.value)"
@@ -68,9 +70,9 @@ import { UserSettingsStore } from '@core/user-settings';
           <mat-select-trigger>
             <span class="ph-no-capture">{{ selectedName() }}</span>
           </mat-select-trigger>
-          <mat-option [value]="null">{{
-            'netWorth.link.none' | transloco
-          }}</mat-option>
+          @if (noneKey(); as noneKey) {
+            <mat-option [value]="null">{{ noneKey | transloco }}</mat-option>
+          }
           @if (groups.own.length > 0) {
             <mat-optgroup [label]="'netWorth.account.groupOwn' | transloco">
               @for (account of groups.own; track account.id) {
@@ -145,6 +147,12 @@ export class AccountPickerField {
   readonly accountId = input<string | null>(null);
   /** A Revenu's frozen origin, for the `account` list. */
   readonly counterpartId = input<string | null>(null);
+  /** A list the shared `accountChoices` serves as is (transfer, creation source); replaces `list`. */
+  readonly request = input<AccountListRequest | null>(null);
+  /** Translation key of the empty choice; `null` offers no empty choice. */
+  readonly noneKey = input<string | null>('netWorth.link.none');
+  /** Translation key shown, field disabled, when the list is empty; unset, the field hides instead. */
+  readonly emptyKey = input<string | null>(null);
   readonly testId = input('account-picker');
   readonly labelKey = input('netWorth.account.label');
   /** Translation key of a standing hint under the field, shown when there is no error. */
@@ -183,6 +191,8 @@ export class AccountPickerField {
 
   readonly #choices = computed(() => {
     const assets = this.#netWorth?.value()?.assets ?? [];
+    const request = this.request();
+    if (request !== null) return accountChoices(assets, request);
     const kind = this.kind();
     switch (this.list()) {
       case 'counterpart':
@@ -216,8 +226,25 @@ export class AccountPickerField {
       (this.#netWorth?.value()?.assets ?? []).some(
         (asset) => asset.archivedAt === null,
       );
+    if (total === 0 && this.emptyKey() !== null) {
+      return this.#netWorth?.value() ? choices : null;
+    }
     return total === 0 && !onlySeparated ? null : choices;
   });
+
+  protected readonly isEmpty = computed(() => {
+    const choices = this.groups();
+    return (
+      choices !== null &&
+      choices.own.length + choices.owe.length + choices.separated.length === 0
+    );
+  });
+
+  protected readonly placeholderKey = computed(
+    () =>
+      (this.isEmpty() ? this.emptyKey() : this.noneKey()) ??
+      'netWorth.link.none',
+  );
 
   protected readonly label = computed(() => {
     const kind = this.kind();
