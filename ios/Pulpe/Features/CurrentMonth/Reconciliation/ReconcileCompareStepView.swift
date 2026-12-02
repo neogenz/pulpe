@@ -11,7 +11,8 @@ struct ReconcileCompareStepView: View {
     let checking: ReconciliationChecking
     let currency: SupportedCurrency
 
-    @Environment(\.dismiss) private var dismiss
+    /// Ends the comparison: the sheet closes, or shows its last page first.
+    let close: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.amountsHidden) var amountsHidden
@@ -443,7 +444,7 @@ extension ReconcileCompareStepView {
         case .written:
             submitSuccessTrigger.toggle()
             toastManager.show(AppLocale.string("« Écart avec mes comptes » noté"))
-            dismiss()
+            close()
         case .failed:
             toastManager.show(AppLocale.string("L'ajout a échoué — réessaie"), type: .error)
         case .ignored:
@@ -454,6 +455,6 @@ extension ReconcileCompareStepView {
     func finish() {
         guard flow.finishWithoutEntry(of: month.budgetId) else { return }
         submitSuccessTrigger.toggle()
-        dismiss()
+        close()
     }
 }

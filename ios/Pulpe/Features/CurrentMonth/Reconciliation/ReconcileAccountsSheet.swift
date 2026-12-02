@@ -55,6 +55,9 @@ struct ReconcileAccountsSheet: View {
     /// The guide page, shown instead of the form while set; `nil` shows the form.
     @State private var guideSource: ReconcileGuideSource?
     @AppStorage(ReconcileGuideGate.storageKey) private var hasSeenGuide = false
+    /// The comparison's last page, shown once on this device to someone who followed an account (PUL-394).
+    @State private var showsValuesNotice = false
+    @AppStorage(ReconcileValuesNoticeGate.storageKey) private var hasSeenValuesNotice = false
 
     init(
         month: Month,
@@ -98,7 +101,9 @@ struct ReconcileAccountsSheet: View {
                 flow: flow, currency: currency, fedAssetIds: checking.savingAssetIds
             )
         case .comparison:
-            ReconcileCompareStepView(flow: flow, month: month, checking: checking, currency: currency)
+            ReconcileCompareStepView(
+                flow: flow, month: month, checking: checking, currency: currency, close: endComparison
+            )
         }
     }
 
@@ -111,19 +116,15 @@ struct ReconcileAccountsSheet: View {
                 }
                 // No bar title: the guide's own title says it, and « Passer » leaves no room for this long one
                 .navigationBarTitleDisplayMode(.inline)
+            } else if showsValuesNotice {
+                ReconcileValuesNoticeView(hasDefaultAccount: userSettingsStore.defaultAccountId != nil) { dismiss() }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { comparisonTitle }
             } else {
                 currentStep
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .principal) {
-                            // Scaled, then wrapped: the long name never ends in an ellipsis.
-                            Text("Comparer avec mes comptes")
-                                .font(PulpeTypography.headline)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(DesignTokens.TextScale.compact)
-                                .accessibilityAddTraits(.isHeader)
-                        }
+                        comparisonTitle
                         ToolbarItem(placement: .cancellationAction) {
                             leadingButton.disabled(flow.isSubmitting || flow.isChecking)
                         }
@@ -142,7 +143,7 @@ struct ReconcileAccountsSheet: View {
         // Nothing leaves the sheet while a write or a check is in flight, nor by a swipe once a balance is
         // typed: a swipe meant to lower the keyboard would throw them away. The close button still leaves.
         .interactiveDismissDisabled(
-            flow.isSubmitting || flow.isChecking || flow.hasTypedBalance || guideSource == .help
+            flow.isSubmitting || flow.isChecking || (flow.hasTypedBalance && !showsValuesNotice) || guideSource == .help
         )
         .onChange(of: flow.shouldClose(loadedBudgetId: month.budgetId)) { _, shouldClose in
             if shouldClose { dismiss() }
@@ -150,6 +151,33 @@ struct ReconcileAccountsSheet: View {
         .onDisappear { onLeave?(flow.draft) }
         .appliesAccountLinks(of: flow)
         .suppressesTips()
+    }
+
+    private var comparisonTitle: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            // Scaled, then wrapped: the long name never ends in an ellipsis.
+            Text("Comparer avec mes comptes")
+                .font(PulpeTypography.headline)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// A finished comparison closes the sheet, or, the first time for someone who followed an account,
+    /// first shows the page saying the values no longer move. A page, never a sheet presented while this one closes.
+    private func endComparison() {
+        switch ReconcileValuesNoticeGate.outcome(hasSeen: hasSeenValuesNotice, followedBefore: flow.followedBefore) {
+        case .show:
+            hasSeenValuesNotice = true
+            showsValuesNotice = true
+        case .mark:
+            hasSeenValuesNotice = true
+            dismiss()
+        case .none:
+            dismiss()
+        }
     }
 
     /// Step 1 closes the sheet; step 2 goes back to the balances.

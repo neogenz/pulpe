@@ -205,6 +205,29 @@
         }
       }
     },
+    "Comment ça marche ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie funktioniert das?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How does it work?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come funziona?"
+          }
+        }
+      }
+    },
     "Comparer maintenant" : {
       "localizations" : {
         "de" : {
@@ -246,6 +269,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conto %lld"
+          }
+        }
+      }
+    },
+    "Compte commun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemeinschaftskonto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joint account"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conto cointestato"
           }
         }
       }
@@ -317,6 +363,29 @@
         }
       }
     },
+    "De l'argent à suivre, pas à dépenser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geld zum Verfolgen, nicht zum Ausgeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Money to track, not to spend"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soldi da seguire, non da spendere"
+          }
+        }
+      }
+    },
     "Découverts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -384,6 +453,75 @@
         }
       }
     },
+    "Exemple : disponible à dépenser %@, compte commun %@, séparé du budget." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: verfügbar zum Ausgeben %@, Gemeinschaftskonto %@, vom Budget getrennt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: available to spend %@, joint account %@, separate from budget."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: disponibile da spendere %@, conto cointestato %@, separato dal budget."
+          }
+        }
+      }
+    },
+    "Exemple : le loyer de %@ fait passer le compte commun de %@ à %@, ton disponible ne bouge pas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Die Miete von %@ senkt das Gemeinschaftskonto von %@ auf %@, dein Verfügbares bleibt gleich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: the %@ rent takes the joint account from %@ to %@, your available to spend doesn't move."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: l'affitto di %@ porta il conto cointestato da %@ a %@, il tuo disponibile non si muove."
+          }
+        }
+      }
+    },
+    "Exemple : ta part de %@ fait passer ton disponible de %@ à %@ et le compte commun de %@ à %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Dein Anteil von %@ senkt dein Verfügbares von %@ auf %@ und hebt das Gemeinschaftskonto von %@ auf %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: your %@ share takes your available to spend from %@ to %@ and the joint account from %@ to %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: la tua quota di %@ porta il tuo disponibile da %@ a %@ e il conto cointestato da %@ a %@."
+          }
+        }
+      }
+    },
     "Hypothèque" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -403,6 +541,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mutuo"
+          }
+        }
+      }
+    },
+    "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
+          }
+        }
+      }
+    },
+    "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
+          }
+        }
+      }
+    },
+    "Le loyer de %@ part du compte commun : il baisse, ton disponible ne bouge pas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Miete von %@ geht vom Gemeinschaftskonto ab: Es sinkt, dein Verfügbares bleibt gleich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %@ rent leaves the joint account: it goes down, your available to spend doesn't move."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'affitto di %@ esce dal conto cointestato: scende, il tuo disponibile non si muove."
           }
         }
       }
@@ -469,6 +676,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non usare più come predefinito"
+          }
+        }
+      }
+    },
+    "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record a transfer already made at your bank. I don't send any money."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra un bonifico già fatto in banca. Non invio denaro."
           }
         }
       }
@@ -892,6 +1122,29 @@
         }
       }
     },
+    "Ses dépenses ne touchent que lui" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seine Ausgaben betreffen nur dieses Konto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its expenses only touch it"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le sue spese toccano solo questo conto"
+          }
+        }
+      }
+    },
     "Ta dernière saisie : %@, le %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -911,6 +1164,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo ultimo inserimento: %@, il %@"
+          }
+        }
+      }
+    },
+    "Ta part" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Anteil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your share"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua quota"
+          }
+        }
+      }
+    },
+    "Ta part de %@ est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Anteil von %@ ist eine Ausgabe deines Budgets, eingezahlt auf das Gemeinschaftskonto: Dein Verfügbares sinkt einmal, das Gemeinschaftskonto steigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ share is an expense in your budget, paid into the joint account: your available to spend drops once, the joint account goes up."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua quota di %@ è una spesa del tuo budget, versata sul conto cointestato: il tuo disponibile scende una volta, il conto cointestato sale."
+          }
+        }
+      }
+    },
+    "Ta part sort de ton budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Anteil kommt aus deinem Budget"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your share comes out of your budget"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua quota esce dal tuo budget"
           }
         }
       }
@@ -1000,6 +1322,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tipo"
+          }
+        }
+      }
+    },
+    "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Gemeinschaftskonto, das Geld für eine Baustelle: Ich verfolge es hier, aber es zählt nicht zu deinem Verfügbaren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A joint account, the money for a renovation: I track it here, but it doesn't count in your available to spend."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un conto cointestato, i soldi di un cantiere: lo seguo qui, ma non conta nel tuo disponibile."
           }
         }
       }

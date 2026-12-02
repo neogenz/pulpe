@@ -163,6 +163,10 @@ final class ReconcileAccountsFlow {
 
     var linksToNetWorth: Bool { ownAccounts != nil }
 
+    /// Whether an account read at opening was already followed; `nil` when none was read. The opening
+    /// snapshot: finishing writes the follow plan to the store, never to this list.
+    var followedBefore: Bool? { ownAccounts.map { $0.contains(where: \.inPulpe) } }
+
     /// The item behind a row, whose side is fixed and whose last value is shown as its hint.
     func asset(id: AccountReconciliation.Account.ID) -> Asset? {
         guard let assetId = assetIds[id] else { return nil }

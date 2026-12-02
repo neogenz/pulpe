@@ -58,6 +58,15 @@ struct TransferFormSheet: View {
 
     var body: some View {
         SheetFormContainer(title: draft.title(), isLoading: false, focus: $focus, focusOrder: [.amount]) {
+            // A creation line is not a bank transfer: nothing to say about money leaving.
+            if !draft.isCreationLine {
+                Text("Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
+                    .accessibilityIdentifier("transferSubtitle")
+            }
             HeroAmountField(
                 amount: $draft.amount,
                 amountText: $amountText,

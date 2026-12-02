@@ -17,6 +17,8 @@ struct AssetFormSheet: View {
     @State private var isTypingType = false
     @State private var errorMessage: String?
     @State private var pendingAnnouncement: Announcement?
+    @State private var guideSource: SeparatedGuideSource?
+    @AppStorage(SeparatedGuideGate.storageKey) private var hasSeenSeparatedGuide = false
     @FocusState private var focus: Field?
 
     /// What saving the side change will do to the budget, shown before anything is written.
@@ -110,27 +112,6 @@ struct AssetFormSheet: View {
             .tint(Color.pulpePrimary)
             .frame(minHeight: DesignTokens.ListRow.minHeight)
             .accessibilityIdentifier("assetFormOverdraft")
-        }
-    }
-
-    /// « Compter dans mon budget du mois » (PUL-389): off, the movements of this account leave every
-    /// budget total and only its own value moves.
-    private var countsInBudgetBlock: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            FormCard {
-                Toggle(isOn: $draft.countsInBudget) {
-                    Text("Compter dans mon budget du mois")
-                        .font(PulpeTypography.rowTitleRegular)
-                        .foregroundStyle(Color.textPrimary)
-                }
-                .tint(Color.pulpePrimary)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
-                .accessibilityIdentifier("assetFormCountsInBudget")
-            }
-            if !draft.countsInBudget {
-                caption(AssetFormDraft.separatedHint)
-            }
-            if let warning = defaultAccountWarning { caption(warning) }
         }
     }
 
@@ -338,5 +319,58 @@ struct AssetFormSheet: View {
         } catch {
             errorMessage = DomainErrorLocalizer.localize(error)
         }
+    }
+}
+
+// SwiftLint's `type_body_length` does not count an extension: the setting and its guide live here.
+extension AssetFormSheet {
+    /// « Compter dans mon budget du mois » (PUL-389): off, the movements of this account leave every
+    /// budget total and only its own value moves. « Comment ça marche ? » opens the guide (PUL-394).
+    private var countsInBudgetBlock: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            FormCard {
+                Toggle(isOn: countsInBudgetBinding) {
+                    Text("Compter dans mon budget du mois")
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textPrimary)
+                }
+                .tint(Color.pulpePrimary)
+                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .accessibilityIdentifier("assetFormCountsInBudget")
+            }
+            if !draft.countsInBudget {
+                caption(AssetFormDraft.separatedHint)
+            }
+            if let warning = defaultAccountWarning { caption(warning) }
+            Button("Comment ça marche ?") { openGuide(.help) }
+                .font(PulpeTypography.captionRegular)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
+                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .accessibilityIdentifier("separatedGuideLink")
+        }
+        .sheet(item: $guideSource) { source in
+            SeparatedGuideSheet(source: source, currency: userSettingsStore.currency) { guideSource = nil }
+        }
+    }
+
+    /// Only a move of the toggle can open the guide by itself, never a starting value.
+    private var countsInBudgetBinding: Binding<Bool> {
+        Binding(
+            get: { draft.countsInBudget },
+            set: { isCounted in
+                draft.countsInBudget = isCounted
+                if SeparatedGuideGate.opensByItself(hasSeen: hasSeenSeparatedGuide, isCounted: isCounted) {
+                    openGuide(.auto)
+                }
+            }
+        )
+    }
+
+    /// One sheet at a time: never over the announcement, nor while the guide is already up.
+    private func openGuide(_ source: SeparatedGuideSource) {
+        guard guideSource == nil, pendingAnnouncement == nil else { return }
+        focus = nil
+        hasSeenSeparatedGuide = true
+        guideSource = source
     }
 }
