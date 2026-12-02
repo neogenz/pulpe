@@ -6,7 +6,10 @@ import {
   templateLineCreateWithoutTemplateIdSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { assertAccountChoice } from '@common/utils/side-accounts';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -38,6 +41,17 @@ export class CreateTemplateLineUseCase {
     await assertAccountChoice(
       () => this.repo.findSideAccounts(),
       validated.accountId,
+      null,
+      { operation: 'createTemplateLine', userId: user.id },
+    );
+
+    await assertCounterpartChoice(
+      () => this.repo.findSideAccounts(),
+      {
+        kind: validated.kind,
+        accountId: validated.accountId ?? null,
+        assetId: validated.assetId ?? null,
+      },
       null,
       { operation: 'createTemplateLine', userId: user.id },
     );

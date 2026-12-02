@@ -6,7 +6,10 @@ import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
-import { assertAccountChoice } from '@common/utils/side-accounts';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -75,7 +78,18 @@ export class UpdateBudgetLineUseCase {
         ? current.kind
         : undefined;
     const patch = this.buildPatch(withRate, current.kind, currentKind);
-    BudgetLineInvariants.validateMergedUpdate({ ...current, ...patch });
+    const merged = { ...current, ...patch };
+    BudgetLineInvariants.validateMergedUpdate(merged);
+    await assertCounterpartChoice(
+      () => this.userRepo.findSideAccounts(),
+      {
+        kind: merged.kind,
+        accountId: merged.accountId ?? null,
+        assetId: merged.assetId ?? null,
+      },
+      current,
+      { operation: 'budgetLine.update', userId: user.id, entityId: id },
+    );
 
     const entity = await this.repo.update(id, patch);
 

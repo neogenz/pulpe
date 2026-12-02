@@ -4,6 +4,7 @@ import {
   type AssetDirection,
   type SideAccount,
   type SupportedCurrency,
+  type TransactionKind,
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -57,6 +58,48 @@ export async function assertAccountChoice(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       { rule: 'this account cannot be chosen' },
       { ...context, accountId: requested },
+    );
+  }
+}
+
+/** A movement's nature, « Compte » and counterpart, as written or stored. */
+export interface CounterpartChoice {
+  kind: TransactionKind;
+  accountId: string | null;
+  assetId: string | null;
+}
+
+/**
+ * The counterpart is checked only when the written triple (nature, « Compte »,
+ * counterpart) differs from the stored one: an update rewrites `asset_id` on
+ * every edit, and a choice the list no longer offers stays valid once stored.
+ */
+export async function assertCounterpartChoice(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  after: CounterpartChoice,
+  stored: CounterpartChoice | null,
+  context: Record<string, unknown>,
+): Promise<void> {
+  if (
+    after.assetId === null ||
+    (stored !== null &&
+      after.kind === stored.kind &&
+      after.accountId === stored.accountId &&
+      after.assetId === stored.assetId)
+  ) {
+    return;
+  }
+  const accounts = await loadAccounts();
+  const offered = isAccountOffered(
+    accounts,
+    { list: 'counterpart', kind: after.kind, accountId: after.accountId },
+    after.assetId,
+  );
+  if (!offered) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'this counterpart cannot be chosen' },
+      { ...context, assetId: after.assetId },
     );
   }
 }

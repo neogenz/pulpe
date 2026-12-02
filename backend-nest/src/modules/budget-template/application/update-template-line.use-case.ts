@@ -7,7 +7,10 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
-import { assertAccountChoice } from '@common/utils/side-accounts';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -43,6 +46,23 @@ export class UpdateTemplateLineUseCase {
       { operation: 'updateTemplateLine', userId: user.id, entityId: lineId },
     );
 
+    const assetId = assetIdPatchForKind(
+      validated.kind,
+      currentLine.kind,
+      validated.assetId,
+    );
+    await assertCounterpartChoice(
+      () => this.repo.findSideAccounts(),
+      {
+        kind: validated.kind ?? currentLine.kind,
+        accountId: validated.accountId ?? currentLine.accountId ?? null,
+        assetId:
+          assetId === undefined ? (currentLine.assetId ?? null) : assetId,
+      },
+      currentLine,
+      { operation: 'updateTemplateLine', userId: user.id, entityId: lineId },
+    );
+
     const effectiveKind =
       validated.kind ??
       (validated.savingsGoalId !== undefined ? currentLine.kind : undefined);
@@ -53,11 +73,7 @@ export class UpdateTemplateLineUseCase {
         validated.savingsGoalId,
       ),
       // Absent key keeps the asset; a kind change without a new one clears it.
-      assetId: assetIdPatchForKind(
-        validated.kind,
-        currentLine.kind,
-        validated.assetId,
-      ),
+      assetId,
       // Absent key keeps the account (CA26), whatever the kind.
       accountId: validated.accountId,
       name: validated.name,

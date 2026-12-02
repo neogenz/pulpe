@@ -3,6 +3,8 @@ import type { SideAccount } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   assertAccountChoice,
+  assertCounterpartChoice,
+  type CounterpartChoice,
   assertFollowable,
   type FollowableAccount,
 } from './side-accounts';
@@ -62,6 +64,95 @@ describe('assertAccountChoice', () => {
   it('refuses an account the caller does not own', async () => {
     await expect(check('inconnu', null)).rejects.toBeInstanceOf(
       BusinessException,
+    );
+  });
+});
+
+describe('assertCounterpartChoice (PUL-392)', () => {
+  const sides = [
+    account('courant'),
+    account('livret'),
+    account('chantier', { separatedFromBudget: true }),
+    account('commun', { separatedFromBudget: true }),
+    account('credit', { direction: 'owe' }),
+    account('pret', { direction: 'owe', separatedFromBudget: true }),
+    account('ancien', {
+      separatedFromBudget: true,
+      archivedAt: '2026-10-01T00:00:00Z',
+    }),
+  ];
+  const choice = (
+    kind: CounterpartChoice['kind'],
+    accountId: string | null,
+    assetId: string | null,
+  ): CounterpartChoice => ({ kind, accountId, assetId });
+  const check = (after: CounterpartChoice, stored: CounterpartChoice | null) =>
+    assertCounterpartChoice(async () => sides, after, stored, {});
+  const refusal = async (promise: Promise<void>) => {
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessException);
+    expect((error as BusinessException).code).toBe(
+      'ERR_BUSINESS_RULE_VIOLATION',
+    );
+    expect((error as BusinessException).getStatus()).toBe(400);
+  };
+
+  it('accepts what the list offers', async () => {
+    await check(choice('expense', 'courant', 'commun'), null);
+    await check(choice('saving', 'courant', 'livret'), null);
+    await check(choice('income', null, 'chantier'), null);
+    await check(choice('expense', 'chantier', 'credit'), null);
+    await check(choice('expense', 'courant', 'pret'), null);
+  });
+
+  it('refuses an Épargne with a counterpart on a separated « Compte »', async () => {
+    await refusal(check(choice('saving', 'chantier', 'commun'), null));
+  });
+
+  it('refuses a Dépense « Versée sur » an account of the budget', async () => {
+    await refusal(check(choice('expense', 'courant', 'livret'), null));
+  });
+
+  it('refuses a Revenu drawn from a separated account on a separated « Compte »', async () => {
+    await refusal(check(choice('income', 'commun', 'chantier'), null));
+  });
+
+  it('refuses a debt on a « Compte » that is separated, for an Épargne', async () => {
+    await refusal(check(choice('saving', 'courant', 'credit'), null));
+  });
+
+  it('reads no account without a counterpart or with an unchanged triple', async () => {
+    const load = mock(async () => sides);
+    await assertCounterpartChoice(
+      load,
+      choice('expense', 'courant', null),
+      null,
+      {},
+    );
+    await assertCounterpartChoice(
+      load,
+      choice('expense', 'courant', 'livret'),
+      choice('expense', 'courant', 'livret'),
+      {},
+    );
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('keeps a stored choice the list no longer offers', async () => {
+    const stored = choice('saving', 'chantier', 'commun');
+    await check({ ...stored }, stored);
+  });
+
+  it('checks again when the nature or the « Compte » changes', async () => {
+    const stored = choice('saving', 'courant', 'livret');
+    await refusal(check(choice('expense', 'courant', 'livret'), stored));
+    await refusal(check(choice('saving', 'chantier', 'livret'), stored));
+  });
+
+  it('accepts a counterpart kept on a nature change the list still offers', async () => {
+    await check(
+      choice('saving', 'courant', 'commun'),
+      choice('expense', 'courant', 'commun'),
     );
   });
 });

@@ -57,6 +57,12 @@ describe('CreateTemplateLineUseCase', () => {
       insertLine: jest.fn().mockResolvedValue(mockTemplateLine),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
           id: '8a0f6c80-1234-4e5f-89ab-555555555555',
           direction: 'own',
           archivedAt: null,
@@ -215,5 +221,36 @@ describe('CreateTemplateLineUseCase', () => {
       ),
     ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
     expect(mockRepo.insertLine).not.toHaveBeenCalled();
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const dto = {
+      name: 'Courses',
+      amount: 100,
+      kind: 'expense' as const,
+      recurrence: 'fixed' as const,
+      description: '',
+    };
+
+    it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          'template-1',
+          { ...dto, assetId: '8a0f6c80-1234-4e5f-89ab-555555555555' },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insertLine).not.toHaveBeenCalled();
+    });
+
+    it('accepts a Dépense « Versée sur » a separated account', async () => {
+      await useCase.execute(
+        'template-1',
+        { ...dto, assetId: '8a0f6c80-1234-4e5f-89ab-777777777777' },
+        mockUser,
+      );
+
+      expect(mockRepo.insertLine).toHaveBeenCalled();
+    });
   });
 });

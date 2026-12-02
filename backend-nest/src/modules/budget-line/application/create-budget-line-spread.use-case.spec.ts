@@ -141,6 +141,18 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       findDefaultAccountId: jest.fn().mockResolvedValue(null),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-777777777777',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
           id: '8a0f6c80-1234-4e5f-89ab-555555555555',
           direction: 'own',
           archivedAt: null,
@@ -608,6 +620,28 @@ describe('CreateBudgetLineSpreadUseCase', () => {
         BusinessException,
       );
       expect(mockRepo.findBudgetLinesBySpreadGroupId).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const livretId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+    it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      await expect(
+        useCase.execute(makeDto({ assetId: livretId }), mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(captured).toHaveLength(0);
+    });
+
+    it('accepts an Épargne « Versée sur » the same account', async () => {
+      await useCase.execute(
+        makeDto({ kind: 'saving', assetId: livretId }),
+        mockUser,
+      );
+
+      expect(captured[0].inputs.every((i) => i.assetId === livretId)).toBe(
+        true,
+      );
     });
   });
 });

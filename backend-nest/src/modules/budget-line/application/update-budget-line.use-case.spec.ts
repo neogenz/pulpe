@@ -47,7 +47,7 @@ const mockUser: AuthenticatedUser = {
 
 const ACCOUNTS: {
   id: string;
-  direction: 'own';
+  direction: 'own' | 'owe';
   archivedAt: string | null;
   separatedFromBudget: boolean;
 }[] = [
@@ -60,6 +60,12 @@ const ACCOUNTS: {
   separatedFromBudget: id.endsWith('7'),
 }));
 const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
+ACCOUNTS.push({
+  id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+  direction: 'owe',
+  archivedAt: null,
+  separatedFromBudget: false,
+});
 ACCOUNTS.push({
   id: ARCHIVED_ID,
   direction: 'own',
@@ -253,7 +259,7 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   describe('asset link', () => {
-    const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
+    const ownId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
 
     it('keeps the link when the patch has no assetId and no new kind', async () => {
@@ -289,11 +295,11 @@ describe('UpdateBudgetLineUseCase', () => {
     it('writes the new asset, with or without a kind change', async () => {
       await useCase.execute(
         mockEntity.id,
-        { id: mockEntity.id, kind: 'income', assetId },
+        { id: mockEntity.id, kind: 'income', assetId: ownId },
         mockUser,
       );
 
-      expect(patchSentToRepo().assetId).toBe(assetId);
+      expect(patchSentToRepo().assetId).toBe(ownId);
     });
 
     it('unlinks on an explicit null', async () => {
@@ -454,5 +460,55 @@ describe('UpdateBudgetLineUseCase', () => {
     ).rejects.toThrow('recalc failed');
 
     expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+    const stored = {
+      ...mockEntity,
+      kind: 'expense' as const,
+      assetId: livretId,
+    };
+
+    it('refuses a counterpart the list does not offer and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, assetId: livretId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored choice the list no longer offers, with the same triple', async () => {
+      mockRepo.findById.mockResolvedValue(stored);
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, amount: 1500, assetId: livretId },
+        mockUser,
+      );
+
+      expect(mockRepo.update).toHaveBeenCalled();
+    });
+
+    it('refuses the same counterpart once the « Compte » changes', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...stored,
+        kind: 'saving',
+        accountId: null,
+      });
+
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, accountId: chantierId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
   });
 });

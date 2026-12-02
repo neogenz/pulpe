@@ -78,6 +78,12 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         .mockResolvedValue([{ id: 'budget-1', month: 6, year: 2026 }]),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
           id: '8a0f6c80-1234-4e5f-89ab-555555555555',
           direction: 'own',
           archivedAt: null,
@@ -817,6 +823,56 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       }
 
       expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+    });
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const bulk = (operations: object) =>
+      useCase.execute(
+        'template-1',
+        {
+          update: [],
+          create: [],
+          delete: [],
+          propagateToBudgets: false,
+          ...operations,
+        },
+        mockUser,
+      );
+
+    it('refuses a creation or an update the list does not offer, before any write, even without any account', async () => {
+      await expect(
+        bulk({
+          create: [
+            {
+              name: 'Courses',
+              amount: 1,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+              assetId: livretId,
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      await expect(
+        bulk({ update: [{ id: lineId, kind: 'expense', assetId: livretId }] }),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored choice the list no longer offers', async () => {
+      mockRepo.findLinesByTemplateId.mockResolvedValue([
+        { ...makeTemplateLine(lineId), kind: 'expense', assetId: livretId },
+      ]);
+
+      await bulk({
+        update: [{ id: lineId, name: 'Courses', assetId: livretId }],
+      });
+
+      expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
     });
   });
 });

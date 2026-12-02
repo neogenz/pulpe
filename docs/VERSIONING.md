@@ -137,7 +137,7 @@ de version ; l'iOS continue d'utiliser son fallback `LATEST_IOS_VERSION`, tandis
 
 Un plancher en attente est un relèvement de `MIN_*` que la release suivante doit proposer, sans le faire d'avance. Chaque entrée dit quelle version le déclenche et pourquoi ; on la retire une fois le plancher relevé.
 
-- **PUL-388 (séparer un compte de mon budget).** La version qui livre l'epic doit devenir le minimum iOS et Android. Raison : les apps plus anciennes proposent encore les comptes séparés dans « Compte », et un mouvement qu'elles y mettent quitte le budget sans qu'elles le sachent ; elles enregistrent aussi encore le solde tapé comme valeur du compte.
+- **PUL-388 (séparer un compte de mon budget).** La version qui livre l'epic doit devenir le minimum iOS et Android. Raison : les apps plus anciennes proposent encore les comptes séparés dans « Compte », et un mouvement qu'elles y mettent quitte le budget sans qu'elles le sachent ; elles enregistrent aussi encore le solde tapé comme valeur du compte ; elles appellent « Dette remboursée » une Dépense versée sur un compte et y affichent l'aide d'une dette, et leur Épargne ou Revenu avec un compte d'en face sur un « Compte » séparé est refusé (400).
   - `MIN_IOS_VERSION` peut s'armer d'avance : le plancher servi est borné par la version App Store téléchargeable.
   - `MIN_ANDROID_VERSION` ne se relève qu'après la disponibilité sur Play, jamais avant.
   - Rien n'est relevé par le code ni par la release sans confirmation explicite.

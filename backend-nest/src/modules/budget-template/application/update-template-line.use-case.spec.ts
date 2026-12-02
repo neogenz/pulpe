@@ -49,6 +49,12 @@ describe('UpdateTemplateLineUseCase', () => {
       updateLine: jest.fn().mockResolvedValue(templateLine),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
           id: '8a0f6c80-1234-4e5f-89ab-555555555555',
           direction: 'own',
           archivedAt: null,
@@ -202,6 +208,38 @@ describe('UpdateTemplateLineUseCase', () => {
 
       await useCase.execute(templateLine.id, { accountId: null }, mockUser);
       expect(mockRepo.updateLine.mock.calls[1][1].accountId).toBeNull();
+    });
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+
+    it('refuses a counterpart the list does not offer and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          templateLine.id,
+          { kind: 'expense', assetId: livretId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.updateLine).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored choice the list no longer offers, without reading any account', async () => {
+      mockRepo.validateLineAccess.mockResolvedValue({
+        ...templateLine,
+        kind: 'expense',
+        assetId: livretId,
+      });
+
+      await useCase.execute(
+        templateLine.id,
+        { name: 'Courses', assetId: livretId },
+        mockUser,
+      );
+
+      expect(mockRepo.updateLine).toHaveBeenCalled();
+      expect(mockRepo.findSideAccounts).not.toHaveBeenCalled();
     });
   });
 });
