@@ -231,6 +231,13 @@ final class ReconcileAccountsFlow {
         if !chosenSeparatedIds.insert(id).inserted { chosenSeparatedIds.remove(id) }
     }
 
+    /// « Choisir »: a pointing done while nothing was chosen moved the account without anyone reading it,
+    /// so choosing reads the values again, as after a pointing.
+    func toggleSeparated(id: String, reloadingWith reload: () async -> [Asset]?) async {
+        toggleSeparated(id: id)
+        await reloadSeparatedValues(using: reload)
+    }
+
     /// The values read again after a pointing: a pointing can move a chosen account.
     func updateSeparated(_ accounts: [Asset]) {
         separatedAccounts = accounts

@@ -196,12 +196,9 @@ extension ReconcileCompareStepView {
         // A checked row leaves: the bar and the struck figure carry what it found.
         let rows = comparison.suggestions
         let shown = Set(rows.map(\.id))
-        let separatedItems = flow.separatedItems(in: checking.separatedSections, currency: currency)
-        let others = (checking.items + separatedItems).filter { item in
-            // A planned savings withdrawal is realized by its real income: the API refuses to check it.
-            if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
-            return !shown.contains(item.id)
-        }
+        let others = flow.othersToCheck(
+            budgetItems: checking.items, sections: checking.separatedSections, currency: currency, excluding: shown
+        )
         let lead = Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).lead
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             Text(verbatim: lead)
@@ -433,9 +430,7 @@ extension ReconcileCompareStepView {
 
     /// A pointing can move a chosen account (a budget movement « versée sur » it), so its value is read again.
     private func reloadSeparated() async -> [Asset]? {
-        await assetStore.forceRefresh()
-        guard !assetStore.hasError else { return nil }
-        return AccountSides.accountChoices(assetStore.activeAssets, request: .reconcile(currency: currency)).separated
+        await assetStore.separatedAccounts(currency: currency)
     }
 
     /// A refusal keeps everything: one toast, then the same button retries.

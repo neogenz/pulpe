@@ -2,18 +2,6 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-extension ReconcileAccountsFlow {
-    /// A month without separated accounts: the tests that do not choose one read the step as it was.
-    func comparison(
-        realizedBalance: Decimal, lines: [BudgetLine], transactions: [Transaction], payDayOfMonth: Int? = nil
-    ) -> Comparison? {
-        comparison(
-            realizedBalance: realizedBalance, lines: lines, transactions: transactions, payDayOfMonth: payDayOfMonth,
-            separatedSections: [], currency: .chf
-        )
-    }
-}
-
 /// The chosen accounts' values read again after a pointing (PUL-391), and « Noter un revenu » aimed at them.
 @MainActor
 struct ReconcileSeparatedReloadTests {
@@ -142,5 +130,56 @@ struct ReconcileSeparatedReloadTests {
         ))
 
         #expect(flow.hasStaleSeparatedValues)
+    }
+
+    @Test("choosing an account reads the values again, and a failed read blocks the gap until one succeeds")
+    func toggleSeparated_choosing_rereadsAndBlocksOnFailure() async {
+        // A pointing done with nothing chosen moved Chantier from 20 000 to 18 000 unseen.
+        let flow = makeFlow(bank: "22000", chosen: false)
+        var reads = 0
+
+        await flow.toggleSeparated(id: "chantier") {
+            reads += 1
+            return nil
+        }
+        #expect(reads == 1)
+        #expect(flow.hasStaleSeparatedValues)
+        #expect(!flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+
+        await flow.toggleSeparated(id: "chantier") {
+            reads += 1
+            return [Self.chantier(18_000)]
+        }
+        #expect(reads == 1)
+        #expect(flow.chosenSeparated.isEmpty)
+
+        await flow.toggleSeparated(id: "chantier") { [Self.chantier(18_000)] }
+        #expect(!flow.hasStaleSeparatedValues)
+        #expect(flow.chosenSeparated.map(\.latestValue) == [18_000])
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+    }
+
+    @Test("« autres à cocher » never counts a goal withdrawal of a chosen account, consumed by a pointed income or not")
+    func othersToCheck_skipsGoalWithdrawalsOfChosenAccounts() {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        var withdrawal = TestDataFactory.createBudgetLine(
+            id: "retrait", budgetId: "budget-current", name: "Retrait", amount: 3_000, kind: .income,
+            recurrence: .oneOff
+        )
+        withdrawal.accountId = "chantier"
+        withdrawal.sourceSavingsGoalId = "goal"
+        var pointedIncome = TestDataFactory.createTransaction(
+            id: "revenu", budgetId: "budget-current", budgetLineId: "retrait", amount: 3_000, kind: .income,
+            isChecked: true
+        )
+        pointedIncome.accountId = "chantier"
+        let section = SeparatedAccountMovements(
+            accountId: "chantier", accountName: "Chantier Dupont",
+            budgetLines: [withdrawal, carreleurSection().budgetLines[0]], transactions: [pointedIncome]
+        )
+
+        let others = flow.othersToCheck(budgetItems: [], sections: [section], currency: .chf, excluding: [])
+
+        #expect(others.map(\.id) == ["bl-carreleur"])
     }
 }

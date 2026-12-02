@@ -200,6 +200,19 @@ extension ReconcileAccountsFlow {
         return CurrentMonthStore.uncheckedItems(budgetLines: unchecked.lines, transactions: unchecked.transactions)
     }
 
+    /// « Voir les autres à cocher »: the month's items and the chosen accounts' ones, minus the suggestions shown.
+    /// A planned savings withdrawal is realized by its real income, whatever it already consumed: the API
+    /// refuses to check it.
+    func othersToCheck(
+        budgetItems: [CurrentMonthStore.CheckableItem], sections: [SeparatedAccountMovements],
+        currency: SupportedCurrency, excluding shown: Set<String>
+    ) -> [CurrentMonthStore.CheckableItem] {
+        (budgetItems + separatedItems(in: sections, currency: currency)).filter { item in
+            if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
+            return !shown.contains(item.id)
+        }
+    }
+
     /// The « Voir les autres » list hands back to step 2 once the figures match. Never while a check is out:
     /// the store shows it checked before the server confirms, and a refusal brings the gap back.
     /// Read on every render, so it compares the two figures instead of ranking the suggestions.
