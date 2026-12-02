@@ -37,6 +37,7 @@ export {
   bankBreakdown,
   comparisonScreen,
   gapClosedByChecks,
+  chosenUncheckedMovements,
   isSalaryMaybeEarly,
   matchedBreakdown,
   parseAccountAmount,

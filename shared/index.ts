@@ -317,6 +317,7 @@ export { splitTotalPreserving } from './src/calculators/index.js';
 export {
   availableAfterNote,
   bankBreakdown,
+  chosenUncheckedMovements,
   comparisonScreen,
   gapClosedByChecks,
   isSalaryMaybeEarly,
