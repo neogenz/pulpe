@@ -3,6 +3,7 @@ import { BudgetFormulas, type TransactionKind } from 'pulpe-shared';
 import type {
   AssetHistoryEntry,
   AssetMovements,
+  AssetTransfer,
   AssetSnapshot,
   AssetWithValue,
   FreeMovement,
@@ -15,6 +16,7 @@ import {
   computeNetWorth,
   monthEndValue,
   movementsSince,
+  transferLabel,
   type NetWorthInput,
 } from './asset.formulas';
 
@@ -48,6 +50,7 @@ function compute(
     assets,
     rates: {},
     movements: { lines: [], freeMovements: [] },
+    transfers: [],
     ...overrides,
   });
 }
@@ -1076,7 +1079,7 @@ function historyOf(
   account: AssetWithValue = COURANT,
   rate: number | undefined = 1,
 ) {
-  return assetHistory(account, snapshots, movements, rate);
+  return assetHistory(account, snapshots, movements, rate, [], new Map());
 }
 
 function valueNow(account: AssetWithValue, movements: AssetMovements) {
@@ -1170,6 +1173,8 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
         [SAISIE_OCT, { ...SAISIE_NOV, value: account.recordedValue }],
         movements,
         rate,
+        [],
+        new Map(),
       );
 
       expect(openSumCents(entries)).toBe(
@@ -1406,6 +1411,8 @@ describe('assetHistory: the history follows the rule of the value (PUL-379)', ()
         [SAISIE_OCT, SAISIE_NOV],
         restaurant,
         undefined,
+        [],
+        new Map(),
       )[0],
     ).toMatchObject({ name: 'Restaurant', effect: null });
   });
@@ -1553,6 +1560,7 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
       assets: [{ ...account, latestRecordedAt: ENTRY }],
       rates: rate === null ? {} : { [account.currency]: rate },
       movements,
+      transfers: [],
     }).assets;
     return {
       value: valued!.value,
@@ -1755,5 +1763,327 @@ describe('monthEndValue: the value once the month is all checked (PUL-380)', () 
     expect(
       project(archived, { lines: [], freeMovements: [PHARMACIE] }).projection,
     ).toBeNull();
+  });
+});
+
+// PUL-393 shared case set: the 12 November 2026 at 09:00, base CHF.
+const NOW = '2026-11-12T09:00:00.000Z';
+const ENTRY_NOV_1 = '2026-11-01T08:00:00.000Z';
+const ENTRY_NOV_11 = '2026-11-11T08:00:00.000Z';
+const START_OF_NOV_10 = '2026-11-09T23:00:00.000Z';
+const START_OF_NOV_11 = '2026-11-10T23:00:00.000Z';
+const CC = asset({
+  id: 'compte-courant',
+  name: 'Compte courant',
+  recordedValue: 5_000,
+  latestRecordedAt: ENTRY_NOV_1,
+});
+const REV = asset({
+  id: 'revolut',
+  name: 'Revolut',
+  recordedValue: 200,
+  latestRecordedAt: ENTRY_NOV_11,
+});
+const MARTIN = asset({
+  id: 'chantier-martin',
+  name: 'Chantier Martin',
+  separatedFromBudget: true,
+  recordedValue: 0,
+  latestRecordedAt: NOW,
+});
+const NAMES = new Map(
+  [CC, REV, MARTIN].map((account) => [account.id, account.name]),
+);
+
+function transfer(overrides: Partial<AssetTransfer> = {}): AssetTransfer {
+  return {
+    id: 'virement-1',
+    fromAssetId: CC.id,
+    toAssetId: REV.id,
+    amount: 600,
+    transferredAt: NOW,
+    isCreation: false,
+    ...overrides,
+  };
+}
+
+/** Martin's starting entry of 0 and its creation line of 3 000 share the instant (CA11). */
+const FUNDING = transfer({
+  id: 'creation-martin',
+  toAssetId: MARTIN.id,
+  amount: 3_000,
+  isCreation: true,
+});
+const MARTIN_START = { id: 'saisie-martin', value: 0, recordedAt: NOW };
+
+function entryOf(account: AssetWithValue, snapshots: AssetSnapshot[]) {
+  return (transfers: AssetTransfer[], names = NAMES) =>
+    assetHistory(
+      account,
+      snapshots,
+      { lines: [], freeMovements: [] },
+      1,
+      transfers,
+      names,
+    );
+}
+const historyOfCourant = entryOf(CC, [
+  { id: 'saisie-cc', value: 5_000, recordedAt: ENTRY_NOV_1 },
+]);
+const historyOfRevolut = entryOf(REV, [
+  { id: 'saisie-rev', value: 200, recordedAt: ENTRY_NOV_11 },
+]);
+const historyOfMartin = entryOf(MARTIN, [MARTIN_START]);
+
+describe('computeNetWorth: a transfer moves its two accounts (PUL-393)', () => {
+  it('CA2: 600 from the Compte courant to Revolut: 4 400 and 800, net worth unchanged', () => {
+    const before = compute([CC, REV]);
+    const after = compute([CC, REV], { transfers: [transfer()] });
+
+    expect(valueOf(after, CC.id)).toBe(4_400);
+    expect(valueOf(after, REV.id)).toBe(800);
+    expect(after.totals).toEqual(before.totals);
+  });
+
+  it('CA11: Chantier Martin opened at 0 with a creation line of 3 000: 3 000 and 2 000, net worth unchanged', () => {
+    const before = compute([CC, MARTIN]);
+    const after = compute([CC, MARTIN], { transfers: [FUNDING] });
+
+    expect(valueOf(after, MARTIN.id)).toBe(3_000);
+    expect(valueOf(after, CC.id)).toBe(2_000);
+    expect(after.totals).toEqual(before.totals);
+  });
+
+  it('CA10: a transfer before Revolut’s entry of 11 November is already in it', () => {
+    const result = compute([CC, REV], {
+      transfers: [transfer({ transferredAt: START_OF_NOV_10 })],
+    });
+
+    expect(valueOf(result, REV.id)).toBe(200);
+    expect(valueOf(result, CC.id)).toBe(4_400);
+  });
+
+  it('never converts a transfer, and leaves a EUR account without a rate on its last entry', () => {
+    const lyon = asset({
+      id: 'chantier-lyon',
+      currency: 'EUR',
+      recordedValue: 1_000,
+      latestRecordedAt: ENTRY_NOV_1,
+    });
+    const annecy = asset({
+      id: 'chantier-annecy',
+      currency: 'EUR',
+      recordedValue: 500,
+      latestRecordedAt: ENTRY_NOV_1,
+    });
+    const transfers = [
+      transfer({ fromAssetId: lyon.id, toAssetId: annecy.id, amount: 100 }),
+    ];
+
+    const withRate = compute([lyon, annecy], {
+      transfers,
+      rates: { EUR: 0.94 },
+    });
+    const withoutRate = compute([lyon, annecy], { transfers });
+
+    expect([valueOf(withRate, lyon.id), valueOf(withRate, annecy.id)]).toEqual([
+      900, 600,
+    ]);
+    expect([
+      valueOf(withoutRate, lyon.id),
+      valueOf(withoutRate, annecy.id),
+    ]).toEqual([1_000, 500]);
+  });
+
+  it('leaves an archived account on its last entry', () => {
+    const result = compute([CC, { ...REV, archivedAt: NOW }], {
+      transfers: [transfer()],
+    });
+
+    expect(valueOf(result, REV.id)).toBe(200);
+    expect(valueOf(result, CC.id)).toBe(4_400);
+  });
+});
+
+describe('assetHistory: a transfer is listed once on each account (PUL-393)', () => {
+  it('CA3: « Virement vers Revolut » −600 on the Compte courant, « Virement de Compte courant » +600 on Revolut', () => {
+    expect(historyOfCourant([transfer()])[0]).toEqual({
+      type: 'movement',
+      id: 'virement-1',
+      at: NOW,
+      name: 'Virement vers Revolut',
+      effect: -600,
+      supersededAt: null,
+      transfer: {
+        ...transfer(),
+        label: { kind: 'to', name: 'Revolut', nameStartsWithVowel: false },
+      },
+    });
+    expect(historyOfRevolut([transfer()])[0]).toMatchObject({
+      name: 'Virement de Compte courant',
+      effect: 600,
+      supersededAt: null,
+      transfer: {
+        label: {
+          kind: 'from',
+          name: 'Compte courant',
+          nameStartsWithVowel: false,
+        },
+      },
+    });
+  });
+
+  it('CA10: listed under Revolut’s first entry of 11 November, which already holds it', () => {
+    for (const transferredAt of [START_OF_NOV_10, START_OF_NOV_11]) {
+      const entries = historyOfRevolut([transfer({ transferredAt })]);
+
+      expect(entries.map((entry) => [entry.type, entry.id])).toEqual([
+        ['snapshot', 'saisie-rev'],
+        ['movement', 'virement-1'],
+      ]);
+      expect(entries[1]).toMatchObject({
+        at: transferredAt,
+        effect: 600,
+        supersededAt: ENTRY_NOV_11,
+      });
+    }
+  });
+
+  it('CA10: a new entry of Revolut greys the transfer noted before it', () => {
+    const LATER = '2026-11-12T10:00:00.000Z';
+    const entries = entryOf(
+      { ...REV, recordedValue: 900, latestRecordedAt: LATER },
+      [
+        { id: 'saisie-rev', value: 200, recordedAt: ENTRY_NOV_11 },
+        { id: 'saisie-900', value: 900, recordedAt: LATER },
+      ],
+    )([transfer()]);
+
+    expect(entries[1]).toMatchObject({ id: 'virement-1', supersededAt: LATER });
+  });
+
+  it('puts an entry before a transfer noted at the same instant, which it holds', () => {
+    const entries = historyOfCourant([
+      transfer({ transferredAt: ENTRY_NOV_1 }),
+    ]);
+
+    expect(entries.map((entry) => entry.id)).toEqual([
+      'saisie-cc',
+      'virement-1',
+    ]);
+    expect(entries[1]).toMatchObject({ supersededAt: ENTRY_NOV_1 });
+  });
+
+  it('CA11: Chantier Martin shows only « Création de Chantier Martin » +3 000, its starting entry hidden', () => {
+    expect(historyOfMartin([FUNDING])).toEqual([
+      expect.objectContaining({
+        type: 'movement',
+        id: 'creation-martin',
+        name: 'Création de Chantier Martin',
+        effect: 3_000,
+        supersededAt: null,
+      }),
+    ]);
+    expect(historyOfCourant([FUNDING])[0]).toMatchObject({
+      name: 'Création de Chantier Martin',
+      effect: -3_000,
+      transfer: { label: { kind: 'creation', name: 'Chantier Martin' } },
+    });
+  });
+
+  it('CA15: once the creation line is deleted, the starting entry of 0 shows again', () => {
+    expect(historyOfMartin([])).toEqual([
+      { type: 'snapshot', id: 'saisie-martin', at: NOW, value: 0 },
+    ]);
+  });
+
+  it('names a deleted account « un compte supprimé », with a null name in the label', () => {
+    const name = (entries: AssetHistoryEntry[]) =>
+      entries[0]?.type === 'movement' ? entries[0].name : undefined;
+
+    expect(name(historyOfCourant([transfer({ toAssetId: null })]))).toBe(
+      'Virement vers un compte supprimé',
+    );
+    expect(name(historyOfRevolut([transfer({ fromAssetId: null })]))).toBe(
+      "Virement d'un compte supprimé",
+    );
+    expect(name(historyOfCourant([{ ...FUNDING, toAssetId: null }]))).toBe(
+      "Création d'un compte supprimé",
+    );
+    expect(transferLabel(transfer({ toAssetId: null }), CC.id, NAMES)).toEqual({
+      kind: 'to',
+      name: null,
+      nameStartsWithVowel: false,
+    });
+  });
+
+  it('elides « de » before a vowel, accented or not: « Virement d’Épargne », « Création d’Écureuil »', () => {
+    const names = new Map([
+      ...NAMES,
+      [CC.id, 'Épargne'],
+      [MARTIN.id, 'Écureuil'],
+    ]);
+    const nameOf = (entries: AssetHistoryEntry[]) =>
+      entries[0]?.type === 'movement' ? entries[0].name : undefined;
+
+    expect(nameOf(historyOfRevolut([transfer()], names))).toBe(
+      "Virement d'Épargne",
+    );
+    expect(nameOf(historyOfMartin([FUNDING], names))).toBe(
+      "Création d'Écureuil",
+    );
+    expect(transferLabel(transfer(), REV.id, names)).toEqual({
+      kind: 'from',
+      name: 'Épargne',
+      nameStartsWithVowel: true,
+    });
+    expect(transferLabel(transfer(), REV.id, NAMES)).toMatchObject({
+      nameStartsWithVowel: false,
+    });
+  });
+
+  it('keeps the open effects equal to the value minus the last entry with movements and transfers mixed', () => {
+    const transfers = [
+      transfer({ id: 'avant', transferredAt: OCT_28, amount: 150 }),
+      transfer({ id: 'sortie', transferredAt: on(6), amount: 600 }),
+      transfer({
+        id: 'entree',
+        fromAssetId: REV.id,
+        toAssetId: COURANT.id,
+        transferredAt: on(7),
+        amount: 250.35,
+      }),
+    ];
+    const value = compute([COURANT], {
+      movements: CONTRACT_MOVEMENTS,
+      transfers,
+    }).assets[0]!.value;
+    const entries = assetHistory(
+      COURANT,
+      [SAISIE_OCT, SAISIE_NOV],
+      CONTRACT_MOVEMENTS,
+      1,
+      transfers,
+      NAMES,
+    );
+
+    expect(value).toBe(9_420 - 600 + 250.35);
+    expect(openSumCents(entries)).toBe(Math.round((value - 5_000) * 100));
+    expect(entries.find((entry) => entry.id === 'avant')).toMatchObject({
+      supersededAt: NOV_1,
+    });
+  });
+
+  it('lists transfers with a null effect without a rate', () => {
+    const entries = assetHistory(
+      CC,
+      [{ id: 'saisie-cc', value: 5_000, recordedAt: ENTRY_NOV_1 }],
+      { lines: [], freeMovements: [] },
+      undefined,
+      [transfer()],
+      NAMES,
+    );
+
+    expect(entries[0]).toMatchObject({ id: 'virement-1', effect: null });
   });
 });

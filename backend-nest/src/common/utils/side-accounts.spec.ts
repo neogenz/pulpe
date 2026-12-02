@@ -7,6 +7,8 @@ import {
   type CounterpartChoice,
   assertFollowable,
   type FollowableAccount,
+  assertFundingAccount,
+  assertTransferAccounts,
 } from './side-accounts';
 
 const account = (
@@ -248,5 +250,168 @@ describe('assertFollowable (PUL-391 CA1)', () => {
     expect(
       follow({ ...chantier, inPulpe: true }, { inPulpe: true }),
     ).not.toThrow();
+  });
+});
+
+describe('transfer and funding choices (PUL-393)', () => {
+  const accounts = [
+    account('courant'),
+    account('revolut'),
+    account('dupont', { separatedFromBudget: true }),
+    account('martin', { separatedFromBudget: true }),
+    account('lyon', { separatedFromBudget: true, currency: 'EUR' }),
+    account('credit', { direction: 'owe' }),
+    account('ancien', { archivedAt: '2026-10-01T00:00:00Z' }),
+  ];
+  const load = async () => accounts;
+  const refusal = async (promise: Promise<void>) => {
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessException);
+    expect((error as BusinessException).code).toBe(
+      'ERR_BUSINESS_RULE_VIOLATION',
+    );
+    expect((error as BusinessException).getStatus()).toBe(400);
+  };
+
+  describe('assertTransferAccounts', () => {
+    const create = (from: string, to: string) =>
+      assertTransferAccounts(load, { from, to, stored: null }, {});
+    const stored = { from: 'courant', to: 'revolut' };
+
+    it('accepts two own accounts of the same side and currency', async () => {
+      await create('courant', 'revolut');
+      await create('dupont', 'martin');
+    });
+
+    it.each([
+      ['a separated account from a budget one (CA4)', 'courant', 'dupont'],
+      ['another currency (CA7)', 'courant', 'lyon'],
+      ['a debt as « Vers »', 'courant', 'credit'],
+      ['a debt as « De »', 'credit', 'courant'],
+      ['an archived « De »', 'ancien', 'revolut'],
+      ['an archived « Vers »', 'courant', 'ancien'],
+      ['the same account twice', 'courant', 'courant'],
+      ['an account the caller does not own', 'courant', 'inconnu'],
+    ])('refuses %s', async (_, from, to) => {
+      await refusal(create(from, to));
+    });
+
+    it('reads no account when neither account changes', async () => {
+      const reads = mock(load);
+      await assertTransferAccounts(
+        reads,
+        { from: 'courant', to: 'revolut', stored },
+        {},
+      );
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    it('keeps an unchanged « De » archived or moved to the other side', async () => {
+      await assertTransferAccounts(
+        load,
+        { from: 'ancien', to: 'courant', stored: { from: 'ancien', to: 'x' } },
+        {},
+      );
+      await assertTransferAccounts(
+        async () =>
+          accounts.map((a) =>
+            a.id === 'courant' ? { ...a, separatedFromBudget: true } : a,
+          ),
+        { from: 'courant', to: 'dupont', stored },
+        {},
+      );
+    });
+
+    it('refuses a changed « Vers » the list does not offer, with « De » unchanged (CA4)', async () => {
+      await refusal(
+        assertTransferAccounts(
+          load,
+          { from: 'courant', to: 'dupont', stored },
+          {},
+        ),
+      );
+    });
+
+    it('checks the whole pair when « De » changes: the stored « Vers » would cross the sides', async () => {
+      await refusal(
+        assertTransferAccounts(
+          load,
+          { from: 'dupont', to: 'revolut', stored },
+          {},
+        ),
+      );
+    });
+
+    it('checks the whole pair when « De » changes on a transfer whose « Vers » was re-sided', async () => {
+      const resided = accounts.map((a) =>
+        a.id === 'revolut' ? { ...a, separatedFromBudget: true } : a,
+      );
+      const pair = (from: string) =>
+        assertTransferAccounts(
+          async () => resided,
+          { from, to: 'revolut', stored },
+          {},
+        );
+      await refusal(pair('ancien'));
+      await pair('dupont');
+    });
+
+    it('refuses a changed account on a transfer whose other account was deleted', async () => {
+      await refusal(
+        assertTransferAccounts(
+          load,
+          { from: 'revolut', to: null, stored: { from: 'courant', to: null } },
+          {},
+        ),
+      );
+    });
+  });
+
+  describe('assertFundingAccount (CA11, CA13)', () => {
+    const chantierMartin: Parameters<typeof assertFundingAccount>[1] = {
+      currency: 'CHF',
+      direction: 'own',
+      separatedFromBudget: true,
+      value: 3000,
+    };
+    const fund = (
+      fundedFromAssetId: string | undefined,
+      overrides: Partial<typeof chantierMartin> = {},
+    ) =>
+      assertFundingAccount(
+        load,
+        { ...chantierMartin, ...overrides, fundedFromAssetId },
+        {},
+      );
+
+    it('accepts an own budget account in the currency of the new separated account', async () => {
+      await fund('courant');
+      await fund('revolut');
+    });
+
+    it('reads no account without funding', async () => {
+      const reads = mock(load);
+      await assertFundingAccount(
+        reads,
+        { ...chantierMartin, fundedFromAssetId: undefined },
+        {},
+      );
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a debt', { direction: 'owe' as const }, 'courant'],
+      ['a value of 0', { value: 0 }, 'courant'],
+      [
+        'an account kept in the budget',
+        { separatedFromBudget: false },
+        'courant',
+      ],
+      ['another currency', { currency: 'EUR' as const }, 'courant'],
+      ['from a separated account', {}, 'dupont'],
+      ['from an archived account', {}, 'ancien'],
+    ])('refuses funding %s', async (_, overrides, from) => {
+      await refusal(fund(from, overrides));
+    });
   });
 });

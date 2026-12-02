@@ -1,6 +1,7 @@
 import {
   accountChoices,
   isAccountOffered,
+  type AccountListRequest,
   type AssetDirection,
   type SideAccount,
   type SupportedCurrency,
@@ -169,6 +170,70 @@ export function assertFollowable(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       { rule: 'a separated account cannot be followed' },
       context,
+    );
+  }
+}
+
+/** A transfer's « De » and « Vers », `null` for an account deleted since. */
+export interface TransferAccounts {
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * A transfer pairs two accounts the lists « De » and « Vers » offer (CA4 to
+ * CA7). For a stored transfer only a changed account is checked: an unchanged
+ * « De » passes as the stored choice even archived or re-sided, while a changed
+ * « De » re-checks the whole pair, so no edit crosses the sides.
+ */
+export async function assertTransferAccounts(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  { from, to, stored }: TransferAccounts & { stored: TransferAccounts | null },
+  context: Record<string, unknown>,
+): Promise<void> {
+  const fromChanged = from !== stored?.from;
+  if (!fromChanged && to === stored?.to) return;
+  const accounts = await loadAccounts();
+  const offered =
+    from !== null &&
+    to !== null &&
+    isAccountOffered(
+      accounts,
+      { list: 'transferFrom', selectedId: fromChanged ? undefined : from },
+      from,
+    ) &&
+    isAccountOffered(accounts, { list: 'transferTo', fromId: from }, to);
+  if (!offered) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'this transfer account cannot be chosen' },
+      { ...context, fromAssetId: from, toAssetId: to },
+    );
+  }
+}
+
+/** « Cet argent est sur un de tes comptes ? » on a new account (CA11, CA13). */
+export async function assertFundingAccount(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  request: Omit<
+    Extract<AccountListRequest, { list: 'creationSource' }>,
+    'list'
+  > & { fundedFromAssetId?: string },
+  context: Record<string, unknown>,
+): Promise<void> {
+  const { fundedFromAssetId, currency, direction, separatedFromBudget, value } =
+    request;
+  if (fundedFromAssetId === undefined) return;
+  const offered = isAccountOffered(
+    await loadAccounts(),
+    { list: 'creationSource', currency, direction, separatedFromBudget, value },
+    fundedFromAssetId,
+  );
+  if (!offered) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'this transfer account cannot be chosen' },
+      { ...context, fundedFromAssetId },
     );
   }
 }

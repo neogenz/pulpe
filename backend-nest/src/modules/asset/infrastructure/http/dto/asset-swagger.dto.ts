@@ -15,6 +15,9 @@ import {
   assetBudgetImpactResponseSchema,
   assetHistoryQuerySchema,
   assetHistoryResponseSchema,
+  assetTransferCreateSchema,
+  assetTransferUpdateSchema,
+  assetTransferResponseSchema,
 } from 'pulpe-shared';
 
 // Swagger DTOs derived from the shared Zod schemas (single source of truth).
@@ -54,4 +57,13 @@ export class AssetBudgetImpactQueryDto extends createZodDto(
 ) {}
 export class AssetBudgetImpactResponseDto extends createZodDto(
   assetBudgetImpactResponseSchema,
+) {}
+export class AssetTransferCreateDto extends createZodDto(
+  assetTransferCreateSchema,
+) {}
+export class AssetTransferUpdateDto extends createZodDto(
+  assetTransferUpdateSchema,
+) {}
+export class AssetTransferResponseDto extends createZodDto(
+  assetTransferResponseSchema,
 ) {}

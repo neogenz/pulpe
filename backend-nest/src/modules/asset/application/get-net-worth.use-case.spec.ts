@@ -7,6 +7,7 @@ import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port'
 import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
 import type {
   AssetMovements,
+  AssetTransfer,
   AssetWithValue,
   FreeMovement,
 } from '../domain/asset.entity';
@@ -45,6 +46,8 @@ describe('GetNetWorthUseCase', () => {
   let assets: AssetWithValue[];
   let movements: AssetMovements;
   let findMovementsSince: ReturnType<typeof jest.fn>;
+  let transfers: AssetTransfer[];
+  let findTransfers: ReturnType<typeof jest.fn>;
   let baseCurrency: SupportedCurrency;
   let getRate: ReturnType<typeof jest.fn>;
   let logger: {
@@ -59,6 +62,8 @@ describe('GetNetWorthUseCase', () => {
     assets = [];
     movements = { lines: [], freeMovements: [] };
     findMovementsSince = jest.fn(async () => movements);
+    transfers = [];
+    findTransfers = jest.fn(async () => transfers);
     baseCurrency = 'CHF';
     getRate = jest.fn();
     logger = {
@@ -71,6 +76,7 @@ describe('GetNetWorthUseCase', () => {
       findAllCategories: jest.fn(async () => [category]),
       findAllWithLatestValue: jest.fn(async () => assets),
       findMovementsSince,
+      findTransfers,
     } as unknown as AssetRepositoryPort;
     const userRepo = {
       findSettings: jest.fn(async () => ({ currency: baseCurrency })),
@@ -259,7 +265,49 @@ describe('GetNetWorthUseCase', () => {
       const result = await useCase.execute(user);
 
       expect(findMovementsSince).not.toHaveBeenCalled();
+      expect(findTransfers).not.toHaveBeenCalled();
       expect(result.assets[0]?.value).toBe(900);
+    });
+  });
+
+  describe('a transfer moves its two accounts (PUL-393)', () => {
+    it('CA2: 600 from the Compte courant to Revolut gives 4 400 and 800, net worth unchanged', async () => {
+      assets = [
+        asset('compte-courant', 'CHF', 5_000),
+        asset('revolut', 'CHF', 200),
+      ];
+      transfers = [
+        {
+          id: 'virement',
+          fromAssetId: 'compte-courant',
+          toAssetId: 'revolut',
+          amount: 600,
+          transferredAt: '2026-11-12T09:00:00.000Z',
+          isCreation: false,
+        },
+      ];
+
+      const result = await useCase.execute(user);
+
+      expect(result.assets.map((a) => a.value)).toEqual([4_400, 800]);
+      expect(result.totals.net).toBe(5_200);
+    });
+
+    it('reads the transfers noted since the earliest last entry of the active assets', async () => {
+      assets = [
+        asset('compte-courant', 'CHF', 1),
+        {
+          ...asset('old', 'CHF', 1),
+          latestRecordedAt: '2026-01-01T00:00:00.000Z',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+        },
+      ];
+
+      await useCase.execute(user);
+
+      expect(findTransfers).toHaveBeenCalledWith({
+        since: '2026-11-03T10:00:00.000Z',
+      });
     });
   });
 });

@@ -465,6 +465,105 @@ describe('Encryption integration (local Supabase)', () => {
     }
   });
 
+  it('rekeys asset transfers, even one whose two accounts are deleted', async () => {
+    if (!hasSupabase) return;
+
+    const { id: userId } = await createTestUser(adminClient);
+    const categoryId = randomUUID();
+    const [courantId, revolutId, chantierId] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
+    const [keptTransferId, orphanTransferId] = [randomUUID(), randomUUID()];
+
+    try {
+      const oldClientKey = Buffer.from(OLD_CLIENT_KEY_HEX, 'hex');
+      const newClientKey = Buffer.from(NEW_CLIENT_KEY_HEX, 'hex');
+      const { dek: oldDek } = await initializeTestVault(userId, oldClientKey);
+
+      await adminClient
+        .from('asset_category')
+        .insert({ id: categoryId, user_id: userId, name: 'Comptes' })
+        .throwOnError();
+      await adminClient
+        .from('asset')
+        .insert(
+          [
+            [courantId, 'Compte courant'],
+            [revolutId, 'Revolut'],
+            [chantierId, 'Chantier Dupont'],
+          ].map(([id, name]) => ({
+            id: id!,
+            user_id: userId,
+            category_id: categoryId,
+            name: name!,
+            currency: 'CHF',
+            direction: 'own',
+          })),
+        )
+        .throwOnError();
+      await adminClient
+        .from('asset_transfer')
+        .insert([
+          {
+            id: keptTransferId,
+            user_id: userId,
+            from_asset_id: courantId,
+            to_asset_id: revolutId,
+            amount: encryptionService.encryptAmount(600, oldDek),
+            transferred_at: '2026-11-12T08:00:00Z',
+          },
+          {
+            id: orphanTransferId,
+            user_id: userId,
+            from_asset_id: courantId,
+            to_asset_id: chantierId,
+            amount: encryptionService.encryptAmount(3_000.5, oldDek),
+            transferred_at: '2026-11-10T08:00:00Z',
+          },
+        ])
+        .throwOnError();
+      await adminClient
+        .from('asset')
+        .delete()
+        .in('id', [courantId, chantierId])
+        .throwOnError();
+
+      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      await encryptionService.reEncryptAllUserData(
+        userId,
+        oldDek,
+        newDek,
+        adminClient,
+      );
+
+      const { data: transfers } = await adminClient
+        .from('asset_transfer')
+        .select('id, from_asset_id, to_asset_id, amount')
+        .eq('user_id', userId)
+        .order('transferred_at', { ascending: false })
+        .throwOnError();
+      expect(
+        transfers?.map((row) => [
+          row.id,
+          row.from_asset_id,
+          row.to_asset_id,
+          encryptionService.decryptAmount(row.amount, newDek),
+        ]),
+      ).toEqual([
+        [keptTransferId, null, revolutId, 600],
+        [orphanTransferId, null, null, 3_000.5],
+      ]);
+    } finally {
+      await adminClient
+        .from('user_encryption_key')
+        .delete()
+        .eq('user_id', userId);
+      await adminClient.auth.admin.deleteUser(userId);
+    }
+  });
+
   it('fails strictly and leaves data unchanged when encrypted payload does not match old key', async () => {
     if (!hasSupabase) return;
 

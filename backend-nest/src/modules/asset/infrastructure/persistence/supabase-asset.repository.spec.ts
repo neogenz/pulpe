@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from 'bun:test';
+import { describe, expect, it, jest, setSystemTime } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -747,6 +747,28 @@ describe('SupabaseAssetRepository', () => {
       ]);
     });
 
+    it('opens a funded account at 0 with its encrypted creation line, in the same call (CA11)', async () => {
+      const create = query(() => ({ data: assetRow('new'), error: null }));
+      const { repo } = createRepository({
+        'rpc:create_asset_with_first_snapshot': [create],
+      });
+
+      await repo.insertAsset({
+        ...input,
+        currency: 'CHF',
+        separatedFromBudget: true,
+        value: 3000,
+        funding: { fromAssetId: 'courant', amount: 3000 },
+      });
+
+      expect(create.argsOf('rpc')[0]?.[0]).toMatchObject({
+        p_separated_from_budget: true,
+        p_value: 'enc:0',
+        p_funded_from_asset_id: 'courant',
+        p_funded_amount: 'enc:3000',
+      });
+    });
+
     it('maps a composite foreign key violation to ASSET_CATEGORY_NOT_FOUND', async () => {
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [
@@ -809,6 +831,36 @@ describe('SupabaseAssetRepository', () => {
       });
     });
 
+    it('delete then removes the transfers left with no account at all', async () => {
+      const cleanup = query(() => ({ data: null, error: null }));
+      const { repo } = createRepository({
+        asset: [query(() => ({ data: [{ id: 'a' }], error: null }))],
+        asset_transfer: [cleanup],
+      });
+
+      await repo.delete('a');
+
+      expect(cleanup.calls.map(([method]) => method)).toContain('delete');
+      expect(cleanup.argsOf('eq')).toEqual([['user_id', 'user-1']]);
+      expect(cleanup.argsOf('is')).toEqual([
+        ['from_asset_id', null],
+        ['to_asset_id', null],
+      ]);
+    });
+
+    it('delete keeps the account deleted when the transfer cleanup fails', async () => {
+      const { repo, logger } = createRepository({
+        asset: [query(() => ({ data: [{ id: 'a' }], error: null }))],
+        asset_transfer: [
+          query(() => ({ data: null, error: { code: '08006', message: 'x' } })),
+        ],
+      });
+
+      await repo.delete('a');
+
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    });
+
     it('delete throws ASSET_NOT_FOUND when no row was deleted', async () => {
       const { repo } = createRepository({
         asset: [query(() => ({ data: [], error: null }))],
@@ -859,6 +911,140 @@ describe('SupabaseAssetRepository', () => {
 
       await expect(repo.deleteCategory('other')).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND.code,
+      });
+    });
+  });
+
+  describe('transfers (PUL-393)', () => {
+    const transferRow = (overrides: Record<string, unknown> = {}) => ({
+      id: 't1',
+      user_id: 'user-1',
+      from_asset_id: 'courant',
+      to_asset_id: 'revolut',
+      amount: 'enc:600',
+      transferred_at: '2026-11-12T09:00:00+00:00',
+      is_creation: false,
+      ...overrides,
+    });
+    const decrypted = {
+      id: 't1',
+      fromAssetId: 'courant',
+      toAssetId: 'revolut',
+      amount: 600,
+      transferredAt: '2026-11-12T09:00:00+00:00',
+      isCreation: false,
+    };
+
+    it('reads the transfers noted since an instant, of the user, decrypted', async () => {
+      const read = query(() => ({ data: [transferRow()], error: null }));
+      const { repo } = createRepository({ asset_transfer: [read] });
+
+      expect(
+        await repo.findTransfers({ since: '2026-11-01T08:00:00Z' }),
+      ).toEqual([decrypted]);
+      expect(read.argsOf('eq')).toEqual([['user_id', 'user-1']]);
+      expect(read.argsOf('gte')).toEqual([
+        ['transferred_at', '2026-11-01T08:00:00Z'],
+      ]);
+      expect(read.argsOf('or')).toEqual([]);
+    });
+
+    it('reads every transfer of one account, on either side', async () => {
+      const read = query(() => ({ data: [], error: null }));
+      const { repo } = createRepository({ asset_transfer: [read] });
+
+      await repo.findTransfers({ assetId: 'revolut' });
+
+      expect(read.argsOf('or')).toEqual([
+        ['from_asset_id.eq.revolut,to_asset_id.eq.revolut'],
+      ]);
+      expect(read.argsOf('gte')).toEqual([]);
+    });
+
+    it('does not read an undecryptable amount as zero', async () => {
+      const { repo } = createRepository(
+        {
+          asset_transfer: [
+            query(() => ({ data: [transferRow()], error: null })),
+          ],
+        },
+        {
+          decryptAmount: jest.fn(() => {
+            throw new Error('bad tag');
+          }),
+        },
+      );
+
+      await expect(repo.findTransfers({ assetId: 'revolut' })).rejects.toThrow(
+        'bad tag',
+      );
+    });
+
+    it('answers null for an unknown transfer', async () => {
+      const { repo } = createRepository({
+        asset_transfer: [query(() => ({ data: null, error: null }))],
+      });
+
+      expect(await repo.findTransfer('other')).toBeNull();
+    });
+
+    it('writes the amount encrypted and leaves the instant to the database', async () => {
+      const insert = query(() => ({ data: transferRow(), error: null }));
+      const { repo } = createRepository({ asset_transfer: [insert] });
+
+      const created = await repo.insertTransfer({
+        fromAssetId: 'courant',
+        toAssetId: 'revolut',
+        amount: 600,
+      });
+
+      expect(created).toEqual(decrypted);
+      expect(
+        JSON.parse(JSON.stringify(insert.argsOf('insert')[0]?.[0])),
+      ).toEqual({
+        user_id: 'user-1',
+        from_asset_id: 'courant',
+        to_asset_id: 'revolut',
+        amount: 'enc:600',
+      });
+    });
+
+    it('writes only the patch, the amount encrypted, and now for a null instant', async () => {
+      setSystemTime(new Date('2026-11-12T10:00:00.000Z'));
+      const update = query(() => ({ data: transferRow(), error: null }));
+      const { repo } = createRepository({ asset_transfer: [update] });
+
+      await repo.updateTransfer('t1', { amount: 700, transferredAt: null });
+      setSystemTime();
+
+      expect(
+        JSON.parse(JSON.stringify(update.argsOf('update')[0]?.[0])),
+      ).toEqual({
+        amount: 'enc:700',
+        transferred_at: '2026-11-12T10:00:00.000Z',
+      });
+      expect(update.argsOf('eq')).toEqual([
+        ['id', 't1'],
+        ['user_id', 'user-1'],
+      ]);
+    });
+
+    it('answers ASSET_NOT_FOUND when the transfer to update or delete is not the user’s', async () => {
+      const { repo } = createRepository({
+        asset_transfer: [
+          query(() => ({
+            data: null,
+            error: { code: 'PGRST116', message: 'no rows' },
+          })),
+          query(() => ({ data: [], error: null })),
+        ],
+      });
+
+      await expect(
+        repo.updateTransfer('other', { amount: 1 }),
+      ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code });
+      await expect(repo.deleteTransfer('other')).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
       });
     });
   });

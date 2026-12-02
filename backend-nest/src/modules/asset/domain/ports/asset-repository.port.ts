@@ -1,3 +1,4 @@
+import type { AssetTransferCreate, AssetTransferUpdate } from 'pulpe-shared';
 import type {
   Asset,
   AssetCategory,
@@ -5,6 +6,7 @@ import type {
   AssetMovements,
   AssetSnapshot,
   AssetSnapshotInput,
+  AssetTransfer,
   AssetUpdatePatch,
   AssetWithValue,
   MonthMovements,
@@ -53,10 +55,33 @@ export interface AssetRepositoryPort {
   findMovementBudgets(assetId: string): Promise<MovementBudget[]>;
   /** Every entry of an asset, oldest first, decrypted; the last is its latest. */
   findSnapshots(assetId: string): Promise<AssetSnapshot[]>;
-  /** Writes the asset and its first snapshot together. */
+  /**
+   * Writes the asset and its first snapshot together, and with `funding` its
+   * creation line at the same instant.
+   */
   insertAsset(input: AssetCreateInput): Promise<Asset>;
   update(id: string, patch: AssetUpdatePatch): Promise<Asset>;
+  /** Also removes the transfers left with no account at all. */
   delete(id: string): Promise<void>;
+
+  /**
+   * Transfers, amounts decrypted: noted at or after `since`, or touching
+   * `assetId`, every one of them.
+   */
+  findTransfers(filter: {
+    since?: string;
+    assetId?: string;
+  }): Promise<AssetTransfer[]>;
+  /** `null` when unknown or another user's. */
+  findTransfer(id: string): Promise<AssetTransfer | null>;
+  /** Without `transferredAt`, the database's now. */
+  insertTransfer(input: AssetTransferCreate): Promise<AssetTransfer>;
+  /** `transferredAt: null` is now; a missing key keeps the stored value. */
+  updateTransfer(
+    id: string,
+    patch: AssetTransferUpdate,
+  ): Promise<AssetTransfer>;
+  deleteTransfer(id: string): Promise<void>;
   /** Writes every snapshot with one `recorded_at` and returns it. */
   insertSnapshots(items: AssetSnapshotInput[]): Promise<string>;
 }

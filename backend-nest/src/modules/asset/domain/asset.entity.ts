@@ -1,5 +1,6 @@
 import type {
   AssetDirection,
+  AssetHistoryTransfer,
   NetWorthTotals,
   SupportedCurrency,
   TransactionKind,
@@ -10,6 +11,7 @@ import type { Database } from '../../../types/database.types';
 // the effect of a movement reads them too.
 export type {
   AssetMovements,
+  AssetTransfer,
   CheckedReal,
   FreeMovement,
   MovementLine,
@@ -107,7 +109,8 @@ export interface AssetSnapshot {
  * prévision or a free movement over one period between two entries, dated by
  * its last check in that period; `effect` is what it retained on the value
  * (`null` without a rate). `supersededAt` is the entry that closes the period,
- * `null` while the movement still counts in the value.
+ * `null` while the movement still counts in the value. A transfer is a
+ * movement carrying `transfer`.
  */
 export type AssetHistoryEntry =
   | { type: 'snapshot'; id: string; at: string; value: number }
@@ -118,6 +121,7 @@ export type AssetHistoryEntry =
       name: string;
       effect: number | null;
       supersededAt: string | null;
+      transfer?: AssetHistoryTransfer;
     };
 
 export interface AssetCreateInput {
@@ -127,8 +131,10 @@ export interface AssetCreateInput {
   direction: AssetDirection;
   inPulpe: boolean;
   separatedFromBudget: boolean;
-  /** First snapshot. */
+  /** First snapshot; the creation line's amount when funded (CA11). */
   value: number;
+  /** The budget account the money comes from: the first snapshot is then 0. */
+  funding?: { fromAssetId: string; amount: number };
 }
 
 /** `undefined` means "do not touch"; `archivedAt: null` unarchives. */

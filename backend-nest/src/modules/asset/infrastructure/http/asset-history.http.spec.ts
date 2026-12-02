@@ -20,6 +20,9 @@ import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
 import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
 import { RecordAssetSnapshotsUseCase } from '../../application/record-asset-snapshots.use-case';
 import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-suggestion.use-case';
+import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
+import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
+import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
 import { AssetMapper } from '../mappers/asset.mapper';
 import type { AssetHistoryPage } from '../../domain/asset.entity';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
@@ -100,6 +103,9 @@ beforeAll(async () => {
       { provide: RemoveAssetUseCase, ...unused },
       { provide: RecordAssetSnapshotsUseCase, ...unused },
       { provide: DismissAssetSuggestionUseCase, ...unused },
+      { provide: CreateAssetTransferUseCase, ...unused },
+      { provide: UpdateAssetTransferUseCase, ...unused },
+      { provide: RemoveAssetTransferUseCase, ...unused },
       AssetMapper,
       { provide: APP_PIPE, useClass: ZodValidationPipe },
       {
@@ -170,6 +176,38 @@ describe('GET /api/v1/assets/:id/history', () => {
     expect(
       assetHistoryResponseSchema.parse(res.body).data.monthEndProjection,
     ).toBeNull();
+  });
+
+  it('PUL-393 CA3: sends a transfer as a movement carrying its label', async () => {
+    const transfer = {
+      id: ASSET_ID,
+      fromAssetId: ASSET_ID,
+      toAssetId: null,
+      amount: 600,
+      transferredAt: '2026-11-12T09:00:00+00:00',
+      isCreation: false,
+      label: { kind: 'to' as const, name: null, nameStartsWithVowel: false },
+    };
+    const entry = {
+      type: 'movement' as const,
+      id: ASSET_ID,
+      at: '2026-11-12T09:00:00.000Z',
+      name: 'Virement vers un compte supprimé',
+      effect: -600,
+      supersededAt: null,
+      transfer,
+    };
+    getHistory.execute.mockImplementationOnce(() =>
+      Promise.resolve({ ...page, entries: [entry] }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/v1/assets/${ASSET_ID}/history`)
+      .expect(200);
+
+    expect(assetHistoryResponseSchema.parse(res.body).data.entries).toEqual([
+      entry,
+    ]);
   });
 
   it('passes the limit and the cursor of the previous page', async () => {

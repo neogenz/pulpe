@@ -17,6 +17,7 @@ import type {
   AssetHistoryEntry,
   AssetMovements,
   AssetSnapshot,
+  AssetTransfer,
   AssetWithValue,
   MonthMovements,
   MovementLine,
@@ -108,6 +109,8 @@ describe('GetAssetHistoryUseCase', () => {
   let assets: AssetWithValue[];
   let movements: AssetMovements;
   let findMovementsSince: ReturnType<typeof jest.fn>;
+  let transfers: AssetTransfer[];
+  let findTransfers: ReturnType<typeof jest.fn>;
   let findMonthMovements: ReturnType<typeof jest.fn>;
   let getRate: ReturnType<typeof jest.fn>;
   let logger: {
@@ -127,6 +130,8 @@ describe('GetAssetHistoryUseCase', () => {
     ];
     movements = contractMovements();
     findMovementsSince = jest.fn(async () => movements);
+    transfers = [];
+    findTransfers = jest.fn(async () => transfers);
     findMonthMovements = jest.fn(
       async (): Promise<MonthMovements> => ({ lines: [], freeMovements: [] }),
     );
@@ -142,6 +147,7 @@ describe('GetAssetHistoryUseCase', () => {
       findAllWithLatestValue: jest.fn(async () => assets),
       findSnapshots: jest.fn(async () => SNAPSHOTS),
       findMovementsSince,
+      findTransfers,
       findMonthMovements,
     } as unknown as AssetRepositoryPort;
     userRepo = {
@@ -274,6 +280,85 @@ describe('GetAssetHistoryUseCase', () => {
     expect(header).toMatchObject({ value: 5_000, convertedValue: null });
     expect(entries[0]).toMatchObject({ name: 'Salaire', effect: null });
     expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a transfer on the detail (PUL-393)', () => {
+    const ARCHIVED_ID = uuid(50);
+    const virement = (
+      overrides: Partial<AssetTransfer> = {},
+    ): AssetTransfer => ({
+      id: uuid(60),
+      fromAssetId: COURANT_ID,
+      toAssetId: LIVRET_ID,
+      amount: 600,
+      transferredAt: '2026-11-12T09:00:00.000Z',
+      isCreation: false,
+      ...overrides,
+    });
+
+    it('reads every transfer of this asset', async () => {
+      await read();
+
+      expect(findTransfers).toHaveBeenCalledWith({ assetId: COURANT_ID });
+    });
+
+    it('counts it in the value above the history, which adds up to that value', async () => {
+      transfers = [virement()];
+
+      const { asset: header, entries } = await read();
+
+      expect(header.value).toBe(9_420 - 600);
+      expect(entries[0]).toMatchObject({
+        id: uuid(60),
+        name: 'Virement vers Livret',
+        effect: -600,
+        supersededAt: null,
+      });
+      const open = entries.reduce(
+        (sum, entry) =>
+          entry.type === 'movement' && entry.supersededAt === null
+            ? sum + (entry.effect ?? 0)
+            : sum,
+        0,
+      );
+      expect(open).toBe(header.value - header.recordedValue);
+    });
+
+    it('names an archived account', async () => {
+      assets.push(
+        asset({
+          id: ARCHIVED_ID,
+          name: 'Ancien',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+        }),
+      );
+      transfers = [
+        virement({ fromAssetId: ARCHIVED_ID, toAssetId: COURANT_ID }),
+      ];
+
+      const { entries } = await read();
+
+      expect(entries[0]).toMatchObject({
+        name: "Virement d'Ancien",
+        transfer: { label: { kind: 'from', name: 'Ancien' } },
+      });
+    });
+
+    it('pages through a transfer noted at the very instant of an entry without losing a line', async () => {
+      transfers = [virement({ transferredAt: NOV_1 })];
+      const all = (await read()).entries.map((entry) => entry.id);
+
+      const paged: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await read(cursor, 1);
+        paged.push(...page.entries.map((entry) => entry.id));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+
+      expect(paged).toEqual(all);
+      expect(all.indexOf(uuid(60))).toBe(all.indexOf(uuid(2)) + 1);
+    });
   });
 
   describe('the month-end projection (PUL-380)', () => {

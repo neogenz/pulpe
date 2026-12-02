@@ -30,6 +30,7 @@ import {
   type AssetSnapshotsResponse,
   type AssetHistoryResponse,
   type AssetBudgetImpactResponse,
+  type AssetTransferResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -49,6 +50,9 @@ import {
   AssetHistoryResponseDto,
   AssetBudgetImpactQueryDto,
   AssetBudgetImpactResponseDto,
+  AssetTransferCreateDto,
+  AssetTransferUpdateDto,
+  AssetTransferResponseDto,
 } from './dto/asset-swagger.dto';
 import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
@@ -58,6 +62,9 @@ import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
 import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
 import { RecordAssetSnapshotsUseCase } from '../../application/record-asset-snapshots.use-case';
 import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-suggestion.use-case';
+import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
+import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
+import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
 import { AssetMapper } from '../mappers/asset.mapper';
 
 @ApiTags('Assets')
@@ -82,6 +89,9 @@ export class AssetController {
     private readonly removeUseCase: RemoveAssetUseCase,
     private readonly recordSnapshotsUseCase: RecordAssetSnapshotsUseCase,
     private readonly dismissSuggestionUseCase: DismissAssetSuggestionUseCase,
+    private readonly createTransferUseCase: CreateAssetTransferUseCase,
+    private readonly updateTransferUseCase: UpdateAssetTransferUseCase,
+    private readonly removeTransferUseCase: RemoveAssetTransferUseCase,
     private readonly mapper: AssetMapper,
   ) {}
 
@@ -101,6 +111,78 @@ export class AssetController {
   ): Promise<NetWorthResponse> {
     const netWorth = await this.getNetWorthUseCase.execute(user);
     return { success: true, data: this.mapper.toNetWorthApi(netWorth) };
+  }
+
+  @Post('transfers')
+  @ApiOperation({
+    summary: 'Note un virement entre deux de mes comptes',
+    description:
+      "Deux comptes « ce que j'ai » actifs, du même côté du budget et de la même devise, comme les listent « De » et « Vers ». Sans `transferredAt`, le virement est daté de maintenant ; une date future est refusée. Ne touche aucun chiffre du budget ni la fortune nette.",
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Virement noté avec succès',
+    type: AssetTransferResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Compte que les listes ne proposent pas, ou date future',
+    type: ErrorResponseDto,
+  })
+  async createTransfer(
+    @Body() createDto: AssetTransferCreateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetTransferResponse> {
+    const data = await this.createTransferUseCase.execute(createDto, user);
+    return { success: true, data };
+  }
+
+  @Patch('transfers/:id')
+  @ApiOperation({
+    summary: 'Modifie un virement',
+    description:
+      "Seul un compte changé est vérifié : un compte archivé ou passé de l'autre côté garde son virement, mais changer « De » revérifie la paire. `transferredAt: null` date le virement de maintenant. Une ligne de création ne change que de montant.",
+  })
+  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
+  @ApiResponse({
+    status: 200,
+    description: 'Virement modifié avec succès',
+    type: AssetTransferResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Compte que les listes ne proposent pas, ou date future',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Virement introuvable',
+    type: ErrorResponseDto,
+  })
+  async updateTransfer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateDto: AssetTransferUpdateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetTransferResponse> {
+    const data = await this.updateTransferUseCase.execute(id, updateDto, user);
+    return { success: true, data };
+  }
+
+  @Delete('transfers/:id')
+  @ApiOperation({ summary: 'Supprime un virement ou une ligne de création' })
+  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
+  @ApiResponse({
+    status: 200,
+    description: 'Virement supprimé avec succès',
+    type: AssetDeleteResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Virement introuvable',
+    type: ErrorResponseDto,
+  })
+  async removeTransfer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetDeleteResponse> {
+    await this.removeTransferUseCase.execute(id, user);
+    return { success: true, message: 'Asset transfer deleted successfully' };
   }
 
   @Get(':id/history')
@@ -166,7 +248,11 @@ export class AssetController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Crée un avoir avec sa première valeur' })
+  @ApiOperation({
+    summary: 'Crée un avoir avec sa première valeur',
+    description:
+      "Avec `fundedFromAssetId`, un compte séparé « ce que j'ai » de valeur positive s'ouvre avec l'argent d'un compte « ce que j'ai » actif du budget dans sa devise : saisie de départ à 0 et ligne « Création de … » du montant, dans la même transaction. Un autre compte est refusé (400).",
+  })
   @ApiResponse({
     status: 201,
     description: 'Avoir créé avec succès',

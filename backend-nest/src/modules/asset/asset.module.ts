@@ -20,6 +20,9 @@ import { UpdateAssetUseCase } from './application/update-asset.use-case';
 import { RemoveAssetUseCase } from './application/remove-asset.use-case';
 import { RecordAssetSnapshotsUseCase } from './application/record-asset-snapshots.use-case';
 import { DismissAssetSuggestionUseCase } from './application/dismiss-asset-suggestion.use-case';
+import { CreateAssetTransferUseCase } from './application/create-asset-transfer.use-case';
+import { UpdateAssetTransferUseCase } from './application/update-asset-transfer.use-case';
+import { RemoveAssetTransferUseCase } from './application/remove-asset-transfer.use-case';
 import { CreateAssetCategoryUseCase } from './application/create-asset-category.use-case';
 import { UpdateAssetCategoryUseCase } from './application/update-asset-category.use-case';
 import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.use-case';
@@ -45,6 +48,9 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     RemoveAssetUseCase,
     RecordAssetSnapshotsUseCase,
     DismissAssetSuggestionUseCase,
+    CreateAssetTransferUseCase,
+    UpdateAssetTransferUseCase,
+    RemoveAssetTransferUseCase,
     CreateAssetCategoryUseCase,
     UpdateAssetCategoryUseCase,
     RemoveAssetCategoryUseCase,
@@ -58,6 +64,9 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     createInfoLoggerProvider(UpdateAssetUseCase.name),
     createInfoLoggerProvider(RemoveAssetUseCase.name),
     createInfoLoggerProvider(RecordAssetSnapshotsUseCase.name),
+    createInfoLoggerProvider(CreateAssetTransferUseCase.name),
+    createInfoLoggerProvider(UpdateAssetTransferUseCase.name),
+    createInfoLoggerProvider(RemoveAssetTransferUseCase.name),
     createInfoLoggerProvider(CreateAssetCategoryUseCase.name),
     createInfoLoggerProvider(UpdateAssetCategoryUseCase.name),
     createInfoLoggerProvider(RemoveAssetCategoryUseCase.name),
