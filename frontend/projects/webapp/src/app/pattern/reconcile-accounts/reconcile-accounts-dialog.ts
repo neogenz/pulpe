@@ -202,7 +202,7 @@ export class ReconcileAccountsDialog {
   );
   readonly #items = this.data.netWorth?.items ?? [];
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
-  // Read again after each pointing: a separated account's value moves with it.
+  // Read again after each pointing or choice: a separated account's value moves with it.
   readonly #separated = signal(this.data.netWorth?.separated ?? []);
   // One-off: never stored, so the next comparison starts with nothing chosen.
   readonly #chosenIds = signal<readonly string[]>([]);
@@ -301,8 +301,10 @@ export class ReconcileAccountsDialog {
     () => this.#isReadFailed() && this.chosen().length > 0,
   );
   protected readonly isRetrying = signal(false);
+  // A re-read of the chosen accounts is out: a second write or read would race it.
+  readonly #isReading = signal(false);
   protected readonly isBusy = computed(
-    () => this.isRecording() || this.checkingId() !== null,
+    () => this.isRecording() || this.checkingId() !== null || this.#isReading(),
   );
   // A comparison was completed in this dialog: the accounts it ends with are
   // followed once, as it ends, with the rows as they are then.
@@ -455,11 +457,12 @@ export class ReconcileAccountsDialog {
     }
   }
 
-  // The chosen accounts' values after a pointing, so the deduction follows it.
+  // The chosen accounts' values after a pointing or choosing, so the deduction follows it.
   // A failed read keeps the old values but blocks « Noter l'écart »: it would
   // count the pointed movement a second time on the bank account.
   async #readSeparated(): Promise<void> {
     if (this.#chosenIds().length === 0) return;
+    this.#isReading.set(true);
     try {
       this.#separated.set(
         toReconcileNetWorth(
@@ -470,10 +473,13 @@ export class ReconcileAccountsDialog {
       this.#isReadFailed.set(false);
     } catch {
       this.#isReadFailed.set(true);
+    } finally {
+      this.#isReading.set(false);
     }
   }
 
   protected async retryReadSeparated(): Promise<void> {
+    if (this.#isReading()) return;
     this.isRetrying.set(true);
     try {
       await this.#readSeparated();

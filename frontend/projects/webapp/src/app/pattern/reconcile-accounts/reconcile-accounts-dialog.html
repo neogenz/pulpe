@@ -64,23 +64,9 @@
       [categories]="data.netWorth?.categories ?? []"
     />
   </section>
-  } @case (2) { @if (comparison(); as view) {
-  <pulpe-reconcile-compare-step
-    [comparison]="view"
-    [currency]="data.currency()"
-    [hasOwe]="summary().hasOwe"
-    [oweTotal]="oweTotal()"
-    [checkingId]="checkingId()"
-    [isBusy]="isBusy()"
-    (check)="check($event)"
-    (removeOwe)="removeOwe()"
-    (viewOthers)="viewItemsToCheck()"
-    (addOwe)="addOwe()"
-    data-testid="reconcile-compare-step"
-  />
-  @if (isSeparatedStale()) {
+  } @case (2) { @if (comparison(); as view) { @if (isSeparatedStale()) {
   <div
-    class="mt-4 flex items-center justify-between gap-3 text-sm text-error"
+    class="mb-4 flex items-center justify-between gap-3 text-sm text-error"
     role="alert"
     data-testid="reconcile-separated-stale"
   >
@@ -96,7 +82,21 @@
       {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
     </button>
   </div>
-  } } @else {
+  }
+  <pulpe-reconcile-compare-step
+    [comparison]="view"
+    [currency]="data.currency()"
+    [hasOwe]="summary().hasOwe"
+    [oweTotal]="oweTotal()"
+    [checkingId]="checkingId()"
+    [isBusy]="isBusy()"
+    (check)="check($event)"
+    (removeOwe)="removeOwe()"
+    (viewOthers)="viewItemsToCheck()"
+    (addOwe)="addOwe()"
+    data-testid="reconcile-compare-step"
+  />
+  } @else {
   <div class="flex justify-center py-12">
     <mat-spinner
       diameter="32"

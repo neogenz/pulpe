@@ -1329,6 +1329,39 @@ describe('ReconcileAccountsDialog', () => {
       expect(recordButton(view)?.disabled).toBe(false);
     });
 
+    it("should keep « Noter l'écart » disabled while the re-read after choosing is pending", async () => {
+      const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswers: [[CHANTIER.id], [CHANTIER.id]],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+        checkItem: vi.fn(async () => {
+          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+        }),
+      });
+      holder.view = view;
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '25000');
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      expect(recordButton(view)?.disabled).toBe(false);
+
+      const read = new Subject<never>();
+      view.assetApi.getNetWorth$.mockImplementationOnce(
+        () => read as unknown as ReturnType<typeof view.assetApi.getNetWorth$>,
+      );
+      await view.click(view.byTestId('reconcile-back-button'));
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await view.click(view.byTestId('reconcile-next-button'));
+
+      expect(recordButton(view)?.disabled).toBe(true);
+
+      read.error(new Error('offline'));
+      await view.render();
+      expect(view.byTestId('reconcile-separated-stale')).not.toBeNull();
+    });
+
     it('should read the values when an account is chosen, even if a pointing moved them before', async () => {
       const view = await setup({
         accounts: [PRO],
