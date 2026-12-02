@@ -1,6 +1,6 @@
 ---
 objective: "Une prévision ou une ligne de modèle note son compte d'en face (« Versée sur » pour une Épargne ou une Dépense, « Tiré de » pour un Revenu, « Dette remboursée » quand la liste n'a que des dettes) depuis une seule liste partagée qui dépend de la nature, du côté du « Compte » et du côté de chaque compte ; une Dépense versée sur un compte « ce que j'ai » le fait monter ; la base, l'API, le web, iOS et Android l'appliquent, et le bloc d'effet montre les deux comptes dans le sens de l'argent."
-status: pending
+status: implemented
 ---
 
 # Plan: PUL-392 : noter un versement sur un compte séparé ou un revenu tiré de ce compte

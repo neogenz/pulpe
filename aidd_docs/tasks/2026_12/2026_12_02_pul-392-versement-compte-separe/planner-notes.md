@@ -210,7 +210,11 @@ Apps from tag `v0.67.0` (iOS and Android) predate the epic. The web ships with t
 - An untouched edit keeps the link (`lineAssetChange` sends nothing, the server keeps it). A kind change clears it (server rule), as today.
 - Android `v0.67.0` has no counterpart field; it sends `kind` only on a kind change, so the server clears the link then, as today.
 - An Épargne or a Revenu with a counterpart on a « Compte » that is now separated (the old « Compte » list offers separated accounts) is refused with 400: the app shows its generic error. Accepted until the forced update; `docs/VERSIONING.md:140` gets the reason.
-- Phase 7, task 3 records what the `v0.67.0` apps actually show.
+- Validated with the apps (v0.67.0 against the branch API):
+  - iOS shows the CA4 Dépense as « Dette remboursée » Compte commun with the hint « Une fois pointée, elle baisse ce qu'il reste dû sur Compte commun ».
+  - Changing its amount to 1 600 keeps `asset_id`; totals stay right (Compte courant 3 400, Compte commun 5 600, disponible 4 400).
+  - An Épargne « Versée sur » Livret on a separated « Compte » gets 400 « this counterpart cannot be chosen »; the app shows the raw message « Business rule violation: this counterpart cannot be chosen ».
+  - Android not driven (no counterpart field in that tag); covered by use-case specs.
 
 ## `docs/BUSINESS_RULES.md` updates (phase 3)
 
