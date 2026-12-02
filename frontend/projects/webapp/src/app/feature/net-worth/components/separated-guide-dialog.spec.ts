@@ -134,6 +134,9 @@ describe('SeparatedGuideDialog', () => {
     expect(scene()).toContain('Compte commun');
     expect(scene()).toContain(fmt(4000));
     expect(scene()).toContain('Séparé du budget');
+    expect(byTestId('separated-guide-badge')?.className).toContain(
+      'bg-surface-container-high',
+    );
   });
 
   it('should animate the rent on scene 2 and keep the available still', async () => {

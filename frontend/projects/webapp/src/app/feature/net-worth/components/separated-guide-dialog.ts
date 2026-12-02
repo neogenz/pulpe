@@ -79,9 +79,11 @@ export type SeparatedGuideResult = 'completed' | undefined;
             <div class="card account rise" style="--i: 1">
               <span class="label">
                 {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                <span class="chip chip-default">{{
-                  'budget.separatedAccount.badge' | transloco
-                }}</span>
+                <span
+                  class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
+                  data-testid="separated-guide-badge"
+                  >{{ 'budget.separatedAccount.badge' | transloco }}</span
+                >
               </span>
               <span class="figure">{{ format(sample.account) }}</span>
             </div>
@@ -105,9 +107,11 @@ export type SeparatedGuideResult = 'completed' | undefined;
             <div class="card account">
               <span class="label">
                 {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                <span class="chip chip-default">{{
-                  'budget.separatedAccount.badge' | transloco
-                }}</span>
+                <span
+                  class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
+                  data-testid="separated-guide-badge"
+                  >{{ 'budget.separatedAccount.badge' | transloco }}</span
+                >
               </span>
               <span class="figure"
                 >{{ format(sample.account) }} →
@@ -138,9 +142,11 @@ export type SeparatedGuideResult = 'completed' | undefined;
             <div class="card account">
               <span class="label">
                 {{ 'netWorth.separatedGuide.sample.account' | transloco }}
-                <span class="chip chip-default">{{
-                  'budget.separatedAccount.badge' | transloco
-                }}</span>
+                <span
+                  class="rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
+                  data-testid="separated-guide-badge"
+                  >{{ 'budget.separatedAccount.badge' | transloco }}</span
+                >
               </span>
               <span class="figure"
                 >{{ format(figures.accountAfterRent) }} →
