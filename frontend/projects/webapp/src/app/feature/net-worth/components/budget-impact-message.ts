@@ -34,6 +34,8 @@ export function budgetImpactMessage(
     period.year === currentMonth.year
       ? monthName(period.month)
       : `${monthName(period.month)} ${period.year}`;
+  // French elides « de » before a vowel; the other catalogs repeat the plain key
+  // under the `Elided` keys, so a vowel-start month still reads a valid key.
   const key = (base: string, month: string) =>
     `netWorth.impact.${base}${nameStartsWithVowel(month) ? 'Elided' : ''}`;
   const t = (base: string, month: string, params: Record<string, unknown>) =>

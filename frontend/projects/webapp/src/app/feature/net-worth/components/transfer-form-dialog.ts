@@ -38,6 +38,7 @@ import { AccountPickerField } from '@pattern/account-picker/account-picker-field
 import { MovementEffectBlock } from '@pattern/movement-effect/movement-effect-block';
 import { CurrencyInput } from '@ui/currency-input';
 import { transferLabelKey } from './transfer-label';
+import type { TransferWrite } from '../services/net-worth-store';
 
 export type TransferFormDialogData = {
   isFullScreen?: boolean;
@@ -264,7 +265,8 @@ export type TransferFormDialogData = {
   `,
 })
 export class TransferFormDialog {
-  readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
+  readonly #dialogRef =
+    inject<MatDialogRef<TransferFormDialog, TransferWrite>>(MatDialogRef);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #netWorth = injectNetWorthResource();
   readonly #baseCurrency = inject(UserSettingsStore).currency;
