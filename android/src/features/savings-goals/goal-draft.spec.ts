@@ -264,7 +264,7 @@ describe("targetDateBounds", () => {
 
   /** The picker's range is only worth anything if it is the schema's. */
   it("matches what the create schema accepts, edge days included", () => {
-    // The schema reads the UTC date: at midday local and UTC dates agree in any timezone.
+    // The schema reads the UTC date: midday local has the same calendar date in UTC for offsets from UTC-11 to UTC+12, the only ones this test covers.
     const now = new Date(2026, 9, 1, 12);
     jest.useFakeTimers({ now });
     const { earliest, latest } = targetDateBounds(null, now);
