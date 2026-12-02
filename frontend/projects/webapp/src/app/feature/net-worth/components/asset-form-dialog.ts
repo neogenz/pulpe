@@ -25,6 +25,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
   FEATURE_FLAGS,
+  isAccountOffered,
   transferEffect,
   type Asset,
   type AssetBudgetImpact,
@@ -48,6 +49,7 @@ import {
   buildAssetEdit,
   creationSourceRequest,
   defaultCategoryKey,
+  signedValue,
   MAX_TYPE_NAME_LENGTH,
   NEW_CATEGORY_PREFIX,
   OTHER_TYPE_KEY,
@@ -343,9 +345,21 @@ export class AssetFormDialog {
 
   /** « Compte courant passera de 5 000 à 2 000 », from the shared transfer effect. */
   protected readonly fundedFromSentence = computed(() => {
-    const { fundedFromAssetId, value } = this.model();
+    const model = this.model();
+    const { fundedFromAssetId } = model;
     const worth = this.#netWorth?.value();
-    if (fundedFromAssetId === null || !worth || !value) return null;
+    const amount = signedValue(model);
+    if (
+      fundedFromAssetId === null ||
+      !worth ||
+      !amount ||
+      !isAccountOffered(
+        worth.assets,
+        this.creationSourceRequest(),
+        fundedFromAssetId,
+      )
+    )
+      return null;
     const line = transferEffect({
       accounts: worth.assets,
       rates: worth.rates,
@@ -354,7 +368,7 @@ export class AssetFormDialog {
       after: {
         fromAssetId: fundedFromAssetId,
         toAssetId: null,
-        amount: value,
+        amount,
         transferredAt: new Date().toISOString(),
         isCreation: true,
       },

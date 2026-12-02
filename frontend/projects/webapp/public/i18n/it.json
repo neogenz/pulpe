@@ -1731,6 +1731,7 @@
       "hint": {
         "separatedNotOffered": "I conti separati dal budget non vengono proposti. Per mettere denaro su uno di essi, aggiungi nel tuo budget una spesa o un risparmio versato su quel conto.",
         "budgetNotOffered": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da {{name}}.",
+        "budgetNotOfferedElided": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da {{name}}.",
         "noOtherInCurrency": "Nessun altro conto in {{currency}}."
       },
       "delete": "Elimina bonifico",

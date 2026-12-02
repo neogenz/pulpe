@@ -257,6 +257,23 @@ describe('TransferFormDialog', () => {
       ]);
     });
 
+    it.each([
+      ['Épargne projet', "tiré d'Épargne projet."],
+      ['Yuh', 'tiré de Yuh.'],
+    ])(
+      'names « %s » in the hint with the right elision',
+      async (name, expected) => {
+        const from = { ...CHANTIER_DUPONT, name };
+        const fixture = await render({ fromId: from.id }, [
+          COMPTE_COURANT,
+          from,
+          CHANTIER_MARTIN,
+        ]);
+
+        expect(text(fixture, 'transfer-hint')).toContain(expected);
+      },
+    );
+
     it('CA7: from an account with no other in its currency, says so and offers nothing', async () => {
       const fixture = await render({ fromId: CHANTIER_LYON_TRANSFER.id });
 

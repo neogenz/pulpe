@@ -1731,6 +1731,7 @@
       "hint": {
         "separatedNotOffered": "Les comptes séparés du budget ne sont pas proposés. Pour mettre de l'argent sur l'un d'eux, ajoute dans ton budget une dépense ou une épargne versée sur ce compte.",
         "budgetNotOffered": "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré de {{name}}.",
+        "budgetNotOfferedElided": "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré d'{{name}}.",
         "noOtherInCurrency": "Aucun autre compte en {{currency}}."
       },
       "delete": "Supprimer le virement",

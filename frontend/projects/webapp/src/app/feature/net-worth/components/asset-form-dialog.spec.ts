@@ -630,6 +630,42 @@ describe('AssetFormDialog', () => {
       expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
     });
 
+    it.each([
+      [
+        'back in the budget',
+        (f: ComponentFixture<AssetFormDialog>) =>
+          byTestId(f, 'asset-counted-in-budget-toggle')
+            .querySelector<HTMLElement>('button')!
+            .click(),
+      ],
+      [
+        'in EUR',
+        (f: ComponentFixture<AssetFormDialog>) =>
+          f.componentInstance['setCurrency']('EUR'),
+      ],
+      [
+        'overdrawn',
+        (f: ComponentFixture<AssetFormDialog>) =>
+          byTestId(f, 'asset-overdraft-checkbox')
+            .querySelector<HTMLElement>('input')!
+            .click(),
+      ],
+    ])(
+      'CA13: drops the sentence once the account is %s after the choice',
+      async (_label, change) => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+        expect(byTestId(fixture, 'asset-funded-from-sentence')).not.toBeNull();
+
+        change(fixture);
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+
+        expect(byTestId(fixture, 'asset-funded-from-sentence')).toBeNull();
+      },
+    );
+
     it('CA13: sends nothing once the value went back to 0 after the choice', async () => {
       const fixture = await openFundedForm();
       await pickSource(fixture, COMPTE_COURANT.id);

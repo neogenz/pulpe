@@ -19,6 +19,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { isSameDay, startOfDay } from 'date-fns';
 import {
   keptTransferTo,
+  nameStartsWithVowel,
   transferEffect,
   transferToHint,
   type AccountListRequest,
@@ -363,8 +364,12 @@ export class TransferFormDialog {
     const hint = transferToHint(this.#assets(), this.fromId());
     if (hint === null) return null;
     const from = this.#assets().find((asset) => asset.id === this.fromId());
+    const elided =
+      hint.kind === 'budgetNotOffered' && nameStartsWithVowel(from?.name ?? '')
+        ? 'Elided'
+        : '';
     return {
-      key: `netWorth.transfer.hint.${hint.kind}`,
+      key: `netWorth.transfer.hint.${hint.kind}${elided}`,
       params: {
         name: from?.name ?? '',
         currency: hint.kind === 'noOtherInCurrency' ? hint.currency : '',
