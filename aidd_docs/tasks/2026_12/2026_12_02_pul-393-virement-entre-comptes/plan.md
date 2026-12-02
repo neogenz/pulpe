@@ -1,6 +1,6 @@
 ---
 objective: "Depuis « Mon patrimoine », je note, modifie et supprime un virement entre deux comptes « ce que j'ai » actifs du même côté et de la même devise, et je crée un compte séparé avec l'argent d'un compte du budget ; leurs valeurs et leurs historiques suivent sans toucher au disponible ni à la fortune nette, avec une table chiffrée, une création atomique et un rekey v5 en base, des refus à l'écriture dans l'API, et les mêmes listes et le même bloc d'effet partagés sur le web, iOS et Android."
-status: pending
+status: implemented
 ---
 
 # Plan: PUL-393 : noter un virement entre mes comptes, ou créer un compte séparé avec l'argent d'un compte du budget

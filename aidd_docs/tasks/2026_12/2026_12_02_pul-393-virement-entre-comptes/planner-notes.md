@@ -164,6 +164,7 @@ export function keptTransferTo(
 - `offersTransfer`: the account is an active `own` and another active `own` shares its currency, any side (CA1, CA5, CA7).
 - `transferToHint`: `noOtherInCurrency` when no other active `own` shares the currency; else `separatedNotOffered` when `from` is on the budget side and a separated active `own` shares it; else `budgetNotOffered` when `from` is separated and a budget active `own` shares it; else `null`.
 - `keptTransferTo`: `fromId === toId` → `previousFromId` if `transferTo` offers it, else `null`; `toId` offered by `{ list: 'transferTo', fromId, selectedId: fromId === stored?.fromId ? stored.toId : undefined }` → kept; else the only account of that list when there is exactly one; else `null`.
+- `nameStartsWithVowel(name: string): boolean`: French writes « d' » before the name (a, e, i, o, u, accented or not, œ, æ; never y: « de Yuh »). The server's transfer label and the apps' « Vers » hint (« tiré de {{name}} » / « tiré d'{{name}} ») read it; Swift `AccountSides.nameStartsWithVowel(_:)`.
 - With `currency` in `SideAccount`, the reconcile overload (`:157-160`) folds into the general one.
 - Swift twin (`AccountSides.swift` + new `AccountSides+Transfer.swift`): `case transferFrom(selectedId: String?)`, `case transferTo(fromId: String?, selectedId: String?)`, `case creationSource(currency: SupportedCurrency, direction: AssetDirection, separated: Bool, value: Decimal)`; `static func offersTransfer(_ assets: [Asset], accountId: String) -> Bool`; `enum TransferToHint: Equatable { case noOtherInCurrency(SupportedCurrency), separatedNotOffered, budgetNotOffered }`; `static func transferToHint(_ assets: [Asset], fromId: String?) -> TransferToHint?`; `static func keptTransferTo(_ assets: [Asset], fromId: String?, toId: String?, previousFromId: String?, storedFromId: String?, storedToId: String?) -> String?`. Swift already works on `Asset`, which carries `currency` (`Asset.swift:30`).
 
@@ -300,6 +301,15 @@ Runtime replay = phase 7 task 2, with the story's data on web, iOS simulator and
 - CA14: phases 1, 3, 4, 5, 6, 7. Case 18; API refuses accounts or date on a creation line; integration spec (1 500, 3 500); replay.
 - CA15: phases 1, 3, 4, 5, 6, 7. Case 19; integration spec (5 000, Chantier Martin 0, its starting entry listed again, no « Création de Chantier Martin » entry left on either account); the confirm title and button come from the `creation` label's form (« Supprimer la ligne », « Supprimer cette ligne ? »); replay.
 
+Proof recorded by phase 7 ([assert.md](./assert.md), round 1 on `48dcd5ed5`), with the ticket's numbers:
+
+- Driven by hand on web, iOS and Android: CA1, CA2, CA4, CA8, CA9, CA11, CA14, CA15; CA13 (iOS: EUR and edit only).
+- CA3: by hand on the three apps; « Virement d'Épargne » on web and iOS, Android by `asset-history-row.spec.tsx` only; English on web and iOS; rename and deleted account on the web. « Yuh » keeps « de »: the server label reads the shared `nameStartsWithVowel` (`asset.formulas.spec.ts`, `account-sides-transfer.spec.ts`, `AccountSidesTransferTests`).
+- CA5, CA7, CA12: by hand on web and iOS; Android by its specs only. CA6: web and iOS; Android shows the action, the transfer itself by specs only.
+- CA10: by hand on web and Android with both dates, on iOS before the entry; the new entry that greys a transfer on the web only; iOS same-day and new-entry cases by `AccountSidesTransferTests` and specs only.
+- PIN change with a noted transfer: by hand on the web (rekey v5, values read back).
+- Not checked: the PUL-391 comparison after CA2 and CA11 (only its first step opened).
+
 ## Installed apps until the forced update
 
 Apps from tag `v0.67.0` (iOS and Android) predate the epic. The web ships with the API and has no installed versions.
@@ -308,7 +318,7 @@ Apps from tag `v0.67.0` (iOS and Android) predate the epic. The web ships with t
 - History: a transfer arrives as a `movement` entry; iOS decodes it (unknown keys ignored, `AssetHistory.swift:56-75`), web and Android `v0.67.0` parse it with a non-strict `z.object` (checked on the tag: `shared/schemas.ts:3276-3283` at `v0.67.0`), so `transfer` is stripped. They show « Virement vers Revolut » −600 as a plain, non-tappable line, grey with the legend when superseded.
 - They cannot note, edit or delete a transfer, and create a separated account without the question (CA12 behaviour).
 - The PIN change of a v0.67.0 API pod still running during the rolling deploy calls v4: it refuses for a user who already noted a transfer, with no mutation (rekey suite).
-- To validate in phase 7 task 3 and record here.
+- Seen in phase 7 task 3: the iOS `v0.67.0` app shows, after CA2, Compte courant 4 400 and Revolut 800 (net worth right), a plain non-tappable « Virement vers Revolut » −600 and « Virement de Compte courant » +600, no transfer action; creating Chantier Martin 3 000 asks nothing (`POST /assets` 201) and Compte courant stays 4 400. Android `v0.67.0` not driven (no Expo client of the tag): proof by reading, its schemas are plain `z.object` and drop `transfer`.
 
 ## Docs updates (phase 3, same change)
 
