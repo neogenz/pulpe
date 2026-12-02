@@ -79,6 +79,18 @@ struct TransferFormDraftTests {
             + "ajoute un revenu tiré de Chantier Dupont.")
     }
 
+    @Test("CA6: the income hint elides before a vowel, not before y")
+    func ca6_hintElision() {
+        func hint(_ name: String) -> String? {
+            let from = TestDataFactory.makeAsset(id: "sep", name: name, separatedFromBudget: true)
+            let other = TestDataFactory.makeAsset(id: "bud", name: "Budget", separatedFromBudget: false)
+            return TransferFormDraft(from: "sep", accounts: [from, other], now: now)
+                .toHint(accounts: [from, other], language: .fr)
+        }
+        #expect(hint("Épargne projet")?.hasSuffix("ajoute un revenu tiré d'Épargne projet.") == true)
+        #expect(hint("Yuh")?.hasSuffix("ajoute un revenu tiré de Yuh.") == true)
+    }
+
     @Test("CA7: another currency is never offered, and the hint says so")
     func ca7_otherCurrency() {
         let draft = newDraft(from: "chantier-lyon")

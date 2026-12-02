@@ -112,6 +112,7 @@ struct TransferFormSheet: View {
                 request: draft.fromRequest,
                 noneTitle: nil
             )
+            .frame(minHeight: DesignTokens.ListRow.minHeight)
             FormRowDivider()
             AccountPickerField(
                 selection: Binding(get: { draft.toId }, set: { draft.selectTo($0) }),
@@ -121,6 +122,7 @@ struct TransferFormSheet: View {
                 noneTitle: nil,
                 emptyTitle: AppLocale.string("Aucun compte possible")
             )
+            .frame(minHeight: DesignTokens.ListRow.minHeight)
         }
     }
 

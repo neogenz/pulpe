@@ -79,7 +79,12 @@ struct TransferFormDraft: Equatable {
                 """, locale: locale)
         case .budgetNotOffered:
             let name = accounts.first { $0.id == fromId }?.name ?? ""
-            return AppLocale.string("""
+            return AccountSides.nameStartsWithVowel(name)
+                ? AppLocale.string("""
+                Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, \
+                ajoute un revenu tiré d'\(name).
+                """, locale: locale)
+                : AppLocale.string("""
                 Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, \
                 ajoute un revenu tiré de \(name).
                 """, locale: locale)

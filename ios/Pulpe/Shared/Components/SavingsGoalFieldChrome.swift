@@ -89,6 +89,7 @@ private struct MenuRowLabel: View {
         Text(title)
             .font(PulpeTypography.bodyLarge)
             .foregroundStyle(Color.textPrimary)
+            .multilineTextAlignment(.leading)
     }
 
     private var valueText: Text {

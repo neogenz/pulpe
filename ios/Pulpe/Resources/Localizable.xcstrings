@@ -50828,6 +50828,29 @@
         }
       }
     },
+    "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré d'%@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konten deines Budgets werden nicht angeboten. Um dieses Geld wieder in dein Budget zu holen, füge eine Einnahme hinzu, die von %@ stammt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I conti del tuo budget non vengono proposti. Per riportare questi soldi nel tuo budget, aggiungi un'entrata prelevata da %@."
+          }
+        }
+      }
+    },
     "Aucun autre compte en %@." : {
       "extractionState" : "manual",
       "localizations" : {
