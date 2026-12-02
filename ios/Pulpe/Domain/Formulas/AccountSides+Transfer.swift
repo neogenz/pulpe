@@ -31,6 +31,14 @@ extension AccountSides {
         return from.separatedFromBudget ? .budgetNotOffered : .separatedNotOffered
     }
 
+    /// French writes « d' » rather than « de » before this name, accented or not: « Virement d'Épargne »,
+    /// but « Virement de Yuh ».
+    static func nameStartsWithVowel(_ name: String) -> Bool {
+        guard let first = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).first
+        else { return false }
+        return "aeiouœæ".contains(first)
+    }
+
     // swiftlint:disable function_parameter_count
     /// « Vers » after « De » changed: « De » picked as « Vers » swaps them (CA4), else the current
     /// « Vers » while the new list offers it (the stored one only while « De » is the stored

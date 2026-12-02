@@ -5,6 +5,7 @@ import {
   accountChoices,
   isAccountOffered,
   keptTransferTo,
+  nameStartsWithVowel,
   offersTransfer,
   transferToHint,
   type SideAccount,
@@ -266,5 +267,19 @@ describe('accountChoices: creationSource', () => {
     const choices = accountChoices(ACCOUNTS, { ...request, ...change });
 
     expect([choices.own, choices.owe, choices.separated]).toEqual([[], [], []]);
+  });
+});
+
+describe('nameStartsWithVowel', () => {
+  it.each([
+    ['Épargne', true],
+    ['Écureuil', true],
+    ['Île', true],
+    ['Œuvre', true],
+    ['Revolut', false],
+    ['Yuh', false],
+    ['', false],
+  ])('« %s » → %s', (name, expected) => {
+    expect(nameStartsWithVowel(name)).toBe(expected);
   });
 });

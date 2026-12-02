@@ -109,6 +109,7 @@ export {
   keptCounterpart,
   keptTransferTo,
   movementSide,
+  nameStartsWithVowel,
   offersTransfer,
   separatedAccountIds,
   splitBySide,

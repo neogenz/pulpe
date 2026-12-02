@@ -471,3 +471,11 @@ export function keptTransferTo(
   const only = [...own, ...owe, ...separated];
   return only.length === 1 ? only[0].id : null;
 }
+
+/**
+ * French writes « d' » rather than « de » before this name, accented or not:
+ * « Virement d'Épargne », but « Virement de Yuh ».
+ */
+export function nameStartsWithVowel(name: string): boolean {
+  return /^[aeiouœæ]/i.test(name.normalize('NFD'));
+}

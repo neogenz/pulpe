@@ -223,4 +223,14 @@ struct AccountSidesTransferTests {
         #expect(creationSource(separated: false) == empty)
         #expect(creationSource(currency: .eur) == empty)
     }
+
+    // MARK: - nameStartsWithVowel
+
+    @Test(arguments: [
+        ("Épargne", true), ("Écureuil", true), ("Île", true), ("Œuvre", true),
+        ("Revolut", false), ("Yuh", false), ("", false),
+    ])
+    func nameStartsWithVowel_elidesBeforeAVowelAccentedOrNotNeverBeforeY(name: String, expected: Bool) {
+        #expect(AccountSides.nameStartsWithVowel(name) == expected)
+    }
 }
