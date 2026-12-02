@@ -161,8 +161,25 @@
       {{ 'currentMonth.reconcile.accounts.compare' | transloco }}
       <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
     </button>
-    } @else if (comparison(); as view) { @switch (view.screen) { @case
-    ('matched') {
+    } @else if (comparison(); as view) { @if (isSeparatedStale()) {
+    <div
+      class="flex items-center justify-between gap-3 text-sm text-error"
+      role="alert"
+      data-testid="reconcile-separated-stale"
+    >
+      <span
+        >{{ 'currentMonth.reconcile.compare.separatedStale' | transloco }}</span
+      >
+      <button
+        matButton
+        [disabled]="isRetrying()"
+        (click)="retryReadSeparated()"
+        data-testid="reconcile-separated-retry-button"
+      >
+        {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
+      </button>
+    </div>
+    } @switch (view.screen) { @case ('matched') {
     <button
       matButton="filled"
       class="primary-action"
@@ -225,7 +242,7 @@
         type="button"
         testId="reconcile-record-button"
         [loading]="isRecording()"
-        [disabled]="isBusy()"
+        [disabled]="isBusy() || isSeparatedStale()"
         [loadingText]="'currentMonth.reconcile.compare.recording' | transloco"
         (click)="record()"
       >

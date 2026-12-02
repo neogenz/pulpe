@@ -293,6 +293,9 @@ export class ReconcileAccountsDialog {
   // The write is out: every exit waits for it, so nothing the user typed can
   // disappear behind a write that lands anyway.
   protected readonly isRecording = signal(false);
+  // The last re-read of the chosen accounts' values failed: the gap may be off.
+  protected readonly isSeparatedStale = signal(false);
+  protected readonly isRetrying = signal(false);
   protected readonly isBusy = computed(
     () => this.isRecording() || this.checkingId() !== null,
   );
@@ -407,7 +410,14 @@ export class ReconcileAccountsDialog {
   // has already said why), so retrying is one press.
   protected async record(): Promise<void> {
     const view = this.comparison();
-    if (!view || view.gap === 0 || this.isBusy() || this.#isDone) return;
+    if (
+      !view ||
+      view.gap === 0 ||
+      this.isBusy() ||
+      this.isSeparatedStale() ||
+      this.#isDone
+    )
+      return;
     const kind = view.gap > 0 ? 'income' : 'expense';
     this.isRecording.set(true);
     try {
@@ -441,9 +451,10 @@ export class ReconcileAccountsDialog {
   }
 
   // The chosen accounts' values after a pointing, so the deduction follows it.
-  // A failed read is already reported by the HTTP interceptor: the figures stay as they were.
+  // A failed read keeps the old values but blocks « Noter l'écart »: it would
+  // count the pointed movement a second time on the bank account.
   async #readSeparated(): Promise<void> {
-    if (!this.isSeparatedOffered()) return;
+    if (this.#chosenIds().length === 0) return;
     try {
       this.#separated.set(
         toReconcileNetWorth(
@@ -451,8 +462,18 @@ export class ReconcileAccountsDialog {
           this.data.currency(),
         ).separated,
       );
+      this.isSeparatedStale.set(false);
     } catch {
-      // Nothing to add: the pointing itself went through.
+      this.isSeparatedStale.set(true);
+    }
+  }
+
+  protected async retryReadSeparated(): Promise<void> {
+    this.isRetrying.set(true);
+    try {
+      await this.#readSeparated();
+    } finally {
+      this.isRetrying.set(false);
     }
   }
 
@@ -474,7 +495,9 @@ export class ReconcileAccountsDialog {
       ),
       this.#destroyRef,
     );
-    if (ids) this.#chosenIds.set(ids);
+    if (!ids) return;
+    this.#chosenIds.set(ids);
+    if (ids.length === 0) this.isSeparatedStale.set(false);
   }
 
   // Both leave with the button that had the focus: the heading takes it.

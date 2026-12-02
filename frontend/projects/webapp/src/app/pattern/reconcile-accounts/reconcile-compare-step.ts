@@ -29,7 +29,9 @@ import {
   isSalaryMaybeEarly,
   matchedBreakdown,
   moneyDifference,
+  chosenUncheckedMovements,
   rankedPointingCandidates,
+  type SeparatedCandidates,
   type Asset,
   type BudgetLine,
   type ComparisonScreen,
@@ -133,25 +135,18 @@ export function buildComparison(input: ComparisonInput): Comparison {
   const separatedTransactions = input.separatedAccounts.flatMap(
     (s) => s.transactions,
   );
-  const chosenIds = new Set(input.chosen.map(({ id }) => id));
-  const chosenSections = input.separatedAccounts.filter((section) =>
-    chosenIds.has(section.accountId),
-  );
-  const chosenLines = chosenSections.flatMap((s) => s.budgetLines);
-  const chosenTransactions = chosenSections.flatMap((s) => s.transactions);
+  const separated: SeparatedCandidates = {
+    accounts: input.chosen,
+    budgetLines: separatedLines,
+    transactions: separatedTransactions,
+    baseCurrency: input.currency,
+    now: input.today.toISOString(),
+  };
   const suggestions = rankedPointingCandidates(
     gap,
     budgetLines,
     transactions,
-    input.chosen.length > 0
-      ? {
-          accounts: input.chosen,
-          budgetLines: separatedLines,
-          transactions: separatedTransactions,
-          baseCurrency: input.currency,
-          now: input.today.toISOString(),
-        }
-      : undefined,
+    input.chosen.length > 0 ? separated : undefined,
   ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
     const item =
       source === 'budgetLine'
@@ -178,8 +173,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
     ];
   });
   // The budget's « À pointer » list: a checked prévision hides its movements.
-  const shownLines = [...budgetLines, ...chosenLines];
-  const shownTransactions = [...transactions, ...chosenTransactions];
+  const chosenUnchecked = chosenUncheckedMovements(separated);
+  const shownLines = [...budgetLines, ...chosenUnchecked.budgetLines];
+  const shownTransactions = [...transactions, ...chosenUnchecked.transactions];
   const consumption = calculateAllConsumptions(shownLines, shownTransactions);
   const shownLineIds = new Set(
     shownLines

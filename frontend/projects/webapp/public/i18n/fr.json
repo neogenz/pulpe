@@ -1263,6 +1263,8 @@
         "seeOtherReasons": "Voir les autres raisons",
         "atBank": "À la banque",
         "separatedLine": "Dont {{ name }}",
+        "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
+        "separatedRetry": "Réessayer",
         "forBudget": "Pour ton budget"
       },
       "reasons": {

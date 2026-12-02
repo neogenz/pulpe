@@ -1255,6 +1255,65 @@ describe('ReconcileAccountsDialog', () => {
       );
     });
 
+    const recordButton = (view: Awaited<ReturnType<typeof setup>>) =>
+      view.byTestId<HTMLButtonElement>('reconcile-record-button');
+
+    it('should not read the values again when no separated account is chosen', async () => {
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+      });
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '5000');
+
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+      expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+    });
+
+    it("should keep « Noter l'écart » disabled while a failed read stands, and enable it after a retry", async () => {
+      const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+      const read = { fails: true };
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+        realized: { ...REALIZED, balance: 5_060 },
+        ledger: { budgetLines: [], transactions: [ESSENCE] },
+        checkItem: vi.fn(async () => {
+          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+        }),
+        reread: () => {
+          if (read.fails) throw new Error('offline');
+          return [{ ...CHANTIER, latestValue: 17_000 }];
+        },
+      });
+      holder.view = view;
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '25000');
+      await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+      expect(view.byTestId('reconcile-separated-stale')?.textContent).toContain(
+        "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
+      );
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '20’000.00',
+      );
+      expect(recordButton(view)?.disabled).toBe(true);
+
+      read.fails = false;
+      await view.click(view.byTestId('reconcile-separated-retry-button'));
+
+      expect(view.byTestId('reconcile-separated-stale')).toBeNull();
+      expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
+        '17’000.00',
+      );
+      expect(recordButton(view)?.disabled).toBe(false);
+    });
+
     it('should drop a chosen account that the next read no longer offers', async () => {
       const view = await setup({
         accounts: [PRO],
