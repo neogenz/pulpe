@@ -4,6 +4,8 @@
 -- default account clears the setting, and another user's flag stays out of
 -- reach. PUL-391 CA1: a separated account is never followed by the comparison,
 -- whatever the write.
+--
+-- Run from backend-nest/ (the \ir path is relative to this file).
 BEGIN;
 
 SELECT set_config('test.owner_id', gen_random_uuid()::text, true);
@@ -181,6 +183,31 @@ BEGIN
 END $$;
 
 RESET ROLE;
+
+-- PUL-391 CA1, accounts separated and followed before the trigger existed:
+-- replays the migration's one-time UPDATE on such a row.
+ALTER TABLE public.asset DISABLE TRIGGER stop_following_separated_account;
+INSERT INTO public.asset (id, user_id, category_id, name, currency, direction, in_pulpe, separated_from_budget)
+SELECT gen_random_uuid(), user_id, id, 'Ancien chantier', 'CHF', 'own', true, true
+FROM public.asset_category
+WHERE user_id = current_setting('test.owner_id')::uuid;
+ALTER TABLE public.asset ENABLE TRIGGER stop_following_separated_account;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.asset WHERE name = 'Ancien chantier' AND in_pulpe) THEN
+    RAISE EXCEPTION 'FAIL: the old separated account must start followed';
+  END IF;
+END $$;
+
+\ir ../migrations/20261202120000_stop_following_separated_accounts.sql
+
+DO $$
+BEGIN
+  IF (SELECT in_pulpe FROM public.asset WHERE name = 'Ancien chantier') THEN
+    RAISE EXCEPTION 'FAIL: CA1 the migration must stop following an account separated before it';
+  END IF;
+END $$;
 
 DO $$
 BEGIN
