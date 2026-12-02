@@ -55,7 +55,10 @@ export class UpdateTemplateLineUseCase {
       () => this.repo.findSideAccounts(),
       {
         kind: validated.kind ?? currentLine.kind,
-        accountId: validated.accountId ?? currentLine.accountId ?? null,
+        accountId:
+          validated.accountId === undefined
+            ? (currentLine.accountId ?? null)
+            : validated.accountId,
         assetId:
           assetId === undefined ? (currentLine.assetId ?? null) : assetId,
       },

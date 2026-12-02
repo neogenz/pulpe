@@ -225,6 +225,23 @@ describe('UpdateTemplateLineUseCase', () => {
       expect(mockRepo.updateLine).not.toHaveBeenCalled();
     });
 
+    it('accepts « Aucun » with a counterpart that only « Aucun » offers', async () => {
+      const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+      mockRepo.validateLineAccess.mockResolvedValue({
+        ...templateLine,
+        kind: 'expense',
+        accountId: chantierId,
+      });
+
+      await useCase.execute(
+        templateLine.id,
+        { accountId: null, assetId: chantierId },
+        mockUser,
+      );
+
+      expect(mockRepo.updateLine).toHaveBeenCalled();
+    });
+
     it('keeps a stored choice the list no longer offers, without reading any account', async () => {
       mockRepo.validateLineAccess.mockResolvedValue({
         ...templateLine,

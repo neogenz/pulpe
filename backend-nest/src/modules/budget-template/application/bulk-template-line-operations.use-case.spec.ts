@@ -863,6 +863,19 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
+    it('accepts « Aucun » with a counterpart that only « Aucun » offers', async () => {
+      const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+      mockRepo.findLinesByTemplateId.mockResolvedValue([
+        { ...makeTemplateLine(lineId), kind: 'expense', accountId: chantierId },
+      ]);
+
+      await bulk({
+        update: [{ id: lineId, accountId: null, assetId: chantierId }],
+      });
+
+      expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
+    });
+
     it('keeps a stored choice the list no longer offers', async () => {
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         { ...makeTemplateLine(lineId), kind: 'expense', assetId: livretId },

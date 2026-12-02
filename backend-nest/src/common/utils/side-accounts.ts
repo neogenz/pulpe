@@ -73,6 +73,8 @@ export interface CounterpartChoice {
  * The counterpart is checked only when the written triple (nature, « Compte »,
  * counterpart) differs from the stored one: an update rewrites `asset_id` on
  * every edit, and a choice the list no longer offers stays valid once stored.
+ * A Revenu's origin is frozen once saved: when it is kept, its archive state is
+ * ignored, but the « Compte » must still fit it.
  */
 export async function assertCounterpartChoice(
   loadAccounts: () => Promise<readonly SideAccount[]>,
@@ -89,7 +91,16 @@ export async function assertCounterpartChoice(
   ) {
     return;
   }
-  const accounts = await loadAccounts();
+  const loaded = await loadAccounts();
+  const originKept =
+    stored?.kind === 'income' &&
+    after.kind === 'income' &&
+    after.assetId === stored.assetId;
+  const accounts = originKept
+    ? loaded.map((a) =>
+        a.id === after.assetId ? { ...a, archivedAt: null } : a,
+      )
+    : loaded;
   const offered = isAccountOffered(
     accounts,
     { list: 'counterpart', kind: after.kind, accountId: after.accountId },

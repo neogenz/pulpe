@@ -80,6 +80,7 @@ describe('assertCounterpartChoice (PUL-392)', () => {
       separatedFromBudget: true,
       archivedAt: '2026-10-01T00:00:00Z',
     }),
+    account('archive', { archivedAt: '2026-10-01T00:00:00Z' }),
   ];
   const choice = (
     kind: CounterpartChoice['kind'],
@@ -141,6 +142,31 @@ describe('assertCounterpartChoice (PUL-392)', () => {
   it('keeps a stored choice the list no longer offers', async () => {
     const stored = choice('saving', 'chantier', 'commun');
     await check({ ...stored }, stored);
+  });
+
+  it('keeps a Revenu origin archived since it was saved when the « Compte » moves to another budget account', async () => {
+    await check(
+      choice('income', 'livret', 'archive'),
+      choice('income', 'courant', 'archive'),
+    );
+  });
+
+  it('refuses a Revenu with a kept archived origin when the « Compte » moves to a separated account', async () => {
+    await refusal(
+      check(
+        choice('income', 'chantier', 'archive'),
+        choice('income', 'courant', 'archive'),
+      ),
+    );
+  });
+
+  it('still refuses a Revenu whose origin changed to one the list does not offer', async () => {
+    await refusal(
+      check(
+        choice('income', 'courant', 'ancien'),
+        choice('income', 'courant', 'livret'),
+      ),
+    );
   });
 
   it('checks again when the nature or the « Compte » changes', async () => {

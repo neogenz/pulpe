@@ -292,7 +292,10 @@ export class BulkTemplateLineOperationsUseCase {
         loadAccounts,
         {
           kind: line.kind ?? stored.kind,
-          accountId: line.accountId ?? stored.accountId ?? null,
+          accountId:
+            line.accountId === undefined
+              ? (stored.accountId ?? null)
+              : line.accountId,
           assetId: assetId === undefined ? (stored.assetId ?? null) : assetId,
         },
         stored,
