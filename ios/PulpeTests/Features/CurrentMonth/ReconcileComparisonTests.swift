@@ -313,3 +313,155 @@ extension ReconcileComparisonTests {
         #expect(stored?.budgetLineId == "courses")
     }
 }
+
+// MARK: - Separated accounts chosen (PUL-391)
+
+extension ReconcileComparisonTests {
+    private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
+    private static let entry = ISO8601DateFormatter().date(from: "2026-11-01T08:00:00Z") ?? .distantPast
+
+    private static func account(_ id: String, _ name: String, _ value: Decimal) -> Asset {
+        TestDataFactory.makeAsset(
+            id: id, name: name, latestValue: value, latestRecordedAt: entry, separatedFromBudget: true
+        )
+    }
+
+    private static let chantier = account("chantier", "Chantier Dupont", 20_000)
+    private static let commun = account("commun", "Compte commun", 3_000)
+
+    private static func line(_ id: String, amount: Decimal, accountId: String) -> BudgetLine {
+        var line = TestDataFactory.createBudgetLine(
+            id: id, budgetId: "budget-current", name: id, amount: amount, recurrence: .oneOff
+        )
+        line.accountId = accountId
+        return line
+    }
+
+    /// Compte pro at the bank, the given separated accounts offered, `chosen` ticked in « Choisir ».
+    private func makeSeparatedFlow(_ bank: String, chosen: [String]) -> ReconcileAccountsFlow {
+        let flow = ReconcileAccountsFlow(
+            budgetId: "budget-current", entryName: "Écart avec mes comptes",
+            createTransaction: { _ in throw CancellationError() }, onAdjustmentCreated: { _ in },
+            onCompleted: { _ in }, separatedAccounts: [Self.chantier, Self.commun], now: { Self.now }
+        )
+        flow.accounts[0].amountText = bank
+        chosen.forEach(flow.toggleSeparated)
+        flow.compare()
+        return flow
+    }
+
+    @Test("CA3: 25 000 at the bank, Chantier Dupont chosen: 5 000 for the budget and no gap")
+    func comparison_chosenAccount_leavesNoGap() throws {
+        let flow = makeSeparatedFlow("25000", chosen: ["chantier"])
+
+        let comparison = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: []))
+
+        #expect(comparison.accounts == 25_000)
+        #expect(comparison.deductions.map(\.name) == ["Chantier Dupont"])
+        #expect(comparison.forBudget == 5_000)
+        #expect(comparison.gap == 0)
+        #expect(comparison.screen == .matched)
+        #expect(flow.verdict(realizedBalance: 5_000) == .upToDate)
+    }
+
+    @Test("CA4: with Compte commun too the gap is −3 000, and the note is an expense of 3 000")
+    func comparison_aWronglyChosenAccount_showsTheGap() throws {
+        let flow = makeSeparatedFlow("25000", chosen: ["chantier", "commun"])
+
+        let comparison = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: []))
+
+        #expect(comparison.forBudget == 2_000)
+        #expect(comparison.gap == -3_000)
+        #expect(flow.verdict(realizedBalance: 5_000) == .adjustment(kind: .expense, amount: 3_000))
+
+        flow.toggleSeparated(id: "commun")
+        #expect(flow.comparison(realizedBalance: 5_000, lines: [], transactions: [])?.gap == 0)
+    }
+
+    @Test("without a choice the step is today's: no « Dont » line, the gap reads the checked balance")
+    func comparison_noChoice_isTodaysStep() throws {
+        let flow = makeSeparatedFlow("4940", chosen: [])
+
+        let comparison = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: []))
+
+        #expect(comparison.deductions.isEmpty)
+        #expect(comparison.compared == 5_000)
+        #expect(comparison.gap == -60)
+    }
+
+    @Test("CA8: Carreleur, a prévision of the chosen Chantier, is offered; once checked and re-read, no gap")
+    func comparison_offersTheChosenAccountsMovement_andFollowsItsNewValue() async throws {
+        let flow = makeSeparatedFlow("22000", chosen: ["chantier"])
+        let carreleur = Self.line("carreleur", amount: 3_000, accountId: "chantier")
+        let sections = [SeparatedAccountMovements(
+            accountId: "chantier", accountName: "Chantier Dupont", budgetLines: [carreleur], transactions: []
+        )]
+
+        let opened = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections
+        ))
+        #expect(opened.gap == -3_000)
+        #expect(opened.suggestions.map(\.id) == ["bl-carreleur"])
+        #expect(opened.suggestions.first?.isExact == true)
+
+        #expect(flow.beginCheck())
+        let checkedLine = carreleur.toggled()
+        let reread = Self.account("chantier", "Chantier Dupont", 17_000)
+        #expect(await flow.check(
+            try #require(opened.suggestions.first), realizedBalance: 5_000,
+            reloadSeparated: { [reread] }, using: { true }
+        ))
+
+        let after = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [],
+            separatedSections: [SeparatedAccountMovements(
+                accountId: "chantier", accountName: "Chantier Dupont", budgetLines: [checkedLine], transactions: []
+            )]
+        ))
+        #expect(after.deductions.map(\.value) == [17_000])
+        #expect(after.gap == 0)
+        #expect(after.found == 3_000)
+    }
+
+    @Test("a movement of a separated account that is not chosen is never offered")
+    func comparison_neverOffersAnAccountNotChosen() throws {
+        let flow = makeSeparatedFlow("22000", chosen: ["chantier"])
+        let sections = [SeparatedAccountMovements(
+            accountId: "commun", accountName: "Compte commun",
+            budgetLines: [Self.line("loyer", amount: 3_000, accountId: "commun")], transactions: []
+        )]
+
+        let comparison = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: sections
+        ))
+
+        #expect(comparison.suggestions.isEmpty)
+        #expect(flow.separatedItems(in: sections).isEmpty)
+    }
+
+    @Test("« Voir les autres » also lists the unchecked movements of the chosen accounts")
+    func separatedItems_listsTheChosenAccountsUncheckedMovements() {
+        let flow = makeSeparatedFlow("22000", chosen: ["chantier"])
+        let sections = [
+            SeparatedAccountMovements(
+                accountId: "chantier", accountName: "Chantier Dupont",
+                budgetLines: [Self.line("carreleur", amount: 3_000, accountId: "chantier")], transactions: []
+            ),
+            SeparatedAccountMovements(
+                accountId: "commun", accountName: "Compte commun",
+                budgetLines: [Self.line("loyer", amount: 900, accountId: "commun")], transactions: []
+            ),
+        ]
+
+        #expect(flow.separatedItems(in: sections).map(\.id) == ["bl-carreleur"])
+    }
+
+    @Test("an account re-read as archived drops out of the choice")
+    func updateSeparated_dropsAnAccountThatLeft() {
+        let flow = makeSeparatedFlow("25000", chosen: ["chantier", "commun"])
+
+        flow.updateSeparated([Self.commun])
+
+        #expect(flow.chosenSeparated.map(\.id) == ["commun"])
+    }
+}

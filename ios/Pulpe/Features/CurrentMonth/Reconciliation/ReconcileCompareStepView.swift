@@ -17,6 +17,7 @@ struct ReconcileCompareStepView: View {
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
+    @Environment(AssetStore.self) private var assetStore
     @State var submitSuccessTrigger = false
     /// What « Voir les autres raisons » opened on, and what that sheet answered once closed.
     @State var reasons: ReasonsRequest?
@@ -34,7 +35,8 @@ struct ReconcileCompareStepView: View {
         Group {
             if let comparison = flow.comparison(
                 realizedBalance: realizedBalance, lines: checking.budgetLines, transactions: checking.transactions,
-                payDayOfMonth: userSettingsStore.payDayOfMonth
+                payDayOfMonth: userSettingsStore.payDayOfMonth,
+                separatedSections: checking.separatedSections, currency: currency
             ) {
                 content(comparison)
             }
@@ -116,9 +118,7 @@ struct ReconcileCompareStepView: View {
 
     private func figures(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
         FormCard {
-            figureRow(AppLocale.string("Sur tes comptes")) {
-                Text(verbatim: comparison.accounts.asCurrency(currency))
-            }
+            bankLines(comparison)
             FormRowDivider()
             figureRow(AppLocale.string("Dans Pulpe, déjà coché")) {
                 // The Accueil's « Solde pointé »: the gap reads it alone.
@@ -180,7 +180,7 @@ extension ReconcileCompareStepView {
         // A checked row leaves: the bar and the struck figure carry what it found.
         let rows = comparison.suggestions
         let shown = Set(rows.map(\.id))
-        let others = checking.items.filter { item in
+        let others = (checking.items + flow.separatedItems(in: checking.separatedSections)).filter { item in
             // A planned savings withdrawal is realized by its real income: the API refuses to check it.
             if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
             return !shown.contains(item.id)
@@ -404,7 +404,7 @@ extension ReconcileCompareStepView {
     }
 
     private func check(_ suggestion: Suggestion) async {
-        _ = await flow.check(suggestion, realizedBalance: realizedBalance) {
+        _ = await flow.check(suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated) {
             let didCheck = await checking.check(suggestion.target)
             if !didCheck {
                 let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
@@ -412,6 +412,14 @@ extension ReconcileCompareStepView {
             }
             return didCheck
         }
+    }
+
+    /// A pointing can move a chosen account (a budget movement « versée sur » it), so its value is read again.
+    private func reloadSeparated() async -> [Asset]? {
+        guard flow.linksToNetWorth else { return nil }
+        await assetStore.forceRefresh()
+        guard !assetStore.hasError else { return nil }
+        return AccountSides.accountChoices(assetStore.activeAssets, request: .reconcile(currency: currency)).separated
     }
 
     /// A refusal keeps everything: one toast, then the same button retries.

@@ -203,18 +203,11 @@ final class AssetStore: StoreProtocol {
     }
 
     /// What a reconciliation leaves in « Mon patrimoine », as one write: the ones now
-    /// followed or no longer, then one batch of balances.
-    func followAccounts(
-        links: [String],
-        unlinks: [String],
-        snapshots: [AssetSnapshotItem]
-    ) async throws {
+    /// followed or no longer. No balance is recorded: what I typed is the bank's figure, not the account's.
+    func followAccounts(links: [String], unlinks: [String]) async throws {
         try await write {
             for id in links { _ = try await self.service.update(id: id, AssetUpdate(inPulpe: true)) }
             for id in unlinks { _ = try await self.service.update(id: id, AssetUpdate(inPulpe: false)) }
-            if !snapshots.isEmpty {
-                _ = try await self.service.recordSnapshots(AssetSnapshotsCreate(items: snapshots))
-            }
         }
     }
 

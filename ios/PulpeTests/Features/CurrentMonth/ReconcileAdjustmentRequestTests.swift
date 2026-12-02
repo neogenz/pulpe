@@ -2,16 +2,16 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// PUL-378 CA44: the gap the reconciliation notes moves no account. Driven through the real
-/// write — `ReconcileAccountsFlow` → `TransactionService` → `APIClient` — down to the bytes of
-/// the request: a body without the key would let the server apply the default account.
-@Suite("CA44: the reconciliation gap goes out with no account", .serialized)
+/// PUL-391 CA10: the gap the reconciliation notes names no account, so the server gives it the default
+/// one. Driven through the real write — `ReconcileAccountsFlow` → `TransactionService` → `APIClient` —
+/// down to the bytes of the request: an explicit null would keep the gap off every account.
+@Suite("CA10: the reconciliation gap goes out without an account key", .serialized)
 @MainActor
 struct ReconcileAdjustmentRequestTests {
     private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
 
-    @Test("the gap's POST body states « Aucun » explicitly")
-    func submitAdjustment_postsExplicitNullAccount() async throws {
+    @Test("the gap's POST body has no account key")
+    func submitAdjustment_postsNoAccountKey() async throws {
         let recorder = AdjustmentRequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
@@ -36,39 +36,10 @@ struct ReconcileAdjustmentRequestTests {
         #expect(recorder.method == "POST")
         #expect(recorder.path == "/transactions")
         let body = try #require(recorder.json)
-        #expect(body.keys.contains("accountId"))
-        #expect(body["accountId"] is NSNull)
+        #expect(!body.keys.contains("accountId"))
         #expect(body["name"] as? String == "Écart avec mes comptes")
         #expect(body["kind"] as? String == "expense")
         #expect((body["amount"] as? NSNumber)?.decimalValue == 80)
-    }
-
-    @Test("CA2: with the net_worth flag off the gap's POST body has no account key")
-    func submitAdjustment_flagOff_postsNoAccountKey() async throws {
-        let recorder = AdjustmentRequestRecorder()
-        InterceptingURLProtocol.requestHandler = { request in
-            recorder.record(request)
-            return (makeHTTPResponse(for: request, statusCode: 201), try Self.echo())
-        }
-        defer { InterceptingURLProtocol.requestHandler = nil }
-
-        let service = TransactionService(apiClient: makeAPIClient(), onCreated: { _ in })
-        let flow = ReconcileAccountsFlow(
-            budgetId: "budget-current",
-            entryName: "Écart avec mes comptes",
-            createTransaction: { try await service.createTransaction($0) },
-            onAdjustmentCreated: { _ in },
-            onCompleted: { _ in },
-            statesAccount: false
-        )
-        flow.accounts[0].amountText = "5000"
-        flow.compare()
-
-        #expect(await flow.submitAdjustment(realizedBalance: 5080, of: "budget-current") == .written)
-
-        let body = try #require(recorder.json)
-        #expect(!body.keys.contains("accountId"))
-        #expect(body["name"] as? String == "Écart avec mes comptes")
     }
 
     // MARK: - Helpers

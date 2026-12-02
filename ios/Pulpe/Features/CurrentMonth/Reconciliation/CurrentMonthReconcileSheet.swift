@@ -4,7 +4,6 @@ import SwiftUI
 /// « Le calcul » and from « À pointer ». Budget details supplies its own viewed month.
 struct CurrentMonthReconcileSheet: View {
     @Environment(AppState.self) private var appState
-    @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(CurrentMonthStore.self) private var store
     private let drafts = ReconcileDraftStore.shared
 
@@ -12,7 +11,7 @@ struct CurrentMonthReconcileSheet: View {
         if let budget = store.budget {
             // `addTransaction` is the store's own landing for a created entry: the checked
             // balance moves at once and the sibling stores are invalidated.
-            ReconcileLinkedAccountsGate { netWorthAccounts in
+            ReconcileLinkedAccountsGate { accountChoices in
                 ReconcileAccountsSheet(
                     month: .init(
                         budgetId: budget.id,
@@ -25,6 +24,7 @@ struct CurrentMonthReconcileSheet: View {
                         transactions: store.transactions, budgetLines: store.budgetLines,
                         syncingTransactionIds: store.syncingTransactionIds,
                         syncingBudgetLineIds: store.syncingBudgetLineIds,
+                        separatedSections: store.separatedSections,
                         toggle: { item in
                             switch item {
                             case .transaction(let tx, _): await store.toggleTransaction(tx)
@@ -32,9 +32,8 @@ struct CurrentMonthReconcileSheet: View {
                             }
                         }
                     ),
-                    netWorthAccounts: netWorthAccounts,
+                    accountChoices: accountChoices,
                     restoring: drafts.draft(for: budget.id),
-                    statesAccount: featureFlags.isNetWorthEnabled,
                     // Only the PIN lock takes the sheet without the user: closed any other way, it starts over.
                     onLeave: { drafts.keep(appState.authState == .needsPinEntry ? $0 : nil) },
                     onAdjustmentCreated: { transaction in

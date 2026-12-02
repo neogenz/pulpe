@@ -191,6 +191,7 @@ struct AccountReconciliationTests {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
 
         #expect(body?["budgetLineId"] == nil)
+        #expect(body?.keys.contains("accountId") == false)
         #expect(body?["checkedAt"] != nil)
         #expect(body?["kind"] as? String == "income")
     }

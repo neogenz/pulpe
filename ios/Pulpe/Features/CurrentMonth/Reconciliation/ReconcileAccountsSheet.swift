@@ -8,6 +8,8 @@ struct ReconciliationChecking {
     let budgetLines: [BudgetLine]
     let syncingTransactionIds: Set<String>
     let syncingBudgetLineIds: Set<String>
+    /// The month's movements of each separated account: the ones of the accounts chosen in the comparison are offered.
+    var separatedSections: [SeparatedAccountMovements] = []
     let toggle: @MainActor (CurrentMonthStore.CheckableItem) async -> Bool
 
     @MainActor
@@ -58,10 +60,9 @@ struct ReconcileAccountsSheet: View {
         month: Month,
         checking: ReconciliationChecking,
         dependencies: AddTransactionDependencies = .live,
-        netWorthAccounts: [Asset]? = nil,
+        accountChoices: AccountChoices? = nil,
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = ReconcileFreeAccountsStore.shared.entries,
         restoring draft: ReconcileAccountsFlow.Draft? = nil,
-        statesAccount: Bool,
         onLeave: (@MainActor (ReconcileAccountsFlow.Draft?) -> Void)? = nil,
         onAdjustmentCreated: @escaping @MainActor (Transaction) -> Void
     ) {
@@ -81,10 +82,10 @@ struct ReconcileAccountsSheet: View {
                     properties: completion.analyticsProperties
                 )
             },
-            netWorthAccounts: netWorthAccounts,
+            netWorthAccounts: accountChoices.map { $0.own + $0.owe },
+            separatedAccounts: accountChoices?.separated ?? [],
             freeAccounts: freeAccounts,
-            restoring: draft,
-            statesAccount: statesAccount
+            restoring: draft
         ))
     }
 
@@ -184,7 +185,6 @@ struct ReconcileAccountsSheet: View {
                     syncingTransactionIds: [], syncingBudgetLineIds: [],
                     toggle: { _ in false }
                 ),
-                statesAccount: true,
                 onAdjustmentCreated: { _ in }
             )
             .environment(ToastManager())

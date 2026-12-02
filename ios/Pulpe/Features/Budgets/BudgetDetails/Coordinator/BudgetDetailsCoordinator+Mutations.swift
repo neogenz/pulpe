@@ -58,17 +58,19 @@ extension BudgetDetailsCoordinator {
             transactions: dataStore.ledgerTransactions, budgetLines: dataStore.budgetLines,
             syncingTransactionIds: syncStore.syncingTransactionIds,
             syncingBudgetLineIds: syncStore.syncingBudgetLineIds,
+            separatedSections: dataStore.separatedSections,
             toggle: { [self] item in
                 guard dataStore.budgetId == budgetId else { return false }
                 switch item {
                 case .transaction(let tx, _):
-                    guard let stored = dataStore.transactions.first(where: { $0.id == tx.id }) else { return false }
+                    guard let stored = dataStore.storedTransactions.first(where: { $0.id == tx.id })
+                    else { return false }
                     await dispatch(.toggleTransaction(stored))
-                    return dataStore.transactions.first { $0.id == tx.id }?.isChecked == !stored.isChecked
+                    return dataStore.storedTransactions.first { $0.id == tx.id }?.isChecked == !stored.isChecked
                 case .budgetLine(let line, _):
                     guard dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) else { return false }
                     await dispatch(.confirmCheckAll(line: line, checkAll: false, context, amountsHidden: amountsHidden))
-                    return dataStore.budgetLines.first { $0.id == line.id }?.isChecked == !line.isChecked
+                    return dataStore.storedBudgetLines.first { $0.id == line.id }?.isChecked == !line.isChecked
                 }
             }
         )

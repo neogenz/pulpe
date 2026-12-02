@@ -429,29 +429,6 @@
         }
       }
     },
-    "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Mein Vermögen aktualisiert, wo es heute %@ wert ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updated in My assets, where it is worth %@ today."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiornato in Il mio patrimonio, dove oggi vale %@."
-          }
-        }
-      }
-    },
     "Mon budget" : {
       "localizations" : {
         "de" : {
@@ -47992,28 +47969,6 @@
         }
       }
     },
-    "Mis à jour avec ce que tu tapes" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktualisiert mit dem, was du eingibst"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updated with what you type"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiornato con quello che digiti"
-          }
-        }
-      }
-    },
     "%@ · à la comparaison" : {
       "localizations" : {
         "de" : {
@@ -48032,28 +47987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · al confronto"
-          }
-        }
-      }
-    },
-    "Comparaison faite, mais je n'ai pas pu enregistrer tes soldes dans Mon patrimoine." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergleich erledigt, aber ich konnte deine Salden nicht in Mein Vermögen speichern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparison done, but I couldn't save your balances in My assets."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confronto fatto, ma non ho potuto salvare i tuoi saldi in Il mio patrimonio."
           }
         }
       }
@@ -50577,6 +50510,160 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una volta spuntata:"
+          }
+        }
+      }
+    },
+    "Une partie de cet argent est à un compte séparé ?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehört ein Teil dieses Geldes zu einem getrennten Konto?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is part of this money in a separate account?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una parte di questi soldi è su un conto separato?"
+          }
+        }
+      }
+    },
+    "Comptes séparés" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getrennte Konten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate accounts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conti separati"
+          }
+        }
+      }
+    },
+    "Coche ceux dont l'argent est sur un compte que tu compares." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hake die an, deren Geld auf einem Konto liegt, das du vergleichst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick the ones whose money is in an account you compare."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spunta quelli i cui soldi sono su un conto che confronti."
+          }
+        }
+      }
+    },
+    "À la banque" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei der Bank"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the bank"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In banca"
+          }
+        }
+      }
+    },
+    "Dont %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Davon %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of which %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di cui %@"
+          }
+        }
+      }
+    },
+    "Pour ton budget" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dein Budget"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your budget"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per il tuo budget"
+          }
+        }
+      }
+    },
+    "Comparaison faite, mais je n'ai pas pu retenir tes comptes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergleich erledigt, aber ich konnte deine Konten nicht merken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparison done, but I couldn't remember your accounts."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto fatto, ma non sono riuscito a ricordare i tuoi conti."
           }
         }
       }

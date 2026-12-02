@@ -50,16 +50,39 @@ extension ReconcileCompareStepView {
         }
     }
 
-    /// Why « Disponible à dépenser » and the compared figure differ once they match.
-    func matchedCard(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
-        let breakdown = AccountReconciliation.matchedBreakdown(
-            available: month.available, compared: comparison.compared
-        )
-        return FormCard {
-            // The figure the lines below start from, so the card adds up: 4 120.00, −320.00, 3 800.00.
+    /// « Sur tes comptes », or with chosen separated accounts the bank, what each takes out, and what is left
+    /// for the budget. A chosen account that is overdrawn takes out a negative figure, shown as « +500 ».
+    @ViewBuilder
+    func bankLines(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
+        if comparison.deductions.isEmpty {
             figureRow(AppLocale.string("Sur tes comptes")) {
                 Text(verbatim: comparison.accounts.asCurrency(currency))
             }
+        } else {
+            figureRow(AppLocale.string("À la banque")) {
+                Text(verbatim: comparison.accounts.asCurrency(currency))
+            }
+            ForEach(comparison.deductions, id: \.accountId) { deduction in
+                FormRowDivider()
+                figureRow(AppLocale.string("Dont \(deduction.name)")) {
+                    Text(verbatim: signedCurrency(-deduction.value))
+                }
+            }
+            FormRowDivider()
+            figureRow(AppLocale.string("Pour ton budget")) {
+                Text(verbatim: comparison.forBudget.asCurrency(currency))
+            }
+        }
+    }
+
+    /// Why « Disponible à dépenser » and the compared figure differ once they match.
+    func matchedCard(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
+        let breakdown = AccountReconciliation.matchedBreakdown(
+            available: month.available, compared: comparison.realized
+        )
+        return FormCard {
+            // The figure the lines below start from, so the card adds up: 4 120.00, −320.00, 3 800.00.
+            bankLines(comparison)
             FormRowDivider()
             if breakdown.stillPlanned != 0 {
                 let title = breakdown.stillPlanned < 0

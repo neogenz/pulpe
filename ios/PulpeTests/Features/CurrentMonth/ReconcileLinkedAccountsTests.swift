@@ -22,13 +22,6 @@ struct ReconcileLinkedAccountsTests {
         #expect(flow.addableAssets(excluding: []).map(\.id) == ["revolut", "card"])
     }
 
-    @Test func followedAccountCaption_givesTheUpToDateValue_notTheLastEntry() {
-        let livret = TestDataFactory.makeAsset(name: "Livret", inPulpe: true, latestValue: 10500, recordedValue: 10000)
-
-        #expect(ReconcileAccountRow.followedCaption(livret, language: .fr)
-            == "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui 10\u{2019}500.00 CHF.")
-    }
-
     @Test func aFollowedDebtOpensOnTheOwingSide() {
         let flow = makeFlow([card.followed])
 
@@ -71,7 +64,7 @@ struct ReconcileLinkedAccountsTests {
 
     // MARK: - Plan
 
-    @Test func addingAnItem_followsItAndRecordsItsBalance() {
+    @Test func addingAnItem_followsIt() {
         let flow = makeFlow([bcge, revolut])
         flow.accounts[0].amountText = "12300"
         let added = flow.addAsset(revolut)
@@ -79,12 +72,7 @@ struct ReconcileLinkedAccountsTests {
 
         #expect(flow.accounts[1].label == "Revolut")
         #expect(flow.assetIds[added] == "revolut")
-        #expect(flow.linkPlan == .init(
-            links: ["revolut"],
-            snapshots: [
-                AssetSnapshotItem(assetId: "bcge", value: 12300), AssetSnapshotItem(assetId: "revolut", value: 50),
-            ]
-        ))
+        #expect(flow.linkPlan == .init(links: ["revolut"]))
     }
 
     @Test func aFreeRow_writesNothingToMonPatrimoine() {
@@ -97,7 +85,7 @@ struct ReconcileLinkedAccountsTests {
         #expect(flow.freeAccountEntries == [.init(name: "Enveloppe", isOwed: false)])
     }
 
-    @Test func removingAFollowedRow_stopsFollowingIt_withoutSnapshot() {
+    @Test func removingAFollowedRow_stopsFollowingIt() {
         let flow = makeFlow([bcge, revolut])
         flow.addAsset(revolut)
         flow.accounts[1].amountText = "50"
@@ -105,17 +93,13 @@ struct ReconcileLinkedAccountsTests {
         flow.removeAccount(id: flow.accounts[0].id)
 
         #expect(flow.accounts.map(\.label) == ["Revolut"])
-        #expect(flow.linkPlan == .init(
-            links: ["revolut"], unlinks: ["bcge"], snapshots: [AssetSnapshotItem(assetId: "revolut", value: 50)]
-        ))
+        #expect(flow.linkPlan == .init(links: ["revolut"], unlinks: ["bcge"]))
     }
 
-    @Test func aDebtIsSnapshottedAsWhatRemains_andAnInvalidAmountIsNot() {
+    @Test func aTypedBalance_isNeverPartOfThePlan() {
         let flow = makeFlow([card.followed])
         flow.accounts[0].amountText = "800"
-        #expect(flow.linkPlan.snapshots == [AssetSnapshotItem(assetId: "card", value: 800)])
 
-        flow.accounts[0].amountText = "abc"
         #expect(flow.linkPlan.isEmpty)
     }
 
@@ -131,7 +115,7 @@ struct ReconcileLinkedAccountsTests {
         #expect(restored.accounts.map(\.label) == ["BCGE", "Revolut"])
         #expect(restored.accounts.map(\.amountText) == ["3000", "500"])
         #expect(restored.asset(id: restored.accounts[1].id) == nil)
-        #expect(restored.linkPlan == .init(snapshots: [AssetSnapshotItem(assetId: "bcge", value: 3000)]))
+        #expect(restored.linkPlan.isEmpty)
 
         // Unread, nothing is known gone: both rows stay linked, so no name is kept as a free one.
         #expect(makeFlow(nil, restoring: draft).freeAccountEntries.isEmpty)
@@ -139,7 +123,7 @@ struct ReconcileLinkedAccountsTests {
 
     // MARK: - Write
 
-    @Test func completion_linksThenUnlinksThenOneBatch() async {
+    @Test func completion_linksThenUnlinks_andRecordsNoBalance() async {
         let service = MockAssetService()
         let flow = makeFlow([bcge, revolut])
         flow.addAsset(revolut)
@@ -149,13 +133,13 @@ struct ReconcileLinkedAccountsTests {
 
         await flow.applyAccountLinks(into: AssetStore(service: service), toastManager: ToastManager())
 
-        #expect(service.calls == ["update", "update", "snapshots", "get"])
+        #expect(service.calls == ["update", "update", "get"])
         #expect(service.updates == [
             "revolut": AssetUpdate(inPulpe: true), "bcge": AssetUpdate(inPulpe: false),
         ])
     }
 
-    @Test func refusedLink_showsItsOwnToast_andRecordsNoBalance() async {
+    @Test func refusedLink_showsItsOwnToast() async {
         let service = MockAssetService()
         service.updateError = APIError.assetCreateFailed
         let toast = ToastManager()
@@ -185,16 +169,58 @@ struct ReconcileLinkedAccountsTests {
 
     @Test func failure_showsToast_andKeepsTheCompletedFlow() async {
         let service = MockAssetService()
-        service.snapshotsError = APIError.assetCreateFailed
+        service.updateError = APIError.assetCreateFailed
         let toast = ToastManager()
-        let flow = makeFlow([bcge])
-        flow.accounts[0].amountText = "100"
+        let flow = makeFlow([bcge, revolut])
+        flow.addAsset(revolut)
         _ = flow.finishWithoutEntry(of: "b")
 
         await flow.applyAccountLinks(into: AssetStore(service: service), toastManager: toast)
 
         #expect(toast.currentToast?.type == .error)
         #expect(flow.isCompleted)
+    }
+
+    // MARK: - Separated accounts (PUL-391)
+
+    private let chantier = TestDataFactory.makeAsset(
+        id: "chantier", name: "Chantier Dupont", inPulpe: true, latestValue: 20000, separatedFromBudget: true
+    )
+    private let commun = TestDataFactory.makeAsset(
+        id: "commun", name: "Compte commun", latestValue: 3000, separatedFromBudget: true
+    )
+
+    @Test func theGateListsASeparatedAccountOnlyAsAChoice_neverAsABalanceLine() {
+        let choices = AccountSides.accountChoices(
+            [bcge, card, chantier, commun], request: .reconcile(currency: .chf)
+        )
+        let flow = makeFlow(choices.own + choices.owe, separated: choices.separated)
+
+        #expect(flow.accounts.map(\.label) == ["BCGE"])
+        #expect(flow.addableAssets(excluding: []).map(\.id) == ["card"])
+        #expect(flow.separatedAccounts.map(\.id) == ["chantier", "commun"])
+        #expect(flow.chosenSeparatedIds.isEmpty)
+    }
+
+    @Test func aChosenAccount_survivesTheLock_butNotTheNextComparison() throws {
+        let flow = makeFlow([bcge], separated: [chantier, commun])
+        flow.toggleSeparated(id: "chantier")
+        let draft = try #require(flow.draft)
+
+        #expect(makeFlow([bcge], separated: [chantier, commun], restoring: draft).chosenSeparated.map(\.id)
+            == ["chantier"])
+        #expect(makeFlow([bcge], separated: [chantier, commun]).chosenSeparatedIds.isEmpty)
+        // Archived or put back in the budget during the lock: it drops out.
+        #expect(makeFlow([bcge], separated: [commun], restoring: draft).chosenSeparatedIds.isEmpty)
+    }
+
+    @Test func choosingTwice_unchooses() {
+        let flow = makeFlow([bcge], separated: [chantier])
+
+        flow.toggleSeparated(id: "chantier")
+        flow.toggleSeparated(id: "chantier")
+
+        #expect(flow.chosenSeparatedIds.isEmpty)
     }
 
     private func makeLine(id: String, kind: TransactionKind, assetId: String?) -> BudgetLine {
@@ -207,6 +233,7 @@ struct ReconcileLinkedAccountsTests {
 
     private func makeFlow(
         _ accounts: [Asset]?,
+        separated: [Asset] = [],
         restoring draft: ReconcileAccountsFlow.Draft? = nil
     ) -> ReconcileAccountsFlow {
         ReconcileAccountsFlow(
@@ -216,6 +243,7 @@ struct ReconcileLinkedAccountsTests {
             onAdjustmentCreated: { _ in },
             onCompleted: { _ in },
             netWorthAccounts: accounts,
+            separatedAccounts: separated,
             restoring: draft
         )
     }
