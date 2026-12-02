@@ -236,6 +236,8 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
     expect(view.getByText("Enregistrer")).toBeTruthy();
+    expect(view.getByTestId("counts-in-budget").props.on).toBe(false);
+    expect(view.getByDisplayValue(courant.name)).toBeTruthy();
   });
 
   it("CA2 confirming saves the side, then closes the form", async () => {

@@ -35,7 +35,9 @@ export function DeleteAssetDialog({
   const announces =
     asset !== null &&
     asset.separatedFromBudget &&
-    !(impact.isSuccess && impact.data.movementCount === 0);
+    (impact.isError || (impact.isSuccess && impact.data.movementCount > 0));
+  const checkingMovements =
+    asset?.separatedFromBudget === true && impact.isPending;
 
   if (announces) {
     return (
@@ -87,6 +89,7 @@ export function DeleteAssetDialog({
           <Button onPress={onDismiss}>{t("common.cancel")}</Button>
           <Button
             textColor={theme.colors.error}
+            disabled={checkingMovements}
             onPress={() => {
               if (asset !== null) onConfirm(asset);
               onDismiss();

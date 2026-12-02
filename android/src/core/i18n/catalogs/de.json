@@ -1306,7 +1306,7 @@
       "from": "von %{month}",
       "fromElided": "von %{month}",
       "span": "%{from} bis %{to}",
-      "moves": "%{title} geht von %{before} auf %{after}.",
+      "moves": "%{title} ändert sich von %{before} auf %{after}.",
       "unchanged": "%{title} ändert sich nicht.",
       "confirm": "Bestätigen",
       "only": "von %{month}",

@@ -143,6 +143,20 @@ describe("deleting a separated account (CA10)", () => {
     expect(handlers.onConfirm).toHaveBeenCalledWith(dupont);
   });
 
+  it("shows no announcement while the dry run is pending, and cannot delete yet", async () => {
+    mockImpact.mockReturnValue({
+      isSuccess: false,
+      isError: false,
+      isPending: true,
+      data: undefined,
+    });
+    const view = await open();
+
+    expect(view.queryByText("Archiver plutôt")).toBeNull();
+    await fireEvent.press(view.getByText("Supprimer"));
+    expect(handlers.onConfirm).not.toHaveBeenCalled();
+  });
+
   it("asks for no dry run for an account in the budget", async () => {
     mockImpact.mockReturnValue({
       isSuccess: false,
