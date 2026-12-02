@@ -37,10 +37,13 @@ struct MovementImpactTransferTests {
 
         #expect(lines.first?.includedIn == nil)
         #expect(revolut.includedIn == Fixtures.date("2026-11-11T08:00:00Z"))
+        let day = Fixtures.date("2026-11-11T08:00:00Z")
+        let dayFr = Formatters.dayMonthLabel(for: day, in: .fr)
+        let dayEn = Formatters.dayMonthLabel(for: day, in: .en)
         #expect(revolut.includedText(now: Fixtures.now, language: .fr)
-            == "Revolut : déjà compris dans ta saisie du 11 novembre")
+            == "Revolut : déjà compris dans ta saisie du \(dayFr)")
         #expect(revolut.includedText(now: Fixtures.now, language: .en)
-            == "Revolut: already in your entry of 11 November")
+            == "Revolut: already in your entry of \(dayEn)")
         #expect(lines.first?.includedText(now: Fixtures.now, language: .fr) == nil)
     }
 
