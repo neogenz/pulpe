@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { CacheService } from '@modules/cache/cache.service';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
+import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { UpdateAssetUseCase } from './update-asset.use-case';
@@ -39,13 +39,20 @@ function setup(asset: Asset = stored()) {
   const invalidateForUser = mock(async () => {
     calls.push('invalidate');
   });
-  const recalculate = mock(async (budgetId: string) => {
-    calls.push(`recalculate ${budgetId}`);
+  const computeEndingBalances = mock(async (budgetIds: readonly string[]) => {
+    calls.push(`compute ${budgetIds.join(',')}`);
+    return budgetIds.map((budgetId) => ({ budgetId, endingBalance: 6000 }));
+  });
+  const persistEndingBalances = mock(async () => {
+    calls.push('persist');
   });
   const useCase = new UpdateAssetUseCase(
     { update, findAll, findMovementBudgets } as unknown as AssetRepositoryPort,
     { invalidateForUser } as unknown as CacheService,
-    { recalculate } as unknown as BudgetRecalculationPort,
+    {
+      computeEndingBalances,
+      persistEndingBalances,
+    } as unknown as PrecomputedBudgetRecalculationPort,
     { info: mock(() => undefined) } as never,
   );
   return {
@@ -54,12 +61,13 @@ function setup(asset: Asset = stored()) {
     update,
     findMovementBudgets,
     invalidateForUser,
-    recalculate,
+    computeEndingBalances,
+    persistEndingBalances,
   };
 }
 
 describe('UpdateAssetUseCase', () => {
-  it('writes the separation, clears the cache, then recalculates each touched month once (CA2)', async () => {
+  it('computes each touched month, writes the separation, clears the cache, then persists the results (CA2)', async () => {
     const { useCase, calls, update } = setup();
 
     await useCase.execute('asset-1', { separatedFromBudget: true }, user);
@@ -68,25 +76,28 @@ describe('UpdateAssetUseCase', () => {
       separatedFromBudget: true,
     });
     expect(calls).toEqual([
+      'compute oct,nov',
       'update',
       'invalidate',
-      'recalculate oct',
-      'recalculate nov',
+      'persist',
     ]);
   });
 
   it('recalculates the months when the account goes back to the budget (CA4)', async () => {
-    const { useCase, recalculate } = setup(
+    const { useCase, computeEndingBalances } = setup(
       stored({ separatedFromBudget: true }),
     );
 
     await useCase.execute('asset-1', { separatedFromBudget: false }, user);
 
-    expect(recalculate).toHaveBeenCalledTimes(2);
+    expect(computeEndingBalances).toHaveBeenCalledWith(
+      ['oct', 'nov'],
+      [expect.objectContaining({ id: 'asset-1', separatedFromBudget: false })],
+    );
   });
 
   it('refuses an archived account and writes nothing (CA9)', async () => {
-    const { useCase, update, invalidateForUser, recalculate } = setup(
+    const { useCase, update, invalidateForUser, computeEndingBalances } = setup(
       stored({ archivedAt: '2026-11-01T00:00:00Z' }),
     );
 
@@ -97,7 +108,7 @@ describe('UpdateAssetUseCase', () => {
     });
     expect(update).not.toHaveBeenCalled();
     expect(invalidateForUser).not.toHaveBeenCalled();
-    expect(recalculate).not.toHaveBeenCalled();
+    expect(computeEndingBalances).not.toHaveBeenCalled();
   });
 
   it('lets a patch that unarchives the account change its side', async () => {
@@ -115,30 +126,69 @@ describe('UpdateAssetUseCase', () => {
   });
 
   it('clears the cache but recalculates nothing when the setting is sent unchanged', async () => {
-    const { useCase, invalidateForUser, findMovementBudgets, recalculate } =
-      setup();
+    const {
+      useCase,
+      invalidateForUser,
+      findMovementBudgets,
+      computeEndingBalances,
+    } = setup();
 
     await useCase.execute('asset-1', { separatedFromBudget: false }, user);
 
     expect(invalidateForUser).toHaveBeenCalledWith('user-1');
     expect(findMovementBudgets).not.toHaveBeenCalled();
-    expect(recalculate).not.toHaveBeenCalled();
+    expect(computeEndingBalances).not.toHaveBeenCalled();
   });
 
   it('keeps the cache and the months when the separation is untouched', async () => {
-    const { useCase, invalidateForUser, recalculate } = setup(
+    const { useCase, invalidateForUser, computeEndingBalances } = setup(
       stored({ separatedFromBudget: true }),
     );
 
     await useCase.execute('asset-1', { name: 'Autre' }, user);
 
     expect(invalidateForUser).not.toHaveBeenCalled();
-    expect(recalculate).not.toHaveBeenCalled();
+    expect(computeEndingBalances).not.toHaveBeenCalled();
   });
 
-  it('answers a critical partial failure when a recalculation fails after the write', async () => {
-    const { useCase, update, recalculate } = setup();
-    recalculate.mockImplementation(async () => {
+  it('writes nothing when a month cannot be computed', async () => {
+    const {
+      useCase,
+      update,
+      invalidateForUser,
+      computeEndingBalances,
+      persistEndingBalances,
+    } = setup();
+    computeEndingBalances.mockImplementation(async () => {
+      throw new Error('down');
+    });
+
+    await expect(
+      useCase.execute('asset-1', { separatedFromBudget: true }, user),
+    ).rejects.toThrow('down');
+    expect(update).not.toHaveBeenCalled();
+    expect(invalidateForUser).not.toHaveBeenCalled();
+    expect(persistEndingBalances).not.toHaveBeenCalled();
+  });
+
+  it('still changes the side when a month is skipped as undecryptable', async () => {
+    const { useCase, update, persistEndingBalances, computeEndingBalances } =
+      setup();
+    computeEndingBalances.mockImplementation(async () => [
+      { budgetId: 'nov', endingBalance: 6000 },
+    ]);
+
+    await useCase.execute('asset-1', { separatedFromBudget: true }, user);
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(persistEndingBalances).toHaveBeenCalledWith([
+      { budgetId: 'nov', endingBalance: 6000 },
+    ]);
+  });
+
+  it('answers a critical partial failure when persisting fails after the write', async () => {
+    const { useCase, update, persistEndingBalances } = setup();
+    persistEndingBalances.mockImplementation(async () => {
       throw new Error('down');
     });
 

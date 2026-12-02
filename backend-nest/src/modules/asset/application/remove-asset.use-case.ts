@@ -5,7 +5,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
+  type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { CacheService } from '@modules/cache/cache.service';
 import {
@@ -20,19 +20,27 @@ export class RemoveAssetUseCase {
     private readonly repo: AssetRepositoryPort,
     private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
     @InjectInfoLogger(RemoveAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(id: string, user: AuthenticatedUser): Promise<void> {
     // A separated account hands its movements back to the budget when it goes:
-    // the months holding them are read now, while the link still exists.
-    const stored = (await this.repo.findAll()).find((asset) => asset.id === id);
+    // the months holding them are read now, while the link still exists, and
+    // computed before the delete so a failure there leaves nothing half done.
+    const assets = await this.repo.findAll();
+    const stored = assets.find((asset) => asset.id === id);
     const movements = stored?.separatedFromBudget
       ? await this.repo.findMovementBudgets(id)
       : [];
     const budgetIds = [...new Set(movements.map(({ budgetId }) => budgetId))];
+    const endingBalances = await this.budgetRecalculation.computeEndingBalances(
+      budgetIds,
+      assets.map((asset) =>
+        asset.id === id ? { ...asset, separatedFromBudget: false } : asset,
+      ),
+    );
 
     await this.repo.delete(id);
     // The delete unlinks its prévisions (`ON DELETE SET NULL`): cached budget
@@ -40,11 +48,7 @@ export class RemoveAssetUseCase {
     await this.cacheService.invalidateForUser(user.id);
 
     try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
+      await this.budgetRecalculation.persistEndingBalances(endingBalances);
     } catch (cause) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,

@@ -8,7 +8,10 @@ import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
-import type { BudgetRecalculationPort } from '../domain/ports/budget-recalculation.port';
+import type {
+  PrecomputedBudgetRecalculationPort,
+  EndingBalanceResult,
+} from '../domain/ports/budget-recalculation.port';
 import type { BudgetAvailablePreviewPort } from '../domain/ports/budget-available-preview.port';
 import {
   calculateEndingBalanceFromMetrics,
@@ -17,7 +20,7 @@ import {
 
 @Injectable()
 export class RecalculateBudgetBalancesUseCase
-  implements BudgetRecalculationPort, BudgetAvailablePreviewPort
+  implements PrecomputedBudgetRecalculationPort, BudgetAvailablePreviewPort
 {
   constructor(
     @Inject(BUDGET_REPOSITORY)
@@ -27,9 +30,49 @@ export class RecalculateBudgetBalancesUseCase
   ) {}
 
   async recalculate(budgetId: string): Promise<void> {
-    let endingBalance: number;
+    const endingBalance = await this.#calculateOrKeep(budgetId);
+    if (endingBalance === null) return;
+
+    await this.repo.persistEndingBalance(budgetId, endingBalance);
+
+    this.logger.info(
+      { budgetId, operation: 'balance.recalculated' },
+      'Ending balance recalculated and persisted',
+    );
+  }
+
+  async computeEndingBalances(
+    budgetIds: readonly string[],
+    sideAccounts: readonly NamedSideAccount[],
+  ): Promise<EndingBalanceResult[]> {
+    const results = await Promise.all(
+      budgetIds.map(async (budgetId) => ({
+        budgetId,
+        endingBalance: await this.#calculateOrKeep(budgetId, sideAccounts),
+      })),
+    );
+    return results.filter(
+      (result): result is EndingBalanceResult => result.endingBalance !== null,
+    );
+  }
+
+  async persistEndingBalances(
+    results: readonly EndingBalanceResult[],
+  ): Promise<void> {
+    await Promise.all(
+      results.map(({ budgetId, endingBalance }) =>
+        this.repo.persistEndingBalance(budgetId, endingBalance),
+      ),
+    );
+  }
+
+  /** `null` when an amount cannot be decrypted: the stored balance is kept. */
+  async #calculateOrKeep(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<number | null> {
     try {
-      endingBalance = await this.calculateEndingBalance(budgetId);
+      return await this.calculateEndingBalance(budgetId, sideAccounts);
     } catch (error) {
       // Fail-safe over fail-closed: an undecryptable amount (e.g. a legacy
       // cross-DEK row) must NOT be persisted as a wrong balance, but it also
@@ -41,17 +84,10 @@ export class RecalculateBudgetBalancesUseCase
           { budgetId, operation: 'balance.recalc.skipped_undecryptable' },
           'Skipped ending balance recalculation: an amount could not be decrypted — last balance preserved',
         );
-        return;
+        return null;
       }
       throw error;
     }
-
-    await this.repo.persistEndingBalance(budgetId, endingBalance);
-
-    this.logger.info(
-      { budgetId, operation: 'balance.recalculated' },
-      'Ending balance recalculated and persisted',
-    );
   }
 
   #isDecryptFailure(error: unknown): boolean {
@@ -95,7 +131,8 @@ export class RecalculateBudgetBalancesUseCase
           month: budget.month,
           year: budget.year,
           endingBalance: recomputed.has(budget.id)
-            ? await this.calculateEndingBalance(budget.id, sideAccounts)
+            ? ((await this.#calculateOrKeep(budget.id, sideAccounts)) ??
+              budget.endingBalance)
             : budget.endingBalance,
         })),
       );

@@ -344,9 +344,15 @@ beforeAll(async () => {
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
   const spy = {
-    recalculate: async (budgetId: string) => {
-      recalculated.push(budgetId);
-      await recalculation.recalculate(budgetId);
+    recalculate: (budgetId: string) => recalculation.recalculate(budgetId),
+    computeEndingBalances: (
+      ...args: Parameters<typeof recalculation.computeEndingBalances>
+    ) => recalculation.computeEndingBalances(...args),
+    persistEndingBalances: async (
+      results: Parameters<typeof recalculation.persistEndingBalances>[0],
+    ) => {
+      recalculated.push(...results.map(({ budgetId }) => budgetId));
+      await recalculation.persistEndingBalances(results);
     },
   };
   const cache = {

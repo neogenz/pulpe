@@ -151,6 +151,62 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     });
   });
 
+  describe('computeEndingBalances', () => {
+    const sideAccounts = [
+      {
+        id: 'chantier',
+        name: 'Chantier Dupont',
+        direction: 'own' as const,
+        archivedAt: null,
+        separatedFromBudget: true,
+      },
+    ];
+
+    it('should compute with the given accounts and write nothing', async () => {
+      const results = await useCase.computeEndingBalances(['a'], sideAccounts);
+
+      expect(results).toEqual([{ budgetId: 'a', endingBalance: 400 }]);
+      expect(mockRepo.fetchBudgetDataForRecalc).toHaveBeenCalledWith(
+        'a',
+        sideAccounts,
+      );
+      expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
+    });
+
+    it('should leave out a budget holding an undecryptable amount', async () => {
+      mockRepo.fetchBudgetDataForRecalc = mock((budgetId: string) =>
+        budgetId === 'bad'
+          ? Promise.reject(
+              new BusinessException(
+                ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
+                {
+                  budgetId,
+                },
+              ),
+            )
+          : Promise.resolve(MOCK_BUDGET_DATA),
+      );
+
+      const results = await useCase.computeEndingBalances(
+        ['bad', 'good'],
+        sideAccounts,
+      );
+
+      expect(results).toEqual([{ budgetId: 'good', endingBalance: 400 }]);
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate any other error', async () => {
+      mockRepo.fetchBudgetDataForRecalc = mock(() =>
+        Promise.reject(new Error('connection reset')),
+      );
+
+      await expect(
+        useCase.computeEndingBalances(['a'], sideAccounts),
+      ).rejects.toThrow('connection reset');
+    });
+  });
+
   describe('previewAvailable', () => {
     // The ticket's data set: October ends on 6 000 (Acompte Dupont 10 000,
     // Bois 4 000, both on Chantier Dupont), November holds Salaire 6 000 and
@@ -233,6 +289,26 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       });
 
       expect(result).toEqual({ before: 11000, after: 6000 });
+    });
+
+    it('should keep the stored result of a month holding an undecryptable amount', async () => {
+      const base = mockRepo.fetchBudgetDataForRecalc;
+      mockRepo.fetchBudgetDataForRecalc = mock(
+        (budgetId: string, sideAccounts?: unknown[]) =>
+          budgetId === 'oct'
+            ? Promise.reject(
+                new BusinessException(
+                  ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
+                  { budgetId },
+                ),
+              )
+            : base(budgetId, sideAccounts),
+      );
+
+      const result = await useCase.previewAvailable(input);
+
+      // October keeps its stored 6 000; November (6 000) is recomputed.
+      expect(result).toEqual({ before: 11000, after: 12000 });
     });
 
     it('should write nothing', async () => {

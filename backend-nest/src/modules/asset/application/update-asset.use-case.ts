@@ -10,9 +10,10 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
+  type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { CacheService } from '@modules/cache/cache.service';
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
 
 @Injectable()
@@ -22,7 +23,7 @@ export class UpdateAssetUseCase {
     private readonly repo: AssetRepositoryPort,
     private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
     @InjectInfoLogger(UpdateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -33,7 +34,14 @@ export class UpdateAssetUseCase {
     user: AuthenticatedUser,
   ): Promise<Asset> {
     const { archived, ...fields } = dto;
-    const sideChangedBudgetIds = await this.#budgetsOfSideChange(id, dto, user);
+    const sideChange = await this.#sideChange(id, dto, user);
+    // Computed before any write: a failure here leaves nothing half done.
+    const endingBalances = sideChange
+      ? await this.budgetRecalculation.computeEndingBalances(
+          sideChange.budgetIds,
+          sideChange.sideAccounts,
+        )
+      : [];
     const asset = await this.repo.update(id, {
       ...fields,
       ...(archived !== undefined && {
@@ -46,13 +54,9 @@ export class UpdateAssetUseCase {
       await this.cacheService.invalidateForUser(user.id);
     }
 
-    if (sideChangedBudgetIds.length > 0) {
+    if (endingBalances.length > 0) {
       try {
-        await Promise.all(
-          sideChangedBudgetIds.map((budgetId) =>
-            this.budgetRecalculation.recalculate(budgetId),
-          ),
-        );
+        await this.budgetRecalculation.persistEndingBalances(endingBalances);
       } catch (cause) {
         throw new BusinessException(
           ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
@@ -62,7 +66,7 @@ export class UpdateAssetUseCase {
             severity: 'critical',
             partialFailure: true,
             assetId: id,
-            affectedBudgetIds: sideChangedBudgetIds,
+            affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
             userId: user.id,
           },
           { cause },
@@ -78,17 +82,22 @@ export class UpdateAssetUseCase {
   }
 
   /**
-   * The budgets holding a movement of the account when the patch really moves
-   * it to the other side, read before the write; none otherwise.
+   * When the patch really moves the account to the other side: the budgets
+   * holding a movement of it and the accounts as they will be, read before the
+   * write; `null` otherwise.
    */
-  async #budgetsOfSideChange(
+  async #sideChange(
     id: string,
     dto: AssetUpdate,
     user: AuthenticatedUser,
-  ): Promise<string[]> {
-    if (dto.separatedFromBudget === undefined) return [];
+  ): Promise<{
+    budgetIds: string[];
+    sideAccounts: NamedSideAccount[];
+  } | null> {
+    if (dto.separatedFromBudget === undefined) return null;
 
-    const stored = (await this.repo.findAll()).find((asset) => asset.id === id);
+    const assets = await this.repo.findAll();
+    const stored = assets.find((asset) => asset.id === id);
     if (!stored) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
@@ -96,7 +105,7 @@ export class UpdateAssetUseCase {
         { operation: 'asset.update', userId: user.id, entityId: id },
       );
     }
-    if (stored.separatedFromBudget === dto.separatedFromBudget) return [];
+    if (stored.separatedFromBudget === dto.separatedFromBudget) return null;
 
     if (stored.archivedAt !== null && dto.archived !== false) {
       throw new BusinessException(
@@ -107,6 +116,13 @@ export class UpdateAssetUseCase {
     }
 
     const movements = await this.repo.findMovementBudgets(id);
-    return [...new Set(movements.map(({ budgetId }) => budgetId))];
+    return {
+      budgetIds: [...new Set(movements.map(({ budgetId }) => budgetId))],
+      sideAccounts: assets.map((asset) =>
+        asset.id === id
+          ? { ...asset, separatedFromBudget: dto.separatedFromBudget! }
+          : asset,
+      ),
+    };
   }
 }
