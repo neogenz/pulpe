@@ -20,9 +20,6 @@ import {
   transferUpdateBody,
 } from "./transfer-draft";
 
-// Dates are read in the zone of the ticket's jeu d'essai.
-process.env.TZ = "Europe/Zurich";
-
 const accounts = transferAccounts();
 const now = new Date("2026-11-12T09:00:00.000Z");
 const stored: AssetTransfer = {
@@ -67,7 +64,7 @@ describe("a new transfer (PUL-393 CA2)", () => {
     };
 
     expect(transferCreateBody(draft, now).transferredAt).toBe(
-      "2026-11-09T23:00:00.000Z",
+      new Date(2026, 10, 10).toISOString(),
     );
   });
 });
@@ -77,9 +74,9 @@ describe("the instant of a day (CA10)", () => {
     expect(transferInstant(new Date(2026, 10, 12, 0, 5), now)).toBeNull();
   });
 
-  it("is the start of the 11 November in Zurich", () => {
+  it("is the start of the 11 November in local time", () => {
     expect(transferInstant(new Date(2026, 10, 11, 18), now)).toBe(
-      "2026-11-10T23:00:00.000Z",
+      new Date(2026, 10, 11).toISOString(),
     );
   });
 });
@@ -167,8 +164,14 @@ describe("editing a transfer (CA8)", () => {
     const past = new Date(2026, 10, 10);
     expect(
       transferUpdateBody({ ...draft, day: past, toId: LYON }, stored, now),
-    ).toEqual({ toAssetId: LYON, transferredAt: "2026-11-09T23:00:00.000Z" });
-    const earlier = { ...stored, transferredAt: "2026-11-09T23:00:00.000Z" };
+    ).toEqual({
+      toAssetId: LYON,
+      transferredAt: new Date(2026, 10, 10).toISOString(),
+    });
+    const earlier = {
+      ...stored,
+      transferredAt: new Date(2026, 10, 10).toISOString(),
+    };
     expect(
       transferUpdateBody(
         { ...storedTransferDraft(earlier), day: now },

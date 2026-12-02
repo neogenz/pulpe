@@ -14,9 +14,6 @@ import {
 
 import { TransferSheet } from "./transfer-sheet";
 
-// Dates are read in the zone of the ticket's jeu d'essai.
-process.env.TZ = "Europe/Zurich";
-
 const mockCreate = { mutateAsync: jest.fn() };
 const mockUpdate = { mutateAsync: jest.fn() };
 const mockDelete = { mutateAsync: jest.fn() };
@@ -241,7 +238,7 @@ describe("the day (CA10)", () => {
       fromAssetId: COMPTE_COURANT,
       toAssetId: REVOLUT,
       amount: 600,
-      transferredAt: "2026-11-09T23:00:00.000Z",
+      transferredAt: new Date(2026, 10, 10).toISOString(),
     });
   });
 });
