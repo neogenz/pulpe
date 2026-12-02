@@ -374,16 +374,20 @@ export {
 
 export {
   accountChoices,
+  counterpartLabel,
   isAccountOffered,
+  keptCounterpart,
   movementSide,
   separatedAccountIds,
   splitBySide,
   type AccountChoices,
   type AccountListRequest,
   type AccountSide,
+  type CounterpartLabel,
   type ReconcileListRequest,
   type SideAccount,
   type SideMovements,
+  type StoredCounterpart,
 } from './src/calculators/index.js';
 export {
   accountSign,

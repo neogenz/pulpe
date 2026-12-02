@@ -163,7 +163,9 @@ export function movementEffect(
       after: availableAfter,
       delta: moneyDifference(availableAfter, availableBefore),
     },
-    accounts: showsAccounts ? accountEffects(input, current, next) : [],
+    accounts: showsAccounts
+      ? accountEffects(input, current, next, evaluated ?? before)
+      : [],
     onceChecked: after !== null && after.checkedAt === null,
   };
 }
@@ -311,8 +313,9 @@ function accountEffects(
   input: MovementEffectInput,
   current: LedgerState,
   next: LedgerState,
+  item: EffectItem | null,
 ): AccountEffect[] {
-  return input.accounts.flatMap((account) => {
+  const effects = input.accounts.flatMap((account) => {
     const rate =
       account.currency === input.baseCurrency
         ? 1
@@ -338,6 +341,14 @@ function accountEffects(
       },
     ];
   });
+  // Money's way: a Revenu leaves its origin for its « Compte », the rest the other way.
+  const ends = [item?.accountId, item?.assetId];
+  const order = item?.kind === 'income' ? ends.reverse() : ends;
+  const rank = ({ accountId }: AccountEffect) => {
+    const index = order.indexOf(accountId);
+    return index === -1 ? order.length : index;
+  };
+  return effects.sort((a, b) => rank(a) - rank(b));
 }
 
 /**

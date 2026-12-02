@@ -75,16 +75,16 @@ export interface RetainedMove {
 
 /**
  * How a checked prévision moves the asset it is linked to by `assetId`: an
- * Épargne adds to what I own, a Revenu drawn from it subtracts, a Dépense
- * repays what I owe. Any other pairing (the database refuses to link them)
- * moves nothing.
+ * Épargne or a Dépense paid into what I own adds to it, a Revenu drawn from it
+ * subtracts, a Dépense repays what I owe. Any other pairing (the database
+ * refuses to link them) moves nothing.
  */
 export function linkedAssetSign(
   direction: Asset['direction'],
   kind: TransactionKind,
 ) {
   if (direction === 'own') {
-    return kind === 'saving' ? 1 : kind === 'income' ? -1 : 0;
+    return kind === 'income' ? -1 : 1;
   }
   return kind === 'expense' ? -1 : 0;
 }

@@ -23,10 +23,24 @@ enum AccountSide: Sendable {
 
 /// The lists a form asks for. Each later story adds its own list without changing the others.
 enum AccountListRequest: Hashable, Sendable {
-    case account(selectedId: String?)
+    /// `counterpartId` is a Revenu's frozen origin: when it is an `own`, no separated « Compte » is offered.
+    case account(selectedId: String?, counterpartId: String? = nil)
     case defaultAccount
     /// « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ».
     case reconcile(currency: SupportedCurrency)
+    /// The accounts « d'en face » of a movement (PUL-392); `accountId` is its « Compte », `nil` is « Aucun ».
+    case counterpart(kind: TransactionKind, accountId: String?, selectedId: String?)
+}
+
+enum CounterpartLabel: Sendable {
+    case paidInto, repaid, drawnFrom
+}
+
+/// The counterpart stored with the movement being edited.
+struct StoredCounterpart: Equatable, Sendable {
+    let kind: TransactionKind
+    let accountId: String?
+    let counterpartId: String?
 }
 
 /// `own` and `owe` are the budget side; each group keeps the input order.
@@ -117,21 +131,87 @@ enum AccountSides {
     static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
         var selectedId: String?
         var currency: SupportedCurrency?
+        var originIsOwn = false
         switch request {
-        case let .account(id): selectedId = id
+        case let .account(id, counterpartId):
+            selectedId = id
+            originIsOwn = accounts.contains { $0.id == counterpartId && $0.direction == .own }
         case .defaultAccount: break
         case let .reconcile(budgetCurrency): currency = budgetCurrency
+        case let .counterpart(_, _, id): selectedId = id
         }
         let offered = accounts.filter {
             ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
+        }
+        if case let .counterpart(kind, accountId, selectedId) = request {
+            return counterpartChoices(
+                accounts, offered: offered, kind: kind, accountId: accountId, selectedId: selectedId
+            )
         }
         let budgetSide = offered.filter { !$0.separatedFromBudget }
         let separated = offered.filter { $0.separatedFromBudget && (currency == nil || $0.direction == .own) }
         return AccountChoices(
             own: budgetSide.filter { $0.direction == .own },
             owe: budgetSide.filter { $0.direction == .owe },
-            separated: request == .defaultAccount ? [] : separated
+            separated: request == .defaultAccount
+                ? []
+                : originIsOwn ? separated.filter { $0.id == selectedId } : separated
         )
+    }
+
+    /// The accounts « d'en face » of a movement. Épargne and Revenu: my own accounts, budget or
+    /// separated, when the « Compte » is on the budget side. Dépense: my debts, and my separated own
+    /// accounts when the « Compte » is on the budget side, never a budget own (that is a transfer).
+    /// The chosen one always stays.
+    private static func counterpartChoices(
+        _ accounts: [Asset],
+        offered: [Asset],
+        kind: TransactionKind,
+        accountId: String?,
+        selectedId: String?
+    ) -> AccountChoices {
+        let accountOnBudgetSide = !accounts.contains { $0.id == accountId && $0.separatedFromBudget }
+        let kept = offered.filter { account in
+            if account.id == selectedId { return true }
+            if account.direction == .owe { return kind == .expense }
+            return accountOnBudgetSide && (kind != .expense || account.separatedFromBudget)
+        }
+        return AccountChoices(
+            own: kept.filter { !$0.separatedFromBudget && $0.direction == .own },
+            owe: kept.filter { !$0.separatedFromBudget && $0.direction == .owe },
+            separated: kept.filter(\.separatedFromBudget)
+        )
+    }
+
+    /// The field's name follows its list: a Dépense with no account to pay into repays a debt.
+    static func counterpartLabel(kind: TransactionKind, choices: AccountChoices) -> CounterpartLabel {
+        switch kind {
+        case .income: .drawnFrom
+        case .saving: .paidInto
+        case .expense:
+            (choices.own + choices.owe + choices.separated).contains { $0.direction == .own } ? .paidInto : .repaid
+        }
+    }
+
+    /// The counterpart to keep after the nature or the « Compte » changed: the current one when the
+    /// new list still offers it (never across a Revenu, whose origin is another thing), else the
+    /// stored one when the form is back on its stored nature and « Compte », else none.
+    static func keptCounterpart(
+        _ accounts: [Asset],
+        from: (kind: TransactionKind, counterpartId: String?),
+        to: (kind: TransactionKind, accountId: String?),
+        stored: StoredCounterpart?
+    ) -> String? {
+        let sameFamily = from.kind == to.kind || (from.kind != .income && to.kind != .income)
+        if let current = from.counterpartId, sameFamily,
+           isAccountOffered(
+               accounts, request: .counterpart(kind: to.kind, accountId: to.accountId, selectedId: nil),
+               accountId: current
+           ) {
+            return current
+        }
+        guard let stored, stored.kind == to.kind, stored.accountId == to.accountId else { return nil }
+        return stored.counterpartId
     }
 
     static func isAccountOffered(_ accounts: [Asset], request: AccountListRequest, accountId: String) -> Bool {

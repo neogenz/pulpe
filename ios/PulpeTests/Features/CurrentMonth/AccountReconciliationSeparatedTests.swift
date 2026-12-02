@@ -188,6 +188,18 @@ struct AccountReconciliationSeparatedTests {
         ).isEmpty)
     }
 
+    @Test("a budget Dépense « Versée sur » a chosen account is never offered: −1 500 + 1 500")
+    func rankedPointingCandidates_neverOffersAnExpenseIntoAChosenAccount() {
+        let depense = Self.line("depense", amount: 1_500, assetId: "chantier-dupont")
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -1_500, lines: [depense], transactions: []
+        ) == [.init(source: .budgetLine, id: "depense", remainingGap: 0)])
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -1_500, lines: [depense], transactions: [], separated: separated([])
+        ).isEmpty)
+    }
+
     @Test("a separated prévision counts only what it adds over its checked real: −600")
     func rankedPointingCandidates_countsTheSurplusOverACheckedReal() {
         let prevision = Self.line("chantier", amount: 1_000, accountId: "chantier-dupont")

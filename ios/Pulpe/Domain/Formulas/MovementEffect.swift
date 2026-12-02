@@ -125,7 +125,9 @@ extension MovementEffect {
             available: Available(
                 before: availableBefore, after: availableAfter, delta: availableAfter - availableBefore
             ),
-            accounts: showsAccounts ? accountEffects(input, current: current, next: next) : [],
+            accounts: showsAccounts
+                ? accountEffects(input, current: current, next: next, item: evaluated ?? before)
+                : [],
             onceChecked: after.map { $0.checkedAt == nil } ?? false
         )
     }
@@ -221,8 +223,8 @@ extension MovementEffect {
         ) == .separated
     }
 
-    private static func accountEffects(_ input: Input, current: Ledger, next: Ledger) -> [Account] {
-        input.accounts.compactMap { account in
+    private static func accountEffects(_ input: Input, current: Ledger, next: Ledger, item: Item?) -> [Account] {
+        let effects: [Account] = input.accounts.compactMap { account in
             let rate: Decimal? = account.currency == input.baseCurrency ? 1 : input.rates[account.currency]
             guard account.archivedAt == nil, let rate else { return nil }
 
@@ -241,6 +243,14 @@ extension MovementEffect {
                 after: toUnits(afterCents)
             )
         }
+        // Money's way: a Revenu leaves its origin for its « Compte », the rest the other way.
+        let ends = item?.kind == .income ? [item?.assetId, item?.accountId] : [item?.accountId, item?.assetId]
+        func rank(_ effect: Account) -> Int {
+            ends.firstIndex { $0 == effect.accountId } ?? ends.count
+        }
+        return effects.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
     }
 
     /// What the month's movements add to `account` after its last entry, signed, in base-currency
@@ -303,12 +313,12 @@ extension MovementEffect {
         let checkedAt: Date
     }
 
-    /// How a checked prévision moves the asset it is linked to by `assetId`: an Épargne adds to
-    /// what I own, a Revenu drawn from it subtracts, a Dépense repays what I owe. Any other pairing
-    /// (the database refuses to link them) moves nothing.
+    /// How a checked prévision moves the asset it is linked to by `assetId`: an Épargne or a
+    /// Dépense paid into what I own adds to it, a Revenu drawn from it subtracts, a Dépense repays
+    /// what I owe. Any other pairing (the database refuses to link them) moves nothing.
     private static func linkedAssetSign(_ direction: AssetDirection, _ kind: TransactionKind) -> Int {
         switch direction {
-        case .own: kind == .saving ? 1 : kind == .income ? -1 : 0
+        case .own: kind == .income ? -1 : 1
         case .owe: kind == .expense ? -1 : 0
         }
     }

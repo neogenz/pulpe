@@ -10,7 +10,11 @@
  * `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
-import type { Asset, SupportedCurrency } from '../../schemas.js';
+import type {
+  Asset,
+  SupportedCurrency,
+  TransactionKind,
+} from '../../schemas.js';
 
 export type AccountSide = 'budget' | 'separated';
 
@@ -31,8 +35,20 @@ export interface SideMovements<L, T> {
  * changing the others.
  */
 export type AccountListRequest =
-  | { list: 'account'; selectedId?: string | null }
-  | { list: 'defaultAccount' };
+  | {
+      list: 'account';
+      selectedId?: string | null;
+      /** A Revenu's frozen origin: when it is an `own`, no separated « Compte » is offered. */
+      counterpartId?: string | null;
+    }
+  | { list: 'defaultAccount' }
+  | {
+      list: 'counterpart';
+      kind: TransactionKind;
+      /** The movement's « Compte »: `null` is « Aucun », on the budget side. */
+      accountId: string | null;
+      selectedId?: string | null;
+    };
 
 /** « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ». */
 export interface ReconcileListRequest {
@@ -152,24 +168,131 @@ export function accountChoices<
   accounts: readonly A[],
   request: AccountListRequest | ReconcileListRequest,
 ): AccountChoices<A> {
-  const selectedId = request.list === 'account' ? request.selectedId : null;
+  const selectedId =
+    request.list === 'account' || request.list === 'counterpart'
+      ? request.selectedId
+      : null;
   const currency = request.list === 'reconcile' ? request.currency : null;
   const offered = accounts.filter(
     (account) =>
       (account.archivedAt === null || account.id === selectedId) &&
       (currency === null || account.currency === currency),
   );
+  if (request.list === 'counterpart') {
+    return counterpartChoices(accounts, offered, request);
+  }
   const budgetSide = offered.filter((account) => !account.separatedFromBudget);
   const separated = offered.filter(
     (account) =>
       account.separatedFromBudget &&
       (request.list !== 'reconcile' || account.direction === 'own'),
   );
+  const originIsOwn =
+    request.list === 'account' &&
+    accounts.some(
+      (account) =>
+        account.id === request.counterpartId && account.direction === 'own',
+    );
   return {
     own: budgetSide.filter((account) => account.direction === 'own'),
     owe: budgetSide.filter((account) => account.direction === 'owe'),
-    separated: request.list === 'defaultAccount' ? [] : separated,
+    separated:
+      request.list === 'defaultAccount'
+        ? []
+        : originIsOwn
+          ? separated.filter((account) => account.id === selectedId)
+          : separated,
   };
+}
+
+/**
+ * The accounts « d'en face » of a movement. Épargne and Revenu: my own accounts,
+ * budget or separated, when the « Compte » is on the budget side. Dépense: my
+ * debts, and my separated own accounts when the « Compte » is on the budget
+ * side, never a budget own (that is a transfer). The chosen one always stays.
+ */
+function counterpartChoices<A extends SideAccount>(
+  accounts: readonly A[],
+  offered: readonly A[],
+  request: Extract<AccountListRequest, { list: 'counterpart' }>,
+): AccountChoices<A> {
+  const { kind, accountId, selectedId } = request;
+  const accountOnBudgetSide = !accounts.some(
+    (account) => account.id === accountId && account.separatedFromBudget,
+  );
+  const proposes = (account: A) =>
+    account.direction === 'owe'
+      ? kind === 'expense'
+      : accountOnBudgetSide &&
+        (kind !== 'expense' || account.separatedFromBudget);
+  const kept = offered.filter(
+    (account) => account.id === selectedId || proposes(account),
+  );
+  return {
+    own: kept.filter(
+      (account) => !account.separatedFromBudget && account.direction === 'own',
+    ),
+    owe: kept.filter(
+      (account) => !account.separatedFromBudget && account.direction === 'owe',
+    ),
+    separated: kept.filter((account) => account.separatedFromBudget),
+  };
+}
+
+export type CounterpartLabel = 'paidInto' | 'repaid' | 'drawnFrom';
+
+/** The field's name follows its list: a Dépense with no account to pay into repays a debt. */
+export function counterpartLabel(
+  kind: TransactionKind,
+  choices: AccountChoices<Pick<Asset, 'direction'>>,
+): CounterpartLabel {
+  if (kind === 'income') return 'drawnFrom';
+  if (kind === 'saving') return 'paidInto';
+  return [...choices.own, ...choices.owe, ...choices.separated].some(
+    (account) => account.direction === 'own',
+  )
+    ? 'paidInto'
+    : 'repaid';
+}
+
+/** The counterpart stored with the movement being edited. */
+export interface StoredCounterpart {
+  kind: TransactionKind;
+  accountId: string | null;
+  counterpartId: string | null;
+}
+
+/**
+ * The counterpart to keep after the nature or the « Compte » changed: the
+ * current one when the new list still offers it (never across a Revenu, whose
+ * origin is another thing), else the stored one when the form is back on its
+ * stored nature and « Compte », else none.
+ */
+export function keptCounterpart(
+  accounts: readonly SideAccount[],
+  change: {
+    from: { kind: TransactionKind; counterpartId: string | null };
+    to: { kind: TransactionKind; accountId: string | null };
+    stored: StoredCounterpart | null;
+  },
+): string | null {
+  const { from, to, stored } = change;
+  const sameFamily =
+    from.kind === to.kind || (from.kind !== 'income' && to.kind !== 'income');
+  if (
+    from.counterpartId !== null &&
+    sameFamily &&
+    isAccountOffered(
+      accounts,
+      { list: 'counterpart', kind: to.kind, accountId: to.accountId },
+      from.counterpartId,
+    )
+  ) {
+    return from.counterpartId;
+  }
+  return stored?.kind === to.kind && stored.accountId === to.accountId
+    ? stored.counterpartId
+    : null;
 }
 
 export function isAccountOffered(

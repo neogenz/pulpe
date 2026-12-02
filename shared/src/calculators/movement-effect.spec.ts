@@ -460,3 +460,168 @@ describe('templateLineEffect', () => {
     ).toEqual({ before: 6000, after: 5800, delta: -200 });
   });
 });
+
+// PUL-392: a prévision with an account « d'en face ». The accounts come in
+// alphabetical order, so the order of the lines comes from the calculation.
+describe("movementEffect with an account « d'en face »", () => {
+  const book = (overrides: Record<string, Partial<EffectAccount>> = {}) => [
+    account('chantier-dupont', 'Chantier Dupont', {
+      latestValue: 20000,
+      ...overrides['chantier-dupont'],
+    }),
+    account('compte-commun', 'Compte commun', {
+      latestValue: 4000,
+      ...overrides['compte-commun'],
+    }),
+    COMPTE_COURANT,
+    account('credit-auto', 'Crédit auto', {
+      direction: 'owe',
+      separatedFromBudget: false,
+      latestValue: 12000,
+    }),
+    account('livret', 'Livret', {
+      separatedFromBudget: false,
+      latestValue: 10000,
+    }),
+  ];
+
+  const prevision = (
+    kind: EffectItem['kind'],
+    amount: number,
+    assetId: string,
+  ): EffectItem => ({
+    type: 'budgetLine',
+    kind,
+    amount,
+    accountId: 'compte-courant',
+    assetId,
+    checkedAt: null,
+  });
+
+  const shown = (result: ReturnType<typeof effect>) =>
+    result?.accounts.map(({ name, before, after }) => [name, before, after]);
+
+  it('CA4: a Dépense 1 500 « Versée sur » Compte commun lowers the budget and raises the account', () => {
+    const result = effect({
+      accounts: book(),
+      after: prevision('expense', 1500, 'compte-commun'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 4500,
+      delta: -1500,
+    });
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 3500],
+      ['Compte commun', 4000, 5500],
+    ]);
+  });
+
+  it('CA4: a Loyer paid from the account it was versée on leaves the budget alone', () => {
+    const versee = line('versee', {
+      amount: 1500,
+      accountId: 'compte-courant',
+      assetId: 'compte-commun',
+      checkedAt: CHECKED,
+    });
+    const result = effect({
+      lines: [versee],
+      accounts: book({
+        'compte-commun': {
+          latestValue: 5500,
+          latestRecordedAt: '2026-11-12T09:30:00.000Z',
+        },
+      }),
+      after: expense(2400, 'compte-commun', null),
+    });
+
+    expect(result?.available).toEqual({ before: 4500, after: 4500, delta: 0 });
+    expect(shown(result)).toEqual([['Compte commun', 5500, 3100]]);
+  });
+
+  it('CA6: an Épargne 2 000 toward Chantier Dupont leaves the budget', () => {
+    const result = effect({
+      accounts: book(),
+      after: prevision('saving', 2000, 'chantier-dupont'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 4000,
+      delta: -2000,
+    });
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 3000],
+      ['Chantier Dupont', 20000, 22000],
+    ]);
+  });
+
+  it('CA7: a Revenu 3 000 drawn from Chantier Dupont reads origin first', () => {
+    const result = effect({
+      accounts: book(),
+      after: prevision('income', 3000, 'chantier-dupont'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 9000,
+      delta: 3000,
+    });
+    expect(shown(result)).toEqual([
+      ['Chantier Dupont', 20000, 17000],
+      ['Compte courant', 5000, 8000],
+    ]);
+  });
+
+  it('CA8: a Dépense that lifts an overdrawn account to 0', () => {
+    const result = effect({
+      accounts: book({ 'chantier-dupont': { latestValue: -5000 } }),
+      after: prevision('expense', 5000, 'chantier-dupont'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 1000,
+      delta: -5000,
+    });
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 0],
+      ['Chantier Dupont', -5000, 0],
+    ]);
+  });
+
+  it('CA11: an Épargne 500 toward Livret', () => {
+    const result = effect({
+      accounts: book(),
+      after: prevision('saving', 500, 'livret'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 5500,
+      delta: -500,
+    });
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 4500],
+      ['Livret', 10000, 10500],
+    ]);
+  });
+
+  it('CA12: a Dépense 400 repaying Crédit auto', () => {
+    const result = effect({
+      accounts: book(),
+      after: prevision('expense', 400, 'credit-auto'),
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 5600,
+      delta: -400,
+    });
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 4600],
+      ['Crédit auto', 12000, 11600],
+    ]);
+  });
+});

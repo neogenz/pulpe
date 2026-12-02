@@ -539,6 +539,20 @@ describe('rankedPointingCandidates with chosen separated accounts (PUL-391)', ()
     ).toEqual([]);
   });
 
+  it('never offers a budget Dépense « Versée sur » a chosen account: −1 500 + 1 500', () => {
+    const depense = line('depense', {
+      amount: 1_500,
+      assetId: 'chantier-dupont',
+    });
+
+    expect(rankedPointingCandidates(-1_500, [depense], [])).toEqual([
+      { source: 'budgetLine', id: 'depense', remainingGap: 0 },
+    ]);
+    expect(
+      rankedPointingCandidates(-1_500, [depense], [], separated([])),
+    ).toEqual([]);
+  });
+
   it('counts only what a separated prévision adds over its checked real: −600', () => {
     const chantier = line('chantier', {
       amount: 1_000,

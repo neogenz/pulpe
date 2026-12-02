@@ -415,7 +415,7 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
     );
   });
 
-  it('moves nothing for a pairing the database refuses to link', () => {
+  it('raises an account a Dépense is paid into', () => {
     const result = compute(
       [LIVRET],
       withMovements([
@@ -423,7 +423,18 @@ describe('computeNetWorth: the value follows what is checked (PUL-377)', () => {
       ]),
     );
 
-    expect(valueOf(result, 'livret')).toBe(10_000);
+    expect(valueOf(result, 'livret')).toBe(10_050);
+  });
+
+  it('moves nothing for a pairing the database refuses to link', () => {
+    const result = compute(
+      [LEASING],
+      withMovements([
+        prevision({ assetId: 'leasing', kind: 'saving', amount: 50 }),
+      ]),
+    );
+
+    expect(valueOf(result, 'leasing')).toBe(8_000);
   });
 
   it("CA14: a EUR asset receives the CHF line converted at today's rate", () => {

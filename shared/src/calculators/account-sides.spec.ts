@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../schemas.js';
 import {
   accountChoices,
+  counterpartLabel,
   isAccountOffered,
+  keptCounterpart,
   movementSide,
   separatedAccountIds,
   splitBySide,
@@ -317,5 +319,242 @@ describe('splitBySide', () => {
 
     expect(budget).toEqual({ budgetLines: lines, transactions });
     expect(separated.size).toBe(0);
+  });
+});
+
+// PUL-392: the accounts « d'en face », the same cases in AccountSidesTests.swift.
+describe('counterpart lists', () => {
+  const COURANT = account('compte-courant', 'own', false);
+  const LIVRET = account('livret', 'own', false);
+  const CHANTIER = account('chantier-dupont', 'own', true);
+  const COMMUN = account('compte-commun', 'own', true);
+  const CREDIT = account('credit-auto', 'owe', false);
+  const PRET = account('pret-dupont', 'owe', true);
+  const ANCIEN = account('ancien-commun', 'own', true, ARCHIVED_AT);
+  const BOOK = [COURANT, LIVRET, CHANTIER, COMMUN, CREDIT, PRET, ANCIEN];
+
+  const lists = (
+    kind: 'expense' | 'saving' | 'income',
+    accountId: string | null,
+    selectedId?: string,
+    accounts: Account[] = BOOK,
+  ) => {
+    const choices = accountChoices(accounts, {
+      list: 'counterpart',
+      kind,
+      accountId,
+      selectedId,
+    });
+    return {
+      own: ids(choices.own),
+      owe: ids(choices.owe),
+      separated: ids(choices.separated),
+      label: counterpartLabel(kind, choices),
+    };
+  };
+
+  it.each(['compte-courant', null])(
+    'CA1: a Dépense on %s offers debts and separated accounts, never a budget own',
+    (accountId) => {
+      expect(lists('expense', accountId)).toEqual({
+        own: [],
+        owe: ['credit-auto'],
+        separated: ['chantier-dupont', 'compte-commun', 'pret-dupont'],
+        label: 'paidInto',
+      });
+    },
+  );
+
+  it('CA2: an Épargne and a Revenu offer my own accounts, budget then separated', () => {
+    const own = ['compte-courant', 'livret'];
+    const separated = ['chantier-dupont', 'compte-commun'];
+
+    expect(lists('saving', 'compte-courant')).toEqual({
+      own,
+      owe: [],
+      separated,
+      label: 'paidInto',
+    });
+    expect(lists('income', 'compte-courant')).toEqual({
+      own,
+      owe: [],
+      separated,
+      label: 'drawnFrom',
+    });
+  });
+
+  it('CA3: on a separated « Compte », a Dépense keeps its debts only, the others nothing', () => {
+    expect(lists('expense', 'chantier-dupont')).toEqual({
+      own: [],
+      owe: ['credit-auto'],
+      separated: ['pret-dupont'],
+      label: 'repaid',
+    });
+    for (const kind of ['saving', 'income'] as const) {
+      expect(lists(kind, 'chantier-dupont')).toMatchObject({
+        own: [],
+        owe: [],
+        separated: [],
+      });
+    }
+  });
+
+  it('repays a debt when no active separated own account exists', () => {
+    expect(
+      lists('expense', 'compte-courant', undefined, [
+        COURANT,
+        LIVRET,
+        CREDIT,
+        ANCIEN,
+      ]),
+    ).toEqual({
+      own: [],
+      owe: ['credit-auto'],
+      separated: [],
+      label: 'repaid',
+    });
+  });
+
+  it('CA14: the chosen account stays in the group of its side, archived or back in the budget', () => {
+    const backInBudget = { ...COMMUN, separatedFromBudget: false };
+    const book = [
+      COURANT,
+      LIVRET,
+      CHANTIER,
+      backInBudget,
+      CREDIT,
+      PRET,
+      ANCIEN,
+    ];
+
+    expect(lists('expense', 'compte-courant', 'compte-commun', book)).toEqual({
+      own: ['compte-commun'],
+      owe: ['credit-auto'],
+      separated: ['chantier-dupont', 'pret-dupont'],
+      label: 'paidInto',
+    });
+    expect(
+      lists('expense', 'compte-courant', 'ancien-commun').separated,
+    ).toEqual([
+      'chantier-dupont',
+      'compte-commun',
+      'pret-dupont',
+      'ancien-commun',
+    ]);
+  });
+
+  it('CA3: a Revenu drawn from an own account freezes the « Compte » list on the budget side', () => {
+    const request = (counterpartId?: string) =>
+      ids(
+        accountChoices(BOOK, {
+          list: 'account',
+          selectedId: 'compte-courant',
+          counterpartId,
+        }).separated,
+      );
+
+    expect(request('chantier-dupont')).toEqual([]);
+    expect(request('livret')).toEqual([]);
+    expect(request('credit-auto')).toEqual([
+      'chantier-dupont',
+      'compte-commun',
+      'pret-dupont',
+    ]);
+    expect(request()).toEqual([
+      'chantier-dupont',
+      'compte-commun',
+      'pret-dupont',
+    ]);
+    expect(
+      ids(
+        accountChoices(BOOK, {
+          list: 'account',
+          selectedId: 'compte-commun',
+          counterpartId: 'chantier-dupont',
+        }).separated,
+      ),
+    ).toEqual(['compte-commun']);
+  });
+
+  describe('keptCounterpart', () => {
+    const kept = (
+      from: Parameters<typeof keptCounterpart>[1]['from'],
+      to: Parameters<typeof keptCounterpart>[1]['to'],
+      stored: Parameters<typeof keptCounterpart>[1]['stored'] = null,
+    ) => keptCounterpart(BOOK, { from, to, stored });
+
+    it('keeps what the new list still offers', () => {
+      expect(
+        kept(
+          { kind: 'expense', counterpartId: 'compte-commun' },
+          { kind: 'saving', accountId: 'compte-courant' },
+        ),
+      ).toBe('compte-commun');
+      expect(
+        kept(
+          { kind: 'saving', counterpartId: 'compte-commun' },
+          { kind: 'expense', accountId: 'compte-courant' },
+        ),
+      ).toBe('compte-commun');
+    });
+
+    it('clears what it no longer offers, and everything across a Revenu', () => {
+      expect(
+        kept(
+          { kind: 'expense', counterpartId: 'credit-auto' },
+          { kind: 'saving', accountId: 'compte-courant' },
+        ),
+      ).toBeNull();
+      expect(
+        kept(
+          { kind: 'saving', counterpartId: 'livret' },
+          { kind: 'income', accountId: 'compte-courant' },
+        ),
+      ).toBeNull();
+      expect(
+        kept(
+          { kind: 'income', counterpartId: 'chantier-dupont' },
+          { kind: 'expense', accountId: 'compte-courant' },
+        ),
+      ).toBeNull();
+    });
+
+    it('clears an own account when the « Compte » goes separated, but keeps a debt', () => {
+      expect(
+        kept(
+          { kind: 'saving', counterpartId: 'compte-commun' },
+          { kind: 'saving', accountId: 'chantier-dupont' },
+        ),
+      ).toBeNull();
+      expect(
+        kept(
+          { kind: 'expense', counterpartId: 'credit-auto' },
+          { kind: 'expense', accountId: 'chantier-dupont' },
+        ),
+      ).toBe('credit-auto');
+    });
+
+    it('gives back the stored one on the stored nature and « Compte »', () => {
+      expect(
+        kept(
+          { kind: 'expense', counterpartId: null },
+          { kind: 'expense', accountId: 'compte-courant' },
+          {
+            kind: 'expense',
+            accountId: 'compte-courant',
+            counterpartId: 'compte-commun',
+          },
+        ),
+      ).toBe('compte-commun');
+    });
+
+    it('keeps a Revenu origin on the same nature', () => {
+      expect(
+        kept(
+          { kind: 'income', counterpartId: 'chantier-dupont' },
+          { kind: 'income', accountId: 'livret' },
+        ),
+      ).toBe('chantier-dupont');
+    });
   });
 });

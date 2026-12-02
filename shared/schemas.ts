@@ -972,8 +972,8 @@ export const budgetLineSchema = z.object({
   templateLineId: z.uuid().nullable(),
   // Lien optionnel vers un objectif, autorisé uniquement pour kind=saving.
   savingsGoalId: z.uuid().nullable(),
-  // Lien optionnel vers un avoir (own pour épargne et revenu) ou une dette (owe
-  // pour dépense), indépendant du lien objectif. Absent d'un PATCH = lien gardé.
+  // Lien optionnel vers un avoir (own pour épargne, revenu et dépense) ou une
+  // dette (owe pour dépense), indépendant du lien objectif. Absent d'un PATCH = lien gardé.
   // Absent d'une réponse = aucun lien : un backend plus ancien ne l'envoie pas
   // pendant le déploiement.
   assetId: z.uuid().nullable().default(null),
