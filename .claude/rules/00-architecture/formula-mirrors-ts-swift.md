@@ -6,6 +6,7 @@ paths:
   - "ios/PulpeTests/Domain/Formulas/**/*.swift"
   - "ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift"
   - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift"
+  - "ios/PulpeTests/Features/CurrentMonth/AccountReconciliationSeparatedTests.swift"
 ---
 
 # Formula Mirrors (TypeScript ↔ Swift)
@@ -49,7 +50,7 @@ Do not extend the doctrine. A **new** formula belongs server-side unless it must
 ## Checklist for any formula change
 
 1. Edit the TypeScript calculator + its `*.spec.ts`.
-2. Edit the Swift twin + its suite in `ios/PulpeTests/Domain/Formulas/`, or `ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift` for reconciliation.
+2. Edit the Swift twin + its suite in `ios/PulpeTests/Domain/Formulas/`, or `ios/PulpeTests/Features/CurrentMonth/AccountReconciliationTests.swift` and `AccountReconciliationSeparatedTests.swift` beside it for reconciliation.
 3. Give both suites the **same numeric fixture**, so a divergence shows up as a failing assertion and not as a reading exercise.
 4. Watch each new assertion fail once: break the line it covers on its side (flip an operator, drop a term), see it red, then restore. An assertion that stays green under the break proves nothing, however plausible it reads.
 5. Run both: `cd shared && pnpm test` and the iOS `PulpeTests` target.
