@@ -195,13 +195,23 @@ enum AccountSides {
 
     /// The counterpart to keep after the nature or the « Compte » changed: the current one when the
     /// new list still offers it (never across a Revenu, whose origin is another thing), else the
-    /// stored one when the form is back on its stored nature and « Compte », else none.
+    /// stored one when the form is back on its stored nature and « Compte », else none. A saved
+    /// Revenu's origin is frozen: it survives being archived, but still follows the lists' rules.
     static func keptCounterpart(
         _ accounts: [Asset],
         from: (kind: TransactionKind, counterpartId: String?),
         to: (kind: TransactionKind, accountId: String?),
         stored: StoredCounterpart?
     ) -> String? {
+        if from.kind == .income, to.kind == .income, stored?.kind == .income,
+           let origin = from.counterpartId, origin == stored?.counterpartId,
+           isAccountOffered(
+               accounts.map { $0.id == origin ? unarchived($0) : $0 },
+               request: .counterpart(kind: .income, accountId: to.accountId, selectedId: nil),
+               accountId: origin
+           ) {
+            return origin
+        }
         let sameFamily = from.kind == to.kind || (from.kind != .income && to.kind != .income)
         if let current = from.counterpartId, sameFamily,
            isAccountOffered(
@@ -212,6 +222,16 @@ enum AccountSides {
         }
         guard let stored, stored.kind == to.kind, stored.accountId == to.accountId else { return nil }
         return stored.counterpartId
+    }
+
+    private static func unarchived(_ asset: Asset) -> Asset {
+        Asset(
+            id: asset.id, categoryId: asset.categoryId, name: asset.name, currency: asset.currency,
+            direction: asset.direction, inPulpe: asset.inPulpe, archivedAt: nil,
+            latestValue: asset.latestValue, recordedValue: asset.recordedValue,
+            latestRecordedAt: asset.latestRecordedAt, convertedValue: asset.convertedValue,
+            separatedFromBudget: asset.separatedFromBudget
+        )
     }
 
     static func isAccountOffered(_ accounts: [Asset], request: AccountListRequest, accountId: String) -> Bool {

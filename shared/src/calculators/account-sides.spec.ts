@@ -556,5 +556,33 @@ describe('counterpart lists', () => {
         ),
       ).toBe('chantier-dupont');
     });
+
+    it('keeps a frozen Revenu origin on an archived account when the « Compte » changes', () => {
+      expect(
+        kept(
+          { kind: 'income', counterpartId: 'ancien-commun' },
+          { kind: 'income', accountId: 'livret' },
+          {
+            kind: 'income',
+            accountId: 'chantier-dupont',
+            counterpartId: 'ancien-commun',
+          },
+        ),
+      ).toBe('ancien-commun');
+    });
+
+    it('drops a frozen Revenu origin when the « Compte » goes separated', () => {
+      expect(
+        kept(
+          { kind: 'income', counterpartId: 'ancien-commun' },
+          { kind: 'income', accountId: 'chantier-dupont' },
+          {
+            kind: 'income',
+            accountId: 'livret',
+            counterpartId: 'ancien-commun',
+          },
+        ),
+      ).toBeNull();
+    });
   });
 });

@@ -160,4 +160,18 @@ struct AccountSidesCounterpartTests {
     func keptCounterpart_keepsARevenuOriginOnTheSameNature() {
         #expect(kept((.income, "chantier-dupont"), (.income, "livret")) == "chantier-dupont")
     }
+
+    @Test
+    func keptCounterpart_keepsAFrozenRevenuOriginOnAnArchivedAccountWhenTheCompteChanges() {
+        let stored = StoredCounterpart(kind: .income, accountId: "chantier-dupont", counterpartId: "ancien-commun")
+
+        #expect(kept((.income, "ancien-commun"), (.income, "livret"), stored: stored) == "ancien-commun")
+    }
+
+    @Test
+    func keptCounterpart_dropsAFrozenRevenuOriginWhenTheCompteGoesSeparated() {
+        let stored = StoredCounterpart(kind: .income, accountId: "livret", counterpartId: "ancien-commun")
+
+        #expect(kept((.income, "ancien-commun"), (.income, "chantier-dupont"), stored: stored) == nil)
+    }
 }

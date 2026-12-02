@@ -266,7 +266,8 @@ export interface StoredCounterpart {
  * The counterpart to keep after the nature or the « Compte » changed: the
  * current one when the new list still offers it (never across a Revenu, whose
  * origin is another thing), else the stored one when the form is back on its
- * stored nature and « Compte », else none.
+ * stored nature and « Compte », else none. A saved Revenu's origin is frozen:
+ * it survives being archived, but still follows the lists' rules.
  */
 export function keptCounterpart(
   accounts: readonly SideAccount[],
@@ -277,6 +278,24 @@ export function keptCounterpart(
   },
 ): string | null {
   const { from, to, stored } = change;
+  if (
+    from.kind === 'income' &&
+    to.kind === 'income' &&
+    stored?.kind === 'income' &&
+    from.counterpartId !== null &&
+    from.counterpartId === stored.counterpartId &&
+    isAccountOffered(
+      accounts.map((account) =>
+        account.id === from.counterpartId
+          ? { ...account, archivedAt: null }
+          : account,
+      ),
+      { list: 'counterpart', kind: 'income', accountId: to.accountId },
+      from.counterpartId,
+    )
+  ) {
+    return from.counterpartId;
+  }
   const sameFamily =
     from.kind === to.kind || (from.kind !== 'income' && to.kind !== 'income');
   if (
