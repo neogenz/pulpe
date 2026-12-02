@@ -1284,6 +1284,11 @@
         "savingsSample": "Conto risparmio",
         "toRemove": "Da togliere",
         "reviewAccounts": "Rivedi i miei conti"
+      },
+      "valuesNotice": {
+        "withDefault": "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "withoutDefault": "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "done": "Capito"
       }
     }
   },
@@ -1749,6 +1754,36 @@
         "toDeleted": "Bonifico verso un conto eliminato",
         "fromDeleted": "Bonifico da un conto eliminato",
         "creationDeleted": "Apertura di un conto eliminato"
+      },
+      "subtitle": "Registra un bonifico già fatto in banca. Non invio denaro."
+    },
+    "separatedGuide": {
+      "next": "Avanti",
+      "skip": "Salta",
+      "done": "Capito",
+      "stepOf": "Passo {{ step }} di 3",
+      "help": "Come funziona?",
+      "sample": {
+        "account": "Conto cointestato",
+        "rent": "Affitto",
+        "share": "La tua quota"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Soldi da seguire, non da spendere",
+          "body": "Un conto cointestato, i soldi di un cantiere: lo seguo qui, ma non conta nel tuo disponibile.",
+          "example": "Esempio: disponibile da spendere {{ available }}, conto cointestato {{ account }}, separato dal budget."
+        },
+        "spend": {
+          "title": "Le sue spese toccano solo questo conto",
+          "body": "L'affitto di {{ rent }} esce dal conto cointestato: scende, il tuo disponibile non si muove.",
+          "example": "Esempio: l'affitto di {{ rent }} porta il conto cointestato da {{ from }} a {{ to }}, il tuo disponibile non si muove."
+        },
+        "share": {
+          "title": "La tua quota esce dal tuo budget",
+          "body": "La tua quota di {{ share }} è una spesa del tuo budget, versata sul conto cointestato: il tuo disponibile scende una volta, il conto cointestato sale.",
+          "example": "Esempio: la tua quota di {{ share }} porta il tuo disponibile da {{ availableFrom }} a {{ availableTo }} e il conto cointestato da {{ accountFrom }} a {{ accountTo }}."
+        }
       }
     }
   },

@@ -1284,6 +1284,11 @@
         "savingsSample": "Savings account",
         "toRemove": "To remove",
         "reviewAccounts": "Review my accounts"
+      },
+      "valuesNotice": {
+        "withDefault": "I no longer change the value of your accounts in My net worth when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "withoutDefault": "I no longer change the value of your accounts in My net worth when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "done": "Got it"
       }
     }
   },
@@ -1749,6 +1754,36 @@
         "toDeleted": "Transfer to a deleted account",
         "fromDeleted": "Transfer from a deleted account",
         "creationDeleted": "Opening of a deleted account"
+      },
+      "subtitle": "Record a transfer already made at your bank. I don't send any money."
+    },
+    "separatedGuide": {
+      "next": "Next",
+      "skip": "Skip",
+      "done": "Got it",
+      "stepOf": "Step {{ step }} of 3",
+      "help": "How does it work?",
+      "sample": {
+        "account": "Joint account",
+        "rent": "Rent",
+        "share": "Your share"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Money to track, not to spend",
+          "body": "A joint account, the money for a renovation: I track it here, but it doesn't count in your available to spend.",
+          "example": "Example: available to spend {{ available }}, joint account {{ account }}, separate from budget."
+        },
+        "spend": {
+          "title": "Its expenses only touch it",
+          "body": "The {{ rent }} rent leaves the joint account: it goes down, your available to spend doesn't move.",
+          "example": "Example: the {{ rent }} rent takes the joint account from {{ from }} to {{ to }}, your available to spend doesn't move."
+        },
+        "share": {
+          "title": "Your share comes out of your budget",
+          "body": "Your {{ share }} share is an expense in your budget, paid into the joint account: your available to spend drops once, the joint account goes up.",
+          "example": "Example: your {{ share }} share takes your available to spend from {{ availableFrom }} to {{ availableTo }} and the joint account from {{ accountFrom }} to {{ accountTo }}."
+        }
       }
     }
   },

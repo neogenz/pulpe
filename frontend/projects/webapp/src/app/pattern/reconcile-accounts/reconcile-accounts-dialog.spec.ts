@@ -17,7 +17,7 @@ import {
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { STORAGE_KEYS } from '@core/storage';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -111,6 +111,9 @@ async function setup(
     accounts?: Asset[];
     recordSnapshots?: AssetApi['recordSnapshots$'];
     showGuide?: boolean;
+    /** The « I no longer change your accounts' values » notice: seen unless a case is about it. */
+    noticeSeen?: boolean;
+    defaultAccountId?: string | null;
     /** Names and sides remembered on this device. */
     free?: { name: string; side: 'own' | 'owe' }[];
     /** What the reasons sheet answers. */
@@ -121,6 +124,12 @@ async function setup(
   } = {},
 ) {
   localStorage.clear();
+  if (options.noticeSeen !== false) {
+    localStorage.setItem(
+      STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN,
+      JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
+    );
+  }
   if (options.free) {
     localStorage.setItem(
       STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS,
@@ -221,6 +230,7 @@ async function setup(
         useValue: {
           payDayOfMonth: signal(options.payDayOfMonth ?? null),
           currency: signal('CHF'),
+          defaultAccountId: signal(options.defaultAccountId ?? null),
         },
       },
     ],
@@ -1744,6 +1754,150 @@ describe('ReconcileAccountsDialog', () => {
       expect(recordAdjustment).toHaveBeenCalledTimes(1);
       expect(view.postHog.captureEvent).not.toHaveBeenCalled();
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the values notice (PUL-394)', () => {
+    const WITH_DEFAULT =
+      'Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
+    const WITHOUT_DEFAULT =
+      'Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
+    const SETTLED = { ...REALIZED, balance: 300 };
+    const isNoticeSeen = (view: Awaited<ReturnType<typeof setup>>) =>
+      view.fixture.debugElement.injector
+        .get(StorageService)
+        .get<boolean>(STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN);
+    const notice = (view: Awaited<ReturnType<typeof setup>>) =>
+      view.byTestId('reconcile-values-notice');
+
+    // Types 300 on the first row, which matches the realized balance, and finishes.
+    async function finish(view: Awaited<ReturnType<typeof setup>>) {
+      await view.type(view.allByTestId('reconcile-amount-input')[0], '300');
+      await view.click(view.byTestId('reconcile-next-button'));
+      await view.click(view.byTestId('reconcile-finish-button'));
+      await view.render();
+    }
+
+    it('CA8: shows the notice in place of the steps when a followed account ended the first comparison, and closes on « Compris »', async () => {
+      const view = await setup({
+        accounts: [UBS],
+        realized: SETTLED,
+        noticeSeen: false,
+        defaultAccountId: UBS_ID,
+      });
+
+      await finish(view);
+
+      expect(notice(view)?.textContent).toContain(WITH_DEFAULT);
+      expect(view.host.classList).toContain('notice-open');
+      expect(
+        view.byTestId('reconcile-values-notice-done')?.textContent?.trim(),
+      ).toBe('Compris');
+      expect(view.dialogRef.close).not.toHaveBeenCalled();
+      expect(isNoticeSeen(view)).toBe(true);
+
+      await view.click(view.byTestId('reconcile-values-notice-done'));
+
+      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA8: drops « un mouvement où tu as choisi un compte » only with a default account', async () => {
+      const view = await setup({
+        accounts: [UBS],
+        realized: SETTLED,
+        noticeSeen: false,
+      });
+
+      await finish(view);
+
+      expect(notice(view)?.textContent).toContain(WITHOUT_DEFAULT);
+    });
+
+    it('CA8: sends the completion once and still saves the followed accounts once', async () => {
+      const view = await setup({
+        accounts: [UBS, POSTFINANCE],
+        realized: SETTLED,
+        noticeSeen: false,
+      });
+      await view.click(view.byTestId('reconcile-remove-button'));
+
+      await finish(view);
+
+      expect(notice(view)).not.toBeNull();
+      expect(
+        view.postHog.captureEvent.mock.calls.filter(
+          ([name]) =>
+            name === ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_COMPLETED,
+        ),
+      ).toHaveLength(1);
+      expect(view.assetApi.update$).toHaveBeenCalledTimes(1);
+      expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
+        inPulpe: false,
+      });
+    });
+
+    it('CA8: reads « followed before » at the opening, whatever the comparison stops following', async () => {
+      const view = await setup({
+        accounts: [UBS],
+        free: [{ name: 'Cash', side: 'own' }],
+        realized: SETTLED,
+        noticeSeen: false,
+      });
+      await view.click(view.byTestId('reconcile-remove-button'));
+
+      await finish(view);
+
+      expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
+        inPulpe: false,
+      });
+      expect(notice(view)).not.toBeNull();
+    });
+
+    it('CA8: closes as before when the notice was already seen', async () => {
+      const view = await setup({ accounts: [UBS], realized: SETTLED });
+
+      await finish(view);
+
+      expect(notice(view)).toBeNull();
+      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA8: closes and marks the notice seen when no account was followed', async () => {
+      const view = await setup({
+        accounts: [REVOLUT],
+        realized: SETTLED,
+        noticeSeen: false,
+      });
+
+      await finish(view);
+
+      expect(notice(view)).toBeNull();
+      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
+      expect(isNoticeSeen(view)).toBe(true);
+    });
+
+    it('CA8: closes without deciding when the accounts were not read', async () => {
+      const view = await setup({ realized: SETTLED, noticeSeen: false });
+
+      await finish(view);
+
+      expect(notice(view)).toBeNull();
+      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
+      expect(isNoticeSeen(view)).toBeNull();
+    });
+
+    it('closes the notice on Escape or a click outside', async () => {
+      const view = await setup({
+        accounts: [UBS],
+        realized: SETTLED,
+        noticeSeen: false,
+      });
+      await finish(view);
+
+      view.keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+      view.backdropClick.next(new MouseEvent('click'));
+
+      expect(view.dialogRef.close).toHaveBeenCalledTimes(2);
     });
   });
 

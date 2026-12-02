@@ -1284,6 +1284,11 @@
         "savingsSample": "Compte épargne",
         "toRemove": "À retirer",
         "reviewAccounts": "Revoir mes comptes"
+      },
+      "valuesNotice": {
+        "withDefault": "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "withoutDefault": "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "done": "Compris"
       }
     }
   },
@@ -1749,6 +1754,36 @@
         "toDeleted": "Virement vers un compte supprimé",
         "fromDeleted": "Virement d'un compte supprimé",
         "creationDeleted": "Création d'un compte supprimé"
+      },
+      "subtitle": "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent."
+    },
+    "separatedGuide": {
+      "next": "Suivant",
+      "skip": "Passer",
+      "done": "Compris",
+      "stepOf": "Étape {{ step }} sur 3",
+      "help": "Comment ça marche ?",
+      "sample": {
+        "account": "Compte commun",
+        "rent": "Loyer",
+        "share": "Ta part"
+      },
+      "scenes": {
+        "separate": {
+          "title": "De l'argent à suivre, pas à dépenser",
+          "body": "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.",
+          "example": "Exemple : disponible à dépenser {{ available }}, compte commun {{ account }}, séparé du budget."
+        },
+        "spend": {
+          "title": "Ses dépenses ne touchent que lui",
+          "body": "Le loyer de {{ rent }} part du compte commun : il baisse, ton disponible ne bouge pas.",
+          "example": "Exemple : le loyer de {{ rent }} fait passer le compte commun de {{ from }} à {{ to }}, ton disponible ne bouge pas."
+        },
+        "share": {
+          "title": "Ta part sort de ton budget",
+          "body": "Ta part de {{ share }} est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.",
+          "example": "Exemple : ta part de {{ share }} fait passer ton disponible de {{ availableFrom }} à {{ availableTo }} et le compte commun de {{ accountFrom }} à {{ accountTo }}."
+        }
       }
     }
   },

@@ -37,6 +37,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
@@ -58,6 +59,8 @@ import {
   type AssetFormValue,
 } from './asset-form-dialog.schema';
 import { formatEntryDate } from '@core/date/entry-date';
+import { SeparatedGuideDialog } from './separated-guide-dialog';
+import type { SeparatedGuideSource } from './separated-guide.model';
 
 export interface AssetFormDialogData {
   categories: AssetCategory[];
@@ -251,6 +254,15 @@ export interface AssetFormDialogData {
                 }}
               </p>
             }
+            <button
+              matButton
+              type="button"
+              class="self-start"
+              (click)="openGuide('help')"
+              data-testid="separated-guide-link"
+            >
+              {{ 'netWorth.separatedGuide.help' | transloco }}
+            </button>
           </div>
         }
 
@@ -323,6 +335,8 @@ export class AssetFormDialog {
   readonly #locale = inject(LOCALE_ID);
   readonly #assetApi = inject(AssetApi);
   readonly #dialog = inject(MatDialog);
+  readonly #storage = inject(StorageService);
+  #isGuideOpen = false;
   protected readonly isNetWorthEnabled = inject(
     PostHogService,
   ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
@@ -465,6 +479,37 @@ export class AssetFormDialog {
 
   protected setCountedInBudget(countedInBudget: boolean): void {
     this.model.update((m) => ({ ...m, countedInBudget }));
+    if (
+      !countedInBudget &&
+      !this.#storage.get<boolean>(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
+    ) {
+      void this.openGuide('auto');
+    }
+  }
+
+  /** Opens over the form, which stays as it is: the guide saves nothing. */
+  protected async openGuide(source: SeparatedGuideSource): Promise<void> {
+    if (this.#isGuideOpen) return;
+    this.#isGuideOpen = true;
+    this.#storage.set(STORAGE_KEYS.SEPARATED_GUIDE_SEEN, true);
+    try {
+      const dialogRef = this.#dialog.open(SeparatedGuideDialog, {
+        data: { source },
+        ariaLabelledBy: 'separated-guide-title',
+        ...(this.isFullScreen
+          ? {
+              panelClass: 'full-screen-dialog',
+              width: '100dvw',
+              maxWidth: '100dvw',
+              height: '100dvh',
+              maxHeight: '100dvh',
+            }
+          : { width: '560px', maxWidth: 'calc(100vw - 48px)' }),
+      });
+      await firstValueFrom(dialogRef.afterClosed());
+    } finally {
+      this.#isGuideOpen = false;
+    }
   }
 
   protected setFundedFrom(fundedFromAssetId: string | null): void {

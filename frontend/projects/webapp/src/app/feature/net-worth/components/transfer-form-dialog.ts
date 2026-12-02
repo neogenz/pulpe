@@ -67,13 +67,23 @@ export type TransferFormDialogData = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="flex items-start justify-between gap-2">
-      <h2
-        mat-dialog-title
-        class="ph-no-capture text-headline-small"
-        data-testid="transfer-title"
-      >
-        {{ title() | transloco: titleParams() }}
-      </h2>
+      <div class="flex flex-col">
+        <h2
+          mat-dialog-title
+          class="ph-no-capture text-headline-small"
+          data-testid="transfer-title"
+        >
+          {{ title() | transloco: titleParams() }}
+        </h2>
+        @if (!isCreationLine && !isConfirmingDelete()) {
+          <p
+            class="m-0 px-6 text-body-medium text-on-surface-variant"
+            data-testid="transfer-subtitle"
+          >
+            {{ 'netWorth.transfer.subtitle' | transloco }}
+          </p>
+        }
+      </div>
       @if (isFullScreen) {
         <button
           matIconButton

@@ -42,10 +42,11 @@ import { filter, firstValueFrom, merge } from 'rxjs';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { loadNetWorth } from '@core/asset/net-worth';
-import { StorageService } from '@core/storage';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
+import { valuesNoticeOutcome } from './reconcile-values-notice';
 import { ReconcileGuide } from './reconcile-guide';
 import {
   isEmptyPlan,
@@ -173,6 +174,7 @@ type Step = 1 | 2;
   host: {
     class: 'pulpe-reconcile-dialog',
     '[class.guide-open]': 'guideSource() !== null',
+    '[class.notice-open]': 'valuesNotice() !== null',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -193,6 +195,8 @@ export class ReconcileAccountsDialog {
   private readonly scrollContent =
     viewChild<ElementRef<HTMLElement>>('scrollContent');
   private readonly accountsStep = viewChild(ReconcileAccountsStep);
+  private readonly noticeText =
+    viewChild<ElementRef<HTMLElement>>('noticeText');
 
   protected readonly step = signal<Step>(1);
   // The guide is a view of this dialog, not another one: the steps below keep
@@ -200,6 +204,10 @@ export class ReconcileAccountsDialog {
   protected readonly guideSource = signal<GuideSource | null>(
     this.data.showGuide ? 'auto' : null,
   );
+  // Last page of the first comparison on this device, for who followed an account before it.
+  protected readonly valuesNotice = signal<
+    'withDefault' | 'withoutDefault' | null
+  >(null);
   readonly #items = this.data.netWorth?.items ?? [];
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
   // Read again after each pointing or choice: a separated account's value moves with it.
@@ -615,6 +623,28 @@ export class ReconcileAccountsDialog {
     );
     // Once, behind #isDone: a second plan would read links the first one already changed.
     void this.#saveLinks();
+    const outcome = valuesNoticeOutcome({
+      hasSeen:
+        this.#storage.get<boolean>(
+          STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN,
+        ) === true,
+      followedBefore:
+        this.data.netWorth === null ? null : this.#followed.length > 0,
+    });
+    if (outcome !== 'none') {
+      this.#storage.set(STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN, true);
+    }
+    if (outcome === 'show') {
+      afterNextRender(() => this.noticeText()?.nativeElement.focus(), {
+        injector: this.#injector,
+      });
+      this.valuesNotice.set(
+        this.#userSettings.defaultAccountId() === null
+          ? 'withoutDefault'
+          : 'withDefault',
+      );
+      return;
+    }
     this.#dialogRef.close();
   }
 

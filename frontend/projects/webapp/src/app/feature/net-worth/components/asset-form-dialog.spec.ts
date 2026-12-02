@@ -9,7 +9,7 @@ import {
   MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
 import {
@@ -19,10 +19,12 @@ import {
 } from '@app/testing/net-worth-fixtures';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetFormDialog, type AssetFormDialogData } from './asset-form-dialog';
+import { SeparatedGuideDialog } from './separated-guide-dialog';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 
@@ -54,6 +56,7 @@ describe('AssetFormDialog', () => {
   function render(
     data: AssetFormDialogData,
     defaultAccountId: string | null = null,
+    netWorthEnabled = true,
   ): ComponentFixture<AssetFormDialog> {
     TestBed.configureTestingModule({
       imports: [AssetFormDialog],
@@ -75,7 +78,9 @@ describe('AssetFormDialog', () => {
         { provide: MAT_DIALOG_DATA, useValue: data },
         {
           provide: PostHogService,
-          useValue: { isFeatureEnabled: vi.fn().mockReturnValue(true) },
+          useValue: {
+            isFeatureEnabled: vi.fn().mockReturnValue(netWorthEnabled),
+          },
         },
         {
           provide: UserSettingsStore,
@@ -128,6 +133,11 @@ describe('AssetFormDialog', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    // The guide opens by itself once per device: the other cases start with it seen.
+    localStorage.setItem(
+      STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
+      JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
+    );
     close.mockClear();
     budgetImpact$.mockReset();
     openDialog.mockReset();
@@ -517,6 +527,162 @@ describe('AssetFormDialog', () => {
       expect(
         fixture.nativeElement.querySelector('mat-hint').textContent,
       ).toContain('Ta dernière saisie : 400.00 CHF, le 3\u00a0novembre');
+    });
+  });
+
+  describe('separated guide (PUL-394)', () => {
+    const TOGGLE = 'asset-counted-in-budget-toggle';
+    const flip = (fixture: ComponentFixture<AssetFormDialog>) => {
+      byTestId(fixture, TOGGLE).querySelector<HTMLElement>('button')!.click();
+      fixture.detectChanges();
+    };
+    const isSeen = () =>
+      TestBed.inject(StorageService).get<boolean>(
+        STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
+      );
+    const guideOpenings = () =>
+      openDialog.mock.calls.filter(([view]) => view === SeparatedGuideDialog);
+
+    beforeEach(() => {
+      localStorage.clear();
+      openDialog.mockReturnValue({ afterClosed: () => of(undefined) });
+    });
+
+    it.each([
+      ['editing', { categories, assets: [asset], asset }],
+      ['creating', { categories, assets: [] }],
+    ] as const)(
+      'CA1: opens over the form once when the toggle goes to « non » (%s), before anything is saved',
+      (_label, data) => {
+        const fixture = render({ ...data, assets: [...data.assets] });
+
+        flip(fixture);
+
+        expect(guideOpenings()).toHaveLength(1);
+        const [, config] = guideOpenings()[0];
+        expect(config.data).toEqual({ source: 'auto' });
+        expect(config.ariaLabelledBy).toBe('separated-guide-title');
+        expect(config.width).toBe('560px');
+        expect(close).not.toHaveBeenCalled();
+      },
+    );
+
+    it('CA1: takes the form size on a phone', () => {
+      const fixture = render({
+        categories,
+        assets: [asset],
+        asset,
+        isFullScreen: true,
+      });
+
+      flip(fixture);
+
+      expect(guideOpenings()[0][1].panelClass).toBe('full-screen-dialog');
+    });
+
+    it('marks the guide seen as it opens, not when it closes', () => {
+      openDialog.mockReturnValue({ afterClosed: () => NEVER });
+      const fixture = render({ categories, assets: [asset], asset });
+      expect(isSeen()).toBeNull();
+
+      flip(fixture);
+
+      expect(isSeen()).toBe(true);
+    });
+
+    it('CA5: gives the form back as it was left, on « non », with nothing saved', () => {
+      const fixture = render({ categories, assets: [asset], asset });
+
+      flip(fixture);
+      fixture.detectChanges();
+
+      expect(
+        byTestId(fixture, TOGGLE)
+          .querySelector('button')!
+          .getAttribute('aria-checked'),
+      ).toBe('false');
+      expect(byTestId(fixture, 'asset-separated-hint')).not.toBeNull();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('CA6: does not open by itself once seen on this device', () => {
+      localStorage.setItem(
+        STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
+        JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
+      );
+      const fixture = render({ categories, assets: [asset], asset });
+
+      flip(fixture);
+
+      expect(guideOpenings()).toHaveLength(0);
+    });
+
+    it('CA6: does not open again on « oui » then « non » once seen', () => {
+      const fixture = render({ categories, assets: [asset], asset });
+
+      flip(fixture);
+      flip(fixture);
+      flip(fixture);
+
+      expect(guideOpenings()).toHaveLength(1);
+    });
+
+    it('does not open by itself when the account is already separate, nor when going back to « oui »', () => {
+      const fixture = render({
+        categories,
+        assets: [asset],
+        asset: { ...asset, separatedFromBudget: true },
+      });
+      expect(guideOpenings()).toHaveLength(0);
+
+      flip(fixture);
+
+      expect(guideOpenings()).toHaveLength(0);
+    });
+
+    it.each([
+      ['« oui »', false],
+      ['« non »', true],
+    ])(
+      'CA6: « Comment ça marche ? » opens it on %s with the help source',
+      (_label, separated) => {
+        const fixture = render({
+          categories,
+          assets: [asset],
+          asset: { ...asset, separatedFromBudget: separated },
+        });
+        localStorage.setItem(
+          STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
+          JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
+        );
+
+        byTestId(fixture, 'separated-guide-link').click();
+
+        expect(guideOpenings()).toHaveLength(1);
+        expect(guideOpenings()[0][1].data).toEqual({ source: 'help' });
+        expect(isSeen()).toBe(true);
+      },
+    );
+
+    it('opens a single guide when the link is pressed twice', () => {
+      openDialog.mockReturnValue({ afterClosed: () => NEVER });
+      const fixture = render({ categories, assets: [asset], asset });
+
+      byTestId(fixture, 'separated-guide-link').click();
+      byTestId(fixture, 'separated-guide-link').click();
+
+      expect(guideOpenings()).toHaveLength(1);
+    });
+
+    it('shows neither the toggle nor the link when the feature is off', () => {
+      const fixture = render(
+        { categories, assets: [asset], asset },
+        null,
+        false,
+      );
+
+      expect(byTestId(fixture, TOGGLE)).toBeNull();
+      expect(byTestId(fixture, 'separated-guide-link')).toBeNull();
     });
   });
 

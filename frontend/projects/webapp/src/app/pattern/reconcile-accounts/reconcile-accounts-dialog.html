@@ -1,5 +1,22 @@
 @if (guideSource(); as source) {
 <pulpe-reconcile-guide [source]="source" (finished)="leaveGuide()" />
+} @if (valuesNotice(); as notice) {
+<section class="values-notice" data-testid="reconcile-values-notice">
+  <h2 mat-dialog-title class="reconcile-title">
+    {{ 'currentMonth.reconcile.title' | transloco }}
+  </h2>
+  <p #noticeText tabindex="-1" class="values-notice-text">
+    {{ 'currentMonth.reconcile.valuesNotice.' + notice | transloco }}
+  </p>
+  <button
+    matButton="filled"
+    class="values-notice-done"
+    (click)="close()"
+    data-testid="reconcile-values-notice-done"
+  >
+    {{ 'currentMonth.reconcile.valuesNotice.done' | transloco }}
+  </button>
+</section>
 }
 
 <header class="reconcile-header" [class.has-back]="step() === 2">

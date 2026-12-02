@@ -174,6 +174,9 @@ describe('TransferFormDialog', () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
       expect(text(fixture, 'transfer-title')).toBe('Noter un virement');
+      expect(text(fixture, 'transfer-subtitle')).toBe(
+        "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.",
+      );
       expect(select(fixture, 'from')).toBe('Compte courant');
       expect(select(fixture, 'to')).toBe('Revolut');
       expect(submit(fixture).disabled).toBe(true);
@@ -333,6 +336,9 @@ describe('TransferFormDialog', () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
 
       expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
+      expect(text(fixture, 'transfer-subtitle')).toBe(
+        "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.",
+      );
       expect(select(fixture, 'from')).toBe('Compte courant');
       expect(select(fixture, 'to')).toBe('Revolut');
       expect(
@@ -407,6 +413,7 @@ describe('TransferFormDialog', () => {
       fixture.detectChanges();
 
       expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
+      expect(byTestId(fixture, 'transfer-subtitle')).toBeNull();
       expect(effectLines(fixture)).toEqual([
         'Compte courant : 4’300 → 5’000',
         'Revolut : 900 → 200',
@@ -477,6 +484,7 @@ describe('TransferFormDialog', () => {
       expect(text(fixture, 'transfer-title')).toBe(
         'Création de Chantier Martin',
       );
+      expect(byTestId(fixture, 'transfer-subtitle')).toBeNull();
       expect(byTestId(fixture, 'transfer-from-select')).toBeNull();
       expect(
         (byTestId(fixture, 'transfer-from-readonly') as HTMLInputElement).value,

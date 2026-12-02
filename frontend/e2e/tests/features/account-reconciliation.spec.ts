@@ -10,20 +10,35 @@ import {
 import { enableFeatureFlags } from '../../utils/feature-flags';
 
 const GUIDE_SEEN_KEY = 'pulpe-reconcile-guide-seen';
+const VALUES_NOTICE_SEEN_KEY = 'pulpe-reconcile-values-notice-seen';
 
 // The guide opens by itself on a first open: only the flows that start on step 1
-// call this. First-open scenarios start with no key at all.
-async function markGuideSeen(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        version: 1,
-        data: true,
-        updatedAt: new Date().toISOString(),
-      }),
-    );
-  }, GUIDE_SEEN_KEY);
+// call this. First-open scenarios start with no key at all. The values notice
+// that ends a first comparison with a followed account is seen too, unless the
+// scenario is about it.
+async function markGuideSeen(
+  page: Page,
+  { valuesNotice = true }: { valuesNotice?: boolean } = {},
+): Promise<void> {
+  await page.addInitScript(
+    ([keys]) => {
+      for (const key of keys) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            data: true,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+      }
+    },
+    [
+      valuesNotice
+        ? [GUIDE_SEEN_KEY, VALUES_NOTICE_SEEN_KEY]
+        : [GUIDE_SEEN_KEY],
+    ],
+  );
 }
 
 // The comparison calls no reconciliation endpoint: each call sent is
@@ -896,6 +911,43 @@ for (const viewport of VIEWPORTS) {
 
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
     expect(calls).toEqual([]);
+  });
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`says once that the comparison no longer changes the accounts' values, after a first comparison with a followed account (${viewport.name})`, async ({
+    authenticatedPage: page,
+    currentMonthPage,
+  }) => {
+    await markGuideSeen(page, { valuesNotice: false });
+    await mockNetWorth(page);
+    await watchReconciliationCalls(page);
+    await page.clock.setFixedTime(new Date());
+    await mockMonthOf900(page);
+    await page.setViewportSize(viewport);
+    await currentMonthPage.goto();
+    await compareWith(page, '900');
+    await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
+      'Pareil des deux côtés',
+    );
+
+    await page.getByTestId('reconcile-finish-button').click();
+
+    const notice = page.getByTestId('reconcile-values-notice');
+    await expect(notice).toContainText(
+      'Je ne change plus la valeur de tes comptes dans Mon patrimoine',
+    );
+    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
+    await page.getByTestId('reconcile-values-notice-done').click();
+    await expect(notice).toBeHidden();
+    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
+
+    await page.getByTestId('hero-reconcile-button').click();
+    await page.getByTestId('reconcile-amount-input').first().fill('900');
+    await page.getByTestId('reconcile-next-button').click();
+    await page.getByTestId('reconcile-finish-button').click();
+    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
+    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
   });
 }
 

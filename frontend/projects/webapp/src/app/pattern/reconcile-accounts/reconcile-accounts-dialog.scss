@@ -12,6 +12,33 @@
   display: none;
 }
 
+// Same for the notice that ends the first comparison on a device.
+:host(.notice-open) > :not(.values-notice) {
+  display: none;
+}
+
+.values-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 28px 24px;
+}
+
+.values-notice-text {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface-variant);
+  text-wrap: pretty;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.values-notice-done {
+  align-self: flex-end;
+}
+
 .reconcile-header {
   display: flex;
   align-items: center;
