@@ -4,7 +4,7 @@ import {
   type SupportedCurrency,
   type TransactionKind,
 } from "pulpe-shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
 import { Button, Text, TextInput, useTheme } from "react-native-paper";
@@ -27,6 +27,7 @@ import {
   useAccountSelection,
   useCounterpartChoices,
 } from "@/features/net-worth/use-account-selection";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
@@ -179,6 +180,10 @@ export function BudgetLineSheet({
   const mutation = isSpreading ? spread : isEditing ? update : create;
   const details = useBudgetDetails(budgetId);
   const effectContext = useEffectContext(details.data?.separatedAccounts);
+  // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
+  useEffect(() => {
+    if (isVisible) void refetchStaleNetWorth();
+  }, [isVisible]);
   const effect =
     details.data === undefined ||
     isSpreading ||

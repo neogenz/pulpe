@@ -14,6 +14,7 @@ import {
 
 import { BudgetLineSheet } from "./budget-line-sheet";
 
+const mockRefetchStaleNetWorth = jest.fn();
 let mockAccounts: {
   isFlagOn: boolean;
   defaultAccountId: string | null;
@@ -24,6 +25,7 @@ jest.mock("@/core/observability/feature-flags", () => ({
 }));
 jest.mock("@/features/net-worth/net-worth-queries", () => ({
   useNetWorth: () => ({ data: { assets: mockAccounts.assets } }),
+  refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => ({
@@ -157,6 +159,15 @@ async function fill(
     name,
   );
 }
+
+it("rereads the stale accounts each time the sheet opens, so the impact is not computed from an old net worth", async () => {
+  const view = await render(
+    <BudgetLineSheet {...baseProps} isVisible={false} />,
+  );
+  expect(mockRefetchStaleNetWorth).not.toHaveBeenCalled();
+  await view.rerender(<BudgetLineSheet {...baseProps} isVisible />);
+  expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
+});
 
 it("creates a forecast and clears its amount for the next one", async () => {
   const view = await render(<BudgetLineSheet {...baseProps} />);

@@ -20,7 +20,6 @@ import type { CurrentMonthViewModel } from "@/features/current-month/current-mon
 import { ReconcileAccountsSheet } from "@/features/current-month/components/reconcile-accounts-sheet";
 import { RealizedBalanceSheet } from "@/features/current-month/components/realized-balance-sheet";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
-import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
 import type { MonthLedger } from "../month-impact";
@@ -160,13 +159,11 @@ export const BudgetDetailOverlays = forwardRef<
         // Above the month tabs, which sit one layer over the list: the scrim
         // has to dim the whole page, tabs included, while the menu is open.
         style={styles.fabGroup}
-        // A pointing only marks the accounts stale; these sheets stay mounted, so reread when they open.
         actions={[
           {
             icon: "calendar-check",
             label: t("budgets.mutations.forecastAction"),
             onPress: () => {
-              void refetchStaleNetWorth();
               setLineSheetVisible(true);
             },
             testID: "budget-add-forecast",
@@ -175,7 +172,6 @@ export const BudgetDetailOverlays = forwardRef<
             icon: "cash",
             label: t("budgets.mutations.activityAction"),
             onPress: () => {
-              void refetchStaleNetWorth();
               setTransactionSheetVisible(true);
             },
             testID: "budget-add-activity",

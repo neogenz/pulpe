@@ -10,6 +10,7 @@ import {
 
 import { TransactionSheet } from "./transaction-sheet";
 
+const mockRefetchStaleNetWorth = jest.fn();
 let mockAccounts: {
   isFlagOn: boolean;
   assets: ReturnType<typeof contractAssets>;
@@ -19,6 +20,7 @@ jest.mock("@/core/observability/feature-flags", () => ({
 }));
 jest.mock("@/features/net-worth/net-worth-queries", () => ({
   useNetWorth: () => ({ data: { assets: mockAccounts.assets } }),
+  refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
 }));
 
 const mockCreate = {
@@ -194,6 +196,15 @@ async function fill(
     name,
   );
 }
+
+it("rereads the stale accounts each time the sheet opens, so the impact is not computed from an old net worth", async () => {
+  const view = await render(
+    <TransactionSheet {...baseProps} isVisible={false} />,
+  );
+  expect(mockRefetchStaleNetWorth).not.toHaveBeenCalled();
+  await view.rerender(<TransactionSheet {...baseProps} isVisible />);
+  expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
+});
 
 it("creates the visible operation with its date and tags", async () => {
   const view = await render(<TransactionSheet {...baseProps} />);

@@ -29,6 +29,7 @@ import { useCurrencyRate } from "@/features/account/currency-queries";
 import { useSavingsGoalWithdrawalOptions } from "@/features/savings-goals/goals-queries";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import {
   effectOf,
@@ -263,6 +264,10 @@ export function TransactionSheet({
   useEffect(() => {
     if (isVisible && !isEditing) void loadFirstMovementState();
   }, [isVisible, isEditing]);
+  // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
+  useEffect(() => {
+    if (isVisible) void refetchStaleNetWorth();
+  }, [isVisible]);
   const mutation = isEditing ? update : create;
   // An allocated operation must keep its envelope's kind: the server refuses
   // the mismatch, and the envelope is the reason the user opened this form.

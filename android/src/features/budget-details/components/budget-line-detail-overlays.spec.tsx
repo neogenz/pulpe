@@ -161,14 +161,12 @@ it("owns add, edit, activity removal and undo transitions", async () => {
   expect(mockUndo).toHaveBeenCalledTimes(1);
 });
 
-it("rereads a net worth a pointing left stale when an announcement or add sheet opens", async () => {
+it("rereads a net worth a pointing left stale when the delete announcement opens", async () => {
   const { ref } = await renderOverlays();
   mockRefetchStaleNetWorth.mockClear();
 
   await act(() => ref.current?.confirmDelete());
   expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
-  await act(() => ref.current?.addTransaction());
-  expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(2);
 });
 
 it("says what a deletion does to the disponible before it happens", async () => {

@@ -102,14 +102,10 @@ export const BudgetLineDetailOverlays = forwardRef<
   const [hasToggleFailed, setToggleFailed] = useState(false);
   const [failure, setFailure] = useState<"deletePair" | null>(null);
 
-  // A pointing only marks the accounts stale; the sheets stay mounted, so reread when they open.
   useImperativeHandle(ref, () => ({
     editLine: () => setEditVisible(true),
     editTransaction: setEdited,
-    addTransaction: () => {
-      void refetchStaleNetWorth();
-      setAddVisible(true);
-    },
+    addTransaction: () => setAddVisible(true),
     showSpread: () => setSpreadVisible(true),
     showOccurrences: () => setOccurrencesVisible(true),
     postpone: () => setPostponeVisible(true),
