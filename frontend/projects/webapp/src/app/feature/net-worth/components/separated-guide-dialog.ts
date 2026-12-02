@@ -101,7 +101,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
             <div class="flow rise" style="--i: 1">
               <span class="pill out"
                 >{{ 'netWorth.separatedGuide.sample.rent' | transloco }}
-                {{ format(sample.rent) }} ↗</span
+                {{ format(sample.rent) }}</span
               >
             </div>
             <div class="card account">
@@ -136,7 +136,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
             <div class="flow rise" style="--i: 1">
               <span class="pill in"
                 >{{ 'netWorth.separatedGuide.sample.share' | transloco }}
-                {{ format(sample.share) }} ↘</span
+                {{ format(sample.share) }}</span
               >
             </div>
             <div class="card account">

@@ -148,6 +148,7 @@ describe('SeparatedGuideDialog', () => {
     );
     expect(scene()).toContain('Ton disponible ne bouge pas');
     expect(scene()).toContain(`Loyer ${fmt(2400)}`);
+    expect(scene()).not.toMatch(/[↗↘]/);
   });
 
   it('should move both figures on scene 3', async () => {
@@ -162,6 +163,7 @@ describe('SeparatedGuideDialog', () => {
       `${fmt(figures.accountAfterRent)} → ${fmt(figures.accountAfterShare)}`,
     );
     expect(scene()).toContain(`Ta part ${fmt(1500)}`);
+    expect(scene()).not.toMatch(/[↗↘]/);
   });
 
   it('should read each example as one sentence, with the figures of the currency', async () => {
