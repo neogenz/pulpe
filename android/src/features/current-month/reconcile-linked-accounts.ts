@@ -41,7 +41,7 @@ export function useReconcileLinkedAccounts(
 
 /**
  * The separated accounts « Choisir » offers, with their current value: read
- * again at each opening and after each pointing, and kept while it reads.
+ * again at each opening, after each pointing and after each choice, and kept while it reads.
  */
 export function useReconcileSeparatedAccounts(
   isOpen: boolean,

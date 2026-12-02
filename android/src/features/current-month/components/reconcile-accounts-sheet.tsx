@@ -160,6 +160,8 @@ export function ReconcileAccountsSheet({
   // This comparison's choice only: nothing stores it for the next one.
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [isSeparatedOpen, setSeparatedOpen] = useState(false);
+  // The re-read launched by « Choisir » or « Réessayer »: the gap must not be noted on old values meanwhile.
+  const [isRereading, setRereading] = useState(false);
   const chosen = separated.filter(({ id }) => chosenIds.includes(id));
   const isRereadStale = hasRereadFailed && chosen.length > 0;
   // My accounts as this opening found them: its rows are seeded once, and a
@@ -246,7 +248,7 @@ export function ReconcileAccountsSheet({
     summary.hasOwe && comparison !== null && comparison.gap < 0
       ? summary.oweCents / 100
       : null;
-  const isBusy = create.isPending || checkingId !== null;
+  const isBusy = create.isPending || checkingId !== null || isRereading;
 
   // The accounts I finished with, written to Mon patrimoine. A refusal only
   // says so: the reconciliation stays done.
@@ -445,7 +447,12 @@ export function ReconcileAccountsSheet({
   }
 
   async function retryReread() {
-    setRereadFailed(!(await reread()));
+    setRereading(true);
+    try {
+      setRereadFailed(!(await reread()));
+    } finally {
+      setRereading(false);
+    }
   }
 
   function record() {

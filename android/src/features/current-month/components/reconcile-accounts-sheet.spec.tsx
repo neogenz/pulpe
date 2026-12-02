@@ -1771,6 +1771,31 @@ describe("separated accounts (PUL-391)", () => {
     expect(mockNetWorth.refetch).not.toHaveBeenCalled();
   });
 
+  it("lets no gap be noted while the re-read on choosing is pending", async () => {
+    offered(dupont);
+    const view = await renderSheet(FIVE_THOUSAND, [], [], false, [
+      section("dupont", [carreleur]),
+    ]).view;
+    let settle: (value: { isError: boolean }) => void = () => {};
+    mockNetWorth.refetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await choose(view, "dupont");
+    await reachVerdict(view, "22000");
+    await fireEvent.press(
+      view.getByText("home.reconcile.compare.noExpenseMatches"),
+    );
+    expect(view.queryByText(NOTE_EXPENSE)).toBeNull();
+
+    await act(async () => settle({ isError: false }));
+    await fireEvent.press(
+      view.getByText("home.reconcile.compare.noExpenseMatches"),
+    );
+    expect(view.getByText(NOTE_EXPENSE)).toBeTruthy();
+  });
+
   describe("when the values cannot be read again", () => {
     const STALE = "home.reconcile.compare.separatedStale";
     const RETRY = "home.reconcile.compare.separatedRetry";
