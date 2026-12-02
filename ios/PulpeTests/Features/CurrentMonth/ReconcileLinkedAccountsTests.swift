@@ -139,7 +139,7 @@ struct ReconcileLinkedAccountsTests {
         ])
     }
 
-    @Test func plannedWriteAtTheNotice_isNotRepeatedWhenTheSheetCloses() async {
+    @Test func applyAccountLinks_writesOnceWhenCalledTwice() async {
         let service = MockAssetService()
         let store = AssetStore(service: service)
         let flow = makeFlow([bcge, revolut])
