@@ -9,12 +9,20 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
-import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import {
+  Button,
+  RadioButton,
+  Switch,
+  Text,
+  TextInput,
+  useTheme,
+} from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { AmountField } from "@/core/ui/amount-field";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
@@ -35,6 +43,7 @@ import {
   assetCreatePayload,
   assetDraftFrom,
   assetEdit,
+  asksBudgetFunding,
   choiceForName,
   defaultChoice,
   emptyAssetDraft,
@@ -42,10 +51,12 @@ import {
   heldBy,
   holdingChoices,
   isAssetDraftValid,
+  needsBudgetFundingAnswer,
   budgetShare,
   signedValue,
   STARTER_KEYS,
   typeOptions,
+  withFundingSource,
 } from "../asset-form-draft";
 import { AccountField } from "./account-field";
 import { budgetImpactMessage } from "../budget-impact-message";
@@ -134,7 +145,10 @@ export function AssetFormSheet({
   );
 
   const options = optionsFor(draft.direction);
-  const isSubmittable = isAssetDraftValid(draft) && !isSaving;
+  const isSubmittable =
+    isAssetDraftValid(draft) &&
+    !isSaving &&
+    !needsBudgetFundingAnswer(assets, draft, baseCurrency);
 
   function change(changes: Partial<typeof draft>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -219,7 +233,7 @@ export function AssetFormSheet({
       if (asset === undefined) {
         const categoryId = await resolveCategoryId(draft.category);
         await createAsset.mutateAsync(
-          assetCreatePayload(draft, categoryId, assets),
+          assetCreatePayload(draft, categoryId, assets, baseCurrency),
         );
       } else {
         const edit = assetEdit(draft, asset, held);
@@ -261,15 +275,15 @@ export function AssetFormSheet({
   // Only while the account stays in the budget: leaving it, the figure typed is its own.
   const showsBankBreakdown = held.length > 0 && draft.countsInBudget;
   const budgetPart = showsBankBreakdown ? budgetShare(draft, held) : null;
-  const asksHolding =
-    isEditing && draft.direction === "own" && !draft.countsInBudget;
-
+  const asksHolding = draft.direction === "own" && !draft.countsInBudget;
   const funding = fundingChoices(assets, draft);
   const asksFunding =
     !isEditing &&
     isFlagOn &&
     [...funding.own, ...funding.owe, ...funding.separated].length > 0;
   const fundedFrom = draft.fundedFromAssetId;
+  const asksBudgetAnswer =
+    asksFunding && asksBudgetFunding(assets, draft, baseCurrency);
   const fundedSentence = (() => {
     const value = signedValue(draft);
     if (
@@ -471,8 +485,71 @@ export function AssetFormSheet({
                 choices={funding}
                 value={draft.fundedFromAssetId}
                 noneLabel={t("netWorth.form.fundedNone")}
-                onChange={(fundedFromAssetId) => change({ fundedFromAssetId })}
+                onChange={(fundedFromAssetId) =>
+                  setDraft((current) =>
+                    withFundingSource(current, fundedFromAssetId),
+                  )
+                }
               />
+            )}
+            {fundedSentence !== null && (
+              <Text
+                variant="labelMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {fundedSentence}
+              </Text>
+            )}
+            {asksBudgetAnswer && (
+              <View testID="funded-from-budget" style={styles.countsField}>
+                <Text variant="bodyLarge">
+                  {t("netWorth.form.fundedFromBudget")}
+                </Text>
+                <RadioButton.Group
+                  value={
+                    draft.fundedFromBudget === null
+                      ? ""
+                      : draft.fundedFromBudget
+                        ? "yes"
+                        : "no"
+                  }
+                  onValueChange={(answer) =>
+                    change({ fundedFromBudget: answer === "yes" })
+                  }
+                >
+                  {(["yes", "no"] as const).map((answer) => (
+                    <View key={answer}>
+                      <RadioButton.Item
+                        value={answer}
+                        label={t(
+                          answer === "yes"
+                            ? "netWorth.form.fundedFromBudgetYes"
+                            : "netWorth.form.fundedFromBudgetNo",
+                        )}
+                        position="leading"
+                        labelStyle={styles.answerLabel}
+                        testID={`funded-from-budget-${answer}`}
+                      />
+                      <Text
+                        variant="labelMedium"
+                        style={[
+                          styles.answerEffect,
+                          { color: theme.colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {answer === "yes"
+                          ? t("netWorth.form.fundedFromBudgetYesEffect", {
+                              amount: formatCurrency(
+                                signedValue(draft) ?? 0,
+                                draft.currency,
+                              ),
+                            })
+                          : t("budgets.impact.neutral")}
+                      </Text>
+                    </View>
+                  ))}
+                </RadioButton.Group>
+              </View>
             )}
             {asksHolding && (
               <>
@@ -490,14 +567,6 @@ export function AssetFormSheet({
                   {t("netWorth.form.holdingAccountHint")}
                 </Text>
               </>
-            )}
-            {fundedSentence !== null && (
-              <Text
-                variant="labelMedium"
-                style={{ color: theme.colors.onSurfaceVariant }}
-              >
-                {fundedSentence}
-              </Text>
             )}
             {!draft.countsInBudget &&
               asset !== undefined &&
@@ -684,6 +753,8 @@ const styles = StyleSheet.create({
   toggleLabel: { flex: 1 },
   countsField: { gap: SPACING.xs },
   guideLink: { alignSelf: "flex-start" },
+  answerLabel: { textAlign: "left" },
+  answerEffect: { paddingLeft: SPACING.xl + SPACING.xs },
   typeField: { gap: SPACING.sm },
   typeChips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   footerActions: { flexDirection: "row", justifyContent: "space-between" },

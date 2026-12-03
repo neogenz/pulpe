@@ -10,6 +10,7 @@ import {
 import {
   assetCreatePayload,
   assetDraftFrom,
+  type AssetFormDraft,
   assetEdit,
   budgetShare,
   choiceForName,
@@ -19,8 +20,10 @@ import {
   heldBy,
   holdingChoices,
   isAssetDraftValid,
+  needsBudgetFundingAnswer,
   signedValue,
   typeOptions,
+  withFundingSource,
 } from "./asset-form-draft";
 
 const A = "00000000-0000-4000-8000-000000000001";
@@ -136,13 +139,17 @@ describe("the setting « Compter dans mon budget du mois » (CA1, CA2, CA6)", ()
     const draft = emptyAssetDraft("CHF");
 
     expect(draft.countsInBudget).toBe(true);
-    expect(assetCreatePayload(draft, A).separatedFromBudget).toBe(false);
+    expect(assetCreatePayload(draft, A, [], "CHF").separatedFromBudget).toBe(
+      false,
+    );
   });
 
   it("creates a separated account once set to no", () => {
     const draft = { ...emptyAssetDraft("CHF"), countsInBudget: false };
 
-    expect(assetCreatePayload(draft, A).separatedFromBudget).toBe(true);
+    expect(assetCreatePayload(draft, A, [], "CHF").separatedFromBudget).toBe(
+      true,
+    );
   });
 
   it("reads the stored side, and sends it only when it changed", () => {
@@ -195,9 +202,9 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
   });
 
   it("sends the chosen account with the creation", () => {
-    expect(assetCreatePayload(martin, A, accounts).fundedFromAssetId).toBe(
-      COMPTE_COURANT,
-    );
+    expect(
+      assetCreatePayload(martin, A, accounts, "CHF").fundedFromAssetId,
+    ).toBe(COMPTE_COURANT);
   });
 
   it("sends nothing for « Non »", () => {
@@ -205,6 +212,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
       { ...martin, fundedFromAssetId: null },
       A,
       accounts,
+      "CHF",
     );
 
     expect(payload).not.toHaveProperty("fundedFromAssetId");
@@ -216,7 +224,12 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     ["the account became a debt", { direction: "owe" as const }],
     ["the currency changed", { currency: "EUR" as const }],
   ])("drops a choice the list no longer offers: %s", (_, change) => {
-    const payload = assetCreatePayload({ ...martin, ...change }, A, accounts);
+    const payload = assetCreatePayload(
+      { ...martin, ...change },
+      A,
+      accounts,
+      "CHF",
+    );
 
     expect(payload).not.toHaveProperty("fundedFromAssetId");
   });
@@ -325,5 +338,110 @@ describe("« Son argent est sur » (PUL-388 A)", () => {
         value: 4000,
       });
     });
+  });
+});
+
+describe("« Cet argent compte-t-il déjà dans ton budget ? » and the holder at creation (PUL-393)", () => {
+  const accounts = transferAccounts();
+  const martin: AssetFormDraft = {
+    ...emptyAssetDraft("CHF"),
+    name: "Chantier Martin",
+    amount: 3000,
+    countsInBudget: false,
+    fundedFromAssetId: COMPTE_COURANT,
+  };
+  const payload = (
+    draft: AssetFormDraft,
+    list = accounts,
+    base = "CHF" as const,
+  ) => assetCreatePayload(draft, A, list, base);
+
+  it("has no answer to start with", () => {
+    expect(emptyAssetDraft("CHF").fundedFromBudget).toBeNull();
+    expect(assetDraftFrom(asset({})).fundedFromBudget).toBeNull();
+  });
+
+  it("asks for an answer once a source is named in the budget's currency", () => {
+    expect(needsBudgetFundingAnswer(accounts, martin, "CHF")).toBe(true);
+    expect(
+      needsBudgetFundingAnswer(
+        accounts,
+        { ...martin, fundedFromBudget: false },
+        "CHF",
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["no source", { fundedFromAssetId: null }],
+    ["another currency", { currency: "EUR" as const }],
+    ["a value of zero", { amount: 0 }],
+    ["an account in the budget", { countsInBudget: true }],
+  ])("asks nothing with %s", (_, change) => {
+    expect(
+      needsBudgetFundingAnswer(accounts, { ...martin, ...change }, "CHF"),
+    ).toBe(false);
+  });
+
+  it("sends the answer, « Oui » and « Non », only when the question is asked", () => {
+    expect(payload({ ...martin, fundedFromBudget: true })).toMatchObject({
+      fundedFromAssetId: COMPTE_COURANT,
+      fundedFromBudget: true,
+    });
+    expect(payload({ ...martin, fundedFromBudget: false })).toMatchObject({
+      fundedFromBudget: false,
+    });
+    expect(
+      payload({ ...martin, fundedFromBudget: true, fundedFromAssetId: null }),
+    ).not.toHaveProperty("fundedFromBudget");
+    expect(
+      payload({ ...martin, fundedFromBudget: true, amount: 0 }),
+    ).not.toHaveProperty("fundedFromBudget");
+  });
+
+  it("choosing a source names it as the holder and clears the answer", () => {
+    const answered = { ...martin, fundedFromBudget: true };
+
+    expect(withFundingSource(answered, REVOLUT)).toMatchObject({
+      fundedFromAssetId: REVOLUT,
+      holdingAccountId: REVOLUT,
+      fundedFromBudget: null,
+    });
+  });
+
+  it("leaves the holder as it is when the source is cleared", () => {
+    const filled = withFundingSource(martin, REVOLUT);
+
+    expect(withFundingSource(filled, null)).toMatchObject({
+      fundedFromAssetId: null,
+      holdingAccountId: REVOLUT,
+      fundedFromBudget: null,
+    });
+  });
+
+  it("sends the holder of a separated account the list offers", () => {
+    const draft = {
+      ...martin,
+      fundedFromAssetId: null,
+      holdingAccountId: REVOLUT,
+    };
+
+    expect(payload(draft)).toMatchObject({ holdingAccountId: REVOLUT });
+  });
+
+  it.each([
+    ["an account in the budget", { countsInBudget: true }],
+    ["a debt", { direction: "owe" as const }],
+    ["another currency", { currency: "EUR" as const }],
+    ["no holder", { holdingAccountId: null }],
+  ])("sends no holder for %s", (_, change) => {
+    const draft = {
+      ...martin,
+      fundedFromAssetId: null,
+      holdingAccountId: REVOLUT,
+      ...change,
+    };
+
+    expect(payload(draft)).not.toHaveProperty("holdingAccountId");
   });
 });

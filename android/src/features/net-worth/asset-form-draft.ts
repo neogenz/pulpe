@@ -9,6 +9,7 @@ import {
   bankBalance,
   bankBreakdown,
   isAccountOffered,
+  offersBudgetFunding,
   type SideAccount,
   type SupportedCurrency,
   toCents,
@@ -31,6 +32,8 @@ export interface AssetFormDraft {
   countsInBudget: boolean;
   /** « Cet argent est sur un de tes comptes ? »: the budget account it comes from, `null` for « Non ». */
   fundedFromAssetId: string | null;
+  /** « Cet argent compte-t-il déjà dans ton budget ? »: `null` until answered, never preset. */
+  fundedFromBudget: boolean | null;
   /** « Son argent est sur »: the budget account this separated account's money is on, `null` for « Aucun ». */
   holdingAccountId: string | null;
 }
@@ -51,6 +54,7 @@ export function emptyAssetDraft(currency: SupportedCurrency): AssetFormDraft {
     isOverdraft: false,
     countsInBudget: true,
     fundedFromAssetId: null,
+    fundedFromBudget: null,
     holdingAccountId: null,
   };
 }
@@ -73,6 +77,7 @@ export function assetDraftFrom(
     isOverdraft: asset.direction === "own" && value < 0,
     countsInBudget: !asset.separatedFromBudget,
     fundedFromAssetId: null,
+    fundedFromBudget: null,
     holdingAccountId: asset.holdingAccountId ?? null,
   };
 }
@@ -208,17 +213,75 @@ export function holdingChoices(
   });
 }
 
+/**
+ * The account the money comes from, when the list still offers it: a choice
+ * made before the value, the side or the currency changed is dropped, never sent.
+ */
+function offeredSource(
+  accounts: readonly SideAccount[],
+  draft: AssetFormDraft,
+): string | null {
+  return draft.fundedFromAssetId !== null &&
+    isAccountOffered(accounts, fundingRequest(draft), draft.fundedFromAssetId)
+    ? draft.fundedFromAssetId
+    : null;
+}
+
+/** Choosing the source also names it as the account holding the money; the answer to the question is asked again. */
+export function withFundingSource(
+  draft: AssetFormDraft,
+  fundedFromAssetId: string | null,
+): AssetFormDraft {
+  return {
+    ...draft,
+    fundedFromAssetId,
+    fundedFromBudget: null,
+    holdingAccountId: fundedFromAssetId ?? draft.holdingAccountId,
+  };
+}
+
+export function asksBudgetFunding(
+  accounts: readonly SideAccount[],
+  draft: AssetFormDraft,
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return offersBudgetFunding({
+    fundedFromAssetId: offeredSource(accounts, draft),
+    currency: draft.currency,
+    baseCurrency,
+  });
+}
+
+/** « Ajouter » waits for the answer: a silent default would count the money twice. */
+export function needsBudgetFundingAnswer(
+  accounts: readonly SideAccount[],
+  draft: AssetFormDraft,
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return (
+    asksBudgetFunding(accounts, draft, baseCurrency) &&
+    draft.fundedFromBudget === null
+  );
+}
+
 export function assetCreatePayload(
   draft: AssetFormDraft,
   categoryId: string,
-  accounts: readonly SideAccount[] = [],
+  accounts: readonly SideAccount[],
+  baseCurrency: SupportedCurrency,
 ): AssetCreate {
-  // A choice made before the value, the side or the currency changed is dropped, never sent.
-  const funded =
-    draft.fundedFromAssetId !== null &&
-    isAccountOffered(accounts, fundingRequest(draft), draft.fundedFromAssetId)
-      ? { fundedFromAssetId: draft.fundedFromAssetId }
-      : {};
+  const source = offeredSource(accounts, draft);
+  const holding =
+    draft.holdingAccountId !== null &&
+    draft.direction === "own" &&
+    !draft.countsInBudget &&
+    isAccountOffered(
+      accounts,
+      { list: "holdingAccount", currency: draft.currency },
+      draft.holdingAccountId,
+    )
+      ? draft.holdingAccountId
+      : null;
   return {
     name: draft.name.trim(),
     categoryId,
@@ -227,7 +290,12 @@ export function assetCreatePayload(
     inPulpe: false,
     separatedFromBudget: !draft.countsInBudget,
     value: signedValue(draft) ?? 0,
-    ...funded,
+    ...(source !== null && { fundedFromAssetId: source }),
+    ...(asksBudgetFunding(accounts, draft, baseCurrency) &&
+      draft.fundedFromBudget !== null && {
+        fundedFromBudget: draft.fundedFromBudget,
+      }),
+    ...(holding !== null && { holdingAccountId: holding }),
   };
 }
 

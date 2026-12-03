@@ -435,6 +435,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     const { view, onDismiss } = await create();
     await setApart(view);
     await fund(view);
+    await fireEvent.press(view.getByText("Non"));
 
     await fireEvent.press(view.getByText("Ajouter"));
 
@@ -467,6 +468,158 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
     expect(created()).not.toHaveProperty("fundedFromAssetId");
+  });
+
+  describe("« Cet argent compte-t-il déjà dans ton budget ? » and « Son argent est sur » (PUL-388)", () => {
+    const budgetQuestion = "Cet argent compte-t-il déjà dans ton budget ?";
+    const holdingField = "Son argent est sur";
+    const yesEffect = (amount: string) =>
+      `Je le note en Dépense ce mois-ci : ton disponible baisse de ${amount}.`;
+    type View = Awaited<ReturnType<typeof create>>["view"];
+    const add = (view: View) => view.getByRole("button", { name: "Ajouter" });
+    const isChecked = (view: View, name: string) =>
+      view.getByRole("radio", { name }).props.accessibilityState?.checked;
+
+    it("asks with no answer chosen, the effect under each, and keeps « Ajouter » off", async () => {
+      const { view } = await create();
+      await setApart(view);
+      await fund(view);
+
+      expect(view.getByText(budgetQuestion)).toBeTruthy();
+      expect(isChecked(view, "Oui")).toBeFalsy();
+      expect(isChecked(view, "Non")).toBeFalsy();
+      expect(view.getByText(yesEffect("3’000.00 CHF"))).toBeTruthy();
+      expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
+      expect(add(view)).toBeDisabled();
+    });
+
+    it("words the effect with the amount typed", async () => {
+      const { view } = await create();
+      await setApart(view);
+      await fund(view);
+      await fireEvent.changeText(
+        view.getByLabelText(/^Valeur actuelle/),
+        "3500",
+      );
+
+      expect(view.getByText(yesEffect("3’500.00 CHF"))).toBeTruthy();
+    });
+
+    it("sends « Oui » with the holder prefilled by the source, and reads the budget through the hook", async () => {
+      const { view, onDismiss } = await create();
+      await setApart(view);
+      await fund(view);
+      expect(
+        view.getByRole("button", {
+          name: `${holdingField}, Compte courant`,
+        }),
+      ).toBeTruthy();
+
+      await fireEvent.press(view.getByText("Oui"));
+      expect(isChecked(view, "Oui")).toBe(true);
+      expect(isChecked(view, "Non")).toBeFalsy();
+      expect(add(view)).toBeEnabled();
+      await fireEvent.press(view.getByText("Ajouter"));
+
+      await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+      expect(created()).toMatchObject({
+        fundedFromAssetId: COMPTE_COURANT,
+        fundedFromBudget: true,
+        holdingAccountId: COMPTE_COURANT,
+      });
+    });
+
+    it("sends « Non » as false", async () => {
+      const { view, onDismiss } = await create();
+      await setApart(view);
+      await fund(view);
+
+      await fireEvent.press(view.getByText("Non"));
+      await fireEvent.press(view.getByText("Ajouter"));
+
+      await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+      expect(created()).toMatchObject({ fundedFromBudget: false });
+    });
+
+    it("lets the holder differ from the source", async () => {
+      const { view, onDismiss } = await create();
+      await setApart(view);
+      await fund(view);
+      await fireEvent.press(view.getByText("Non"));
+
+      await fireEvent.press(view.getByTestId("holding-account"));
+      await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+      await fireEvent.press(view.getByText("Ajouter"));
+
+      await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+      expect(created()).toMatchObject({
+        fundedFromAssetId: COMPTE_COURANT,
+        holdingAccountId: REVOLUT,
+      });
+    });
+
+    it("clears the answer when the source changes, then drops the question with the source and keeps the holder", async () => {
+      const { view } = await create();
+      await setApart(view);
+      await fund(view);
+      await fireEvent.press(view.getByText("Oui"));
+
+      await fireEvent.press(
+        view.getByRole("button", { name: `${question}, Compte courant` }),
+      );
+      await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+      expect(isChecked(view, "Oui")).toBeFalsy();
+      expect(add(view)).toBeDisabled();
+      expect(
+        view.getByRole("button", { name: `${holdingField}, Revolut` }),
+      ).toBeTruthy();
+
+      await fireEvent.press(
+        view.getByRole("button", { name: `${question}, Revolut` }),
+      );
+      await fireEvent.press(view.getByTestId("account-none"));
+      expect(view.queryByText(budgetQuestion)).toBeNull();
+      expect(
+        view.getByRole("button", { name: `${holdingField}, Revolut` }),
+      ).toBeTruthy();
+      expect(add(view)).toBeEnabled();
+    });
+
+    it("sends the holder of a separated account that has no source", async () => {
+      const { view, onDismiss } = await create();
+      await setApart(view);
+      expect(
+        view.getByRole("button", { name: `${holdingField}, Aucun` }),
+      ).toBeTruthy();
+
+      await fireEvent.press(view.getByTestId("holding-account"));
+      await fireEvent.press(view.getByTestId(`account-${COMPTE_COURANT}`));
+      await fireEvent.press(view.getByText("Ajouter"));
+
+      await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+      expect(created()).toMatchObject({ holdingAccountId: COMPTE_COURANT });
+      expect(created()).not.toHaveProperty("fundedFromBudget");
+    });
+
+    it("asks nothing once the money is in another currency", async () => {
+      const { view } = await create();
+      await setApart(view);
+      await fund(view);
+
+      await fireEvent.press(view.getByText("EUR"));
+
+      expect(view.queryByText(budgetQuestion)).toBeNull();
+      expect(add(view)).toBeEnabled();
+    });
+
+    it("hides the field for an account in the budget and for a debt", async () => {
+      const { view } = await create();
+      expect(view.queryByTestId("holding-account")).toBeNull();
+
+      await setApart(view);
+      await fireEvent.press(view.getByText("Ce que je dois"));
+      expect(view.queryByTestId("holding-account")).toBeNull();
+    });
   });
 
   it("is absent for a debt and for an overdraft", async () => {

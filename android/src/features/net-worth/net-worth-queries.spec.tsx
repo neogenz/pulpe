@@ -7,6 +7,7 @@ import { budgetKeys } from "@/features/budgets/budget-queries";
 import { templateKeys } from "@/features/templates/template-queries";
 
 import {
+  createAsset,
   createTransfer,
   deleteAsset,
   deleteTransfer,
@@ -15,6 +16,7 @@ import {
 } from "./net-worth-api";
 import {
   netWorthKeys,
+  useCreateAsset,
   useCreateTransfer,
   useDeleteAsset,
   useDeleteTransfer,
@@ -24,6 +26,7 @@ import {
 
 jest.mock("@/core/api/api", () => ({ api: {} }));
 jest.mock("./net-worth-api", () => ({
+  createAsset: jest.fn(),
   updateAsset: jest.fn(),
   deleteAsset: jest.fn(),
   createTransfer: jest.fn(),
@@ -153,6 +156,49 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
     });
 
     expect(jest.mocked(deleteTransfer).mock.calls[0][0]).toBe("t1");
+    expect(invalidated).toContainEqual(netWorthKeys.all);
+    expect(invalidated).not.toContainEqual(budgetKeys.all);
+  });
+});
+
+describe("creating an account (PUL-393 CA11)", () => {
+  const created = {
+    name: "Chantier Martin",
+    categoryId: ID,
+    currency: "CHF" as const,
+    direction: "own" as const,
+    inPulpe: false,
+    separatedFromBudget: true,
+    value: 3000,
+  };
+
+  beforeEach(() => jest.mocked(createAsset).mockResolvedValue({} as never));
+
+  it("reads the budget again after « Oui », for the Dépense it wrote", async () => {
+    const { result } = await renderHook(() => useCreateAsset(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        ...created,
+        fundedFromAssetId: ID,
+        fundedFromBudget: true,
+      });
+    });
+
+    expect(invalidated).toContainEqual(netWorthKeys.all);
+    expect(invalidated).toContainEqual(budgetKeys.all);
+  });
+
+  it.each([
+    ["« Non »", { fundedFromAssetId: ID, fundedFromBudget: false }],
+    ["no question", {}],
+  ])("leaves the budget alone for %s", async (_, answer) => {
+    const { result } = await renderHook(() => useCreateAsset(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ ...created, ...answer });
+    });
+
     expect(invalidated).toContainEqual(netWorthKeys.all);
     expect(invalidated).not.toContainEqual(budgetKeys.all);
   });

@@ -103,8 +103,15 @@ function useNetWorthMutation<TInput, TResult>(
   });
 }
 
+/** « Oui » to « compte-t-il déjà dans ton budget ? » writes a Dépense in the month: the budget is read again. */
 export function useCreateAsset() {
-  return useNetWorthMutation(createAsset);
+  return useNetWorthMutation(
+    async (payload: Parameters<typeof createAsset>[0]) => {
+      const record = await createAsset(payload);
+      if (payload.fundedFromBudget === true) await invalidateBudgetReads();
+      return record;
+    },
+  );
 }
 
 /**
