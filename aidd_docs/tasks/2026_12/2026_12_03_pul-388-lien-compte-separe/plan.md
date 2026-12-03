@@ -1,6 +1,6 @@
 ---
 objective: "Un compte séparé peut dire sur quel compte du budget est son argent (« Son argent est sur »), choisi à la création (prérempli par le compte d'origine d'une création financée) ou dans « Modifier » ; « Modifier » ce compte du budget retire de son solde bancaire la valeur des comptes séparés qu'il porte ; la comparaison coche d'office ces comptes séparés, signale un écart égal à la valeur d'un compte séparé non coché et propose aussi les mouvements non pointés des mois précédents des comptes cochés ; et la création financée demande, sans réponse par défaut, « Cet argent compte-t-il déjà dans ton budget ? » pour noter une Dépense « Versée sur » au lieu de la ligne de création, sur le serveur, le web, iOS et Android."
-status: in-progress
+status: implemented
 ---
 
 # Plan: PUL-388 : le compte qui porte l'argent d'un compte séparé, la comparaison qui s'en sert, la création financée qui compte dans le budget
