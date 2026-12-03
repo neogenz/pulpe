@@ -176,8 +176,10 @@ export function ReconcileAccountsSheet({
     isVisible,
     currency,
   );
-  // Set by hand in « Choisir » (or « Oui, le retirer »), this comparison's only: until then the choice follows the balances typed.
-  const [manualIds, setManualIds] = useState<string[] | null>(null);
+  // Set by hand in « Choisir » (or « Oui, le retirer »), this comparison's only, per account: an account without one follows the balances typed.
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  // The accounts of Mon patrimoine compared as of the last render: when one enters or leaves, what it holds follows it again.
+  const [seenHolders, setSeenHolders] = useState<string[]>([]);
   // What the chosen accounts still have to point in the months before; the ones pointed here leave it at once.
   const earlier = useEarlierSeparatedMovements(
     budgetId,
@@ -200,12 +202,31 @@ export function ReconcileAccountsSheet({
   // The re-read launched by « Choisir » or « Réessayer »: the gap must not be noted on old values meanwhile.
   const [isRereading, setRereading] = useState(false);
   const [rows, setRows] = useState<AccountRow[]>([FIRST_ROW]);
-  const chosenIds =
-    manualIds ??
-    heldOn(comparedBalances(rows).flatMap(({ account }) => assetIdOf(account)));
+  const holderIds = [
+    ...new Set(
+      comparedBalances(rows).flatMap(({ account }) => assetIdOf(account)),
+    ),
+  ].sort();
+  if (seenHolders.join() !== holderIds.join()) {
+    const changed = [
+      ...holderIds.filter((id) => !seenHolders.includes(id)),
+      ...seenHolders.filter((id) => !holderIds.includes(id)),
+    ];
+    const forgotten = heldOn(changed);
+    setSeenHolders(holderIds);
+    setOverrides((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([id]) => !forgotten.includes(id)),
+      ),
+    );
+  }
+  const heldIds = heldOn(holderIds);
+  const chosenIds = separated
+    .filter(({ id }) => overrides[id] ?? heldIds.includes(id))
+    .map(({ id }) => id);
   const chosen = separated.filter(({ id }) => chosenIds.includes(id));
-  function setChosenIds(update: (current: string[]) => string[]) {
-    setManualIds(update(chosenIds));
+  function setChosen(id: string, isChosen: boolean) {
+    setOverrides((current) => ({ ...current, [id]: isChosen }));
   }
   const isRereadStale = hasRereadFailed && chosen.length > 0;
   // My accounts as this opening found them: its rows are seeded once, and a
@@ -266,7 +287,21 @@ export function ReconcileAccountsSheet({
         : restoreRows(draft.rows, linked);
     setNextId(nextRowId(seeded));
     setRows(seeded);
-    setManualIds(draft?.chosenIds ?? null);
+    // A restored draft keeps its chosen set as is.
+    setSeenHolders(
+      [
+        ...new Set(
+          comparedBalances(seeded).flatMap(({ account }) => assetIdOf(account)),
+        ),
+      ].sort(),
+    );
+    setOverrides(
+      draft === null
+        ? {}
+        : Object.fromEntries(
+            separated.map(({ id }) => [id, draft.chosenIds.includes(id)]),
+          ),
+    );
   }
 
   const summary = summarizeRows(rows);
@@ -317,7 +352,8 @@ export function ReconcileAccountsSheet({
     setGuideRequested(false);
     setValuesNotice(null);
     setStep(1);
-    setManualIds(null);
+    setOverrides({});
+    setSeenHolders([]);
     setAccounts(undefined);
     setRows([FIRST_ROW]);
     setSeparatedOpen(false);
@@ -551,7 +587,7 @@ export function ReconcileAccountsSheet({
   // « Oui, le retirer »: the value comes off the bank figure, read as it stands now.
   function takeGapMatch(accountId: string) {
     if (isBusy) return;
-    setChosenIds((current) => [...current, accountId]);
+    setChosen(accountId, true);
     void retryReread();
   }
 
@@ -778,13 +814,7 @@ export function ReconcileAccountsSheet({
         }}
         accounts={separated}
         chosenIds={chosenIds}
-        onToggle={(id) =>
-          setChosenIds((current) =>
-            current.includes(id)
-              ? current.filter((other) => other !== id)
-              : [...current, id],
-          )
-        }
+        onToggle={(id) => setChosen(id, !chosenIds.includes(id))}
         currency={currency}
       />
       <ReconcileAddAccountSheet

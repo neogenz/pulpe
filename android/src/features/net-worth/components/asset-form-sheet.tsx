@@ -56,6 +56,7 @@ import {
   signedValue,
   STARTER_KEYS,
   typeOptions,
+  withCountsInBudget,
   withFundingSource,
 } from "../asset-form-draft";
 import { AccountField } from "./account-field";
@@ -175,7 +176,11 @@ export function AssetFormSheet({
   }
 
   function changeCountsInBudget(countsInBudget: boolean) {
-    change({ countsInBudget });
+    setDraft((current) =>
+      asset === undefined
+        ? { ...current, countsInBudget }
+        : withCountsInBudget(current, countsInBudget, asset, held),
+    );
     if (!countsInBudget && !hasSeenSeparatedGuide()) openGuide("auto");
   }
 
@@ -387,6 +392,8 @@ export function AssetFormSheet({
         }
       >
         <AmountField
+          // The field keeps its own text: it starts again when the setting swaps the prefill.
+          key={String(draft.countsInBudget)}
           isProminent
           autoFocus={!isEditing}
           label={t(

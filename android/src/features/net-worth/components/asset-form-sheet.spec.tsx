@@ -840,6 +840,24 @@ describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
     return { view, onDismiss };
   }
 
+  it("puts the account's own value back when « Compter dans mon budget du mois » goes off on the untouched bank figure, and the bank figure back when it goes on", async () => {
+    const { view, onDismiss } = await editOf(COMPTE_COURANT);
+    const toggle = view.getByLabelText("Compter dans mon budget du mois");
+    const amount = () => view.getByLabelText(/(À la banque|Valeur actuelle)/);
+    expect(amount()).toHaveDisplayValue(/^25.?000/);
+
+    await fireEvent(toggle, "valueChange", false);
+    expect(amount()).toHaveDisplayValue(/^5.?000/);
+    expect(view.queryByTestId("bank-breakdown")).toBeNull();
+
+    await fireEvent(toggle, "valueChange", true);
+    expect(view.getByTestId("bank-breakdown")).toBeTruthy();
+    expect(amount()).toHaveDisplayValue(/^25.?000/);
+    await fireEvent.press(view.getByText("Enregistrer"));
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+    expect(onDismiss).toHaveBeenCalled();
+  });
+
   it("offers the field on a separated account of mine, set on its holder", async () => {
     const { view } = await editOf(DUPONT);
 

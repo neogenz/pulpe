@@ -82,6 +82,34 @@ export function assetDraftFrom(
   };
 }
 
+/**
+ * « Compter dans mon budget du mois » on an account that holds separated money:
+ * a field still on its untouched prefill follows the setting, the bank figure
+ * while it counts, the account's own last value once it leaves. A typed value stays.
+ */
+export function withCountsInBudget(
+  draft: AssetFormDraft,
+  countsInBudget: boolean,
+  original: Asset,
+  held: readonly Asset[],
+): AssetFormDraft {
+  const prefill = (counts: boolean) =>
+    counts ? bankBalance(original, held) : original.latestValue;
+  if (
+    held.length === 0 ||
+    signedValue(draft) !== prefill(draft.countsInBudget)
+  ) {
+    return { ...draft, countsInBudget };
+  }
+  const value = prefill(countsInBudget);
+  return {
+    ...draft,
+    countsInBudget,
+    amount: Math.abs(value),
+    isOverdraft: original.direction === "own" && value < 0,
+  };
+}
+
 /** The separated accounts whose money is on this one: what its « Modifier » takes off the bank balance. */
 export function heldBy(accounts: readonly Asset[], asset: Asset): Asset[] {
   return accountsHeldOn(accounts, [asset.id]);

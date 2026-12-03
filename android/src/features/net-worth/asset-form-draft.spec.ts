@@ -23,6 +23,7 @@ import {
   needsBudgetFundingAnswer,
   signedValue,
   typeOptions,
+  withCountsInBudget,
   withFundingSource,
 } from "./asset-form-draft";
 
@@ -336,6 +337,32 @@ describe("« Son argent est sur » (PUL-388 A)", () => {
       expect(assetEdit(draft, courant, held)).toEqual({
         separatedFromBudget: true,
       });
+    });
+
+    it("follows the setting while the field holds the untouched prefill, and never replaces a typed value", () => {
+      const draft = assetDraftFrom(courant, held);
+      const off = withCountsInBudget(draft, false, courant, held);
+
+      expect(off).toMatchObject({ amount: 5000, countsInBudget: false });
+      expect(assetEdit(off, courant, held)).toEqual({
+        separatedFromBudget: true,
+      });
+      const on = withCountsInBudget(off, true, courant, held);
+      expect(on).toEqual(draft);
+      expect(assetEdit(on, courant, held)).toEqual({});
+
+      const typed = { ...draft, amount: 26_000 };
+      expect(withCountsInBudget(typed, false, courant, held).amount).toBe(
+        26_000,
+      );
+      expect(
+        withCountsInBudget(
+          withCountsInBudget(typed, false, courant, held),
+          true,
+          courant,
+          held,
+        ).amount,
+      ).toBe(26_000);
     });
 
     it("keeps the plain value without separated money on it", () => {

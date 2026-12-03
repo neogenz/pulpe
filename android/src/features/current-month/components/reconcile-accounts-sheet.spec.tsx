@@ -1996,16 +1996,94 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
     });
 
-    it("keeps the choice made by hand when the amount is cleared", async () => {
+    it("keeps what was chosen by hand while the amount changes to another valid one (R3)", async () => {
+      offered(pro, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      expect(view.getByTestId("reconcile-separated-chosen")).toBeTruthy();
+      await choose(view, "dupont");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25001");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("chooses what the line holds again once its amount is cleared and typed anew", async () => {
       offered(pro, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
       await choose(view, "dupont");
-      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
 
       await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
       await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
+    });
+
+    it("chooses a separated account checked by hand together with what a line holds when it is typed (R1)", async () => {
+      offered(pro, held, commun);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await choose(view, "commun");
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Compte commun",
+      );
+
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "22000");
+      const chosen = view.getByTestId("reconcile-separated-chosen");
+      expect(chosen).toHaveTextContent(/Chantier Dupont/);
+      expect(chosen).toHaveTextContent(/Compte commun/);
+    });
+
+    it("unchooses what a removed line held even after « Oui, le retirer », and finds no gap (R2)", async () => {
+      const courant = { ...account("courant", true), name: "Compte courant" };
+      offered(pro, courant, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
+      await choose(view, "dupont");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+      expect(view.getByTestId("reconcile-gap-match")).toBeTruthy();
+      await fireEvent.press(
+        view.getByText("home.reconcile.compare.gapMatchesTake"),
+      );
+      expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+
+      await fireEvent.press(view.getByLabelText("android-back"));
+      await fireEvent.press(
+        view.getByLabelText("home.reconcile.accounts.remove:Compte pro"),
+      );
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "5000");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+
       expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+      expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+      expect(view.queryByText(/noteExpense/)).toBeNull();
+      expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
+    });
+
+    it("chooses what a line holds when it is typed and unchooses it when cleared (R4)", async () => {
+      offered(pro, account("revolut", true), held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[1], "200");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("opening « Choisir » and confirming without a change changes nothing", async () => {
+      offered(pro, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await choose(view);
+
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
     });
 
     it("leaves unchosen an account whose holder is no balance line, or that holds nothing", async () => {
@@ -2037,27 +2115,36 @@ describe("separated accounts (PUL-391)", () => {
       );
     });
 
-    it("gives a draft its own choice back, never the seed", async () => {
+    it("gives a draft its own chosen set back as is, never the seed", async () => {
+      offered(pro, held);
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [{ ...assetRowOf(pro), amountText: "25000" }],
+        chosenIds: [],
+      });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("gives a draft's chosen account back as is", async () => {
       offered(pro, held);
       keepReconcileDraft({
         budgetId: "budget-1",
         rows: [assetRowOf(pro)],
-        chosenIds: [],
+        chosenIds: ["dupont"],
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
-
-      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
     });
 
     it("asks whether the money is on the account when the gap is its value, and removes it on « Oui » (C)", async () => {
       offered(pro, held);
-      keepReconcileDraft({
-        budgetId: "budget-1",
-        rows: [assetRowOf(pro)],
-        chosenIds: [],
-      });
       const view = await renderSheet(FIVE_THOUSAND).view;
-      await reachVerdict(view, "25000");
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      await choose(view, "dupont");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
       expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
         /gapMatchesOne:Chantier Dupont\|20’000\.00\sCHF/,
@@ -2081,6 +2168,7 @@ describe("separated accounts (PUL-391)", () => {
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
+      await choose(view, "dupont");
       await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
       expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
@@ -2098,6 +2186,7 @@ describe("separated accounts (PUL-391)", () => {
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[1], "0");
+      await choose(view, "dupont");
       await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
       expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
