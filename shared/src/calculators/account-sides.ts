@@ -185,11 +185,7 @@ export function accountChoices<A extends SideAccount>(
     (account) =>
       (account.archivedAt === null || account.id === selectedId) &&
       (currency === null || account.currency === currency) &&
-      !(
-        request.list === 'account' &&
-        (account.id === request.counterpartId ||
-          account.id === request.linkedId)
-      ),
+      !(request.list === 'account' && account.id === request.linkedId),
   );
   if (request.list === 'counterpart') {
     return counterpartChoices(accounts, offered, request);

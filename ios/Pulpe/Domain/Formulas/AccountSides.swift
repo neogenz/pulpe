@@ -138,12 +138,12 @@ enum AccountSides {
     static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
         var selectedId: String?
         var currency: SupportedCurrency?
-        var excludedIds: [String] = []
+        var linkedAccountId: String?
         var originIsOwn = false
         switch request {
         case let .account(id, counterpartId, linkedId):
             selectedId = id
-            excludedIds = [counterpartId, linkedId].compactMap { $0 }
+            linkedAccountId = linkedId
             originIsOwn = accounts.contains { $0.id == counterpartId && $0.direction == .own }
         case .defaultAccount: break
         case let .reconcile(budgetCurrency): currency = budgetCurrency
@@ -157,7 +157,7 @@ enum AccountSides {
         }
         let offered = accounts.filter {
             ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
-                && !excludedIds.contains($0.id)
+                && $0.id != linkedAccountId
         }
         if case let .counterpart(kind, accountId, selectedId) = request {
             return counterpartChoices(
