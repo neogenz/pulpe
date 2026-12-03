@@ -17,10 +17,7 @@ import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import {
-  accountAfterLinkChange,
-  accountConflicts,
-} from "@/features/net-worth/account-link";
+import {} from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
 import {
@@ -124,10 +121,8 @@ export function BudgetLineSheet({
     line?.accountId ?? null,
     !isEditing,
     savedOrigin,
+    draft.assetId,
   );
-  // The element the line already feeds, repays or is drawn from (CA25).
-  const link = draft.assetId;
-  const hasAccountConflict = accountConflicts(account.account, link);
   const isPlannedWithdrawal = line?.sourceSavingsGoalId != null;
   const accountId = account.isOffered
     ? account.account
@@ -233,11 +228,6 @@ export function BudgetLineSheet({
 
   function changeCounterpart(id: string | null) {
     change({ assetId: id });
-    if (!isEditing) {
-      account.setAccount(
-        accountAfterLinkChange(account.account, id, account.defaultId),
-      );
-    }
   }
 
   function reset() {
@@ -261,7 +251,7 @@ export function BudgetLineSheet({
   }
 
   function submit() {
-    if (!isBudgetLineDraftSubmittable(draft) || hasAccountConflict) return;
+    if (!isBudgetLineDraftSubmittable(draft)) return;
 
     const onSuccess = () => {
       hapticSuccess();
@@ -325,9 +315,7 @@ export function BudgetLineSheet({
             mode="contained"
             onPress={submit}
             disabled={
-              !isBudgetLineDraftSubmittable(draft) ||
-              hasAccountConflict ||
-              mutation.isPending
+              !isBudgetLineDraftSubmittable(draft) || mutation.isPending
             }
             loading={mutation.isPending}
           >
@@ -398,7 +386,6 @@ export function BudgetLineSheet({
           choices={account.choices}
           value={account.account}
           onChange={changeAccount}
-          link={link}
         />
       )}
 

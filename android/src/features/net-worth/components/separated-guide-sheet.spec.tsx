@@ -123,7 +123,7 @@ it("tells the story in three scenes, « Passer » on each, « Compris » on the 
   expect(
     view.getByText(
       n(
-        "Le loyer de 2’400 part du compte commun : il baisse, ton disponible ne bouge pas.",
+        "Choisis le compte commun pour ton loyer de 2’400 : il baisse, ton disponible ne bouge pas.",
       ),
     ),
   ).toBeTruthy();

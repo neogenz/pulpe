@@ -26,11 +26,7 @@ import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import {
-  accountAfterLinkChange,
-  accountConflicts,
-  assetChange,
-} from "@/features/net-worth/account-link";
+import { assetChange } from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
 import {
@@ -124,10 +120,12 @@ export function TemplateLineSheet({
   const [isPropagationVisible, setPropagationVisible] = useState(false);
 
   const isEditing = line !== undefined;
-  const account = useAccountSelection(line?.accountId ?? null, !isEditing);
-  // The account opposite the line: the one it feeds or repays.
-  const link = assetId;
-  const hasAccountConflict = accountConflicts(account.account, link);
+  const account = useAccountSelection(
+    line?.accountId ?? null,
+    !isEditing,
+    null,
+    assetId,
+  );
   // The one asked last — starting either resets the other — so a failure
   // stays on screen once it lands. Keyed on `isPending` alone, a failed
   // "Appliquer" fell back to the untouched update and said nothing.
@@ -140,7 +138,6 @@ export function TemplateLineSheet({
     name.trim().length > 0 &&
     amount !== null &&
     amount > 0 &&
-    !hasAccountConflict &&
     !mutation.isPending;
   // The backend guards the same way: only a saving carries a goal.
   const goalLink = kind === "saving" ? savingsGoalId : null;
@@ -193,11 +190,6 @@ export function TemplateLineSheet({
 
   function changeCounterpart(id: string | null) {
     setAssetId(id);
-    if (!isEditing) {
-      account.setAccount(
-        accountAfterLinkChange(account.account, id, account.defaultId),
-      );
-    }
   }
   const startEffect =
     templateLines === undefined || amount === null || amount <= 0
@@ -375,7 +367,6 @@ export function TemplateLineSheet({
             choices={account.choices}
             value={account.account}
             onChange={changeAccount}
-            link={link}
           />
         )}
 

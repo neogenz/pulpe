@@ -578,7 +578,7 @@ describe("« Compte » (PUL-378)", () => {
     );
   });
 
-  it("CA25 blocks saving the same element as account and as link", async () => {
+  it("PUL-392 CA2 the « Compte » list does not offer the element the line already feeds", async () => {
     const savings = {
       ...existingLine,
       kind: "saving",
@@ -588,16 +588,9 @@ describe("« Compte » (PUL-378)", () => {
       <TemplateLineSheet {...baseProps} line={savings} />,
     );
     await openAccounts(view);
-    await fireEvent.press(view.getByText("Livret"));
-    await fireEvent.press(view.getByText("templates.lines.save"));
 
-    expect(mockUpdate.mutate).not.toHaveBeenCalled();
-    await openAccounts(view);
-    await fireEvent.press(view.getByText("Compte courant"));
-    await fireEvent.press(view.getByText("templates.lines.save"));
-    expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
-      accountId: COMPTE_COURANT,
-    });
+    expect(view.queryByTestId(`account-${LIVRET}`)).toBeNull();
+    expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
   });
 });
 
@@ -744,17 +737,13 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("CA45 a counterpart on the prefilled default « Compte » puts it back on « Aucun »", async () => {
+  it("PUL-392 CA2 the counterpart list never offers the « Compte »", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<TemplateLineSheet {...baseProps} />);
     await fireEvent.press(view.getByText("kind:saving"));
-    await editFields(view);
-    await pickCounterpart(view, COMPTE_COURANT);
-    await fireEvent.press(view.getByText("templates.lines.add"));
+    await fireEvent.press(view.getByTestId(FIELD));
 
-    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
-      accountId: null,
-      assetId: COMPTE_COURANT,
-    });
+    expect(view.queryByTestId(`account-${COMPTE_COURANT}`)).toBeNull();
+    expect(view.getByTestId(`account-${LIVRET}`)).toBeTruthy();
   });
 });

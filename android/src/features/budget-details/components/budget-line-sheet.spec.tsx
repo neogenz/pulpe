@@ -449,7 +449,7 @@ describe("« Compte » (PUL-378)", () => {
     });
   });
 
-  it("CA25 refuses the element the line already feeds, with the rule's message", async () => {
+  it("PUL-392 CA2 the « Compte » list does not offer the element the line already feeds", async () => {
     const savings = {
       ...forecast,
       kind: "saving",
@@ -460,18 +460,9 @@ describe("« Compte » (PUL-378)", () => {
       <BudgetLineSheet {...baseProps} line={savings} />,
     );
     await openAccounts(view);
-    await fireEvent.press(view.getByText("Livret"));
 
-    expect(view.getByText(/^netWorth\.account\.sameAsLink/)).toBeTruthy();
-    await fireEvent.press(view.getByText("budgets.mutations.save"));
-    expect(mockUpdate.mutate).not.toHaveBeenCalled();
-
-    await openAccounts(view);
-    await fireEvent.press(view.getByText("Compte courant"));
-    await fireEvent.press(view.getByText("budgets.mutations.save"));
-    expect(mockUpdate.mutate.mock.calls[0][0]).toMatchObject({
-      accountId: COMPTE_COURANT,
-    });
+    expect(view.queryByTestId(`account-${LIVRET}`)).toBeNull();
+    expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
   });
 
   it("CA24 an archived element is no longer offered, a debt still is", async () => {
@@ -699,33 +690,18 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
-  it("PUL-378 CA45 a counterpart on the prefilled default « Compte » puts it back on « Aucun », without message", async () => {
+  it("PUL-392 CA2 the counterpart list never offers the « Compte », and the « Compte » list never offers the counterpart", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<BudgetLineSheet {...baseProps} />);
     await kind(view, "saving");
-    await fill(view);
-    expect(
-      view.getByRole("button", {
-        name: `netWorth.account.label, Compte courant`,
-      }),
-    ).toBeTruthy();
-    await pickCounterpart(view, COMPTE_COURANT);
+    await press(view, FIELD);
+    expect(view.queryByTestId(`account-${COMPTE_COURANT}`)).toBeNull();
+    expect(view.getByTestId(`account-${LIVRET}`)).toBeTruthy();
+    await press(view, `account-${LIVRET}`);
 
-    expect(
-      view.getByRole("button", {
-        name: `netWorth.account.label, ${NONE}`,
-      }),
-    ).toBeTruthy();
-    expect(view.queryByText(/^netWorth\.account\.sameAsLink/)).toBeNull();
-  });
-
-  it("CA25 a « Compte » chosen by hand stays, with the message", async () => {
-    const view = await render(<BudgetLineSheet {...baseProps} />);
-    await kind(view, "saving");
-    await pickCounterpart(view, COMPTE_COURANT);
-    await pickAccount(view, COMPTE_COURANT);
-
-    expect(view.getByText(/^netWorth\.account\.sameAsLink/)).toBeTruthy();
+    await press(view, "account-field");
+    expect(view.queryByTestId(`account-${LIVRET}`)).toBeNull();
+    expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
   });
 
   it("CA10 offers to make a separated Épargne an Expense, and keeps the amount, « Compte » and link", async () => {

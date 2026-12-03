@@ -1062,8 +1062,8 @@
       },
       "followFailed": "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
       "valuesNotice": {
-        "withDefault": "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
-        "withoutDefault": "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "withDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "withoutDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
         "done": "Compris"
       },
       "guide": {
@@ -1436,7 +1436,6 @@
     "account": {
       "label": "Compte",
       "none": "Aucun",
-      "sameAsLink": "Choisis un autre compte : « %{name} » est déjà l'élément lié.",
       "defaultLabel": "Compte par défaut",
       "defaultBadge": "Par défaut",
       "defaultSection": "Mon budget",
@@ -1465,7 +1464,7 @@
         },
         "spend": {
           "title": "Ses dépenses ne touchent que lui",
-          "body": "Le loyer de %{rent} part du compte commun : il baisse, ton disponible ne bouge pas.",
+          "body": "Choisis le compte commun pour ton loyer de %{rent} : il baisse, ton disponible ne bouge pas.",
           "example": "Exemple : le loyer de %{rent} fait passer le compte commun de %{from} à %{to}, ton disponible ne bouge pas."
         },
         "share": {

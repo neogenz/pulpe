@@ -1062,8 +1062,8 @@
       },
       "followFailed": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
       "valuesNotice": {
-        "withDefault": "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
-        "withoutDefault": "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "withDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "withoutDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
         "done": "Capito"
       },
       "guide": {
@@ -1436,7 +1436,6 @@
     "account": {
       "label": "Account",
       "none": "Nessuno",
-      "sameAsLink": "Scegli un altro conto: «%{name}» è già l'elemento collegato.",
       "defaultLabel": "Conto predefinito",
       "defaultBadge": "Predefinito",
       "defaultSection": "Il mio budget",
@@ -1465,7 +1464,7 @@
         },
         "spend": {
           "title": "Le sue spese toccano solo questo conto",
-          "body": "L'affitto di %{rent} esce dal conto cointestato: scende, il tuo disponibile non si muove.",
+          "body": "Scegli il conto cointestato per il tuo affitto di %{rent}: scende, il tuo disponibile non si muove.",
           "example": "Esempio: l'affitto di %{rent} porta il conto cointestato da %{from} a %{to}, il tuo disponibile non si muove."
         },
         "share": {

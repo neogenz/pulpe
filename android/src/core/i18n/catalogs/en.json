@@ -1062,8 +1062,8 @@
       },
       "followFailed": "Comparison done, but I couldn't keep your accounts.",
       "valuesNotice": {
-        "withDefault": "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
-        "withoutDefault": "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
+        "withDefault": "I no longer copy your balances into My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
+        "withoutDefault": "I no longer copy your balances into My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
         "done": "Got it"
       },
       "guide": {
@@ -1436,7 +1436,6 @@
     "account": {
       "label": "Account",
       "none": "None",
-      "sameAsLink": "Pick another account: “%{name}” is already the linked item.",
       "defaultLabel": "Default account",
       "defaultBadge": "Default",
       "defaultSection": "My budget",
@@ -1465,7 +1464,7 @@
         },
         "spend": {
           "title": "Its expenses only touch it",
-          "body": "The %{rent} rent leaves the joint account: it goes down, your available to spend doesn't move.",
+          "body": "Pick the joint account for your %{rent} rent: it goes down, your available to spend doesn't move.",
           "example": "Example: the %{rent} rent takes the joint account from %{from} to %{to}, your available to spend doesn't move."
         },
         "share": {

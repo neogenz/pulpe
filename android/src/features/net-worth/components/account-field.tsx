@@ -4,12 +4,10 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { TextInput } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { FieldError } from "@/core/ui/field-error";
 import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 
-import { accountConflicts } from "../account-link";
 import { AccountChoiceList } from "./account-choice-list";
 
 interface AccountFieldProps {
@@ -17,8 +15,6 @@ interface AccountFieldProps {
   /** The element id, `null` for « Aucun ». */
   value: string | null;
   onChange: (id: string | null) => void;
-  /** The element the line already feeds, repays or is drawn from (CA25). */
-  link?: string | null;
   /** The field's name; « Compte » by default. */
   label?: string;
   testID?: string;
@@ -41,7 +37,6 @@ export function AccountField({
   choices,
   value,
   onChange,
-  link = null,
   label: customLabel,
   testID = "account-field",
   noneLabel,
@@ -63,7 +58,6 @@ export function AccountField({
       none ??
       t("common.choose"));
   const isClosed = disabled || isEmpty;
-  const hasConflict = accountConflicts(value, link);
 
   return (
     <View style={styles.field}>
@@ -89,16 +83,10 @@ export function AccountField({
             label={label}
             value={shown}
             editable={false}
-            error={hasConflict}
             right={<TextInput.Icon icon="menu-down" />}
           />
         </View>
       </Pressable>
-      {hasConflict && (
-        <FieldError visible>
-          {t("netWorth.account.sameAsLink", { name: shown })}
-        </FieldError>
-      )}
 
       <FormModal
         isVisible={isPicking}

@@ -5,16 +5,13 @@ import {
   COMPTE_COMMUN,
   COMPTE_COURANT,
   contractAssets,
-  LEASING,
   LIVRET,
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
 
 import {
-  accountAfterLinkChange,
   accountChange,
   assetChange,
-  accountConflicts,
   defaultAfterToggle,
   isAccountFieldShown,
   isDefaultAccount,
@@ -95,7 +92,7 @@ describe("isAccountFieldShown (CA4)", () => {
   });
 });
 
-describe("startAccount (CA3, CA29, CA33, CA45)", () => {
+describe("startAccount (CA3, CA29, CA33)", () => {
   it("starts on « Aucun » without a default", () => {
     expect(startAccount(null, choices)).toBeNull();
   });
@@ -115,17 +112,12 @@ describe("startAccount (CA3, CA29, CA33, CA45)", () => {
   });
 
   it("never starts on the element the line already feeds (CA45)", () => {
-    expect(startAccount(LIVRET, choices, LIVRET)).toBeNull();
-    expect(startAccount(COMPTE_COURANT, choices, LIVRET)).toBe(COMPTE_COURANT);
-  });
-});
-
-describe("accountConflicts (CA25)", () => {
-  it("refuses the same element as account and as link", () => {
-    expect(accountConflicts(LIVRET, LIVRET)).toBe(true);
-    expect(accountConflicts(COMPTE_COURANT, LIVRET)).toBe(false);
-    expect(accountConflicts(null, null)).toBe(false);
-    expect(accountConflicts(LEASING, null)).toBe(false);
+    const withoutLivret = accountChoices(assets, {
+      ...list,
+      linkedId: LIVRET,
+    });
+    expect(startAccount(LIVRET, withoutLivret)).toBeNull();
+    expect(startAccount(COMPTE_COURANT, withoutLivret)).toBe(COMPTE_COURANT);
   });
 });
 
@@ -140,23 +132,6 @@ describe("accountChange (CA26)", () => {
       accountId: REVOLUT,
     });
     expect(accountChange(COMPTE_COURANT, null)).toEqual({ accountId: null });
-  });
-});
-
-describe("accountAfterLinkChange (PUL-378 CA45, PUL-392)", () => {
-  it("puts the prefilled default « Compte » back on « Aucun » when the counterpart lands on it", () => {
-    expect(
-      accountAfterLinkChange(COMPTE_COURANT, COMPTE_COURANT, COMPTE_COURANT),
-    ).toBeNull();
-  });
-
-  it("keeps a « Compte » chosen on purpose, so the CA25 message shows", () => {
-    expect(accountAfterLinkChange(COMPTE_COURANT, COMPTE_COURANT, null)).toBe(
-      COMPTE_COURANT,
-    );
-    expect(accountAfterLinkChange(REVOLUT, COMPTE_COURANT, REVOLUT)).toBe(
-      REVOLUT,
-    );
   });
 });
 

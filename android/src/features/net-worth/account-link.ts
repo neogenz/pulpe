@@ -10,41 +10,15 @@ export function isAccountFieldShown(
   );
 }
 
-/**
- * The default account as a start value: still active, and never the element the
- * movement already feeds, repays or draws from (CA45).
- */
+/** The default account as a start value: still offered in the list it is read from. */
 export function startAccount(
   defaultId: string | null,
   choices: AccountChoices<Asset>,
-  link: string | null = null,
 ): string | null {
   const isActive = [...choices.own, ...choices.owe].some(
     (asset) => asset.id === defaultId,
   );
-  return isActive && defaultId !== link ? defaultId : null;
-}
-
-/** The same element cannot be both (CA25): the API refuses it too. */
-export function accountConflicts(
-  account: string | null,
-  link: string | null,
-): boolean {
-  return account !== null && account === link;
-}
-
-/**
- * A counterpart that lands on the prefilled default account puts « Compte »
- * back on « Aucun », since nobody chose it; one chosen on purpose stays, with its message.
- */
-export function accountAfterLinkChange(
-  account: string | null,
-  link: string | null,
-  defaultId: string | null,
-): string | null {
-  return accountConflicts(account, link) && account === defaultId
-    ? null
-    : account;
+  return isActive ? defaultId : null;
 }
 
 /**

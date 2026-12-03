@@ -1062,8 +1062,8 @@
       },
       "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "valuesNotice": {
-        "withDefault": "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
-        "withoutDefault": "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "withDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "withoutDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
         "done": "Verstanden"
       },
       "guide": {
@@ -1436,7 +1436,6 @@
     "account": {
       "label": "Konto",
       "none": "Keine",
-      "sameAsLink": "Wähle ein anderes Konto: „%{name}“ ist bereits das verknüpfte Element.",
       "defaultLabel": "Standardkonto",
       "defaultBadge": "Standard",
       "defaultSection": "Mein Budget",
@@ -1465,7 +1464,7 @@
         },
         "spend": {
           "title": "Seine Ausgaben betreffen nur dieses Konto",
-          "body": "Die Miete von %{rent} geht vom Gemeinschaftskonto ab: Es sinkt, dein Verfügbares bleibt gleich.",
+          "body": "Wähle das Gemeinschaftskonto für deine Miete von %{rent}: Es sinkt, dein Verfügbares bleibt gleich.",
           "example": "Beispiel: Die Miete von %{rent} senkt das Gemeinschaftskonto von %{from} auf %{to}, dein Verfügbares bleibt gleich."
         },
         "share": {

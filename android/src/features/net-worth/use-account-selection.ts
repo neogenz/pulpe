@@ -21,22 +21,29 @@ import { useNetWorth } from "./net-worth-queries";
  * What « Compte » may be set to, `current` included even archived, and the
  * default as long as it is still active. `defaultChoices` is the list of the
  * « Compte par défaut » setting: never a separated account. A Revenu drawn
- * from `counterpartId` takes no separated « Compte ».
+ * from `counterpartId` takes no separated « Compte »; `linkedId`, the
+ * movement's « Versée sur » / « Tiré de », is never offered as « Compte ».
  */
 export function useAccountChoices(
   current: string | null = null,
   counterpartId: string | null = null,
+  linkedId: string | null = null,
 ) {
   const isFlagOn = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
   const netWorth = useNetWorth(isFlagOn);
   const settings = useUserSettings();
   const assets = netWorth.data?.assets ?? [];
-  const active = accountChoices(assets, { list: "account", counterpartId });
+  const active = accountChoices(assets, {
+    list: "account",
+    counterpartId,
+    linkedId,
+  });
   return {
     choices: accountChoices(assets, {
       list: "account",
       selectedId: current,
       counterpartId,
+      linkedId,
     }),
     defaultChoices: accountChoices(assets, { list: "defaultAccount" }),
     isOffered: isAccountFieldShown(isFlagOn, active),
@@ -56,10 +63,12 @@ export function useAccountSelection(
   initial: string | null,
   isCreating: boolean,
   counterpartId: string | null = null,
+  linkedId: string | null = null,
 ) {
   const { choices, isOffered, defaultId } = useAccountChoices(
     isCreating ? null : initial,
     counterpartId,
+    linkedId,
   );
   // `undefined` is untouched: the field then shows its start value.
   const [picked, setPicked] = useState<string | null | undefined>(undefined);

@@ -22,27 +22,6 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 
-describe("AccountField (CA25)", () => {
-  it("names the element chosen twice and keeps the action", async () => {
-    const view = await render(
-      <PaperProvider>
-        <AccountField
-          choices={accountChoices(contractAssets(), { list: "account" })}
-          value={LIVRET}
-          onChange={jest.fn()}
-          link={LIVRET}
-        />
-      </PaperProvider>,
-    );
-
-    expect(
-      view.getByText(
-        "Choisis un autre compte : « Livret » est déjà l'élément lié.",
-      ),
-    ).toBeTruthy();
-  });
-});
-
 describe("AccountField for TalkBack", () => {
   it("is one button: the value and the arrow inside are not stops of their own", async () => {
     const view = await render(
