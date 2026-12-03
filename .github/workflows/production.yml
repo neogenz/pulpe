@@ -147,7 +147,7 @@ jobs:
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
         with:
-          version: "2.113.0"
+          version: "3.5.0"
 
       - name: 🔗 Link Supabase project
         working-directory: backend-nest
@@ -164,7 +164,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
         # Feature branches can merge migrations older than the remote tip.
         # Select every unapplied version, without replaying applied history.
-        run: supabase db push --dry-run --include-all
+        run: supabase db push --remote --dry-run --include-all
 
       - name: 🚀 Apply migrations
         working-directory: backend-nest
@@ -173,8 +173,8 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
         run: |
           set -euo pipefail
-          supabase db push --include-all
-          supabase migration list --linked
+          supabase db push --remote --include-all --yes
+          supabase migration list --remote
 
   # Avance le pointeur `production` sur le merge SHA autorisé, en fast-forward
   # strict (force=false) : c'est ce push qui déclenche les déploiements
