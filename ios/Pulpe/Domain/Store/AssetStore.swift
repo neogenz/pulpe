@@ -166,8 +166,11 @@ final class AssetStore: StoreProtocol {
             _ = try await self.service.create(AssetCreate(
                 name: asset.name, categoryId: categoryId, currency: asset.currency,
                 direction: asset.direction, inPulpe: asset.inPulpe, value: asset.value,
-                separatedFromBudget: asset.separatedFromBudget, fundedFromAssetId: asset.fundedFromAssetId
+                separatedFromBudget: asset.separatedFromBudget, fundedFromAssetId: asset.fundedFromAssetId,
+                holdingAccountId: asset.holdingAccountId, fundedFromBudget: asset.fundedFromBudget
             ))
+            // « Oui » writes a Dépense of the month: the budget reads it again.
+            if asset.fundedFromBudget == true { self.notifyBudgetDataMutation() }
         }
     }
 

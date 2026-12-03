@@ -126,4 +126,23 @@ struct AssetCodableTests {
         #expect(String(data: try JSONEncoder().encode(AssetUpdate(archived: true)), encoding: .utf8)
             == #"{"archived":true}"#)
     }
+
+    @Test
+    func assetCreate_holdingAccountAndBudgetAnswer_areSentOnlyWhenSet() throws {
+        let plain = AssetCreate(name: "A", categoryId: "c", currency: .chf, direction: .own, inPulpe: false, value: 1)
+        var linked = plain
+        linked.holdingAccountId = "pro"
+        var answered = linked
+        answered.fundedFromBudget = false
+
+        let keys = { (create: AssetCreate) throws -> Set<String> in
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(create))
+            return Set((json as? [String: Any] ?? [:]).keys)
+        }
+        #expect(try keys(plain).isDisjoint(with: ["holdingAccountId", "fundedFromBudget"]))
+        #expect(try keys(linked).contains("holdingAccountId") && !keys(linked).contains("fundedFromBudget"))
+        #expect(try keys(answered).contains("fundedFromBudget"))
+        let body = String(data: try JSONEncoder().encode(answered), encoding: .utf8) ?? ""
+        #expect(body.contains(#""fundedFromBudget":false"#))
+    }
 }

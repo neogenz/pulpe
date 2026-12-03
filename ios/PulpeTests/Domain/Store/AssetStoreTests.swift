@@ -121,6 +121,28 @@ struct AssetStoreTests {
         #expect(service.lastCreate?.fundedFromAssetId == "compte-courant")
     }
 
+    @Test("PUL-393: the link and the answer reach the service, and only « Oui » tells the budget")
+    func create_budgetAnswer_notifiesOnlyOnYes() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+        var create = makeCreate()
+        create.holdingAccountId = "compte-courant"
+
+        try await store.create(create, category: .existing(id: "c9"))
+        create.fundedFromBudget = false
+        try await store.create(create, category: .existing(id: "c9"))
+        #expect(mutations == 0)
+        #expect(service.lastCreate?.holdingAccountId == "compte-courant")
+        #expect(service.lastCreate?.fundedFromBudget == false)
+
+        create.fundedFromBudget = true
+        try await store.create(create, category: .existing(id: "c9"))
+        #expect(mutations == 1)
+        #expect(service.lastCreate?.fundedFromBudget == true)
+    }
+
     @Test("PUL-393: each transfer write is followed by a refetch")
     func transferWrites_refetchTheAccounts() async throws {
         let service = MockAssetService()

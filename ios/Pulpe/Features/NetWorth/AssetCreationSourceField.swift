@@ -6,6 +6,7 @@ import SwiftUI
 struct AssetCreationSourceField: View {
     let draft: AssetFormDraft
     @Binding var selection: String?
+    @Binding var countsInBudgetAnswer: Bool?
     let isEditing: Bool
 
     @Environment(AssetStore.self) private var store
@@ -25,8 +26,61 @@ struct AssetCreationSourceField: View {
                         .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, DesignTokens.Spacing.xs)
                 }
+                if draft.showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency) { budgetQuestion }
             }
         }
+    }
+
+    private var accounts: [Asset] { store.netWorth?.assets ?? [] }
+    private var baseCurrency: SupportedCurrency { store.netWorth?.totals.baseCurrency ?? .chf }
+
+    /// « Cet argent compte-t-il déjà dans ton budget ? »: no answer is chosen, each says what it does.
+    private var budgetQuestion: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text("Cet argent compte-t-il déjà dans ton budget ?")
+                .font(PulpeTypography.rowTitle)
+                .foregroundStyle(Color.textPrimary)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
+                .accessibilityAddTraits(.isHeader)
+            answerRow(
+                title: AppLocale.string("Oui"), isOn: true,
+                effect: draft.budgetFundingEffect(accounts: accounts, baseCurrency: baseCurrency)
+            )
+            answerRow(
+                title: AppLocale.string("Non"), isOn: false, effect: AppLocale.string("Ton disponible ne bouge pas")
+            )
+        }
+    }
+
+    private func answerRow(title: String, isOn: Bool, effect: String?) -> some View {
+        let isChosen = countsInBudgetAnswer == isOn
+        return Button {
+            countsInBudgetAnswer = isOn
+        } label: {
+            HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isChosen ? Color.pulpePrimary : Color.textTertiary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                    Text(title)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    if let effect {
+                        Text(effect)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(effect.map { AppLocale.string("\(title). \($0)") } ?? title)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityIdentifier(isOn ? "assetBudgetFundingYes" : "assetBudgetFundingNo")
     }
 
     private var sentence: String? {

@@ -230,6 +230,29 @@
         }
       }
     },
+    "Cet argent compte-t-il déjà dans ton budget ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt dieses Geld schon in deinem Budget?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Does this money already count in your budget?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi soldi contano già nel tuo budget?"
+          }
+        }
+      }
+    },
     "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois." : {
       "localizations" : {
         "de" : {
@@ -614,6 +637,29 @@
         }
       }
     },
+    "Je le note en Dépense ce mois-ci : ton disponible baisse de %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich trage es diesen Monat als Ausgabe ein: dein Verfügbares sinkt um %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I record it as an expense this month: your available amount drops by %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo registro come spesa questo mese: il tuo disponibile scende di %@."
+          }
+        }
+      }
+    },
     "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -820,6 +866,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valuta Pulpe"
+          }
+        }
+      }
+    },
+    "Oui" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sì"
           }
         }
       }

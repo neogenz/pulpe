@@ -126,6 +126,10 @@ struct AssetCreate: Codable, Hashable, Sendable {
     var separatedFromBudget = false
     /// The account whose money opens this one (PUL-393): sent only while `creationSource` offers it.
     var fundedFromAssetId: String?
+    /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits.
+    var holdingAccountId: String?
+    /// « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393): sent only when the question was asked.
+    var fundedFromBudget: Bool?
 }
 
 /// Currency and direction are frozen at creation. `nil` keys are omitted from the body.

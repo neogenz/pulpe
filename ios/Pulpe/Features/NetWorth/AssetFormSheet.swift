@@ -86,7 +86,10 @@ struct AssetFormSheet: View {
             directionAndCurrency
             typeBlock
             if featureFlags.isNetWorthEnabled { countsInBudgetBlock }
-            AssetCreationSourceField(draft: draft, selection: $draft.fundedFromAssetId, isEditing: isEditing)
+            AssetCreationSourceField(
+                draft: draft, selection: $draft.fundedFromAssetId, countsInBudgetAnswer: $draft.fundedFromBudget,
+                isEditing: isEditing
+            )
             AssetHoldingAccountField(draft: draft, selection: $draft.holdingAccountId)
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
@@ -317,7 +320,9 @@ struct AssetFormSheet: View {
                 try await saveEdit(edit, of: asset)
             case .create:
                 let existingId = if case .existing(let id) = category { id } else { "" }
-                let payload = draft.createPayload(categoryId: existingId, accounts: store.netWorth?.assets ?? [])
+                let payload = draft.createPayload(
+                    categoryId: existingId, accounts: store.netWorth?.assets ?? [], baseCurrency: baseCurrency
+                )
                 try await store.create(payload, category: category)
             }
             dismiss()
@@ -330,7 +335,15 @@ struct AssetFormSheet: View {
 // SwiftLint's `type_body_length` does not count an extension: the setting, its guide and the impact lookup live here.
 extension AssetFormSheet {
     /// Saving waits for the impact lookup: a second tap would announce the same change twice.
-    private var canSave: Bool { draft.isValid && !store.isSaving && !isCheckingImpact }
+    private var canSave: Bool {
+        draft.isValid && !store.isSaving && !isCheckingImpact && !needsBudgetFundingAnswer
+    }
+
+    private var baseCurrency: SupportedCurrency { store.netWorth?.totals.baseCurrency ?? .chf }
+
+    private var needsBudgetFundingAnswer: Bool {
+        !isEditing && draft.needsBudgetFundingAnswer(accounts: store.netWorth?.assets ?? [], baseCurrency: baseCurrency)
+    }
 
     private func announcement(for edit: AssetEdit, of asset: Asset) async throws -> Announcement? {
         guard let separated = edit.updates?.separatedFromBudget else { return nil }

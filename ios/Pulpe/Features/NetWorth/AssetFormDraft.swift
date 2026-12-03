@@ -13,7 +13,15 @@ struct AssetFormDraft: Equatable {
     /// « Compter dans mon budget du mois »: on for a new element (CA1).
     var countsInBudget = true
     /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
-    var fundedFromAssetId: String?
+    var fundedFromAssetId: String? {
+        didSet {
+            guard fundedFromAssetId != oldValue else { return }
+            fundedFromBudget = nil
+            if let fundedFromAssetId { holdingAccountId = fundedFromAssetId }
+        }
+    }
+    /// « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393): `nil` until the user answers.
+    var fundedFromBudget: Bool?
     /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits at the bank.
     var holdingAccountId: String?
     /// The account being edited; `nil` on a creation.
@@ -150,11 +158,16 @@ struct AssetFormDraft: Equatable {
 
     /// `categoryId` is overwritten by `AssetStore.create` from the Type choice. The funding account
     /// is sent only while the list still offers it: a stale choice never meets the server's refusal.
-    func createPayload(categoryId: String, accounts: [Asset] = []) -> AssetCreate {
+    func createPayload(
+        categoryId: String, accounts: [Asset] = [], baseCurrency: SupportedCurrency = .chf
+    ) -> AssetCreate {
         AssetCreate(
             name: trimmedName, categoryId: categoryId, currency: currency, direction: direction,
             inPulpe: false, value: signedValue ?? 0, separatedFromBudget: !countsInBudget,
-            fundedFromAssetId: offeredFundedFromAssetId(accounts: accounts)
+            fundedFromAssetId: offeredFundedFromAssetId(accounts: accounts),
+            holdingAccountId: offeredHoldingAccountId(accounts: accounts),
+            fundedFromBudget: showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency)
+                ? fundedFromBudget : nil
         )
     }
 
@@ -212,6 +225,27 @@ extension AssetFormDraft {
         return fundedFromAssetId
     }
 
+    func showsBudgetFunding(accounts: [Asset], baseCurrency: SupportedCurrency) -> Bool {
+        AccountSides.offersBudgetFunding(
+            fundedFromAssetId: offeredFundedFromAssetId(accounts: accounts), currency: currency,
+            baseCurrency: baseCurrency
+        )
+    }
+
+    /// « Ajouter » waits for the answer: no default, the user reads what each one does.
+    func needsBudgetFundingAnswer(accounts: [Asset], baseCurrency: SupportedCurrency) -> Bool {
+        fundedFromBudget == nil && showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency)
+    }
+
+    /// What « Oui » does: « Je le note en Dépense ce mois-ci : ton disponible baisse de 3 000. »
+    func budgetFundingEffect(accounts: [Asset], baseCurrency: SupportedCurrency) -> String? {
+        guard showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency), let value = signedValue else {
+            return nil
+        }
+        let amount = value.asAmount(for: currency)
+        return AppLocale.string("Je le note en Dépense ce mois-ci : ton disponible baisse de \(amount).")
+    }
+
     /// « Compte courant passera de 5 000 à 2 000 », `nil` without a choice the list still offers.
     func creationSourceSentence(
         accounts: [Asset],
@@ -242,6 +276,15 @@ extension AssetFormDraft {
 extension AssetFormDraft {
     var holdingAccountRequest: AccountListRequest {
         .holdingAccount(accountId: accountId, currency: currency, selectedId: holdingAccountId)
+    }
+
+    /// The link is sent only while the list still offers the account, like the funding one.
+    fileprivate func offeredHoldingAccountId(accounts: [Asset]) -> String? {
+        guard direction == .own, !countsInBudget, let holdingAccountId,
+              AccountSides.accountChoices(accounts, request: holdingAccountRequest).own
+                  .contains(where: { $0.id == holdingAccountId })
+        else { return nil }
+        return holdingAccountId
     }
 
     /// « Son argent est sur »: on a separated account of mine, while the list has an account to offer.
