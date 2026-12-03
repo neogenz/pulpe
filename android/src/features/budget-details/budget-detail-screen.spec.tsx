@@ -804,3 +804,48 @@ it("offers to catch up from the over filter, and says when nothing is over", asy
   await fireEvent.press(view.getByText("budgets.catchUp.fromMonth"));
   expect(view.getByText("catch-up")).toBeTruthy();
 });
+
+it("does not offer to catch up an overrun that only a separated account has", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
+  const details = readyDetails();
+  details.budget.month = 10;
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 3000 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 3500 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  await fireEvent.press(view.getByText("show-over"));
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.noOver")).toBeNull();
+  expect(view.queryByText("budgets.catchUp.fromMonth")).toBeNull();
+});
+
+it("never says everything is pointed while a separated forecast is still listed", async () => {
+  const details = readyDetails();
+  details.budgetLines = details.budgetLines.map((l) => ({
+    ...l,
+    checkedAt: "2026-08-02T00:00:00.000Z",
+  }));
+  details.transactions = [];
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
+});

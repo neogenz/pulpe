@@ -419,6 +419,17 @@ export default function BudgetDetailScreen() {
         : checkedCounts(bothSides.lines, bothSides.transactions, filters.kind),
     [bothSides, filters.kind],
   );
+  // The catch-up plan ignores separated accounts: an overrun there leaves that account, not the disponible.
+  const canCatchUp = useMemo(
+    () =>
+      details.data !== undefined &&
+      checkedCounts(
+        details.data.budgetLines,
+        details.data.transactions,
+        filters.kind,
+      ).over > 0,
+    [details.data, filters.kind],
+  );
   // The dashboard's own view model, reused whole: the realized sheet asks the
   // same question of any budget, not only of the month being lived in.
   const viewModel = useMemo(
@@ -797,7 +808,7 @@ export default function BudgetDetailScreen() {
                 onChange={setFilters}
               />
 
-              {filters.checked === "over" && stateCounts.over > 0 && (
+              {filters.checked === "over" && canCatchUp && (
                 <View style={styles.gutter}>
                   <Button
                     mode="outlined"
