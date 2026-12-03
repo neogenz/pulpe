@@ -103,7 +103,7 @@ struct AccountLinkTests {
         #expect(AccountLink.onCreate(account: "checking", didPrefill: true) == .some("checking"))
     }
 
-    // MARK: - CA45: the default account never starts on the element the line feeds
+    // MARK: - CA45: the « Compte » list skips the linked element
 
     @Test("CA45: the Compte list does not offer the element the line already feeds")
     func ca45_listSkipsLink() async {

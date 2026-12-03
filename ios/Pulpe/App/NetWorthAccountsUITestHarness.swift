@@ -107,14 +107,14 @@ struct NetWorthAccountsUITestHarness: View {
                 ) { _ in }
             }
         case .templateLine:
-            // Linked to « Livret Raiffeisen » and moved on it too: the conflict message shows.
+            // Versée sur « Livret Raiffeisen », taken from « Compte courant ».
             sheet {
                 EditTemplateLineSheet(
                     templateLine: TemplateLine(
                         id: "template-line", templateId: "template", name: "Épargne mensuelle",
                         amount: 500, kind: .saving, recurrence: .fixed, description: "",
                         createdAt: Date(), updatedAt: Date(),
-                        assetId: "raiffeisen", accountId: "raiffeisen"
+                        assetId: "raiffeisen", accountId: "courant"
                     ),
                     templateName: "Mon modèle",
                     userCurrency: .chf

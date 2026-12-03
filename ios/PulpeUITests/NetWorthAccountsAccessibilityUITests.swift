@@ -97,13 +97,11 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         try auditAndCapture("add-line", ours: ["Compte"])
     }
 
-    func testTemplateLineSheetReachesTheConflictMessage() throws {
+    func testTemplateLineSheetReadsTheAccountField() throws {
         launch("templateLine")
         dismissKeyboard()
-        let message = app.staticTexts["Choisis un autre compte : « Livret Raiffeisen » est déjà l'élément lié."]
-        scrollUntilHittable(message)
-        try assertAccountField(value: "Livret Raiffeisen")
-        try auditAndCapture("template-line", ours: ["Compte", "Choisis un autre compte"])
+        try assertAccountField(value: "Compte courant")
+        try auditAndCapture("template-line", ours: ["Compte"])
     }
 
     // MARK: - Helpers
