@@ -224,11 +224,10 @@ export class ReconcileAccountsDialog {
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
   // Read again after each pointing or choice: a separated account's value moves with it.
   readonly #separated = signal(this.data.netWorth?.separated ?? []);
-  // One-off: never stored. The choice follows the balances compared (a row
-  // counts once its amount is valid) until « Choisir » or « Oui, le retirer »
-  // sets it by hand.
+  // One-off: never stored. A balance starting to be compared (a row counts once
+  // its amount is valid) chooses the accounts held on it, one leaving drops
+  // them; « Choisir » and « Oui, le retirer » stick in between.
   readonly #chosenIds = signal<readonly string[]>([]);
-  #isChoiceManual = false;
   #knownRowAssetIds = new Set<string>();
   // What is left to point on the chosen accounts in the months before; empty when the read fails.
   readonly #earlier = signal<readonly EarlierSeparatedMonth[]>([]);
@@ -370,7 +369,6 @@ export class ReconcileAccountsDialog {
       const added = [...next].filter((id) => !previous.has(id));
       const removed = [...previous].filter((id) => !next.has(id));
       untracked(() => {
-        if (this.#isChoiceManual) return;
         const heldOn = (ids: string[]) =>
           accountsHeldOn(this.#separated(), ids).map(({ id }) => id);
         const gained = heldOn(added);
@@ -589,7 +587,6 @@ export class ReconcileAccountsDialog {
   // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
   protected async takeGapMatch(id: string): Promise<void> {
     if (this.isBusy() || this.#chosenIds().includes(id)) return;
-    this.#isChoiceManual = true;
     this.#chosenIds.update((ids) => [...ids, id]);
     await this.#readSeparated();
   }
@@ -644,7 +641,6 @@ export class ReconcileAccountsDialog {
       this.#destroyRef,
     );
     if (!ids) return;
-    this.#isChoiceManual = true;
     this.#chosenIds.set(ids);
     // A pointing done while nothing was chosen moved these values unseen.
     await this.#readSeparated();

@@ -631,7 +631,20 @@ export class AssetFormDialog {
   }
 
   protected setCountedInBudget(countedInBudget: boolean): void {
-    this.model.update((m) => ({ ...m, countedInBudget }));
+    this.model.update((m) => {
+      const next = { ...m, countedInBudget };
+      const asset = this.#data.asset;
+      const held = this.#held();
+      if (!asset || held.length === 0) return next;
+      // The untouched field follows the switch: the bank's total with the
+      // held accounts in the budget, the account's own value apart from it.
+      const [from, to] = countedInBudget
+        ? [asset.latestValue, bankBalance(asset, held)]
+        : [bankBalance(asset, held), asset.latestValue];
+      return signedValue(m) === from
+        ? { ...next, value: Math.abs(to), isOverdraft: to < 0 }
+        : next;
+    });
     if (
       !countedInBudget &&
       !this.#storage.get<boolean>(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)

@@ -1307,6 +1307,65 @@ describe('AssetFormDialog', () => {
         });
       });
 
+      describe('« Compter dans mon budget du mois » switched with the field', () => {
+        const toggle = async (fixture: ComponentFixture<AssetFormDialog>) => {
+          byTestId(fixture, 'asset-counted-in-budget-toggle')
+            .querySelector<HTMLElement>('button')!
+            .click();
+          fixture.detectChanges();
+          await settle();
+          fixture.detectChanges();
+        };
+        const field = (fixture: ComponentFixture<AssetFormDialog>) =>
+          (byTestId(fixture, 'asset-value-input') as HTMLInputElement).value;
+
+        beforeEach(() => {
+          budgetImpact$.mockReturnValue(
+            of({
+              success: true,
+              data: {
+                movementCount: 0,
+                firstMonth: null,
+                lastMonth: null,
+                currentMonth: { month: 11, year: 2026 },
+                available: null,
+              },
+            }),
+          );
+        });
+
+        it('puts the own value back when turned off untouched, and the bank balance when turned on again', async () => {
+          const fixture = await openEdit(COMPTE_PRO, assets);
+
+          await toggle(fixture);
+          expect(field(fixture)).toBe('5000');
+          expect(squash(fixture.nativeElement.textContent)).toContain(
+            'Valeur actuelle',
+          );
+          submitButton(fixture).click();
+          await settle();
+          expect(close).toHaveBeenCalledWith({
+            updates: { separatedFromBudget: true },
+          });
+
+          close.mockClear();
+          await toggle(fixture);
+          expect(field(fixture)).toBe('25000');
+          submitButton(fixture).click();
+          await settle();
+          expect(close).toHaveBeenCalledWith(undefined);
+        });
+
+        it('never replaces a value the user typed', async () => {
+          const fixture = await openEdit(COMPTE_PRO, assets);
+          type(fixture, 'asset-value-input', '27000');
+
+          await toggle(fixture);
+
+          expect(field(fixture)).toBe('27000');
+        });
+      });
+
       it('shows a held account in overdraft with its sign', async () => {
         const overdrawn = { ...CHANTIER_PORTE, latestValue: -500 };
         const fixture = await openEdit(COMPTE_PRO, [

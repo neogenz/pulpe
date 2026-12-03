@@ -2242,17 +2242,92 @@ describe('ReconcileAccountsDialog', () => {
         expect(chosen(view)).toBeUndefined();
       });
 
-      it('should keep what « Choisir » set by hand when the amount is typed or cleared', async () => {
+      const COMMUN = linkedAsset({
+        id: '99999999-9999-4999-8999-999999999999',
+        name: 'Compte commun',
+        inPulpe: false,
+        separatedFromBudget: true,
+        latestValue: 3_000,
+        recordedValue: 3_000,
+      });
+
+      it('should keep an account ticked by hand and add the ones the balance holds', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER, COMMUN],
+          sheetAnswer: [COMMUN.id],
+        });
+
+        await view.click(view.byTestId('reconcile-separated-button'));
+        await view.type(view.byTestId('reconcile-amount-input'), '22000');
+
+        expect(chosen(view)).toContain('Chantier Dupont');
+        expect(chosen(view)).toContain('Compte commun');
+      });
+
+      it('should drop what a removed balance held even after « Oui, le retirer »', async () => {
+        const view = await setup({
+          accounts: [PRO, POSTFINANCE],
+          separated: [CHANTIER],
+          sheetAnswer: [],
+          realized: pointed,
+        });
+        await view.type(view.allByTestId('reconcile-amount-input')[0], '25000');
+        await view.click(view.byTestId('reconcile-separated-button'));
+        await view.click(view.byTestId('reconcile-next-button'));
+        await view.click(view.byTestId('reconcile-gap-match-button'));
+        await view.click(view.byTestId('reconcile-back-button'));
+        expect(chosen(view)).toContain('Chantier Dupont');
+
+        await view.click(view.allByTestId('reconcile-remove-button')[0]);
+        await compare(view, '5000');
+        expect(chosen(view)).toBeUndefined();
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+        expect(view.byTestId('reconcile-gap-match')).toBeNull();
+      });
+
+      it('should keep an account unticked by hand when the amount changes to another valid one', async () => {
         const view = await setup({
           accounts: [PRO],
           separated: [CHANTIER],
-          sheetAnswer: [CHANTIER.id],
+          sheetAnswer: [],
         });
         const input = view.byTestId('reconcile-amount-input');
-
-        await view.click(view.byTestId('reconcile-separated-button'));
         await view.type(input, '25000');
-        await view.type(input, '');
+        await view.click(view.byTestId('reconcile-separated-button'));
+
+        await view.type(input, '25001');
+
+        expect(chosen(view)).toBeUndefined();
+      });
+
+      it('should choose only once the amount of the held balance is valid, and drop it when cleared', async () => {
+        const view = await setup({
+          accounts: [PRO, POSTFINANCE],
+          separated: [CHANTIER],
+        });
+        const inputs = view.allByTestId('reconcile-amount-input');
+        await view.type(inputs[1], '200');
+        expect(chosen(view)).toBeUndefined();
+
+        await view.type(inputs[0], '25000');
+        expect(chosen(view)).toContain('Chantier Dupont');
+
+        await view.type(inputs[0], '');
+        expect(chosen(view)).toBeUndefined();
+      });
+
+      it('should choose on a balance typed after « Choisir » was confirmed unchanged', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          sheetAnswer: [],
+        });
+        await view.click(view.byTestId('reconcile-separated-button'));
+
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
 
         expect(chosen(view)).toContain('Chantier Dupont');
       });
