@@ -38,6 +38,8 @@ export type AccountListRequest =
       selectedId?: string | null;
       /** A Revenu's frozen origin: when it is an `own`, no separated « Compte » is offered. */
       counterpartId?: string | null;
+      /** The « Versée sur » / « Tiré de » account of the form: never offered as « Compte ». */
+      linkedId?: string | null;
     }
   | { list: 'defaultAccount' }
   | {
@@ -182,7 +184,12 @@ export function accountChoices<A extends SideAccount>(
   const offered = accounts.filter(
     (account) =>
       (account.archivedAt === null || account.id === selectedId) &&
-      (currency === null || account.currency === currency),
+      (currency === null || account.currency === currency) &&
+      !(
+        request.list === 'account' &&
+        (account.id === request.counterpartId ||
+          account.id === request.linkedId)
+      ),
   );
   if (request.list === 'counterpart') {
     return counterpartChoices(accounts, offered, request);
@@ -219,7 +226,8 @@ export function accountChoices<A extends SideAccount>(
  * The accounts « d'en face » of a movement. Épargne and Revenu: my own accounts,
  * budget or separated, when the « Compte » is on the budget side. Dépense: my
  * debts, and my separated own accounts when the « Compte » is on the budget
- * side, never a budget own (that is a transfer). The chosen one always stays.
+ * side, never a budget own (that is a transfer). The chosen one stays, but
+ * never the movement's own « Compte »: both fields cannot name one account.
  */
 function counterpartChoices<A extends SideAccount>(
   accounts: readonly A[],
@@ -236,7 +244,9 @@ function counterpartChoices<A extends SideAccount>(
       : accountOnBudgetSide &&
         (kind !== 'expense' || account.separatedFromBudget);
   const kept = offered.filter(
-    (account) => account.id === selectedId || proposes(account),
+    (account) =>
+      account.id !== accountId &&
+      (account.id === selectedId || proposes(account)),
   );
   return {
     own: kept.filter(

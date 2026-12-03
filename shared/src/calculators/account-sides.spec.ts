@@ -372,22 +372,35 @@ describe('counterpart lists', () => {
     },
   );
 
-  it('CA2: an Épargne and a Revenu offer my own accounts, budget then separated', () => {
-    const own = ['compte-courant', 'livret'];
+  it('CA2: an Épargne and a Revenu offer my own accounts, budget then separated, never the « Compte » itself', () => {
     const separated = ['chantier-dupont', 'compte-commun'];
 
     expect(lists('saving', 'compte-courant')).toEqual({
-      own,
+      own: ['livret'],
       owe: [],
       separated,
       label: 'paidInto',
     });
-    expect(lists('income', 'compte-courant')).toEqual({
-      own,
+    expect(lists('income', 'livret')).toEqual({
+      own: ['compte-courant'],
       owe: [],
       separated,
       label: 'drawnFrom',
     });
+  });
+
+  it('CA2: the « Compte » is not offered even when it is the chosen counterpart', () => {
+    expect(lists('saving', 'compte-courant', 'compte-courant').own).toEqual([
+      'livret',
+    ]);
+  });
+
+  it('CA2: the counterpart is not offered as « Compte »', () => {
+    const account = (linkedId: string | null) =>
+      ids(accountChoices(BOOK, { list: 'account', linkedId }).own);
+
+    expect(account('compte-courant')).toEqual(['livret']);
+    expect(account(null)).toEqual(['compte-courant', 'livret']);
   });
 
   it('CA3: on a separated « Compte », a Dépense keeps its debts only, the others nothing', () => {
