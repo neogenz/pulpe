@@ -169,7 +169,9 @@ extension ReconcileAccountsFlow {
         for account: Asset, currency: SupportedCurrency, hidesAmounts: Bool, manyBalanceRows: Bool
     ) -> String {
         if hidesAmounts {
-            return AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur ce compte ?")
+            return manyBalanceRows
+                ? AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur un de ces comptes ?")
+                : AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur ce compte ?")
         }
         let value = account.latestValue.asInlineCurrency(currency)
         return manyBalanceRows
@@ -181,6 +183,12 @@ extension ReconcileAccountsFlow {
     static func takeButtonLabel(for account: Asset, among count: Int) -> String {
         let title = AppLocale.string("Oui, le retirer")
         return count > 1 ? AppLocale.string("\(title), \(account.name)") : title
+    }
+
+    /// What VoiceOver reads on a row's circle: the row title, with its month for an earlier one.
+    func pointLabel(of suggestion: Suggestion, isChecked: Bool) -> String {
+        let title = title(of: suggestion)
+        return isChecked ? AppLocale.string("\(title), pointé") : AppLocale.string("Pointer \(title)")
     }
 
     /// « Carreleur, octobre »: the item's name, then its month (and year when it is not the compared one's).

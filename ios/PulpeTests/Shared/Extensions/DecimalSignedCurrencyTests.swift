@@ -4,6 +4,11 @@ import Testing
 
 @Suite("Decimal asArithmeticSignedCompactCurrency")
 struct DecimalSignedCurrencyTests {
+    @Test func signedInlineCurrency_signsByItsOwnValue() {
+        #expect(Decimal(500).asSignedInlineCurrency(.chf).hasPrefix("+500"))
+        #expect(Decimal(-500).asSignedInlineCurrency(.chf).hasPrefix("\u{2212}500"))
+    }
+
     // MARK: - asSignedCurrency(for:) — kind-driven sign
 
     @Test func signedCurrencyForKind_chf_income_prependsPlusAndKeepsCode() {

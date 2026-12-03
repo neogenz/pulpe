@@ -64,13 +64,14 @@ final class ReconcileAccountsFlow {
     /// The separated accounts « Choisir » offers, with the value they have now. Empty with
     /// « Mon patrimoine » off or unread.
     private(set) var separatedAccounts: [Asset]
-    /// What the user chose by hand in « Choisir », which wins over the automatic choice (PUL-388).
-    private var manualChoice: [String: Bool] = [:]
+    /// The set the user fixed by hand in « Choisir » or « Oui, le retirer »: from then on amounts no longer change it (PUL-388).
+    private var manualChoice: Set<String>?
     /// The ones chosen in this comparison: those whose « Son argent est sur » is a row with a valid amount
     /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
     var chosenSeparatedIds: Set<String> {
         let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
-        return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
+        if let manualChoice { return manualChoice.intersection(separatedAccounts.map(\.id)) }
+        return Set(separatedAccounts.map(\.id).filter(held.contains))
     }
 
     private var comparedAssetIds: [String] {
@@ -120,9 +121,7 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
-            manualChoice = Dictionary(
-                uniqueKeysWithValues: separatedAccounts.map { ($0.id, draft.chosenSeparatedIds.contains($0.id)) }
-            )
+            manualChoice = draft.chosenSeparatedIds
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
@@ -259,12 +258,14 @@ final class ReconcileAccountsFlow {
     var chosenSeparated: [Asset] { separatedAccounts.filter { chosenSeparatedIds.contains($0.id) } }
 
     func toggleSeparated(id: String) {
-        manualChoice[id] = !chosenSeparatedIds.contains(id)
+        var chosen = chosenSeparatedIds
+        if !chosen.insert(id).inserted { chosen.remove(id) }
+        manualChoice = chosen
     }
 
     /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
-        manualChoice[id] = true
+        manualChoice = chosenSeparatedIds.union([id])
         await reloadSeparatedValues(using: reloadSeparated)
     }
 

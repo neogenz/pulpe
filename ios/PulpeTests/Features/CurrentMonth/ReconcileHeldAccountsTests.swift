@@ -81,6 +81,9 @@ struct ReconcileHeldAccountsTests {
         ) == AppLocale.string("Chantier Dupont vaut \(value) : son argent est sur un de ces comptes ?"))
         #expect(ReconcileAccountsFlow.gapMatchQuestion(
             for: Self.chantier, currency: .chf, hidesAmounts: true, manyBalanceRows: true
+        ) == AppLocale.string("Chantier Dupont a la valeur de l'écart : son argent est sur un de ces comptes ?"))
+        #expect(ReconcileAccountsFlow.gapMatchQuestion(
+            for: Self.chantier, currency: .chf, hidesAmounts: true, manyBalanceRows: false
         ) == AppLocale.string("Chantier Dupont a la valeur de l'écart : son argent est sur ce compte ?"))
     }
 
@@ -119,6 +122,18 @@ struct ReconcileHeldAccountsTests {
         #expect(row.isExact)
         #expect(row.origin == .earlierPlanned)
         #expect(flow.title(of: row) == AppLocale.string("carreleur, \(Formatters.monthNameInText(for: 10))"))
+    }
+
+    @Test("an earlier row's circle is read with its month, pointed or not")
+    func pointLabel_carriesTheMonth() async throws {
+        let flow = makeSeparatedFlow("22000", chosen: ["chantier"], comparedYear: 2026)
+        await flow.loadEarlier { [Self.earlierMonth(10)] }
+        let row = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: [])?.suggestions.first)
+        let title = flow.title(of: row)
+
+        #expect(flow.pointLabel(of: row, isChecked: false) == AppLocale.string("Pointer \(title)"))
+        #expect(flow.pointLabel(of: row, isChecked: true) == AppLocale.string("\(title), pointé"))
+        #expect(title.contains(Formatters.monthNameInText(for: 10)))
     }
 
     @Test("another year says its year, the compared month's own year does not")

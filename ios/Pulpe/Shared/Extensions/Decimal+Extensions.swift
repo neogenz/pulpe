@@ -15,6 +15,11 @@ extension Decimal {
         "\(asAmount(for: currency))\u{00A0}\(currency.symbol)"
     }
 
+    /// "+60.00 CHF" / "−60.00 CHF": signed by its own value with a true minus, like the web's `signed()`.
+    func asSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "+")\(absoluteValue.asInlineCurrency(currency))"
+    }
+
     /// Format as CHF currency using Swiss locale
     var asCHF: String { asCurrency(.chf) }
 

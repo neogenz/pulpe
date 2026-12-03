@@ -76,6 +76,16 @@ struct ReconcileHeldRowsTests {
         #expect(other.chosenSeparatedIds == ["chantier"])
     }
 
+    @Test("once the set is changed by hand, amounts typed or cleared afterwards no longer change it")
+    func manualChoice_freezesTheWholeSet() async {
+        let flow = makeHoldingFlow()
+        flow.accounts[0].amountText = "25000"
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+        await flow.take(id: "commun", reloadSeparated: { nil })
+        flow.accounts[0].amountText = ""
+        #expect(flow.chosenSeparatedIds == ["chantier", "commun"])
+    }
+
     @Test("a lock-time draft keeps the user's own choice, never seeded again")
     func draft_keepsItsOwnChoice() throws {
         let flow = makeHoldingFlow()

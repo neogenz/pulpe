@@ -27,6 +27,8 @@ struct ReconciliationChecking {
     func check(_ suggestion: ReconcileAccountsFlow.Suggestion) async throws -> Bool {
         guard suggestion.earlierMonth != nil else { return await check(suggestion.target) }
         try await toggleEarlier(suggestion.target)
+        // No store holds that month: its cached detail would show the item unpointed for the next 30 s.
+        BudgetDetailCache.shared.invalidateAll()
         return true
     }
 

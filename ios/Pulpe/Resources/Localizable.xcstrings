@@ -24,6 +24,29 @@
         }
       }
     },
+    "%@ a la valeur de l'écart : son argent est sur un de ces comptes ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat den Wert der Differenz: liegt sein Geld auf einem dieser Konten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is worth the gap: is its money on one of these accounts?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha il valore dello scarto: i suoi soldi sono su uno di questi conti?"
+          }
+        }
+      }
+    },
     "%@ vaut %@ : son argent est sur un de ces comptes ?" : {
       "extractionState" : "manual",
       "localizations" : {

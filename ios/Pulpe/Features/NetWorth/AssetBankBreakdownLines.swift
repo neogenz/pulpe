@@ -13,7 +13,7 @@ struct AssetBankBreakdownLines: View {
             ForEach(breakdown.deductions, id: \.accountId) { deduction in
                 row(
                     AppLocale.string("Dont \(deduction.name)"),
-                    value: "\u{2212}\(deduction.value.asCurrency(currency))"
+                    value: (-deduction.value).asSignedInlineCurrency(currency)
                 )
                 FormRowDivider()
             }

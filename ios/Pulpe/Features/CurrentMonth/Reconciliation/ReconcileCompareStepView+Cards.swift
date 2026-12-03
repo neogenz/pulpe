@@ -178,8 +178,5 @@ extension ReconcileCompareStepView {
         .accessibilityIdentifier("reconcileFound")
     }
 
-    /// "+60.00 CHF" / "−60.00 CHF": signed by its own value with a true minus, like the web's `signed()`.
-    func signedCurrency(_ value: Decimal) -> String {
-        "\(value < 0 ? "\u{2212}" : "+")\(value.absoluteValue.asInlineCurrency(currency))"
-    }
+    func signedCurrency(_ value: Decimal) -> String { value.asSignedInlineCurrency(currency) }
 }

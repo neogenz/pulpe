@@ -254,6 +254,25 @@ struct ReconcileSeparatedReloadTests {
         #expect(!flow.hasStaleSeparatedValues)
     }
 
+    @Test("a pointing of an earlier month drops the cached budget details, so reopening it shows it pointed")
+    func check_anEarlierItem_invalidatesTheBudgetCache() async throws {
+        let cache = BudgetDetailCache.shared
+        cache.store(
+            budgetId: "budget-october", budget: TestDataFactory.createBudget(id: "budget-october"),
+            budgetLines: [], transactions: []
+        )
+        var earlier = ReconcileAccountsFlow.Suggestion(.budgetLine(carreleurSection().budgetLines[0]))
+        earlier.earlierMonth = .init(month: 10, year: 2026)
+        let checking = ReconciliationChecking(
+            items: [], transactions: [], budgetLines: [], syncingTransactionIds: [], syncingBudgetLineIds: [],
+            toggle: { _ in false }, toggleEarlier: { _ in }
+        )
+
+        #expect(try await checking.check(earlier))
+
+        #expect(cache.get(budgetId: "budget-october") == nil)
+    }
+
     @Test("a refused pointing of an earlier row keeps the row and carries the server's refusal")
     func check_aRefusedEarlierPointing_keepsTheRow() async throws {
         let flow = makeFlow(bank: "22000", chosen: true)
