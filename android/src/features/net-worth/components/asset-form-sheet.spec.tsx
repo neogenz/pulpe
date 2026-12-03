@@ -473,12 +473,15 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
   describe("« Cet argent compte-t-il déjà dans ton budget ? » and « Son argent est sur » (PUL-388)", () => {
     const budgetQuestion = "Cet argent compte-t-il déjà dans ton budget ?";
     const holdingField = "Son argent est sur";
+    // The effect line is read as part of its answer's name, so the screen reader skips it as text.
+    const HIDDEN = { includeHiddenElements: true };
     const yesEffect = (amount: string) =>
       `Je le note en Dépense ce mois-ci : ton disponible baisse de ${amount}.`;
     type View = Awaited<ReturnType<typeof create>>["view"];
     const add = (view: View) => view.getByRole("button", { name: "Ajouter" });
     const isChecked = (view: View, name: string) =>
-      view.getByRole("radio", { name }).props.accessibilityState?.checked;
+      view.getByRole("radio", { name: new RegExp(`^${name}\\.`) }).props
+        .accessibilityState?.checked;
 
     it("asks with no answer chosen, the effect under each, and keeps « Ajouter » off", async () => {
       const { view } = await create();
@@ -488,9 +491,30 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
       expect(view.getByText(budgetQuestion)).toBeTruthy();
       expect(isChecked(view, "Oui")).toBeFalsy();
       expect(isChecked(view, "Non")).toBeFalsy();
-      expect(view.getByText(yesEffect("3’000.00 CHF"))).toBeTruthy();
-      expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
+      expect(view.getByText(yesEffect("3’000.00 CHF"), HIDDEN)).toBeTruthy();
+      expect(
+        view.getByText("Ton disponible ne bouge pas", HIDDEN),
+      ).toBeTruthy();
       expect(add(view)).toBeDisabled();
+    });
+
+    it("names the group by its question and each answer by its effect", async () => {
+      const { view } = await create();
+      await setApart(view);
+      await fund(view);
+
+      expect(
+        view.getByLabelText("Cet argent compte-t-il déjà dans ton budget ?")
+          .props.accessibilityRole,
+      ).toBe("radiogroup");
+      expect(
+        view.getByRole("radio", {
+          name: `Oui. ${yesEffect("3’000.00 CHF")}`,
+        }),
+      ).toBeTruthy();
+      expect(
+        view.getByRole("radio", { name: "Non. Ton disponible ne bouge pas" }),
+      ).toBeTruthy();
     });
 
     it("words the effect with the amount typed", async () => {
@@ -502,7 +526,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
         "3500",
       );
 
-      expect(view.getByText(yesEffect("3’500.00 CHF"))).toBeTruthy();
+      expect(view.getByText(yesEffect("3’500.00 CHF"), HIDDEN)).toBeTruthy();
     });
 
     it("sends « Oui » with the holder prefilled by the source, and reads the budget through the hook", async () => {

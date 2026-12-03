@@ -501,7 +501,12 @@ export function AssetFormSheet({
               </Text>
             )}
             {asksBudgetAnswer && (
-              <View testID="funded-from-budget" style={styles.countsField}>
+              <View
+                testID="funded-from-budget"
+                style={styles.countsField}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t("netWorth.form.fundedFromBudget")}
+              >
                 <Text variant="bodyLarge">
                   {t("netWorth.form.fundedFromBudget")}
                 </Text>
@@ -517,37 +522,45 @@ export function AssetFormSheet({
                     change({ fundedFromBudget: answer === "yes" })
                   }
                 >
-                  {(["yes", "no"] as const).map((answer) => (
-                    <View key={answer}>
-                      <RadioButton.Item
-                        value={answer}
-                        label={t(
-                          answer === "yes"
-                            ? "netWorth.form.fundedFromBudgetYes"
-                            : "netWorth.form.fundedFromBudgetNo",
-                        )}
-                        position="leading"
-                        labelStyle={styles.answerLabel}
-                        testID={`funded-from-budget-${answer}`}
-                      />
-                      <Text
-                        variant="labelMedium"
-                        style={[
-                          styles.answerEffect,
-                          { color: theme.colors.onSurfaceVariant },
-                        ]}
-                      >
-                        {answer === "yes"
-                          ? t("netWorth.form.fundedFromBudgetYesEffect", {
-                              amount: formatCurrency(
-                                signedValue(draft) ?? 0,
-                                draft.currency,
-                              ),
-                            })
-                          : t("budgets.impact.neutral")}
-                      </Text>
-                    </View>
-                  ))}
+                  {(["yes", "no"] as const).map((answer) => {
+                    const label = t(
+                      answer === "yes"
+                        ? "netWorth.form.fundedFromBudgetYes"
+                        : "netWorth.form.fundedFromBudgetNo",
+                    );
+                    const effect =
+                      answer === "yes"
+                        ? t("netWorth.form.fundedFromBudgetYesEffect", {
+                            amount: formatCurrency(
+                              signedValue(draft) ?? 0,
+                              draft.currency,
+                            ),
+                          })
+                        : t("budgets.impact.neutral");
+                    return (
+                      <View key={answer}>
+                        <RadioButton.Item
+                          value={answer}
+                          label={label}
+                          accessibilityLabel={`${label}. ${effect}`}
+                          position="leading"
+                          labelStyle={styles.answerLabel}
+                          testID={`funded-from-budget-${answer}`}
+                        />
+                        <Text
+                          variant="labelMedium"
+                          importantForAccessibility="no-hide-descendants"
+                          accessibilityElementsHidden
+                          style={[
+                            styles.answerEffect,
+                            { color: theme.colors.onSurfaceVariant },
+                          ]}
+                        >
+                          {effect}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </RadioButton.Group>
               </View>
             )}
