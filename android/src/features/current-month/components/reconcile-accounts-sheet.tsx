@@ -36,6 +36,7 @@ import {
   addableGroups,
   type AccountRow,
   assetRow,
+  comparedBalances,
   freeAccountsToRemember,
   freeRow,
   isEmptyPlan,
@@ -175,8 +176,8 @@ export function ReconcileAccountsSheet({
     isVisible,
     currency,
   );
-  // This comparison's choice only: nothing stores it for the next one.
-  const [chosenIds, setChosenIds] = useState<string[]>([]);
+  // Set by hand in « Choisir » (or « Oui, le retirer »), this comparison's only: until then the choice follows the balances typed.
+  const [manualIds, setManualIds] = useState<string[] | null>(null);
   // What the chosen accounts still have to point in the months before; the ones pointed here leave it at once.
   const earlier = useEarlierSeparatedMovements(
     budgetId,
@@ -198,7 +199,14 @@ export function ReconcileAccountsSheet({
   const [isSeparatedOpen, setSeparatedOpen] = useState(false);
   // The re-read launched by « Choisir » or « Réessayer »: the gap must not be noted on old values meanwhile.
   const [isRereading, setRereading] = useState(false);
+  const [rows, setRows] = useState<AccountRow[]>([FIRST_ROW]);
+  const chosenIds =
+    manualIds ??
+    heldOn(comparedBalances(rows).flatMap(({ account }) => assetIdOf(account)));
   const chosen = separated.filter(({ id }) => chosenIds.includes(id));
+  function setChosenIds(update: (current: string[]) => string[]) {
+    setManualIds(update(chosenIds));
+  }
   const isRereadStale = hasRereadFailed && chosen.length > 0;
   // My accounts as this opening found them: its rows are seeded once, and a
   // refetch never reshuffles them. `undefined` until they are read, `null`
@@ -228,7 +236,6 @@ export function ReconcileAccountsSheet({
   });
   // The last page, after the end of the first comparison that had a followed account.
   const [valuesNotice, setValuesNotice] = useState<ValuesNotice | null>(null);
-  const [rows, setRows] = useState<AccountRow[]>([FIRST_ROW]);
   // Ids only go up: a row added after another was removed never inherits its
   // « field left » state.
   const [nextId, setNextId] = useState(0);
@@ -259,11 +266,7 @@ export function ReconcileAccountsSheet({
         : restoreRows(draft.rows, linked);
     setNextId(nextRowId(seeded));
     setRows(seeded);
-    // The separated accounts held by an account of a row start chosen, a draft keeps its own choice.
-    setChosenIds(
-      draft?.chosenIds ??
-        heldOn(seeded.flatMap(({ account }) => assetIdOf(account))),
-    );
+    setManualIds(draft?.chosenIds ?? null);
   }
 
   const summary = summarizeRows(rows);
@@ -314,6 +317,7 @@ export function ReconcileAccountsSheet({
     setGuideRequested(false);
     setValuesNotice(null);
     setStep(1);
+    setManualIds(null);
     setAccounts(undefined);
     setRows([FIRST_ROW]);
     setSeparatedOpen(false);
@@ -407,13 +411,6 @@ export function ReconcileAccountsSheet({
 
   function choose(choice: AddAccountChoice) {
     setAddOpen(false);
-    if (choice.kind === "asset") {
-      const held = heldOn([choice.asset.id]);
-      setChosenIds((current) => [
-        ...current,
-        ...held.filter((id) => !current.includes(id)),
-      ]);
-    }
     addRow(
       choice.kind === "asset"
         ? assetRow(0, choice.asset)
@@ -422,13 +419,6 @@ export function ReconcileAccountsSheet({
   }
 
   function removeRow(id: number) {
-    const removed = rows.find((row) => row.id === id);
-    if (removed?.account.kind === "asset") {
-      const held = heldOn([removed.account.id]);
-      setChosenIds((current) =>
-        current.filter((other) => !held.includes(other)),
-      );
-    }
     setRows((current) => current.filter((row) => row.id !== id));
   }
 
@@ -760,9 +750,7 @@ export function ReconcileAccountsSheet({
             isBusy={isBusy}
             isRereadFailed={isRereadStale}
             onRetryReread={() => void retryReread()}
-            hasSeveralBalances={
-              rows.filter((row) => row.side === "own").length > 1
-            }
+            hasSeveralBalances={comparedBalances(rows).length > 1}
             onTakeGapMatch={takeGapMatch}
             onCheck={(row) => void check(row)}
             onRemoveOwe={removeOwe}

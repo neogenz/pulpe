@@ -1059,8 +1059,8 @@
         "forBudget": "Für dein Budget",
         "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
         "separatedRetry": "Nochmal versuchen",
-        "gapMatchesOne": "%{name} hat einen Wert von %{amount}: liegt sein Geld auf diesem Konto?",
-        "gapMatchesMany": "%{name} hat einen Wert von %{amount}: liegt sein Geld auf einem dieser Konten?",
+        "gapMatchesOne": "%{name} ist %{amount} wert: liegt sein Geld auf diesem Konto?",
+        "gapMatchesMany": "%{name} ist %{amount} wert: liegt sein Geld auf einem dieser Konten?",
         "gapMatchesTake": "Ja, abziehen",
         "earlierRow": "%{name}, %{month}"
       },

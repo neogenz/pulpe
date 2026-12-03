@@ -72,19 +72,20 @@ export function useReconcileSeparatedAccounts(
 
 /**
  * The separated accounts' movements still to point in the months before this
- * one, read at each opening. A failed read is no list: the comparison goes on
- * without earlier rows.
+ * one, read at each opening. A first read that fails is no list: the comparison
+ * goes on without earlier rows; a later one keeps the last months read.
  */
 export function useEarlierSeparatedMovements(
   budgetId: string,
   isEnabled: boolean,
 ) {
-  const { data, isError, refetch } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: budgetKeys.earlierSeparated(budgetId),
     queryFn: () => fetchEarlierSeparatedMovements(budgetId),
     enabled: isEnabled,
     staleTime: 0,
   });
-  const months: EarlierSeparatedMonth[] = isError ? [] : (data ?? []);
+  // A failed re-read keeps the last months read: react-query keeps `data` on error.
+  const months: EarlierSeparatedMonth[] = data ?? [];
   return { months, reread: () => refetch() };
 }

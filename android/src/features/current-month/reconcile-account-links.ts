@@ -92,6 +92,14 @@ export function freeAccountsToRemember(rows: AccountRow[]): FreeAccount[] {
   });
 }
 
+/** The « J'ai » rows whose amount reads: the balances the comparison counts. */
+export function comparedBalances(rows: AccountRow[]): AccountRow[] {
+  return rows.filter(
+    ({ amountText, side }) =>
+      side === "own" && parseAccountAmount(amountText).status === "valid",
+  );
+}
+
 export interface RowsSummary {
   /** What I have minus what I owe; `null` until every typed amount reads. */
   totalCents: number | null;

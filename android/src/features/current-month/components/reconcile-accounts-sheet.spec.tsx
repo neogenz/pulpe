@@ -1970,16 +1970,42 @@ describe("separated accounts (PUL-391)", () => {
     const pro = { ...account("pro", true), latestValue: 5000 };
     const held = { ...dupont, holdingAccountId: "pro" };
 
-    it("starts with the accounts held by a balance line chosen, so 25 000 is level (A)", async () => {
+    it("chooses the accounts held by a balance line once its amount reads, and unchooses them when it is cleared (A)", async () => {
       offered(pro, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
 
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
       expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
         "Chantier Dupont",
       );
+
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+
       await reachVerdict(view, "25000");
       expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
+    });
+
+    it("does not choose what an empty balance line holds when another one is typed", async () => {
+      offered(pro, account("revolut", true), held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[1], "200");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("keeps the choice made by hand when the amount is cleared", async () => {
+      offered(pro, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      await choose(view, "dupont");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
     });
 
     it("leaves unchosen an account whose holder is no balance line, or that holds nothing", async () => {
@@ -1989,9 +2015,10 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
     });
 
-    it("drops what a removed line held, and takes it back with the line", async () => {
+    it("drops what a removed line held, and takes it back with the line once typed", async () => {
       offered(pro, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
       expect(view.getByTestId("reconcile-separated-chosen")).toBeTruthy();
 
       await fireEvent.press(
@@ -2003,6 +2030,8 @@ describe("separated accounts (PUL-391)", () => {
         view.getByText("home.reconcile.accounts.addAccount"),
       );
       await fireEvent.press(view.getByTestId("reconcile-add-asset-pro"));
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
       expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
         "Chantier Dupont",
       );
@@ -2041,6 +2070,22 @@ describe("separated accounts (PUL-391)", () => {
       expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
       expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
+    });
+
+    it("words the question for one account when only one balance line is typed", async () => {
+      offered(pro, account("other", true), held);
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [assetRowOf(pro), assetRowOf(account("other", true), 1)],
+        chosenIds: [],
+      });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+
+      expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
+        /gapMatchesOne:/,
+      );
     });
 
     it("words the question for several balance lines", async () => {
@@ -2090,8 +2135,14 @@ describe("separated accounts (PUL-391)", () => {
       expect(mockEarlierEnabled).toHaveBeenLastCalledWith("budget-1", false);
 
       offered(dupont);
-      await renderSheet().view;
+      const { props, view: pending } = renderSheet();
+      const view = await pending;
       expect(mockEarlierEnabled).toHaveBeenLastCalledWith("budget-1", true);
+
+      await view.rerender(
+        <ReconcileAccountsSheet {...props} isVisible={false} />,
+      );
+      expect(mockEarlierEnabled).toHaveBeenLastCalledWith("budget-1", false);
     });
 
     it("proposes the earlier movement with its month, and points it by its id", async () => {

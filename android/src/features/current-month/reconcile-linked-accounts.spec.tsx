@@ -57,7 +57,7 @@ describe("useEarlierSeparatedMovements", () => {
     expect(fetchEarlier).not.toHaveBeenCalled();
   });
 
-  it("drops the list it had when a later read fails", async () => {
+  it("keeps the list it had when a later read fails", async () => {
     fetchEarlier.mockResolvedValueOnce([OCTOBER]);
     const { result } = await render(true);
     await waitFor(() => expect(result.current.months).toEqual([OCTOBER]));
@@ -65,7 +65,8 @@ describe("useEarlierSeparatedMovements", () => {
     fetchEarlier.mockRejectedValue(new Error("offline"));
     await act(() => result.current.reread());
 
-    await waitFor(() => expect(result.current.months).toEqual([]));
+    await waitFor(() => expect(fetchEarlier).toHaveBeenCalledTimes(2));
+    expect(result.current.months).toEqual([OCTOBER]);
   });
 
   it("is an empty list when the read fails, so nothing is blocked", async () => {

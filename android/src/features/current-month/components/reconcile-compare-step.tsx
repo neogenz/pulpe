@@ -292,6 +292,7 @@ export function ReconcileCompareStep({
           <Button
             mode="outlined"
             onPress={() => onTakeGapMatch(account.id)}
+            accessibilityLabel={`${t("home.reconcile.compare.gapMatchesTake")}, ${account.name}`}
             disabled={isBusy}
             style={styles.start}
             contentStyle={styles.target}

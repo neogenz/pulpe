@@ -1061,7 +1061,7 @@
         "separatedRetry": "Try again",
         "gapMatchesOne": "%{name} is worth %{amount}: is its money on this account?",
         "gapMatchesMany": "%{name} is worth %{amount}: is its money on one of these accounts?",
-        "gapMatchesTake": "Yes, take it off",
+        "gapMatchesTake": "Yes, take it out",
         "earlierRow": "%{name}, %{month}"
       },
       "followFailed": "Comparison done, but I couldn't keep your accounts.",

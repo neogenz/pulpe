@@ -460,6 +460,16 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
     expect(props.onTakeGapMatch).toHaveBeenCalledWith("dupont");
   });
 
+  it("names the account in the accessible name of « Oui, le retirer »", async () => {
+    const view = await renderStep(unchosen).view;
+
+    expect(
+      view.getByLabelText(
+        "home.reconcile.compare.gapMatchesTake, Chantier Dupont",
+      ),
+    ).toBeTruthy();
+  });
+
   it("words it for several balance lines, and says nothing without a match", async () => {
     const several = await renderStep(unchosen, { hasSeveralBalances: true })
       .view;
