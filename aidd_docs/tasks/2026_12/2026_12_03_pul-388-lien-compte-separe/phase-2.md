@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: PUL-391 backend-nest : colonne `holding_account_id` et ses triggers, refus à l'écriture, route des mois précédents, docs

@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "asset": {
                   Row: {
-                    "archived_at": string | null,"category_id": string,"created_at": string,"currency": string,"direction": string,"id": string,"in_pulpe": boolean,"name": string,"separated_from_budget": boolean,"suggestion_dismissed_at": string | null,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"category_id": string,"created_at": string,"currency": string,"direction": string,"holding_account_id": string | null,"id": string,"in_pulpe": boolean,"name": string,"separated_from_budget": boolean,"suggestion_dismissed_at": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"category_id": string,"created_at"?: string,"currency": string,"direction": string,"id"?: string,"in_pulpe"?: boolean,"name": string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id": string
+                    "archived_at"?: string | null,"category_id": string,"created_at"?: string,"currency": string,"direction": string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name": string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"currency"?: string,"direction"?: string,"id"?: string,"in_pulpe"?: boolean,"name"?: string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"category_id"?: string,"created_at"?: string,"currency"?: string,"direction"?: string,"holding_account_id"?: string | null,"id"?: string,"in_pulpe"?: boolean,"name"?: string,"separated_from_budget"?: boolean,"suggestion_dismissed_at"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -40,6 +40,12 @@ export type Database = {
       columns: ["category_id","user_id"]
 isOneToOne: false
       referencedRelation: "asset_category"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "asset_holding_account_fkey"
+      columns: ["holding_account_id","user_id"]
+isOneToOne: false
+      referencedRelation: "asset"
       referencedColumns: ["id","user_id"]
     }
                   ]
@@ -728,6 +734,7 @@ isOneToOne: false
 "created_at": string,
 "currency": string,
 "direction": string,
+"holding_account_id": string | null,
 "id": string,
 "in_pulpe": boolean,
 "name": string,

@@ -28,6 +28,7 @@ export class AssetMapper {
       inPulpe: entity.inPulpe,
       archivedAt: entity.archivedAt,
       separatedFromBudget: entity.separatedFromBudget,
+      holdingAccountId: entity.holdingAccountId ?? null,
     };
   }
 

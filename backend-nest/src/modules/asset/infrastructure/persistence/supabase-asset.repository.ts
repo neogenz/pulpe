@@ -462,6 +462,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         category_id: patch.categoryId,
         in_pulpe: patch.inPulpe,
         separated_from_budget: patch.separatedFromBudget,
+        holding_account_id: patch.holdingAccountId,
         archived_at: patch.archivedAt,
       })
       .eq('id', id)
@@ -806,6 +807,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       inPulpe: row.in_pulpe,
       archivedAt: row.archived_at,
       separatedFromBudget: row.separated_from_budget,
+      holdingAccountId: row.holding_account_id,
     };
   }
 }

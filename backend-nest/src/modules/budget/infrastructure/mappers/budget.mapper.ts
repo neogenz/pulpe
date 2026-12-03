@@ -7,6 +7,7 @@ import {
   type BudgetDetailsResponse,
   type BudgetWithDetails as BudgetWithDetailsApi,
   type BudgetExportResponse,
+  type EarlierSeparatedMovementsResponse,
   BudgetFormulas,
 } from 'pulpe-shared';
 import {
@@ -29,6 +30,7 @@ import type {
   BudgetWithRemaining,
   BudgetWithDetails,
   BudgetForExport,
+  EarlierSeparatedMonth,
   SeparatedAccountSection,
   SparseBudgetItem,
 } from '../../domain/budget.entity';
@@ -126,6 +128,20 @@ export class BudgetMapper {
         history: composite.history ?? null,
         checkingDays: composite.checkingDays ?? {},
       },
+    };
+  }
+
+  toEarlierSeparatedMovementsResponse(
+    months: EarlierSeparatedMonth[],
+  ): EarlierSeparatedMovementsResponse {
+    return {
+      success: true as const,
+      data: months.map((month) => ({
+        budgetId: month.budgetId,
+        month: month.month,
+        year: month.year,
+        separatedAccounts: this.toSeparatedAccountsApi(month.separatedAccounts),
+      })),
     };
   }
 

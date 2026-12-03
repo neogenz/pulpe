@@ -19,6 +19,7 @@ import { CreateBudgetUseCase } from './application/create-budget.use-case';
 import { GenerateBudgetsUseCase } from './application/generate-budgets.use-case';
 import { FindBudgetUseCase } from './application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from './application/find-budget-with-details.use-case';
+import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
 import { UpdateBudgetUseCase } from './application/update-budget.use-case';
 import { RemoveBudgetUseCase } from './application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from './application/get-budget-deletion-impact.use-case';
@@ -44,6 +45,7 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     GenerateBudgetsUseCase,
     FindBudgetUseCase,
     FindBudgetWithDetailsUseCase,
+    ListEarlierSeparatedMovementsUseCase,
     UpdateBudgetUseCase,
     RemoveBudgetUseCase,
     GetBudgetDeletionImpactUseCase,
@@ -90,6 +92,7 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     createInfoLoggerProvider(GenerateBudgetsUseCase.name),
     createInfoLoggerProvider(FindBudgetUseCase.name),
     createInfoLoggerProvider(FindBudgetWithDetailsUseCase.name),
+    createInfoLoggerProvider(ListEarlierSeparatedMovementsUseCase.name),
     createInfoLoggerProvider(UpdateBudgetUseCase.name),
     createInfoLoggerProvider(RemoveBudgetUseCase.name),
     createInfoLoggerProvider(RecalculateBudgetBalancesUseCase.name),

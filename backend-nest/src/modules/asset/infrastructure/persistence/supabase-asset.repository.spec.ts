@@ -99,6 +99,7 @@ function assetRow(id: string, overrides: Partial<AssetRow> = {}): AssetRow {
     in_pulpe: false,
     archived_at: null,
     separated_from_budget: false,
+    holding_account_id: null,
     suggestion_dismissed_at: null,
     created_at: '2026-11-01T00:00:00Z',
     updated_at: '2026-11-01T00:00:00Z',
@@ -810,6 +811,30 @@ describe('SupabaseAssetRepository', () => {
       expect(
         JSON.parse(JSON.stringify(update.argsOf('update')[0]?.[0])),
       ).toEqual({ name: 'Livret B' });
+    });
+
+    it('writes and reads « Son argent est sur », and clears it with null (PUL-391)', async () => {
+      const set = query(() => ({
+        data: assetRow('chantier', {
+          separated_from_budget: true,
+          holding_account_id: 'pro',
+        }),
+        error: null,
+      }));
+      const clear = query(() => ({ data: assetRow('chantier'), error: null }));
+      const { repo } = createRepository({ asset: [set, clear] });
+
+      const linked = await repo.update('chantier', { holdingAccountId: 'pro' });
+      const cleared = await repo.update('chantier', { holdingAccountId: null });
+
+      expect(set.argsOf('update')[0]?.[0]).toMatchObject({
+        holding_account_id: 'pro',
+      });
+      expect(clear.argsOf('update')[0]?.[0]).toMatchObject({
+        holding_account_id: null,
+      });
+      expect(linked.holdingAccountId).toBe('pro');
+      expect(cleared.holdingAccountId).toBeNull();
     });
   });
 

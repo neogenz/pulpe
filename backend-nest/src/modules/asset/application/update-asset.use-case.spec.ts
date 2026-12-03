@@ -28,13 +28,13 @@ const TICKET_MOVEMENTS: MovementBudget[] = [
   { budgetId: 'nov', month: 11, year: 2026 },
 ];
 
-function setup(asset: Asset = stored()) {
+function setup(asset: Asset = stored(), others: Asset[] = []) {
   const calls: string[] = [];
   const update = mock(async () => {
     calls.push('update');
     return { id: 'asset-1' };
   });
-  const findAll = mock(async () => [asset]);
+  const findAll = mock(async () => [asset, ...others]);
   const findMovementBudgets = mock(async () => TICKET_MOVEMENTS);
   const invalidateForUser = mock(async () => {
     calls.push('invalidate');
@@ -213,5 +213,78 @@ describe('UpdateAssetUseCase', () => {
       loggingContext: { severity: 'critical', partialFailure: true },
     });
     expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  describe('« Son argent est sur » (PUL-391)', () => {
+    const chantier = stored({ separatedFromBudget: true, inPulpe: false });
+    const pro = stored({ id: 'pro', name: 'Compte pro' });
+    const commun = stored({
+      id: 'commun',
+      name: 'Compte commun',
+      separatedFromBudget: true,
+    });
+
+    it('writes a holding account the list offers, with no recalculation nor cache clear', async () => {
+      const { useCase, update, invalidateForUser, computeEndingBalances } =
+        setup(chantier, [pro]);
+
+      await useCase.execute('asset-1', { holdingAccountId: 'pro' }, user);
+
+      expect(update).toHaveBeenCalledWith('asset-1', {
+        holdingAccountId: 'pro',
+      });
+      expect(invalidateForUser).not.toHaveBeenCalled();
+      expect(computeEndingBalances).not.toHaveBeenCalled();
+    });
+
+    it('refuses a holding account the list does not offer and writes nothing', async () => {
+      const { useCase, update } = setup(chantier, [pro, commun]);
+
+      await expect(
+        useCase.execute('asset-1', { holdingAccountId: 'commun' }, user),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('checks the account as the patch leaves it', async () => {
+      const separating = setup(stored({ inPulpe: false }), [pro]);
+      await separating.useCase.execute(
+        'asset-1',
+        { separatedFromBudget: true, holdingAccountId: 'pro' },
+        user,
+      );
+      expect(separating.update).toHaveBeenCalledTimes(1);
+
+      const back = setup(chantier, [pro]);
+      await expect(
+        back.useCase.execute(
+          'asset-1',
+          { separatedFromBudget: false, holdingAccountId: 'pro' },
+          user,
+        ),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+      });
+      expect(back.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored holding account archived since, and clears one with null', async () => {
+      const archived = { ...pro, archivedAt: '2026-11-01T00:00:00Z' };
+      const { useCase, update } = setup(
+        { ...chantier, holdingAccountId: 'pro' },
+        [archived],
+      );
+
+      await useCase.execute(
+        'asset-1',
+        { name: 'Chantier', holdingAccountId: 'pro' },
+        user,
+      );
+      await useCase.execute('asset-1', { holdingAccountId: null }, user);
+
+      expect(update).toHaveBeenCalledTimes(2);
+    });
   });
 });

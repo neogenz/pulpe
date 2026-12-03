@@ -416,6 +416,76 @@ export class SupabaseBudgetRepository
     };
   }
 
+  async fetchSeparatedMovements(
+    budgetIds: string[],
+    separatedIds: string[],
+  ): Promise<{
+    budgetLines: BudgetLineDecrypted[];
+    transactions: TransactionDecrypted[];
+  }> {
+    const supabase = this.supabaseProvider.client;
+    const lineContext = {
+      errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      operation: 'fetchSeparatedMovements',
+      entityType: 'budgetLines',
+    };
+    const movementContext = {
+      ...lineContext,
+      errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
+      entityType: 'transactions',
+    };
+    const lines = await this.readPagedRows(
+      budgetIds,
+      (ids, from, to) =>
+        supabase
+          .from('budget_line')
+          .select('*, budget_line_tag(tag_id)')
+          .in('budget_id', ids)
+          .in('account_id', separatedIds)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      lineContext,
+    );
+    // A real follows its prévision's side, whatever account it stores.
+    const [reals, freeMovements] = await Promise.all([
+      this.readPagedRows(
+        lines.map((line) => line.id),
+        (ids, from, to) =>
+          supabase
+            .from('transaction')
+            .select('*, transaction_tag(tag_id)')
+            .in('budget_line_id', ids)
+            .order('transaction_date', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        movementContext,
+      ),
+      this.readPagedRows(
+        budgetIds,
+        (ids, from, to) =>
+          supabase
+            .from('transaction')
+            .select('*, transaction_tag(tag_id)')
+            .in('budget_id', ids)
+            .in('account_id', separatedIds)
+            .is('budget_line_id', null)
+            .order('transaction_date', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        movementContext,
+      ),
+    ]);
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return {
+      budgetLines: lines.map((row) => this.toBudgetLineDecrypted(row, dek)),
+      transactions: [...reals, ...freeMovements].map((row) =>
+        this.toTransactionDecrypted(row, dek),
+      ),
+    };
+  }
+
   async fetchBudgetDataForRecalc(
     budgetId: string,
     sideAccounts?: readonly NamedSideAccount[],

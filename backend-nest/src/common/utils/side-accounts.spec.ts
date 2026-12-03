@@ -8,6 +8,7 @@ import {
   assertFollowable,
   type FollowableAccount,
   assertFundingAccount,
+  assertHoldingAccount,
   assertTransferAccounts,
 } from './side-accounts';
 
@@ -413,5 +414,73 @@ describe('transfer and funding choices (PUL-393)', () => {
     ])('refuses funding %s', async (_, overrides, from) => {
       await refusal(fund(from, overrides));
     });
+  });
+});
+
+describe('assertHoldingAccount (PUL-391, PUL-393)', () => {
+  const accounts = [
+    account('pro'),
+    account('revolut'),
+    account('livret', { currency: 'EUR' }),
+    account('carte', { direction: 'owe' }),
+    account('ancien', { archivedAt: '2026-10-01T00:00:00Z' }),
+    account('chantier', { separatedFromBudget: true }),
+    account('commun', { separatedFromBudget: true }),
+  ];
+  const chantier: Parameters<typeof assertHoldingAccount>[1] = {
+    holdingAccountId: undefined,
+    accountId: 'chantier',
+    currency: 'CHF',
+    direction: 'own',
+    separatedFromBudget: true,
+    selectedId: null,
+  };
+  const hold = (
+    holdingAccountId: string | null | undefined,
+    overrides: Partial<typeof chantier> = {},
+  ) =>
+    assertHoldingAccount(
+      async () => accounts,
+      { ...chantier, ...overrides, holdingAccountId },
+      {},
+    );
+
+  it('accepts an own budget account in the currency of the separated account', async () => {
+    await hold('pro');
+    await hold('revolut');
+  });
+
+  it('accepts it at creation, without an account id', async () => {
+    await hold('pro', { accountId: undefined, selectedId: undefined });
+  });
+
+  it('accepts null, undefined and the stored value without reading any account', async () => {
+    const reads = mock(async () => accounts);
+    for (const holdingAccountId of [null, undefined, 'ancien']) {
+      await assertHoldingAccount(
+        reads,
+        { ...chantier, selectedId: 'ancien', holdingAccountId },
+        {},
+      );
+    }
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a separated account', 'commun', {}],
+    ['a debt', 'carte', {}],
+    ['another currency', 'livret', {}],
+    ['an archived account not stored', 'ancien', {}],
+    ['the account itself', 'chantier', {}],
+    ['an account the caller does not own', 'inconnu', {}],
+    ['on an account of the budget', 'pro', { separatedFromBudget: false }],
+    ['on a separated debt', 'pro', { direction: 'owe' as const }],
+  ])('refuses %s', async (_, holder, overrides) => {
+    const error = await hold(holder, overrides).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BusinessException);
+    expect((error as BusinessException).code).toBe(
+      'ERR_BUSINESS_RULE_VIOLATION',
+    );
+    expect((error as BusinessException).getStatus()).toBe(400);
   });
 });

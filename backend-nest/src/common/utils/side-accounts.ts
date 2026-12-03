@@ -237,3 +237,40 @@ export async function assertFundingAccount(
     );
   }
 }
+
+/**
+ * « Son argent est sur » (PUL-391): a separated own account names a budget
+ * account its list offers. Checked only when set or changed: `null`,
+ * `undefined` and the stored value pass without reading any account. Shared by
+ * the update and the creation (no `accountId` nor stored value there).
+ */
+export async function assertHoldingAccount(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  request: Omit<
+    Extract<AccountListRequest, { list: 'holdingAccount' }>,
+    'list'
+  > & {
+    holdingAccountId: string | null | undefined;
+    direction: AssetDirection;
+    separatedFromBudget: boolean;
+  },
+  context: Record<string, unknown>,
+): Promise<void> {
+  const { holdingAccountId, direction, separatedFromBudget, ...list } = request;
+  if (holdingAccountId == null || holdingAccountId === list.selectedId) return;
+  const offered =
+    direction === 'own' &&
+    separatedFromBudget &&
+    isAccountOffered(
+      await loadAccounts(),
+      { list: 'holdingAccount', ...list },
+      holdingAccountId,
+    );
+  if (!offered) {
+    throw new BusinessException(
+      ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      { rule: 'this holding account cannot be chosen' },
+      { ...context, holdingAccountId },
+    );
+  }
+}

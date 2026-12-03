@@ -15,6 +15,7 @@ import {
 import { CacheService } from '@modules/cache/cache.service';
 import {
   assertFollowable,
+  assertHoldingAccount,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
@@ -38,15 +39,33 @@ export class UpdateAssetUseCase {
   ): Promise<Asset> {
     const { archived, ...fields } = dto;
     const read =
-      dto.inPulpe === true || dto.separatedFromBudget !== undefined
+      dto.inPulpe === true ||
+      dto.separatedFromBudget !== undefined ||
+      dto.holdingAccountId !== undefined
         ? await this.#read(id, user)
         : null;
     if (read) {
-      assertFollowable(read.stored, dto, {
+      const { stored, assets } = read;
+      const context = {
         operation: 'asset.update',
         userId: user.id,
         entityId: id,
-      });
+      };
+      assertFollowable(stored, dto, context);
+      // The link changes no total: no recalculation nor cache clear for it.
+      await assertHoldingAccount(
+        async () => assets,
+        {
+          holdingAccountId: dto.holdingAccountId,
+          accountId: id,
+          currency: stored.currency,
+          selectedId: stored.holdingAccountId,
+          direction: stored.direction,
+          separatedFromBudget:
+            dto.separatedFromBudget ?? stored.separatedFromBudget,
+        },
+        context,
+      );
     }
     const sideChange = read && (await this.#sideChange(read, dto, user));
     // Computed before any write: a failure here leaves nothing half done.

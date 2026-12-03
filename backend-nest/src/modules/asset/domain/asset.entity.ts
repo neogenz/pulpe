@@ -37,6 +37,8 @@ export interface Asset {
   archivedAt: string | null;
   /** Its movements move only its own value, never a budget total (PUL-388). */
   separatedFromBudget: boolean;
+  /** « Son argent est sur » (PUL-391): the budget account holding its money. */
+  holdingAccountId?: string | null;
 }
 
 /**
@@ -143,6 +145,8 @@ export interface AssetUpdatePatch {
   categoryId?: string;
   inPulpe?: boolean;
   separatedFromBudget?: boolean;
+  /** `null` clears the link. */
+  holdingAccountId?: string | null;
   archivedAt?: string | null;
 }
 

@@ -2,10 +2,12 @@ import type { BudgetPeriod, TransactionKind } from 'pulpe-shared';
 import type {
   Budget,
   BudgetForRollover,
+  BudgetLineDecrypted,
   BudgetRow,
   BudgetUpdatePatch,
   BudgetWithRelations,
   BudgetAggregates,
+  TransactionDecrypted,
 } from '../budget.entity';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { HistoryMonth } from '../drift-history';
@@ -68,6 +70,18 @@ export interface BudgetRepositoryPort {
     budgetId: string,
     sideAccounts?: readonly NamedSideAccount[],
   ): Promise<BudgetWithRelations>;
+
+  /**
+   * The prévisions on `separatedIds` in these budgets, the reals attached to
+   * them, and the free movements on those accounts, decrypted (PUL-391).
+   */
+  fetchSeparatedMovements(
+    budgetIds: string[],
+    separatedIds: string[],
+  ): Promise<{
+    budgetLines: BudgetLineDecrypted[];
+    transactions: TransactionDecrypted[];
+  }>;
 
   /**
    * Strict-decrypt read reserved for balance recalculation: a non-null

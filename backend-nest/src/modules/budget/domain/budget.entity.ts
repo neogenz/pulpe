@@ -78,6 +78,14 @@ export interface SeparatedAccountSection {
   transactions: TransactionDecrypted[];
 }
 
+/** What is left to point on the separated accounts in one earlier month (PUL-391). */
+export interface EarlierSeparatedMonth {
+  budgetId: string;
+  month: number;
+  year: number;
+  separatedAccounts: SeparatedAccountSection[];
+}
+
 /**
  * Domain composite — `Budget` enriched with the rolling computed `remaining` value
  * (used by `find-all-budgets` to return the dashboard list).
