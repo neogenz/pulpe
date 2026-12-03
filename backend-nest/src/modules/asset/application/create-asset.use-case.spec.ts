@@ -37,12 +37,13 @@ function build(accounts: Asset[] = []) {
   const invalidateForUser = mock(async () => {
     calls.push('invalidate');
   });
+  const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
   const useCase = new CreateAssetUseCase(
     { insertAsset, findAll, findBudgetId } as unknown as AssetRepositoryPort,
     { findSettings } as unknown as UserRepositoryPort,
     { recalculate } as unknown as BudgetRecalculationPort,
     { invalidateForUser } as unknown as CacheService,
-    { info: mock(() => undefined) } as never,
+    logger as never,
   );
   return {
     useCase,
@@ -53,6 +54,7 @@ function build(accounts: Asset[] = []) {
     findSettings,
     recalculate,
     invalidateForUser,
+    logger,
   };
 }
 
@@ -260,16 +262,22 @@ describe('CreateAssetUseCase', () => {
         expect(insertAsset).not.toHaveBeenCalled();
       });
 
-      it('answers a critical partial failure when the recalculation fails, and still clears the cache', async () => {
-        const { useCase, recalculate, invalidateForUser } = setup();
+      it('returns the created account when the recalculation fails, so a retry never creates it twice', async () => {
+        const { useCase, recalculate, invalidateForUser, logger } = setup();
         recalculate.mockImplementation(async () => {
           throw new Error('down');
         });
 
-        await expect(useCase.execute(yes, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.ASSET_CREATE_FAILED.code,
-          loggingContext: { severity: 'critical', partialFailure: true },
+        await expect(useCase.execute(yes, user)).resolves.toMatchObject({
+          id: 'new',
         });
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            severity: 'critical',
+            partialFailure: true,
+          }),
+          expect.any(String),
+        );
         expect(invalidateForUser).toHaveBeenCalledWith('user-1');
       });
     });

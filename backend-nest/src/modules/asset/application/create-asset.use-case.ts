@@ -126,8 +126,10 @@ export class CreateAssetUseCase {
 
   /**
    * The Dépense is committed with the account: a failed recalculation leaves
-   * it written, and the next one fixes the month. The cache is cleared either
-   * way, so the month never hides the line for 30 s.
+   * it written, and the next one fixes the month. It is logged, not answered as
+   * a failure, because asset creation has no idempotency id and a retry would
+   * create the account and its Dépense twice. The cache is cleared either way,
+   * so the month never hides the line for 30 s.
    */
   async #refreshBudget(
     budgetId: string,
@@ -136,10 +138,8 @@ export class CreateAssetUseCase {
   ): Promise<void> {
     try {
       await this.budgetRecalculation.recalculate(budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        { entity: 'asset' },
+    } catch (err) {
+      this.logger.warn(
         {
           operation: 'asset.create.recalcAfterBudgetFunding',
           severity: 'critical',
@@ -147,8 +147,9 @@ export class CreateAssetUseCase {
           assetId,
           budgetId,
           userId: user.id,
+          err,
         },
-        { cause },
+        'Asset created, budget not recalculated',
       );
     } finally {
       await this.cacheService.invalidateForUser(user.id);
