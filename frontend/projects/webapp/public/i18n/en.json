@@ -1286,8 +1286,8 @@
         "reviewAccounts": "Review my accounts"
       },
       "valuesNotice": {
-        "withDefault": "I no longer change the value of your accounts in My net worth when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
-        "withoutDefault": "I no longer change the value of your accounts in My net worth when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "withDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "withoutDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
         "done": "Got it"
       }
     }
@@ -1687,7 +1687,6 @@
       "label": "Account",
       "groupOwn": "What I have",
       "groupOwe": "What I owe",
-      "sameAsLink": "Pick another account: “{{name}}” is already the linked item.",
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
       "defaultBadge": "Default",
@@ -1776,7 +1775,7 @@
         },
         "spend": {
           "title": "Its expenses only touch it",
-          "body": "The {{ rent }} rent leaves the joint account: it goes down, your available to spend doesn't move.",
+          "body": "Pick the joint account for your {{ rent }} rent: it goes down, your available to spend doesn't move.",
           "example": "Example: the {{ rent }} rent takes the joint account from {{ from }} to {{ to }}, your available to spend doesn't move."
         },
         "share": {

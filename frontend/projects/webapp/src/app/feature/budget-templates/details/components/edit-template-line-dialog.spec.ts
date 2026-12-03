@@ -657,47 +657,6 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     ).toBeNull();
     expect(await fillAndSubmit(context)).not.toHaveProperty('accountId');
   });
-
-  it('CA25: blocks saving when « Compte » and « Versée sur » are the same item', async () => {
-    const context = await open({
-      line: {
-        ...baseLine,
-        kind: 'saving',
-        assetId: LIVRET.id,
-        accountId: LIVRET.id,
-      },
-    });
-
-    expect(context.component['accountErrorKey']()).toBe(
-      'netWorth.account.sameAsLink',
-    );
-    expect(context.component['canSubmit']()).toBe(false);
-  });
-
-  it('CA25: on a new line, an account picked by hand stays when the link takes it', async () => {
-    const context = await open({});
-    context.component['model'].update((m) => ({
-      ...m,
-      kind: 'saving',
-      accountId: LIVRET.id,
-    }));
-
-    context.component['setAssetLink'](LIVRET.id);
-
-    expect(context.component['model']().accountId).toBe(LIVRET.id);
-    expect(context.component['accountErrorKey']()).toBe(
-      'netWorth.account.sameAsLink',
-    );
-  });
-
-  it('CA45: on a new line, choosing the prefilled account as the link frees « Compte »', async () => {
-    const context = await open({ defaultAccountId: LIVRET.id });
-    context.component['model'].update((m) => ({ ...m, kind: 'saving' }));
-
-    context.component['setAssetLink'](LIVRET.id);
-
-    expect(context.component['model']().accountId).toBeNull();
-  });
 });
 
 describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {

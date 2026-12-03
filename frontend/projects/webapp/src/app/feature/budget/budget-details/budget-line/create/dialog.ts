@@ -286,7 +286,7 @@ interface AddBudgetLineModel {
               [accountId]="model().accountId"
               [value]="model().assetId"
               testId="counterpart-picker"
-              (valueChanged)="setAssetLink($event)"
+              (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
             />
             <pulpe-expense-suggestion
               [kind]="model().kind"
@@ -347,7 +347,7 @@ interface AddBudgetLineModel {
                 [accountId]="model().accountId"
                 [value]="model().assetId"
                 testId="counterpart-picker"
-                (valueChanged)="setAssetLink($event)"
+                (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
               />
             }
           }
@@ -359,7 +359,7 @@ interface AddBudgetLineModel {
           ) {
             <pulpe-account-picker-field
               [value]="model().accountId"
-              [errorKey]="accountErrorKey()"
+              [linkedId]="model().assetId"
               (valueChanged)="setAccount($event)"
             />
             <pulpe-movement-effect-block
@@ -655,28 +655,6 @@ export class AddBudgetLineDialog {
     this.#isIncomeOriginOffered(this.model().accountId),
   );
 
-  // « Compte » and the link cannot name the same element.
-  protected readonly accountErrorKey = computed(() => {
-    const { accountId, assetId } = this.model();
-    return accountId !== null && accountId === assetId
-      ? 'netWorth.account.sameAsLink'
-      : null;
-  });
-
-  // Picking the link on the account the form started on frees the account
-  // rather than blocking a form the user did not get wrong (CA45). An account
-  // picked by hand stays, and the CA25 message asks for another one.
-  protected setAssetLink(assetId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      assetId,
-      accountId:
-        m.accountId === assetId && m.accountId === this.#initialAccountId()
-          ? null
-          : m.accountId,
-    }));
-  }
-
   protected readonly nameErrors = touchedFieldErrors(
     () => this.addForm.name,
     'required',
@@ -928,7 +906,7 @@ export class AddBudgetLineDialog {
   protected readonly conversionError = signal(false);
   protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(() => {
-    if (this.isSubmitting() || this.accountErrorKey() !== null) return false;
+    if (this.isSubmitting()) return false;
     if (this.#mode() === 'spread') {
       return this.addForm().valid() && this.spreadError() === null;
     }

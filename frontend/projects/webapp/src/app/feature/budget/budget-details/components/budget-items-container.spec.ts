@@ -331,6 +331,7 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Menuisier');
     expect(text).not.toContain('Tout est pointé');
+    expect(text).not.toContain('Pas encore de prévision');
   });
 
   it('does not show contextual filter empty state when budget has no envelopes', () => {

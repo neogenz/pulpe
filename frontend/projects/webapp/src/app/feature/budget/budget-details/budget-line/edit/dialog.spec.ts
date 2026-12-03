@@ -566,27 +566,6 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
 
     expect(sent(dialogRef)).not.toHaveProperty('accountId');
   });
-
-  it('CA25: blocks saving when « Compte » and « Versée sur » are the same item', async () => {
-    const { fixture, component } = await open(
-      createMockBudgetLine({
-        kind: 'saving',
-        assetId: LIVRET.id,
-        accountId: LIVRET.id,
-      }),
-    );
-
-    expect(component['accountErrorKey']()).toBe('netWorth.account.sameAsLink');
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="save-edit-line"]')
-        .disabled,
-    ).toBe(true);
-    expect(
-      fixture.nativeElement.querySelector(
-        '[data-testid="account-picker-error"]',
-      ),
-    ).not.toBeNull();
-  });
 });
 
 describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {

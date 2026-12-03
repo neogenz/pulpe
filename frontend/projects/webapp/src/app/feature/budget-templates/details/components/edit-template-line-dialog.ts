@@ -186,7 +186,7 @@ interface EditTemplateLineModel {
               [accountId]="model().accountId"
               [value]="model().assetId"
               testId="counterpart-picker"
-              (valueChanged)="setAssetLink($event)"
+              (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
             />
             <pulpe-expense-suggestion
               [kind]="model().kind"
@@ -198,7 +198,7 @@ interface EditTemplateLineModel {
           }
           <pulpe-account-picker-field
             [value]="model().accountId"
-            [errorKey]="accountErrorKey()"
+            [linkedId]="model().assetId"
             (valueChanged)="setAccount($event)"
           />
           <pulpe-movement-effect-block [templateEffect]="effect()" />
@@ -314,35 +314,9 @@ export class EditTemplateLineDialog {
 
   protected readonly conversionError = signal(false);
   protected readonly isSubmitting = signal(false);
-  // « Compte » and the link cannot name the same element.
-  protected readonly accountErrorKey = computed(() => {
-    const { accountId, assetId } = this.model();
-    return accountId !== null && accountId === assetId
-      ? 'netWorth.account.sameAsLink'
-      : null;
-  });
   protected readonly canSubmit = computed(
-    () =>
-      this.addForm().valid() &&
-      !this.isSubmitting() &&
-      this.accountErrorKey() === null,
+    () => this.addForm().valid() && !this.isSubmitting(),
   );
-
-  // Picking the link on the account a new line started on frees the account
-  // rather than blocking a form the user did not get wrong (CA45). An account
-  // picked by hand stays, and the CA25 message asks for another one.
-  protected setAssetLink(assetId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      assetId,
-      accountId:
-        !this.isEditMode() &&
-        m.accountId === assetId &&
-        m.accountId === this.#initialAccountId()
-          ? null
-          : m.accountId,
-    }));
-  }
 
   readonly #keptCounterpart = injectKeptCounterpart();
   #previousKind = this.#data.line?.kind ?? 'expense';

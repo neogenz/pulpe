@@ -1759,9 +1759,9 @@ describe('ReconcileAccountsDialog', () => {
 
   describe('the values notice (PUL-394)', () => {
     const WITH_DEFAULT =
-      'Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
+      'Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
     const WITHOUT_DEFAULT =
-      'Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
+      'Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
     const SETTLED = { ...REALIZED, balance: 300 };
     const isNoticeSeen = (view: Awaited<ReturnType<typeof setup>>) =>
       view.fixture.debugElement.injector

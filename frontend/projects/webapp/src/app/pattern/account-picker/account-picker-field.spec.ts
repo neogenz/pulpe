@@ -233,7 +233,7 @@ describe('AccountPickerField', () => {
       expect(await readOptions(fixture)).toContain('Crédit auto');
     });
 
-    it('CA2: an Épargne offers what I have, then the accounts set apart', async () => {
+    it('CA2: an Épargne offers what I have but its « Compte », then the accounts set apart', async () => {
       const saving = await open({
         kind: 'saving',
         accountId: COMPTE_COURANT.id,
@@ -244,7 +244,6 @@ describe('AccountPickerField', () => {
       ).toEqual([
         'Aucun',
         "Ce que j'ai",
-        'Compte courant',
         'Livret',
         'Séparés du budget',
         'Chantier DupontSéparé du budget',
@@ -351,31 +350,14 @@ describe('AccountPickerField', () => {
     expect(fixture.debugElement.query(By.directive(MatSelect))).toBeNull();
   });
 
-  it('CA25: shows the error message under the field', async () => {
+  it('does not offer the linked account as « Compte »', async () => {
     getNetWorth$.mockReturnValue(of(netWorthResponse([LIVRET, LEASING])));
-    const fixture = await render(LIVRET.id, {
-      errorKey: 'netWorth.account.sameAsLink',
-    });
+    const fixture = await render(null, { linkedId: LIVRET.id });
 
-    expect(
-      fixture.debugElement
-        .query(By.css('[data-testid="account-picker-error"]'))
-        .nativeElement.textContent.trim(),
-    ).toBe("Choisis un autre compte : « Livret » est déjà l'élément lié.");
-    expect(
-      fixture.debugElement.query(By.directive(MatSelect)).componentInstance
-        .errorState,
-    ).toBe(true);
-  });
+    const offered = await readOptions(fixture);
 
-  it('CA25: keeps the outline neutral without a message', async () => {
-    getNetWorth$.mockReturnValue(of(netWorthResponse([LIVRET, LEASING])));
-    const fixture = await render(LIVRET.id);
-
-    expect(
-      fixture.debugElement.query(By.directive(MatSelect)).componentInstance
-        .errorState,
-    ).toBe(false);
+    expect(offered.join(' ')).not.toContain(LIVRET.name);
+    expect(offered.join(' ')).toContain(LEASING.name);
   });
 
   it('takes another label, for the « Compte par défaut » setting', async () => {

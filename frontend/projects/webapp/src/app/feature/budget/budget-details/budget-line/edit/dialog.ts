@@ -201,7 +201,7 @@ interface EditBudgetLineModel {
           <pulpe-account-picker-field
             [value]="model().accountId"
             [counterpartId]="model().kind === 'income' ? model().assetId : null"
-            [errorKey]="accountErrorKey()"
+            [linkedId]="model().assetId"
             (valueChanged)="setAccount($event)"
           />
           <pulpe-movement-effect-block
@@ -318,18 +318,8 @@ export class EditBudgetLineDialog {
 
   protected readonly conversionError = signal(false);
   protected readonly isSubmitting = signal(false);
-  // « Compte » and the link cannot name the same element.
-  protected readonly accountErrorKey = computed(() => {
-    const { accountId, assetId } = this.model();
-    return accountId !== null && accountId === assetId
-      ? 'netWorth.account.sameAsLink'
-      : null;
-  });
   protected readonly canSubmit = computed(
-    () =>
-      this.editForm().valid() &&
-      !this.isSubmitting() &&
-      this.accountErrorKey() === null,
+    () => this.editForm().valid() && !this.isSubmitting(),
   );
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;

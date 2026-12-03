@@ -268,22 +268,23 @@ import {
         } @else if (
           budgetTableData().length === 0 &&
           store.isShowingOnlyUnchecked() &&
-          store.totalBudgetLinesCount() > 0 &&
-          store.separatedSections().length === 0
+          store.totalBudgetLinesCount() > 0
         ) {
-          <div class="text-center py-12 px-4">
-            <div
-              class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
-            >
-              <mat-icon class="text-primary shrink-0">check_circle</mat-icon>
+          @if (!hasSeparatedRows()) {
+            <div class="text-center py-12 px-4">
+              <div
+                class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
+              >
+                <mat-icon class="text-primary shrink-0">check_circle</mat-icon>
+              </div>
+              <p class="text-body-large text-on-surface mb-2">
+                {{ 'budget.allCheckedFilterEmpty' | transloco }}
+              </p>
+              <p class="text-body-medium text-on-surface-variant">
+                {{ 'budget.allCheckedFilterDescription' | transloco }}
+              </p>
             </div>
-            <p class="text-body-large text-on-surface mb-2">
-              {{ 'budget.allCheckedFilterEmpty' | transloco }}
-            </p>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'budget.allCheckedFilterDescription' | transloco }}
-            </p>
-          </div>
+          }
         } @else if (isMobile() || viewMode() === 'envelopes') {
           <ng-container
             [ngTemplateOutlet]="gridTemplate"
@@ -572,6 +573,13 @@ export class BudgetItemsContainer {
         ),
       };
     }),
+  );
+
+  /** A separated card lists something: « Tout est pointé » would be false. */
+  protected readonly hasSeparatedRows = computed(() =>
+    this.separatedSectionRows().some(
+      (row) => row.lines.length + row.transactionItems.length > 0,
+    ),
   );
 
   // Filtered items for grid view

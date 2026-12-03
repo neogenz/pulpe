@@ -108,7 +108,7 @@ describe('SeparatedGuideDialog', () => {
       ],
       [
         'Ses dépenses ne touchent que lui',
-        `Le loyer de ${fmt(2400)} part du compte commun : il baisse, ton disponible ne bouge pas.`,
+        `Choisis le compte commun pour ton loyer de ${fmt(2400)} : il baisse, ton disponible ne bouge pas.`,
         'Suivant',
         'Étape 2 sur 3',
       ],

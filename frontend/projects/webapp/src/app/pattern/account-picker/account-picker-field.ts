@@ -2,15 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   output,
-  viewChild,
 } from '@angular/core';
-import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelect, MatSelectModule } from '@angular/material/select';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   accountChoices,
@@ -61,8 +58,6 @@ import { UserSettingsStore } from '@core/user-settings';
           [disableOptionCentering]="true"
           panelClass="pulpe-account-select-panel"
           (selectionChange)="valueChanged.emit($event.value)"
-          [attr.aria-invalid]="errorKey() ? 'true' : null"
-          [errorStateMatcher]="conflictState"
           [attr.data-testid]="testId() + '-select'"
         >
           <!-- The badge only helps tell options apart in the open list. -->
@@ -115,14 +110,7 @@ import { UserSettingsStore } from '@core/user-settings';
             </mat-optgroup>
           }
         </mat-select>
-        @if (errorKey(); as key) {
-          <mat-hint
-            class="ph-no-capture text-error"
-            role="alert"
-            [attr.data-testid]="testId() + '-error'"
-            >{{ key | transloco: { name: selectedName() } }}</mat-hint
-          >
-        } @else if (hintKey(); as key) {
+        @if (hintKey(); as key) {
           <mat-hint [attr.data-testid]="testId() + '-hint'">{{
             key | transloco
           }}</mat-hint>
@@ -146,6 +134,8 @@ export class AccountPickerField {
   readonly accountId = input<string | null>(null);
   /** A Revenu's frozen origin, for the `account` list. */
   readonly counterpartId = input<string | null>(null);
+  /** The form's « Versée sur » / « Tiré de » account, never offered as « Compte ». */
+  readonly linkedId = input<string | null>(null);
   /** A list the shared `accountChoices` serves as is (transfer, creation source); replaces `list`. */
   readonly request = input<AccountListRequest | null>(null);
   /** Translation key of the empty choice; `null` offers no empty choice. */
@@ -156,8 +146,6 @@ export class AccountPickerField {
   readonly labelKey = input('netWorth.account.label');
   /** Translation key of a standing hint under the field, shown when there is no error. */
   readonly hintKey = input<string | null>(null);
-  /** Translation key of the message shown under the field, `null` when fine. */
-  readonly errorKey = input<string | null>(null);
   readonly valueChanged = output<string | null>();
 
   // The resource is only created with the flag on: nothing to fetch otherwise.
@@ -167,21 +155,6 @@ export class AccountPickerField {
     ? injectNetWorthResource()
     : null;
 
-  /** No form control behind the select: the message alone turns its outline red. */
-  protected readonly conflictState: ErrorStateMatcher = {
-    isErrorState: () => this.errorKey() !== null,
-  };
-  private readonly select = viewChild(MatSelect);
-
-  constructor() {
-    // Material only rechecks the error state of a select bound to a form control.
-    effect(() => {
-      this.errorKey();
-      this.select()?.updateErrorState();
-    });
-  }
-
-  /** Named in the error message: « « Livret » est déjà l'élément lié ». */
   protected readonly selectedName = computed(
     () =>
       this.#netWorth?.value()?.assets.find((asset) => asset.id === this.value())
@@ -208,6 +181,7 @@ export class AccountPickerField {
           list: 'account',
           selectedId: this.value(),
           counterpartId: this.counterpartId(),
+          linkedId: this.linkedId(),
         });
       case 'defaultAccount':
         return accountChoices(assets, { list: 'defaultAccount' });
