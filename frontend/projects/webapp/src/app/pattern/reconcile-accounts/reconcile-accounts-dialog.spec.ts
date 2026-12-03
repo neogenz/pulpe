@@ -20,6 +20,7 @@ import {
 } from '@app/testing/mock-factories';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
+import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
@@ -216,6 +217,7 @@ async function setup(
     ),
   };
   const budgetApi = {
+    cache: createMockDataCache(),
     earlierSeparatedMovements$: vi.fn(() => {
       const { earlier } = options;
       if (earlier === 'error') return throwError(() => new Error('refused'));
@@ -2190,24 +2192,69 @@ describe('ReconcileAccountsDialog', () => {
       view.byTestId(id)?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ');
 
     describe('starting choice', () => {
-      it('should start with the accounts held on a compared balance, and compare without them', async () => {
+      const chosen = (view: Awaited<ReturnType<typeof setup>>) =>
+        view.byTestId('reconcile-separated-chosen')?.textContent;
+
+      it('should choose the accounts held on a balance once its amount is valid, and compare without them', async () => {
         const view = await setup({
           accounts: [PRO],
           separated: [CHANTIER],
           realized: pointed,
         });
+        expect(chosen(view)).toBeUndefined();
 
-        expect(
-          view.byTestId('reconcile-separated-chosen')?.textContent,
-        ).toContain('Chantier Dupont');
         await compare(view, '25000');
 
+        expect(chosen(view)).toBeUndefined();
         expect(text(view, 'reconcile-deduction')).toContain('20’000.00');
         expect(text(view, 'reconcile-for-budget')).toContain('5’000.00');
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
+      });
+
+      it('should not choose what a followed account holds while its row is empty', async () => {
+        const view = await setup({
+          accounts: [PRO, POSTFINANCE],
+          separated: [CHANTIER],
+          realized: pointed,
+        });
+
+        await view.type(view.allByTestId('reconcile-amount-input')[1], '200');
+        expect(chosen(view)).toBeUndefined();
+
+        await compare(view, '', '200');
+        expect(view.byTestId('reconcile-deduction')).toBeNull();
+      });
+
+      it('should choose on a valid amount and drop again when it is cleared', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+        });
+        const input = view.byTestId('reconcile-amount-input');
+
+        await view.type(input, '25000');
+        expect(chosen(view)).toContain('Chantier Dupont');
+
+        await view.type(input, '');
+        expect(chosen(view)).toBeUndefined();
+      });
+
+      it('should keep what « Choisir » set by hand when the amount is typed or cleared', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          sheetAnswer: [CHANTIER.id],
+        });
+        const input = view.byTestId('reconcile-amount-input');
+
+        await view.click(view.byTestId('reconcile-separated-button'));
+        await view.type(input, '25000');
+        await view.type(input, '');
+
+        expect(chosen(view)).toContain('Chantier Dupont');
       });
 
       it('should hand the sheet the starting choice, which « Choisir » can drop', async () => {
@@ -2217,6 +2264,7 @@ describe('ReconcileAccountsDialog', () => {
           sheetAnswer: [],
           realized: pointed,
         });
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
 
         await view.click(view.byTestId('reconcile-separated-button'));
 
@@ -2226,7 +2274,7 @@ describe('ReconcileAccountsDialog', () => {
           expect.anything(),
           expect.anything(),
         );
-        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+        expect(chosen(view)).toBeUndefined();
       });
 
       it('should start with nothing chosen for an account linked to no compared balance', async () => {
@@ -2234,8 +2282,9 @@ describe('ReconcileAccountsDialog', () => {
           accounts: [PRO],
           separated: [{ ...CHANTIER, holdingAccountId: REVOLUT_ID }],
         });
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
 
-        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+        expect(chosen(view)).toBeUndefined();
       });
 
       it('should drop what a removed balance held, and take it back with the balance', async () => {
@@ -2244,15 +2293,15 @@ describe('ReconcileAccountsDialog', () => {
           separated: [CHANTIER],
           sheetAnswers: [{ kind: 'asset', asset: PRO }],
         });
-        expect(view.byTestId('reconcile-separated-chosen')).not.toBeNull();
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
+        expect(chosen(view)).toContain('Chantier Dupont');
 
         await view.click(view.byTestId('reconcile-remove-button'));
-        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+        expect(chosen(view)).toBeUndefined();
 
         await view.click(view.byTestId('reconcile-add-account-button'));
-        expect(
-          view.byTestId('reconcile-separated-chosen')?.textContent,
-        ).toContain('Chantier Dupont');
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
+        expect(chosen(view)).toContain('Chantier Dupont');
       });
     });
 
@@ -2277,6 +2326,22 @@ describe('ReconcileAccountsDialog', () => {
           'Pareil des deux côtés',
         );
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      });
+
+      it('should keep « sur ce compte » when the second row is a debt or empty', async () => {
+        const CARD = linkedAsset({
+          id: '77777777-7777-4777-8777-777777777777',
+          name: 'Carte pro',
+          direction: 'owe',
+        });
+        const view = await setup({
+          accounts: [PRO, CARD],
+          separated: [{ ...UNLINKED, latestValue: 19_900 }],
+          realized: pointed,
+        });
+        await compare(view, '25000', '100');
+
+        expect(text(view, 'reconcile-gap-match')).toContain('sur ce compte ?');
       });
 
       it('should say « sur un de ces comptes » with two balances', async () => {
@@ -2396,6 +2461,10 @@ describe('ReconcileAccountsDialog', () => {
           'tx-carreleur',
         );
         expect(view.data.checkItem).not.toHaveBeenCalled();
+        expect(view.budgetApi.cache.invalidate).toHaveBeenCalledWith([
+          'budget',
+          'details',
+        ]);
         expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
           2,
         );
@@ -2403,6 +2472,35 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
+      });
+
+      it('should say why in the snackbar and keep the row when an earlier pointing is refused', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: withCarreleur,
+          realized: pointed,
+        });
+        view.budgetApi.toggleTransactionCheck$.mockReturnValue(
+          throwError(() => new ApiError('refused', undefined, 429, undefined)),
+        );
+        await compare(view, '22000');
+
+        view.assetApi.getNetWorth$.mockClear();
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(view.snackBar.open).toHaveBeenCalledWith(
+          expect.stringContaining('patiente une minute'),
+          expect.any(String),
+          expect.objectContaining({ verticalPosition: 'top' }),
+        );
+        expect(suggestions(view)).toEqual([
+          expect.stringContaining('Carreleur, octobre'),
+        ]);
+        expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
       });
 
       it('should point an earlier prévision through the budget line route', async () => {

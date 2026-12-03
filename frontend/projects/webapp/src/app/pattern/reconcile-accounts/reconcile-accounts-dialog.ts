@@ -44,6 +44,8 @@ import {
 import { filter, firstValueFrom, merge } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
+import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
 import { loadNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
@@ -193,6 +195,7 @@ export class ReconcileAccountsDialog {
   readonly #budgetApi = inject(BudgetApi);
   readonly #storage = inject(StorageService);
   readonly #snackBar = inject(MatSnackBar);
+  readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettings = inject(UserSettingsStore);
   readonly #sheet = inject(ReconcileSheet);
@@ -221,15 +224,12 @@ export class ReconcileAccountsDialog {
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
   // Read again after each pointing or choice: a separated account's value moves with it.
   readonly #separated = signal(this.data.netWorth?.separated ?? []);
-  // One-off: never stored. Each comparison starts with the accounts whose
-  // money is on one of the balances compared; « Choisir » can still change it.
-  readonly #chosenIds = signal<readonly string[]>(
-    accountsHeldOn(
-      this.#separated(),
-      this.#followed.map(({ id }) => id),
-    ).map(({ id }) => id),
-  );
-  #knownRowAssetIds = new Set(this.#followed.map(({ id }) => id));
+  // One-off: never stored. The choice follows the balances compared (a row
+  // counts once its amount is valid) until « Choisir » or « Oui, le retirer »
+  // sets it by hand.
+  readonly #chosenIds = signal<readonly string[]>([]);
+  #isChoiceManual = false;
+  #knownRowAssetIds = new Set<string>();
   // What is left to point on the chosen accounts in the months before; empty when the read fails.
   readonly #earlier = signal<readonly EarlierSeparatedMonth[]>([]);
   protected readonly chosen = computed(() =>
@@ -358,8 +358,11 @@ export class ReconcileAccountsDialog {
     // chosen or dropped with it.
     effect(() => {
       const next = new Set(
-        this.accounts().flatMap(({ account }) =>
-          account.kind === 'asset' ? [account.id] : [],
+        this.accounts().flatMap(({ account, amountText }) =>
+          account.kind === 'asset' &&
+          parseAccountAmount(amountText).status === 'valid'
+            ? [account.id]
+            : [],
         ),
       );
       const previous = this.#knownRowAssetIds;
@@ -367,6 +370,7 @@ export class ReconcileAccountsDialog {
       const added = [...next].filter((id) => !previous.has(id));
       const removed = [...previous].filter((id) => !next.has(id));
       untracked(() => {
+        if (this.#isChoiceManual) return;
         const heldOn = (ids: string[]) =>
           accountsHeldOn(this.#separated(), ids).map(({ id }) => id);
         const gained = heldOn(added);
@@ -407,7 +411,8 @@ export class ReconcileAccountsDialog {
   protected readonly balanceRows = computed(
     () =>
       this.accounts().filter(
-        ({ amountText }) => parseAccountAmount(amountText).status === 'valid',
+        ({ side, amountText }) =>
+          side === 'own' && parseAccountAmount(amountText).status === 'valid',
       ).length,
   );
 
@@ -518,7 +523,7 @@ export class ReconcileAccountsDialog {
       if (row.month === null) {
         await this.data.checkItem(row);
       } else {
-        await this.#checkEarlier(row);
+        if (!(await this.#checkEarlier(row))) return;
       }
       await this.#readSeparated();
     } finally {
@@ -528,16 +533,29 @@ export class ReconcileAccountsDialog {
 
   // An earlier month's item is pointed by id, outside the page's month: it
   // leaves the list at once, then the server's list is read again.
-  async #checkEarlier({ source, id }: SuggestionRow): Promise<void> {
+  async #checkEarlier({ source, id }: SuggestionRow): Promise<boolean> {
     try {
       if (source === 'budgetLine') {
         await firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id));
       } else {
         await firstValueFrom(this.#budgetApi.toggleTransactionCheck$(id));
       }
-    } catch {
-      // Already reported by the HTTP interceptor: the row stays to retry.
-      return;
+    } catch (error: unknown) {
+      this.#snackBar.open(
+        isApiError(error)
+          ? this.#apiErrorLocalizer.localizeApiError(error)
+          : this.#transloco.translate('apiError.generic'),
+        this.#transloco.translate('currentMonth.close'),
+        // Top, so the toast stays clear of the full-height dialog's actions.
+        { duration: 5000, verticalPosition: 'top' },
+      );
+      return false;
+    }
+    for (const key of [
+      ['budget', 'dashboard'],
+      ['budget', 'details'],
+    ]) {
+      this.#budgetApi.cache.invalidate(key);
     }
     this.#earlier.update((months) =>
       months.map((month) => ({
@@ -552,6 +570,7 @@ export class ReconcileAccountsDialog {
       })),
     );
     await this.#readEarlier();
+    return true;
   }
 
   // A failed read shows no earlier rows and blocks nothing.
@@ -570,6 +589,7 @@ export class ReconcileAccountsDialog {
   // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
   protected async takeGapMatch(id: string): Promise<void> {
     if (this.isBusy() || this.#chosenIds().includes(id)) return;
+    this.#isChoiceManual = true;
     this.#chosenIds.update((ids) => [...ids, id]);
     await this.#readSeparated();
   }
@@ -624,6 +644,7 @@ export class ReconcileAccountsDialog {
       this.#destroyRef,
     );
     if (!ids) return;
+    this.#isChoiceManual = true;
     this.#chosenIds.set(ids);
     // A pointing done while nothing was chosen moved these values unseen.
     await this.#readSeparated();

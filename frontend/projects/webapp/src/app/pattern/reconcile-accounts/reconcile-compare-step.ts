@@ -470,20 +470,25 @@ export function buildComparison(input: ComparisonInput): Comparison {
           class="mb-4 flex items-center justify-between gap-3 text-body-medium"
           data-testid="reconcile-gap-match"
         >
-          <span class="ph-no-capture text-pretty">{{
-            (balanceRows() > 1
-              ? 'currentMonth.reconcile.compare.gapMatchesMany'
-              : 'currentMonth.reconcile.compare.gapMatchesOne'
-            )
-              | transloco
-                : { name: match.name, amount: money(match.latestValue) }
-          }}</span>
+          <span
+            class="ph-no-capture text-pretty"
+            [id]="'gap-match-' + match.id"
+            >{{
+              (balanceRows() > 1
+                ? 'currentMonth.reconcile.compare.gapMatchesMany'
+                : 'currentMonth.reconcile.compare.gapMatchesOne'
+              )
+                | transloco
+                  : { name: match.name, amount: money(match.latestValue) }
+            }}</span
+          >
           <button
             matButton
             type="button"
             class="shrink-0"
             [disabled]="isBusy()"
-            (click)="takeGapMatch.emit(match.id)"
+            [attr.aria-describedby]="'gap-match-' + match.id"
+            (click)="take(match.id)"
             data-testid="reconcile-gap-match-button"
           >
             {{ 'currentMonth.reconcile.compare.gapMatchesTake' | transloco }}
@@ -791,6 +796,12 @@ export class ReconcileCompareStep {
       this.#refocusAt = null;
       (next ?? this.heading()).nativeElement.focus();
     });
+  }
+
+  // The button leaves with the match: the heading takes the focus, as after a pick.
+  protected take(id: string): void {
+    this.takeGapMatch.emit(id);
+    this.heading().nativeElement.focus();
   }
 
   protected pick(row: SuggestionRow, index: number): void {

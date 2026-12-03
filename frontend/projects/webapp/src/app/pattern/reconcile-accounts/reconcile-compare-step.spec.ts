@@ -942,7 +942,9 @@ describe('the gap equals a separated account (PUL-391)', () => {
       fixture.componentInstance.takeGapMatch.subscribe((id) => taken.push(id));
       await fixture.whenStable();
       const host = fixture.nativeElement as HTMLElement;
+      document.body.append(host);
       return {
+        host,
         taken,
         line: host
           .querySelector('[data-testid="reconcile-gap-match"]')
@@ -962,6 +964,20 @@ describe('the gap equals a separated account (PUL-391)', () => {
       );
       view.button?.click();
       expect(view.taken).toEqual(['chantier']);
+    });
+
+    it('should name its account to a screen reader and hand the focus to the heading once taken', async () => {
+      const view = await show(1);
+      const describedBy = view.button?.getAttribute('aria-describedby');
+
+      expect(view.host.querySelector(`#${describedBy}`)?.textContent).toContain(
+        'Chantier Dupont',
+      );
+      view.button?.click();
+      expect(document.activeElement).toBe(
+        view.host.querySelector('.step-heading'),
+      );
+      view.host.remove();
     });
 
     it('should ask « sur un de ces comptes ? » with several balances', async () => {
