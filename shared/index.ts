@@ -390,6 +390,7 @@ export {
   keptTransferTo,
   movementSide,
   nameStartsWithVowel,
+  offersBudgetFunding,
   offersTransfer,
   separatedAccountIds,
   splitBySide,

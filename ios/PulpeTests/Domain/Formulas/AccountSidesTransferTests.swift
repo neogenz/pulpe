@@ -224,6 +224,31 @@ struct AccountSidesTransferTests {
         #expect(creationSource(currency: .eur) == empty)
     }
 
+    // MARK: - offersBudgetFunding (PUL-388)
+
+    private func offers(
+        _ fundedFromAssetId: String?, currency: SupportedCurrency = .chf, baseCurrency: SupportedCurrency = .chf
+    ) -> Bool {
+        AccountSides.offersBudgetFunding(
+            fundedFromAssetId: fundedFromAssetId, currency: currency, baseCurrency: baseCurrency
+        )
+    }
+
+    @Test
+    func offersBudgetFunding_asksForAFundedAccountInTheBudgetCurrency() {
+        #expect(offers("compte-courant"))
+    }
+
+    @Test
+    func offersBudgetFunding_neverAsksWithoutASourceAccount() {
+        #expect(!offers(nil))
+    }
+
+    @Test
+    func offersBudgetFunding_neverAsksForAnAccountInAnotherCurrencyThanTheBudget() {
+        #expect(!offers("compte-courant", currency: .eur))
+    }
+
     // MARK: - nameStartsWithVowel
 
     @Test(arguments: [

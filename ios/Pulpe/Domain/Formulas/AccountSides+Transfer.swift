@@ -110,6 +110,14 @@ extension AccountSides {
         )
     }
 
+    /// « Cet argent compte-t-il déjà dans ton budget ? » shows only for a funded account in the budget's
+    /// currency: a Dépense of the budget has no rate.
+    static func offersBudgetFunding(
+        fundedFromAssetId: String?, currency: SupportedCurrency, baseCurrency: SupportedCurrency
+    ) -> Bool {
+        fundedFromAssetId != nil && currency == baseCurrency
+    }
+
     /// The two lists of an account's creation form.
     static func creationChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
         switch request {

@@ -361,6 +361,20 @@ export function accountsHeldOn<
   );
 }
 
+/**
+ * « Cet argent compte-t-il déjà dans ton budget ? » shows only for a funded
+ * account in the budget's currency: a Dépense of the budget has no rate.
+ */
+export function offersBudgetFunding(input: {
+  fundedFromAssetId: string | null | undefined;
+  currency: SupportedCurrency;
+  baseCurrency: SupportedCurrency;
+}): boolean {
+  return (
+    input.fundedFromAssetId != null && input.currency === input.baseCurrency
+  );
+}
+
 export type CounterpartLabel = 'paidInto' | 'repaid' | 'drawnFrom';
 
 /** The field's name follows its list: a Dépense with no account to pay into repays a debt. */

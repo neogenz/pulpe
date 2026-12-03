@@ -6,6 +6,7 @@ import {
   isAccountOffered,
   keptTransferTo,
   nameStartsWithVowel,
+  offersBudgetFunding,
   offersTransfer,
   transferToHint,
   type SideAccount,
@@ -267,6 +268,27 @@ describe('accountChoices: creationSource', () => {
     const choices = accountChoices(ACCOUNTS, { ...request, ...change });
 
     expect([choices.own, choices.owe, choices.separated]).toEqual([[], [], []]);
+  });
+});
+
+describe('offersBudgetFunding (PUL-388)', () => {
+  const offers = (
+    fundedFromAssetId: string | null | undefined,
+    currency: SupportedCurrency = 'CHF',
+    baseCurrency: SupportedCurrency = 'CHF',
+  ) => offersBudgetFunding({ fundedFromAssetId, currency, baseCurrency });
+
+  it('asks for a funded account in the budget currency', () => {
+    expect(offers('compte-courant')).toBe(true);
+  });
+
+  it('never asks without a source account', () => {
+    expect(offers(null)).toBe(false);
+    expect(offers(undefined)).toBe(false);
+  });
+
+  it('never asks for an account in another currency than the budget', () => {
+    expect(offers('compte-courant', 'EUR')).toBe(false);
   });
 });
 

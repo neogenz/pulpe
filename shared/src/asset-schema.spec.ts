@@ -374,6 +374,54 @@ describe('asset budget impact contract (PUL-390)', () => {
   });
 });
 
+describe('creation with « Son argent est sur » and the budget answer (PUL-388)', () => {
+  const separated = {
+    ...validCreate,
+    name: 'Chantier Dupont',
+    value: 20_000,
+    separatedFromBudget: true,
+  };
+
+  it('should accept a creation with a holding account', () => {
+    expect(
+      assetCreateSchema.safeParse({
+        ...separated,
+        holdingAccountId: OTHER_ASSET_ID,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([false, true])(
+    'should accept a funded creation answered fundedFromBudget %s',
+    (fundedFromBudget) => {
+      expect(
+        assetCreateSchema.safeParse({
+          ...separated,
+          value: 3_000,
+          fundedFromAssetId: OTHER_ASSET_ID,
+          fundedFromBudget,
+          holdingAccountId: OTHER_ASSET_ID,
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it('should accept a creation without either field (installed apps)', () => {
+    expect(assetCreateSchema.safeParse(separated).success).toBe(true);
+  });
+
+  it('should refuse a holding account that is not a uuid and an answer that is not a boolean', () => {
+    expect(
+      assetCreateSchema.safeParse({ ...separated, holdingAccountId: 'abc' })
+        .success,
+    ).toBe(false);
+    expect(
+      assetCreateSchema.safeParse({ ...separated, fundedFromBudget: 'oui' })
+        .success,
+    ).toBe(false);
+  });
+});
+
 describe('holdingAccountId (« Son argent est sur »)', () => {
   const record = {
     id: ASSET_ID,

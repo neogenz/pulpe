@@ -3276,6 +3276,14 @@ export const assetCreateSchema = z.strictObject({
   separatedFromBudget: z.boolean().default(false),
   /** Compte du budget dont l'argent ouvre ce compte séparé (CA11). */
   fundedFromAssetId: z.uuid().optional(),
+  /** « Son argent est sur » : compte séparé `own` seulement, contrôlé par l'API. */
+  holdingAccountId: z.uuid().optional(),
+  /**
+   * Réponse à « Cet argent compte-t-il déjà dans ton budget ? » : oui note une
+   * Dépense pointée ce mois-ci au lieu de la ligne de création ; l'API
+   * l'exige quand `offersBudgetFunding` est vrai et le refuse sinon.
+   */
+  fundedFromBudget: z.boolean().optional(),
 });
 export type AssetCreate = z.infer<typeof assetCreateSchema>;
 
