@@ -322,7 +322,15 @@ beforeAll(async () => {
     encryption,
     logger,
   );
-  createAsset = new CreateAssetUseCase(assets, logger);
+  createAsset = new CreateAssetUseCase(
+    assets,
+    {
+      findSettings: async () => ({ currency: 'CHF' }),
+    } as unknown as UserRepositoryPort,
+    recalculation,
+    cache,
+    logger,
+  );
   update = new UpdateAssetUseCase(assets, cache, spy, logger);
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
   netWorth = new GetNetWorthUseCase(

@@ -305,7 +305,13 @@ beforeAll(async () => {
   } as unknown as CacheService;
   netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
   assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  createAsset = new CreateAssetUseCase(assets, logger);
+  createAsset = new CreateAssetUseCase(
+    assets,
+    settings,
+    recalculation,
+    cache,
+    logger,
+  );
   removeAsset = new RemoveAssetUseCase(assets, cache, recalculation, logger);
   createTransfer = new CreateAssetTransferUseCase(assets, logger);
   updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
@@ -590,6 +596,7 @@ describe('transfers between accounts (PUL-393)', () => {
       value: 3000,
       separatedFromBudget: true,
       fundedFromAssetId: ids.courant,
+      fundedFromBudget: false,
     };
     const refused = [
       { ...martin, direction: 'owe' as const },
@@ -625,6 +632,7 @@ describe('transfers between accounts (PUL-393)', () => {
           value: 3000,
           separatedFromBudget: true,
           fundedFromAssetId: ids.courant,
+          fundedFromBudget: false,
         },
         authUser,
       );

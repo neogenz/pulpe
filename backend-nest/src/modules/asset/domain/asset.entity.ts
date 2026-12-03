@@ -135,8 +135,14 @@ export interface AssetCreateInput {
   separatedFromBudget: boolean;
   /** First snapshot; the creation line's amount when funded (CA11). */
   value: number;
-  /** The budget account the money comes from: the first snapshot is then 0. */
-  funding?: { fromAssetId: string };
+  /** « Son argent est sur » (PUL-391). */
+  holdingAccountId?: string;
+  /**
+   * The budget account the money comes from: the first snapshot is then 0.
+   * With `budgetId`, a checked Dépense of that budget replaces the creation
+   * line (« Cet argent compte-t-il déjà dans ton budget ? » answered yes).
+   */
+  funding?: { fromAssetId: string; budgetId?: string };
 }
 
 /** `undefined` means "do not touch"; `archivedAt: null` unarchives. */

@@ -430,8 +430,11 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         // A funded account opens at 0: its creation line brings the money.
         p_value: this.encryption.encryptAmount(funding ? 0 : input.value, dek),
         p_funded_from_asset_id: funding?.fromAssetId,
+        // The creation line's amount, or the Dépense's with `budgetId`.
         p_funded_amount:
           funding && this.encryption.encryptAmount(input.value, dek),
+        p_funding_budget_id: funding?.budgetId,
+        p_holding_account_id: input.holdingAccountId,
       })
       .single();
 
@@ -452,6 +455,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       );
     }
     return this.toAsset(data);
+  }
+
+  async findBudgetId(month: number, year: number): Promise<string | null> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('monthly_budget')
+      .select('id')
+      .eq('user_id', this.supabaseProvider.user.id)
+      .eq('month', month)
+      .eq('year', year)
+      .maybeSingle();
+
+    if (error) throw this.fetchFailed('findFundingBudget', error);
+    return data?.id ?? null;
   }
 
   async update(id: string, patch: AssetUpdatePatch): Promise<Asset> {

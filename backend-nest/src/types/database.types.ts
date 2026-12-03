@@ -728,7 +728,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "create_asset_with_first_snapshot":
-{ Args: { "p_category_id": string,"p_currency": string,"p_direction": string,"p_funded_amount"?: string,"p_funded_from_asset_id"?: string,"p_in_pulpe": boolean,"p_name": string,"p_separated_from_budget"?: boolean,"p_value": string }; Returns: {
+{ Args: { "p_category_id": string,"p_currency": string,"p_direction": string,"p_funded_amount"?: string,"p_funded_from_asset_id"?: string,"p_funding_budget_id"?: string,"p_holding_account_id"?: string,"p_in_pulpe": boolean,"p_name": string,"p_separated_from_budget"?: boolean,"p_value": string }; Returns: {
               "archived_at": string | null,
 "category_id": string,
 "created_at": string,

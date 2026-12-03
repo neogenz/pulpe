@@ -57,9 +57,11 @@ export interface AssetRepositoryPort {
   findSnapshots(assetId: string): Promise<AssetSnapshot[]>;
   /**
    * Writes the asset and its first snapshot together, and with `funding` its
-   * creation line at the same instant.
+   * creation line at the same instant, or its Dépense in `funding.budgetId`.
    */
   insertAsset(input: AssetCreateInput): Promise<Asset>;
+  /** The caller's budget of that month, `null` without one. */
+  findBudgetId(month: number, year: number): Promise<string | null>;
   update(id: string, patch: AssetUpdatePatch): Promise<Asset>;
   /** Also removes the transfers left with no account at all. */
   delete(id: string): Promise<void>;

@@ -308,16 +308,18 @@ BEGIN
   END IF;
   IF to_regprocedure(
     'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean)'
+  ) IS NOT NULL OR to_regprocedure(
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text)'
   ) IS NOT NULL THEN
-    RAISE EXCEPTION 'FAIL: the seven-parameter creation must be gone, or calls are ambiguous';
+    RAISE EXCEPTION 'FAIL: the seven- and nine-parameter creations must be gone, or calls are ambiguous';
   END IF;
   IF NOT has_function_privilege(
     'authenticated',
-    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text)',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text,uuid,uuid)',
     'EXECUTE'
   ) OR has_function_privilege(
     'anon',
-    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text)',
+    'public.create_asset_with_first_snapshot(uuid,text,text,text,boolean,text,boolean,uuid,text,uuid,uuid)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'FAIL: asset creation must stay open to authenticated only';

@@ -770,6 +770,30 @@ describe('SupabaseAssetRepository', () => {
       });
     });
 
+    it('sends the Dépense budget and the holding account when given (PUL-393, PUL-391)', async () => {
+      const create = query(() => ({ data: assetRow('new'), error: null }));
+      const { repo } = createRepository({
+        'rpc:create_asset_with_first_snapshot': [create],
+      });
+
+      await repo.insertAsset({
+        ...input,
+        currency: 'CHF',
+        separatedFromBudget: true,
+        value: 3000,
+        holdingAccountId: 'pro',
+        funding: { fromAssetId: 'courant', budgetId: 'nov' },
+      });
+
+      expect(create.argsOf('rpc')[0]?.[0]).toMatchObject({
+        p_value: 'enc:0',
+        p_funded_from_asset_id: 'courant',
+        p_funded_amount: 'enc:3000',
+        p_funding_budget_id: 'nov',
+        p_holding_account_id: 'pro',
+      });
+    });
+
     it('maps a composite foreign key violation to ASSET_CATEGORY_NOT_FOUND', async () => {
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [
@@ -797,6 +821,40 @@ describe('SupabaseAssetRepository', () => {
 
       await expect(repo.insertAsset(input)).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.ASSET_CREATE_FAILED.code,
+      });
+    });
+  });
+
+  describe('findBudgetId', () => {
+    it("reads the caller's budget of that month", async () => {
+      const read = query(() => ({ data: { id: 'nov' }, error: null }));
+      const { repo } = createRepository({ monthly_budget: [read] });
+
+      expect(await repo.findBudgetId(11, 2026)).toBe('nov');
+      expect(read.argsOf('eq')).toEqual([
+        ['user_id', 'user-1'],
+        ['month', 11],
+        ['year', 2026],
+      ]);
+    });
+
+    it('returns null without a budget that month', async () => {
+      const { repo } = createRepository({
+        monthly_budget: [query(() => ({ data: null, error: null }))],
+      });
+
+      expect(await repo.findBudgetId(3, 2027)).toBeNull();
+    });
+
+    it('fails with ASSET_FETCH_FAILED when the read fails', async () => {
+      const { repo } = createRepository({
+        monthly_budget: [
+          query(() => ({ data: null, error: { code: '08006' } })),
+        ],
+      });
+
+      await expect(repo.findBudgetId(11, 2026)).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
       });
     });
   });
