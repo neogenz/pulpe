@@ -11,7 +11,9 @@ struct AssetFormDraft: Equatable {
     var amount: Decimal?
     var isOverdraft = false
     /// « Compter dans mon budget du mois »: on for a new element (CA1).
-    var countsInBudget = true
+    var countsInBudget = true {
+        didSet { swapUntouchedBankPrefill(from: oldValue) }
+    }
     /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
     var fundedFromAssetId: String? {
         didSet {
@@ -30,6 +32,8 @@ struct AssetFormDraft: Equatable {
     private(set) var held: [Asset] = []
     /// What the bank shows at opening, the prefill of the value (PUL-388).
     private var prefilledBank: Decimal?
+    /// The account's own last value, what the field shows instead of the bank figure once the account is set aside.
+    private var ownValue: Decimal?
 
     init(currency: SupportedCurrency = .chf) {
         self.currency = currency
@@ -55,6 +59,7 @@ struct AssetFormDraft: Equatable {
             amount = bank.magnitude
             isOverdraft = bank < 0
             prefilledBank = bank
+            ownValue = asset.latestValue
         }
     }
 
@@ -301,6 +306,16 @@ extension AssetFormDraft {
     /// The value is the bank's figure, not the account's own: set aside in the same edit, it holds nothing any more.
     var holdsSeparatedMoney: Bool { countsInBudget && !held.isEmpty }
 
+    /// Turning the setting off puts back the account's own value, and on the bank figure, as long as the field
+    /// still holds the other one: a value typed by the user stays.
+    private mutating func swapUntouchedBankPrefill(from wasCounted: Bool) {
+        guard let prefilledBank, let ownValue, wasCounted != countsInBudget else { return }
+        let (untouched, replacement) = countsInBudget ? (ownValue, prefilledBank) : (prefilledBank, ownValue)
+        guard signedValue == untouched else { return }
+        amount = replacement.magnitude
+        isOverdraft = replacement < 0
+    }
+
     /// The typed bank balance split into what the held accounts take and what is left for the budget.
     var bankBreakdown: AccountReconciliation.BankBreakdown? {
         guard holdsSeparatedMoney, let signedValue else { return nil }
@@ -314,6 +329,6 @@ extension AssetFormDraft {
     /// Set aside in the same edit with the prefill untouched, the bank figure counts the held accounts twice: no value.
     fileprivate var valueToSave: Decimal? {
         if let bankBreakdown { return bankBreakdown.forBudget }
-        return signedValue == prefilledBank ? nil : signedValue
+        return signedValue == prefilledBank || signedValue == ownValue ? nil : signedValue
     }
 }

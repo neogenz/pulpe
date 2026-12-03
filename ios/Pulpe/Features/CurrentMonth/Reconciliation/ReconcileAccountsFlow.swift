@@ -8,7 +8,9 @@ import Observation
 @Observable @MainActor
 final class ReconcileAccountsFlow {
     /// Form input, bound field by field.
-    var accounts: [AccountReconciliation.Account]
+    var accounts: [AccountReconciliation.Account] {
+        didSet { forgetOverridesOnHoldersChange() }
+    }
     /// « Écart avec mes comptes », in the interface language: the name of the one entry I can note.
     private let entryName: String
 
@@ -54,7 +56,9 @@ final class ReconcileAccountsFlow {
     /// « Mon patrimoine » is off or unread: every row is a free one and finishing writes nothing there.
     @ObservationIgnored private let ownAccounts: [Asset]?
     /// The « Mon patrimoine » item behind a row; a row missing here is a free one.
-    private(set) var assetIds: [AccountReconciliation.Account.ID: String]
+    private(set) var assetIds: [AccountReconciliation.Account.ID: String] {
+        didSet { forgetOverridesOnHoldersChange() }
+    }
 
     @ObservationIgnored private let createTransaction: @Sendable (TransactionCreate) async throws -> Transaction
     @ObservationIgnored private let onAdjustmentCreated: @MainActor (Transaction) -> Void
@@ -64,23 +68,11 @@ final class ReconcileAccountsFlow {
     /// The separated accounts « Choisir » offers, with the value they have now. Empty with
     /// « Mon patrimoine » off or unread.
     private(set) var separatedAccounts: [Asset]
-    /// The set the user fixed by hand in « Choisir » or « Oui, le retirer »: from then on amounts no longer change it (PUL-388).
-    private var manualChoice: Set<String>?
-    /// The ones chosen in this comparison: those whose « Son argent est sur » is a row with a valid amount
-    /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
-    var chosenSeparatedIds: Set<String> {
-        let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
-        if let manualChoice { return manualChoice.intersection(separatedAccounts.map(\.id)) }
-        return Set(separatedAccounts.map(\.id).filter(held.contains))
-    }
-
-    private var comparedAssetIds: [String] {
-        accounts.compactMap { account in
-            guard case .valid = account.amount else { return nil }
-            return assetIds[account.id]
-        }
-    }
-
+    /// What the user chose by hand in « Choisir » or « Oui, le retirer », per account: it wins over the rows
+    /// until the accounts compared change (PUL-388).
+    @ObservationIgnored private var manualChoice: [String: Bool] = [:]
+    /// The accounts compared at the last change, to see which ones entered or left.
+    @ObservationIgnored private var comparedHolders: Set<String> = []
     /// The balance rows of « Ce que j'ai » with an amount: « sur ce compte » or « sur un de ces comptes ».
     var balanceRowCount: Int {
         accounts.filter { account in
@@ -121,7 +113,9 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
-            manualChoice = draft.chosenSeparatedIds
+            manualChoice = Dictionary(uniqueKeysWithValues: separatedAccounts.map {
+                ($0.id, draft.chosenSeparatedIds.contains($0.id))
+            })
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
@@ -132,6 +126,7 @@ final class ReconcileAccountsFlow {
         self.onAdjustmentCreated = onAdjustmentCreated
         self.onCompleted = onCompleted
         self.now = now
+        comparedHolders = Set(comparedAssetIds)
     }
 
     // MARK: - Accounts
@@ -258,14 +253,12 @@ final class ReconcileAccountsFlow {
     var chosenSeparated: [Asset] { separatedAccounts.filter { chosenSeparatedIds.contains($0.id) } }
 
     func toggleSeparated(id: String) {
-        var chosen = chosenSeparatedIds
-        if !chosen.insert(id).inserted { chosen.remove(id) }
-        manualChoice = chosen
+        manualChoice[id] = !chosenSeparatedIds.contains(id)
     }
 
     /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
-        manualChoice = chosenSeparatedIds.union([id])
+        manualChoice[id] = true
         await reloadSeparatedValues(using: reloadSeparated)
     }
 
@@ -448,6 +441,13 @@ final class ReconcileAccountsFlow {
 }
 
 extension ReconcileAccountsFlow {
+    /// The ones chosen in this comparison: those held on an account compared by a row with a valid amount
+    /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
+    var chosenSeparatedIds: Set<String> {
+        let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
+        return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
+    }
+
     // MARK: - Draft
 
     /// Everything typed so far, to reopen on after a lock rebuilt the screen.
@@ -468,6 +468,23 @@ extension ReconcileAccountsFlow {
 }
 
 private extension ReconcileAccountsFlow {
+    /// An account starts or stops being compared: the accounts it holds follow the rows again.
+    private func forgetOverridesOnHoldersChange() {
+        let now = Set(comparedAssetIds)
+        let changed = Array(now.symmetricDifference(comparedHolders))
+        comparedHolders = now
+        for account in AccountSides.accountsHeldOn(separatedAccounts, holdingIds: changed) {
+            manualChoice[account.id] = nil
+        }
+    }
+
+    private var comparedAssetIds: [String] {
+        accounts.compactMap { account in
+            guard case .valid = account.amount else { return nil }
+            return assetIds[account.id]
+        }
+    }
+
     /// The checked balance before the first check still stands; only the « trouvés » reference goes.
     func forgetComparedBeforeChecks() {
         beforeChecks = beforeChecks.map { BeforeChecks(compared: nil, realized: $0.realized) }

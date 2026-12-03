@@ -57,44 +57,70 @@ struct ReconcileHeldRowsTests {
         #expect(flow.chosenSeparatedIds.isEmpty)
     }
 
-    @Test("a choice made by hand in « Choisir » wins over the amount, and a removed row stops checking")
-    func manualChoice_winsOverTheRow() throws {
-        let flow = makeHoldingFlow()
-        flow.accounts[0].amountText = "25000"
-        flow.toggleSeparated(id: "chantier")
-        #expect(flow.chosenSeparatedIds.isEmpty)
-        flow.accounts[0].amountText = ""
-        flow.accounts[0].amountText = "25000"
-        #expect(flow.chosenSeparatedIds.isEmpty)
+    private static let courant = TestDataFactory.makeAsset(
+        id: "courant", name: "Compte courant", inPulpe: true, latestValue: 5000
+    )
 
-        let other = makeHoldingFlow()
-        other.accounts[0].amountText = "25000"
-        other.removeAccount(id: try #require(other.accounts.first?.id))
-        #expect(other.chosenSeparatedIds.isEmpty)
-        other.addAsset(Self.pro)
-        other.accounts[0].amountText = "25000"
-        #expect(other.chosenSeparatedIds == ["chantier"])
+    private func makeFlowWithCourant(restoring draft: ReconcileAccountsFlow.Draft? = nil) -> ReconcileAccountsFlow {
+        ReconcileAccountsFlow(
+            budgetId: "budget-current", entryName: "Écart avec mes comptes",
+            createTransaction: { _ in throw CancellationError() }, onAdjustmentCreated: { _ in },
+            onCompleted: { _ in }, netWorthAccounts: [Self.pro, Self.courant],
+            separatedAccounts: [Self.chantier, Self.commun], restoring: draft, now: { Self.now }
+        )
     }
 
-    @Test("once the set is changed by hand, amounts typed or cleared afterwards no longer change it")
-    func manualChoice_freezesTheWholeSet() async {
+    @Test("R1: Compte commun checked by hand stays when Compte pro is typed, with Chantier Dupont")
+    func manualChoice_ofAnUnheldAccount_staysWhenAHolderStartsBeingCompared() {
         let flow = makeHoldingFlow()
-        flow.accounts[0].amountText = "25000"
-        #expect(flow.chosenSeparatedIds == ["chantier"])
-        await flow.take(id: "commun", reloadSeparated: { nil })
-        flow.accounts[0].amountText = ""
+        flow.toggleSeparated(id: "commun")
+        flow.accounts[0].amountText = "22000"
+
         #expect(flow.chosenSeparatedIds == ["chantier", "commun"])
     }
 
-    @Test("a lock-time draft keeps the user's own choice, never seeded again")
-    func draft_keepsItsOwnChoice() throws {
+    @Test("R2: after a change by hand, removing the Compte pro row still unchooses Chantier Dupont")
+    func manualChoice_isForgottenWhenItsHolderLeaves() async throws {
+        let flow = makeFlowWithCourant()
+        flow.accounts[0].amountText = "25000"
+        flow.toggleSeparated(id: "chantier")
+        #expect(flow.chosenSeparatedIds.isEmpty)
+        await flow.take(id: "chantier", reloadSeparated: { nil })
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+
+        flow.removeAccount(id: flow.accounts[0].id)
+        flow.accounts[0].amountText = "5000"
+        #expect(flow.chosenSeparatedIds.isEmpty)
+        flow.compare()
+        let comparison = try #require(flow.comparison(realizedBalance: 5000, lines: [], transactions: []))
+        #expect(comparison.gap == 0)
+        #expect(comparison.deductions.isEmpty)
+    }
+
+    @Test("R3: unchecked by hand, Chantier Dupont stays unchosen when Compte pro goes from 25000 to 25001")
+    func manualChoice_staysWhileTheHolderStaysCompared() {
+        let flow = makeHoldingFlow()
+        flow.accounts[0].amountText = "25000"
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+        flow.toggleSeparated(id: "chantier")
+        flow.accounts[0].amountText = "25001"
+
+        #expect(flow.chosenSeparatedIds.isEmpty)
+    }
+
+    @Test("a lock-time draft restores its chosen set as is, then rows drive it again")
+    func draft_restoresItsSetAsIs() throws {
         let flow = makeHoldingFlow()
         flow.accounts[0].amountText = "25000"
         flow.toggleSeparated(id: "chantier")
         let draft = try #require(flow.draft)
         #expect(draft.chosenSeparatedIds.isEmpty)
 
-        #expect(makeHoldingFlow(restoring: draft).chosenSeparatedIds.isEmpty)
+        let restored = makeHoldingFlow(restoring: draft)
+        #expect(restored.chosenSeparatedIds.isEmpty)
+        restored.accounts[0].amountText = ""
+        restored.accounts[0].amountText = "25000"
+        #expect(restored.chosenSeparatedIds == ["chantier"])
     }
 
     @Test("only own rows with a valid amount count as balance rows")
@@ -108,5 +134,14 @@ struct ReconcileHeldRowsTests {
         flow.accounts.append(.init(label: "Illisible", amountText: "12x"))
 
         #expect(flow.balanceRowCount == 2)
+    }
+
+    @Test("R4: clearing the Compte pro amount unchooses Chantier Dupont again")
+    func rowAmount_clearedUnchoosesAfterBeingTyped() {
+        let flow = makeHoldingFlow()
+        flow.accounts[0].amountText = "25000"
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+        flow.accounts[0].amountText = "abc"
+        #expect(flow.chosenSeparatedIds.isEmpty)
     }
 }
