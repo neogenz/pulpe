@@ -102,6 +102,9 @@ struct AssetFormSheet: View {
         .onAppear {
             if draft.category == nil { draft.category = typeOptions.defaultChoice }
         }
+        .onChange(of: draft.currency) {
+            draft.dropHoldingAccountIfNotOffered(accounts: store.netWorth?.assets ?? [])
+        }
         // The Types and the overdraft follow the direction: a debt is never filed under « Comptes ».
         .onChange(of: draft.direction) {
             isTypingType = false

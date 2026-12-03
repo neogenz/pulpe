@@ -287,6 +287,11 @@ extension AssetFormDraft {
         return holdingAccountId
     }
 
+    /// A new currency can leave out the account picked: forget it rather than show one that is not sent.
+    mutating func dropHoldingAccountIfNotOffered(accounts: [Asset]) {
+        if offeredHoldingAccountId(accounts: accounts) == nil { holdingAccountId = nil }
+    }
+
     /// « Son argent est sur »: on a separated account of mine, while the list has an account to offer.
     func showsHoldingAccount(flagEnabled: Bool, accounts: [Asset]) -> Bool {
         flagEnabled && direction == .own && !countsInBudget
