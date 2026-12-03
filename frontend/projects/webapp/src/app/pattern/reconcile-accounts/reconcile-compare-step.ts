@@ -30,11 +30,13 @@ import {
   matchedBreakdown,
   moneyDifference,
   chosenUncheckedMovements,
+  gapMatchingAccounts,
   rankedPointingCandidates,
   type SeparatedCandidates,
   type Asset,
   type BudgetLine,
   type ComparisonScreen,
+  type EarlierSeparatedMonth,
   type MatchedBreakdown,
   type SeparatedAccountMovements,
   type SeparatedDeduction,
@@ -70,6 +72,8 @@ export interface SuggestionRow {
   readonly date: string | null;
   /** Checking it leaves no gap, and its amount is the gap itself (spec §4.2). */
   readonly settles: boolean;
+  /** The earlier month a separated account's item belongs to; `null` for the compared month. */
+  readonly month: { readonly month: number; readonly year: number } | null;
 }
 
 export interface Comparison {
@@ -91,6 +95,10 @@ export interface Comparison {
   /** How much nearer zero the gap came since the first check: a check that widens it finds nothing. */
   readonly found: number;
   readonly gap: number;
+  /** The month compared: an earlier row shows its year when it differs. */
+  readonly period: { readonly month: number; readonly year: number };
+  /** The unchecked separated accounts worth exactly the gap: their money may be on the compared account. */
+  readonly gapMatches: readonly Pick<Asset, 'id' | 'name' | 'latestValue'>[];
   readonly screen: ComparisonScreen;
   readonly suggestions: readonly SuggestionRow[];
   /** Items left to check beyond the suggestions, as the budget's « À pointer » list shows them. */
@@ -105,8 +113,13 @@ export interface ComparisonInput {
   readonly onAccountsCents: number;
   /** The separated accounts whose money is on the compared account, at their value today. */
   readonly chosen: readonly Asset[];
+  /** Every separated account offered by « Choisir »: the chosen ones are subtracted, the others may match the gap. */
+  readonly offered: readonly Asset[];
   /** Every separated account's movements of the month; only the chosen ones count. */
   readonly separatedAccounts: readonly SeparatedAccountMovements[];
+  /** The earlier months' items still to point, as the server reads them. */
+  readonly earlier: readonly EarlierSeparatedMonth[];
+  readonly period: { readonly month: number; readonly year: number };
   readonly currency: SupportedCurrency;
   readonly realizedBalance: number;
   /** « Disponible à dépenser » of the month. */
@@ -131,10 +144,21 @@ export function buildComparison(input: ComparisonInput): Comparison {
   const { gap, compared } = breakdown;
   const comparedBefore =
     input.comparedBefore === compared ? null : input.comparedBefore;
-  const separatedLines = input.separatedAccounts.flatMap((s) => s.budgetLines);
-  const separatedTransactions = input.separatedAccounts.flatMap(
-    (s) => s.transactions,
+  const everySeparated = [
+    ...input.separatedAccounts,
+    ...input.earlier.flatMap((month) => month.separatedAccounts),
+  ];
+  const earlierMonthOf = new Map(
+    input.earlier.flatMap(({ month, year, separatedAccounts }) =>
+      separatedAccounts.flatMap((account) =>
+        [...account.budgetLines, ...account.transactions].map(
+          ({ id }) => [id, { month, year }] as const,
+        ),
+      ),
+    ),
   );
+  const separatedLines = everySeparated.flatMap((s) => s.budgetLines);
+  const separatedTransactions = everySeparated.flatMap((s) => s.transactions);
   const separated: SeparatedCandidates = {
     accounts: input.chosen,
     budgetLines: separatedLines,
@@ -169,6 +193,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
         settles:
           remainingGap === 0 &&
           moneyDifference(item.amount, Math.abs(gap)) === 0,
+        month: earlierMonthOf.get(id) ?? null,
       },
     ];
   });
@@ -234,6 +259,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
             compared,
           }),
     gap,
+    period: input.period,
+    gapMatches: gapMatchingAccounts(
+      gap,
+      input.offered,
+      input.chosen.map(({ id }) => id),
+    ),
     screen: comparisonScreen({
       gap,
       candidateCount: suggestions.length,
@@ -434,6 +465,32 @@ export function buildComparison(input: ComparisonInput): Comparison {
         }
       </dl>
 
+      @for (match of view.gapMatches; track match.id) {
+        <div
+          class="mb-4 flex items-center justify-between gap-3 text-body-medium"
+          data-testid="reconcile-gap-match"
+        >
+          <span class="ph-no-capture text-pretty">{{
+            (balanceRows() > 1
+              ? 'currentMonth.reconcile.compare.gapMatchesMany'
+              : 'currentMonth.reconcile.compare.gapMatchesOne'
+            )
+              | transloco
+                : { name: match.name, amount: money(match.latestValue) }
+          }}</span>
+          <button
+            matButton
+            type="button"
+            class="shrink-0"
+            [disabled]="isBusy()"
+            (click)="takeGapMatch.emit(match.id)"
+            data-testid="reconcile-gap-match-button"
+          >
+            {{ 'currentMonth.reconcile.compare.gapMatchesTake' | transloco }}
+          </button>
+        </div>
+      }
+
       @switch (view.screen) {
         @case ('suggestions') {
           <p class="m-0 mb-3 text-body-medium text-pretty">
@@ -477,7 +534,16 @@ export function buildComparison(input: ComparisonInput): Comparison {
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span
                       class="ph-no-capture line-clamp-2 break-words text-body-large"
-                      >{{ row.name }}</span
+                      >{{
+                        row.month
+                          ? ('currentMonth.reconcile.compare.earlierRow'
+                            | transloco
+                              : {
+                                  name: row.name,
+                                  month: monthLabel(row.month, view.period),
+                                })
+                          : row.name
+                      }}</span
                     >
                     <span
                       class="text-body-small text-on-surface-variant"
@@ -485,8 +551,10 @@ export function buildComparison(input: ComparisonInput): Comparison {
                       >{{
                         row.date !== null
                           ? dayMonth(row.date)
-                          : ('currentMonth.reconcile.compare.plannedThisMonth'
-                            | transloco)
+                          : row.month
+                            ? ''
+                            : ('currentMonth.reconcile.compare.plannedThisMonth'
+                              | transloco)
                       }}</span
                     >
                   </span>
@@ -682,7 +750,8 @@ export class ReconcileCompareStep {
   readonly #numberLocale = computed(
     () => CURRENCY_CONFIG[this.currency()].numberLocale,
   );
-  readonly #dayMonth = new Intl.DateTimeFormat(inject(LOCALE_ID), {
+  readonly #locale = inject(LOCALE_ID);
+  readonly #dayMonth = new Intl.DateTimeFormat(this.#locale, {
     day: 'numeric',
     month: 'short',
   });
@@ -693,10 +762,14 @@ export class ReconcileCompareStep {
   readonly hasOwe = input.required<boolean>();
   /** What the « Je dois » rows total, when removing them is offered. */
   readonly oweTotal = input<number | null>(null);
+  /** How many balances were typed: « sur ce compte » for one, « sur un de ces comptes » for several. */
+  readonly balanceRows = input(1);
   readonly checkingId = input<string | null>(null);
   readonly isBusy = input(false);
 
   readonly check = output<SuggestionRow>();
+  /** « Oui, le retirer »: the separated account whose money is on the compared account. */
+  readonly takeGapMatch = output<string>();
   readonly removeOwe = output<void>();
   readonly viewOthers = output<void>();
   /** Back to step 1 with a new « Je dois » row. */
@@ -744,6 +817,17 @@ export class ReconcileCompareStep {
 
   protected signed(value: number): string {
     return `${value < 0 ? '−' : '+'}${this.money(Math.abs(value))}`;
+  }
+
+  // « octobre », and « octobre 2025 » when the year is not the compared month's.
+  protected monthLabel(
+    { month, year }: { month: number; year: number },
+    period: { year: number },
+  ): string {
+    const name = new Intl.DateTimeFormat(this.#locale, {
+      month: 'long',
+    }).format(new Date(year, month - 1, 1));
+    return year === period.year ? name : `${name} ${year}`;
   }
 
   protected dayMonth(date: string): string {

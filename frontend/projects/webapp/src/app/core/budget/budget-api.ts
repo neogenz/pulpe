@@ -8,6 +8,8 @@ import {
   type BudgetDeletionImpact,
   budgetDeletionImpactResponseSchema,
   type BudgetDetailsResponse,
+  type EarlierSeparatedMonth,
+  earlierSeparatedMovementsResponseSchema,
   budgetDetailsResponseSchema,
   budgetExistsResponseSchema,
   type BudgetExportResponse,
@@ -132,6 +134,18 @@ export class BudgetApi {
       `/budgets/${budgetId}/details`,
       budgetDetailsResponseSchema,
     );
+  }
+
+  /** What is left to point on the separated accounts in the months before this one. */
+  earlierSeparatedMovements$(
+    budgetId: string,
+  ): Observable<EarlierSeparatedMonth[]> {
+    return this.#api
+      .get$(
+        `/budgets/${budgetId}/earlier-separated-movements`,
+        earlierSeparatedMovementsResponseSchema,
+      )
+      .pipe(map((response) => response.data));
   }
 
   /** What deleting this month takes with it, links to other months included. */

@@ -1265,7 +1265,11 @@
         "separatedLine": "Of which {{ name }}",
         "separatedStale": "I couldn't update the chosen accounts' values.",
         "separatedRetry": "Try again",
-        "forBudget": "For your budget"
+        "forBudget": "For your budget",
+        "gapMatchesOne": "{{name}} is worth {{amount}}: is its money on this account?",
+        "gapMatchesMany": "{{name}} is worth {{amount}}: is its money on one of these accounts?",
+        "gapMatchesTake": "Yes, take it out",
+        "earlierRow": "{{name}}, {{month}}"
       },
       "reasons": {
         "label": "Other reasons",
@@ -1616,7 +1620,9 @@
       "impactError": "Couldn't work out the effect on your budget. Try again.",
       "fundedFromLabel": "Is this money on one of your accounts?",
       "fundedFromNone": "No",
-      "fundedFromEffect": "{{name}} will go from {{before}} to {{after}}"
+      "fundedFromEffect": "{{name}} will go from {{before}} to {{after}}",
+      "holdingAccount": "Its money is on",
+      "holdingAccountHint": "The budget account where this money sits at the bank."
     },
     "value": {
       "lastValue": "Your last entry: {{amount}}, on {{date}}",

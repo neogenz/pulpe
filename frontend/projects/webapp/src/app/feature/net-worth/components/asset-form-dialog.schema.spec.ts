@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import {
+  CHANTIER_PORTE,
   CHANTIER_LYON_TRANSFER,
   COMPTE_COURANT,
+  COMPTE_PRO,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
 import {
   buildAssetCreate,
   buildAssetEdit,
   defaultCategoryKey,
+  holdingAccountRequest,
   NEW_CATEGORY_PREFIX,
   OTHER_TYPE_KEY,
   typeOptionsFor,
@@ -28,6 +31,7 @@ const value: AssetFormValue = {
   isOverdraft: false,
   countedInBudget: true,
   fundedFromAssetId: null,
+  holdingAccountId: null,
 };
 
 const asset: Asset = {
@@ -239,6 +243,101 @@ describe('asset form schema', () => {
           TRANSFER_ASSETS,
         ).asset,
       ).not.toHaveProperty('fundedFromAssetId');
+    });
+  });
+
+  describe('« Son argent est sur » (PUL-391)', () => {
+    const chantier = CHANTIER_PORTE;
+    const form = (changes: Partial<AssetFormValue>): AssetFormValue => ({
+      ...value,
+      name: chantier.name,
+      categoryKey: chantier.categoryId,
+      value: 20_000,
+      countedInBudget: false,
+      holdingAccountId: COMPTE_PRO.id,
+      ...changes,
+    });
+
+    it('asks for the budget accounts, never the account itself, and keeps the stored one', () => {
+      expect(holdingAccountRequest(form({}), chantier)).toEqual({
+        list: 'holdingAccount',
+        accountId: chantier.id,
+        currency: 'CHF',
+        selectedId: COMPTE_PRO.id,
+      });
+    });
+
+    it('sends the link alone when it changed', () => {
+      const original = { ...chantier, holdingAccountId: null };
+
+      expect(buildAssetEdit(form({}), original).updates).toEqual({
+        holdingAccountId: COMPTE_PRO.id,
+      });
+    });
+
+    it('sends null when « Aucun » replaces a link, and nothing when it is unchanged', () => {
+      expect(
+        buildAssetEdit(form({ holdingAccountId: null }), chantier).updates,
+      ).toEqual({ holdingAccountId: null });
+      expect(buildAssetEdit(form({}), chantier)).toEqual({});
+    });
+
+    it('treats an absent link as « Aucun »', () => {
+      const unlinked = { ...chantier, holdingAccountId: undefined };
+
+      expect(
+        buildAssetEdit(form({ holdingAccountId: null }), unlinked),
+      ).toEqual({});
+    });
+
+    it('sends no link once the account is counted in the budget again', () => {
+      const edit = buildAssetEdit(
+        form({ countedInBudget: true, holdingAccountId: null }),
+        chantier,
+      );
+
+      expect(edit.updates).toEqual({ separatedFromBudget: false });
+    });
+  });
+
+  describe('« Modifier » an account that carries separated money (PUL-391)', () => {
+    const held = [CHANTIER_PORTE];
+    // The form shows the bank balance: 25 000 = 5 000 + 20 000.
+    const typed = (bank: number, changes: Partial<AssetFormValue> = {}) => ({
+      ...value,
+      name: COMPTE_PRO.name,
+      categoryKey: COMPTE_PRO.categoryId,
+      value: Math.abs(bank),
+      isOverdraft: bank < 0,
+      ...changes,
+    });
+
+    it('records what stays for the budget: 26 000 at the bank is 6 000', () => {
+      expect(buildAssetEdit(typed(26_000), COMPTE_PRO, held).value).toBe(6_000);
+    });
+
+    it('records a negative remainder: 15 000 at the bank is -5 000', () => {
+      expect(buildAssetEdit(typed(15_000), COMPTE_PRO, held).value).toBe(
+        -5_000,
+      );
+    });
+
+    it('records nothing when the bank balance was not touched', () => {
+      expect(buildAssetEdit(typed(25_000), COMPTE_PRO, held)).toEqual({});
+    });
+
+    it('records the typed value whole once the account leaves the budget', () => {
+      const edit = buildAssetEdit(
+        typed(26_000, { countedInBudget: false }),
+        COMPTE_PRO,
+        held,
+      );
+
+      expect(edit.value).toBe(26_000);
+    });
+
+    it('stays as today without a held account', () => {
+      expect(buildAssetEdit(typed(5_500), COMPTE_PRO).value).toBe(5_500);
     });
   });
 });

@@ -24,8 +24,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
+  accountsHeldOn,
+  bankBalance,
+  bankBreakdown,
   FEATURE_FLAGS,
   isAccountOffered,
+  toCents,
   transferEffect,
   type Asset,
   type AssetBudgetImpact,
@@ -42,6 +46,7 @@ import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
+import { money } from '@pattern/reconcile-accounts/reconcile-compare-step';
 import { CurrencyInput } from '@ui/currency-input';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { budgetImpactMessage } from './budget-impact-message';
@@ -50,6 +55,7 @@ import {
   buildAssetEdit,
   creationSourceRequest,
   defaultCategoryKey,
+  holdingAccountRequest,
   signedValue,
   MAX_TYPE_NAME_LENGTH,
   NEW_CATEGORY_PREFIX,
@@ -204,7 +210,12 @@ export interface AssetFormDialogData {
         }
 
         <pulpe-currency-input
-          [label]="'netWorth.form.value' | transloco"
+          [label]="
+            (heldAccounts().length > 0
+              ? 'currentMonth.reconcile.compare.atBank'
+              : 'netWorth.form.value'
+            ) | transloco
+          "
           [value]="model().value"
           (valueChange)="setValue($event)"
           [currency]="model().currency"
@@ -223,6 +234,37 @@ export interface AssetFormDialogData {
           >
             {{ 'netWorth.value.overdraft' | transloco }}
           </mat-checkbox>
+        }
+
+        @if (heldAccounts().length > 0) {
+          <dl class="m-0 flex flex-col gap-1 text-body-medium">
+            @for (held of heldAccounts(); track held.id) {
+              <div class="flex items-baseline justify-between gap-4">
+                <dt class="ph-no-capture text-on-surface-variant">
+                  {{
+                    'currentMonth.reconcile.compare.separatedLine'
+                      | transloco: { name: held.name }
+                  }}
+                </dt>
+                <dd class="ph-no-capture m-0 whitespace-nowrap">
+                  −{{ money(held.latestValue, held.currency) }}
+                </dd>
+              </div>
+            }
+            <div
+              class="flex items-baseline justify-between gap-4 font-semibold"
+            >
+              <dt>
+                {{ 'currentMonth.reconcile.compare.forBudget' | transloco }}
+              </dt>
+              <dd
+                class="ph-no-capture m-0 whitespace-nowrap"
+                data-testid="asset-for-budget"
+              >
+                {{ money(forBudget(), model().currency) }}
+              </dd>
+            </div>
+          </dl>
         }
 
         @if (isNetWorthEnabled) {
@@ -288,6 +330,17 @@ export interface AssetFormDialogData {
           </div>
         }
 
+        @if (holdingRequest(); as request) {
+          <pulpe-account-picker-field
+            [value]="model().holdingAccountId"
+            [request]="request"
+            labelKey="netWorth.form.holdingAccount"
+            hintKey="netWorth.form.holdingAccountHint"
+            testId="asset-holding-account"
+            (valueChanged)="setHoldingAccount($event)"
+          />
+        }
+
         @if (impactFailed()) {
           <p
             class="text-body-small text-error"
@@ -341,6 +394,7 @@ export class AssetFormDialog {
     PostHogService,
   ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
+  protected readonly money = money;
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
   protected readonly otherTypeKey = OTHER_TYPE_KEY;
   protected readonly isFullScreen = this.#data.isFullScreen === true;
@@ -397,6 +451,32 @@ export class AssetFormDialog {
       after: format(line.after),
     });
   });
+
+  /** « Son argent est sur »: only on the form of an account of mine set apart from the budget. */
+  protected readonly holdingRequest = computed(() => {
+    const asset = this.asset();
+    const model = this.model();
+    return this.isNetWorthEnabled &&
+      asset?.direction === 'own' &&
+      !model.countedInBudget
+      ? holdingAccountRequest(model, asset)
+      : null;
+  });
+
+  /** The accounts set apart whose money is on this one, while it stays in the budget. */
+  protected readonly heldAccounts = computed(() =>
+    this.model().countedInBudget ? this.#held() : [],
+  );
+
+  /** « Pour ton budget »: what I type is the bank's, minus what the held accounts hold. */
+  protected readonly forBudget = computed(
+    () =>
+      bankBreakdown({
+        totalCents: toCents(signedValue(this.model())),
+        realizedBalance: 0,
+        chosen: this.heldAccounts(),
+      }).forBudget,
+  );
 
   protected readonly typeOptions = computed(() =>
     this.#typeOptions(this.model().direction),
@@ -516,6 +596,10 @@ export class AssetFormDialog {
     this.model.update((m) => ({ ...m, fundedFromAssetId }));
   }
 
+  protected setHoldingAccount(holdingAccountId: string | null): void {
+    this.model.update((m) => ({ ...m, holdingAccountId }));
+  }
+
   protected setOverdraft(isOverdraft: boolean): void {
     this.model.update((m) => ({ ...m, isOverdraft }));
   }
@@ -527,7 +611,7 @@ export class AssetFormDialog {
       this.#dialogRef.close(buildAssetCreate(this.model(), this.#data.assets));
       return;
     }
-    const edit = buildAssetEdit(this.model(), asset);
+    const edit = buildAssetEdit(this.model(), asset, this.#held());
     const separated = edit.updates?.separatedFromBudget;
     if (
       separated !== undefined &&
@@ -584,16 +668,18 @@ export class AssetFormDialog {
   #initialValue(): AssetFormValue {
     const asset = this.#data.asset;
     if (asset) {
+      const shown = bankBalance(asset, this.#held());
       return {
         name: asset.name,
         direction: asset.direction,
         categoryKey: asset.categoryId,
         typeName: '',
         currency: asset.currency,
-        value: Math.abs(asset.latestValue),
-        isOverdraft: asset.latestValue < 0,
+        value: Math.abs(shown),
+        isOverdraft: shown < 0,
         countedInBudget: !asset.separatedFromBudget,
         fundedFromAssetId: null,
+        holdingAccountId: asset.holdingAccountId ?? null,
       };
     }
     return {
@@ -606,7 +692,15 @@ export class AssetFormDialog {
       isOverdraft: false,
       countedInBudget: true,
       fundedFromAssetId: null,
+      holdingAccountId: null,
     };
+  }
+
+  #held(): Asset[] {
+    const asset = this.#data.asset;
+    return asset?.direction === 'own' && !asset.separatedFromBudget
+      ? accountsHeldOn(this.#data.assets, [asset.id])
+      : [];
   }
 
   #typeOptions(direction: AssetDirection) {

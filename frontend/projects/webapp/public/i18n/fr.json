@@ -1265,7 +1265,11 @@
         "separatedLine": "Dont {{ name }}",
         "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
         "separatedRetry": "Réessayer",
-        "forBudget": "Pour ton budget"
+        "forBudget": "Pour ton budget",
+        "gapMatchesOne": "{{name}} vaut {{amount}} : son argent est sur ce compte ?",
+        "gapMatchesMany": "{{name}} vaut {{amount}} : son argent est sur un de ces comptes ?",
+        "gapMatchesTake": "Oui, le retirer",
+        "earlierRow": "{{name}}, {{month}}"
       },
       "reasons": {
         "label": "Autres raisons",
@@ -1616,7 +1620,9 @@
       "impactError": "Impossible de calculer l'effet sur ton budget. Réessaie.",
       "fundedFromLabel": "Cet argent est sur un de tes comptes ?",
       "fundedFromNone": "Non",
-      "fundedFromEffect": "{{name}} passera de {{before}} à {{after}}"
+      "fundedFromEffect": "{{name}} passera de {{before}} à {{after}}",
+      "holdingAccount": "Son argent est sur",
+      "holdingAccountHint": "Le compte du budget où cet argent se trouve à la banque."
     },
     "value": {
       "lastValue": "Ta dernière saisie : {{amount}}, le {{date}}",

@@ -88,6 +88,19 @@ export const CHANTIER_LYON = buildAsset({
   convertedValue: 952.38,
 });
 
+/** PUL-388 jeu d'essai: Compte pro (5 000) carries Chantier Dupont (20 000) at the bank. */
+export const COMPTE_PRO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000b06',
+  name: 'Compte pro',
+  recordedValue: 5_000,
+  latestValue: 5_000,
+  convertedValue: 5_000,
+});
+export const CHANTIER_PORTE = buildAsset({
+  ...CHANTIER_DUPONT,
+  holdingAccountId: COMPTE_PRO.id,
+});
+
 /** PUL-392 jeu d'essai: the accounts a Dépense can be paid into. */
 export const CREDIT_AUTO = buildAsset({
   id: '00000000-0000-4000-8000-000000000e01',

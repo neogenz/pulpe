@@ -24,7 +24,10 @@ export interface AssetCreateRequest {
 
 /** Only what changed; `value` is the new signed value of today. */
 export interface AssetEditRequest {
-  updates?: Pick<AssetUpdate, 'name' | 'separatedFromBudget'>;
+  updates?: Pick<
+    AssetUpdate,
+    'name' | 'separatedFromBudget' | 'holdingAccountId'
+  >;
   category?: CategoryChoice;
   value?: number;
 }

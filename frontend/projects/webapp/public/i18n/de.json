@@ -1265,7 +1265,11 @@
         "separatedLine": "Davon {{ name }}",
         "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
         "separatedRetry": "Nochmal versuchen",
-        "forBudget": "Für dein Budget"
+        "forBudget": "Für dein Budget",
+        "gapMatchesOne": "{{name}} ist {{amount}} wert: liegt sein Geld auf diesem Konto?",
+        "gapMatchesMany": "{{name}} ist {{amount}} wert: liegt sein Geld auf einem dieser Konten?",
+        "gapMatchesTake": "Ja, abziehen",
+        "earlierRow": "{{name}}, {{month}}"
       },
       "reasons": {
         "label": "Andere Gründe",
@@ -1616,7 +1620,9 @@
       "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
       "fundedFromLabel": "Liegt dieses Geld auf einem deiner Konten?",
       "fundedFromNone": "Nein",
-      "fundedFromEffect": "{{name}} sinkt von {{before}} auf {{after}}"
+      "fundedFromEffect": "{{name}} sinkt von {{before}} auf {{after}}",
+      "holdingAccount": "Sein Geld liegt auf",
+      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt."
     },
     "value": {
       "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",

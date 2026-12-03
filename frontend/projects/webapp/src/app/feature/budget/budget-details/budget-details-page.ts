@@ -272,6 +272,8 @@ export default class BudgetDetailsPage {
           }
         },
         currency: this.userSettingsStore.currency,
+        budgetId: budget.id,
+        period: { month: budget.month, year: budget.year },
         recordAdjustment: async (adjustment) => {
           if (!matches()) return false;
           const now = new Date();

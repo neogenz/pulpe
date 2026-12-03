@@ -13,7 +13,13 @@ import { NEVER, of, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
 import {
+  CARTE_PRO,
+  CHANTIER_DUPONT,
+  CHANTIER_PORTE,
+  COMPTE_COMMUN,
   COMPTE_COURANT,
+  COMPTE_PRO,
+  REVOLUT,
   TRANSFER_ASSETS,
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
@@ -57,6 +63,7 @@ describe('AssetFormDialog', () => {
     data: AssetFormDialogData,
     defaultAccountId: string | null = null,
     netWorthEnabled = true,
+    worth: Asset[] = TRANSFER_ASSETS,
   ): ComponentFixture<AssetFormDialog> {
     TestBed.configureTestingModule({
       imports: [AssetFormDialog],
@@ -70,9 +77,7 @@ describe('AssetFormDialog', () => {
           useValue: {
             budgetImpact$,
             cache: createMockDataCache(),
-            getNetWorth$: vi
-              .fn()
-              .mockReturnValue(of(netWorthResponse(TRANSFER_ASSETS))),
+            getNetWorth$: vi.fn().mockReturnValue(of(netWorthResponse(worth))),
           },
         },
         { provide: MAT_DIALOG_DATA, useValue: data },
@@ -842,6 +847,178 @@ describe('AssetFormDialog', () => {
       expect(close.mock.calls[0][0].asset).not.toHaveProperty(
         'fundedFromAssetId',
       );
+    });
+  });
+
+  describe('« Son argent est sur » and the bank balance (PUL-391)', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const squash = (text: string | null | undefined) =>
+      (text ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
+    const BUDGET_SIDE = [COMPTE_PRO, REVOLUT, COMPTE_COMMUN, CARTE_PRO];
+
+    async function openEdit(
+      edited: Asset,
+      assets: Asset[],
+      netWorthEnabled = true,
+    ): Promise<ComponentFixture<AssetFormDialog>> {
+      const fixture = render(
+        { categories, assets, asset: edited },
+        null,
+        netWorthEnabled,
+        assets,
+      );
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    async function openPicker(
+      fixture: ComponentFixture<AssetFormDialog>,
+    ): Promise<string[]> {
+      byTestId(fixture, 'asset-holding-account-select')
+        .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+        .click();
+      fixture.detectChanges();
+      await settle();
+      return [...document.querySelectorAll('mat-option')].map(
+        (option) => option.textContent?.trim() ?? '',
+      );
+    }
+
+    it('offers « Aucun » then the budget accounts to a separated account, never itself, a debt or a separated one', async () => {
+      const fixture = await openEdit(CHANTIER_DUPONT, [
+        CHANTIER_DUPONT,
+        ...BUDGET_SIDE,
+      ]);
+
+      expect(await openPicker(fixture)).toEqual([
+        'Aucun',
+        'Compte pro',
+        'Revolut',
+      ]);
+      expect(fixture.nativeElement.textContent).toContain('Son argent est sur');
+      expect(fixture.nativeElement.textContent).toContain(
+        'Le compte du budget où cet argent se trouve à la banque.',
+      );
+    });
+
+    it('sends the chosen link alone, then null for « Aucun »', async () => {
+      const fixture = await openEdit(CHANTIER_DUPONT, [
+        CHANTIER_DUPONT,
+        ...BUDGET_SIDE,
+      ]);
+      await openPicker(fixture);
+      document
+        .querySelector<HTMLElement>(
+          `[data-testid="asset-holding-account-option-${COMPTE_PRO.id}"]`,
+        )!
+        .click();
+      fixture.detectChanges();
+      await settle();
+      submitButton(fixture).click();
+
+      expect(close).toHaveBeenCalledWith({
+        updates: { holdingAccountId: COMPTE_PRO.id },
+      });
+    });
+
+    it('sends null when « Aucun » replaces the link, and nothing when it stays', async () => {
+      const fixture = await openEdit(CHANTIER_PORTE, [
+        CHANTIER_PORTE,
+        ...BUDGET_SIDE,
+      ]);
+      submitButton(fixture).click();
+      expect(close).toHaveBeenLastCalledWith(undefined);
+
+      await openPicker(fixture);
+      [...document.querySelectorAll<HTMLElement>('mat-option')]
+        .find((option) => option.textContent?.trim() === 'Aucun')!
+        .click();
+      fixture.detectChanges();
+      await settle();
+      submitButton(fixture).click();
+
+      expect(close).toHaveBeenLastCalledWith({
+        updates: { holdingAccountId: null },
+      });
+    });
+
+    it.each([
+      ['an account counted in the budget', COMPTE_PRO, true],
+      ['a separated debt', CARTE_PRO, true],
+      ['a separated account with the feature off', CHANTIER_DUPONT, false],
+    ])('has no field on %s', async (_label, edited, enabled) => {
+      const fixture = await openEdit(
+        edited,
+        [CHANTIER_DUPONT, ...BUDGET_SIDE],
+        enabled,
+      );
+
+      expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
+    });
+
+    it('hides the field once the account is counted in the budget again', async () => {
+      const fixture = await openEdit(CHANTIER_PORTE, [
+        CHANTIER_PORTE,
+        ...BUDGET_SIDE,
+      ]);
+      byTestId(fixture, 'asset-counted-in-budget-toggle')
+        .querySelector<HTMLElement>('button')!
+        .click();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
+    });
+
+    describe('« Modifier » the account that carries it', () => {
+      const assets = [COMPTE_PRO, CHANTIER_PORTE, REVOLUT];
+      const forBudget = (fixture: ComponentFixture<AssetFormDialog>) =>
+        squash(byTestId(fixture, 'asset-for-budget').textContent);
+
+      it('shows the bank balance, what is held and what stays for the budget', async () => {
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        const text = squash(fixture.nativeElement.textContent);
+
+        expect(
+          (byTestId(fixture, 'asset-value-input') as HTMLInputElement).value,
+        ).toBe('25000');
+        expect(text).toContain('À la banque');
+        expect(text).toContain('Dont Chantier Dupont −20’000.00');
+        expect(forBudget(fixture)).toBe('5’000.00 CHF');
+      });
+
+      it('records 6 000 for 26 000 at the bank', async () => {
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        type(fixture, 'asset-value-input', '26000');
+
+        expect(forBudget(fixture)).toBe('6’000.00 CHF');
+        submitButton(fixture).click();
+        expect(close).toHaveBeenCalledWith({ value: 6000 });
+      });
+
+      it('records -5 000 for 15 000 at the bank', async () => {
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        type(fixture, 'asset-value-input', '15000');
+
+        expect(forBudget(fixture)).toBe('-5’000.00 CHF');
+        submitButton(fixture).click();
+        expect(close).toHaveBeenCalledWith({ value: -5000 });
+      });
+
+      it('records nothing when the bank balance is left alone', async () => {
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        submitButton(fixture).click();
+
+        expect(close).toHaveBeenCalledWith(undefined);
+      });
+
+      it('stays the plain form without a held account', async () => {
+        const fixture = await openEdit(COMPTE_PRO, [COMPTE_PRO, REVOLUT]);
+
+        expect(fixture.nativeElement.textContent).not.toContain('Dont');
+        expect(byTestId(fixture, 'asset-for-budget')).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain('À la banque');
+      });
     });
   });
 });

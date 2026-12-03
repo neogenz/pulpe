@@ -8,7 +8,11 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject, throwError } from 'rxjs';
-import { ANALYTICS_EVENTS, type Asset } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  type Asset,
+  type EarlierSeparatedMonth,
+} from 'pulpe-shared';
 
 import {
   createMockBudgetLine,
@@ -17,6 +21,7 @@ import {
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
+import { BudgetApi } from '@core/budget/budget-api';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
@@ -43,6 +48,7 @@ const ESSENCE = createMockTransaction({
   amount: 60,
   transactionDate: '2026-11-18T10:00:00+01:00',
 });
+const BUDGET_ID = '99999999-9999-4999-8999-999999999999';
 const PRIVATE_ACCOUNT_NAME = 'Compte Zébulon';
 const UBS_ID = '11111111-1111-4111-8111-111111111111';
 const POSTFINANCE_ID = '22222222-2222-4222-8222-222222222222';
@@ -121,6 +127,11 @@ async function setup(
     /** One answer per opening, in order; wins over `sheetAnswer`. */
     sheetAnswers?: unknown[];
     payDayOfMonth?: number;
+    /** What the server still has to point in the months before; `'error'` refuses the read. */
+    earlier?:
+      | EarlierSeparatedMonth[]
+      | 'error'
+      | (() => EarlierSeparatedMonth[]);
   } = {},
 ) {
   localStorage.clear();
@@ -159,6 +170,8 @@ async function setup(
     ledger,
     checkItem: options.checkItem ?? vi.fn().mockResolvedValue(undefined),
     currency: signal('CHF'),
+    budgetId: BUDGET_ID,
+    period: { month: 11, year: 2026 },
     recordAdjustment:
       options.recordAdjustment ?? vi.fn().mockResolvedValue(true),
     viewItemsToCheck: vi.fn(),
@@ -202,6 +215,15 @@ async function setup(
           })),
     ),
   };
+  const budgetApi = {
+    earlierSeparatedMovements$: vi.fn(() => {
+      const { earlier } = options;
+      if (earlier === 'error') return throwError(() => new Error('refused'));
+      return of(typeof earlier === 'function' ? earlier() : (earlier ?? []));
+    }),
+    toggleBudgetLineCheck$: vi.fn(() => of({ success: true as const })),
+    toggleTransactionCheck$: vi.fn(() => of({ success: true as const })),
+  };
   const sheet = {
     open: vi.fn(() =>
       Promise.resolve(
@@ -223,6 +245,7 @@ async function setup(
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: PostHogService, useValue: postHog },
       { provide: AssetApi, useValue: assetApi },
+      { provide: BudgetApi, useValue: budgetApi },
       { provide: MatSnackBar, useValue: snackBar },
       { provide: ReconcileSheet, useValue: sheet },
       {
@@ -275,6 +298,7 @@ async function setup(
     },
     postHog,
     assetApi,
+    budgetApi,
     snackBar,
     sheet,
     backdropClick,
@@ -2146,6 +2170,296 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(view.dialogRef.close).toHaveBeenCalled();
       expect(view.assetApi.recordSnapshots$).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the account that carries a separated one (PUL-391)', () => {
+    const PRO = linkedAsset({ name: 'Compte pro' });
+    const CHANTIER = linkedAsset({
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Chantier Dupont',
+      inPulpe: false,
+      separatedFromBudget: true,
+      latestValue: 20_000,
+      recordedValue: 20_000,
+      holdingAccountId: PRO.id,
+    });
+    const UNLINKED = { ...CHANTIER, holdingAccountId: null };
+    const pointed = { ...REALIZED, balance: 5_000 };
+    const text = (view: Awaited<ReturnType<typeof setup>>, id: string) =>
+      view.byTestId(id)?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ');
+
+    describe('starting choice', () => {
+      it('should start with the accounts held on a compared balance, and compare without them', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          realized: pointed,
+        });
+
+        expect(
+          view.byTestId('reconcile-separated-chosen')?.textContent,
+        ).toContain('Chantier Dupont');
+        await compare(view, '25000');
+
+        expect(text(view, 'reconcile-deduction')).toContain('20’000.00');
+        expect(text(view, 'reconcile-for-budget')).toContain('5’000.00');
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+        expect(view.byTestId('reconcile-gap-match')).toBeNull();
+      });
+
+      it('should hand the sheet the starting choice, which « Choisir » can drop', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          sheetAnswer: [],
+          realized: pointed,
+        });
+
+        await view.click(view.byTestId('reconcile-separated-button'));
+
+        expect(view.sheet.open).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ chosenIds: [CHANTIER.id] }),
+          expect.anything(),
+          expect.anything(),
+        );
+        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+      });
+
+      it('should start with nothing chosen for an account linked to no compared balance', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [{ ...CHANTIER, holdingAccountId: REVOLUT_ID }],
+        });
+
+        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+      });
+
+      it('should drop what a removed balance held, and take it back with the balance', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          sheetAnswers: [{ kind: 'asset', asset: PRO }],
+        });
+        expect(view.byTestId('reconcile-separated-chosen')).not.toBeNull();
+
+        await view.click(view.byTestId('reconcile-remove-button'));
+        expect(view.byTestId('reconcile-separated-chosen')).toBeNull();
+
+        await view.click(view.byTestId('reconcile-add-account-button'));
+        expect(
+          view.byTestId('reconcile-separated-chosen')?.textContent,
+        ).toContain('Chantier Dupont');
+      });
+    });
+
+    describe('the gap equals an account not chosen', () => {
+      it('should ask whether its money is on the compared account, and take it out on « Oui, le retirer »', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [UNLINKED],
+          realized: pointed,
+        });
+        await compare(view, '25000');
+
+        expect(text(view, 'reconcile-gap-match')).toContain(
+          'Chantier Dupont vaut 20’000.00 CHF : son argent est sur ce compte ?',
+        );
+
+        await view.click(view.byTestId('reconcile-gap-match-button'));
+
+        expect(view.byTestId('reconcile-gap-match')).toBeNull();
+        expect(text(view, 'reconcile-for-budget')).toContain('5’000.00');
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      });
+
+      it('should say « sur un de ces comptes » with two balances', async () => {
+        const view = await setup({
+          accounts: [PRO, POSTFINANCE],
+          separated: [UNLINKED],
+          realized: pointed,
+        });
+        await compare(view, '25000', '0');
+
+        expect(text(view, 'reconcile-gap-match')).toContain(
+          'sur un de ces comptes ?',
+        );
+      });
+    });
+
+    describe('earlier months', () => {
+      const CARRELEUR = createMockTransaction({
+        id: 'tx-carreleur',
+        name: 'Carreleur',
+        amount: 3_000,
+        kind: 'expense',
+        accountId: CHANTIER.id,
+        checkedAt: null,
+        transactionDate: '2026-10-20T10:00:00+02:00',
+      });
+      const PEINTURE = createMockBudgetLine({
+        id: 'line-peinture',
+        name: 'Peinture',
+        amount: 3_000,
+        kind: 'expense',
+        accountId: CHANTIER.id,
+        checkedAt: null,
+      });
+      const october = (
+        movements: Pick<
+          EarlierSeparatedMonth['separatedAccounts'][number],
+          'budgetLines' | 'transactions'
+        >,
+        year = 2026,
+      ): EarlierSeparatedMonth[] => [
+        {
+          budgetId: '88888888-8888-4888-8888-888888888888',
+          month: 10,
+          year,
+          separatedAccounts: [
+            {
+              accountId: CHANTIER.id,
+              accountName: CHANTIER.name,
+              ...movements,
+            },
+          ],
+        },
+      ];
+      const withCarreleur = october({
+        budgetLines: [],
+        transactions: [CARRELEUR],
+      });
+      const suggestions = (view: Awaited<ReturnType<typeof setup>>) =>
+        view
+          .allByTestId('reconcile-suggestion')
+          .map((row) => row.textContent?.replace(/\s+/g, ' ').trim());
+
+      it('should read the earlier months of the compared budget and propose « Carreleur, octobre »', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: withCarreleur,
+          realized: pointed,
+        });
+        await compare(view, '22000');
+
+        expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledWith(
+          BUDGET_ID,
+        );
+        expect(suggestions(view)).toEqual([
+          expect.stringContaining('Carreleur, octobre'),
+        ]);
+        expect(text(view, 'reconcile-for-budget')).toContain('2’000.00');
+      });
+
+      it('should add the year of another year', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: october(
+            { budgetLines: [], transactions: [CARRELEUR] },
+            2025,
+          ),
+          realized: pointed,
+        });
+        await compare(view, '22000');
+
+        expect(suggestions(view)[0]).toContain('Carreleur, octobre 2025');
+      });
+
+      it('should point it by id, read both lists again and settle the gap', async () => {
+        const pointing = { done: false };
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: () => (pointing.done ? [] : withCarreleur),
+          reread: () => [
+            { ...CHANTIER, latestValue: pointing.done ? 17_000 : 20_000 },
+          ],
+          realized: pointed,
+        });
+        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+          pointing.done = true;
+          return of({ success: true as const });
+        });
+        await compare(view, '22000');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
+          'tx-carreleur',
+        );
+        expect(view.data.checkItem).not.toHaveBeenCalled();
+        expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
+          2,
+        );
+        expect(text(view, 'reconcile-deduction')).toContain('17’000.00');
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+      });
+
+      it('should point an earlier prévision through the budget line route', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: october({ budgetLines: [PEINTURE], transactions: [] }),
+          realized: pointed,
+        });
+        await compare(view, '22000');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(view.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledWith(
+          'line-peinture',
+        );
+        expect(view.budgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+      });
+
+      it('should show no earlier row, and block nothing, when the read fails', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: 'error',
+          realized: pointed,
+        });
+        await compare(view, '22000');
+
+        expect(suggestions(view)).toEqual([]);
+        expect(view.byTestId('reconcile-separated-stale')).toBeNull();
+        expect(view.byTestId('reconcile-record-button')).not.toBeNull();
+      });
+
+      it('should propose nothing of an account that is not chosen', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [UNLINKED],
+          earlier: withCarreleur,
+          realized: pointed,
+        });
+        await compare(view, '22000');
+
+        expect(view.host.textContent).not.toContain('Carreleur');
+      });
+
+      it('should never read the route when no separated account is offered', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [],
+          earlier: withCarreleur,
+        });
+        await compare(view, '22000');
+
+        expect(
+          view.budgetApi.earlierSeparatedMovements$,
+        ).not.toHaveBeenCalled();
+      });
     });
   });
 });

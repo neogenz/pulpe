@@ -1058,8 +1058,9 @@ export default class Dashboard {
   // the figures; another month loaded under it, or none, leaves the dialog
   // nothing to hold the accounts against and nothing to write to.
   protected openReconcileAccounts(): void {
-    const budgetId = this.store.dashboardData()?.budget?.id;
-    if (!budgetId) return;
+    const budget = this.store.dashboardData()?.budget;
+    if (!budget) return;
+    const budgetId = budget.id;
     const isHandset = this.#breakpointObserver.isMatched(Breakpoints.Handset);
     void this.#reconcileAccountsDialog.open(
       {
@@ -1089,6 +1090,8 @@ export default class Dashboard {
           if (refusal) this.#notify(refusal, 'top');
         },
         currency: this.currency,
+        budgetId,
+        period: { month: budget.month, year: budget.year },
         recordAdjustment: (adjustment) =>
           this.#recordAdjustment(budgetId, adjustment),
         viewItemsToCheck: () => {
