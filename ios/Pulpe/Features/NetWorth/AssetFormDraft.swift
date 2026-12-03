@@ -20,6 +20,8 @@ struct AssetFormDraft: Equatable {
     private(set) var accountId: String?
     /// The separated accounts this budget account holds (PUL-388): its bank balance includes their money.
     private(set) var held: [Asset] = []
+    /// What the bank shows at opening, the prefill of the value (PUL-388).
+    private var prefilledBank: Decimal?
 
     init(currency: SupportedCurrency = .chf) {
         self.currency = currency
@@ -44,6 +46,7 @@ struct AssetFormDraft: Equatable {
             let bank = AccountReconciliation.bankBalance(of: asset, held: held)
             amount = bank.magnitude
             isOverdraft = bank < 0
+            prefilledBank = bank
         }
     }
 
@@ -260,5 +263,9 @@ extension AssetFormDraft {
     }
 
     /// What saving records as the value: « Pour ton budget » for an account that holds, else what was typed.
-    fileprivate var valueToSave: Decimal? { bankBreakdown?.forBudget ?? signedValue }
+    /// Set aside in the same edit with the prefill untouched, the bank figure counts the held accounts twice: no value.
+    fileprivate var valueToSave: Decimal? {
+        if let bankBreakdown { return bankBreakdown.forBudget }
+        return signedValue == prefilledBank ? nil : signedValue
+    }
 }

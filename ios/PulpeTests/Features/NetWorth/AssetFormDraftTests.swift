@@ -321,11 +321,13 @@ struct AssetFormDraftTests {
 
         var released = AssetFormDraft(asset: Self.pro, assets: Self.accounts)
         released.countsInBudget = false
-        released.amount = 25000
-        #expect(released.bankBreakdown == nil)
         var separate = AssetUpdate()
         separate.separatedFromBudget = true
-        #expect(released.submission(original: Self.pro) == .edit(AssetEdit(updates: separate, value: 25000)))
+        #expect(released.bankBreakdown == nil)
+        // The prefill is the bank's figure, which counts Chantier Dupont: saved as it stands, it would count twice.
+        #expect(released.submission(original: Self.pro) == .edit(AssetEdit(updates: separate)))
+        released.amount = 24000
+        #expect(released.submission(original: Self.pro) == .edit(AssetEdit(updates: separate, value: 24000)))
 
         let archived = TestDataFactory.makeAsset(
             id: "chantier", archivedAt: .distantPast, latestValue: 20000, separatedFromBudget: true,

@@ -84,14 +84,18 @@ extension ReconcileCompareStepView {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                     Text(verbatim: ReconcileAccountsFlow.gapMatchQuestion(
                         for: account, currency: currency, hidesAmounts: amountsHidden,
-                        manyBalanceRows: flow.accounts.filter { !$0.isOwed }.count > 1
+                        manyBalanceRows: flow.balanceRowCount > 1
                     ))
                         .font(PulpeTypography.rowTitleRegular)
                         .foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button(AppLocale.string("Oui, le retirer")) {
-                        Task { await flow.take(id: account.id, reloadSeparated: reloadSeparated) }
+                        Task {
+                            await flow.take(id: account.id, reloadSeparated: reloadSeparated)
+                            isTitleFocused = true
+                        }
                     }
+                    .accessibilityLabel(ReconcileAccountsFlow.takeButtonLabel(for: account, among: matches.count))
                     .secondaryButtonStyle(size: .small)
                     .disabled(flow.isChecking || flow.isSubmitting)
                     .accessibilityIdentifier("reconcileTakeSeparatedButton")

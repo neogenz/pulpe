@@ -64,9 +64,29 @@ final class ReconcileAccountsFlow {
     /// The separated accounts « Choisir » offers, with the value they have now. Empty with
     /// « Mon patrimoine » off or unread.
     private(set) var separatedAccounts: [Asset]
-    /// The ones chosen in this comparison: those whose « Son argent est sur » is one of the rows at the start
-    /// (PUL-388), then what the user changes. Kept by the lock-time draft and by nothing else (CA6).
-    private(set) var chosenSeparatedIds: Set<String> = []
+    /// What the user chose by hand in « Choisir », which wins over the automatic choice (PUL-388).
+    private var manualChoice: [String: Bool] = [:]
+    /// The ones chosen in this comparison: those whose « Son argent est sur » is a row with a valid amount
+    /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
+    var chosenSeparatedIds: Set<String> {
+        let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
+        return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
+    }
+
+    private var comparedAssetIds: [String] {
+        accounts.compactMap { account in
+            guard case .valid = account.amount else { return nil }
+            return assetIds[account.id]
+        }
+    }
+
+    /// The balance rows of « Ce que j'ai » with an amount: « sur ce compte » or « sur un de ces comptes ».
+    var balanceRowCount: Int {
+        accounts.filter { account in
+            guard !account.isOwed, case .valid = account.amount else { return false }
+            return true
+        }.count
+    }
     /// The year of the compared month: an earlier month of another year says its year.
     @ObservationIgnored let comparedYear: Int?
     /// What is left to point on the separated accounts before the compared month, newest first (PUL-388).
@@ -100,15 +120,13 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
-            chosenSeparatedIds = draft.chosenSeparatedIds.intersection(separatedAccounts.map(\.id))
+            manualChoice = Dictionary(
+                uniqueKeysWithValues: separatedAccounts.map { ($0.id, draft.chosenSeparatedIds.contains($0.id)) }
+            )
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
-            let seededIds = Dictionary(uniqueKeysWithValues: seeded.map { ($0.account.id, $0.asset.id) })
-            self.assetIds = seededIds
-            chosenSeparatedIds = Set(
-                AccountSides.accountsHeldOn(separatedAccounts, holdingIds: Array(seededIds.values)).map(\.id)
-            )
+            self.assetIds = Dictionary(uniqueKeysWithValues: seeded.map { ($0.account.id, $0.asset.id) })
         }
         self.entryName = entryName
         self.createTransaction = createTransaction
@@ -215,7 +233,6 @@ final class ReconcileAccountsFlow {
         let account = AccountReconciliation.Account(label: asset.name, isOwed: asset.direction == .owe)
         accounts.append(account)
         assetIds[account.id] = asset.id
-        chosenSeparatedIds.formUnion(heldIds(on: asset.id))
         return account.id
     }
 
@@ -230,13 +247,7 @@ final class ReconcileAccountsFlow {
     /// when I finish, as it always did, and is never archived or edited.
     func removeAccount(id: AccountReconciliation.Account.ID) {
         accounts.removeAll { $0.id == id }
-        if let assetId = assetIds[id] { chosenSeparatedIds.subtract(heldIds(on: assetId)) }
         assetIds[id] = nil
-    }
-
-    /// What a followed account holds: it is chosen with its row and no longer without it (PUL-388).
-    private func heldIds(on assetId: String) -> [String] {
-        AccountSides.accountsHeldOn(separatedAccounts, holdingIds: [assetId]).map(\.id)
     }
 
     func hasInvalidAmount(id: AccountReconciliation.Account.ID) -> Bool {
@@ -248,18 +259,17 @@ final class ReconcileAccountsFlow {
     var chosenSeparated: [Asset] { separatedAccounts.filter { chosenSeparatedIds.contains($0.id) } }
 
     func toggleSeparated(id: String) {
-        if !chosenSeparatedIds.insert(id).inserted { chosenSeparatedIds.remove(id) }
+        manualChoice[id] = !chosenSeparatedIds.contains(id)
     }
 
     /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
-        chosenSeparatedIds.insert(id)
+        manualChoice[id] = true
         await reloadSeparatedValues(using: reloadSeparated)
     }
 
     func updateSeparated(_ accounts: [Asset]) {
         separatedAccounts = accounts
-        chosenSeparatedIds.formIntersection(accounts.map(\.id))
     }
 
     // MARK: - Comparison

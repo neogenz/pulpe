@@ -195,8 +195,17 @@ struct ReconcileSeparatedReloadTests {
     // MARK: - Earlier months (PUL-388)
 
     private func earlierOctober() -> EarlierSeparatedMonth {
-        EarlierSeparatedMonth(
-            budgetId: "budget-october", month: 10, year: 2026, separatedAccounts: [carreleurSection()]
+        var plombier = TestDataFactory.createBudgetLine(
+            id: "plombier", budgetId: "budget-current", name: "Plombier", amount: 500, recurrence: .oneOff
+        )
+        plombier.accountId = "chantier"
+        let section = carreleurSection()
+        return EarlierSeparatedMonth(
+            budgetId: "budget-october", month: 10, year: 2026,
+            separatedAccounts: [SeparatedAccountMovements(
+                accountId: "chantier", accountName: "Chantier Dupont",
+                budgetLines: section.budgetLines + [plombier], transactions: []
+            )]
         )
     }
 
@@ -210,16 +219,13 @@ struct ReconcileSeparatedReloadTests {
         let checking = ReconciliationChecking(
             items: [], transactions: [], budgetLines: [], syncingTransactionIds: [], syncingBudgetLineIds: [],
             toggle: { _ in false },
-            toggleEarlier: { target in
-                pointed.append(target)
-                return true
-            }
+            toggleEarlier: { target in pointed.append(target) }
         )
 
         #expect(flow.beginCheck())
         #expect(await flow.check(
             row, realizedBalance: 5_000, reloadSeparated: { [Self.chantier(17_000)] }, reloadEarlier: { [] },
-            using: { await checking.check(row) }
+            using: { (try? await checking.check(row)) ?? false }
         ))
 
         #expect(pointed == [row.target])
@@ -244,8 +250,32 @@ struct ReconcileSeparatedReloadTests {
             using: { true }
         ))
 
-        #expect(flow.earlier.flatMap(\.separatedAccounts).flatMap(\.budgetLines).isEmpty)
+        #expect(flow.earlier.flatMap(\.separatedAccounts).flatMap(\.budgetLines).map(\.id) == ["plombier"])
         #expect(!flow.hasStaleSeparatedValues)
+    }
+
+    @Test("a refused pointing of an earlier row keeps the row and carries the server's refusal")
+    func check_aRefusedEarlierPointing_keepsTheRow() async throws {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        await flow.loadEarlier { [earlierOctober()] }
+        let row = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: [])?.suggestions.first)
+        let checking = ReconciliationChecking(
+            items: [], transactions: [], budgetLines: [], syncingTransactionIds: [], syncingBudgetLineIds: [],
+            toggle: { _ in false }, toggleEarlier: { _ in throw APIError.assetCreateFailed }
+        )
+
+        #expect(flow.beginCheck())
+        var refusal: (any Error)?
+        let didCheck = await flow.check(row, realizedBalance: 5_000, using: {
+            do { return try await checking.check(row) } catch {
+                refusal = error
+                return false
+            }
+        })
+
+        #expect(!didCheck)
+        #expect(refusal?.localizedDescription == APIError.assetCreateFailed.localizedDescription)
+        #expect(flow.earlier.flatMap(\.separatedAccounts).flatMap(\.budgetLines).count == 2)
     }
 
     @Test("with no separated account the earlier route is never asked")

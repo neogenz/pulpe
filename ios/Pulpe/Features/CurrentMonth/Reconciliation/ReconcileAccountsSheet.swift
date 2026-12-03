@@ -11,8 +11,9 @@ struct ReconciliationChecking {
     /// The month's movements of each separated account: the ones of the accounts chosen in the comparison are offered.
     var separatedSections: [SeparatedAccountMovements] = []
     let toggle: @MainActor (CurrentMonthStore.CheckableItem) async -> Bool
-    /// Points an item of an earlier month, which no screen of the loaded month holds (PUL-388).
-    var toggleEarlier: @MainActor (ReconcileAccountsFlow.Suggestion.Target) async -> Bool = Self.toggleOnServer
+    /// Points an item of an earlier month, which no screen of the loaded month holds (PUL-388). Throws what
+    /// the server refused with.
+    var toggleEarlier: @MainActor (ReconcileAccountsFlow.Suggestion.Target) async throws -> Void = Self.toggleOnServer
 
     @MainActor
     func check(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
@@ -23,20 +24,17 @@ struct ReconciliationChecking {
     }
 
     @MainActor
-    func check(_ suggestion: ReconcileAccountsFlow.Suggestion) async -> Bool {
-        suggestion.earlierMonth == nil ? await check(suggestion.target) : await toggleEarlier(suggestion.target)
+    func check(_ suggestion: ReconcileAccountsFlow.Suggestion) async throws -> Bool {
+        guard suggestion.earlierMonth != nil else { return await check(suggestion.target) }
+        try await toggleEarlier(suggestion.target)
+        return true
     }
 
     @MainActor
-    private static func toggleOnServer(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
-        do {
-            switch target {
-            case .transaction(let transaction): _ = try await TransactionService.shared.toggleCheck(id: transaction.id)
-            case .budgetLine(let line): _ = try await BudgetLineService.shared.toggleCheck(id: line.id)
-            }
-            return true
-        } catch {
-            return false
+    private static func toggleOnServer(_ target: ReconcileAccountsFlow.Suggestion.Target) async throws {
+        switch target {
+        case .transaction(let transaction): _ = try await TransactionService.shared.toggleCheck(id: transaction.id)
+        case .budgetLine(let line): _ = try await BudgetLineService.shared.toggleCheck(id: line.id)
         }
     }
 

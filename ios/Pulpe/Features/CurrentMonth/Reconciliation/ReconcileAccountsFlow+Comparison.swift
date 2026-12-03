@@ -177,6 +177,12 @@ extension ReconcileAccountsFlow {
             : AppLocale.string("\(account.name) vaut \(value) : son argent est sur ce compte ?")
     }
 
+    /// « Oui, le retirer, Chantier Dupont » once several accounts are asked about, so each button names its own.
+    static func takeButtonLabel(for account: Asset, among count: Int) -> String {
+        let title = AppLocale.string("Oui, le retirer")
+        return count > 1 ? AppLocale.string("\(title), \(account.name)") : title
+    }
+
     /// « Carreleur, octobre »: the item's name, then its month (and year when it is not the compared one's).
     func title(of suggestion: Suggestion) -> String {
         guard let earlierMonth = suggestion.earlierMonth else { return suggestion.name }

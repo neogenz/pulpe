@@ -429,12 +429,17 @@ extension ReconcileCompareStepView {
             suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated,
             reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
         ) {
-            let didCheck = await checking.check(suggestion)
-            if !didCheck {
-                let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
-                toastManager.show(message, type: .error)
+            do {
+                let didCheck = try await checking.check(suggestion)
+                if !didCheck {
+                    let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
+                    toastManager.show(message, type: .error)
+                }
+                return didCheck
+            } catch {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+                return false
             }
-            return didCheck
         }
     }
 

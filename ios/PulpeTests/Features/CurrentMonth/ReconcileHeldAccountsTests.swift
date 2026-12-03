@@ -84,6 +84,15 @@ struct ReconcileHeldAccountsTests {
         ) == AppLocale.string("Chantier Dupont a la valeur de l'écart : son argent est sur ce compte ?"))
     }
 
+    @Test("each « Oui, le retirer » names its account once several are asked about")
+    func takeButtonLabel_namesTheAccountAmongSeveral() {
+        #expect(
+            ReconcileAccountsFlow.takeButtonLabel(for: Self.chantier, among: 1) == AppLocale.string("Oui, le retirer")
+        )
+        #expect(ReconcileAccountsFlow.takeButtonLabel(for: Self.chantier, among: 2)
+            == AppLocale.string("\(AppLocale.string("Oui, le retirer")), Chantier Dupont"))
+    }
+
     // MARK: - Earlier months (PUL-388)
 
     private static func earlierMonth(
