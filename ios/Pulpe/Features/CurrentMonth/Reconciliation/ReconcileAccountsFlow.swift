@@ -70,7 +70,7 @@ final class ReconcileAccountsFlow {
     private(set) var separatedAccounts: [Asset]
     /// What the user chose by hand in « Choisir » or « Oui, le retirer », per account: it wins over the rows
     /// until the accounts compared change (PUL-388).
-    @ObservationIgnored private var manualChoice: [String: Bool] = [:]
+    private var manualChoice: [String: Bool] = [:]
     /// The accounts compared at the last change, to see which ones entered or left.
     @ObservationIgnored private var comparedHolders: Set<String> = []
     /// The balance rows of « Ce que j'ai » with an amount: « sur ce compte » or « sur un de ces comptes ».

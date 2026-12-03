@@ -70,6 +70,23 @@ struct ReconcileHeldRowsTests {
         )
     }
 
+    @Test("a choice made by hand redraws the list at once")
+    func manualChoice_notifiesTheScreen() {
+        let flow = makeHoldingFlow()
+        flow.accounts[0].amountText = "25000"
+        nonisolated(unsafe) var observerNotified = false
+        withObservationTracking {
+            _ = flow.chosenSeparatedIds
+        } onChange: {
+            observerNotified = true
+        }
+
+        flow.toggleSeparated(id: "chantier")
+
+        #expect(flow.chosenSeparatedIds.isEmpty)
+        #expect(observerNotified, "unchecking Chantier must redraw « Choisir » and the comparison")
+    }
+
     @Test("R1: Compte commun checked by hand stays when Compte pro is typed, with Chantier Dupont")
     func manualChoice_ofAnUnheldAccount_staysWhenAHolderStartsBeingCompared() {
         let flow = makeHoldingFlow()
