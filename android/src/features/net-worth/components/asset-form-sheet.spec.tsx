@@ -419,6 +419,18 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     expect(view.queryByLabelText(new RegExp(`^${question}`))).toBeNull();
   });
 
+  it("keeps the value field as typed when the account is set apart", async () => {
+    const { view } = await create();
+    await fireEvent.changeText(
+      view.getByLabelText(/^Valeur actuelle/),
+      "3000.",
+    );
+
+    await setApart(view);
+
+    expect(view.getByLabelText(/^Valeur actuelle/)).toHaveDisplayValue("3000.");
+  });
+
   it("starts on « Non » for a separated account and says what the choice does", async () => {
     const { view } = await create();
     await setApart(view);
