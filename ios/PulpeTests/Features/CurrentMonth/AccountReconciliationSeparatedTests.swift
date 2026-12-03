@@ -104,11 +104,13 @@ struct AccountReconciliationSeparatedTests {
         amount: Decimal,
         budgetLineId: String? = nil,
         checkedAt: Date? = nil,
-        accountId: String? = nil
+        accountId: String? = nil,
+        on date: Date? = nil
     ) -> Transaction {
         var transaction = Transaction(
             id: id, budgetId: "novembre", budgetLineId: budgetLineId, name: id, amount: amount, kind: kind,
-            transactionDate: checked, category: nil, checkedAt: checkedAt, createdAt: checked, updatedAt: checked
+            transactionDate: date ?? checked, category: nil, checkedAt: checkedAt, createdAt: date ?? checked,
+            updatedAt: date ?? checked
         )
         transaction.accountId = accountId
         return transaction
@@ -208,5 +210,83 @@ struct AccountReconciliationSeparatedTests {
         #expect(AccountReconciliation.rankedPointingCandidates(
             gap: -600, lines: [], transactions: [], separated: separated([prevision], [acompte])
         ) == [.init(source: .budgetLine, id: "chantier", remainingGap: 0)])
+    }
+
+    // MARK: - PUL-388
+
+    private func ids(_ accounts: [Asset]) -> [String] {
+        accounts.map(\.id)
+    }
+
+    @Test("gapMatchingAccounts names the account worth exactly the gap")
+    func gapMatchingAccounts_namesTheAccountWorthTheGap() {
+        let offered = [Self.chantier, Self.commun]
+
+        #expect(ids(AccountReconciliation.gapMatchingAccounts(gap: 20_000, offered: offered, chosenIds: [])) == [
+            "chantier-dupont"
+        ])
+        #expect(ids(AccountReconciliation.gapMatchingAccounts(gap: 3_000, offered: offered, chosenIds: [])) == [
+            "compte-commun"
+        ])
+    }
+
+    @Test("gapMatchingAccounts names nobody for a gap of 0 or a cent short, nor an account already chosen")
+    func gapMatchingAccounts_namesNobody() throws {
+        let offered = [Self.chantier, Self.commun]
+        let aCentShort = try #require(Decimal(string: "19999.99"))
+
+        #expect(AccountReconciliation.gapMatchingAccounts(gap: 0, offered: offered, chosenIds: []).isEmpty)
+        #expect(AccountReconciliation.gapMatchingAccounts(gap: aCentShort, offered: offered, chosenIds: []).isEmpty)
+        #expect(AccountReconciliation.gapMatchingAccounts(
+            gap: 20_000, offered: offered, chosenIds: ["chantier-dupont"]
+        ).isEmpty)
+    }
+
+    @Test("gapMatchingAccounts matches a negative gap with an overdrawn account")
+    func gapMatchingAccounts_matchesAnOverdrawnAccount() {
+        let overdrawn = Self.separatedAccount("compte-commun", "Compte commun", -500)
+
+        #expect(ids(AccountReconciliation.gapMatchingAccounts(
+            gap: -500, offered: [Self.chantier, overdrawn], chosenIds: []
+        )) == ["compte-commun"])
+    }
+
+    @Test("bankBalance adds the value of the separated accounts it holds, in cents")
+    func bankBalance_addsTheHeldAccounts() throws {
+        let tenCents = try #require(Decimal(string: "0.1"))
+        let twentyCents = try #require(Decimal(string: "0.2"))
+        let thirtyCents = try #require(Decimal(string: "0.3"))
+        let comptePro = TestDataFactory.makeAsset(id: "compte-pro", latestValue: 5_000)
+        let overdrawn = Self.separatedAccount("compte-commun", "Compte commun", -500)
+
+        #expect(AccountReconciliation.bankBalance(of: comptePro, held: [Self.chantier]) == 25_000)
+        #expect(AccountReconciliation.bankBalance(of: comptePro, held: []) == 5_000)
+        #expect(AccountReconciliation.bankBalance(of: comptePro, held: [overdrawn]) == 4_500)
+        #expect(AccountReconciliation.bankBalance(
+            of: TestDataFactory.makeAsset(latestValue: tenCents),
+            held: [Self.separatedAccount("x", "x", twentyCents)]
+        ) == thirtyCents)
+    }
+
+    @Test("what is typed at the bank, minus the held account, is « Pour ton budget »")
+    func bankBreakdown_forBudgetOfAHolder() {
+        #expect(breakdown(2_600_000, [Self.chantier]).forBudget == 6_000)
+        #expect(breakdown(1_500_000, [Self.chantier]).forBudget == -5_000)
+    }
+
+    @Test("an unchecked movement of October on a chosen account is offered, and listed in « autres à cocher »")
+    func rankedPointingCandidates_offersAnEarlierMonth() {
+        let october = Self.date("2026-10-14T09:00:00Z")
+        let carreleur = Self.real("carreleur", amount: 3_000, accountId: "chantier-dupont", on: october)
+        let onCommun = Self.real("carreleur", amount: 3_000, accountId: "compte-commun", on: october)
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -3_000, lines: [], transactions: [], separated: separated([], [carreleur])
+        ) == [.init(source: .transaction, id: "carreleur", remainingGap: 0)])
+        #expect(AccountReconciliation.chosenUncheckedMovements(separated([], [carreleur])).transactions.map(\.id)
+            == ["carreleur"])
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -3_000, lines: [], transactions: [], separated: separated([], [onCommun])
+        ).isEmpty)
     }
 }

@@ -37,6 +37,9 @@ enum AccountListRequest: Hashable, Sendable {
     case transferTo(fromId: String?, selectedId: String?)
     /// « Cet argent est sur un de tes comptes ? » (CA13), on a new account.
     case creationSource(currency: SupportedCurrency, direction: AssetDirection, separated: Bool, value: Decimal)
+    /// « Son argent est sur » (PUL-388): the budget's own accounts a separated account's money can be on.
+    /// `accountId` is `nil` on a creation.
+    case holdingAccount(accountId: String?, currency: SupportedCurrency, selectedId: String?)
 }
 
 enum CounterpartLabel: Sendable {
@@ -150,10 +153,7 @@ enum AccountSides {
         case let .counterpart(_, _, id): selectedId = id
         case let .transferFrom(id): selectedId = id
         case let .transferTo(_, id): selectedId = id
-        case let .creationSource(currency, direction, separated, value):
-            return creationSourceChoices(
-                accounts, currency: currency, direction: direction, separated: separated, value: value
-            )
+        case .creationSource, .holdingAccount: return creationChoices(accounts, request: request)
         }
         let offered = accounts.filter {
             ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
@@ -251,7 +251,7 @@ enum AccountSides {
             direction: asset.direction, inPulpe: asset.inPulpe, archivedAt: nil,
             latestValue: asset.latestValue, recordedValue: asset.recordedValue,
             latestRecordedAt: asset.latestRecordedAt, convertedValue: asset.convertedValue,
-            separatedFromBudget: asset.separatedFromBudget
+            separatedFromBudget: asset.separatedFromBudget, holdingAccountId: asset.holdingAccountId
         )
     }
 

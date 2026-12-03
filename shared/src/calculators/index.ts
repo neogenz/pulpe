@@ -34,9 +34,11 @@ export {
 export { splitTotalPreserving } from './spread-split.js';
 export {
   availableAfterNote,
+  bankBalance,
   bankBreakdown,
   comparisonScreen,
   gapClosedByChecks,
+  gapMatchingAccounts,
   chosenUncheckedMovements,
   isSalaryMaybeEarly,
   matchedBreakdown,
@@ -104,6 +106,7 @@ export {
 } from './budget-period.js';
 export {
   accountChoices,
+  accountsHeldOn,
   counterpartLabel,
   isAccountOffered,
   keptCounterpart,

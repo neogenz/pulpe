@@ -55,6 +55,8 @@ export {
   budgetSummarySchema,
   budgetDetailsResponseSchema,
   separatedAccountMovementsSchema,
+  earlierSeparatedMonthSchema,
+  earlierSeparatedMovementsResponseSchema,
   budgetWithDetailsSchema,
   budgetExportResponseSchema,
   budgetFieldsEnum,
@@ -321,10 +323,12 @@ export {
 export { splitTotalPreserving } from './src/calculators/index.js';
 export {
   availableAfterNote,
+  bankBalance,
   bankBreakdown,
   chosenUncheckedMovements,
   comparisonScreen,
   gapClosedByChecks,
+  gapMatchingAccounts,
   isSalaryMaybeEarly,
   matchedBreakdown,
   parseAccountAmount,
@@ -379,6 +383,7 @@ export {
 
 export {
   accountChoices,
+  accountsHeldOn,
   counterpartLabel,
   isAccountOffered,
   keptCounterpart,
@@ -545,6 +550,8 @@ export type {
   BudgetSummary,
   BudgetDetailsResponse,
   SeparatedAccountMovements,
+  EarlierSeparatedMonth,
+  EarlierSeparatedMovementsResponse,
   BudgetWithDetails,
   BudgetExportResponse,
   BudgetField,

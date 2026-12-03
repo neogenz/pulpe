@@ -38,6 +38,9 @@ struct Asset: Codable, Identifiable, Hashable, Sendable {
     /// Its movements stay out of « Disponible à dépenser » (PUL-389). `var` so the memberwise
     /// initializer keeps it optional.
     var separatedFromBudget = false
+    /// « Son argent est sur » (PUL-388): the budget account where this separated account's money sits at
+    /// the bank. `nil` for none, and for a server that does not send it.
+    var holdingAccountId: String?
 }
 
 extension Asset {
@@ -57,6 +60,7 @@ extension Asset {
         latestRecordedAt = try container.decode(Date.self, forKey: .latestRecordedAt)
         convertedValue = try container.decodeIfPresent(Decimal.self, forKey: .convertedValue)
         separatedFromBudget = try container.decodeIfPresent(Bool.self, forKey: .separatedFromBudget) ?? false
+        holdingAccountId = try container.decodeIfPresent(String.self, forKey: .holdingAccountId)
     }
 }
 

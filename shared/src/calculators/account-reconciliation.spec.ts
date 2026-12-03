@@ -3,10 +3,12 @@ import type { BudgetLine, Transaction } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
 import {
   availableAfterNote,
+  bankBalance,
   bankBreakdown,
   chosenUncheckedMovements,
   comparisonScreen,
   gapClosedByChecks,
+  gapMatchingAccounts,
   isSalaryMaybeEarly,
   matchedBreakdown,
   parseAccountAmount,
@@ -798,5 +800,94 @@ describe('matchedBreakdown', () => {
     expect(
       matchedBreakdown({ available: 1_000, compared: 950 }).stillPlanned,
     ).toBe(50);
+  });
+});
+
+describe('gapMatchingAccounts (PUL-388)', () => {
+  const offered = [CHANTIER, COMMUN];
+  const ids = (gap: number, chosen: string[] = [], list = offered) =>
+    gapMatchingAccounts(gap, list, chosen).map(({ id }) => id);
+
+  it('names the account worth exactly the gap', () => {
+    expect(ids(20_000)).toEqual(['chantier-dupont']);
+    expect(ids(3_000)).toEqual(['compte-commun']);
+  });
+
+  it('names nobody for a gap of 0 or a gap a cent short', () => {
+    expect(ids(0)).toEqual([]);
+    expect(ids(19_999.99)).toEqual([]);
+  });
+
+  it('leaves out an account already chosen', () => {
+    expect(ids(20_000, ['chantier-dupont'])).toEqual([]);
+  });
+
+  it('matches a negative gap with an overdrawn account', () => {
+    const overdrawn = { ...COMMUN, latestValue: -500 };
+
+    expect(ids(-500, [], [CHANTIER, overdrawn])).toEqual(['compte-commun']);
+  });
+});
+
+describe('bankBalance (PUL-388)', () => {
+  const comptePro = { latestValue: 5_000 };
+
+  it('adds the value of the separated accounts it holds', () => {
+    expect(bankBalance(comptePro, [CHANTIER])).toBe(25_000);
+    expect(bankBalance(comptePro, [])).toBe(5_000);
+  });
+
+  it('subtracts an overdrawn held account and sums in cents', () => {
+    expect(bankBalance(comptePro, [{ latestValue: -500 }])).toBe(4_500);
+    expect(bankBalance({ latestValue: 0.1 }, [{ latestValue: 0.2 }])).toBe(0.3);
+  });
+
+  it('what is typed at the bank, minus the held accounts, is « Pour ton budget »', () => {
+    const forBudget = (totalCents: number) =>
+      bankBreakdown({ totalCents, realizedBalance: 0, chosen: [CHANTIER] })
+        .forBudget;
+
+    expect(forBudget(2_600_000)).toBe(6_000);
+    expect(forBudget(1_500_000)).toBe(-5_000);
+  });
+});
+
+describe('rankedPointingCandidates with an earlier month (PUL-388)', () => {
+  const carreleur = (accountId: string): Transaction => ({
+    id: 'carreleur',
+    budgetId: 'octobre',
+    budgetLineId: null,
+    accountId,
+    name: 'Carreleur',
+    amount: 3_000,
+    kind: 'expense',
+    transactionDate: '2026-10-14T09:00:00.000Z',
+    createdAt: '2026-10-14T09:00:00.000Z',
+    updatedAt: '2026-10-14T09:00:00.000Z',
+    checkedAt: null,
+  });
+  const earlier = (accountId: string): SeparatedCandidates => ({
+    accounts: [CHANTIER],
+    budgetLines: [],
+    transactions: [carreleur(accountId)],
+    baseCurrency: 'CHF',
+    now: NOW,
+  });
+
+  it('offers an unchecked movement of October on a chosen account', () => {
+    const separated = earlier('chantier-dupont');
+
+    expect(rankedPointingCandidates(-3_000, [], [], separated)).toEqual([
+      { source: 'transaction', id: 'carreleur', remainingGap: 0 },
+    ]);
+    expect(
+      chosenUncheckedMovements(separated).transactions.map(({ id }) => id),
+    ).toEqual(['carreleur']);
+  });
+
+  it('offers nothing for the same movement on an account not chosen', () => {
+    expect(
+      rankedPointingCandidates(-3_000, [], [], earlier('compte-commun')),
+    ).toEqual([]);
   });
 });

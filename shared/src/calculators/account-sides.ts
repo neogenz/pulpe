@@ -60,6 +60,16 @@ export type AccountListRequest =
       direction: AssetDirection;
       separatedFromBudget: boolean;
       value: number;
+    }
+  /**
+   * « Son argent est sur » (PUL-388): the budget's own accounts a separated
+   * account's money can be on. `accountId` is absent on a creation.
+   */
+  | {
+      list: 'holdingAccount';
+      accountId?: string;
+      currency: SupportedCurrency;
+      selectedId?: string | null;
     };
 
 /** « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ». */
@@ -172,6 +182,9 @@ export function accountChoices<A extends SideAccount>(
 ): AccountChoices<A> {
   if (request.list === 'creationSource') {
     return creationSourceChoices(accounts, request);
+  }
+  if (request.list === 'holdingAccount') {
+    return holdingAccountChoices(accounts, request);
   }
   const selectedId =
     request.list === 'account' ||
@@ -307,6 +320,45 @@ function creationSourceChoices<A extends SideAccount>(
     owe: [],
     separated: [],
   };
+}
+
+function holdingAccountChoices<A extends SideAccount>(
+  accounts: readonly A[],
+  request: Extract<AccountListRequest, { list: 'holdingAccount' }>,
+): AccountChoices<A> {
+  return {
+    own: accounts.filter(
+      (account) =>
+        account.direction === 'own' &&
+        !account.separatedFromBudget &&
+        account.currency === request.currency &&
+        account.id !== request.accountId &&
+        (account.archivedAt === null || account.id === request.selectedId),
+    ),
+    owe: [],
+    separated: [],
+  };
+}
+
+/** The active separated own accounts whose money is on one of `holdingIds`, input order kept. */
+export function accountsHeldOn<
+  T extends Pick<
+    Asset,
+    | 'id'
+    | 'direction'
+    | 'archivedAt'
+    | 'separatedFromBudget'
+    | 'holdingAccountId'
+  >,
+>(accounts: readonly T[], holdingIds: readonly string[]): T[] {
+  return accounts.filter(
+    (account) =>
+      account.direction === 'own' &&
+      account.separatedFromBudget &&
+      account.archivedAt === null &&
+      account.holdingAccountId != null &&
+      holdingIds.includes(account.holdingAccountId),
+  );
 }
 
 export type CounterpartLabel = 'paidInto' | 'repaid' | 'drawnFrom';

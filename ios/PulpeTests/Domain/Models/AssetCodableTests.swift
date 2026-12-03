@@ -69,6 +69,23 @@ struct AssetCodableTests {
     }
 
     @Test
+    func asset_readsHoldingAccountId_nilWhenAbsentOrNull() throws {
+        let fields = """
+        "categoryId": "c1", "name": "UBS", "currency": "CHF", "direction": "own", "inPulpe": false,
+        "archivedAt": null, "latestValue": 1, "recordedValue": 1, "latestRecordedAt": "2026-11-03T10:00:00Z",
+        "convertedValue": 1
+        """
+        let json = """
+        [{"id": "v0-67", \(fields)}, {"id": "none", \(fields), "holdingAccountId": null},
+         {"id": "held", \(fields), "holdingAccountId": "compte-pro"}]
+        """
+
+        let assets = try decoder().decode([Asset].self, from: Data(json.utf8))
+
+        #expect(assets.map(\.holdingAccountId) == [nil, nil, "compte-pro"])
+    }
+
+    @Test
     func budgetImpact_decodesThePayloadOfCA1_andAnAbsentAvailable() throws {
         let ca1 = """
         {"movementCount": 3, "firstMonth": {"month": 10, "year": 2026}, "lastMonth": {"month": 11, "year": 2026},

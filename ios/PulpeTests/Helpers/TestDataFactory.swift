@@ -216,13 +216,15 @@ enum TestDataFactory {
         latestValue: Decimal = 1000,
         recordedValue: Decimal? = nil,
         latestRecordedAt: Date = fixedDate,
-        separatedFromBudget: Bool = false
+        separatedFromBudget: Bool = false,
+        holdingAccountId: String? = nil
     ) -> Asset {
         Asset(
             id: id, categoryId: categoryId, name: name, currency: currency, direction: direction,
             inPulpe: inPulpe, archivedAt: archivedAt, latestValue: latestValue,
             recordedValue: recordedValue ?? latestValue, latestRecordedAt: latestRecordedAt,
-            convertedValue: latestValue, separatedFromBudget: separatedFromBudget
+            convertedValue: latestValue, separatedFromBudget: separatedFromBudget,
+            holdingAccountId: holdingAccountId
         )
     }
 

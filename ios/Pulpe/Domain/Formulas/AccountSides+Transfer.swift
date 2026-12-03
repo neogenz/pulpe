@@ -109,4 +109,44 @@ extension AccountSides {
             separated: []
         )
     }
+
+    /// The two lists of an account's creation form.
+    static func creationChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
+        switch request {
+        case let .creationSource(currency, direction, separated, value):
+            creationSourceChoices(
+                accounts, currency: currency, direction: direction, separated: separated, value: value
+            )
+        case let .holdingAccount(accountId, currency, selectedId):
+            holdingAccountChoices(accounts, accountId: accountId, currency: currency, selectedId: selectedId)
+        default:
+            AccountChoices(own: [], owe: [], separated: [])
+        }
+    }
+
+    static func holdingAccountChoices(
+        _ accounts: [Asset],
+        accountId: String?,
+        currency: SupportedCurrency,
+        selectedId: String?
+    ) -> AccountChoices {
+        AccountChoices(
+            own: accounts.filter {
+                $0.direction == .own && !$0.separatedFromBudget && $0.currency == currency
+                    && $0.id != accountId && ($0.archivedAt == nil || $0.id == selectedId)
+            },
+            owe: [],
+            separated: []
+        )
+    }
+
+    /// The active separated own accounts whose money is on one of `holdingIds`, input order kept.
+    static func accountsHeldOn(_ accounts: [Asset], holdingIds: [String]) -> [Asset] {
+        accounts.filter { account in
+            guard account.direction == .own, account.separatedFromBudget, account.archivedAt == nil,
+                  let holdingId = account.holdingAccountId
+            else { return false }
+            return holdingIds.contains(holdingId)
+        }
+    }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../schemas.js';
 import {
   accountChoices,
+  accountsHeldOn,
   counterpartLabel,
   isAccountOffered,
   keptCounterpart,
@@ -604,5 +605,107 @@ describe('counterpart lists', () => {
         ),
       ).toBeNull();
     });
+  });
+});
+
+describe('« Son argent est sur » (PUL-388)', () => {
+  // Shared case set of the plan, the same in AccountSidesTests.swift.
+  type Holder = SideAccount & Pick<Asset, 'holdingAccountId'>;
+  const holder = (
+    id: string,
+    direction: Holder['direction'],
+    separatedFromBudget: boolean,
+    {
+      currency = 'CHF',
+      archivedAt = null,
+      holdingAccountId = null,
+    }: Partial<
+      Pick<Holder, 'currency' | 'archivedAt' | 'holdingAccountId'>
+    > = {},
+  ): Holder => ({
+    id,
+    direction,
+    separatedFromBudget,
+    currency,
+    archivedAt,
+    holdingAccountId,
+  });
+  const COMPTE_PRO = holder('compte-pro', 'own', false);
+  const REVOLUT = holder('revolut', 'own', false);
+  const LIVRET_EUR = holder('livret-eur', 'own', false, { currency: 'EUR' });
+  const CARTE = holder('carte', 'owe', false);
+  const ANCIEN = holder('ancien-compte', 'own', false, {
+    archivedAt: ARCHIVED_AT,
+  });
+  const CHANTIER = holder('chantier-dupont', 'own', true, {
+    holdingAccountId: 'compte-pro',
+  });
+  const COMMUN = holder('compte-commun', 'own', true);
+  const ALL = [
+    COMPTE_PRO,
+    REVOLUT,
+    LIVRET_EUR,
+    CARTE,
+    ANCIEN,
+    CHANTIER,
+    COMMUN,
+  ];
+  const ids = (accounts: readonly Holder[]) => accounts.map(({ id }) => id);
+  const holders = (
+    request: Omit<
+      Extract<Parameters<typeof accountChoices>[1], { list: 'holdingAccount' }>,
+      'list'
+    >,
+  ) => accountChoices(ALL, { list: 'holdingAccount', ...request });
+
+  it('lists the budget own accounts in the currency for a separated account', () => {
+    const choices = holders({ accountId: 'chantier-dupont', currency: 'CHF' });
+
+    expect(ids(choices.own)).toEqual(['compte-pro', 'revolut']);
+    expect(choices.owe).toEqual([]);
+    expect(choices.separated).toEqual([]);
+    expect(
+      ids(holders({ accountId: 'chantier-dupont', currency: 'EUR' }).own),
+    ).toEqual(['livret-eur']);
+  });
+
+  it('never offers the account itself', () => {
+    expect(
+      ids(holders({ accountId: 'compte-pro', currency: 'CHF' }).own),
+    ).toEqual(['revolut']);
+  });
+
+  it('lists the same accounts at the creation, with no account yet', () => {
+    expect(ids(holders({ currency: 'CHF' }).own)).toEqual([
+      'compte-pro',
+      'revolut',
+    ]);
+  });
+
+  it('adds an archived account only when it is already the chosen one', () => {
+    expect(
+      ids(
+        holders({
+          accountId: 'chantier-dupont',
+          currency: 'CHF',
+          selectedId: 'ancien-compte',
+        }).own,
+      ),
+    ).toEqual(['compte-pro', 'revolut', 'ancien-compte']);
+  });
+
+  it('accountsHeldOn: the separated accounts whose money is on the holder', () => {
+    expect(ids(accountsHeldOn(ALL, ['compte-pro']))).toEqual([
+      'chantier-dupont',
+    ]);
+    expect(accountsHeldOn(ALL, ['revolut'])).toEqual([]);
+  });
+
+  it('accountsHeldOn: ignores an archived account and one back in the budget', () => {
+    const archived = { ...CHANTIER, archivedAt: ARCHIVED_AT };
+    const backInBudget = { ...CHANTIER, separatedFromBudget: false };
+
+    expect(accountsHeldOn([archived], ['compte-pro'])).toEqual([]);
+    expect(accountsHeldOn([backInBudget], ['compte-pro'])).toEqual([]);
   });
 });

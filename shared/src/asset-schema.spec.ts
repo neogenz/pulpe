@@ -10,6 +10,7 @@ import {
   netWorthResponseSchema,
   budgetLineSchema,
   templateLineSchema,
+  assetRecordSchema,
   budgetDetailsResponseSchema,
   budgetWithDetailsSchema,
   templateLinesResponseSchema,
@@ -370,5 +371,45 @@ describe('asset budget impact contract (PUL-390)', () => {
       assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'oui' })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('holdingAccountId (« Son argent est sur »)', () => {
+  const record = {
+    id: ASSET_ID,
+    categoryId: CATEGORY_ID,
+    name: 'Chantier Dupont',
+    currency: 'CHF',
+    direction: 'own',
+    inPulpe: false,
+    archivedAt: null,
+  };
+
+  it('should read a uuid, null and an older payload without the key', () => {
+    expect(
+      assetRecordSchema.parse({ ...record, holdingAccountId: OTHER_ASSET_ID })
+        .holdingAccountId,
+    ).toBe(OTHER_ASSET_ID);
+    expect(
+      assetRecordSchema.parse({ ...record, holdingAccountId: null })
+        .holdingAccountId,
+    ).toBeNull();
+    expect(assetRecordSchema.parse(record).holdingAccountId).toBeUndefined();
+  });
+
+  it('should refuse a holding account that is not a uuid', () => {
+    expect(
+      assetRecordSchema.safeParse({ ...record, holdingAccountId: 'abc' })
+        .success,
+    ).toBe(false);
+    expect(
+      assetUpdateSchema.safeParse({ holdingAccountId: 'abc' }).success,
+    ).toBe(false);
+  });
+
+  it('should let a patch clear the link', () => {
+    expect(assetUpdateSchema.parse({ holdingAccountId: null })).toEqual({
+      holdingAccountId: null,
+    });
   });
 });

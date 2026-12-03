@@ -5,7 +5,8 @@
  * Android clients import it from here.
  *
  * SWIFT TWIN: `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
- * `rankedPointingCandidates`, `chosenUncheckedMovements` and the screen rules
+ * `gapMatchingAccounts`, `bankBalance`, `rankedPointingCandidates`,
+ * `chosenUncheckedMovements` and the screen rules
  * (`comparisonScreen`, `isSalaryMaybeEarly`,
  * `availableAfterNote`, `gapClosedByChecks`, `partlySpentBudgetLines`,
  * `matchedBreakdown`) in
@@ -166,6 +167,38 @@ export function bankBreakdown(input: {
   };
 }
 
+/**
+ * The unchecked separated accounts worth exactly the gap, in cents; none when
+ * the gap is 0 (PUL-388): the bank balance probably still holds their money.
+ */
+export function gapMatchingAccounts<
+  T extends Pick<Asset, 'id' | 'latestValue'>,
+>(gap: number, offered: readonly T[], chosenIds: readonly string[]): T[] {
+  const gapCents = toCents(gap);
+  if (gapCents === 0) return [];
+  return offered.filter(
+    (account) =>
+      !chosenIds.includes(account.id) &&
+      toCents(account.latestValue) === gapCents,
+  );
+}
+
+/**
+ * What the bank shows for a budget account that holds separated money: its
+ * value plus theirs (PUL-388), summed in cents.
+ */
+export function bankBalance(
+  account: Pick<Asset, 'latestValue'>,
+  held: readonly Pick<Asset, 'latestValue'>[],
+): number {
+  return toUnits(
+    held.reduce(
+      (sum, { latestValue }) => sum + toCents(latestValue),
+      toCents(account.latestValue),
+    ),
+  );
+}
+
 type FormulaLines = Parameters<
   typeof BudgetFormulas.calculateRealizedBalance
 >[0];
@@ -265,8 +298,9 @@ type CandidateTransaction = FormulaTransaction & {
  * pointed alone, brings the pointed balance nearer the accounts total. An
  * adjustment written instead would count them twice once they are pointed. Two sources of the month only: unchecked budget lines, then
  * unchecked movements; closest to settling first (ties keep that source
- * order), at most three. Previous months are closed by the month-end recap,
- * never here.
+ * order), at most three. The budget side offers only the month; a chosen
+ * separated account's earlier unchecked movements may be passed in
+ * `separated` (PUL-388).
  *
  * With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
  * values: an item's effect adds what pointing it moves on them, and their own

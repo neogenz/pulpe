@@ -3,7 +3,8 @@ import Foundation
 /// "Comparer avec mes comptes" (PUL-351): the user's bank balances held against the
 /// checked balance of the loaded month. Pure and Foundation-only — the flow model
 /// and the sheet read every rule from here. `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
-/// `rankedPointingCandidates`, `gapClosedByChecks` and the screen rules (`comparisonScreen`,
+/// `gapMatchingAccounts`, `bankBalance`, `rankedPointingCandidates`, `gapClosedByChecks` and the screen
+/// rules (`comparisonScreen`,
 /// `isSalaryMaybeEarly`, `availableAfterNote`, `partlySpentBudgetLines`,
 /// `matchedBreakdown`, `chosenUncheckedMovements`) are the Swift twin of `shared/src/calculators/account-reconciliation.ts`,
 /// fixtures included (see `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
@@ -225,8 +226,9 @@ extension AccountReconciliation {
     /// checked balance nearer the accounts total. The effect is measured, not read
     /// from the amount: under a checked prévision an expense moves the balance by less, or not at all.
     /// Two sources of the month only: unchecked budget lines, then unchecked movements; closest to settling
-    /// first, ties keep that source order, at most three. Previous months are closed by the month-end
-    /// recap, never here. With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
+    /// first, ties keep that source order, at most three. The budget side offers only the month; a chosen
+    /// separated account's earlier unchecked movements may be passed in `separated` (PUL-388). With
+    /// `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
     /// values: an item's effect adds what checking it moves on them, and their own unchecked movements
     /// are offered after the budget's; a movement of an account not chosen never is. Twin of
     /// `rankedPointingCandidates`.
@@ -387,6 +389,20 @@ extension AccountReconciliation {
             compared: realized + chosenTotal,
             gap: forBudget - realized
         )
+    }
+
+    /// The unchecked separated accounts worth exactly the gap, in cents; none when the gap is 0 (PUL-388):
+    /// the bank balance probably still holds their money. Twin of `gapMatchingAccounts`.
+    static func gapMatchingAccounts(gap: Decimal, offered: [Asset], chosenIds: [String]) -> [Asset] {
+        let gap = gap.rounded(maxCentDigits)
+        guard gap != 0 else { return [] }
+        return offered.filter { !chosenIds.contains($0.id) && $0.latestValue.rounded(maxCentDigits) == gap }
+    }
+
+    /// What the bank shows for a budget account that holds separated money: its value plus theirs
+    /// (PUL-388). Twin of `bankBalance`.
+    static func bankBalance(of account: Asset, held: [Asset]) -> Decimal {
+        held.reduce(account.latestValue.rounded(maxCentDigits)) { $0 + $1.latestValue.rounded(maxCentDigits) }
     }
 
     /// The chosen accounts of a comparison and the month's separated movements. Twin of

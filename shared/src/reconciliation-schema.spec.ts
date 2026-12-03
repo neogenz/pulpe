@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  earlierSeparatedMovementsResponseSchema,
   reconciliationContextSchema,
   updateReconciliationStateSchema,
 } from '../schemas.js';
@@ -63,5 +64,38 @@ describe('reconciliationContextSchema', () => {
     });
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe('earlierSeparatedMovementsResponseSchema', () => {
+  const response = (month: number) => ({
+    success: true,
+    data: [
+      {
+        budgetId: '550e8400-e29b-41d4-a716-446655440002',
+        month,
+        year: 2026,
+        separatedAccounts: [
+          {
+            accountId: '550e8400-e29b-41d4-a716-446655440003',
+            accountName: 'Chantier Dupont',
+            budgetLines: [],
+            transactions: [],
+          },
+        ],
+      },
+    ],
+  });
+
+  it('should read an earlier month with one separated account', () => {
+    expect(
+      earlierSeparatedMovementsResponseSchema.safeParse(response(10)).success,
+    ).toBe(true);
+  });
+
+  it('should refuse a month outside 1 to 12', () => {
+    expect(
+      earlierSeparatedMovementsResponseSchema.safeParse(response(13)).success,
+    ).toBe(false);
   });
 });

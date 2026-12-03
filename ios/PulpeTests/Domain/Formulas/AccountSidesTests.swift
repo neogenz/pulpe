@@ -259,4 +259,83 @@ struct AccountSidesTests {
         #expect(budget == SideMovements(budgetLines: lines, transactions: transactions))
         #expect(separated.isEmpty)
     }
+
+    // MARK: - « Son argent est sur » (PUL-388)
+
+    private static func holder(
+        _ id: String,
+        _ direction: AssetDirection,
+        separated: Bool,
+        currency: SupportedCurrency = .chf,
+        archivedAt: Date? = nil,
+        holdingAccountId: String? = nil
+    ) -> Asset {
+        TestDataFactory.makeAsset(
+            id: id, name: id, currency: currency, direction: direction, archivedAt: archivedAt,
+            separatedFromBudget: separated, holdingAccountId: holdingAccountId
+        )
+    }
+
+    private static let comptePro = holder("compte-pro", .own, separated: false)
+    private static let revolut = holder("revolut", .own, separated: false)
+    private static let livretEur = holder("livret-eur", .own, separated: false, currency: .eur)
+    private static let carte = holder("carte", .owe, separated: false)
+    private static let ancien = holder("ancien-compte", .own, separated: false, archivedAt: archivedAt)
+    private static let chantier = holder("chantier-dupont", .own, separated: true, holdingAccountId: "compte-pro")
+    private static let commun = holder("compte-commun", .own, separated: true)
+    private static let holdingBook = [comptePro, revolut, livretEur, carte, ancien, chantier, commun]
+
+    private func holders(
+        accountId: String? = nil, currency: SupportedCurrency = .chf, selectedId: String? = nil
+    ) -> AccountChoices {
+        AccountSides.accountChoices(
+            Self.holdingBook,
+            request: .holdingAccount(accountId: accountId, currency: currency, selectedId: selectedId)
+        )
+    }
+
+    @Test
+    func holdingAccount_listsTheBudgetOwnAccountsInTheCurrency() {
+        let choices = holders(accountId: "chantier-dupont")
+
+        #expect(ids(choices.own) == ["compte-pro", "revolut"])
+        #expect(choices.owe.isEmpty)
+        #expect(choices.separated.isEmpty)
+        #expect(ids(holders(accountId: "chantier-dupont", currency: .eur).own) == ["livret-eur"])
+    }
+
+    @Test
+    func holdingAccount_neverOffersTheAccountItself() {
+        #expect(ids(holders(accountId: "compte-pro").own) == ["revolut"])
+    }
+
+    @Test
+    func holdingAccount_atTheCreationListsTheSameAccounts() {
+        #expect(ids(holders().own) == ["compte-pro", "revolut"])
+    }
+
+    @Test
+    func holdingAccount_addsAnArchivedAccountOnlyWhenItIsTheChosenOne() {
+        #expect(ids(holders(accountId: "chantier-dupont", selectedId: "ancien-compte").own)
+            == ["compte-pro", "revolut", "ancien-compte"])
+    }
+
+    @Test
+    func accountsHeldOn_theSeparatedAccountsWhoseMoneyIsOnTheHolder() {
+        #expect(ids(AccountSides.accountsHeldOn(Self.holdingBook, holdingIds: ["compte-pro"])) == ["chantier-dupont"])
+        #expect(AccountSides.accountsHeldOn(Self.holdingBook, holdingIds: ["revolut"]).isEmpty)
+    }
+
+    @Test
+    func accountsHeldOn_ignoresAnArchivedAccountAndOneBackInTheBudget() {
+        let archived = Self.holder(
+            "chantier-dupont", .own, separated: true, archivedAt: Self.archivedAt, holdingAccountId: "compte-pro"
+        )
+        let backInBudget = Self.holder(
+            "chantier-dupont", .own, separated: false, holdingAccountId: "compte-pro"
+        )
+
+        #expect(AccountSides.accountsHeldOn([archived], holdingIds: ["compte-pro"]).isEmpty)
+        #expect(AccountSides.accountsHeldOn([backInBudget], holdingIds: ["compte-pro"]).isEmpty)
+    }
 }

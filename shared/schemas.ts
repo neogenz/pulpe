@@ -2289,6 +2289,26 @@ export type SeparatedAccountMovements = z.infer<
 >;
 
 /**
+ * Les mouvements encore à pointer des comptes séparés pour un mois avant le
+ * mois demandé : du plus récent au plus ancien, seulement ce qui reste à
+ * pointer.
+ */
+export const earlierSeparatedMonthSchema = z.object({
+  budgetId: z.uuid(),
+  month: z.number().int().min(1).max(12),
+  year: z.number().int(),
+  separatedAccounts: z.array(separatedAccountMovementsSchema),
+});
+export type EarlierSeparatedMonth = z.infer<typeof earlierSeparatedMonthSchema>;
+
+export const earlierSeparatedMovementsResponseSchema = createSuccessResponse(
+  z.array(earlierSeparatedMonthSchema),
+);
+export type EarlierSeparatedMovementsResponse = z.infer<
+  typeof earlierSeparatedMovementsResponseSchema
+>;
+
+/**
  * Une section par compte séparé ayant un mouvement ce mois (archivé compris),
  * triée par nom. Absent d'un serveur plus ancien = aucune.
  */
@@ -3178,6 +3198,11 @@ export const assetRecordSchema = z.object({
    * valeur, jamais un total du budget. Absent d'un serveur plus ancien = non.
    */
   separatedFromBudget: z.boolean().default(false),
+  /**
+   * « Son argent est sur » : le compte du budget où cet argent se trouve à la
+   * banque ; absent d'un serveur plus ancien = aucun.
+   */
+  holdingAccountId: z.uuid().nullable().optional(),
 });
 export type AssetRecord = z.infer<typeof assetRecordSchema>;
 
@@ -3262,6 +3287,7 @@ export const assetUpdateSchema = z
     inPulpe: z.boolean().optional(),
     archived: z.boolean().optional(),
     separatedFromBudget: z.boolean().optional(),
+    holdingAccountId: z.uuid().nullable().optional(),
   })
   // Un patch vide ne touche aucune ligne : l'API répondrait « avoir introuvable ».
   .refine((patch) => Object.keys(patch).length > 0, {
