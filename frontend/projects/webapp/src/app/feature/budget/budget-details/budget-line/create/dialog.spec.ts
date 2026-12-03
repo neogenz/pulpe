@@ -17,6 +17,8 @@ import { CurrencyConverterService } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
+import { By } from '@angular/platform-browser';
+import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
@@ -786,6 +788,21 @@ describe('AddBudgetLineDialog', () => {
       });
       await render(onlyDebts);
       expect(label(onlyDebts)).toBe('Dette remboursée');
+    });
+
+    it('CA2: « Compte » never offers the account chosen in « Versée sur »', async () => {
+      const context = configure();
+      const { component, fixture } = context;
+      await render(context);
+
+      component['model'].update((m) => ({ ...m, assetId: COMPTE_COMMUN.id }));
+      fixture.detectChanges();
+
+      const accountField = fixture.debugElement
+        .queryAll(By.directive(AccountPickerField))
+        .map((field) => field.componentInstance as AccountPickerField)
+        .find((field) => field.list() === 'account');
+      expect(accountField?.linkedId()).toBe(COMPTE_COMMUN.id);
     });
 
     it('CA3: moving « Compte » to a separated account clears what it no longer offers', async () => {

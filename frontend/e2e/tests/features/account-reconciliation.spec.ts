@@ -935,7 +935,7 @@ for (const viewport of VIEWPORTS) {
 
     const notice = page.getByTestId('reconcile-values-notice');
     await expect(notice).toContainText(
-      'Je ne change plus la valeur de tes comptes dans Mon patrimoine',
+      'Je ne recopie plus tes soldes dans Mon patrimoine',
     );
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
     await page.getByTestId('reconcile-values-notice-done').click();
