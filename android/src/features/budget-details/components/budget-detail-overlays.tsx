@@ -364,6 +364,7 @@ export const BudgetDetailOverlays = forwardRef<
                 budgetLines: ledger.lines,
                 transactions: ledger.transactions,
                 separatedAccounts,
+                period,
               }
             : null
         }

@@ -244,6 +244,10 @@ export default function HomeScreen() {
           budgetLines: loadedMonth.details.budgetLines,
           transactions: loadedMonth.details.transactions,
           separatedAccounts: loadedMonth.details.separatedAccounts,
+          period: {
+            month: loadedMonth.details.budget.month,
+            year: loadedMonth.details.budget.year,
+          },
         }
       : null;
 

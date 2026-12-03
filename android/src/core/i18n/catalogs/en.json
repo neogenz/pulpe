@@ -1058,7 +1058,11 @@
         "deduction": "Of which %{name}",
         "forBudget": "For your budget",
         "separatedStale": "I couldn't update the chosen accounts' values.",
-        "separatedRetry": "Try again"
+        "separatedRetry": "Try again",
+        "gapMatchesOne": "%{name} is worth %{amount}: is its money on this account?",
+        "gapMatchesMany": "%{name} is worth %{amount}: is its money on one of these accounts?",
+        "gapMatchesTake": "Yes, take it off",
+        "earlierRow": "%{name}, %{month}"
       },
       "followFailed": "Comparison done, but I couldn't keep your accounts.",
       "valuesNotice": {
@@ -1373,7 +1377,9 @@
       "impactError": "Couldn't work out the effect on your budget. Try again.",
       "fundedFrom": "Is this money on one of your accounts?",
       "fundedNone": "No",
-      "fundedSentence": "%{name} will go from %{before} to %{after}"
+      "fundedSentence": "%{name} will go from %{before} to %{after}",
+      "holdingAccount": "Its money is on",
+      "holdingAccountHint": "The budget account where this money sits at the bank."
     },
     "starter": {
       "accounts": "Accounts",

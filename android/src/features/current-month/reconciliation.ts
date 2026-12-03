@@ -5,9 +5,11 @@ import {
   type Asset,
   type BudgetLine,
   type ComparisonScreen,
+  type EarlierSeparatedMonth,
   comparisonScreen,
   CURRENCY_METADATA,
   gapClosedByChecks,
+  gapMatchingAccounts,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   isSalaryMaybeEarly,
@@ -79,6 +81,8 @@ export interface SuggestionRow {
   date: string | null;
   /** Checking it alone leaves no gap, and its amount is the gap itself (spec §4.2). */
   settles: boolean;
+  /** The earlier month it belongs to, for a separated account's row of a month before; `null` for this month's. */
+  earlier: { month: number; year: number; showsYear: boolean } | null;
 }
 
 export interface Comparison {
@@ -100,6 +104,8 @@ export interface Comparison {
   gap: number;
   screen: ComparisonScreen;
   suggestions: SuggestionRow[];
+  /** The separated accounts not chosen that are worth the gap: their money may still be in the bank balance (PUL-388). */
+  gapMatches: Asset[];
   /** Left on the « À pointer » page beyond the suggestions. */
   othersCount: number;
   note: { before: number; after: number };
@@ -120,6 +126,13 @@ export function buildComparison(input: {
   chosen: Asset[];
   /** Every separated account's movements of the month. */
   separatedAccounts: SeparatedAccountMovements[];
+  /** The separated accounts « Choisir » offers, chosen or not; none by default. */
+  offered?: Asset[];
+  /** What the chosen accounts still have to point in the months before the one compared. */
+  earlier?: {
+    months: readonly EarlierSeparatedMonth[];
+    period: { month: number; year: number };
+  };
   currency: SupportedCurrency;
   comparedBefore: number | null;
   realizedBefore: number | null;
@@ -128,7 +141,22 @@ export function buildComparison(input: {
   today: Date;
 }): Comparison {
   const { budgetLines, transactions } = input;
-  const { chosen, separatedAccounts } = input;
+  const { chosen } = input;
+  const earlierMonths = input.earlier?.months ?? [];
+  const separatedAccounts = [
+    ...input.separatedAccounts,
+    ...earlierMonths.flatMap((month) => month.separatedAccounts),
+  ];
+  // The month of each earlier row, by id: a budget line and a movement never share one.
+  const monthOf = new Map(
+    earlierMonths.flatMap(({ month, year, separatedAccounts: sections }) =>
+      sections.flatMap((section) =>
+        [...section.budgetLines, ...section.transactions].map(
+          ({ id }) => [id, { month, year }] as const,
+        ),
+      ),
+    ),
+  );
   // Pulpe's side is the « Solde pointé » plus what the chosen accounts hold.
   const breakdown = bankBreakdown({
     totalCents: input.onAccountsCents,
@@ -166,6 +194,7 @@ export function buildComparison(input: {
             (transaction) => transaction.id === id,
           );
     if (item === undefined) return [];
+    const earlierMonth = monthOf.get(id);
     return [
       {
         source,
@@ -178,6 +207,12 @@ export function buildComparison(input: {
         settles:
           remainingGap === 0 &&
           moneyDifference(item.amount, Math.abs(gap)) === 0,
+        earlier: earlierMonth
+          ? {
+              ...earlierMonth,
+              showsYear: earlierMonth.year !== input.earlier?.period.year,
+            }
+          : null,
       },
     ];
   });
@@ -234,6 +269,11 @@ export function buildComparison(input: {
       }),
     }),
     suggestions,
+    gapMatches: gapMatchingAccounts(
+      gap,
+      input.offered ?? [],
+      chosen.map(({ id }) => id),
+    ),
     othersCount: toCheckCount - suggestions.length,
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({

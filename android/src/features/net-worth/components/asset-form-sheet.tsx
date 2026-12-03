@@ -39,7 +39,10 @@ import {
   defaultChoice,
   emptyAssetDraft,
   fundingChoices,
+  heldBy,
+  holdingChoices,
   isAssetDraftValid,
+  budgetShare,
   signedValue,
   STARTER_KEYS,
   typeOptions,
@@ -108,8 +111,11 @@ export function AssetFormSheet({
       STARTER_KEYS[direction].map((key) => t(`netWorth.starter.${key}`)),
     );
 
+  // The separated accounts whose money is on this one: its bank balance holds theirs.
+  const held = asset === undefined ? [] : heldBy(assets, asset);
+
   const [draft, setDraft] = useState(() => {
-    if (asset !== undefined) return assetDraftFrom(asset);
+    if (asset !== undefined) return assetDraftFrom(asset, held);
     const empty = emptyAssetDraft(baseCurrency);
     return { ...empty, category: defaultChoice(optionsFor(empty.direction)) };
   });
@@ -190,7 +196,7 @@ export function AssetFormSheet({
     const newSide =
       asset === undefined
         ? undefined
-        : assetEdit(draft, asset).separatedFromBudget;
+        : assetEdit(draft, asset, held).separatedFromBudget;
     if (asset === undefined || newSide === undefined) return void save();
 
     setSaving(true);
@@ -216,7 +222,7 @@ export function AssetFormSheet({
           assetCreatePayload(draft, categoryId, assets),
         );
       } else {
-        const edit = assetEdit(draft, asset);
+        const edit = assetEdit(draft, asset, held);
         const changes = {
           ...(edit.name !== undefined && { name: edit.name }),
           ...(edit.category !== undefined && {
@@ -224,6 +230,9 @@ export function AssetFormSheet({
           }),
           ...(edit.separatedFromBudget !== undefined && {
             separatedFromBudget: edit.separatedFromBudget,
+          }),
+          ...(edit.holdingAccountId !== undefined && {
+            holdingAccountId: edit.holdingAccountId,
           }),
         };
         if (Object.keys(changes).length > 0) {
@@ -249,6 +258,11 @@ export function AssetFormSheet({
       : null;
 
   const leaving = !draft.countsInBudget;
+  // Only while the account stays in the budget: leaving it, the figure typed is its own.
+  const showsBankBreakdown = held.length > 0 && draft.countsInBudget;
+  const budgetPart = showsBankBreakdown ? budgetShare(draft, held) : null;
+  const asksHolding =
+    isEditing && draft.direction === "own" && !draft.countsInBudget;
 
   const funding = fundingChoices(assets, draft);
   const asksFunding =
@@ -361,11 +375,38 @@ export function AssetFormSheet({
         <AmountField
           isProminent
           autoFocus={!isEditing}
-          label={t("netWorth.form.value")}
+          label={t(
+            showsBankBreakdown
+              ? "home.reconcile.compare.atBank"
+              : "netWorth.form.value",
+          )}
           amount={draft.amount}
           currency={draft.currency}
           onChange={(amount) => change({ amount })}
         />
+        {showsBankBreakdown && (
+          <View testID="bank-breakdown">
+            {held.map((account) => (
+              <BreakdownLine
+                key={account.id}
+                label={t("home.reconcile.compare.deduction", {
+                  name: account.name,
+                })}
+                amount={signedAmount(
+                  0 - account.latestValue,
+                  draft.currency,
+                  false,
+                )}
+              />
+            ))}
+            {budgetPart !== null && (
+              <BreakdownLine
+                label={t("home.reconcile.compare.forBudget")}
+                amount={signedAmount(budgetPart, draft.currency, false)}
+              />
+            )}
+          </View>
+        )}
         {asset !== undefined && (
           <Text
             variant="labelMedium"
@@ -432,6 +473,23 @@ export function AssetFormSheet({
                 noneLabel={t("netWorth.form.fundedNone")}
                 onChange={(fundedFromAssetId) => change({ fundedFromAssetId })}
               />
+            )}
+            {asksHolding && (
+              <>
+                <AccountField
+                  testID="holding-account"
+                  label={t("netWorth.form.holdingAccount")}
+                  choices={holdingChoices(assets, draft, asset)}
+                  value={draft.holdingAccountId}
+                  onChange={(holdingAccountId) => change({ holdingAccountId })}
+                />
+                <Text
+                  variant="labelMedium"
+                  style={{ color: theme.colors.onSurfaceVariant }}
+                >
+                  {t("netWorth.form.holdingAccountHint")}
+                </Text>
+              </>
             )}
             {fundedSentence !== null && (
               <Text
@@ -596,7 +654,27 @@ export function AssetFormSheet({
   );
 }
 
+function BreakdownLine({ label, amount }: { label: string; amount: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.breakdownLine}>
+      <Text
+        variant="bodyMedium"
+        style={[styles.toggleLabel, { color: theme.colors.onSurfaceVariant }]}
+      >
+        {label}
+      </Text>
+      <Text variant="bodyMedium">{amount}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  breakdownLine: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: SPACING.md,
+  },
   toggleRow: {
     flexDirection: "row",
     alignItems: "center",

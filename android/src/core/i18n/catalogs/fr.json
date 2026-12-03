@@ -1058,7 +1058,11 @@
         "deduction": "Dont %{name}",
         "forBudget": "Pour ton budget",
         "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
-        "separatedRetry": "Réessayer"
+        "separatedRetry": "Réessayer",
+        "gapMatchesOne": "%{name} vaut %{amount} : son argent est sur ce compte ?",
+        "gapMatchesMany": "%{name} vaut %{amount} : son argent est sur un de ces comptes ?",
+        "gapMatchesTake": "Oui, le retirer",
+        "earlierRow": "%{name}, %{month}"
       },
       "followFailed": "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
       "valuesNotice": {
@@ -1373,7 +1377,9 @@
       "impactError": "Impossible de calculer l'effet sur ton budget. Réessaie.",
       "fundedFrom": "Cet argent est sur un de tes comptes ?",
       "fundedNone": "Non",
-      "fundedSentence": "%{name} passera de %{before} à %{after}"
+      "fundedSentence": "%{name} passera de %{before} à %{after}",
+      "holdingAccount": "Son argent est sur",
+      "holdingAccountHint": "Le compte du budget où cet argent se trouve à la banque."
     },
     "starter": {
       "accounts": "Comptes",

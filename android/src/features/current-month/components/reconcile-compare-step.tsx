@@ -20,7 +20,7 @@ import {
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency, formatSignedCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
@@ -61,6 +61,10 @@ interface ReconcileCompareStepProps {
   /** The chosen accounts' values could not be read again: the figures are stale. */
   isRereadFailed: boolean;
   onRetryReread: () => void;
+  /** More than one balance line: the money may be on any of them. */
+  hasSeveralBalances: boolean;
+  /** « Oui, le retirer »: the separated account is one of the chosen ones now. */
+  onTakeGapMatch: (accountId: string) => void;
   onCheck: (row: SuggestionRow) => void;
   onRemoveOwe: () => void;
   onViewOthers: () => void;
@@ -82,6 +86,8 @@ export function ReconcileCompareStep({
   isBusy,
   isRereadFailed,
   onRetryReread,
+  hasSeveralBalances,
+  onTakeGapMatch,
   onCheck,
   onRemoveOwe,
   onViewOthers,
@@ -270,6 +276,31 @@ export function ReconcileCompareStep({
         </View>
       )}
 
+      {comparison.gapMatches.map((account) => (
+        <View key={account.id} style={card} testID="reconcile-gap-match">
+          <Text variant="bodyMedium" textBreakStrategy="balanced">
+            {t(
+              hasSeveralBalances
+                ? "home.reconcile.compare.gapMatchesMany"
+                : "home.reconcile.compare.gapMatchesOne",
+              {
+                name: account.name,
+                amount: money(account.latestValue, currency),
+              },
+            )}
+          </Text>
+          <Button
+            mode="outlined"
+            onPress={() => onTakeGapMatch(account.id)}
+            disabled={isBusy}
+            style={styles.start}
+            contentStyle={styles.target}
+          >
+            {t("home.reconcile.compare.gapMatchesTake")}
+          </Button>
+        </View>
+      ))}
+
       {screen === "suggestions" && (
         <>
           <Text variant="bodyMedium" textBreakStrategy="balanced">
@@ -328,13 +359,29 @@ export function ReconcileCompareStep({
                       variant="bodyLarge"
                       numberOfLines={stacks ? undefined : 2}
                     >
-                      {row.name}
+                      {row.earlier === null
+                        ? row.name
+                        : t("home.reconcile.compare.earlierRow", {
+                            name: row.name,
+                            month: [
+                              formatMonthName(
+                                row.earlier.month,
+                                row.earlier.year,
+                                locale,
+                              ),
+                              row.earlier.showsYear && row.earlier.year,
+                            ]
+                              .filter(Boolean)
+                              .join(" "),
+                          })}
                     </Text>
-                    <Text variant="bodySmall" style={muted}>
-                      {row.date !== null
-                        ? formatDayMonth(new Date(row.date), locale)
-                        : t("home.reconcile.compare.plannedThisMonth")}
-                    </Text>
+                    {(row.date !== null || row.earlier === null) && (
+                      <Text variant="bodySmall" style={muted}>
+                        {row.date !== null
+                          ? formatDayMonth(new Date(row.date), locale)
+                          : t("home.reconcile.compare.plannedThisMonth")}
+                      </Text>
+                    )}
                     {stacks && amount}
                   </View>
                   {!stacks && amount}

@@ -2,12 +2,16 @@ import {
   accountChoices,
   type Asset,
   type AssetCategory,
+  type EarlierSeparatedMonth,
   FEATURE_FLAGS,
   type SupportedCurrency,
 } from "pulpe-shared";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { useFeatureFlag } from "@/core/observability/feature-flags";
+import { fetchEarlierSeparatedMovements } from "@/features/budgets/budget-api";
+import { budgetKeys } from "@/features/budgets/budget-queries";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 export interface LinkedAccounts {
@@ -64,4 +68,23 @@ export function useReconcileSeparatedAccounts(
     // True once the values are the server's; false when the read failed and the old ones stay.
     reread: async () => !isEnabled || !(await refetch()).isError,
   };
+}
+
+/**
+ * The separated accounts' movements still to point in the months before this
+ * one, read at each opening. A failed read is no list: the comparison goes on
+ * without earlier rows.
+ */
+export function useEarlierSeparatedMovements(
+  budgetId: string,
+  isEnabled: boolean,
+) {
+  const { data, isError, refetch } = useQuery({
+    queryKey: budgetKeys.earlierSeparated(budgetId),
+    queryFn: () => fetchEarlierSeparatedMovements(budgetId),
+    enabled: isEnabled,
+    staleTime: 0,
+  });
+  const months: EarlierSeparatedMonth[] = isError ? [] : (data ?? []);
+  return { months, reread: () => refetch() };
 }

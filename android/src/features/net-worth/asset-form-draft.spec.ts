@@ -2,6 +2,7 @@ import type { Asset, AssetCategory } from "pulpe-shared";
 
 import {
   COMPTE_COURANT,
+  DUPONT,
   REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
@@ -10,10 +11,13 @@ import {
   assetCreatePayload,
   assetDraftFrom,
   assetEdit,
+  budgetShare,
   choiceForName,
   defaultChoice,
   emptyAssetDraft,
   fundingChoices,
+  heldBy,
+  holdingChoices,
   isAssetDraftValid,
   signedValue,
   typeOptions,
@@ -215,5 +219,111 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     const payload = assetCreatePayload({ ...martin, ...change }, A, accounts);
 
     expect(payload).not.toHaveProperty("fundedFromAssetId");
+  });
+});
+
+describe("« Son argent est sur » (PUL-388 A)", () => {
+  const accounts = transferAccounts().map((account) =>
+    account.id === DUPONT
+      ? { ...account, holdingAccountId: COMPTE_COURANT }
+      : account,
+  );
+  const dupont = accounts.find(({ id }) => id === DUPONT) as Asset;
+  const courant = accounts.find(({ id }) => id === COMPTE_COURANT) as Asset;
+
+  it("reads the stored link, and sends it only when it changed", () => {
+    const draft = assetDraftFrom(dupont);
+
+    expect(draft.holdingAccountId).toBe(COMPTE_COURANT);
+    expect(assetEdit(draft, dupont)).toEqual({});
+    expect(assetEdit({ ...draft, holdingAccountId: REVOLUT }, dupont)).toEqual({
+      holdingAccountId: REVOLUT,
+    });
+    expect(assetEdit({ ...draft, holdingAccountId: null }, dupont)).toEqual({
+      holdingAccountId: null,
+    });
+  });
+
+  it("sends nothing for an account that has none and keeps none", () => {
+    const bare = asset({ separatedFromBudget: true });
+
+    expect(assetDraftFrom(bare).holdingAccountId).toBeNull();
+    expect(assetEdit(assetDraftFrom(bare), bare)).toEqual({});
+  });
+
+  it("never sends it with the setting back on yes: the database clears the link", () => {
+    const draft = {
+      ...assetDraftFrom(dupont),
+      countsInBudget: true,
+      holdingAccountId: REVOLUT,
+    };
+
+    expect(assetEdit(draft, dupont)).toEqual({ separatedFromBudget: false });
+  });
+
+  it("lists the other budget accounts, the account itself never", () => {
+    const own = (id: string) =>
+      holdingChoices(accounts, assetDraftFrom(dupont), dupont).own.some(
+        (a) => a.id === id,
+      );
+
+    expect(own(COMPTE_COURANT)).toBe(true);
+    expect(own(REVOLUT)).toBe(true);
+    expect(own(DUPONT)).toBe(false);
+    expect(
+      holdingChoices(accounts, assetDraftFrom(courant), courant).own.map(
+        ({ id }) => id,
+      ),
+    ).toEqual([REVOLUT]);
+  });
+
+  describe("« Modifier » an account that holds separated money", () => {
+    const held = heldBy(accounts, courant);
+
+    it("finds the separated accounts whose money is on it", () => {
+      expect(held.map(({ id }) => id)).toEqual([DUPONT]);
+      expect(heldBy(accounts, dupont)).toEqual([]);
+    });
+
+    it("opens on what the bank shows and saves nothing while it is intact", () => {
+      const draft = assetDraftFrom(courant, held);
+
+      expect(draft.amount).toBe(25_000);
+      expect(budgetShare(draft, held)).toBe(5000);
+      expect(assetEdit(draft, courant, held)).toEqual({});
+    });
+
+    it("saves the bank figure minus what they hold: 26 000 gives 6 000, 15 000 gives -5 000", () => {
+      const draft = assetDraftFrom(courant, held);
+
+      expect(assetEdit({ ...draft, amount: 26_000 }, courant, held)).toEqual({
+        value: 6000,
+      });
+      expect(assetEdit({ ...draft, amount: 15_000 }, courant, held)).toEqual({
+        value: -5000,
+      });
+    });
+
+    it("saves the figure typed whole once the account leaves the budget in the same edit", () => {
+      const draft = {
+        ...assetDraftFrom(courant, held),
+        amount: 26_000,
+        countsInBudget: false,
+      };
+
+      expect(assetEdit(draft, courant, held)).toEqual({
+        value: 26_000,
+        separatedFromBudget: true,
+      });
+    });
+
+    it("keeps the plain value without separated money on it", () => {
+      const draft = assetDraftFrom(courant);
+
+      expect(draft.amount).toBe(5000);
+      expect(assetEdit({ ...draft, amount: 4000 }, courant)).toEqual({
+        value: 4000,
+      });
+    });
   });
 });

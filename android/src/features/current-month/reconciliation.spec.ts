@@ -331,6 +331,92 @@ describe("buildComparison", () => {
         }).suggestions,
       ).toEqual([]);
     });
+
+    describe("the account worth the gap (PUL-388 C)", () => {
+      const notChosen = {
+        ...onBank,
+        chosen: [],
+        offered: [dupont, commun],
+      };
+
+      it("lists the unchosen account whose value is the gap", () => {
+        expect(buildComparison(notChosen).gapMatches).toMatchObject([
+          { name: "Chantier Dupont" },
+        ]);
+      });
+
+      it("lists nothing once it is chosen, or when there is no gap", () => {
+        expect(
+          buildComparison({ ...notChosen, chosen: [dupont] }).gapMatches,
+        ).toEqual([]);
+        expect(
+          buildComparison({
+            ...notChosen,
+            onAccountsCents: 500_000,
+          }).gapMatches,
+        ).toEqual([]);
+      });
+    });
+
+    describe("the earlier months (PUL-388 D)", () => {
+      const october: Transaction = { ...carreleur, id: "t-october" };
+      const earlierOf = (year: number) => ({
+        months: [
+          {
+            budgetId: "00000000-0000-4000-8000-0000000000b0",
+            month: 10,
+            year,
+            separatedAccounts: [section(DUPONT, [october])],
+          },
+        ],
+        period: { month: 11, year: 2026 },
+      });
+      const atBank = { ...onBank, onAccountsCents: 2_200_000 };
+
+      it("offers a chosen account's earlier movement with its month", () => {
+        const comparison = buildComparison({
+          ...atBank,
+          earlier: earlierOf(2026),
+        });
+
+        expect(comparison.suggestions).toMatchObject([
+          {
+            id: "t-october",
+            source: "transaction",
+            settles: true,
+            earlier: { month: 10, year: 2026, showsYear: false },
+          },
+        ]);
+      });
+
+      it("adds the year when it differs from the compared month's", () => {
+        expect(
+          buildComparison({ ...atBank, earlier: earlierOf(2025) })
+            .suggestions[0].earlier,
+        ).toMatchObject({ year: 2025, showsYear: true });
+      });
+
+      it("counts it among the others to point, and offers nothing from an account not chosen", () => {
+        const unchosen = buildComparison({
+          ...atBank,
+          chosen: [],
+          onAccountsCents: 502_000,
+          earlier: earlierOf(2026),
+        });
+
+        expect(unchosen.suggestions).toEqual([]);
+        expect(unchosen.othersCount).toBe(0);
+      });
+
+      it("leaves this month's rows without a month", () => {
+        expect(
+          buildComparison({
+            ...atBank,
+            separatedAccounts: [section(DUPONT, [carreleur])],
+          }).suggestions[0].earlier,
+        ).toBeNull();
+      });
+    });
   });
 
   describe("salary early", () => {

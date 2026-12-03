@@ -5,9 +5,13 @@ import {
   type AssetCategory,
   type AssetCreate,
   type AssetDirection,
+  accountsHeldOn,
+  bankBalance,
+  bankBreakdown,
   isAccountOffered,
   type SideAccount,
   type SupportedCurrency,
+  toCents,
 } from "pulpe-shared";
 
 /** A Type already on the server, or a name still to create. */
@@ -27,6 +31,8 @@ export interface AssetFormDraft {
   countsInBudget: boolean;
   /** « Cet argent est sur un de tes comptes ? »: the budget account it comes from, `null` for « Non ». */
   fundedFromAssetId: string | null;
+  /** « Son argent est sur »: the budget account this separated account's money is on, `null` for « Aucun ». */
+  holdingAccountId: string | null;
 }
 
 /** Keys under `netWorth.starter.*`, translated where they are shown. */
@@ -45,20 +51,50 @@ export function emptyAssetDraft(currency: SupportedCurrency): AssetFormDraft {
     isOverdraft: false,
     countsInBudget: true,
     fundedFromAssetId: null,
+    holdingAccountId: null,
   };
 }
 
-export function assetDraftFrom(asset: Asset): AssetFormDraft {
+/**
+ * An account that holds separated money opens on what the bank shows (its
+ * value plus theirs), so the figure typed is the one on the bank's screen.
+ */
+export function assetDraftFrom(
+  asset: Asset,
+  held: readonly Asset[] = [],
+): AssetFormDraft {
+  const value = bankBalance(asset, held);
   return {
     name: asset.name,
     direction: asset.direction,
     currency: asset.currency,
     category: { kind: "existing", id: asset.categoryId },
-    amount: Math.abs(asset.latestValue),
-    isOverdraft: asset.direction === "own" && asset.latestValue < 0,
+    amount: Math.abs(value),
+    isOverdraft: asset.direction === "own" && value < 0,
     countsInBudget: !asset.separatedFromBudget,
     fundedFromAssetId: null,
+    holdingAccountId: asset.holdingAccountId ?? null,
   };
+}
+
+/** The separated accounts whose money is on this one: what its « Modifier » takes off the bank balance. */
+export function heldBy(accounts: readonly Asset[], asset: Asset): Asset[] {
+  return accountsHeldOn(accounts, [asset.id]);
+}
+
+/** « Pour ton budget » of an account that holds separated money, from the bank figure typed. */
+export function budgetShare(
+  draft: AssetFormDraft,
+  held: readonly Asset[],
+): number | null {
+  const typed = signedValue(draft);
+  return typed === null
+    ? null
+    : bankBreakdown({
+        totalCents: toCents(typed),
+        realizedBalance: 0,
+        chosen: held,
+      }).forBudget;
 }
 
 export interface TypeOptions {
@@ -156,6 +192,22 @@ export function fundingChoices(
   return accountChoices(accounts, fundingRequest(draft));
 }
 
+/** « Son argent est sur »: the budget accounts a separated account's money can be on. */
+export function holdingChoices(
+  accounts: readonly Asset[],
+  draft: AssetFormDraft,
+  original?: Asset,
+): AccountChoices<Asset> {
+  return accountChoices(accounts, {
+    list: "holdingAccount",
+    currency: draft.currency,
+    ...(original && {
+      accountId: original.id,
+      selectedId: original.holdingAccountId,
+    }),
+  });
+}
+
 export function assetCreatePayload(
   draft: AssetFormDraft,
   categoryId: string,
@@ -184,13 +236,18 @@ export interface AssetEdit {
   category?: AssetCategoryChoice;
   value?: number;
   separatedFromBudget?: boolean;
+  holdingAccountId?: string | null;
 }
 
 /**
  * What saving an edit changes. Empty means close: the backend rejects an empty
  * PATCH, and a value left as it was is not a new snapshot.
  */
-export function assetEdit(draft: AssetFormDraft, original: Asset): AssetEdit {
+export function assetEdit(
+  draft: AssetFormDraft,
+  original: Asset,
+  held: readonly Asset[] = [],
+): AssetEdit {
   const edit: AssetEdit = {};
   const name = draft.name.trim();
   if (name !== original.name) edit.name = name;
@@ -198,10 +255,20 @@ export function assetEdit(draft: AssetFormDraft, original: Asset): AssetEdit {
     draft.category?.kind === "existing" &&
     draft.category.id === original.categoryId;
   if (draft.category !== null && !unchanged) edit.category = draft.category;
-  const value = signedValue(draft);
+  // The value typed is the bank's: what the separated accounts hold is not this account's, unless it leaves the budget in this very edit.
+  const value =
+    held.length > 0 && draft.countsInBudget
+      ? budgetShare(draft, held)
+      : signedValue(draft);
   if (value !== null && value !== original.latestValue) edit.value = value;
   if (draft.countsInBudget === original.separatedFromBudget) {
     edit.separatedFromBudget = !draft.countsInBudget;
+  }
+  if (
+    !draft.countsInBudget &&
+    draft.holdingAccountId !== (original.holdingAccountId ?? null)
+  ) {
+    edit.holdingAccountId = draft.holdingAccountId;
   }
   return edit;
 }

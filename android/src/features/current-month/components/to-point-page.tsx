@@ -375,6 +375,7 @@ function ToPoint({ month }: { month: LoadedMonth }) {
                 budgetLines,
                 transactions,
                 separatedAccounts,
+                period: { month: budget.month, year: budget.year },
               }
             : null
         }

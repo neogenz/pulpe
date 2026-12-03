@@ -1,4 +1,5 @@
 import {
+  accountsHeldOn,
   ANALYTICS_EVENTS,
   type BudgetLine,
   type ComparisonScreen,
@@ -47,6 +48,7 @@ import {
 import { keepReconcileDraft, reconcileDraft } from "../reconcile-draft";
 import { readFreeAccounts, saveFreeAccounts } from "../reconcile-free-accounts";
 import {
+  useEarlierSeparatedMovements,
   useReconcileLinkedAccounts,
   useReconcileSeparatedAccounts,
 } from "../reconcile-linked-accounts";
@@ -89,6 +91,9 @@ type Step = 1 | 2;
 
 const FIRST_ROW = freeRow(0, "own");
 
+const assetIdOf = (account: AccountRow["account"]) =>
+  account.kind === "asset" ? [account.id] : [];
+
 /** What the loaded month has pointed, and what it leaves to spend. */
 export interface ReconcileMonth {
   realized: RealizedMetrics;
@@ -99,6 +104,8 @@ export interface ReconcileMonth {
   transactions: Transaction[];
   /** The month's movements of each separated account: the chosen ones are offered for pointing. */
   separatedAccounts: SeparatedAccountMovements[];
+  /** The month compared. */
+  period: { month: number; year: number };
 }
 
 interface ReconcileAccountsSheetProps {
@@ -170,6 +177,24 @@ export function ReconcileAccountsSheet({
   );
   // This comparison's choice only: nothing stores it for the next one.
   const [chosenIds, setChosenIds] = useState<string[]>([]);
+  // What the chosen accounts still have to point in the months before; the ones pointed here leave it at once.
+  const earlier = useEarlierSeparatedMovements(
+    budgetId,
+    isVisible && separated.length > 0,
+  );
+  const [pointedEarlierIds, setPointedEarlierIds] = useState<string[]>([]);
+  const earlierMonths = earlier.months.map((earlierMonth) => ({
+    ...earlierMonth,
+    separatedAccounts: earlierMonth.separatedAccounts.map((section) => ({
+      ...section,
+      budgetLines: section.budgetLines.filter(
+        ({ id }) => !pointedEarlierIds.includes(id),
+      ),
+      transactions: section.transactions.filter(
+        ({ id }) => !pointedEarlierIds.includes(id),
+      ),
+    })),
+  }));
   const [isSeparatedOpen, setSeparatedOpen] = useState(false);
   // The re-read launched by « Choisir » or « Réessayer »: the gap must not be noted on old values meanwhile.
   const [isRereading, setRereading] = useState(false);
@@ -234,7 +259,11 @@ export function ReconcileAccountsSheet({
         : restoreRows(draft.rows, linked);
     setNextId(nextRowId(seeded));
     setRows(seeded);
-    setChosenIds(draft?.chosenIds ?? []);
+    // The separated accounts held by an account of a row start chosen, a draft keeps its own choice.
+    setChosenIds(
+      draft?.chosenIds ??
+        heldOn(seeded.flatMap(({ account }) => assetIdOf(account))),
+    );
   }
 
   const summary = summarizeRows(rows);
@@ -249,6 +278,8 @@ export function ReconcileAccountsSheet({
           transactions: month.transactions,
           chosen,
           separatedAccounts: month.separatedAccounts,
+          offered: separated,
+          earlier: { months: earlierMonths, period: month.period },
           currency,
           comparedBefore: before?.compared ?? null,
           realizedBefore: before?.realized ?? null,
@@ -262,6 +293,11 @@ export function ReconcileAccountsSheet({
       ? summary.oweCents / 100
       : null;
   const isBusy = create.isPending || checkingId !== null || isRereading;
+
+  // The separated accounts whose money is on these accounts of Mon patrimoine.
+  function heldOn(assetIds: string[]): string[] {
+    return accountsHeldOn(separated, assetIds).map(({ id }) => id);
+  }
 
   // The accounts I finished with, written to Mon patrimoine. A refusal only
   // says so: the reconciliation stays done.
@@ -281,6 +317,7 @@ export function ReconcileAccountsSheet({
     setAccounts(undefined);
     setRows([FIRST_ROW]);
     setSeparatedOpen(false);
+    setPointedEarlierIds([]);
     setAddOpen(false);
     setFocusRowId(null);
     setLeftRowIds(new Set());
@@ -370,11 +407,29 @@ export function ReconcileAccountsSheet({
 
   function choose(choice: AddAccountChoice) {
     setAddOpen(false);
+    if (choice.kind === "asset") {
+      const held = heldOn([choice.asset.id]);
+      setChosenIds((current) => [
+        ...current,
+        ...held.filter((id) => !current.includes(id)),
+      ]);
+    }
     addRow(
       choice.kind === "asset"
         ? assetRow(0, choice.asset)
         : freeRow(0, choice.side),
     );
+  }
+
+  function removeRow(id: number) {
+    const removed = rows.find((row) => row.id === id);
+    if (removed?.account.kind === "asset") {
+      const held = heldOn([removed.account.id]);
+      setChosenIds((current) =>
+        current.filter((other) => !held.includes(other)),
+      );
+    }
+    setRows((current) => current.filter((row) => row.id !== id));
   }
 
   // Ends the comparison, counted once; Mon patrimoine gets the balances as the
@@ -477,6 +532,9 @@ export function ReconcileAccountsSheet({
         source: row.source,
         sourceId: row.id,
       });
+      if (row.earlier !== null) {
+        setPointedEarlierIds((current) => [...current, row.id]);
+      }
       hapticSuccess();
     } catch {
       hapticFailure();
@@ -484,6 +542,7 @@ export function ReconcileAccountsSheet({
     } finally {
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
+      if (row.earlier !== null) await earlier.reread();
       // The chosen accounts' values moved with the pointing: the gap reads them again.
       if (chosen.length > 0) setRereadFailed(!(await reread()));
       setCheckingId(null);
@@ -497,6 +556,13 @@ export function ReconcileAccountsSheet({
     } finally {
       setRereading(false);
     }
+  }
+
+  // « Oui, le retirer »: the value comes off the bank figure, read as it stands now.
+  function takeGapMatch(accountId: string) {
+    if (isBusy) return;
+    setChosenIds((current) => [...current, accountId]);
+    void retryReread();
   }
 
   function record() {
@@ -674,9 +740,7 @@ export function ReconcileAccountsSheet({
             onFocusTaken={() => setFocusRowId(null)}
             onChange={updateRow}
             onLeaveAmount={(id) => setLeftRowIds((ids) => new Set(ids).add(id))}
-            onRemove={(id) =>
-              setRows((current) => current.filter((row) => row.id !== id))
-            }
+            onRemove={removeRow}
             onAddAccount={() => setAddOpen(true)}
             onAddOwe={() => addRow(freeRow(0, "owe"))}
             chosenNames={
@@ -696,6 +760,10 @@ export function ReconcileAccountsSheet({
             isBusy={isBusy}
             isRereadFailed={isRereadStale}
             onRetryReread={() => void retryReread()}
+            hasSeveralBalances={
+              rows.filter((row) => row.side === "own").length > 1
+            }
+            onTakeGapMatch={takeGapMatch}
             onCheck={(row) => void check(row)}
             onRemoveOwe={removeOwe}
             onViewOthers={viewItemsToCheck}

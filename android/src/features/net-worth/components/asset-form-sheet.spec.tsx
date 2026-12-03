@@ -5,6 +5,7 @@ import { PaperProvider } from "react-native-paper";
 import {
   COMPTE_COURANT,
   contractAssets,
+  DUPONT,
   REVOLUT,
   separatedAccounts,
   transferAccounts,
@@ -618,5 +619,152 @@ describe("the guide « Séparé du budget » at the setting (PUL-394 CA1, CA5, C
 
     expect(view.queryByLabelText(COUNTS)).toBeNull();
     expect(view.queryByTestId(LINK_ID)).toBeNull();
+  });
+});
+
+describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
+  const accounts = transferAccounts().map((account) =>
+    account.id === DUPONT
+      ? { ...account, holdingAccountId: COMPTE_COURANT }
+      : account,
+  );
+  const worth = {
+    totals: { baseCurrency: "CHF" },
+    categories: [],
+    assets: accounts,
+    rates: {},
+  } as unknown as NetWorth;
+  const field = "Son argent est sur";
+
+  beforeEach(() => {
+    mockState.isFlagOn = true;
+    mockState.defaultAccountId = null;
+    mockMutation.mutateAsync.mockReset().mockResolvedValue({});
+  });
+
+  async function editOf(id: string, overrides: Partial<Asset> = {}) {
+    const asset = {
+      ...(accounts.find((account) => account.id === id) as Asset),
+      ...overrides,
+    };
+    const onDismiss = jest.fn();
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          asset={asset}
+          netWorth={worth}
+          baseCurrency="CHF"
+          onDismiss={onDismiss}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+    return { view, onDismiss };
+  }
+
+  it("offers the field on a separated account of mine, set on its holder", async () => {
+    const { view } = await editOf(DUPONT);
+
+    expect(
+      view.getByRole("button", { name: `${field}, Compte courant` }),
+    ).toBeTruthy();
+    expect(
+      view.getByText(
+        "Le compte du budget où cet argent se trouve à la banque.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["an account in the budget", COMPTE_COURANT, {}, true],
+    ["a debt", DUPONT, { direction: "owe" as const }, true],
+    ["a separated account with the flag off", DUPONT, {}, false],
+  ])("hides the field on %s", async (_, id, overrides, isFlagOn) => {
+    mockState.isFlagOn = isFlagOn;
+    const { view } = await editOf(id, overrides);
+
+    expect(view.queryByTestId("holding-account")).toBeNull();
+  });
+
+  it("sends the holder alone when it changes, then null for « Aucun »", async () => {
+    const { view, onDismiss } = await editOf(DUPONT);
+
+    await fireEvent.press(view.getByTestId("holding-account"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+    await fireEvent.press(view.getByText("Enregistrer"));
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      assetId: DUPONT,
+      changes: { holdingAccountId: REVOLUT },
+    });
+
+    mockMutation.mutateAsync.mockClear();
+    const second = await editOf(DUPONT);
+    await fireEvent.press(second.view.getByTestId("holding-account"));
+    await fireEvent.press(second.view.getByTestId("account-none"));
+    await fireEvent.press(second.view.getByText("Enregistrer"));
+    await waitFor(() => expect(second.onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      assetId: DUPONT,
+      changes: { holdingAccountId: null },
+    });
+  });
+
+  it("sends nothing when the holder is left as it was", async () => {
+    const { view, onDismiss } = await editOf(DUPONT);
+
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("shows what the bank holds and what is for the budget on the holder", async () => {
+    const { view } = await editOf(COMPTE_COURANT);
+
+    expect(view.getByLabelText(/^À la banque/)).toBeTruthy();
+    expect(view.getByText("Dont Chantier Dupont")).toBeTruthy();
+    expect(view.getByText("−20’000.00 CHF")).toBeTruthy();
+    expect(view.getByText("Pour ton budget")).toBeTruthy();
+    expect(view.getByText("5’000.00 CHF")).toBeTruthy();
+  });
+
+  it("saves the budget's part of what the bank shows, and nothing while intact", async () => {
+    const intact = await editOf(COMPTE_COURANT);
+    await fireEvent.press(intact.view.getByText("Enregistrer"));
+    await waitFor(() => expect(intact.onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).not.toHaveBeenCalled();
+
+    const { view, onDismiss } = await editOf(COMPTE_COURANT);
+    await fireEvent.changeText(view.getByLabelText(/^À la banque/), "26000");
+    expect(view.getByText("6’000.00 CHF")).toBeTruthy();
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      items: [{ assetId: COMPTE_COURANT, value: 6000 }],
+    });
+  });
+
+  it("goes back to the plain value once the account leaves the budget", async () => {
+    const { view } = await editOf(COMPTE_COURANT);
+
+    await fireEvent(
+      view.getByLabelText("Compter dans mon budget du mois"),
+      "valueChange",
+      false,
+    );
+
+    expect(view.queryByText("Dont Chantier Dupont")).toBeNull();
+    expect(view.getByLabelText(/^Valeur actuelle/)).toBeTruthy();
+  });
+
+  it("keeps the form of today for an account that holds nothing", async () => {
+    const { view } = await editOf(REVOLUT);
+
+    expect(view.queryByText("Pour ton budget")).toBeNull();
+    expect(view.getByLabelText(/^Valeur actuelle/)).toBeTruthy();
   });
 });

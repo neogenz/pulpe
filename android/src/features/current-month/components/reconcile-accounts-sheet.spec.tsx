@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type {
   Asset,
   BudgetLine,
+  EarlierSeparatedMonth,
   NetWorth,
   SeparatedAccountMovements,
   Transaction,
@@ -74,6 +75,19 @@ function offer(linked: LinkedAccounts | null | undefined) {
 jest.mock("@/features/net-worth/net-worth-queries", () => ({
   useFollowAccounts: () => mockFollow,
   useNetWorth: () => mockNetWorth,
+}));
+// The earlier months' read is the hook's own spec; here it only has to answer.
+const mockEarlier = {
+  months: [] as EarlierSeparatedMonth[],
+  reread: jest.fn(() => Promise.resolve()),
+};
+const mockEarlierEnabled = jest.fn();
+jest.mock("../reconcile-linked-accounts", () => ({
+  ...jest.requireActual("../reconcile-linked-accounts"),
+  useEarlierSeparatedMovements: (budgetId: string, isEnabled: boolean) => {
+    mockEarlierEnabled(budgetId, isEnabled);
+    return mockEarlier;
+  },
 }));
 jest.mock("@/core/observability/feature-flags", () => ({
   useFeatureFlag: () => mockNetWorth.isOn,
@@ -407,6 +421,7 @@ function renderSheet(
     budgetLines,
     transactions,
     separatedAccounts,
+    period: { month: 11, year: 2026 },
   };
   const props = {
     isVisible: true,
@@ -468,6 +483,7 @@ beforeEach(() => {
   mockDefaultAccountId = null;
   Object.assign(mockCreate, { isPending: false, isError: false });
   mockFollow.isError = false;
+  mockEarlier.months = [];
   mockCreateHook = () => mockCreate;
   mockPayDay = null;
   offer(null);
@@ -476,6 +492,16 @@ beforeEach(() => {
   keepReconcileDraft(null);
   clearFreeAccounts();
 });
+
+function assetRowOf(asset: Asset, id = 0) {
+  return {
+    id,
+    label: asset.name,
+    amountText: "",
+    side: asset.direction,
+    account: { kind: "asset" as const, id: asset.id },
+  };
+}
 
 function account(
   id: string,
@@ -516,6 +542,7 @@ describe("guide", () => {
     budgetLines: [],
     transactions: [],
     separatedAccounts: [],
+    period: { month: 11, year: 2026 },
   };
   async function open() {
     const { props, view } = renderSheet();
@@ -1937,6 +1964,180 @@ describe("separated accounts (PUL-391)", () => {
     await reachVerdict(view, "5000");
     expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
     expect(view.queryByText("home.reconcile.compare.atBank")).toBeNull();
+  });
+
+  describe("the account that holds separated money (PUL-388)", () => {
+    const pro = { ...account("pro", true), latestValue: 5000 };
+    const held = { ...dupont, holdingAccountId: "pro" };
+
+    it("starts with the accounts held by a balance line chosen, so 25 000 is level (A)", async () => {
+      offered(pro, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
+      await reachVerdict(view, "25000");
+      expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+      expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
+    });
+
+    it("leaves unchosen an account whose holder is no balance line, or that holds nothing", async () => {
+      offered(pro, dupont, { ...commun, holdingAccountId: "elsewhere" });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("drops what a removed line held, and takes it back with the line", async () => {
+      offered(pro, held);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      expect(view.getByTestId("reconcile-separated-chosen")).toBeTruthy();
+
+      await fireEvent.press(
+        view.getByLabelText("home.reconcile.accounts.remove:Compte pro"),
+      );
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+
+      await fireEvent.press(
+        view.getByText("home.reconcile.accounts.addAccount"),
+      );
+      await fireEvent.press(view.getByTestId("reconcile-add-asset-pro"));
+      expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
+        "Chantier Dupont",
+      );
+    });
+
+    it("gives a draft its own choice back, never the seed", async () => {
+      offered(pro, held);
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [assetRowOf(pro)],
+        chosenIds: [],
+      });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
+    });
+
+    it("asks whether the money is on the account when the gap is its value, and removes it on « Oui » (C)", async () => {
+      offered(pro, held);
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [assetRowOf(pro)],
+        chosenIds: [],
+      });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await reachVerdict(view, "25000");
+
+      expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
+        /gapMatchesOne:Chantier Dupont\|20’000\.00\sCHF/,
+      );
+      mockNetWorth.refetch.mockClear();
+      await fireEvent.press(
+        view.getByText("home.reconcile.compare.gapMatchesTake"),
+      );
+
+      expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
+      expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+      expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
+    });
+
+    it("words the question for several balance lines", async () => {
+      offered(pro, account("other", true), held);
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [assetRowOf(pro), assetRowOf(account("other", true), 1)],
+        chosenIds: [],
+      });
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
+      await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[1], "0");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+
+      expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
+        /gapMatchesMany:Chantier Dupont\|20’000\.00\sCHF/,
+      );
+    });
+  });
+
+  describe("the earlier months of a chosen account (PUL-388 D)", () => {
+    const earlierMonth = (
+      month: number,
+      year: number,
+      transactions: Transaction[],
+    ): EarlierSeparatedMonth => ({
+      budgetId: "00000000-0000-4000-8000-0000000000b0",
+      month,
+      year,
+      separatedAccounts: [section("dupont", transactions)],
+    });
+    const october = { ...carreleur, id: "t-october" };
+
+    async function openWithEarlier(months: EarlierSeparatedMonth[]) {
+      mockEarlier.months = months;
+      offered(dupont);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await choose(view, "dupont");
+      // 22 000 at the bank, 20 000 of it Dupont's: 2 000 for the budget against 5 000 pointed.
+      await reachVerdict(view, "22000");
+      return view;
+    }
+
+    it("reads them only while the sheet is open and an account is offered", async () => {
+      offer(null);
+      await renderSheet().view;
+      expect(mockEarlierEnabled).toHaveBeenLastCalledWith("budget-1", false);
+
+      offered(dupont);
+      await renderSheet().view;
+      expect(mockEarlierEnabled).toHaveBeenLastCalledWith("budget-1", true);
+    });
+
+    it("proposes the earlier movement with its month, and points it by its id", async () => {
+      const view = await openWithEarlier([earlierMonth(10, 2026, [october])]);
+
+      expect(
+        view.getByText("home.reconcile.compare.earlierRow:Carreleur|octobre"),
+      ).toBeTruthy();
+      await fireEvent.press(view.getByTestId("reconcile-suggestion"));
+
+      expect(mockToggle.mutateAsync).toHaveBeenCalledWith({
+        source: "transaction",
+        sourceId: "t-october",
+      });
+      expect(mockEarlier.reread).toHaveBeenCalledTimes(1);
+      // Gone at once, whatever the re-read brings back.
+      expect(view.queryByTestId("reconcile-suggestion")).toBeNull();
+    });
+
+    it("adds the year when it is not the compared month's", async () => {
+      const view = await openWithEarlier([earlierMonth(10, 2025, [october])]);
+
+      expect(
+        view.getByText(
+          "home.reconcile.compare.earlierRow:Carreleur|octobre 2025",
+        ),
+      ).toBeTruthy();
+    });
+
+    it("keeps a refused pointing in the list", async () => {
+      mockToggle.mutateAsync.mockRejectedValueOnce(new Error("refused"));
+      const view = await openWithEarlier([earlierMonth(10, 2026, [october])]);
+
+      await fireEvent.press(view.getByTestId("reconcile-suggestion"));
+
+      expect(view.getByTestId("reconcile-suggestion")).toBeTruthy();
+    });
+
+    it("offers nothing from an account that is not chosen", async () => {
+      mockEarlier.months = [earlierMonth(10, 2026, [october])];
+      offered(dupont);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await reachVerdict(view, "2000");
+
+      expect(view.queryByText(/earlierRow/)).toBeNull();
+    });
   });
 
   it("says so when following the accounts fails (CA9)", async () => {
