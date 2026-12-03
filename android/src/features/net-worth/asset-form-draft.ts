@@ -324,8 +324,12 @@ export function assetEdit(
     draft.category.id === original.categoryId;
   if (draft.category !== null && !unchanged) edit.category = draft.category;
   // The value typed is the bank's: what the separated accounts hold is not this account's, unless it leaves the budget in this very edit.
-  const value =
-    held.length > 0 && draft.countsInBudget
+  // The untouched prefill is no typed value: leaving the budget with it would count what they hold twice.
+  const isPrefill =
+    held.length > 0 && signedValue(draft) === bankBalance(original, held);
+  const value = isPrefill
+    ? null
+    : held.length > 0 && draft.countsInBudget
       ? budgetShare(draft, held)
       : signedValue(draft);
   if (value !== null && value !== original.latestValue) edit.value = value;

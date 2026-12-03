@@ -330,6 +330,14 @@ describe("« Son argent est sur » (PUL-388 A)", () => {
       });
     });
 
+    it("records no value when it leaves the budget with the bank figure untouched", () => {
+      const draft = { ...assetDraftFrom(courant, held), countsInBudget: false };
+
+      expect(assetEdit(draft, courant, held)).toEqual({
+        separatedFromBudget: true,
+      });
+    });
+
     it("keeps the plain value without separated money on it", () => {
       const draft = assetDraftFrom(courant);
 
