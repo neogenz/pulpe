@@ -17,7 +17,6 @@ import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import {} from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
 import {

@@ -79,7 +79,6 @@ export function useAccountSelection(
   return {
     choices,
     isOffered,
-    defaultId,
     account,
     setAccount: setPicked,
     reset: () => setPicked(undefined),
