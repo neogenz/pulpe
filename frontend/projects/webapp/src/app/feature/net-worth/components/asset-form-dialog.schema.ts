@@ -1,5 +1,6 @@
 import {
   assetCreateSchema,
+  bankBalance,
   bankBreakdown,
   toCents,
   assetUpdateSchema,
@@ -252,6 +253,11 @@ export function buildAssetEdit(
     edit.category = toCategoryChoice(value);
   }
   const signed = signedValue(value);
+  // The prefill is the bank's total: kept untouched while switching apart, it
+  // would count the held accounts twice, so no value is recorded.
+  if (separatedFromBudget && signed === bankBalance(original, held)) {
+    return edit;
+  }
   // The typed value is the bank's: what the separated accounts hold is not the
   // budget's. Switched apart in this edit, the account holds nothing anymore.
   const recorded =

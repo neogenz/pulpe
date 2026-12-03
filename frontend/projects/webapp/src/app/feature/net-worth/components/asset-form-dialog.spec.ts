@@ -1220,6 +1220,10 @@ describe('AssetFormDialog', () => {
       );
 
       expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
+      // The picker also checks the flag itself: the form must not even mount it.
+      expect(
+        fixture.nativeElement.querySelector('pulpe-account-picker-field'),
+      ).toBeNull();
     });
 
     it('hides the field once the account is counted in the budget again', async () => {
@@ -1275,6 +1279,52 @@ describe('AssetFormDialog', () => {
         submitButton(fixture).click();
 
         expect(close).toHaveBeenCalledWith(undefined);
+      });
+
+      it('records no value when « Compter dans mon budget du mois » is turned off with the bank balance untouched', async () => {
+        budgetImpact$.mockReturnValue(
+          of({
+            success: true,
+            data: {
+              movementCount: 0,
+              firstMonth: null,
+              lastMonth: null,
+              currentMonth: { month: 11, year: 2026 },
+              available: null,
+            },
+          }),
+        );
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        byTestId(fixture, 'asset-counted-in-budget-toggle')
+          .querySelector<HTMLElement>('button')!
+          .click();
+        fixture.detectChanges();
+        submitButton(fixture).click();
+        await settle();
+
+        expect(close).toHaveBeenCalledWith({
+          updates: { separatedFromBudget: true },
+        });
+      });
+
+      it('shows a held account in overdraft with its sign', async () => {
+        const overdrawn = { ...CHANTIER_PORTE, latestValue: -500 };
+        const fixture = await openEdit(COMPTE_PRO, [
+          COMPTE_PRO,
+          overdrawn,
+          REVOLUT,
+        ]);
+
+        const text = squash(fixture.nativeElement.textContent);
+        expect(text).toContain('Dont Chantier Dupont +500.00');
+        expect(text).not.toContain('−-');
+      });
+
+      it('shows no « Pour ton budget » line while the value is empty', async () => {
+        const fixture = await openEdit(COMPTE_PRO, assets);
+        type(fixture, 'asset-value-input', '');
+
+        expect(byTestId(fixture, 'asset-for-budget')).toBeNull();
       });
 
       it('stays the plain form without a held account', async () => {

@@ -251,23 +251,25 @@ export interface AssetFormDialogData {
                   }}
                 </dt>
                 <dd class="ph-no-capture m-0 whitespace-nowrap">
-                  −{{ money(held.latestValue, held.currency) }}
+                  {{ signed(-held.latestValue, held.currency) }}
                 </dd>
               </div>
             }
-            <div
-              class="flex items-baseline justify-between gap-4 font-semibold"
-            >
-              <dt>
-                {{ 'currentMonth.reconcile.compare.forBudget' | transloco }}
-              </dt>
-              <dd
-                class="ph-no-capture m-0 whitespace-nowrap"
-                data-testid="asset-for-budget"
+            @if (model().value !== null) {
+              <div
+                class="flex items-baseline justify-between gap-4 font-semibold"
               >
-                {{ money(forBudget(), model().currency) }}
-              </dd>
-            </div>
+                <dt>
+                  {{ 'currentMonth.reconcile.compare.forBudget' | transloco }}
+                </dt>
+                <dd
+                  class="ph-no-capture m-0 whitespace-nowrap"
+                  data-testid="asset-for-budget"
+                >
+                  {{ money(forBudget(), model().currency) }}
+                </dd>
+              </div>
+            }
           </dl>
         }
 
@@ -439,6 +441,10 @@ export class AssetFormDialog {
   ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
   protected readonly money = money;
+
+  protected signed(value: number, currency: SupportedCurrency): string {
+    return `${value < 0 ? '−' : '+'}${money(Math.abs(value), currency)}`;
+  }
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
   protected readonly otherTypeKey = OTHER_TYPE_KEY;
   protected readonly isFullScreen = this.#data.isFullScreen === true;
