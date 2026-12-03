@@ -309,6 +309,30 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     expect(nativeEl.querySelector('[data-testid="add-first-line"]')).toBeNull();
   });
 
+  it('does not say everything is checked while a separated section still lists a movement', () => {
+    mockStore.isShowingOnlyUnchecked.set(true);
+    mockStore.totalItemsCount.set(4);
+    mockStore.totalBudgetLinesCount.set(3);
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Chantier Dupont',
+        income: 0,
+        expenses: 5000,
+        budgetLines: [],
+        transactions: [
+          createMockTransaction({ id: 'sep-tx-1', name: 'Menuisier' }),
+        ],
+      },
+    ]);
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Menuisier');
+    expect(text).not.toContain('Tout est pointé');
+  });
+
   it('does not show contextual filter empty state when budget has no envelopes', () => {
     mockStore.searchText.set('xyz');
     mockStore.isShowingOnlyUnchecked.set(true);

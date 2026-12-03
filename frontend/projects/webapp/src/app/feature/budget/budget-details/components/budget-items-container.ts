@@ -268,7 +268,8 @@ import {
         } @else if (
           budgetTableData().length === 0 &&
           store.isShowingOnlyUnchecked() &&
-          store.totalBudgetLinesCount() > 0
+          store.totalBudgetLinesCount() > 0 &&
+          store.separatedSections().length === 0
         ) {
           <div class="text-center py-12 px-4">
             <div
