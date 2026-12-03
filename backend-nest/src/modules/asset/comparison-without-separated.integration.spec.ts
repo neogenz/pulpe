@@ -4,8 +4,8 @@
  * November, « Compte pro » (default, followed, 5 000), « Chantier Dupont »
  * (separated, 20 000) and « Compte commun » (separated, 3 000), entered on the
  * 10th; November holds Salaire 5 000 checked on the 5th on Compte pro, so its
- * checked balance is 5 000, and the unchecked Loyer 1 500 that the CA11
- * migration put on Compte pro. Amounts stay opaque (`enc:N`). The cases run in
+ * checked balance is 5 000, and an unchecked Loyer 1 500 on Compte pro.
+ * Amounts stay opaque (`enc:N`). The cases run in
  * order: each one starts from the state the previous left.
  */
 import {
@@ -79,7 +79,7 @@ const logger = {
 } as unknown as InfoLogger;
 const cache = { invalidateForUser: async () => {} } as unknown as CacheService;
 
-/** Past months the CA11 migration leaves with an unchecked prévision on Compte pro. */
+/** Past months with an unchecked prévision on Compte pro. */
 const HISTORY_MONTHS = 36;
 
 let env: SupabaseEnv | null = null;
@@ -451,7 +451,7 @@ describe('a comparison that does not count separated money (PUL-391)', () => {
     expect((await november()).checked).toBe(5000);
   });
 
-  it('moves Compte pro to 3 500 when the Loyer the migration put on it is checked (CA11)', async () => {
+  it('moves Compte pro to 3 500 when its Loyer is checked', async () => {
     if (!env) return;
 
     await toggleLine.execute(ids.loyer, authUser);
