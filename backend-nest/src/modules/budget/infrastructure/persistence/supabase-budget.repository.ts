@@ -470,6 +470,7 @@ export class SupabaseBudgetRepository
             .in('budget_id', ids)
             .in('account_id', separatedIds)
             .is('budget_line_id', null)
+            .is('checked_at', null)
             .order('transaction_date', { ascending: false })
             .order('id', { ascending: true })
             .range(from, to),

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { separatedAccountIds } from 'pulpe-shared';
+import { periodIndex, separatedAccountIds } from 'pulpe-shared';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
@@ -34,7 +34,10 @@ export class ListEarlierSeparatedMovementsUseCase {
     const separatedIds = [...separatedAccountIds(accounts)];
     if (separatedIds.length === 0) return [];
 
-    const budgets = await this.repo.fetchAllBudgetsForRollover(user.id);
+    const budgets = (
+      await this.repo.fetchAllBudgetsForRollover(user.id)
+    ).filter((earlier) => periodIndex(earlier) < periodIndex(budget));
+    if (budgets.length === 0) return [];
     const { budgetLines, transactions } =
       await this.repo.fetchSeparatedMovements(
         budgets.map(({ id }) => id),

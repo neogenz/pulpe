@@ -32,6 +32,7 @@ function setup(accounts: NamedSideAccount[]) {
     fetchAllBudgetsForRollover: mock(async () => [
       { id: 'oct', month: 10, year: 2026, endingBalance: null },
       { id: 'nov', month: 11, year: 2026, endingBalance: null },
+      { id: 'dec', month: 12, year: 2026, endingBalance: null },
     ]),
     fetchSeparatedMovements: mock(async () => ({
       budgetLines: [],
@@ -54,7 +55,7 @@ function setup(accounts: NamedSideAccount[]) {
 }
 
 describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
-  it('reads the separated movements of the budgets and keeps the earlier months', async () => {
+  it('reads the separated movements of the earlier budgets only', async () => {
     const { useCase, repo } = setup([
       side('courant', 'Compte courant', false),
       side('chantier', 'Chantier Dupont', true),
@@ -63,7 +64,7 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
     const months = await useCase.execute('nov', user);
 
     expect(repo.fetchSeparatedMovements).toHaveBeenCalledWith(
-      ['oct', 'nov'],
+      ['oct'],
       ['chantier'],
     );
     expect(months).toMatchObject([
@@ -79,6 +80,20 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
         ],
       },
     ]);
+  });
+
+  it('reads no movement for the first month, which has no earlier budget', async () => {
+    const { useCase, repo } = setup([
+      side('chantier', 'Chantier Dupont', true),
+    ]);
+    repo.validateBudgetExists.mockImplementation(async () => ({
+      id: 'oct',
+      month: 10,
+      year: 2026,
+    }));
+
+    expect(await useCase.execute('oct', user)).toEqual([]);
+    expect(repo.fetchSeparatedMovements).not.toHaveBeenCalled();
   });
 
   it('reads no movement without a separated account', async () => {
