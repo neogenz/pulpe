@@ -113,4 +113,17 @@ struct AssetCodableTests {
 
         #expect(String(data: data, encoding: .utf8) == #"{"archived":true}"#)
     }
+
+    @Test
+    func assetUpdate_holdingAccount_isTriState() throws {
+        var link = AssetUpdate()
+        link.holdingAccountId = .some("pro")
+        var cleared = AssetUpdate()
+        cleared.holdingAccountId = .some(nil)
+
+        #expect(String(data: try JSONEncoder().encode(link), encoding: .utf8) == #"{"holdingAccountId":"pro"}"#)
+        #expect(String(data: try JSONEncoder().encode(cleared), encoding: .utf8) == #"{"holdingAccountId":null}"#)
+        #expect(String(data: try JSONEncoder().encode(AssetUpdate(archived: true)), encoding: .utf8)
+            == #"{"archived":true}"#)
+    }
 }

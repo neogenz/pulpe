@@ -191,4 +191,75 @@ struct ReconcileSeparatedReloadTests {
 
         #expect(others.map(\.id) == ["bl-carreleur"])
     }
+
+    // MARK: - Earlier months (PUL-388)
+
+    private func earlierOctober() -> EarlierSeparatedMonth {
+        EarlierSeparatedMonth(
+            budgetId: "budget-october", month: 10, year: 2026, separatedAccounts: [carreleurSection()]
+        )
+    }
+
+    @Test("pointing October's Carreleur goes by the earlier route, leaves the list, and Chantier is read at 17 000")
+    func check_anEarlierItem_isPointedThenReread() async throws {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        await flow.loadEarlier { [earlierOctober()] }
+        let row = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: [])?.suggestions.first)
+        #expect(row.earlierMonth == .init(month: 10, year: 2026))
+        var pointed: [ReconcileAccountsFlow.Suggestion.Target] = []
+        let checking = ReconciliationChecking(
+            items: [], transactions: [], budgetLines: [], syncingTransactionIds: [], syncingBudgetLineIds: [],
+            toggle: { _ in false },
+            toggleEarlier: { target in
+                pointed.append(target)
+                return true
+            }
+        )
+
+        #expect(flow.beginCheck())
+        #expect(await flow.check(
+            row, realizedBalance: 5_000, reloadSeparated: { [Self.chantier(17_000)] }, reloadEarlier: { [] },
+            using: { await checking.check(row) }
+        ))
+
+        #expect(pointed == [row.target])
+        #expect(flow.earlier.isEmpty)
+        let after = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: []))
+        #expect(after.deductions.map(\.value) == [17_000])
+        #expect(after.gap == 0)
+    }
+
+    @Test("a failed earlier read keeps the pointed item out and blocks nothing")
+    func loadEarlier_failure_isSilent() async throws {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        await flow.loadEarlier { nil }
+        #expect(flow.earlier.isEmpty)
+        #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
+
+        await flow.loadEarlier { [earlierOctober()] }
+        let row = try #require(flow.comparison(realizedBalance: 5_000, lines: [], transactions: [])?.suggestions.first)
+        #expect(flow.beginCheck())
+        #expect(await flow.check(
+            row, realizedBalance: 5_000, reloadSeparated: { [Self.chantier(20_000)] }, reloadEarlier: { nil },
+            using: { true }
+        ))
+
+        #expect(flow.earlier.flatMap(\.separatedAccounts).flatMap(\.budgetLines).isEmpty)
+        #expect(!flow.hasStaleSeparatedValues)
+    }
+
+    @Test("with no separated account the earlier route is never asked")
+    func loadEarlier_withoutSeparatedAccount_asksNothing() async {
+        let flow = ReconcileAccountsFlow(
+            budgetId: "budget-current", entryName: "Écart avec mes comptes",
+            createTransaction: { _ in throw CancellationError() }, onAdjustmentCreated: { _ in },
+            onCompleted: { _ in }
+        )
+        var reads = 0
+        await flow.loadEarlier {
+            reads += 1
+            return []
+        }
+        #expect(reads == 0)
+    }
 }

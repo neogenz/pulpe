@@ -135,6 +135,9 @@ struct AssetUpdate: Codable, Hashable, Sendable {
     var inPulpe: Bool?
     var archived: Bool?
     var separatedFromBudget: Bool?
+    /// Tri-state « Son argent est sur » (PUL-388), same contract as `BudgetLineUpdate.assetId`:
+    /// `.some(nil)` sends an explicit `null`, `nil` omits the key.
+    var holdingAccountId: String??
 }
 
 struct AssetSnapshotItem: Codable, Hashable, Sendable {

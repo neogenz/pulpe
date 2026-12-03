@@ -61,7 +61,10 @@ struct ReconcileCompareStepView: View {
                 header(comparison.gap)
                 if flow.hasStaleSeparatedValues { staleSeparatedNotice }
                 // Once they match, the title says it all: the card below explains the rest.
-                if comparison.screen != .matched { figures(comparison) }
+                if comparison.screen != .matched {
+                    figures(comparison)
+                    gapMatchCards(comparison.gapMatches)
+                }
                 switch comparison.screen {
                 case .matched: matchedCard(comparison)
                 case .suggestions: suggestions(comparison)
@@ -209,7 +212,7 @@ extension ReconcileCompareStepView {
             suggestionCard(rows)
             if !others.isEmpty {
                 Button {
-                    toCheck = others.map(Suggestion.init)
+                    toCheck = others.map(flow.suggestion(for:))
                     showsToCheck = true
                 } label: {
                     Text(AppLocale.string("Voir les \(others.count) autres à cocher"))
@@ -254,13 +257,15 @@ extension ReconcileCompareStepView {
             )
             layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(suggestion.name)
+                    Text(flow.title(of: suggestion))
                         .font(PulpeTypography.rowTitle)
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(isStacked ? nil : 2)
-                    Text(verbatim: origin(of: suggestion))
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+                    if let origin = origin(of: suggestion) {
+                        Text(verbatim: origin)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: suggestion.amount.asCurrency(currency))
@@ -281,9 +286,10 @@ extension ReconcileCompareStepView {
         .accessibilityIdentifier("reconcileSuggestion")
     }
 
-    private func origin(of suggestion: Suggestion) -> String {
+    private func origin(of suggestion: Suggestion) -> String? {
         switch suggestion.origin {
         case .plannedThisMonth: AppLocale.string("Prévue ce mois")
+        case .earlierPlanned: nil
         case .date(let date): date.relativeFormatted
         }
     }
@@ -419,8 +425,11 @@ extension ReconcileCompareStepView {
     }
 
     private func check(_ suggestion: Suggestion) async {
-        _ = await flow.check(suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated) {
-            let didCheck = await checking.check(suggestion.target)
+        _ = await flow.check(
+            suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated,
+            reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
+        ) {
+            let didCheck = await checking.check(suggestion)
             if !didCheck {
                 let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
                 toastManager.show(message, type: .error)
@@ -429,7 +438,7 @@ extension ReconcileCompareStepView {
         }
     }
 
-    private func reloadSeparated() async -> [Asset]? {
+    func reloadSeparated() async -> [Asset]? {
         await assetStore.separatedAccounts(currency: currency)
     }
 

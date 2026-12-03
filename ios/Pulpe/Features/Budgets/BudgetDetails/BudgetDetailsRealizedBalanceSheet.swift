@@ -47,6 +47,7 @@ struct BudgetDetailsRealizedBalanceSheet: View {
         guard let budget = coordinator.dataStore.budget else { return nil }
         return ReconcileAccountsSheet.Month(
             budgetId: budget.id,
+            year: budget.year,
             realizedMetrics: coordinator.dataStore.realizedMetrics,
             available: coordinator.dataStore.metrics.remaining,
             hasPointingInFlight: !coordinator.syncStore.syncingBudgetLineIds.isEmpty

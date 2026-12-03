@@ -15,6 +15,7 @@ struct CurrentMonthReconcileSheet: View {
                 ReconcileAccountsSheet(
                     month: .init(
                         budgetId: budget.id,
+                        year: budget.year,
                         realizedMetrics: store.realizedMetrics,
                         available: store.metrics.remaining,
                         hasPointingInFlight: store.hasTogglesInFlight

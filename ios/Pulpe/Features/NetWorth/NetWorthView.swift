@@ -83,7 +83,8 @@ struct NetWorthView: View {
         .sheet(item: $form) { target in
             switch target {
             case .create: AssetFormSheet(asset: nil, currency: baseCurrency)
-            case .edit(let asset): AssetFormSheet(asset: asset, currency: baseCurrency)
+            case .edit(let asset):
+                AssetFormSheet(asset: asset, currency: baseCurrency, assets: store.netWorth?.assets ?? [])
             }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }

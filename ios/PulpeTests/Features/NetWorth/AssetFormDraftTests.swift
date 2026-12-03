@@ -247,4 +247,90 @@ struct AssetFormDraftTests {
         #expect(!AssetFormDraft(asset: existing).showsCreationSource(isEditing: true, accounts: book))
         #expect(draft.showsCreationSource(isEditing: false, accounts: book))
     }
+
+    // MARK: - Holding account (PUL-388)
+
+    private static let pro = TestDataFactory.makeAsset(id: "pro", name: "Compte pro", latestValue: 5000)
+    private static let revolut = TestDataFactory.makeAsset(id: "revolut", name: "Revolut", latestValue: 200)
+    private static let chantier = TestDataFactory.makeAsset(
+        id: "chantier", name: "Chantier Dupont", latestValue: 20000, separatedFromBudget: true,
+        holdingAccountId: "pro"
+    )
+    private static let accounts = [pro, revolut, chantier]
+
+    @Test("the link is sent alone, only when it moved, never once the account counts in the budget again")
+    func holdingAccount_sendsOnlyAChange() {
+        let unlinked = TestDataFactory.makeAsset(id: "chantier", separatedFromBudget: true)
+        var draft = AssetFormDraft(asset: unlinked)
+        #expect(draft.submission(original: unlinked) == .close)
+
+        draft.holdingAccountId = "pro"
+        var link = AssetUpdate()
+        link.holdingAccountId = .some("pro")
+        #expect(draft.submission(original: unlinked) == .edit(AssetEdit(updates: link)))
+
+        var cleared = AssetFormDraft(asset: Self.chantier)
+        cleared.holdingAccountId = nil
+        var none = AssetUpdate()
+        none.holdingAccountId = .some(nil)
+        #expect(cleared.submission(original: Self.chantier) == .edit(AssetEdit(updates: none)))
+
+        var back = AssetFormDraft(asset: Self.chantier)
+        back.countsInBudget = true
+        var reset = AssetUpdate()
+        reset.separatedFromBudget = false
+        #expect(back.submission(original: Self.chantier) == .edit(AssetEdit(updates: reset)))
+    }
+
+    @Test("the field offers the budget's own accounts, never an account of the budget, a debt or no flag")
+    func holdingAccount_shownOnlyOnASeparatedOwnAccount() {
+        let draft = AssetFormDraft(asset: Self.chantier)
+        #expect(draft.showsHoldingAccount(flagEnabled: true, accounts: Self.accounts))
+        #expect(AccountSides.accountChoices(Self.accounts, request: draft.holdingAccountRequest).own.map(\.id)
+            == ["pro", "revolut"])
+        #expect(!draft.showsHoldingAccount(flagEnabled: false, accounts: Self.accounts))
+        #expect(!AssetFormDraft(asset: Self.pro).showsHoldingAccount(flagEnabled: true, accounts: Self.accounts))
+        let debt = TestDataFactory.makeAsset(id: "dette", direction: .owe, separatedFromBudget: true)
+        #expect(!AssetFormDraft(asset: debt).showsHoldingAccount(flagEnabled: true, accounts: Self.accounts))
+    }
+
+    @Test("an account that holds Chantier Dupont opens on what the bank shows, split in two lines")
+    func holder_opensOnTheBankBalance() throws {
+        var draft = AssetFormDraft(asset: Self.pro, assets: Self.accounts)
+        #expect(draft.amount == 25000)
+        #expect(draft.holdsSeparatedMoney)
+        let breakdown = try #require(draft.bankBreakdown)
+        #expect(breakdown.deductions.map(\.name) == ["Chantier Dupont"])
+        #expect(breakdown.deductions.map(\.value) == [20000])
+        #expect(breakdown.forBudget == 5000)
+        #expect(draft.submission(original: Self.pro) == .close)
+
+        draft.amount = 26000
+        #expect(draft.bankBreakdown?.forBudget == 6000)
+        #expect(draft.submission(original: Self.pro) == .edit(AssetEdit(value: 6000)))
+
+        draft.amount = 15000
+        #expect(draft.submission(original: Self.pro) == .edit(AssetEdit(value: -5000)))
+    }
+
+    @Test("without a held account the form is today's; set aside in the same edit, the typed value is saved whole")
+    func holder_withoutHeldMoney_isUnchanged() {
+        let plain = AssetFormDraft(asset: Self.revolut, assets: Self.accounts)
+        #expect(plain.amount == 200)
+        #expect(plain.bankBreakdown == nil)
+
+        var released = AssetFormDraft(asset: Self.pro, assets: Self.accounts)
+        released.countsInBudget = false
+        released.amount = 25000
+        #expect(released.bankBreakdown == nil)
+        var separate = AssetUpdate()
+        separate.separatedFromBudget = true
+        #expect(released.submission(original: Self.pro) == .edit(AssetEdit(updates: separate, value: 25000)))
+
+        let archived = TestDataFactory.makeAsset(
+            id: "chantier", archivedAt: .distantPast, latestValue: 20000, separatedFromBudget: true,
+            holdingAccountId: "pro"
+        )
+        #expect(AssetFormDraft(asset: Self.pro, assets: [Self.pro, archived]).held.isEmpty)
+    }
 }

@@ -437,3 +437,58 @@ private actor Gate {
         waiters = []
     }
 }
+
+// MARK: - Separated accounts held by a row (PUL-388)
+
+extension ReconcileAccountsFlowTests {
+    private static let pro = TestDataFactory.makeAsset(id: "pro", name: "Compte pro", inPulpe: true, latestValue: 5000)
+    private static let chantier = TestDataFactory.makeAsset(
+        id: "chantier", name: "Chantier Dupont", latestValue: 20000, separatedFromBudget: true,
+        holdingAccountId: "pro"
+    )
+    private static let commun = TestDataFactory.makeAsset(
+        id: "commun", name: "Compte commun", latestValue: 3000, separatedFromBudget: true
+    )
+
+    private func makeHoldingFlow(restoring draft: ReconcileAccountsFlow.Draft? = nil) -> ReconcileAccountsFlow {
+        ReconcileAccountsFlow(
+            budgetId: "budget-current", entryName: "Écart avec mes comptes",
+            createTransaction: { _ in throw CancellationError() }, onAdjustmentCreated: { _ in },
+            onCompleted: { _ in }, netWorthAccounts: [Self.pro], separatedAccounts: [Self.chantier, Self.commun],
+            restoring: draft, now: { Self.now }
+        )
+    }
+
+    @Test("the account held by the Compte pro row starts chosen, so 25 000 at the bank leaves no gap")
+    func init_choosesTheAccountsHeldByARow() throws {
+        let flow = makeHoldingFlow()
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+
+        flow.accounts[0].amountText = "25000"
+        flow.compare()
+        let comparison = try #require(flow.comparison(realizedBalance: 5000, lines: [], transactions: []))
+        #expect(comparison.gap == 0)
+        #expect(comparison.deductions.map(\.name) == ["Chantier Dupont"])
+    }
+
+    @Test("removing the Compte pro row unchecks what it held, adding it back checks it again")
+    func rowChange_followsWhatItHolds() throws {
+        let flow = makeHoldingFlow()
+        let row = try #require(flow.accounts.first?.id)
+
+        flow.removeAccount(id: row)
+        #expect(flow.chosenSeparatedIds.isEmpty)
+
+        flow.addAsset(Self.pro)
+        #expect(flow.chosenSeparatedIds == ["chantier"])
+    }
+
+    @Test("a lock-time draft keeps the user's own choice, never seeded again")
+    func draft_keepsItsOwnChoice() throws {
+        let flow = makeHoldingFlow()
+        flow.toggleSeparated(id: "chantier")
+        let draft = try #require(flow.draft)
+
+        #expect(makeHoldingFlow(restoring: draft).chosenSeparatedIds.isEmpty)
+    }
+}

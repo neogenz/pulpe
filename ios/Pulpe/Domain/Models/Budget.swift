@@ -101,6 +101,18 @@ struct SeparatedAccountMovements: Decodable, Equatable, Sendable, Identifiable {
     var id: String { accountId }
 }
 
+/// What is left to point on the separated accounts in one month before the compared one (PUL-388).
+struct EarlierSeparatedMonth: Decodable, Equatable, Sendable {
+    let budgetId: String
+    let month: Int
+    let year: Int
+    let separatedAccounts: [SeparatedAccountMovements]
+}
+
+struct EarlierSeparatedMovementsResponse: Decodable {
+    let data: [EarlierSeparatedMonth]
+}
+
 struct BudgetDetails: Decodable {
     let budget: Budget
     var transactions: [Transaction]

@@ -64,8 +64,13 @@ final class ReconcileAccountsFlow {
     /// The separated accounts « Choisir » offers, with the value they have now. Empty with
     /// « Mon patrimoine » off or unread.
     private(set) var separatedAccounts: [Asset]
-    /// The ones chosen in this comparison, kept by the lock-time draft and by nothing else (CA6).
+    /// The ones chosen in this comparison: those whose « Son argent est sur » is one of the rows at the start
+    /// (PUL-388), then what the user changes. Kept by the lock-time draft and by nothing else (CA6).
     private(set) var chosenSeparatedIds: Set<String> = []
+    /// The year of the compared month: an earlier month of another year says its year.
+    @ObservationIgnored let comparedYear: Int?
+    /// What is left to point on the separated accounts before the compared month, newest first (PUL-388).
+    private(set) var earlier: [EarlierSeparatedMonth] = []
 
     init(
         budgetId: String,
@@ -77,9 +82,11 @@ final class ReconcileAccountsFlow {
         separatedAccounts: [Asset] = [],
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = [],
         restoring draft: Draft? = nil,
+        comparedYear: Int? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.budgetId = budgetId
+        self.comparedYear = comparedYear
         self.separatedAccounts = separatedAccounts
         // The accounts followed so far open the sheet, one row each, then the free rows of last time.
         let seeded = (netWorthAccounts ?? []).filter(\.inPulpe).map {
@@ -97,7 +104,11 @@ final class ReconcileAccountsFlow {
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
-            self.assetIds = Dictionary(uniqueKeysWithValues: seeded.map { ($0.account.id, $0.asset.id) })
+            let seededIds = Dictionary(uniqueKeysWithValues: seeded.map { ($0.account.id, $0.asset.id) })
+            self.assetIds = seededIds
+            chosenSeparatedIds = Set(
+                AccountSides.accountsHeldOn(separatedAccounts, holdingIds: Array(seededIds.values)).map(\.id)
+            )
         }
         self.entryName = entryName
         self.createTransaction = createTransaction
@@ -204,6 +215,7 @@ final class ReconcileAccountsFlow {
         let account = AccountReconciliation.Account(label: asset.name, isOwed: asset.direction == .owe)
         accounts.append(account)
         assetIds[account.id] = asset.id
+        chosenSeparatedIds.formUnion(heldIds(on: asset.id))
         return account.id
     }
 
@@ -218,7 +230,13 @@ final class ReconcileAccountsFlow {
     /// when I finish, as it always did, and is never archived or edited.
     func removeAccount(id: AccountReconciliation.Account.ID) {
         accounts.removeAll { $0.id == id }
+        if let assetId = assetIds[id] { chosenSeparatedIds.subtract(heldIds(on: assetId)) }
         assetIds[id] = nil
+    }
+
+    /// What a followed account holds: it is chosen with its row and no longer without it (PUL-388).
+    private func heldIds(on assetId: String) -> [String] {
+        AccountSides.accountsHeldOn(separatedAccounts, holdingIds: [assetId]).map(\.id)
     }
 
     func hasInvalidAmount(id: AccountReconciliation.Account.ID) -> Bool {
@@ -231,6 +249,12 @@ final class ReconcileAccountsFlow {
 
     func toggleSeparated(id: String) {
         if !chosenSeparatedIds.insert(id).inserted { chosenSeparatedIds.remove(id) }
+    }
+
+    /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
+    func take(id: String, reloadSeparated: () async -> [Asset]?) async {
+        chosenSeparatedIds.insert(id)
+        await reloadSeparatedValues(using: reloadSeparated)
     }
 
     func updateSeparated(_ accounts: [Asset]) {
@@ -269,6 +293,7 @@ final class ReconcileAccountsFlow {
     func check(
         _ suggestion: Suggestion, realizedBalance: Decimal,
         reloadSeparated: () async -> [Asset]? = { nil },
+        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
         using toggle: () async -> Bool
     ) async -> Bool {
         guard isChecking else { return false }
@@ -276,6 +301,10 @@ final class ReconcileAccountsFlow {
         let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
         guard await toggle() else { return false }
         await reloadSeparatedValues(using: reloadSeparated)
+        if suggestion.earlierMonth != nil {
+            forgetEarlier(suggestion.target)
+            await loadEarlier(using: reloadEarlier)
+        }
         if beforeChecks?.compared == nil {
             beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
         }
@@ -295,6 +324,33 @@ final class ReconcileAccountsFlow {
             isSeparatedReloadFailed = false
         } else {
             isSeparatedReloadFailed = true
+        }
+    }
+
+    /// Read at opening and after an earlier pointing. Nothing is asked without a separated account, and a
+    /// failed read keeps what was shown: the month's own items still compare.
+    func loadEarlier(using load: () async -> [EarlierSeparatedMonth]?) async {
+        guard !separatedAccounts.isEmpty, let months = await load() else { return }
+        earlier = months
+    }
+
+    /// A pointed item leaves the list at once, before the read that confirms it.
+    private func forgetEarlier(_ target: Suggestion.Target) {
+        let pointed: (line: String?, transaction: String?) = switch target {
+        case .budgetLine(let line): (line.id, nil)
+        case .transaction(let transaction): (nil, transaction.id)
+        }
+        earlier = earlier.map { month in
+            EarlierSeparatedMonth(
+                budgetId: month.budgetId, month: month.month, year: month.year,
+                separatedAccounts: month.separatedAccounts.map { section in
+                    SeparatedAccountMovements(
+                        accountId: section.accountId, accountName: section.accountName,
+                        budgetLines: section.budgetLines.filter { $0.id != pointed.line },
+                        transactions: section.transactions.filter { $0.id != pointed.transaction }
+                    )
+                }
+            )
         }
     }
 

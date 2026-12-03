@@ -35,9 +35,9 @@ struct AssetFormSheet: View {
         case type
     }
 
-    init(asset: Asset?, currency: SupportedCurrency) {
+    init(asset: Asset?, currency: SupportedCurrency, assets: [Asset] = []) {
         self.asset = asset
-        let draft = asset.map(AssetFormDraft.init(asset:)) ?? AssetFormDraft(currency: currency)
+        let draft = asset.map { AssetFormDraft(asset: $0, assets: assets) } ?? AssetFormDraft(currency: currency)
         _draft = State(initialValue: draft)
         _amountText = State(initialValue: asset == nil ? "" : draft.amount.map { "\($0)" } ?? "")
     }
@@ -47,6 +47,11 @@ struct AssetFormSheet: View {
     private var title: String {
         if let asset { return AppLocale.string("Modifier \(asset.name)") }
         return AppLocale.string("Ajouter à mon patrimoine")
+    }
+
+    /// « À la banque » while the account holds separated money: what I type is the bank's figure.
+    private var amountTitle: String {
+        draft.holdsSeparatedMoney ? AppLocale.string("À la banque") : AppLocale.string("Valeur actuelle")
     }
 
     private var typeOptions: AssetFormDraft.TypeOptions {
@@ -69,16 +74,20 @@ struct AssetFormSheet: View {
                 amountText: $amountText,
                 focus: $focus,
                 field: .amount,
-                hint: AppLocale.string("Valeur actuelle"),
+                hint: amountTitle,
                 currency: draft.currency,
-                caption: asset?.lastEntryCaption() ?? AppLocale.string("Valeur actuelle")
+                caption: draft.holdsSeparatedMoney ? amountTitle : asset?.lastEntryCaption() ?? amountTitle
             )
             if draft.direction == .own { overdraftToggle }
+            if let breakdown = draft.bankBreakdown {
+                AssetBankBreakdownLines(breakdown: breakdown, currency: draft.currency)
+            }
             nameField
             directionAndCurrency
             typeBlock
             if featureFlags.isNetWorthEnabled { countsInBudgetBlock }
             AssetCreationSourceField(draft: draft, selection: $draft.fundedFromAssetId, isEditing: isEditing)
+            AssetHoldingAccountField(draft: draft, selection: $draft.holdingAccountId)
             if let errorMessage {
                 ErrorBanner(message: errorMessage) { self.errorMessage = nil }
             }

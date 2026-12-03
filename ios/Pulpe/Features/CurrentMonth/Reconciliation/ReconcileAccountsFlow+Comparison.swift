@@ -10,16 +10,25 @@ extension ReconcileAccountsFlow {
             case budgetLine(BudgetLine)
         }
 
-        /// The second line: « Prévue ce mois » or the date.
+        /// The second line: « Prévue ce mois » or the date; nothing for a prévision of an earlier month.
         enum Origin: Equatable {
             case plannedThisMonth
+            case earlierPlanned
             case date(Date)
+        }
+
+        /// The month of an item the separated accounts left unpointed before the compared one (PUL-388).
+        struct EarlierMonth: Equatable {
+            let month: Int
+            let year: Int
         }
 
         let target: Target
         let name: String
         let amount: Decimal
-        let origin: Origin
+        var origin: Origin
+        /// Set for an earlier month's item: its row reads « Carreleur, octobre ».
+        var earlierMonth: EarlierMonth?
         /// Checking it alone settles the gap, and its amount is the gap to the cent.
         let isExact: Bool
 
@@ -63,6 +72,8 @@ extension ReconcileAccountsFlow {
     struct Comparison: Equatable {
         /// « À la banque »: the typed total.
         let accounts: Decimal
+        /// The unchecked separated accounts worth exactly the gap: « son argent est sur ce compte ? » (PUL-388).
+        let gapMatches: [Asset]
         /// One « Dont » line per chosen separated account. Empty: the step reads « Sur tes comptes ».
         let deductions: [AccountReconciliation.SeparatedDeduction]
         /// « Pour ton budget »: the bank minus the chosen accounts.
@@ -91,6 +102,9 @@ extension ReconcileAccountsFlow {
         guard let totalCents, let breakdown = bankBreakdown(realizedBalance: realizedBalance) else { return nil }
         let gap = breakdown.gap
         let separated = separated(in: separatedSections, currency: currency)
+        let gapMatches = AccountReconciliation.gapMatchingAccounts(
+            gap: gap, offered: separatedAccounts, chosenIds: Array(chosenSeparatedIds)
+        )
         let candidates = AccountReconciliation.rankedPointingCandidates(
             gap: gap, lines: lines, transactions: transactions, separated: separated
         )
@@ -104,22 +118,23 @@ extension ReconcileAccountsFlow {
             switch candidate.source {
             case .budgetLine:
                 return allLines.first { $0.id == candidate.id }.map {
-                    Suggestion(
+                    stamped(Suggestion(
                         target: .budgetLine($0), name: $0.name, amount: $0.amount,
                         origin: .plannedThisMonth, isExact: settles && $0.amount.rounded(2) == target
-                    )
+                    ))
                 }
             case .transaction:
                 return allTransactions.first { $0.id == candidate.id }.map {
-                    Suggestion(
+                    stamped(Suggestion(
                         target: .transaction($0), name: $0.name, amount: $0.amount,
                         origin: .date($0.transactionDate), isExact: settles && $0.amount.rounded(2) == target
-                    )
+                    ))
                 }
             }
         }
         return Comparison(
-            accounts: breakdown.bank, deductions: breakdown.deductions, forBudget: breakdown.forBudget,
+            accounts: breakdown.bank, gapMatches: gapMatches,
+            deductions: breakdown.deductions, forBudget: breakdown.forBudget,
             realized: realizedBalance, realizedBefore: realizedBefore(realizedBalance),
             compared: breakdown.compared, gap: gap,
             suggestions: suggestions,
@@ -129,6 +144,45 @@ extension ReconcileAccountsFlow {
             found: found(compared: breakdown.compared, bank: breakdown.bank),
             nextPayDay: salary.nextPayDay
         )
+    }
+
+    /// The month an earlier item is read in, set on its suggestion; the month's own items come back as they are.
+    func stamped(_ suggestion: Suggestion) -> Suggestion {
+        var stamped = suggestion
+        for month in earlier where month.separatedAccounts.contains(where: { section in
+            section.budgetLines.contains { "bl-\($0.id)" == suggestion.id }
+                || section.transactions.contains { "tx-\($0.id)" == suggestion.id }
+        }) {
+            stamped.earlierMonth = .init(month: month.month, year: month.year)
+            if case .budgetLine = suggestion.target { stamped.origin = .earlierPlanned }
+        }
+        return stamped
+    }
+
+    /// An item of a « Voir les autres » list as a row, with its month when it comes from an earlier one.
+    func suggestion(for item: CurrentMonthStore.CheckableItem) -> Suggestion {
+        stamped(Suggestion(item))
+    }
+
+    /// « sur un de ces comptes » once several balances are typed; hidden amounts keep the question readable.
+    static func gapMatchQuestion(
+        for account: Asset, currency: SupportedCurrency, hidesAmounts: Bool, manyBalanceRows: Bool
+    ) -> String {
+        if hidesAmounts {
+            return AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur ce compte ?")
+        }
+        let value = account.latestValue.asInlineCurrency(currency)
+        return manyBalanceRows
+            ? AppLocale.string("\(account.name) vaut \(value) : son argent est sur un de ces comptes ?")
+            : AppLocale.string("\(account.name) vaut \(value) : son argent est sur ce compte ?")
+    }
+
+    /// « Carreleur, octobre »: the item's name, then its month (and year when it is not the compared one's).
+    func title(of suggestion: Suggestion) -> String {
+        guard let earlierMonth = suggestion.earlierMonth else { return suggestion.name }
+        let month = Formatters.monthNameInText(for: earlierMonth.month)
+        let shown = comparedYear.map { $0 != earlierMonth.year } ?? false ? "\(month) \(earlierMonth.year)" : month
+        return AppLocale.string("\(suggestion.name), \(shown)")
     }
 
     /// Whether the salary may be early, and the day the next budget month starts as the period rules date
@@ -185,9 +239,10 @@ extension ReconcileAccountsFlow {
     private func separated(
         in sections: [SeparatedAccountMovements], currency: SupportedCurrency
     ) -> AccountReconciliation.Separated? {
-        chosenSeparated.isEmpty ? nil : AccountReconciliation.Separated(
-            accounts: chosenSeparated, lines: sections.flatMap(\.budgetLines),
-            transactions: sections.flatMap(\.transactions), baseCurrency: currency, now: now()
+        let all = sections + earlier.flatMap(\.separatedAccounts)
+        return chosenSeparated.isEmpty ? nil : AccountReconciliation.Separated(
+            accounts: chosenSeparated, lines: all.flatMap(\.budgetLines),
+            transactions: all.flatMap(\.transactions), baseCurrency: currency, now: now()
         )
     }
 
@@ -225,5 +280,12 @@ extension ReconcileAccountsFlow {
     func verdict(realizedBalance: Decimal) -> AccountReconciliation.Verdict? {
         guard let totalCents, let breakdown = bankBreakdown(realizedBalance: realizedBalance) else { return nil }
         return AccountReconciliation.verdict(totalCents: totalCents, realizedBalance: breakdown.compared)
+    }
+}
+
+enum ReconcileEarlierMovements {
+    /// What is left to point before the compared month; `nil` when the read fails, which blocks nothing.
+    static func read(budgetId: String) -> () async -> [EarlierSeparatedMonth]? {
+        { try? await BudgetService.shared.fetchEarlierSeparatedMovements(budgetId: budgetId) }
     }
 }

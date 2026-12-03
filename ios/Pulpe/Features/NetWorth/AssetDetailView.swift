@@ -37,7 +37,9 @@ struct AssetDetailView: View {
         .task { await model.load() }
         .sheet(isPresented: $isEditing, onDismiss: editDismissed) {
             if let asset = model.asset {
-                AssetFormSheet(asset: asset, currency: store.totals?.baseCurrency ?? .chf)
+                AssetFormSheet(
+                    asset: asset, currency: store.totals?.baseCurrency ?? .chf, assets: store.netWorth?.assets ?? []
+                )
             }
         }
         .sheet(item: $transferTarget, onDismiss: editDismissed) {

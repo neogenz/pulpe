@@ -75,6 +75,34 @@ extension ReconcileCompareStepView {
         }
     }
 
+    /// The gap is worth exactly a separated account I did not choose: its money may still be in the bank balance
+    /// (PUL-388). One card per account; « Oui, le retirer » chooses it like « Choisir » does.
+    @ViewBuilder
+    func gapMatchCards(_ matches: [Asset]) -> some View {
+        ForEach(matches) { account in
+            FormCard {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    Text(verbatim: ReconcileAccountsFlow.gapMatchQuestion(
+                        for: account, currency: currency, hidesAmounts: amountsHidden,
+                        manyBalanceRows: flow.accounts.filter { !$0.isOwed }.count > 1
+                    ))
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(AppLocale.string("Oui, le retirer")) {
+                        Task { await flow.take(id: account.id, reloadSeparated: reloadSeparated) }
+                    }
+                    .secondaryButtonStyle(size: .small)
+                    .disabled(flow.isChecking || flow.isSubmitting)
+                    .accessibilityIdentifier("reconcileTakeSeparatedButton")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, DesignTokens.Spacing.lg)
+            }
+            .accessibilityIdentifier("reconcileGapMatch")
+        }
+    }
+
     /// Why « Disponible à dépenser » and the compared figure differ once they match.
     func matchedCard(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
         let breakdown = AccountReconciliation.matchedBreakdown(

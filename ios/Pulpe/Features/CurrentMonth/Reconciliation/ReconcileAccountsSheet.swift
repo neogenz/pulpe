@@ -11,12 +11,32 @@ struct ReconciliationChecking {
     /// The month's movements of each separated account: the ones of the accounts chosen in the comparison are offered.
     var separatedSections: [SeparatedAccountMovements] = []
     let toggle: @MainActor (CurrentMonthStore.CheckableItem) async -> Bool
+    /// Points an item of an earlier month, which no screen of the loaded month holds (PUL-388).
+    var toggleEarlier: @MainActor (ReconcileAccountsFlow.Suggestion.Target) async -> Bool = Self.toggleOnServer
 
     @MainActor
     func check(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
         switch target {
         case .transaction(let transaction): await toggle(.transaction(transaction))
         case .budgetLine(let line): await toggle(.budgetLine(line))
+        }
+    }
+
+    @MainActor
+    func check(_ suggestion: ReconcileAccountsFlow.Suggestion) async -> Bool {
+        suggestion.earlierMonth == nil ? await check(suggestion.target) : await toggleEarlier(suggestion.target)
+    }
+
+    @MainActor
+    private static func toggleOnServer(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
+        do {
+            switch target {
+            case .transaction(let transaction): _ = try await TransactionService.shared.toggleCheck(id: transaction.id)
+            case .budgetLine(let line): _ = try await BudgetLineService.shared.toggleCheck(id: line.id)
+            }
+            return true
+        } catch {
+            return false
         }
     }
 
@@ -36,6 +56,8 @@ struct ReconcileAccountsSheet: View {
     /// The loaded month, read again on every render.
     struct Month {
         let budgetId: String
+        /// The compared month's year: an earlier month of another year says its year.
+        var year: Int?
         let realizedMetrics: BudgetFormulas.RealizedMetrics
         /// « Disponible à dépenser » now.
         let available: Decimal
@@ -90,7 +112,8 @@ struct ReconcileAccountsSheet: View {
             netWorthAccounts: accountChoices.map { $0.own + $0.owe },
             separatedAccounts: accountChoices?.separated ?? [],
             freeAccounts: freeAccounts,
-            restoring: draft
+            restoring: draft,
+            comparedYear: month.year
         ))
     }
 
@@ -150,6 +173,7 @@ struct ReconcileAccountsSheet: View {
         .onChange(of: flow.shouldClose(loadedBudgetId: month.budgetId)) { _, shouldClose in
             if shouldClose { dismiss() }
         }
+        .task { await flow.loadEarlier(using: ReconcileEarlierMovements.read(budgetId: month.budgetId)) }
         .onDisappear { onLeave?(flow.draft) }
         .appliesAccountLinks(of: flow)
         .suppressesTips()

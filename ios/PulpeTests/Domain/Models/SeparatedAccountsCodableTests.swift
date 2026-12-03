@@ -90,4 +90,19 @@ struct SeparatedAccountsCodableTests {
         #expect(json.contains(#""separatedFromBudget":true"#))
         #expect(!update.contains("separatedFromBudget"))
     }
+
+    @Test
+    func earlierSeparatedMonths_decodeTheirMonthAndSections() throws {
+        let json = """
+        {"success": true, "data": [{"budgetId": "b10", "month": 10, "year": 2026,
+          "separatedAccounts": [{"accountId": "chantier", "accountName": "Chantier Dupont",
+                                 "budgetLines": [\(line)], "transactions": []}]}]}
+        """
+
+        let read = try decoder().decode(EarlierSeparatedMovementsResponse.self, from: Data(json.utf8)).data
+
+        #expect(read.map(\.month) == [10])
+        #expect(read.first?.year == 2026)
+        #expect(read.first?.separatedAccounts.first?.budgetLines.map(\.name) == ["Carreleur"])
+    }
 }

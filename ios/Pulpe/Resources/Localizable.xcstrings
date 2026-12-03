@@ -1,6 +1,75 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "%@ a la valeur de l'écart : son argent est sur ce compte ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat den Wert der Differenz: liegt sein Geld auf diesem Konto?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is worth the gap: is its money on this account?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha il valore dello scarto: i suoi soldi sono su questo conto?"
+          }
+        }
+      }
+    },
+    "%@ vaut %@ : son argent est sur un de ces comptes ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist %@ wert: liegt sein Geld auf einem dieser Konten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is worth %@: is its money on one of these accounts?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vale %@: i suoi soldi sono su uno di questi conti?"
+          }
+        }
+      }
+    },
+    "%@ vaut %@ : son argent est sur ce compte ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist %@ wert: liegt sein Geld auf diesem Konto?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is worth %@: is its money on this account?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vale %@: i suoi soldi sono su questo conto?"
+          }
+        }
+      }
+    },
     "%@ de différence" : {
       "localizations" : {
         "de" : {
@@ -614,6 +683,29 @@
         }
       }
     },
+    "Le compte du budget où cet argent se trouve à la banque." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The budget account where this money sits at the bank."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il conto del budget dove si trovano questi soldi in banca."
+          }
+        }
+      }
+    },
     "Ma banque" : {
       "localizations" : {
         "de" : {
@@ -728,6 +820,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valuta Pulpe"
+          }
+        }
+      }
+    },
+    "Oui, le retirer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, abziehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, take it out"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sì, toglilo"
           }
         }
       }
@@ -1141,6 +1256,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le sue spese toccano solo questo conto"
+          }
+        }
+      }
+    },
+    "Son argent est sur" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sein Geld liegt auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its money is on"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I suoi soldi sono su"
           }
         }
       }

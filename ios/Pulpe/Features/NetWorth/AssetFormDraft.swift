@@ -14,12 +14,22 @@ struct AssetFormDraft: Equatable {
     var countsInBudget = true
     /// « Cet argent est sur un de tes comptes ? » (PUL-393): the account that funds a new separated one.
     var fundedFromAssetId: String?
+    /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits at the bank.
+    var holdingAccountId: String?
+    /// The account being edited; `nil` on a creation.
+    private(set) var accountId: String?
+    /// The separated accounts this budget account holds (PUL-388): its bank balance includes their money.
+    private(set) var held: [Asset] = []
 
     init(currency: SupportedCurrency = .chf) {
         self.currency = currency
     }
 
-    init(asset: Asset) {
+    /// `assets` are the accounts of « Mon patrimoine »: an account that holds separated money opens on the
+    /// balance its bank shows (PUL-388), and `submission` saves what is left for the budget.
+    init(asset: Asset, assets: [Asset] = []) {
+        accountId = asset.id
+        holdingAccountId = asset.holdingAccountId
         name = asset.name
         direction = asset.direction
         currency = asset.currency
@@ -27,6 +37,14 @@ struct AssetFormDraft: Equatable {
         amount = asset.latestValue.magnitude
         isOverdraft = asset.direction == .own && asset.latestValue < 0
         countsInBudget = !asset.separatedFromBudget
+        if asset.direction == .own, !asset.separatedFromBudget {
+            held = AccountSides.accountsHeldOn(assets, holdingIds: [asset.id])
+        }
+        if !held.isEmpty {
+            let bank = AccountReconciliation.bankBalance(of: asset, held: held)
+            amount = bank.magnitude
+            isOverdraft = bank < 0
+        }
     }
 
     /// Shown under the setting once it is off (CA1).
@@ -155,7 +173,12 @@ struct AssetFormDraft: Equatable {
             edit.updates = updates
         }
         if category != .existing(id: original.categoryId) { edit.category = category }
-        if let signedValue, signedValue != original.latestValue { edit.value = signedValue }
+        if !countsInBudget, holdingAccountId != original.holdingAccountId {
+            var updates = edit.updates ?? AssetUpdate()
+            updates.holdingAccountId = .some(holdingAccountId)
+            edit.updates = updates
+        }
+        if let value = valueToSave, value != original.latestValue { edit.value = value }
         return edit == AssetEdit() ? .close : .edit(edit)
     }
 }
@@ -209,4 +232,33 @@ extension AssetFormDraft {
             "\(account.name) passera de \(before) à \(after)", locale: AppLocale.uiLocale(for: language)
         )
     }
+}
+
+// MARK: - Holding account (PUL-388)
+
+extension AssetFormDraft {
+    var holdingAccountRequest: AccountListRequest {
+        .holdingAccount(accountId: accountId, currency: currency, selectedId: holdingAccountId)
+    }
+
+    /// « Son argent est sur »: on a separated account of mine, while the list has an account to offer.
+    func showsHoldingAccount(flagEnabled: Bool, accounts: [Asset]) -> Bool {
+        flagEnabled && direction == .own && !countsInBudget
+            && !AccountSides.accountChoices(accounts, request: holdingAccountRequest).isEmpty
+    }
+
+    /// The value is the bank's figure, not the account's own: set aside in the same edit, it holds nothing any more.
+    var holdsSeparatedMoney: Bool { countsInBudget && !held.isEmpty }
+
+    /// The typed bank balance split into what the held accounts take and what is left for the budget.
+    var bankBreakdown: AccountReconciliation.BankBreakdown? {
+        guard holdsSeparatedMoney, let signedValue else { return nil }
+        return AccountReconciliation.bankBreakdown(
+            totalCents: NSDecimalNumber(decimal: signedValue.rounded(2) * 100).intValue,
+            realizedBalance: 0, chosen: held
+        )
+    }
+
+    /// What saving records as the value: « Pour ton budget » for an account that holds, else what was typed.
+    fileprivate var valueToSave: Decimal? { bankBreakdown?.forBudget ?? signedValue }
 }

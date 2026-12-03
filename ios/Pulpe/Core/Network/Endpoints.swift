@@ -28,6 +28,7 @@ enum Endpoint {
     case budgetsGenerate
     case budget(id: String)
     case budgetDetails(id: String)
+    case earlierSeparatedMovements(budgetId: String)
     case budgetDelete(id: String, confirmLinks: Bool)
     case budgetDeletionImpact(id: String)
     case budgetsExport
@@ -149,6 +150,7 @@ enum Endpoint {
         case .budgetsGenerate: return "/budgets/generate"
         case .budget(let id): return "/budgets/\(id)"
         case .budgetDetails(let id): return "/budgets/\(id)/details"
+        case .earlierSeparatedMovements(let id): return "/budgets/\(id)/earlier-separated-movements"
         case .budgetDelete(let id, _): return "/budgets/\(id)"
         case .budgetDeletionImpact(let id): return "/budgets/\(id)/deletion-impact"
         case .budgetsExport: return "/budgets/export"
@@ -254,9 +256,9 @@ enum Endpoint {
              .assetSnapshots, .assetTransfers, .assetCategories:
             return .post
 
-        case .validateSession, .userProfile, .budget, .budgetDetails, .budgetDeletionImpact, .budgetsExport,
-             .budgetLine, .budgetLinesSpreadOccurrences, .transaction, .template, .templateUsage, .templateLine,
-             .transactionsByBudget, .transactionsExists, .budgetsSparse, .feedbackStatus,
+        case .validateSession, .userProfile, .budget, .budgetDetails, .earlierSeparatedMovements,
+             .budgetDeletionImpact, .budgetsExport, .budgetLine, .budgetLinesSpreadOccurrences, .transaction, .template,
+             .templateUsage, .templateLine, .transactionsByBudget, .transactionsExists, .budgetsSparse, .feedbackStatus,
              .savingsGoals, .savingsGoal, .savingsGoalProgress,
              .savingsGoalFutureLines, .savingsGoalDeletionImpact,
              .savingsGoalWithdrawalOptions, .savingsGoalWithdrawals,
