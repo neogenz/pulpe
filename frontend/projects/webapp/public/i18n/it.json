@@ -1622,7 +1622,11 @@
       "fundedFromNone": "No",
       "fundedFromEffect": "{{name}} passerà da {{before}} a {{after}}",
       "holdingAccount": "I suoi soldi sono su",
-      "holdingAccountHint": "Il conto del budget dove si trovano questi soldi in banca."
+      "holdingAccountHint": "Il conto del budget dove si trovano questi soldi in banca.",
+      "fundedFromBudget": "Questi soldi contano già nel tuo budget?",
+      "fundedFromBudgetYes": "Sì",
+      "fundedFromBudgetNo": "No",
+      "fundedFromBudgetYesEffect": "Lo registro come spesa questo mese: il tuo disponibile scende di {{amount}}."
     },
     "value": {
       "lastValue": "Il tuo ultimo inserimento: {{amount}}, il {{date}}",

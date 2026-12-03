@@ -124,6 +124,36 @@ describe('AssetApi', () => {
     expect((await response).data.name).toBe('Cash');
   });
 
+  it.each([true, false, undefined])(
+    'create$ with fundedFromBudget %s marks the budget stale only for « Oui »',
+    async (fundedFromBudget) => {
+      const budgets = TestBed.inject(BudgetApi).cache;
+      const before = budgets.version();
+      const response = firstValueFrom(
+        api.create$({
+          name: 'Chantier Martin',
+          categoryId: CATEGORY_ID,
+          currency: 'CHF',
+          direction: 'own',
+          inPulpe: false,
+          separatedFromBudget: true,
+          value: 3000,
+          ...(fundedFromBudget !== undefined && { fundedFromBudget }),
+        }),
+      );
+      httpTesting
+        .expectOne(`${BASE_URL}/assets`)
+        .flush({ success: true, data: netWorth.assets[0] });
+      await response;
+
+      if (fundedFromBudget === true) {
+        expect(budgets.version()).toBeGreaterThan(before);
+      } else {
+        expect(budgets.version()).toBe(before);
+      }
+    },
+  );
+
   it('update$ PATCHes only the given fields', async () => {
     const response = firstValueFrom(api.update$(ASSET_ID, { archived: true }));
 

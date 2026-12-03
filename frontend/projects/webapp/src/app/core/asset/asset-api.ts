@@ -89,12 +89,16 @@ export class AssetApi {
   }
 
   create$(asset: AssetCreate): Observable<AssetResponse> {
-    return this.#api.post$(
-      '/assets',
-      asset,
-      assetResponseSchema,
-      assetCreateSchema,
-    );
+    return this.#api
+      .post$('/assets', asset, assetResponseSchema, assetCreateSchema)
+      .pipe(
+        tap(() => {
+          // « Oui » writes a pointed Dépense in the current month.
+          if (asset.fundedFromBudget === true) {
+            this.#budgetApi.cache.invalidate(['budget']);
+          }
+        }),
+      );
   }
 
   /** The figures to announce before the setting is saved; never cached. */

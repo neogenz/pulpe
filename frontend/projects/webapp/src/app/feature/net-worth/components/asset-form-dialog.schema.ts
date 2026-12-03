@@ -4,6 +4,7 @@ import {
   toCents,
   assetUpdateSchema,
   isAccountOffered,
+  offersBudgetFunding,
   type AccountListRequest,
   type Asset,
   type AssetCategory,
@@ -34,6 +35,8 @@ export interface AssetFormValue {
   fundedFromAssetId: string | null;
   /** « Son argent est sur »: the budget account that holds a separated account's money, `null` for « Aucun ». */
   holdingAccountId: string | null;
+  /** « Cet argent compte-t-il déjà dans ton budget ? »: `null` until the person answers, no default. */
+  fundedFromBudget: boolean | null;
 }
 
 export const NEW_CATEGORY_PREFIX = 'new:';
@@ -127,14 +130,56 @@ export function creationSourceRequest(
 /** The budget accounts a separated account's money can be on (PUL-388). */
 export function holdingAccountRequest(
   value: AssetFormValue,
-  original: Asset,
+  original: Asset | null,
 ): AccountListRequest {
-  return {
-    list: 'holdingAccount',
-    accountId: original.id,
+  return original
+    ? {
+        list: 'holdingAccount',
+        accountId: original.id,
+        currency: value.currency,
+        selectedId: original.holdingAccountId,
+      }
+    : { list: 'holdingAccount', currency: value.currency };
+}
+
+/** The source the money comes from, while the list still offers it (see `buildAssetCreate`). */
+export function offeredFundedFromId(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+): string | undefined {
+  return value.fundedFromAssetId !== null &&
+    isAccountOffered(
+      accounts,
+      creationSourceRequest(value),
+      value.fundedFromAssetId,
+    )
+    ? value.fundedFromAssetId
+    : undefined;
+}
+
+/** « Cet argent compte-t-il déjà dans ton budget ? » is shown for this form. */
+export function asksBudgetFunding(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return offersBudgetFunding({
+    fundedFromAssetId: offeredFundedFromId(value, accounts),
     currency: value.currency,
-    selectedId: original.holdingAccountId,
-  };
+    baseCurrency,
+  });
+}
+
+/** The question is shown and still has no answer: « Ajouter » waits. */
+export function needsBudgetFundingAnswer(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return (
+    value.fundedFromBudget === null &&
+    asksBudgetFunding(value, accounts, baseCurrency)
+  );
 }
 
 /**
@@ -145,16 +190,23 @@ export function holdingAccountRequest(
 export function buildAssetCreate(
   value: AssetFormValue,
   accounts: readonly SideAccount[] = [],
+  baseCurrency: SupportedCurrency = value.currency,
 ): AssetCreateRequest {
-  const fundedFromAssetId =
-    value.fundedFromAssetId !== null &&
+  const fundedFromAssetId = offeredFundedFromId(value, accounts);
+  const holdingAccountId =
+    value.holdingAccountId !== null &&
+    value.direction === 'own' &&
+    !value.countedInBudget &&
     isAccountOffered(
       accounts,
-      creationSourceRequest(value),
-      value.fundedFromAssetId,
+      holdingAccountRequest(value, null),
+      value.holdingAccountId,
     )
-      ? value.fundedFromAssetId
+      ? value.holdingAccountId
       : undefined;
+  const fundedFromBudget = asksBudgetFunding(value, accounts, baseCurrency)
+    ? (value.fundedFromBudget ?? undefined)
+    : undefined;
   return {
     asset: assetCreateWithoutCategorySchema.parse({
       name: value.name,
@@ -163,6 +215,8 @@ export function buildAssetCreate(
       value: signedValue(value),
       separatedFromBudget: !value.countedInBudget,
       ...(fundedFromAssetId && { fundedFromAssetId }),
+      ...(holdingAccountId && { holdingAccountId }),
+      ...(fundedFromBudget !== undefined && { fundedFromBudget }),
     }),
     category: toCategoryChoice(value),
   };

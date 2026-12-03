@@ -1622,7 +1622,11 @@
       "fundedFromNone": "Nein",
       "fundedFromEffect": "{{name}} sinkt von {{before}} auf {{after}}",
       "holdingAccount": "Sein Geld liegt auf",
-      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt."
+      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt.",
+      "fundedFromBudget": "Zählt dieses Geld schon in deinem Budget?",
+      "fundedFromBudgetYes": "Ja",
+      "fundedFromBudgetNo": "Nein",
+      "fundedFromBudgetYesEffect": "Ich trage es diesen Monat als Ausgabe ein: dein Verfügbares sinkt um {{amount}}."
     },
     "value": {
       "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",

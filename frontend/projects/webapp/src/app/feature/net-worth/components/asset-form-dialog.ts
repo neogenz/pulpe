@@ -18,6 +18,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -56,6 +57,8 @@ import {
   creationSourceRequest,
   defaultCategoryKey,
   holdingAccountRequest,
+  needsBudgetFundingAnswer,
+  asksBudgetFunding,
   signedValue,
   MAX_TYPE_NAME_LENGTH,
   NEW_CATEGORY_PREFIX,
@@ -90,6 +93,7 @@ export interface AssetFormDialogData {
     MatCheckboxModule,
     MatSlideToggleModule,
     MatIconModule,
+    MatRadioModule,
     TranslocoPipe,
     FormField,
     CurrencyInput,
@@ -328,6 +332,46 @@ export interface AssetFormDialogData {
               </p>
             }
           </div>
+          @if (asksFundedFromBudget()) {
+            <div class="flex flex-col gap-1">
+              <span
+                id="asset-funded-from-budget-label"
+                class="text-body-medium font-medium"
+                >{{ 'netWorth.form.fundedFromBudget' | transloco }}</span
+              >
+              <mat-radio-group
+                class="flex flex-col gap-2"
+                aria-labelledby="asset-funded-from-budget-label"
+                [value]="model().fundedFromBudget"
+                (change)="setFundedFromBudget($event.value)"
+                data-testid="asset-funded-from-budget"
+              >
+                <mat-radio-button
+                  [value]="true"
+                  data-testid="asset-funded-from-budget-yes"
+                >
+                  <span class="font-medium">{{
+                    'netWorth.form.fundedFromBudgetYes' | transloco
+                  }}</span>
+                  <span
+                    class="ph-no-capture block text-body-small text-on-surface-variant"
+                    >{{ fundedFromBudgetYesEffect() }}</span
+                  >
+                </mat-radio-button>
+                <mat-radio-button
+                  [value]="false"
+                  data-testid="asset-funded-from-budget-no"
+                >
+                  <span class="font-medium">{{
+                    'netWorth.form.fundedFromBudgetNo' | transloco
+                  }}</span>
+                  <span class="block text-body-small text-on-surface-variant">{{
+                    'movementEffect.available.same' | transloco
+                  }}</span>
+                </mat-radio-button>
+              </mat-radio-group>
+            </div>
+          }
         }
 
         @if (holdingRequest(); as request) {
@@ -454,14 +498,32 @@ export class AssetFormDialog {
 
   /** « Son argent est sur »: only on the form of an account of mine set apart from the budget. */
   protected readonly holdingRequest = computed(() => {
-    const asset = this.asset();
     const model = this.model();
     return this.isNetWorthEnabled &&
-      asset?.direction === 'own' &&
+      model.direction === 'own' &&
       !model.countedInBudget
-      ? holdingAccountRequest(model, asset)
+      ? holdingAccountRequest(model, this.asset())
       : null;
   });
+
+  /** « Cet argent compte-t-il déjà dans ton budget ? »: only for a source in the budget's currency. */
+  protected readonly asksFundedFromBudget = computed(() =>
+    asksBudgetFunding(
+      this.model(),
+      this.#data.assets,
+      this.#settings.currency(),
+    ),
+  );
+
+  protected readonly fundedFromBudgetYesEffect = computed(() =>
+    this.#transloco.translate('netWorth.form.fundedFromBudgetYesEffect', {
+      amount: formatEffectFigure(
+        this.model().value ?? 0,
+        this.model().currency,
+        this.#settings.currency(),
+      ),
+    }),
+  );
 
   /** The accounts set apart whose money is on this one, while it stays in the budget. */
   protected readonly heldAccounts = computed(() =>
@@ -532,7 +594,12 @@ export class AssetFormDialog {
       name.trim() !== '' &&
       (!this.isOtherType() || typeName.trim() !== '') &&
       value !== null &&
-      value >= 0
+      value >= 0 &&
+      !needsBudgetFundingAnswer(
+        this.model(),
+        this.#data.assets,
+        this.#settings.currency(),
+      )
     );
   });
 
@@ -592,8 +659,19 @@ export class AssetFormDialog {
     }
   }
 
+  // The money is on that account at the bank: « Son argent est sur » follows
+  // it, and the answer to the question about it starts again.
   protected setFundedFrom(fundedFromAssetId: string | null): void {
-    this.model.update((m) => ({ ...m, fundedFromAssetId }));
+    this.model.update((m) => ({
+      ...m,
+      fundedFromAssetId,
+      fundedFromBudget: null,
+      holdingAccountId: fundedFromAssetId ?? m.holdingAccountId,
+    }));
+  }
+
+  protected setFundedFromBudget(fundedFromBudget: boolean): void {
+    this.model.update((m) => ({ ...m, fundedFromBudget }));
   }
 
   protected setHoldingAccount(holdingAccountId: string | null): void {
@@ -608,7 +686,13 @@ export class AssetFormDialog {
     if (!this.canSubmit() || this.#checking) return;
     const asset = this.asset();
     if (!asset) {
-      this.#dialogRef.close(buildAssetCreate(this.model(), this.#data.assets));
+      this.#dialogRef.close(
+        buildAssetCreate(
+          this.model(),
+          this.#data.assets,
+          this.#settings.currency(),
+        ),
+      );
       return;
     }
     const edit = buildAssetEdit(this.model(), asset, this.#held());
@@ -680,6 +764,7 @@ export class AssetFormDialog {
         countedInBudget: !asset.separatedFromBudget,
         fundedFromAssetId: null,
         holdingAccountId: asset.holdingAccountId ?? null,
+        fundedFromBudget: null,
       };
     }
     return {
@@ -693,6 +778,7 @@ export class AssetFormDialog {
       countedInBudget: true,
       fundedFromAssetId: null,
       holdingAccountId: null,
+      fundedFromBudget: null,
     };
   }
 

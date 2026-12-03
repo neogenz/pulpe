@@ -12,6 +12,7 @@ import {
   buildAssetEdit,
   defaultCategoryKey,
   holdingAccountRequest,
+  needsBudgetFundingAnswer,
   NEW_CATEGORY_PREFIX,
   OTHER_TYPE_KEY,
   typeOptionsFor,
@@ -32,6 +33,7 @@ const value: AssetFormValue = {
   countedInBudget: true,
   fundedFromAssetId: null,
   holdingAccountId: null,
+  fundedFromBudget: null,
 };
 
 const asset: Asset = {
@@ -338,6 +340,83 @@ describe('asset form schema', () => {
 
     it('stays as today without a held account', () => {
       expect(buildAssetEdit(typed(5_500), COMPTE_PRO).value).toBe(5_500);
+    });
+  });
+
+  describe('creation with « Son argent est sur » and the question (PUL-393)', () => {
+    const separated: AssetFormValue = {
+      ...value,
+      name: 'Chantier Martin',
+      value: 3000,
+      countedInBudget: false,
+      fundedFromAssetId: COMPTE_COURANT.id,
+      holdingAccountId: COMPTE_COURANT.id,
+    };
+    const create = (
+      change: Partial<AssetFormValue> = {},
+      base = 'CHF' as const,
+    ) =>
+      buildAssetCreate({ ...separated, ...change }, TRANSFER_ASSETS, base)
+        .asset;
+
+    it('asks for the budget accounts, with no account of its own at creation', () => {
+      expect(holdingAccountRequest(separated, null)).toEqual({
+        list: 'holdingAccount',
+        currency: 'CHF',
+      });
+    });
+
+    it('sends the account the money is on', () => {
+      expect(create().holdingAccountId).toBe(COMPTE_COURANT.id);
+      expect(create({ fundedFromAssetId: null }).holdingAccountId).toBe(
+        COMPTE_COURANT.id,
+      );
+    });
+
+    it.each([
+      ['no account chosen', { holdingAccountId: null }],
+      ['an account counted in the budget', { countedInBudget: true }],
+      ['a debt', { direction: 'owe' as const }],
+      ['a separated account', { holdingAccountId: CHANTIER_LYON_TRANSFER.id }],
+    ])('sends no holding account for %s', (_label, change) => {
+      expect(create(change)).not.toHaveProperty('holdingAccountId');
+    });
+
+    it('sends the answer, « Oui » or « Non »', () => {
+      expect(create({ fundedFromBudget: true }).fundedFromBudget).toBe(true);
+      expect(create({ fundedFromBudget: false }).fundedFromBudget).toBe(false);
+    });
+
+    it.each([
+      ['no answer yet', { fundedFromBudget: null }],
+      ['no source', { fundedFromAssetId: null, fundedFromBudget: true }],
+      ['a source gone stale', { value: 0, fundedFromBudget: true }],
+    ])('sends no answer with %s', (_label, change) => {
+      expect(create(change)).not.toHaveProperty('fundedFromBudget');
+    });
+
+    it('sends no answer outside the budget currency', () => {
+      expect(
+        buildAssetCreate(
+          { ...separated, currency: 'EUR', fundedFromBudget: true },
+          TRANSFER_ASSETS,
+          'CHF',
+        ).asset,
+      ).not.toHaveProperty('fundedFromBudget');
+    });
+
+    it('waits for an answer only while the question is shown', () => {
+      const wait = (change: Partial<AssetFormValue>) =>
+        needsBudgetFundingAnswer(
+          { ...separated, ...change },
+          TRANSFER_ASSETS,
+          'CHF',
+        );
+
+      expect(wait({})).toBe(true);
+      expect(wait({ fundedFromBudget: false })).toBe(false);
+      expect(wait({ fundedFromAssetId: null })).toBe(false);
+      expect(wait({ currency: 'EUR' })).toBe(false);
     });
   });
 });

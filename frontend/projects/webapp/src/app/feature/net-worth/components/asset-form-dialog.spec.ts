@@ -13,6 +13,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
 import {
+  buildAsset,
   CARTE_PRO,
   CHANTIER_DUPONT,
   CHANTIER_PORTE,
@@ -747,6 +748,10 @@ describe('AssetFormDialog', () => {
           ' ',
         ),
       ).toContain('Compte courant passera de 5’000 à 2’000');
+      byTestId(fixture, 'asset-funded-from-budget-no')
+        .querySelector<HTMLElement>('input')!
+        .click();
+      fixture.detectChanges();
       submitButton(fixture).click();
       expect(close.mock.calls[0][0].asset.fundedFromAssetId).toBe(
         COMPTE_COURANT.id,
@@ -847,6 +852,266 @@ describe('AssetFormDialog', () => {
       expect(close.mock.calls[0][0].asset).not.toHaveProperty(
         'fundedFromAssetId',
       );
+    });
+
+    describe('« Son argent est sur » and « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393)', () => {
+      const squash = (text: string | null | undefined) =>
+        (text ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
+      const LIVRET_EUR = buildAsset({
+        id: '00000000-0000-4000-8000-000000000b07',
+        name: 'Livret EUR',
+        currency: 'EUR',
+      });
+      const radio = (
+        fixture: ComponentFixture<AssetFormDialog>,
+        answer: 'yes' | 'no',
+      ) => byTestId(fixture, `asset-funded-from-budget-${answer}`);
+      const isChecked = (
+        fixture: ComponentFixture<AssetFormDialog>,
+        answer: 'yes' | 'no',
+      ) =>
+        radio(fixture, answer).querySelector<HTMLInputElement>('input')!
+          .checked;
+      const answer = async (
+        fixture: ComponentFixture<AssetFormDialog>,
+        which: 'yes' | 'no',
+      ) => {
+        radio(fixture, which).querySelector<HTMLElement>('input')!.click();
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+      };
+      const pickOption = async (
+        fixture: ComponentFixture<AssetFormDialog>,
+        select: string,
+        optionTestId: string,
+      ) => {
+        byTestId(fixture, select)
+          .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+          .click();
+        fixture.detectChanges();
+        await settle();
+        document
+          .querySelector<HTMLElement>(`[data-testid="${optionTestId}"]`)!
+          .click();
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+      };
+      const sent = () => close.mock.calls[0][0].asset;
+
+      it('asks nothing without a source', async () => {
+        const fixture = await openFundedForm();
+
+        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+      });
+
+      it('shows both answers unchecked, each with its effect, and holds « Ajouter » back', async () => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+
+        expect(squash(fixture.nativeElement.textContent)).toContain(
+          'Cet argent compte-t-il déjà dans ton budget ?',
+        );
+        expect(squash(radio(fixture, 'yes').textContent)).toContain(
+          'Je le note en Dépense ce mois-ci : ton disponible baisse de 3’000.',
+        );
+        expect(squash(radio(fixture, 'no').textContent)).toContain(
+          'Ton disponible ne bouge pas',
+        );
+        expect(isChecked(fixture, 'yes')).toBe(false);
+        expect(isChecked(fixture, 'no')).toBe(false);
+        expect(submitButton(fixture).disabled).toBe(true);
+      });
+
+      it('follows the amount in the sentence of « Oui »', async () => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+        type(fixture, 'asset-value-input', '3500');
+
+        expect(squash(radio(fixture, 'yes').textContent)).toContain(
+          'baisse de 3’500.',
+        );
+      });
+
+      it('prefills « Son argent est sur » with the source', async () => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+
+        expect(
+          byTestId(fixture, 'asset-holding-account-select').textContent,
+        ).toContain('Compte courant');
+      });
+
+      it.each([
+        ['yes', true],
+        ['no', false],
+      ] as const)(
+        'sends « %s » with the source and the holding account',
+        async (which, expected) => {
+          const fixture = await openFundedForm();
+          await pickSource(fixture, COMPTE_COURANT.id);
+          await answer(fixture, which);
+          expect(submitButton(fixture).disabled).toBe(false);
+
+          submitButton(fixture).click();
+
+          expect(sent()).toMatchObject({
+            fundedFromAssetId: COMPTE_COURANT.id,
+            holdingAccountId: COMPTE_COURANT.id,
+            fundedFromBudget: expected,
+          });
+        },
+      );
+
+      it('sends the holding account changed after the source', async () => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+        await pickOption(
+          fixture,
+          'asset-holding-account-select',
+          `asset-holding-account-option-${REVOLUT.id}`,
+        );
+        await answer(fixture, 'yes');
+
+        submitButton(fixture).click();
+
+        expect(sent().holdingAccountId).toBe(REVOLUT.id);
+        expect(sent().fundedFromAssetId).toBe(COMPTE_COURANT.id);
+      });
+
+      it('clears the answer when the source changes, then the question when it is cleared, keeping the holding account', async () => {
+        const fixture = await openFundedForm();
+        await pickSource(fixture, COMPTE_COURANT.id);
+        await answer(fixture, 'yes');
+
+        await pickSource(fixture, REVOLUT.id);
+        expect(isChecked(fixture, 'yes')).toBe(false);
+        expect(submitButton(fixture).disabled).toBe(true);
+        expect(
+          byTestId(fixture, 'asset-holding-account-select').textContent,
+        ).toContain('Revolut');
+
+        byTestId(fixture, 'asset-funded-from-select')
+          .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
+          .click();
+        fixture.detectChanges();
+        await settle();
+        [...document.querySelectorAll<HTMLElement>('mat-option')]
+          .find((option) => option.textContent?.trim() === 'Non')!
+          .click();
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+
+        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+        expect(submitButton(fixture).disabled).toBe(false);
+        expect(
+          byTestId(fixture, 'asset-holding-account-select').textContent,
+        ).toContain('Revolut');
+        submitButton(fixture).click();
+        expect(sent()).not.toHaveProperty('fundedFromBudget');
+        expect(sent().holdingAccountId).toBe(REVOLUT.id);
+      });
+
+      it('sends the holding account of an account with no source, and no answer', async () => {
+        const fixture = await openFundedForm();
+        await pickOption(
+          fixture,
+          'asset-holding-account-select',
+          `asset-holding-account-option-${COMPTE_COURANT.id}`,
+        );
+
+        submitButton(fixture).click();
+
+        expect(sent().holdingAccountId).toBe(COMPTE_COURANT.id);
+        expect(sent()).not.toHaveProperty('fundedFromBudget');
+        expect(sent()).not.toHaveProperty('fundedFromAssetId');
+      });
+
+      it.each([
+        [
+          'a debt',
+          async (f: ComponentFixture<AssetFormDialog>) => {
+            byTestId(f, 'asset-direction-toggle')
+              .querySelectorAll<HTMLElement>('button')[1]
+              .click();
+          },
+        ],
+        [
+          'an account counted in the budget',
+          async (f: ComponentFixture<AssetFormDialog>) => {
+            byTestId(f, 'asset-counted-in-budget-toggle')
+              .querySelector<HTMLElement>('button')!
+              .click();
+          },
+        ],
+      ])(
+        'has neither the question nor the field for %s',
+        async (_label, change) => {
+          const fixture = await openFundedForm();
+          await pickSource(fixture, COMPTE_COURANT.id);
+
+          await change(fixture);
+          fixture.detectChanges();
+          await settle();
+          fixture.detectChanges();
+
+          expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+          expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
+        },
+      );
+
+      it('has neither the question nor the field with the feature off', () => {
+        const fixture = render(
+          { categories, assets: budgetAccounts },
+          null,
+          false,
+        );
+
+        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+        expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
+      });
+
+      it('does not ask for an account in another currency than the budget, and offers it its own accounts', async () => {
+        const assets = [...budgetAccounts, LIVRET_EUR];
+        const fixture = render({ categories, assets }, null, true, assets);
+        fixture.componentInstance['setCurrency']('EUR');
+        type(fixture, 'asset-name-input', 'Chantier Lyon');
+        type(fixture, 'asset-value-input', '3000');
+        byTestId(fixture, 'asset-counted-in-budget-toggle')
+          .querySelector<HTMLElement>('button')!
+          .click();
+        fixture.detectChanges();
+        await settle();
+        fixture.detectChanges();
+        await pickSource(fixture, LIVRET_EUR.id);
+
+        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+        expect(submitButton(fixture).disabled).toBe(false);
+        expect(
+          byTestId(fixture, 'asset-holding-account-select').textContent,
+        ).toContain('Livret EUR');
+        submitButton(fixture).click();
+        expect(sent()).not.toHaveProperty('fundedFromBudget');
+        expect(sent().holdingAccountId).toBe(LIVRET_EUR.id);
+      });
+
+      it('keeps only the field of the edit form when editing', async () => {
+        const fixture = render({
+          categories,
+          assets: budgetAccounts,
+          asset: { ...CHANTIER_DUPONT },
+        });
+        await settle();
+        fixture.detectChanges();
+
+        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
+        expect(byTestId(fixture, 'asset-funded-from-select')).toBeNull();
+        expect(
+          byTestId(fixture, 'asset-holding-account-select'),
+        ).not.toBeNull();
+      });
     });
   });
 

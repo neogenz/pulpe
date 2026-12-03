@@ -1622,7 +1622,11 @@
       "fundedFromNone": "No",
       "fundedFromEffect": "{{name}} will go from {{before}} to {{after}}",
       "holdingAccount": "Its money is on",
-      "holdingAccountHint": "The budget account where this money sits at the bank."
+      "holdingAccountHint": "The budget account where this money sits at the bank.",
+      "fundedFromBudget": "Does this money already count in your budget?",
+      "fundedFromBudgetYes": "Yes",
+      "fundedFromBudgetNo": "No",
+      "fundedFromBudgetYesEffect": "I record it as an expense this month: your available drops by {{amount}}."
     },
     "value": {
       "lastValue": "Your last entry: {{amount}}, on {{date}}",
