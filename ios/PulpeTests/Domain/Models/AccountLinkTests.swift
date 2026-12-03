@@ -60,7 +60,7 @@ struct AccountLinkTests {
     @Test("CA3: without a default account the field starts on « Aucun »")
     func ca3_noDefault() async {
         let store = await Self.loadedStore()
-        #expect(AccountLink.start(defaultId: nil, link: nil, store: store) == nil)
+        #expect(AccountLink.start(defaultId: nil, store: store) == nil)
     }
 
     // MARK: - CA4: a movement allocated to a prévision
@@ -103,35 +103,16 @@ struct AccountLinkTests {
         #expect(AccountLink.onCreate(account: "checking", didPrefill: true) == .some("checking"))
     }
 
-    // MARK: - CA25, CA45: the same element twice
+    // MARK: - CA45: the default account never starts on the element the line feeds
 
-    @Test("CA25: the same element as account and link is a conflict with a message")
-    func ca25_conflict() {
-        #expect(AccountLink.conflicts(account: "savings", link: "savings"))
-        #expect(!AccountLink.conflicts(account: "checking", link: "savings"))
-        #expect(!AccountLink.conflicts(account: nil, link: nil))
-        #expect(
-            AccountLink.conflictMessage(name: "Livret")
-                == "Choisis un autre compte : « Livret » est déjà l'élément lié."
-        )
-    }
-
-    @Test("CA25: a link chosen on purpose stays and is refused, it does not erase the account")
-    func ca25_chosenAccountStays() {
-        #expect(AccountLink.afterLinkChange(account: "savings", link: "savings", defaultId: "checking") == "savings")
-    }
-
-    @Test("CA45: the default account never starts on the element the line already feeds")
-    func ca45_startSkipsLink() async {
+    @Test("CA45: the Compte list does not offer the element the line already feeds")
+    func ca45_listSkipsLink() async {
         let store = await Self.loadedStore()
-        #expect(AccountLink.start(defaultId: "savings", link: "savings", store: store) == nil)
-        #expect(AccountLink.start(defaultId: "savings", link: "leasing", store: store) == "savings")
-    }
+        let offered = store.accountChoices(.account(selectedId: nil, linkedId: "savings"))
+        let ids = (offered.own + offered.owe + offered.separated).map(\.id)
 
-    @Test("CA45: choosing the prefilled account as « Versée sur » puts the account back on « Aucun »")
-    func ca45_linkReplacesPrefill() {
-        #expect(AccountLink.afterLinkChange(account: "savings", link: "savings", defaultId: "savings") == nil)
-        #expect(AccountLink.afterLinkChange(account: "checking", link: "savings", defaultId: "checking") == "checking")
+        #expect(!ids.contains("savings"))
+        #expect(ids.contains("checking"))
     }
 
     @Test("An income edit only counts the origin it was created with")
@@ -153,7 +134,7 @@ struct AccountLinkTests {
     @Test("CA29: with Compte courant as default a new movement starts on it, and it can change")
     func ca29_prefill() async {
         let store = await Self.loadedStore()
-        var account = AccountLink.start(defaultId: "checking", link: nil, store: store)
+        var account = AccountLink.start(defaultId: "checking", store: store)
         #expect(account == "checking")
         account = "revolut"
         #expect(AccountLink.onCreate(lineId: nil, account: account, didPrefill: true) == .some("revolut"))
@@ -164,7 +145,7 @@ struct AccountLinkTests {
     @Test("An archived default account is not prefilled")
     func archivedDefault() async {
         let store = await Self.loadedStore(archivingCard: true)
-        #expect(AccountLink.start(defaultId: "card", link: nil, store: store) == nil)
+        #expect(AccountLink.start(defaultId: "card", store: store) == nil)
     }
 
     @Test("A default account separated since the setting was read is not prefilled")
@@ -176,7 +157,7 @@ struct AccountLinkTests {
         let store = AssetStore(service: service)
         await store.forceRefresh()
 
-        #expect(AccountLink.start(defaultId: "checking", link: nil, store: store) == nil)
+        #expect(AccountLink.start(defaultId: "checking", store: store) == nil)
     }
 
     // MARK: - CA26: an edit that does not touch the field

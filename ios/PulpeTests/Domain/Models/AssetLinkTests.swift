@@ -41,7 +41,7 @@ struct AssetLinkTests {
         let store = await loadedStore()
         for kind in [TransactionKind.saving, .income] {
             let choices = store.accountChoices(.counterpart(kind: kind, accountId: "courant", selectedId: nil))
-            #expect(choices.own.map(\.id) == ["courant", "livret"])
+            #expect(choices.own.map(\.id) == ["livret"])
             #expect(choices.owe.isEmpty)
             #expect(choices.separated.map(\.id) == ["chantier", "commun"])
         }

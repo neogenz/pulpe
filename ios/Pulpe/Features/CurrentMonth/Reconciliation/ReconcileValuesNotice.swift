@@ -49,12 +49,12 @@ struct ReconcileValuesNoticeView: View {
     private var message: String {
         hasDefaultAccount
             ? AppLocale.string("""
-                Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. \
+                Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. \
                 Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. \
                 Un virement entre deux de tes comptes se note depuis Mon patrimoine.
                 """)
             : AppLocale.string("""
-                Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. \
+                Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. \
                 Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. \
                 Un virement entre deux de tes comptes se note depuis Mon patrimoine.
                 """)

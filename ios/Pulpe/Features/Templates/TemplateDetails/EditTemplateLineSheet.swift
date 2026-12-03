@@ -95,7 +95,6 @@ struct EditTemplateLineSheet: View {
     private var canSubmit: Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-            && !AccountLink.conflicts(account: accountId, link: Self.linkedAssetId(kind: kind, assetId: assetId))
     }
 
     var propagationBudgetCount: Int {

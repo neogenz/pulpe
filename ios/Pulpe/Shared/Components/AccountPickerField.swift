@@ -1,24 +1,11 @@
 import SwiftUI
 
-/// What the « Compte » of a movement may be, given the element it is also linked to (PUL-378).
+/// What the « Compte » of a movement sends and starts on (PUL-378).
 enum AccountLink {
-    /// The default account as a start value: still offered (not archived, not separated), and never the element the movement
-    /// already feeds, repays or draws from (CA45).
+    /// The default account as a start value: still offered (not archived, not separated).
     @MainActor
-    static func start(defaultId: String?, link: String?, store: AssetStore) -> String? {
-        let active = store.offeredDefaultAccountId(defaultId)
-        return active == link ? nil : active
-    }
-
-    /// The same element cannot be both (CA25): the API refuses it too.
-    static func conflicts(account: String?, link: String?) -> Bool {
-        account != nil && account == link
-    }
-
-    /// A link that lands on the prefilled account puts the account back on « Aucun » (CA45); one
-    /// the user chose on purpose stays, and is refused with a message instead.
-    static func afterLinkChange(account: String?, link: String?, defaultId: String?) -> String? {
-        conflicts(account: account, link: link) && account == defaultId ? nil : account
+    static func start(defaultId: String?, store: AssetStore) -> String? {
+        store.offeredDefaultAccountId(defaultId)
     }
 
     /// What a creation sends. Nothing until the field has shown, so with the flag off the body
@@ -38,11 +25,6 @@ enum AccountLink {
     static func onUpdate(lineId: String?, initial: String?, account: String?) -> String?? {
         lineId == nil ? assetLinkChange(initial: initial, current: account) : nil
     }
-
-    /// Keeps the action and names the element chosen twice (CA25).
-    static func conflictMessage(name: String) -> String {
-        AppLocale.string("Choisis un autre compte : « \(name) » est déjà l'élément lié.")
-    }
 }
 
 /// Form field that says which net-worth element a movement moves once pointed (PUL-378):
@@ -52,7 +34,7 @@ enum AccountLink {
 struct AccountPickerField: View {
     @Binding var selection: String?
     var title = AppLocale.string("Compte")
-    /// The « Versée sur » / « Dette remboursée » / « Tiré de » element.
+    /// The « Versée sur » / « Dette remboursée » / « Tiré de » element: never offered as « Compte ».
     var link: String?
     /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered (CA3).
     var counterpartId: String?
@@ -81,7 +63,7 @@ struct AccountPickerField: View {
         store.accountChoices(
             request ?? (isDefaultAccountSetting
                 ? .defaultAccount
-                : .account(selectedId: selection, counterpartId: counterpartId))
+                : .account(selectedId: selection, counterpartId: counterpartId, linkedId: link))
         )
     }
 
@@ -93,12 +75,6 @@ struct AccountPickerField: View {
     /// Absent with the flag off, or with no element to choose from (CA2, CA28).
     static func isShown(flagEnabled: Bool, store: AssetStore) -> Bool {
         flagEnabled && !store.activeAssets.isEmpty
-    }
-
-    private var conflictMessage: String? {
-        guard AccountLink.conflicts(account: selection, link: link),
-              let name = selectedAsset?.name else { return nil }
-        return AccountLink.conflictMessage(name: name)
     }
 
     private var isShown: Bool {
@@ -115,24 +91,14 @@ struct AccountPickerField: View {
                     } else {
                         field
                     }
-                    if let conflictMessage {
-                        Text(conflictMessage)
-                            .font(PulpeTypography.footnote)
-                            .foregroundStyle(Color.destructivePrimary)
-                    }
                 }
-            }
-            // The message appears below a menu VoiceOver has just closed: said aloud, or the
-            // save button turns disabled with no reason given.
-            .onChange(of: conflictMessage) { _, message in
-                if let message { AccessibilityNotification.Announcement(message).post() }
             }
             .task {
                 await store.loadIfNeeded()
                 guard let didPrefill, !didPrefill.wrappedValue else { return }
                 didPrefill.wrappedValue = true
                 if selection == nil {
-                    selection = AccountLink.start(defaultId: settings.defaultAccountId, link: link, store: store)
+                    selection = AccountLink.start(defaultId: settings.defaultAccountId, store: store)
                 }
             }
         }

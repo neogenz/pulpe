@@ -113,7 +113,6 @@ struct AddBudgetLineSheet: View {
         // An announcement without a goal names no pot to draw from.
         if isPlannedWithdrawalMode, sourceSavingsGoalId == nil { return false }
         if kind == .income, incomeOrigin == .asset, assetId == nil { return false }
-        if AccountLink.conflicts(account: accountId, link: linkedAssetId) { return false }
         if mode == .everyMonth, !offersEveryMonth { return false }
         return isSpreadMode ? spreadCalculator.isValid : true
     }
@@ -192,11 +191,6 @@ struct AddBudgetLineSheet: View {
             resetIncompatibleOriginState()
         }
         .onChange(of: incomeOrigin) { _, _ in resetIncompatibleOriginState() }
-        .onChange(of: linkedAssetId) { _, link in
-            accountId = AccountLink.afterLinkChange(
-                account: accountId, link: link, defaultId: userSettingsStore.defaultAccountId
-            )
-        }
         .task { await Self.loadAssets(flagOn: featureFlags.isNetWorthEnabled, store: assetStore) }
         .onChange(of: spreadMonthCount, initial: true) { _, count in
             spreadCalculator.setEnd(SpreadMonth.from(ordinal: spreadCalculator.start.ordinal + count - 1))

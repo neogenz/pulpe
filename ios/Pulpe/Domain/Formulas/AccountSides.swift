@@ -24,7 +24,8 @@ enum AccountSide: Sendable {
 /// The lists a form asks for.
 enum AccountListRequest: Hashable, Sendable {
     /// `counterpartId` is a Revenu's frozen origin: when it is an `own`, no separated « Compte » is offered.
-    case account(selectedId: String?, counterpartId: String? = nil)
+    /// `linkedId` is the « Versée sur » / « Tiré de » account of the form: never offered as « Compte ».
+    case account(selectedId: String?, counterpartId: String? = nil, linkedId: String? = nil)
     case defaultAccount
     /// « Comparer avec mes comptes » (PUL-391): its balance lines and « Choisir ».
     case reconcile(currency: SupportedCurrency)
@@ -137,10 +138,12 @@ enum AccountSides {
     static func accountChoices(_ accounts: [Asset], request: AccountListRequest) -> AccountChoices {
         var selectedId: String?
         var currency: SupportedCurrency?
+        var excludedIds: [String] = []
         var originIsOwn = false
         switch request {
-        case let .account(id, counterpartId):
+        case let .account(id, counterpartId, linkedId):
             selectedId = id
+            excludedIds = [counterpartId, linkedId].compactMap { $0 }
             originIsOwn = accounts.contains { $0.id == counterpartId && $0.direction == .own }
         case .defaultAccount: break
         case let .reconcile(budgetCurrency): currency = budgetCurrency
@@ -154,6 +157,7 @@ enum AccountSides {
         }
         let offered = accounts.filter {
             ($0.archivedAt == nil || $0.id == selectedId) && (currency == nil || $0.currency == currency)
+                && !excludedIds.contains($0.id)
         }
         if case let .counterpart(kind, accountId, selectedId) = request {
             return counterpartChoices(
@@ -178,7 +182,7 @@ enum AccountSides {
     /// The accounts « d'en face » of a movement. Épargne and Revenu: my own accounts, budget or
     /// separated, when the « Compte » is on the budget side. Dépense: my debts, and my separated own
     /// accounts when the « Compte » is on the budget side, never a budget own (that is a transfer).
-    /// The chosen one always stays.
+    /// The chosen one stays, but never the movement's own « Compte »: both fields cannot name one account.
     private static func counterpartChoices(
         _ accounts: [Asset],
         offered: [Asset],
@@ -188,6 +192,7 @@ enum AccountSides {
     ) -> AccountChoices {
         let accountOnBudgetSide = !accounts.contains { $0.id == accountId && $0.separatedFromBudget }
         let kept = offered.filter { account in
+            if account.id == accountId { return false }
             if account.id == selectedId { return true }
             if account.direction == .owe { return kind == .expense }
             return accountOnBudgetSide && (kind != .expense || account.separatedFromBudget)

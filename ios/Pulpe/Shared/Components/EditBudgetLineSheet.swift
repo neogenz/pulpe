@@ -77,7 +77,6 @@ struct EditBudgetLineSheet: View {
     private var canSubmit: Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-            && !AccountLink.conflicts(account: accountId, link: linkedAssetId)
     }
 
     /// The element the line feeds, repays or is drawn from, as the form stands.

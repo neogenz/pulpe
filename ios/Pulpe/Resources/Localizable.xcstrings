@@ -545,71 +545,71 @@
         }
       }
     },
-    "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
+    "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
+            "value" : "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
+            "value" : "I no longer copy your balances into My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
+            "value" : "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
           }
         }
       }
     },
-    "Je ne change plus la valeur de tes comptes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
+    "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Vergleichen ändere ich den Wert deiner Konten in Mein Vermögen nicht mehr. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
+            "value" : "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I no longer change the value of your accounts in My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
+            "value" : "I no longer copy your balances into My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando confronti non cambio più il valore dei tuoi conti in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
+            "value" : "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
           }
         }
       }
     },
-    "Le loyer de %@ part du compte commun : il baisse, ton disponible ne bouge pas." : {
+    "Choisis le compte commun pour ton loyer de %@ : il baisse, ton disponible ne bouge pas." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Miete von %@ geht vom Gemeinschaftskonto ab: Es sinkt, dein Verfügbares bleibt gleich."
+            "value" : "Wähle das Gemeinschaftskonto für deine Miete von %@: Es sinkt, dein Verfügbares bleibt gleich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The %@ rent leaves the joint account: it goes down, your available to spend doesn't move."
+            "value" : "Pick the joint account for your %@ rent: it goes down, your available to spend doesn't move."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'affitto di %@ esce dal conto cointestato: scende, il tuo disponibile non si muove."
+            "value" : "Scegli il conto cointestato per il tuo affitto di %@: scende, il tuo disponibile non si muove."
           }
         }
       }
@@ -1412,28 +1412,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verifica che Pulpe e la tua banca dicano la stessa cosa"
-          }
-        }
-      }
-    },
-    "Choisis un autre compte : « %@ » est déjà l'élément lié." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle ein anderes Konto: „%@“ ist bereits das verknüpfte Element."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick another account: “%@” is already the linked item."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli un altro conto: «%@» è già l'elemento collegato."
           }
         }
       }

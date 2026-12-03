@@ -64,12 +64,32 @@ struct AccountSidesCounterpartTests {
     }
 
     @Test
-    func counterpart_ca2_savingAndIncomeOfferOwnAccounts() {
-        let own = ["compte-courant", "livret"]
+    func counterpart_ca2_savingAndIncomeOfferOwnAccountsButTheCompteItself() {
         let separated = ["chantier-dupont", "compte-commun"]
 
-        #expect(lists(.saving, "compte-courant") == Lists(own: own, owe: [], separated: separated, label: .paidInto))
-        #expect(lists(.income, "compte-courant") == Lists(own: own, owe: [], separated: separated, label: .drawnFrom))
+        #expect(lists(.saving, "compte-courant") == Lists(
+            own: ["livret"], owe: [], separated: separated, label: .paidInto
+        ))
+        #expect(lists(.income, "livret") == Lists(
+            own: ["compte-courant"], owe: [], separated: separated, label: .drawnFrom
+        ))
+    }
+
+    @Test
+    func counterpart_ca2_theCompteIsNotOfferedEvenWhenChosen() {
+        #expect(lists(.saving, "compte-courant", selected: "compte-courant").own == ["livret"])
+    }
+
+    @Test
+    func counterpart_ca2_theCounterpartIsNotOfferedAsCompte() {
+        func own(_ linkedId: String?) -> [String] {
+            ids(AccountSides.accountChoices(
+                Self.book, request: .account(selectedId: nil, linkedId: linkedId)
+            ).own)
+        }
+
+        #expect(own("compte-courant") == ["livret"])
+        #expect(own(nil) == ["compte-courant", "livret"])
     }
 
     @Test
