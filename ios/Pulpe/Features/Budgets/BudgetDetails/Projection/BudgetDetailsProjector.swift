@@ -176,26 +176,21 @@ final class BudgetDetailsProjector {
             separated: ctx.separated,
             free: ctx.free,
             kindCounts: ctx.filtersStore.kindCounts(
-                for: ctx.dataStore.storedBudgetLines,
+                for: ctx.dataStore.budgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
             checkedCounts: ctx.filtersStore.checkedCounts(
                 for: ctx.dataStore.storedBudgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
+            canCatchUp: makeCanCatchUp(ctx),
             pagerMonths: makePagerMonths(from: ctx.dataStore.pagerMonths),
             typeFilter: ctx.filtersStore.typeFilter,
             checkedFilter: ctx.filtersStore.checkedFilter,
             isShowingOnlyUnchecked: ctx.filtersStore.isShowingOnlyUnchecked,
             canPostpone: ctx.dataStore.hasNextMonthBudget,
             nextMonthLabel: ctx.dataStore.nextMonthLabel,
-            canShowEmptyChecked: makeCanShowEmptyChecked(
-                dataStore: ctx.dataStore,
-                filtersStore: ctx.filtersStore,
-                searchText: ctx.searchText,
-                sections: ctx.sections,
-                free: ctx.free
-            ),
+            canShowEmptyChecked: makeCanShowEmptyChecked(ctx),
             canShowEmptyOver: makeCanShowEmptyOver(ctx),
             consumptionByLineId: ctx.consumptionByLineId,
             lineById: ctx.lineById,
@@ -222,18 +217,21 @@ final class BudgetDetailsProjector {
         )
     }
 
-    private static func makeCanShowEmptyChecked(
-        dataStore: BudgetDataStore,
-        filtersStore: FiltersStore,
-        searchText: String,
-        sections: [BudgetDetailsScreenState.Section],
-        free: [BudgetDetailsScreenState.FreeTransactionItem]
-    ) -> Bool {
-        searchText.isEmpty
-            && filtersStore.isShowingOnlyUnchecked
-            && sections.isEmpty
-            && free.isEmpty
-            && (!dataStore.budgetLines.isEmpty || !dataStore.transactions.isEmpty)
+    private static func makeCanShowEmptyChecked(_ ctx: AssemblyContext) -> Bool {
+        ctx.searchText.isEmpty
+            && ctx.filtersStore.isShowingOnlyUnchecked
+            && ctx.sections.isEmpty
+            && ctx.separated.isEmpty
+            && ctx.free.isEmpty
+            && (!ctx.dataStore.budgetLines.isEmpty || !ctx.dataStore.transactions.isEmpty)
+    }
+
+    private static func makeCanCatchUp(_ ctx: AssemblyContext) -> Bool {
+        FiltersStore.checkedCounts(
+            for: ctx.dataStore.budgetLines,
+            typeFilter: ctx.filtersStore.typeFilter,
+            consumptionByLineId: ctx.consumptionByLineId
+        ).over > 0
     }
 
     /// Counts overruns across every kind: a type filter that hides the overrun dépenses

@@ -89,7 +89,7 @@ struct CatchUpPlanTests {
     }
 
     /// CA29: « Carreleur » 3 000 on the separated « Chantier Dupont », 3 500 spent: the 500 leave
-    /// that account, not the disponible, so there is nothing to catch up and nothing counted over.
+    /// that account, not the disponible, so it is not caught up, but it stays listed and counted under « Dépassées ».
     @MainActor
     @Test func separatedOverrun_isNotCaughtUpButShownAndCountedOver() {
         let chantier = TestDataFactory.makeAsset(id: "chantier", name: "Chantier Dupont", separatedFromBudget: true)
@@ -114,6 +114,20 @@ struct CatchUpPlanTests {
         )
         #expect(CatchUpPlan.make(ledger: ledger, focusLineId: nil, userCurrency: .chf).overruns.isEmpty)
         #expect(state.checkedCounts.over == 1)
+        #expect(!state.canCatchUp)
         #expect(state.separated.flatMap(\.items).map(\.id) == ["carreleur"])
+    }
+
+    @MainActor
+    @Test func budgetOverrun_canCatchUp() {
+        let stack = ProjectionTestStack.makeStores(checkedFilter: .over)
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "courses", amount: 100))
+        stack.data.appendTransaction(
+            TestDataFactory.createTransaction(id: "t-courses", budgetLineId: "courses", amount: 150)
+        )
+        let state = BudgetDetailsProjector.project(
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+        )
+        #expect(state.canCatchUp)
     }
 }

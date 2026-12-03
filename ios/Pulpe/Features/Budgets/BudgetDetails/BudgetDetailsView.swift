@@ -207,7 +207,7 @@ struct BudgetDetailsView: View {
                         .padding(.top, DesignTokens.Spacing.xl)
                 }
 
-                if screenState.checkedFilter == .over, screenState.checkedCounts.over > 0 {
+                if screenState.checkedFilter == .over, screenState.canCatchUp {
                     Button("Rattraper le dépassement") { router.present(.catchUp(focusLineId: nil)) }
                         .secondaryButtonStyle(size: .small)
                         .padding(.horizontal, DesignTokens.Spacing.lg)

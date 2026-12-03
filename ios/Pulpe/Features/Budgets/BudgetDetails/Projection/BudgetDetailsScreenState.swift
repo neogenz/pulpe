@@ -60,6 +60,9 @@ struct BudgetDetailsScreenState: Equatable {
 
     let kindCounts: BudgetLineKindCounts
     let checkedCounts: CheckedFilterCounts
+
+    /// An overrun on the budget side only: « Rattraper le dépassement » ignores separated accounts (CA29).
+    let canCatchUp: Bool
     let pagerMonths: [PagerMonth]
 
     let typeFilter: BudgetLineKindFilter
@@ -122,6 +125,7 @@ struct BudgetDetailsScreenState: Equatable {
         free: [],
         kindCounts: .zero,
         checkedCounts: .zero,
+        canCatchUp: false,
         pagerMonths: [],
         typeFilter: .all,
         checkedFilter: .unchecked,
