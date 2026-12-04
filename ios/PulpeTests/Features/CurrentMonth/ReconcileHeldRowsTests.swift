@@ -131,7 +131,7 @@ struct ReconcileHeldRowsTests {
         flow.accounts[0].amountText = "25000"
         flow.toggleSeparated(id: "chantier")
         let draft = try #require(flow.draft)
-        #expect(draft.separatedChoices["chantier"] == false)
+        #expect(draft.chosenSeparatedIds.isEmpty)
 
         let restored = makeHoldingFlow(restoring: draft)
         #expect(restored.chosenSeparatedIds.isEmpty)

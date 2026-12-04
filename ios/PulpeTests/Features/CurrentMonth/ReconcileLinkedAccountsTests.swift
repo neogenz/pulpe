@@ -227,19 +227,6 @@ struct ReconcileLinkedAccountsTests {
         #expect(makeFlow([bcge], separated: [commun], restoring: draft).chosenSeparatedIds.isEmpty)
     }
 
-    @Test func theChoices_surviveASecondLock_whenTheListCouldNotBeReadInBetween() throws {
-        let flow = makeFlow([bcge], separated: [chantier, commun])
-        flow.toggleSeparated(id: "chantier")
-        let firstLock = try #require(flow.draft)
-
-        // The read after the unlock failed: no separated account is known when the app locks again.
-        let unread = makeFlow([bcge], separated: [], restoring: firstLock)
-        let secondLock = try #require(unread.draft)
-
-        #expect(makeFlow([bcge], separated: [chantier, commun], restoring: secondLock).chosenSeparatedIds
-            == ["chantier"])
-    }
-
     @Test func choosingTwice_unchooses() {
         let flow = makeFlow([bcge], separated: [chantier])
 

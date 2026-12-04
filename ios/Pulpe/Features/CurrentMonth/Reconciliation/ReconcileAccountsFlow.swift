@@ -113,8 +113,9 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
-            // The choices come back without the list, which a failed read after the unlock leaves empty.
-            manualChoice = draft.separatedChoices
+            manualChoice = Dictionary(uniqueKeysWithValues: separatedAccounts.map {
+                ($0.id, draft.chosenSeparatedIds.contains($0.id))
+            })
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
@@ -460,18 +461,15 @@ extension ReconcileAccountsFlow {
         let budgetId: String
         let accounts: [AccountReconciliation.Account]
         let assetIds: [AccountReconciliation.Account.ID: String]
-        /// Each separated account checked or not, by id.
-        var separatedChoices: [String: Bool] = [:]
+        var chosenSeparatedIds: Set<String> = []
     }
 
     /// `nil` once finished: a completed reconciliation leaves nothing to reopen.
     var draft: Draft? {
         guard !isCompleted else { return nil }
-        // A choice restored before the list was read again is in `manualChoice` only.
-        let chosen = chosenSeparatedIds
-        var choices = manualChoice
-        for account in separatedAccounts { choices[account.id] = chosen.contains(account.id) }
-        return Draft(budgetId: budgetId, accounts: accounts, assetIds: assetIds, separatedChoices: choices)
+        return Draft(
+            budgetId: budgetId, accounts: accounts, assetIds: assetIds, chosenSeparatedIds: chosenSeparatedIds
+        )
     }
 }
 
