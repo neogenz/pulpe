@@ -119,6 +119,7 @@ import {
     :host {
       display: flex;
       flex-direction: column;
+      min-height: 0;
       padding: 0.5rem 1.75rem 1.5rem;
       /* One step of the choreography: delays are written as --i multiples of it. */
       --beat: var(--pulpe-motion-slow);
@@ -133,8 +134,11 @@ import {
       }
       .scene {
         flex: 1 1 0;
-        min-height: 12rem;
         max-height: 26rem;
+      }
+      /* Here the scene's height follows each scene's text, so a scaled drawing would change size from one scene to the next. */
+      .scene > * {
+        zoom: 1;
       }
       .bottom {
         flex-direction: column;
@@ -153,15 +157,23 @@ import {
       min-height: 2.75rem;
       margin-right: -0.5rem;
     }
+    /* On a short screen the drawing gives up its height first, so the button below stays in view. */
     .scene {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      min-height: 22rem;
+      flex: 0 1 22rem;
+      min-height: 12rem;
+      /* Lets the drawing inside read the scene's height as 100cqh. */
+      container-type: size;
       margin-top: 0.5rem;
       padding: 1.25rem;
       border-radius: var(--pulpe-surface-radius-card);
       background: var(--mat-sys-surface-container);
+    }
+    /* 19.5rem is the tallest drawing at full size; tan(atan2(a, b)) gives a / b as a plain number, which calc() cannot do with two lengths. */
+    .scene > * {
+      zoom: min(1, tan(atan2(100cqh, 19.5rem)));
     }
     /* Room for the longest scene (two-line title and sentence), so the dialog keeps one height. */
     .text {

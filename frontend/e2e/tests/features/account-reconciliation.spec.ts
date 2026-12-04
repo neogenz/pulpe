@@ -119,6 +119,8 @@ async function mockNetWorth(page: Page): Promise<void> {
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },
+  // A laptop once the browser's bars are drawn: the dialog leaves the guide about 520px.
+  { name: 'short desktop', width: 1280, height: 650 },
   { name: 'phone', width: 390, height: 664 },
 ];
 
@@ -140,10 +142,23 @@ for (const viewport of VIEWPORTS) {
       'true',
     );
     // Each scene's button must fit on screen: a click would scroll to it.
+    // Each drawing must fit its frame: on a short screen it shrinks instead of covering the title.
+    const frame = page.getByTestId('reconcile-guide-scene');
     for (let scene = 0; scene < 3; scene++) {
       await expect(page.getByTestId('reconcile-guide-primary')).toBeInViewport({
         ratio: 1,
       });
+      const [frameBox, drawingBox] = await Promise.all([
+        frame.boundingBox(),
+        frame.locator(':scope > *').boundingBox(),
+      ]);
+      if (!frameBox || !drawingBox) {
+        throw new Error('Guide scene geometry is unavailable');
+      }
+      expect(drawingBox.y).toBeGreaterThanOrEqual(frameBox.y);
+      expect(drawingBox.y + drawingBox.height).toBeLessThanOrEqual(
+        frameBox.y + frameBox.height,
+      );
       await page.getByTestId('reconcile-guide-primary').click();
     }
     await expect(page.getByTestId('reconcile-guide')).toBeHidden();
