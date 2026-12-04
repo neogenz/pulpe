@@ -56,6 +56,7 @@ extension AppState {
             authDebug("AUTH_FG", "biometric unlock success, background refresh started")
         case .lockRequired, .staleKeyLockRequired:
             authDebug("AUTH_FG", "lock required, setting needsPinEntry")
+            biometricAskedBeforePinEntry = biometric.isEnabled
             authState = .needsPinEntry
         }
     }
