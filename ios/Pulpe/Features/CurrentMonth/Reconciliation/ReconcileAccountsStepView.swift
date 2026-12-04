@@ -145,8 +145,8 @@ struct ReconcileAccountsStepView: View {
                     .accessibilityIdentifier("reconcileTotal")
             }
             if flow.hasOwedRow, flow.total != nil {
-                let have = AccountReconciliation.amount(cents: flow.haveCents).asInlineCurrency(currency)
-                let owe = AccountReconciliation.amount(cents: flow.oweCents).asInlineCurrency(currency)
+                let have = AccountReconciliation.amount(cents: flow.haveCents).asMinusSignedInlineCurrency(currency)
+                let owe = AccountReconciliation.amount(cents: flow.oweCents).asMinusSignedInlineCurrency(currency)
                 Text(AppLocale.string("\(have) − \(owe) que tu dois"))
                     .font(PulpeTypography.captionRegular)
                     .monospacedDigit()

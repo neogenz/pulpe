@@ -97,7 +97,7 @@ extension ReconcileCompareStepView {
                     }
                     .accessibilityLabel(ReconcileAccountsFlow.takeButtonLabel(for: account, among: matches.count))
                     .secondaryButtonStyle(size: .small)
-                    .disabled(flow.isChecking || flow.isSubmitting)
+                    .disabled(flow.isBusy)
                     .accessibilityIdentifier("reconcileTakeSeparatedButton")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

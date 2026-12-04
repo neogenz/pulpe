@@ -113,9 +113,8 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
-            manualChoice = Dictionary(uniqueKeysWithValues: separatedAccounts.map {
-                ($0.id, draft.chosenSeparatedIds.contains($0.id))
-            })
+            // The choices come back without the list, which a failed read after the unlock leaves empty.
+            manualChoice = draft.separatedChoices
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
@@ -138,7 +137,7 @@ final class ReconcileAccountsFlow {
     /// Any balance typed, read or not: « 12. » has no total yet and is still worth keeping.
     var hasTypedBalance: Bool { accounts.contains { $0.amount != .blank } }
 
-    /// What I have and what I owe, each as a positive figure; the total is the first minus the second.
+    /// What I have, below zero when my accounts are overdrawn, and what I owe; the total is the first minus the second.
     var haveCents: Int { cents(owed: false) }
     var oweCents: Int { cents(owed: true) }
     var hasOwedRow: Bool { accounts.contains(where: \.isOwed) }
@@ -258,6 +257,7 @@ final class ReconcileAccountsFlow {
 
     /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
+        guard !isBusy else { return }
         manualChoice[id] = true
         await reloadSeparatedValues(using: reloadSeparated)
     }
@@ -287,7 +287,7 @@ final class ReconcileAccountsFlow {
     /// The tap: the circle fills before the request leaves, so from here nothing may end the
     /// comparison. `false` while another check, a write or the completion is out.
     func beginCheck() -> Bool {
-        guard !isChecking, !isSubmitting, !isCompleted else { return false }
+        guard !isBusy, !isCompleted else { return false }
         isChecking = true
         return true
     }
@@ -365,9 +365,10 @@ final class ReconcileAccountsFlow {
     /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
     var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
 
-    /// « Réessayer » waits for a pointing, a write or a read already out: with two reads, the first to
-    /// answer would turn « Noter l'écart » back on while the other still runs.
-    var canRetrySeparatedRead: Bool { !isChecking && !isSubmitting && !isReloadingSeparated }
+    /// A pointing, a write or a read of the chosen accounts is out. A second one would race it: a read
+    /// started before a pointing could answer last with the values from before it, and the first read
+    /// to answer would turn « Noter l'écart » back on while the other still runs.
+    var isBusy: Bool { isChecking || isSubmitting || isReloadingSeparated }
 
     func dismissSuggestions() {
         isDismissed = true
@@ -459,15 +460,18 @@ extension ReconcileAccountsFlow {
         let budgetId: String
         let accounts: [AccountReconciliation.Account]
         let assetIds: [AccountReconciliation.Account.ID: String]
-        var chosenSeparatedIds: Set<String> = []
+        /// Each separated account checked or not, by id.
+        var separatedChoices: [String: Bool] = [:]
     }
 
     /// `nil` once finished: a completed reconciliation leaves nothing to reopen.
     var draft: Draft? {
         guard !isCompleted else { return nil }
-        return Draft(
-            budgetId: budgetId, accounts: accounts, assetIds: assetIds, chosenSeparatedIds: chosenSeparatedIds
-        )
+        // A choice restored before the list was read again is in `manualChoice` only.
+        let chosen = chosenSeparatedIds
+        var choices = manualChoice
+        for account in separatedAccounts { choices[account.id] = chosen.contains(account.id) }
+        return Draft(budgetId: budgetId, accounts: accounts, assetIds: assetIds, separatedChoices: choices)
     }
 }
 
