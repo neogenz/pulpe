@@ -38,7 +38,7 @@ struct ReconcileSeparatedSheet: View {
 
     private func row(_ account: Asset) -> some View {
         let isChosen = flow.chosenSeparatedIds.contains(account.id)
-        let value = account.latestValue.asCurrency(currency)
+        let value = account.latestValue.asMinusSignedCurrency(currency)
         return Button {
             flow.toggleSeparated(id: account.id)
         } label: {

@@ -25,6 +25,11 @@ extension Decimal {
         "\(self < 0 ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
     }
 
+    /// `asMinusSignedCurrency` for an amount set inside a sentence (see `asInlineCurrency`).
+    func asMinusSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"
+    }
+
     /// Format as CHF currency using Swiss locale
     var asCHF: String { asCurrency(.chf) }
 

@@ -56,11 +56,11 @@ extension ReconcileCompareStepView {
     func bankLines(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
         if comparison.deductions.isEmpty {
             figureRow(AppLocale.string("Sur tes comptes")) {
-                Text(verbatim: comparison.accounts.asCurrency(currency))
+                Text(verbatim: comparison.accounts.asMinusSignedCurrency(currency))
             }
         } else {
             figureRow(AppLocale.string("À la banque")) {
-                Text(verbatim: comparison.accounts.asCurrency(currency))
+                Text(verbatim: comparison.accounts.asMinusSignedCurrency(currency))
             }
             ForEach(comparison.deductions, id: \.accountId) { deduction in
                 FormRowDivider()
@@ -129,7 +129,7 @@ extension ReconcileCompareStepView {
                 AppLocale.string("À dépenser ce mois"),
                 tint: breakdown.remaining >= 0 ? Color.financialSavings : Color.textPrimary
             ) {
-                Text(verbatim: breakdown.remaining.asCurrency(currency))
+                Text(verbatim: breakdown.remaining.asMinusSignedCurrency(currency))
             }
         }
         // A bare id on a container would replace the ids of every row in it.

@@ -142,8 +142,8 @@ struct ReconcileCompareStepView: View {
             FormRowDivider()
             figureRow(AppLocale.string("Dans Pulpe, déjà coché")) {
                 // The Accueil's « Solde pointé »: the gap reads it alone.
-                let now = comparison.realized.asCurrency(currency)
-                let before = comparison.realizedBefore?.asCurrency(currency)
+                let now = comparison.realized.asMinusSignedCurrency(currency)
+                let before = comparison.realizedBefore?.asMinusSignedCurrency(currency)
                 VStack(alignment: isStacked ? .leading : .trailing, spacing: DesignTokens.Spacing.xxs) {
                     if let before {
                         Text(verbatim: before)
@@ -411,7 +411,8 @@ extension ReconcileCompareStepView {
 
     private func availableNote(gap: Decimal) -> some View {
         let note = AccountReconciliation.availableAfterNote(available: month.available, gap: gap)
-        let before = note.before.asInlineCurrency(currency), after = note.after.asInlineCurrency(currency)
+        let before = note.before.asMinusSignedInlineCurrency(currency)
+        let after = note.after.asMinusSignedInlineCurrency(currency)
         return Text(AppLocale.string("Disponible : \(before) → \(after)"))
             .font(PulpeTypography.captionRegular)
             .multilineTextAlignment(.center)
