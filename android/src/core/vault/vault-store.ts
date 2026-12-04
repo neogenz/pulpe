@@ -338,12 +338,13 @@ export function acknowledgeRecoveryNotice(): void {
  * supposed to be hiding.
  */
 export async function lockVault(): Promise<void> {
-  await clearSessionKey();
+  // Closed before the key goes: in between, every mounted query refetched
+  // without a key, and that refusal, landing after the next fingerprint
+  // unlock, locked the vault again and asked for the fingerprint once more.
+  setState({ status: "locked" });
   queryClient.clear();
-  setState({
-    status: "locked",
-    ...(await biometricAvailability()),
-  });
+  await clearSessionKey();
+  setState(await biometricAvailability());
 }
 
 /** Sign-out: the next account starts from `unknown`, not from this one's state. */
