@@ -11,7 +11,6 @@
     "dev:watch": "NODE_ENV=development bun --watch src/main.ts & bunx tsc --watch --project tsconfig.json",
     "start:prod": "NODE_ENV=production bun dist/main.js",
     "dump:db": "bunx supabase db dump --schema public --file schema.sql --remote",
-    "generate-types": "bun x supabase gen types typescript --remote=xvrbcvltpkqwiiexvfxh --schema public > src/types/database.types.ts",
     "supabase:start": "supabase start",
     "supabase:start:local": "bash -c 'set -a && source .env.local && supabase start'",
     "supabase:stop": "supabase stop",
