@@ -365,6 +365,10 @@ final class ReconcileAccountsFlow {
     /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
     var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
 
+    /// « Réessayer » waits for a pointing, a write or a read already out: with two reads, the first to
+    /// answer would turn « Noter l'écart » back on while the other still runs.
+    var canRetrySeparatedRead: Bool { !isChecking && !isSubmitting && !isReloadingSeparated }
+
     func dismissSuggestions() {
         isDismissed = true
     }

@@ -95,6 +95,7 @@ struct ReconcileCompareStepView: View {
                 Task { await flow.reloadSeparatedValues(using: reloadSeparated) }
             }
             .textLinkButtonStyle()
+            .disabled(!flow.canRetrySeparatedRead)
             .frame(minHeight: DesignTokens.TapTarget.minimum)
             .accessibilityIdentifier("reconcileRetrySeparated")
         }

@@ -168,6 +168,34 @@ struct ReconcileSeparatedReloadTests {
         #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
     }
 
+    @Test("« Réessayer » waits while a pointing or a read of the chosen accounts is out")
+    func canRetrySeparatedRead_whilePointingOrReading_isFalse() async throws {
+        let flow = makeFlow(bank: "22000", chosen: true)
+        let opened = try #require(flow.comparison(
+            realizedBalance: 5_000, lines: [], transactions: [], separatedSections: [carreleurSection()],
+            currency: .chf
+        ))
+        var duringPointing: Bool?
+        var duringRead: Bool?
+
+        #expect(flow.beginCheck())
+        #expect(await flow.check(
+            try #require(opened.suggestions.first), realizedBalance: 5_000, reloadSeparated: { nil },
+            using: {
+                duringPointing = flow.canRetrySeparatedRead
+                return true
+            }
+        ))
+        await flow.reloadSeparatedValues {
+            duringRead = flow.canRetrySeparatedRead
+            return [Self.chantier(17_000)]
+        }
+
+        #expect(duringPointing == false)
+        #expect(duringRead == false)
+        #expect(flow.canRetrySeparatedRead)
+    }
+
     @Test("« autres à cocher » never counts a goal withdrawal of a chosen account, consumed by a pointed income or not")
     func othersToCheck_skipsGoalWithdrawalsOfChosenAccounts() {
         let flow = makeFlow(bank: "22000", chosen: true)
