@@ -159,6 +159,10 @@ describe("creationContribution", () => {
 });
 
 describe("buildSavingsGoalCreate", () => {
+  // The shared schema refuses a past target date by reading the real clock, not NOW.
+  beforeEach(() => jest.useFakeTimers({ now: NOW }));
+  afterEach(() => jest.useRealTimers());
+
   it("produces a payload the shared schema accepts", () => {
     const payload = buildSavingsGoalCreate(
       draft({
