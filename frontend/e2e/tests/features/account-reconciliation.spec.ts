@@ -123,8 +123,10 @@ const VIEWPORTS = [
   { name: 'short desktop', width: 1280, height: 650 },
   { name: 'phone', width: 390, height: 664 },
 ];
+// About what Safari leaves on an iPhone SE once its bars are drawn.
+const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of [...VIEWPORTS, SHORT_PHONE]) {
   test(`guides the first comparison, then goes straight to step 1 (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -143,7 +145,9 @@ for (const viewport of VIEWPORTS) {
     );
     // Each scene's button must fit on screen: a click would scroll to it.
     // Each drawing must fit its frame: on a short screen it shrinks instead of covering the title.
+    // The frame keeps one height, so the drawing keeps one size from scene to scene.
     const frame = page.getByTestId('reconcile-guide-scene');
+    let firstFrameHeight: number | undefined;
     for (let scene = 0; scene < 3; scene++) {
       await expect(page.getByTestId('reconcile-guide-primary')).toBeInViewport({
         ratio: 1,
@@ -159,6 +163,12 @@ for (const viewport of VIEWPORTS) {
       expect(drawingBox.y + drawingBox.height).toBeLessThanOrEqual(
         frameBox.y + frameBox.height,
       );
+      // The layout height, not the box: the dialog opens with a scale animation that the box includes.
+      const frameHeight = await frame.evaluate(
+        (element) => (element as HTMLElement).offsetHeight,
+      );
+      firstFrameHeight ??= frameHeight;
+      expect(frameHeight).toBe(firstFrameHeight);
       await page.getByTestId('reconcile-guide-primary').click();
     }
     await expect(page.getByTestId('reconcile-guide')).toBeHidden();

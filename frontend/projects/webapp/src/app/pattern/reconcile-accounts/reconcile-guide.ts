@@ -69,26 +69,45 @@ import {
       }
     </div>
 
-    <!-- Focus lands on the title on open, so the first scene is read; later scenes are announced live. -->
-    <div class="text" aria-live="polite">
-      <h2
-        #title
-        class="title"
-        tabindex="-1"
-        aria-describedby="reconcile-guide-sentence"
-        data-testid="reconcile-guide-title"
-      >
-        {{
-          'currentMonth.reconcile.guide.scenes.' + sceneName() + '.title'
-            | transloco
-        }}
-      </h2>
-      <p id="reconcile-guide-sentence" class="sentence">
-        {{
-          'currentMonth.reconcile.guide.scenes.' + sceneName() + '.body'
-            | transloco
-        }}
-      </p>
+    <div class="texts">
+      <!-- Focus lands on the title on open, so the first scene is read; later scenes are announced live. -->
+      <div class="text" aria-live="polite">
+        <h2
+          #title
+          class="title"
+          tabindex="-1"
+          aria-describedby="reconcile-guide-sentence"
+          data-testid="reconcile-guide-title"
+        >
+          {{
+            'currentMonth.reconcile.guide.scenes.' + sceneName() + '.title'
+              | transloco
+          }}
+        </h2>
+        <p id="reconcile-guide-sentence" class="sentence">
+          {{
+            'currentMonth.reconcile.guide.scenes.' + sceneName() + '.body'
+              | transloco
+          }}
+        </p>
+      </div>
+      <!-- Every scene's text, invisible in the same cell: the text keeps the longest one's height in any language and width, so the drawing above keeps one size. -->
+      @for (name of scenes; track name) {
+        <div class="text text-sizer" aria-hidden="true">
+          <p class="title">
+            {{
+              'currentMonth.reconcile.guide.scenes.' + name + '.title'
+                | transloco
+            }}
+          </p>
+          <p class="sentence">
+            {{
+              'currentMonth.reconcile.guide.scenes.' + name + '.body'
+                | transloco
+            }}
+          </p>
+        </div>
+      }
     </div>
 
     <div class="bottom">
@@ -136,10 +155,6 @@ import {
         flex: 1 1 0;
         max-height: 26rem;
       }
-      /* Here the scene's height follows each scene's text, so a scaled drawing would change size from one scene to the next. */
-      .scene > * {
-        zoom: 1;
-      }
       .bottom {
         flex-direction: column;
         align-items: stretch;
@@ -175,7 +190,16 @@ import {
     .scene > * {
       zoom: min(1, tan(atan2(100cqh, 19.5rem)));
     }
-    /* Room for the longest scene (two-line title and sentence), so the dialog keeps one height. */
+    .texts {
+      display: grid;
+    }
+    .texts > * {
+      grid-area: 1 / 1;
+    }
+    .text-sizer {
+      visibility: hidden;
+    }
+    /* A floor, so the desktop dialog keeps its height in languages whose texts are all shorter (en, it). */
     .text {
       min-height: 9rem;
     }
