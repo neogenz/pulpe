@@ -119,12 +119,12 @@ async function mockNetWorth(page: Page): Promise<void> {
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },
-  // A laptop once the browser's bars are drawn: the dialog leaves the guide about 520px.
-  { name: 'short desktop', width: 1280, height: 650 },
   { name: 'phone', width: 390, height: 664 },
 ];
+// A laptop once the browser's bars are drawn: the dialog leaves the guide about 520px.
+const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of [...VIEWPORTS, SHORT_DESKTOP]) {
   test(`guides the first comparison, then goes straight to step 1 (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
