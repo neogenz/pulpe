@@ -200,8 +200,6 @@ extension Asset {
 extension Decimal {
     /// Signed as on the web: U+2212 « − » for a negative amount, « + » for a positive one on demand.
     func netWorthSigned(_ currency: SupportedCurrency, showsPlus: Bool) -> String {
-        let amount = magnitude.asCurrency(currency)
-        if self < 0 { return "\u{2212}\(amount)" }
-        return showsPlus && self > 0 ? "+\(amount)" : amount
+        showsPlus && self > 0 ? "+\(asCurrency(currency))" : asMinusSignedCurrency(currency)
     }
 }

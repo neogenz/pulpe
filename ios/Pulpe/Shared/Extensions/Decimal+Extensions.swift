@@ -20,6 +20,11 @@ extension Decimal {
         "\(self < 0 ? "\u{2212}" : "+")\(absoluteValue.asInlineCurrency(currency))"
     }
 
+    /// "5'000.00 CHF" / "−15'000.00 CHF": `asCurrency` with a true minus, as the formatter's own sign is a hyphen.
+    func asMinusSignedCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
+    }
+
     /// Format as CHF currency using Swiss locale
     var asCHF: String { asCurrency(.chf) }
 

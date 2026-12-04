@@ -17,7 +17,7 @@ struct AssetBankBreakdownLines: View {
                 )
                 FormRowDivider()
             }
-            row(AppLocale.string("Pour ton budget"), value: breakdown.forBudget.asCurrency(currency))
+            row(AppLocale.string("Pour ton budget"), value: breakdown.forBudget.asMinusSignedCurrency(currency))
         }
         .accessibilityIdentifier("assetBankBreakdown")
     }

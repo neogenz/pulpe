@@ -9,6 +9,11 @@ struct DecimalSignedCurrencyTests {
         #expect(Decimal(-500).asSignedInlineCurrency(.chf).hasPrefix("\u{2212}500"))
     }
 
+    @Test func minusSignedCurrency_negativeTakesATrueMinus_positiveStaysUnsigned() {
+        #expect(Decimal(-15000).asMinusSignedCurrency(.chf) == "\u{2212}15\u{2019}000.00 CHF")
+        #expect(Decimal(5000).asMinusSignedCurrency(.chf) == "5\u{2019}000.00 CHF")
+    }
+
     // MARK: - asSignedCurrency(for:) — kind-driven sign
 
     @Test func signedCurrencyForKind_chf_income_prependsPlusAndKeepsCode() {

@@ -70,7 +70,7 @@ extension ReconcileCompareStepView {
             }
             FormRowDivider()
             figureRow(AppLocale.string("Pour ton budget")) {
-                Text(verbatim: comparison.forBudget.asCurrency(currency))
+                Text(verbatim: comparison.forBudget.asMinusSignedCurrency(currency))
             }
         }
     }
