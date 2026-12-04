@@ -328,7 +328,6 @@ export class ReconcileAccountsDialog {
   protected readonly isSeparatedStale = computed(
     () => this.#isReadFailed() && this.chosen().length > 0,
   );
-  protected readonly isRetrying = signal(false);
   // A re-read of the chosen accounts is out: a second write or read would race it.
   readonly #isReading = signal(false);
   protected readonly isBusy = computed(
@@ -613,13 +612,8 @@ export class ReconcileAccountsDialog {
   }
 
   protected async retryReadSeparated(): Promise<void> {
-    if (this.#isReading()) return;
-    this.isRetrying.set(true);
-    try {
-      await this.#readSeparated();
-    } finally {
-      this.isRetrying.set(false);
-    }
+    if (this.isBusy()) return;
+    await this.#readSeparated();
   }
 
   protected async chooseSeparated(): Promise<void> {

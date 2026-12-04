@@ -92,7 +92,7 @@
     >
     <button
       matButton
-      [disabled]="isRetrying()"
+      [disabled]="isBusy()"
       (click)="retryReadSeparated()"
       data-testid="reconcile-separated-retry-button"
     >
