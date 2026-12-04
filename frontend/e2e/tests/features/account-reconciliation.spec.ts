@@ -159,9 +159,10 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
       if (!frameBox || !drawingBox) {
         throw new Error('Guide scene geometry is unavailable');
       }
-      expect(drawingBox.y).toBeGreaterThanOrEqual(frameBox.y);
+      // Shrunk, the drawing fills the frame exactly: a sub-pixel rounding must not fail the check.
+      expect(drawingBox.y).toBeGreaterThanOrEqual(frameBox.y - 1);
       expect(drawingBox.y + drawingBox.height).toBeLessThanOrEqual(
-        frameBox.y + frameBox.height,
+        frameBox.y + frameBox.height + 1,
       );
       // The layout height, not the box: the dialog opens with a scale animation that the box includes.
       const frameHeight = await frame.evaluate(
