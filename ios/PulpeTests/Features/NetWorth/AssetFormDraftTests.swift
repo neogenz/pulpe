@@ -283,19 +283,23 @@ struct AssetFormDraftTests {
         #expect(back.submission(original: Self.chantier) == .edit(AssetEdit(updates: reset)))
     }
 
-    @Test("a currency change forgets a holding account no longer offered, and keeps one that still is")
-    func holdingAccount_droppedWhenTheCurrencyLeavesItOut() {
-        let eurPro = TestDataFactory.makeAsset(id: "eur-pro", currency: .eur, inPulpe: true)
-        let chfPro = TestDataFactory.makeAsset(id: "chf-pro", inPulpe: true)
+    @Test("a currency round trip keeps the holding account, shown and sent only while the currency offers it")
+    func holdingAccount_keptAcrossACurrencyRoundTrip() {
+        let accounts = [
+            TestDataFactory.makeAsset(id: "eur-pro", currency: .eur, inPulpe: true),
+            TestDataFactory.makeAsset(id: "chf-pro", inPulpe: true),
+        ]
         var draft = valid()
         draft.countsInBudget = false
         draft.holdingAccountId = "chf-pro"
-        draft.dropHoldingAccountIfNotOffered(accounts: [eurPro, chfPro])
-        #expect(draft.holdingAccountId == "chf-pro")
 
         draft.currency = .eur
-        draft.dropHoldingAccountIfNotOffered(accounts: [eurPro, chfPro])
-        #expect(draft.holdingAccountId == nil)
+        #expect(draft.offeredHoldingAccountId(accounts: accounts) == nil)
+        #expect(draft.createPayload(categoryId: "c1", accounts: accounts).holdingAccountId == nil)
+
+        draft.currency = .chf
+        #expect(draft.offeredHoldingAccountId(accounts: accounts) == "chf-pro")
+        #expect(draft.createPayload(categoryId: "c1", accounts: accounts).holdingAccountId == "chf-pro")
     }
 
     @Test("the field offers the budget's own accounts, never an account of the budget, a debt or no flag")

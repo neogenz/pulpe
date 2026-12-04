@@ -15,7 +15,10 @@ struct AssetHoldingAccountField: View {
         if draft.showsHoldingAccount(flagEnabled: featureFlags.isNetWorthEnabled, accounts: accounts) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 AccountPickerField(
-                    selection: $selection,
+                    selection: Binding(
+                        get: { draft.offeredHoldingAccountId(accounts: accounts) },
+                        set: { selection = $0 }
+                    ),
                     title: AppLocale.string("Son argent est sur"),
                     request: draft.holdingAccountRequest
                 )

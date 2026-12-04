@@ -283,18 +283,14 @@ extension AssetFormDraft {
         .holdingAccount(accountId: accountId, currency: currency, selectedId: holdingAccountId)
     }
 
-    /// The link is sent only while the list still offers the account, like the funding one.
-    fileprivate func offeredHoldingAccountId(accounts: [Asset]) -> String? {
+    /// What the field shows and sends: the account picked, only while the list offers it. The pick itself stays, so
+    /// a currency switched away and back finds it again, as on the web and Android.
+    func offeredHoldingAccountId(accounts: [Asset]) -> String? {
         guard direction == .own, !countsInBudget, let holdingAccountId,
               AccountSides.accountChoices(accounts, request: holdingAccountRequest).own
                   .contains(where: { $0.id == holdingAccountId })
         else { return nil }
         return holdingAccountId
-    }
-
-    /// A new currency can leave out the account picked: forget it rather than show one that is not sent.
-    mutating func dropHoldingAccountIfNotOffered(accounts: [Asset]) {
-        if offeredHoldingAccountId(accounts: accounts) == nil { holdingAccountId = nil }
     }
 
     /// « Son argent est sur »: on a separated account of mine, while the list has an account to offer.
