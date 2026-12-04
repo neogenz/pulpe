@@ -2280,8 +2280,8 @@ describe('ReconcileAccountsDialog', () => {
         expect(chosen(view)).toContain('Chantier Dupont');
 
         await view.click(view.allByTestId('reconcile-remove-button')[0]);
-        await compare(view, '5000');
         expect(chosen(view)).toBeUndefined();
+        await compare(view, '5000');
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );

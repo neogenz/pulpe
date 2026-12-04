@@ -253,8 +253,8 @@ export function buildAssetEdit(
     edit.category = toCategoryChoice(value);
   }
   const signed = signedValue(value);
-  // The prefill is the bank's total: kept untouched while switching apart, it
-  // would count the held accounts twice, so no value is recorded.
+  // Switching apart turns the field to the account's own value; the bank's total
+  // typed back would count the held accounts twice, so no value is recorded.
   if (separatedFromBudget && signed === bankBalance(original, held)) {
     return edit;
   }
