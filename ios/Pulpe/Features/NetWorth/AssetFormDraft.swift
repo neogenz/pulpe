@@ -326,7 +326,8 @@ extension AssetFormDraft {
     }
 
     /// What saving records as the value: « Pour ton budget » for an account that holds, else what was typed.
-    /// Set aside in the same edit with the prefill untouched, the bank figure counts the held accounts twice: no value.
+    /// Set aside in the same edit, the bank figure typed back would count the held accounts twice, and the account's
+    /// own value changes nothing: no value.
     fileprivate var valueToSave: Decimal? {
         if let bankBreakdown { return bankBreakdown.forBudget }
         return signedValue == prefilledBank || signedValue == ownValue ? nil : signedValue

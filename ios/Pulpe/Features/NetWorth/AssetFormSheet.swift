@@ -390,7 +390,10 @@ extension AssetFormSheet {
         Binding(
             get: { draft.countsInBudget },
             set: { isCounted in
+                let amountBefore = draft.amount
                 draft.countsInBudget = isCounted
+                // The field edits its own text, set once at opening: give it the figure the setting just swapped in.
+                if draft.amount != amountBefore { amountText = draft.amount.map { "\($0)" } ?? "" }
                 if SeparatedGuideGate.opensByItself(hasSeen: hasSeenSeparatedGuide, isCounted: isCounted) {
                     openGuide(.auto)
                 }
