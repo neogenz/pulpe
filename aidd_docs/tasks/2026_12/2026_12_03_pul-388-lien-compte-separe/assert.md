@@ -113,3 +113,30 @@ Closed by the back arrow and the cross, never « Terminer ». API after the roun
 Not checked: the other round-2 scenarios on iOS (only R2 and the two redraw steps were asked); the web and Android (no change since `632cc73fb` outside `ios/`).
 
 Environment left: API stopped, app terminated, iPhone 17 shut down; the « Pulpe Tests » simulator, booted by someone else, left as found. The `pul388-r2i` user stays in the local database with the round-2 data set.
+
+## Round 4
+
+- Head: `5c56a6017`
+- Uncommitted changes: no (this file only).
+- Verdict: PASS on the iOS scope of this round. In « Modifier » of Compte pro, the figure that « Compter dans mon budget du mois » swaps in is now the text the field edits: one digit deleted from 5 000 gives 500 and from 25 000 gives 2 500, and saving records what is shown.
+
+| Check | Exit | Result line |
+| --- | --- | --- |
+| `xcodegen generate --use-cache` | 0 | |
+| `xcodebuild build -scheme PulpeLocal -configuration Local -destination 'platform=iOS Simulator,id=<iPhone 17>' API_BASE_URL=http://127.0.0.1:3102/api/v1` | 0 | `** BUILD SUCCEEDED **` (recompiles `AssetFormSheet.swift`; binary written 07:14:37, after the HEAD commit at 07:09:13) |
+
+Since round 3, `0e0dac088` is the only iOS change with logic: `countsInBudgetBinding` (`AssetFormSheet.swift:389-402`) rewrites `amountText` when the setting changes the figure; its other two iOS files only change comments. `b1ff234a13` and `5c56a6017` touch Android and web tests only. The repository checks and the iOS test target were not rerun.
+
+Replayed by hand on the iPhone 17 simulator with this build (French, flag on), against the API of this head on `3102` and the same local Supabase, with `pul388-r2i@example.test` (signed in again by e-mail and PIN). Data read back before step 1, no restore needed: Compte pro 5 000 in the budget, 3 entries, default account; Chantier Dupont 20 000 held on Compte pro (1 entry); net worth 32 918.70. Each value below was read back through the API after the write.
+
+- Step 1, off then edit then save. « Modifier » opens on « 25’000 CHF », « À la banque », « Dont Chantier Dupont −20’000.00 », « Pour ton budget 5’000.00 », setting on. Setting off: « 5’000 CHF », « Ta dernière saisie : 5’000.00 CHF, le 3 décembre ». Tap the figure, delete one digit: « 500 CHF ». Type « 5 »: « 5’005 CHF ». « Enregistrer »: « Séparer Compte pro du budget ? 2 mouvements de décembre quittent ton budget. Ton disponible de décembre passe de 6’000 à 0. Compte pro ne sera plus ton compte par défaut. » « Confirmer »: the row shows « 5’005.00 CHF », « Séparé du budget ». API: Compte pro 5 005, separated, 4 entries (one new snapshot 5 005), Chantier Dupont no longer held, default account cleared, net worth 32 923.70.
+- Step 2, off then on, nothing typed. Restored by the API (Compte pro back in the budget, Chantier held on it, snapshot 5 000, default account), read back: 5 000, 5 entries, default true. Reopened « Modifier »: « 25’000 CHF », « À la banque ». Off: « 5’000 CHF », « Ta dernière saisie : 5’000.00 CHF, le 4 décembre ». On again: « 25’000 CHF », « À la banque », « Pour ton budget 5’000.00 ». Tap the figure, delete one digit: « 2’500 CHF », « Pour ton budget -17’500.00 ». Closed by the cross: no question, sheet gone. API unchanged: Compte pro 5 000, 5 entries, Chantier held, default true.
+- Step 3, off untouched then save. Reopened: « 25’000 CHF ». Off: « 5’000 CHF ». « Enregistrer », « Confirmer » (the question shows the two lines about December). API: Compte pro 5 000, separated, still 5 entries (no new entry), Chantier Dupont no longer held, default account cleared.
+
+The question of step 3 lacks the line « Compte pro ne sera plus ton compte par défaut », and the Compte pro row lost its « Par défaut » mark after the API restore of step 2: the app had not reloaded the default account that the API set behind its back, so this says nothing about the product. During setup one stray tap opened « Supprimer Compte pro ? »; it was dismissed outside the popover, and the API read back unchanged right after.
+
+Seen in passing, not asked and not from this fix: the negative « Pour ton budget -17’500.00 » is written with a plain hyphen while « Dont Chantier Dupont −20’000.00 » above it uses the minus sign. `AssetBankBreakdownLines.swift:20` formats it with `asCurrency`, line 16 with `asSignedInlineCurrency`; the same mismatch as the web one of round 2.
+
+Not checked: the web and Android (their changes since round 3 are tests only); the other round-2 scenarios on iOS.
+
+Environment left: data restored by the API to the step-1 starting point (Compte pro 5 000 in the budget, default account, holding Chantier Dupont 20 000; read back), its history keeps the two snapshots this round wrote (5 entries). API stopped, app terminated, iPhone 17 shut down; the « Pulpe Tests » simulator was not touched (not booted at the end of the round).
