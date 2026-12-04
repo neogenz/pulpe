@@ -173,7 +173,7 @@ extension ReconcileAccountsFlow {
                 ? AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur un de ces comptes ?")
                 : AppLocale.string("\(account.name) a la valeur de l'écart : son argent est sur ce compte ?")
         }
-        let value = account.latestValue.asInlineCurrency(currency)
+        let value = account.latestValue.asMinusSignedInlineCurrency(currency)
         return manyBalanceRows
             ? AppLocale.string("\(account.name) vaut \(value) : son argent est sur un de ces comptes ?")
             : AppLocale.string("\(account.name) vaut \(value) : son argent est sur ce compte ?")

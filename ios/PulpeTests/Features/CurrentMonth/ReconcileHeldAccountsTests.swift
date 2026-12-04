@@ -87,6 +87,14 @@ struct ReconcileHeldAccountsTests {
         ) == AppLocale.string("Chantier Dupont a la valeur de l'écart : son argent est sur ce compte ?"))
     }
 
+    @Test("an overdrawn account is named with the true minus of the comparison")
+    func gapMatchQuestion_overdrawnTakesATrueMinus() {
+        let overdrawn = Self.account("chantier", "Chantier Dupont", -500)
+        #expect(ReconcileAccountsFlow.gapMatchQuestion(
+            for: overdrawn, currency: .chf, hidesAmounts: false, manyBalanceRows: false
+        ).contains("\u{2212}500.00\u{00A0}CHF"))
+    }
+
     @Test("each « Oui, le retirer » names its account once several are asked about")
     func takeButtonLabel_namesTheAccountAmongSeveral() {
         #expect(

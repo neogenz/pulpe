@@ -134,7 +134,7 @@ struct ReconcileAccountsStepView: View {
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: (flow.total ?? 0).asCurrency(currency))
+                Text(verbatim: (flow.total ?? 0).asMinusSignedCurrency(currency))
                     .font(PulpeTypography.totalAmount)
                     // Muted until a figure reads, as on the web: a grey 0.00 is not a balance.
                     .foregroundStyle(flow.total == nil ? Color.textSecondary : Color.textPrimary)
