@@ -187,7 +187,7 @@ web3 = 30
 # l'inscription serait cassée en silence. En local, Mailpit intercepte tout, ce
 # qui masque complètement ce mode de défaillance.
 #
-# Allow/disallow new user signups via email to your project.
+# Allow/disallow the email provider, sign-in included. To block new signups only, set [auth] enable_signup.
 enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
@@ -240,7 +240,7 @@ content_path = "supabase/templates/recovery.html"
 # content_path = "./supabase/templates/email_change.html"
 
 [auth.sms]
-# Allow/disallow new user signups via SMS to your project.
+# Allow/disallow the SMS provider, sign-in included.
 enabled = false
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
