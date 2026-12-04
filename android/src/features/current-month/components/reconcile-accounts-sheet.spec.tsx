@@ -2053,9 +2053,9 @@ describe("separated accounts (PUL-391)", () => {
         view.getByLabelText("home.reconcile.accounts.remove:Compte pro"),
       );
       await fireEvent.changeText(view.getByLabelText(AMOUNT), "5000");
+      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
       await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
-      expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
       expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
       expect(view.queryByText(/noteExpense/)).toBeNull();
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
