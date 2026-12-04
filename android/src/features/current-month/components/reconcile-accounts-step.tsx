@@ -5,20 +5,16 @@ import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
 import { SPACING, TABULAR_DIGITS, TOUCH_TARGET } from "@/core/ui/theme";
 
 import type { AccountRow, RowsSummary } from "../reconcile-account-links";
+import { money } from "./reconcile-compare-step";
 import { ReconcileAccountRow } from "./reconcile-linked-account-row";
 
 const CENTS_PER_UNIT = 100;
 
-/** « 800.00 CHF » never breaks between its number and its currency. */
 function figure(cents: number, currency: SupportedCurrency): string {
-  return formatCurrency(cents / CENTS_PER_UNIT, currency).replace(
-    / /g,
-    "\u00A0",
-  );
+  return money(cents / CENTS_PER_UNIT, currency);
 }
 
 interface ReconcileAccountsStepProps {
@@ -148,7 +144,7 @@ export function ReconcileAccountsStep({
         <Amount size="row" numberOfLines={1}>
           {summary.totalCents === null
             ? "—"
-            : formatCurrency(summary.totalCents / CENTS_PER_UNIT, currency)}
+            : figure(summary.totalCents, currency)}
         </Amount>
       </View>
       {rows !== null && chosenNames !== null && (

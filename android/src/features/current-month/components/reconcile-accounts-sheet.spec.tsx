@@ -892,7 +892,7 @@ it("adds free rows, totals « J'ai » minus « Je dois » live and keeps an over
 
   // The side control moves a row from one side to the other.
   await fireEvent.press(view.getAllByText("home.reconcile.accounts.owe")[0]);
-  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/-1’300\.00/);
+  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/−1’300\.00/);
 
   await fireEvent.press(
     view.getByLabelText("home.reconcile.accounts.remove:Carte"),

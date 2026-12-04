@@ -3,10 +3,11 @@ import { Pressable, StyleSheet } from "react-native";
 import { Button, Checkbox, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+
+import { money } from "./reconcile-compare-step";
 
 interface ReconcileSeparatedSheetProps {
   isVisible: boolean;
@@ -70,7 +71,7 @@ export function ReconcileSeparatedSheet({
               {account.name}
             </Text>
             <Text variant="labelLarge" style={muted}>
-              {formatCurrency(account.latestValue, currency)}
+              {money(account.latestValue, currency)}
             </Text>
           </Pressable>
         );

@@ -13,9 +13,12 @@ jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({ color: "gray" }) }));
+// The sheet writes amounts with the comparison's `money`, whose module reads these sizes on load.
 jest.mock("@/core/ui/theme", () => ({
   SPACING: { sm: 8 },
   TOUCH_TARGET: 48,
+  ICON_SIZE: {},
+  RADIUS: {},
 }));
 jest.mock("@/core/ui/sheet", () => {
   const { Text, View } = jest.requireActual("react-native");
@@ -102,6 +105,21 @@ it("lists each account with its current value, unchecked at first", async () => 
   expect(view.getByText("Compte commun")).toBeTruthy();
   expect(view.getByText(/3’000\.00/)).toBeTruthy();
   expect(view.getAllByTestId("box:unchecked")).toHaveLength(2);
+});
+
+it("writes an overdrawn account with the true minus of the comparison", async () => {
+  const view = await render(
+    <ReconcileSeparatedSheet
+      isVisible
+      onDismiss={jest.fn()}
+      accounts={[{ ...chantier, latestValue: -500 }]}
+      chosenIds={[]}
+      onToggle={jest.fn()}
+      currency="CHF"
+    />,
+  );
+
+  expect(view.getByText(/^−500\.00/)).toBeTruthy();
 });
 
 it("checks and unchecks an account, and closes on « OK »", async () => {
