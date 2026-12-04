@@ -298,9 +298,12 @@ export function ReconcileAccountsSheet({
     setOverrides(
       draft === null
         ? {}
-        : Object.fromEntries(
-            separated.map(({ id }) => [id, draft.chosenIds.includes(id)]),
-          ),
+        : Object.fromEntries([
+            ...(draft.unchosenIds ?? separated.map(({ id }) => id)).map(
+              (id) => [id, false],
+            ),
+            ...draft.chosenIds.map((id) => [id, true]),
+          ]),
     );
   }
 
@@ -398,7 +401,14 @@ export function ReconcileAccountsSheet({
     if (valuesNotice !== null) return;
     const isLocked = useVaultStore.getState().status === "locked";
     if (!isLocked || !isVisible || accounts === undefined) return;
-    keepReconcileDraft({ budgetId, rows, chosenIds });
+    keepReconcileDraft({
+      budgetId,
+      rows,
+      chosenIds,
+      unchosenIds: separated
+        .map(({ id }) => id)
+        .filter((id) => !chosenIds.includes(id)),
+    });
   });
   useEffect(() => () => keepUnderLock(), []);
 

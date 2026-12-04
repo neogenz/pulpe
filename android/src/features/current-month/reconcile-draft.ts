@@ -12,6 +12,12 @@ export interface ReconcileDraft {
   rows: AccountRow[];
   /** The separated accounts chosen in this comparison, never kept for the next one. */
   chosenIds: string[];
+  /**
+   * The ones offered and left unchosen. With `chosenIds`, the restore needs no
+   * list, since « Mon patrimoine » may not be read again yet. Absent, every
+   * account offered at restore outside `chosenIds` is unchosen.
+   */
+  unchosenIds?: string[];
 }
 
 let kept: ReconcileDraft | null = null;

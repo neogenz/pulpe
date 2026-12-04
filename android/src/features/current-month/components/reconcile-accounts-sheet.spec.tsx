@@ -2139,6 +2139,29 @@ describe("separated accounts (PUL-391)", () => {
       );
     });
 
+    it("gives the choices made by hand back after the lock even when the accounts are read only after the restore", async () => {
+      offered(pro, held, commun);
+      const view = await renderSheet(FIVE_THOUSAND).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "25000");
+      await choose(view, "dupont", "commun");
+      mockVaultStatus = "locked";
+      await view.unmount();
+
+      mockVaultStatus = "unlocked";
+      // Flag on, nothing came back: the restore finds no separated account.
+      offer(undefined);
+      mockNetWorth.isFetching = false;
+      const { props, view: pending } = renderSheet(FIVE_THOUSAND);
+      const reopened = await pending;
+      expect(reopened.getByLabelText(AMOUNT).props.value).toBe("25000");
+
+      offered(pro, held, commun);
+      await reopened.rerender(<ReconcileAccountsSheet {...props} />);
+      expect(
+        reopened.getByTestId("reconcile-separated-chosen"),
+      ).toHaveTextContent("Compte commun");
+    });
+
     it("asks whether the money is on the account when the gap is its value, and removes it on « Oui » (C)", async () => {
       offered(pro, held);
       const view = await renderSheet(FIVE_THOUSAND).view;
