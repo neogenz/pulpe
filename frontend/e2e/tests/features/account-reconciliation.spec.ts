@@ -840,7 +840,7 @@ for (const viewport of VIEWPORTS) {
       'Tes comptes ont 29.52 CHF de moins que Pulpe',
     );
     await expect(page.getByTestId('reconcile-compared')).toHaveText(
-      '-1’832.48 CHF',
+      '−1’832.48 CHF',
     );
     await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
     expect(calls).toEqual([]);
