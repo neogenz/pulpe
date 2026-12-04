@@ -879,6 +879,18 @@ describe('ReconcileCompareStep', () => {
     expect(text('reconcile-for-budget')).toEqual([money(5_000, 'CHF')]);
   });
 
+  it('should write a negative « Pour ton budget » with the minus of the « Dont » lines', async () => {
+    const { text } = await render(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 500_000,
+        chosen: [CHANTIER],
+      }),
+    );
+
+    expect(text('reconcile-for-budget')).toEqual([`−${money(15_000, 'CHF')}`]);
+  });
+
   it('should keep « Sur tes comptes » with no chosen account', async () => {
     const { host, text } = await render(input());
 

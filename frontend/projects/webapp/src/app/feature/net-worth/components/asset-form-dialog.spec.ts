@@ -1269,7 +1269,7 @@ describe('AssetFormDialog', () => {
         const fixture = await openEdit(COMPTE_PRO, assets);
         type(fixture, 'asset-value-input', '15000');
 
-        expect(forBudget(fixture)).toBe('-5’000.00 CHF');
+        expect(forBudget(fixture)).toBe('−5’000.00 CHF');
         submitButton(fixture).click();
         expect(close).toHaveBeenCalledWith({ value: -5000 });
       });

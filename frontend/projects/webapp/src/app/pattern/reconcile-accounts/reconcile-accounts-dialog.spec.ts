@@ -593,7 +593,7 @@ describe('ReconcileAccountsDialog', () => {
       const view = await setup();
       const amount = view.byTestId<HTMLInputElement>('reconcile-amount-input');
       await view.type(amount, '-80');
-      expect(view.byTestId('reconcile-total')?.textContent).toContain('-80.00');
+      expect(view.byTestId('reconcile-total')?.textContent).toContain('−80.00');
 
       await view.type(amount, '12abc');
       amount?.dispatchEvent(new Event('blur'));
@@ -603,7 +603,7 @@ describe('ReconcileAccountsDialog', () => {
         'Saisis un montant comme 1250.40 ou -80',
       );
       expect(view.byTestId('reconcile-total')?.textContent).not.toContain(
-        '-80.00',
+        '−80.00',
       );
       expect(
         view.byTestId<HTMLButtonElement>('reconcile-next-button')?.disabled,

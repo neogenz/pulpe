@@ -54,11 +54,11 @@ import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 /** Stands in for the amount in a translation, which is then split around it to mask the amount alone. */
 export const AMOUNT_SLOT = '\u0000';
 
-/** An amount and its currency never part across two lines. */
+/** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {
-  return (
-    new AppCurrencyPipe().transform(value, currency, '1.2-2') ?? ''
-  ).replaceAll(' ', ' ');
+  return (new AppCurrencyPipe().transform(value, currency, '1.2-2') ?? '')
+    .replaceAll(' ', ' ')
+    .replace('-', '−');
 }
 
 /** An item of the month that checking moves the compared figure: a movement or a prévision. */
