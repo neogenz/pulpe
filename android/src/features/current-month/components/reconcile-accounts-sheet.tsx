@@ -299,9 +299,7 @@ export function ReconcileAccountsSheet({
       draft === null
         ? {}
         : Object.fromEntries([
-            ...(draft.unchosenIds ?? separated.map(({ id }) => id)).map(
-              (id) => [id, false],
-            ),
+            ...draft.unchosenIds.map((id) => [id, false]),
             ...draft.chosenIds.map((id) => [id, true]),
           ]),
     );
@@ -401,13 +399,18 @@ export function ReconcileAccountsSheet({
     if (valuesNotice !== null) return;
     const isLocked = useVaultStore.getState().status === "locked";
     if (!isLocked || !isVisible || accounts === undefined) return;
+    // A choice restored before the list was read again is in the overrides only.
+    const choices = {
+      ...overrides,
+      ...Object.fromEntries(
+        separated.map(({ id }) => [id, chosenIds.includes(id)]),
+      ),
+    };
     keepReconcileDraft({
       budgetId,
       rows,
-      chosenIds,
-      unchosenIds: separated
-        .map(({ id }) => id)
-        .filter((id) => !chosenIds.includes(id)),
+      chosenIds: Object.keys(choices).filter((id) => choices[id]),
+      unchosenIds: Object.keys(choices).filter((id) => !choices[id]),
     });
   });
   useEffect(() => () => keepUnderLock(), []);

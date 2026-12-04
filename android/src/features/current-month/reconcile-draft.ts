@@ -14,10 +14,9 @@ export interface ReconcileDraft {
   chosenIds: string[];
   /**
    * The ones offered and left unchosen. With `chosenIds`, the restore needs no
-   * list, since « Mon patrimoine » may not be read again yet. Absent, every
-   * account offered at restore outside `chosenIds` is unchosen.
+   * list, since « Mon patrimoine » may not be read again yet.
    */
-  unchosenIds?: string[];
+  unchosenIds: string[];
 }
 
 let kept: ReconcileDraft | null = null;

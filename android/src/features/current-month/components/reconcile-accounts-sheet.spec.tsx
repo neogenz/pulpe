@@ -758,6 +758,7 @@ describe("with Mon patrimoine", () => {
         },
       ],
       chosenIds: [],
+      unchosenIds: [],
     });
     const view = await renderSheet(REALIZED).view;
     expect(
@@ -971,6 +972,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
       budgetId: "budget-1",
       rows: drafted,
       chosenIds: [],
+      unchosenIds: [],
     });
     offer(undefined);
     const view = await renderSheet().view;
@@ -982,6 +984,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
       budgetId: "budget-1",
       rows: drafted,
       chosenIds: [],
+      unchosenIds: [],
     });
     // Flag on, nothing came back: a network error.
     offer(undefined);
@@ -1003,6 +1006,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
       budgetId: "budget-1",
       rows: drafted,
       chosenIds: [],
+      unchosenIds: [],
     });
     offer(null);
     const view = await renderSheet().view;
@@ -2121,6 +2125,7 @@ describe("separated accounts (PUL-391)", () => {
         budgetId: "budget-1",
         rows: [{ ...assetRowOf(pro), amountText: "25000" }],
         chosenIds: [],
+        unchosenIds: ["dupont"],
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
       expect(view.queryByTestId("reconcile-separated-chosen")).toBeNull();
@@ -2132,6 +2137,7 @@ describe("separated accounts (PUL-391)", () => {
         budgetId: "budget-1",
         rows: [assetRowOf(pro)],
         chosenIds: ["dupont"],
+        unchosenIds: [],
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
       expect(view.getByTestId("reconcile-separated-chosen")).toHaveTextContent(
@@ -2155,6 +2161,30 @@ describe("separated accounts (PUL-391)", () => {
       const reopened = await pending;
       expect(reopened.getByLabelText(AMOUNT).props.value).toBe("25000");
 
+      offered(pro, held, commun);
+      await reopened.rerender(<ReconcileAccountsSheet {...props} />);
+      expect(
+        reopened.getByTestId("reconcile-separated-chosen"),
+      ).toHaveTextContent("Compte commun");
+    });
+
+    it("keeps the restored choices through a second lock before the accounts are read", async () => {
+      keepReconcileDraft({
+        budgetId: "budget-1",
+        rows: [{ ...assetRowOf(pro), amountText: "25000" }],
+        chosenIds: ["commun"],
+        unchosenIds: ["dupont"],
+      });
+      // Flag on, nothing came back: both restores find no separated account.
+      offer(undefined);
+      mockNetWorth.isFetching = false;
+      const first = await renderSheet(FIVE_THOUSAND).view;
+      mockVaultStatus = "locked";
+      await first.unmount();
+
+      mockVaultStatus = "unlocked";
+      const { props, view: pending } = renderSheet(FIVE_THOUSAND);
+      const reopened = await pending;
       offered(pro, held, commun);
       await reopened.rerender(<ReconcileAccountsSheet {...props} />);
       expect(
@@ -2188,6 +2218,7 @@ describe("separated accounts (PUL-391)", () => {
         budgetId: "budget-1",
         rows: [assetRowOf(pro), assetRowOf(account("other", true), 1)],
         chosenIds: [],
+        unchosenIds: ["dupont"],
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
@@ -2205,6 +2236,7 @@ describe("separated accounts (PUL-391)", () => {
         budgetId: "budget-1",
         rows: [assetRowOf(pro), assetRowOf(account("other", true), 1)],
         chosenIds: [],
+        unchosenIds: ["dupont"],
       });
       const view = await renderSheet(FIVE_THOUSAND).view;
       await fireEvent.changeText(view.getAllByLabelText(AMOUNT)[0], "25000");
@@ -2418,6 +2450,7 @@ describe("the message about the accounts' values (PUL-394 CA8)", () => {
         },
       ],
       chosenIds: [],
+      unchosenIds: [],
     });
     const { view } = await endWithFollowedAccount();
 

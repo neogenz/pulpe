@@ -9,7 +9,12 @@ afterEach(() => keepReconcileDraft(null));
 
 it("gives the rows back to the budget they were typed on, and to no other", () => {
   const rows = [{ ...freeRow(0, "own", "Revolut"), amountText: "1000" }];
-  keepReconcileDraft({ budgetId: "budget-1", rows, chosenIds: ["dupont"] });
+  keepReconcileDraft({
+    budgetId: "budget-1",
+    rows,
+    chosenIds: ["dupont"],
+    unchosenIds: [],
+  });
 
   expect(reconcileDraft("budget-1")).toMatchObject({
     rows,
@@ -24,6 +29,7 @@ it("leaves nothing once cleared", () => {
     budgetId: "budget-1",
     rows: [freeRow(0, "own")],
     chosenIds: [],
+    unchosenIds: [],
   });
   keepReconcileDraft(null);
   expect(reconcileDraft("budget-1")).toBeNull();
