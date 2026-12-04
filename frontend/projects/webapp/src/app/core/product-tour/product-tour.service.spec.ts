@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import {
   DRIVER_FACTORY,
   ProductTourService,
@@ -499,5 +500,21 @@ describe('ProductTourService', () => {
 
       expect(() => service.cancelActiveTour()).not.toThrow();
     });
+
+    it('should close the tour when a dialog opens over it', () => {
+      const hero = document.createElement('div');
+      hero.dataset['tour'] = 'dashboard-hero';
+      document.body.append(hero);
+      service.startPageTour('dashboard');
+      expect(service.isActive()).toBe(true);
+
+      TestBed.inject(MatDialog).open(EmptyDialog);
+
+      expect(driverMocks.instance.destroy).toHaveBeenCalledOnce();
+      expect(service.isActive()).toBe(false);
+    });
   });
 });
+
+@Component({ template: '' })
+class EmptyDialog {}
