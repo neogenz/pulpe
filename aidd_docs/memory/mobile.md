@@ -30,6 +30,7 @@ flowchart LR
 ## State and storage
 
 - Observable stores with API authority; session/encryption secrets use Keychain/memory. Bounded drafts/preferences use UserDefaults; widget snapshots use App Group UserDefaults.
+- An iOS `@Observable` flow or view model never marks `@ObservationIgnored` a property the screen reads, even only through a computed property: the screen misses the change and does not redraw (PUL-388: a separated account unchecked by hand stayed checked on screen). A test that reads the value inside `withObservationTracking` catches it.
 - Android keeps server state in TanStack Query, app state in Zustand, and the active client key in memory with an optional authenticated SecureStore slot.
 
 ## Build and release
