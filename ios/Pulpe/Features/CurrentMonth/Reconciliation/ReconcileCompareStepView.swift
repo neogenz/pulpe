@@ -251,7 +251,7 @@ extension ReconcileCompareStepView {
                 isPointed: isChecked, isSyncing: flow.isChecking,
                 onPrepareToggle: { flow.beginCheck() }, onToggle: { Task { await check(suggestion) } }
             )
-            .disabled(isChecked || month.hasPointingInFlight)
+            .disabled(isChecked || month.hasPointingInFlight || flow.isBusy)
             .accessibilityLabel(flow.pointLabel(of: suggestion, isChecked: isChecked))
             layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {

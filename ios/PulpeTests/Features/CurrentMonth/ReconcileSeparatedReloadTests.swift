@@ -168,7 +168,7 @@ struct ReconcileSeparatedReloadTests {
         #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
     }
 
-    @Test("« Réessayer », a pointing and « Oui, le retirer » wait while a pointing or a read is out")
+    @Test("« Réessayer », « Choisir », a pointing and « Oui, le retirer » wait while a pointing or a read is out")
     func isBusy_whilePointingOrReading_blocksTheOtherReads() async throws {
         let flow = makeFlow(bank: "22000", chosen: true)
         let opened = try #require(flow.comparison(
@@ -191,10 +191,13 @@ struct ReconcileSeparatedReloadTests {
         await flow.reloadSeparatedValues {
             busyWhileReading = flow.isBusy
             pointingWhileReading = flow.beginCheck()
-            await flow.take(id: "chantier") {
+            let read: () async -> [Asset]? = {
                 readsWhileReading += 1
                 return nil
             }
+            await flow.take(id: "chantier", reloadSeparated: read)
+            // « Choisir » closed during the read.
+            await flow.reloadSeparatedValues(using: read)
             return [Self.chantier(17_000)]
         }
 

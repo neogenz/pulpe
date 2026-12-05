@@ -286,7 +286,7 @@ final class ReconcileAccountsFlow {
     private(set) var checkedSuggestions: [Suggestion] = []
 
     /// The tap: the circle fills before the request leaves, so from here nothing may end the
-    /// comparison. `false` while another check, a write or the completion is out.
+    /// comparison. `false` while the flow is busy or the comparison is completed.
     func beginCheck() -> Bool {
         guard !isBusy, !isCompleted else { return false }
         isChecking = true
@@ -321,7 +321,7 @@ final class ReconcileAccountsFlow {
     /// the values are read again after each pointing and when « Choisir » closes. A failed read keeps the
     /// old values and blocks the write until one succeeds, or a pointed amount would count twice.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
-        guard !chosenSeparated.isEmpty else { return }
+        guard !chosenSeparated.isEmpty, !isReloadingSeparated else { return }
         isReloadingSeparated = true
         defer { isReloadingSeparated = false }
         if let reloaded = await reload() {
