@@ -26,3 +26,10 @@ expo-env.d.ts
 # Local secrets
 .env
 .env.local
+
+# fastlane / Bundler run artifacts
+/.bundle/
+/fastlane/README.md
+/fastlane/report.xml
+# The root ignores every *.lock; fastlane must stay pinned for CI.
+!/Gemfile.lock
