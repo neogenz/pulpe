@@ -31,8 +31,7 @@ import {
   transactionCreateFromQuickFormSchema,
   type TransactionFormData,
 } from './components/add-transaction-form.schema';
-import { FEATURE_FLAGS, transactionCreateSchema } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics/posthog';
+import { transactionCreateSchema } from 'pulpe-shared';
 import {
   FirstTransactionTracker,
   type FirstTransactionSource,
@@ -264,6 +263,9 @@ type UndoableAction =
           >
             <pulpe-dashboard-unchecked-forecasts
               [forecasts]="store.uncheckedForecasts()"
+              [separatedAccountNameByLineId]="
+                store.separatedAccountNameByLineId()
+              "
               [totalCount]="store.forecastsTotalCount()"
               [showPointerHint]="showPointingHints()"
               [consumptions]="store.consumptions()"
@@ -629,9 +631,6 @@ export default class Dashboard {
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpointObserver = inject(BreakpointObserver);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
-  readonly #isAccountEnabled = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  );
   readonly #refreshPhase = signal<'idle' | 'requested' | 'running'>('idle');
 
   // Folded by default: the daily visit is the one this page is for, and it ends
@@ -1059,8 +1058,9 @@ export default class Dashboard {
   // the figures; another month loaded under it, or none, leaves the dialog
   // nothing to hold the accounts against and nothing to write to.
   protected openReconcileAccounts(): void {
-    const budgetId = this.store.dashboardData()?.budget?.id;
-    if (!budgetId) return;
+    const budget = this.store.dashboardData()?.budget;
+    if (!budget) return;
+    const budgetId = budget.id;
     const isHandset = this.#breakpointObserver.isMatched(Breakpoints.Handset);
     void this.#reconcileAccountsDialog.open(
       {
@@ -1078,6 +1078,7 @@ export default class Dashboard {
             ? {
                 budgetLines: this.store.budgetLines(),
                 transactions: this.store.transactions(),
+                separatedAccounts: this.store.separatedAccounts(),
               }
             : null,
         ),
@@ -1089,6 +1090,8 @@ export default class Dashboard {
           if (refusal) this.#notify(refusal, 'top');
         },
         currency: this.currency,
+        budgetId,
+        period: { month: budget.month, year: budget.year },
         recordAdjustment: (adjustment) =>
           this.#recordAdjustment(budgetId, adjustment),
         viewItemsToCheck: () => {
@@ -1132,10 +1135,6 @@ export default class Dashboard {
         kind: adjustment.kind,
         transactionDate: formatLocalDate(now),
         checkedAt: now.toISOString(),
-        // The gap is not a movement of one account: the balances typed in the
-        // reconciliation realign them. With the flag on, an explicit `null` stops the
-        // server applying the default account; off, the key is omitted (pre-feature body).
-        ...(this.#isAccountEnabled ? { accountId: null } : {}),
       }),
     );
     if ('reason' in outcome) {
@@ -1158,8 +1157,9 @@ export default class Dashboard {
   protected async openAddTransaction(
     source: AddTransactionSource = 'add_button',
   ): Promise<void> {
-    await this.#addTransactionDialog.open((transaction) =>
-      this.#addTransaction(transaction, source),
+    await this.#addTransactionDialog.open(
+      (transaction) => this.#addTransaction(transaction, source),
+      () => this.store.movementEffectMonth(),
     );
   }
 

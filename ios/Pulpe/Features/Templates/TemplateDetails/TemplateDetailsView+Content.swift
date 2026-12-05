@@ -18,6 +18,7 @@ extension TemplateDetailsView {
                 lineSection(title: AppLocale.string("Revenus"), lines: viewModel.incomeLines, kind: .income)
                 lineSection(title: AppLocale.string("Dépenses"), lines: viewModel.expenseLines, kind: .expense)
                 lineSection(title: AppLocale.string("Épargne"), lines: viewModel.savingLines, kind: .saving)
+                ForEach(viewModel.separatedSections) { separatedSection($0) }
 
                 webBanner
                     .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -96,6 +97,37 @@ extension TemplateDetailsView {
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
         }
+    }
+
+    /// A separated account's lines: edited like the others, never counted in the totals above.
+    private func separatedSection(_ section: SeparatedTemplateLines) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                    Text(section.accountName)
+                        .font(PulpeTypography.sectionTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    SeparatedBadge()
+                }
+                Text("Ne compte pas dans Disponible à dépenser")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            VStack(spacing: DesignTokens.Spacing.none) {
+                ForEach(section.lines) { line in
+                    if line.id != section.lines.first?.id { Divider().overlay(Color.outlineVariant) }
+                    TemplateLineRow(line: line, tagNamesById: tagStore.namesById) {
+                        selectedLineForEdit = line
+                    }
+                }
+            }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .pulpeSurfaceCard()
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .accessibilityIdentifier("separatedTemplateSection-\(section.accountId)")
     }
 
     // MARK: - Web banner and delete

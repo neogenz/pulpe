@@ -1,6 +1,8 @@
 import { effect, inject, Service, untracked } from '@angular/core';
 import { type Observable, tap } from 'rxjs';
 import {
+  type AssetBudgetImpactResponse,
+  assetBudgetImpactResponseSchema,
   type AssetCategoryCreate,
   assetCategoryCreateSchema,
   type AssetCategoryResponse,
@@ -15,6 +17,12 @@ import {
   assetHistoryResponseSchema,
   type AssetResponse,
   assetResponseSchema,
+  type AssetTransferCreate,
+  assetTransferCreateSchema,
+  type AssetTransferResponse,
+  assetTransferResponseSchema,
+  type AssetTransferUpdate,
+  assetTransferUpdateSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
   type AssetSnapshotsResponse,
@@ -81,21 +89,40 @@ export class AssetApi {
   }
 
   create$(asset: AssetCreate): Observable<AssetResponse> {
-    return this.#api.post$(
-      '/assets',
-      asset,
-      assetResponseSchema,
-      assetCreateSchema,
+    return this.#api
+      .post$('/assets', asset, assetResponseSchema, assetCreateSchema)
+      .pipe(
+        tap(() => {
+          // « Oui » writes a pointed Dépense in the current month.
+          if (asset.fundedFromBudget === true) {
+            this.#budgetApi.cache.invalidate(['budget']);
+          }
+        }),
+      );
+  }
+
+  /** The figures to announce before the setting is saved; never cached. */
+  budgetImpact$(
+    id: string,
+    separatedFromBudget: boolean,
+  ): Observable<AssetBudgetImpactResponse> {
+    return this.#api.get$(
+      `/assets/${id}/budget-impact?separatedFromBudget=${separatedFromBudget}`,
+      assetBudgetImpactResponseSchema,
     );
   }
 
   update$(id: string, updates: AssetUpdate): Observable<AssetResponse> {
-    return this.#api.patch$(
-      `/assets/${id}`,
-      updates,
-      assetResponseSchema,
-      assetUpdateSchema,
-    );
+    return this.#api
+      .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
+      .pipe(
+        tap(() => {
+          // A side change moves movements and carry-overs of cached months.
+          if (updates.separatedFromBudget === undefined) return;
+          this.#budgetApi.cache.invalidate(['budget']);
+          this.#templatesApi.cache.invalidate(['templates']);
+        }),
+      );
   }
 
   delete$(id: string): Observable<AssetDeleteResponse> {
@@ -106,6 +133,37 @@ export class AssetApi {
         this.#budgetApi.cache.invalidate(['budget']);
         this.#templatesApi.cache.invalidate(['templates']);
       }),
+    );
+  }
+
+  /** A transfer moves no budget figure: only the asset cache is stale, which the store invalidates. */
+  createTransfer$(
+    transfer: AssetTransferCreate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.post$(
+      '/assets/transfers',
+      transfer,
+      assetTransferResponseSchema,
+      assetTransferCreateSchema,
+    );
+  }
+
+  updateTransfer$(
+    id: string,
+    updates: AssetTransferUpdate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.patch$(
+      `/assets/transfers/${id}`,
+      updates,
+      assetTransferResponseSchema,
+      assetTransferUpdateSchema,
+    );
+  }
+
+  deleteTransfer$(id: string): Observable<AssetDeleteResponse> {
+    return this.#api.delete$(
+      `/assets/transfers/${id}`,
+      assetDeleteResponseSchema,
     );
   }
 

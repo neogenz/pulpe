@@ -84,7 +84,7 @@ export function useTemplateAvailables(
 
   return new Map(
     templateIds.flatMap((templateId, index) => {
-      const lines = results[index]?.data;
+      const lines = results[index]?.data?.lines;
       return lines === undefined
         ? []
         : [[templateId, templateAvailable(lines)] as const];

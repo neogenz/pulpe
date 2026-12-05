@@ -163,6 +163,7 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
       currencyStub,
       recalcStub,
       policy,
+      userRepoStub,
       noopLogger,
     ),
     remove: new RemoveTransactionUseCase(

@@ -16,14 +16,18 @@ import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
+  CHANTIER_DUPONT,
+  COMPTE_COURANT,
   REVOLUT,
   TICKET_ASSETS,
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { of } from 'rxjs';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import type {
+  Asset,
   SupportedCurrency,
   SupportedLocale,
   Transaction,
@@ -739,7 +743,11 @@ describe('EditTransactionForm — currency edit rules', () => {
 describe('EditTransactionForm account field (PUL-378)', () => {
   const setup = async (
     transaction: Transaction,
-    { isNetWorthEnabled = true } = {},
+    { isNetWorthEnabled = true, assets = TICKET_ASSETS, month = null } = {} as {
+      isNetWorthEnabled?: boolean;
+      assets?: Asset[];
+      month?: unknown;
+    },
   ) => {
     TestBed.resetTestingModule();
     const postHog = createMockPostHogService();
@@ -768,8 +776,12 @@ describe('EditTransactionForm account field (PUL-378)', () => {
           provide: AssetApi,
           useValue: {
             cache: createMockDataCache(),
-            getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
+            getNetWorth$: () => of(netWorthResponse(assets)),
           },
+        },
+        {
+          provide: BudgetDetailsStore,
+          useValue: { movementEffectMonth: () => month },
         },
       ],
     }).compileComponents();
@@ -831,5 +843,53 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     expect(underLine.emitted[0]).not.toHaveProperty('accountId');
     expect(flagOff.emitted[0]).not.toHaveProperty('accountId');
     expect(field(flagOff.fixture)).toBeNull();
+  });
+
+  it('CA27: shows nothing until the account changes, then only that change', async () => {
+    const menuisier = makeTransaction({
+      id: 'menuisier',
+      amount: 5000,
+      accountId: CHANTIER_DUPONT.id,
+      checkedAt: '2026-11-02T08:00:00.000Z',
+    });
+    const salaire = makeTransaction({
+      id: 'salaire',
+      kind: 'income',
+      amount: 6000,
+      accountId: COMPTE_COURANT.id,
+      checkedAt: '2026-11-02T08:00:00.000Z',
+    });
+    const { fixture, component } = await setup(menuisier, {
+      assets: [
+        COMPTE_COURANT,
+        { ...CHANTIER_DUPONT, latestValue: 15_000, convertedValue: 15_000 },
+      ],
+      month: {
+        ledger: {
+          budgetLines: [],
+          transactions: [salaire, menuisier],
+          rollover: 0,
+        },
+        sectionAccountIds: [CHANTIER_DUPONT.id],
+      },
+    });
+    const lines = (testId: string) =>
+      Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+      ).map((node) =>
+        (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+      );
+    expect(lines('movement-effect-verdict')).toEqual([]);
+
+    component['model'].update((m) => ({ ...m, accountId: COMPTE_COURANT.id }));
+    fixture.detectChanges();
+
+    expect(lines('movement-effect-verdict')).toEqual([
+      'Ton disponible baisse de 5’000',
+    ]);
+    expect(lines('movement-effect-account')).toEqual([
+      'Compte courant : 5’000 → 0',
+      'Chantier Dupont : 15’000 → 20’000',
+    ]);
   });
 });

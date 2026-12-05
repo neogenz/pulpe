@@ -12,7 +12,8 @@ struct NetWorthView: View {
     @State private var showsArchived = false
     @AppStorage(NetWorthSections.collapsedStorageKey) private var collapsedGroupIds = ""
     @State private var form: FormTarget?
-    @State private var pendingDelete: Asset?
+    @State private var deletionRequest: Asset?
+    @State private var transferTarget: TransferTarget?
     @State private var renameTarget: NetWorthSections.Group?
     @AppStorage(NetWorthIntroGate.storageKey) private var hasSeenIntro = false
     @State private var introSource: NetWorthIntroSource?
@@ -82,10 +83,13 @@ struct NetWorthView: View {
         .sheet(item: $form) { target in
             switch target {
             case .create: AssetFormSheet(asset: nil, currency: baseCurrency)
-            case .edit(let asset): AssetFormSheet(asset: asset, currency: baseCurrency)
+            case .edit(let asset):
+                AssetFormSheet(asset: asset, currency: baseCurrency, assets: store.netWorth?.assets ?? [])
             }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }
+        .sheet(item: $transferTarget) { TransferFormSheet(target: $0, accounts: store.netWorth?.assets ?? []) }
+        .modifier(AccountDeletionConfirmation(request: $deletionRequest))
         .sheet(item: $introSource, onDismiss: introDismissed) { source in
             NetWorthIntroSheet(
                 source: source,
@@ -100,22 +104,6 @@ struct NetWorthView: View {
             if introSource == nil, NetWorthIntroGate.shouldPresentIntro(hasSeen: hasSeenIntro, isLoaded: isLoaded) {
                 introSource = .auto
             }
-        }
-        .confirmationDialog(
-            pendingDelete.map { AppLocale.string("Supprimer \($0.name) ?") } ?? "",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { asset in
-            Button(AppLocale.string("Supprimer"), role: .destructive) {
-                run {
-                    try await store.delete(id: asset.id)
-                    await userSettingsStore.forceRefresh()
-                }
-            }
-        } message: { _ in
-            // swiftlint:disable:next line_length
-            Text("Tout son historique de valeurs est supprimé aussi. Archive-le plutôt pour le sortir des totaux en gardant l'historique.")
         }
         .task { await store.forceRefresh() }
         .trackScreen(AnalyticsScreen.netWorth)
@@ -279,8 +267,11 @@ struct NetWorthView: View {
                         await userSettingsStore.forceRefresh()
                     }
                 },
-                delete: { pendingDelete = asset },
-                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil
+                delete: { deletionRequest = asset },
+                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil,
+                transfer: AccountSides.offersTransfer(store.netWorth?.assets ?? [], accountId: asset.id)
+                    ? { transferTarget = .new(fromId: asset.id) }
+                    : nil
             ),
             isDefault: NetWorthDefaultAccount.isDefault(asset, defaultId: userSettingsStore.defaultAccountId)
         )
@@ -298,7 +289,9 @@ struct NetWorthView: View {
     }
 
     private func offersDefault(_ asset: Asset) -> Bool {
-        NetWorthDefaultAccount.offersMenuEntry(for: asset, flagEnabled: featureFlags.isNetWorthEnabled)
+        NetWorthDefaultAccount.offersMenuEntry(
+            for: asset, in: store.netWorth?.assets ?? [], flagEnabled: featureFlags.isNetWorthEnabled
+        )
     }
 
     private func toggleDefault(_ asset: Asset) {

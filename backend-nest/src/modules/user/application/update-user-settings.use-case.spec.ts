@@ -4,16 +4,39 @@ import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { USER_REPOSITORY } from '../domain/ports/user-repository.port';
 import { UpdateUserSettingsUseCase } from './update-user-settings.use-case';
 
+const sideAccount = (
+  id: string,
+  separated: boolean,
+  archivedAt: string | null,
+) => ({
+  id,
+  name: id,
+  direction: 'own' as const,
+  archivedAt,
+  separatedFromBudget: separated,
+  currency: 'CHF' as const,
+});
+
 describe('UpdateUserSettingsUseCase', () => {
   let useCase: UpdateUserSettingsUseCase;
-  let mockRepo: { updateSettings: ReturnType<typeof mock> };
+  let mockRepo: {
+    updateSettings: ReturnType<typeof mock>;
+    findSideAccounts: ReturnType<typeof mock>;
+  };
   let mockLogger: {
     info: ReturnType<typeof mock>;
     warn: ReturnType<typeof mock>;
   };
 
   beforeEach(async () => {
-    mockRepo = { updateSettings: mock(async () => ({})) };
+    mockRepo = {
+      updateSettings: mock(async () => ({})),
+      findSideAccounts: mock(async () => [
+        sideAccount('courant', false, null),
+        sideAccount('chantier', true, null),
+        sideAccount('ancien', true, '2026-01-01'),
+      ]),
+    };
     mockLogger = { info: mock(() => {}), warn: mock(() => {}) };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -68,4 +91,27 @@ describe('UpdateUserSettingsUseCase', () => {
       locale: 'de',
     });
   });
+
+  // CA5: a separated account is refused, whatever the app that sends it.
+  it('refuses a separated default account with a 400 and writes nothing', async () => {
+    await expect(
+      useCase.execute(
+        { defaultAccountId: 'chantier' },
+        createMockAuthenticatedUser(),
+      ),
+    ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+    expect(mockRepo.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it.each(['courant', 'ancien', 'inconnu', null])(
+    'leaves default account %p to the repository',
+    async (defaultAccountId) => {
+      await useCase.execute(
+        { defaultAccountId },
+        createMockAuthenticatedUser(),
+      );
+
+      expect(mockRepo.updateSettings).toHaveBeenCalledTimes(1);
+    },
+  );
 });

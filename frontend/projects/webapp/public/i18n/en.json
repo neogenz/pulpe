@@ -804,7 +804,12 @@
       "error": "The withdrawal didn't go through — nothing changed, you can try again."
     },
     "viewModeLabel": "Display mode",
-    "transactionActions": "Actions"
+    "transactionActions": "Actions",
+    "separatedAccount": {
+      "badge": "Separate from budget",
+      "notCounted": "Not counted in Available to spend",
+      "totals": "Income {{income}} · Expenses {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "Check {{ name }}",
@@ -1189,7 +1194,6 @@
         "own": "I have",
         "owe": "I owe",
         "remove": "Remove {{ name }} from the list",
-        "linkedCaption": "Updated in My net worth, where it's worth {{amount}} today.",
         "cardCaption": "Everything you owe, recent purchases included. Not your limit.",
         "cardHelp": "Do you also pay by credit card, PayPal or Klarna?",
         "addOwe": "Add what I owe",
@@ -1204,11 +1208,18 @@
           "newHint": "Just to compare",
           "oweTitle": "An amount I owe",
           "oweHint": "PayPal, Klarna, scheduled bill",
-          "fromNetWorth": "From My net worth",
-          "fromNetWorthHint": "Updated with what you type"
+          "fromNetWorth": "From My net worth"
+        },
+        "separated": {
+          "question": "Is part of this money in a separate account?",
+          "choose": "Choose",
+          "title": "Separate accounts",
+          "hint": "Tick the ones whose money sits in an account you're comparing.",
+          "ok": "OK",
+          "optionLabel": "{{ name }}, {{ amount }}"
         }
       },
-      "balancesNotSaved": "Comparison done, but I couldn't save your balances in My net worth.",
+      "balancesNotSaved": "Comparison done, but I couldn't keep your accounts.",
       "compare": {
         "stepLabel": "Step 2 of 2",
         "less": "Your accounts hold {{ amount }} less than Pulpe",
@@ -1249,7 +1260,16 @@
         "toSpend": "To spend this month",
         "finish": "Done",
         "entryName": "Gap with my accounts",
-        "seeOtherReasons": "See other reasons"
+        "seeOtherReasons": "See other reasons",
+        "atBank": "At the bank",
+        "separatedLine": "Of which {{ name }}",
+        "separatedStale": "I couldn't update the chosen accounts' values.",
+        "separatedRetry": "Try again",
+        "forBudget": "For your budget",
+        "gapMatchesOne": "{{name}} is worth {{amount}}: is its money on this account?",
+        "gapMatchesMany": "{{name}} is worth {{amount}}: is its money on one of these accounts?",
+        "gapMatchesTake": "Yes, take it out",
+        "earlierRow": "{{name}}, {{month}}"
       },
       "reasons": {
         "label": "Other reasons",
@@ -1268,6 +1288,11 @@
         "savingsSample": "Savings account",
         "toRemove": "To remove",
         "reviewAccounts": "Review my accounts"
+      },
+      "valuesNotice": {
+        "withDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "withoutDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
+        "done": "Got it"
       }
     }
   },
@@ -1588,7 +1613,20 @@
       "typeName": "Type name",
       "value": "Current value",
       "nameRequired": "Give it a name",
-      "add": "Add"
+      "add": "Add",
+      "countedInBudget": "Count in my monthly budget",
+      "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
+      "defaultLost": "{{name}} will no longer be your default account",
+      "impactError": "Couldn't work out the effect on your budget. Try again.",
+      "fundedFromLabel": "Is this money on one of your accounts?",
+      "fundedFromNone": "No",
+      "fundedFromEffect": "{{name}} will go from {{before}} to {{after}}",
+      "holdingAccount": "Its money is on",
+      "holdingAccountHint": "The budget account where this money sits at the bank.",
+      "fundedFromBudget": "Does this money already count in your budget?",
+      "fundedFromBudgetYes": "Yes",
+      "fundedFromBudgetNo": "No",
+      "fundedFromBudgetYesEffect": "I record it as an expense this month: your available drops by {{amount}}."
     },
     "value": {
       "lastValue": "Your last entry: {{amount}}, on {{date}}",
@@ -1596,12 +1634,12 @@
     },
     "link": {
       "none": "None",
-      "ownLabel": "Saved to",
+      "ownLabel": "Paid into",
       "oweLabel": "Debt repaid",
-      "oweHint": "Once checked, it lowers what's still owed on {{debt}}.",
       "drawnLabel": "Drawn from",
-      "drawnHint": "Once checked, it lowers the value of {{asset}}.",
-      "drawnFrom": "Taken from"
+      "drawnFrom": "Taken from",
+      "expenseSuggestion": "If this {{amount}} pays rent or groceries, it's an Expense.",
+      "makeExpense": "Make it an Expense"
     },
     "starter": {
       "accounts": "Accounts",
@@ -1659,10 +1697,10 @@
       "label": "Account",
       "groupOwn": "What I have",
       "groupOwe": "What I owe",
-      "sameAsLink": "Pick another account: “{{name}}” is already the linked item.",
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
-      "defaultBadge": "Default"
+      "defaultBadge": "Default",
+      "groupSeparated": "Separate from budget"
     },
     "detail": {
       "back": "Back to My net worth",
@@ -1675,6 +1713,87 @@
       "notFound": "This item is no longer available",
       "monthEnd": "End of {{month}}: {{amount}}",
       "monthEndAccessibility": "End of {{month}}: {{amount}}, if everything goes as planned this month"
+    },
+    "impact": {
+      "leaving": "{{count}} movements{{months}} leave your budget.",
+      "leavingOne": "{{count}} movement{{months}} leaves your budget.",
+      "returning": "{{count}} movements{{months}} come back into your budget.",
+      "returningOne": "{{count}} movement{{months}} comes back into your budget.",
+      "from": "from {{month}}",
+      "fromElided": "from {{month}}",
+      "only": "in {{month}}",
+      "onlyElided": "in {{month}}",
+      "range": "{{from}} to {{to}}",
+      "moves": "Your Available to spend for {{month}} goes from {{before}} to {{after}}.",
+      "movesElided": "Your Available to spend for {{month}} goes from {{before}} to {{after}}.",
+      "same": "Your Available to spend for {{month}} does not change.",
+      "sameElided": "Your Available to spend for {{month}} does not change."
+    },
+    "separateTitle": "Set {{name}} apart from the budget?",
+    "returnTitle": "Put {{name}} back in the budget?",
+    "archiveInstead": "Archive instead",
+    "transfer": {
+      "action": "Record a transfer",
+      "title": "Record a transfer",
+      "editTitle": "Edit transfer",
+      "amount": "Amount",
+      "date": "Date",
+      "from": "From",
+      "to": "To",
+      "submit": "Record transfer",
+      "empty": "No account available",
+      "hint": {
+        "separatedNotOffered": "Accounts separated from the budget aren't offered. To put money into one of them, add an expense or a saving paid into that account in your budget.",
+        "budgetNotOffered": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from {{name}}.",
+        "budgetNotOfferedElided": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from {{name}}.",
+        "noOtherInCurrency": "No other account in {{currency}}."
+      },
+      "delete": "Delete transfer",
+      "deleteTitle": "Delete this transfer?",
+      "deleteLine": "Delete line",
+      "deleteLineTitle": "Delete this line?",
+      "icon": "Transfer",
+      "deletedAccount": "Deleted account",
+      "label": {
+        "to": "Transfer to {{name}}",
+        "from": "Transfer from {{name}}",
+        "fromElided": "Transfer from {{name}}",
+        "creation": "Opening of {{name}}",
+        "creationElided": "Opening of {{name}}",
+        "toDeleted": "Transfer to a deleted account",
+        "fromDeleted": "Transfer from a deleted account",
+        "creationDeleted": "Opening of a deleted account"
+      },
+      "subtitle": "Record a transfer already made at your bank. I don't send any money."
+    },
+    "separatedGuide": {
+      "next": "Next",
+      "skip": "Skip",
+      "done": "Got it",
+      "stepOf": "Step {{ step }} of 3",
+      "help": "How does it work?",
+      "sample": {
+        "account": "Joint account",
+        "rent": "Rent",
+        "share": "Your share"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Money to track, not to spend",
+          "body": "A joint account, the money for a renovation: I track it here, but it doesn't count in your available to spend.",
+          "example": "Example: available to spend {{ available }}, joint account {{ account }}, separate from budget."
+        },
+        "spend": {
+          "title": "Its expenses only touch it",
+          "body": "Pick the joint account for your {{ rent }} rent: it goes down, your available to spend doesn't move.",
+          "example": "Example: the {{ rent }} rent takes the joint account from {{ from }} to {{ to }}, your available to spend doesn't move."
+        },
+        "share": {
+          "title": "Your share comes out of your budget",
+          "body": "Your {{ share }} share is an expense in your budget, paid into the joint account: your available to spend drops once, the joint account goes up.",
+          "example": "Example: your {{ share }} share takes your available to spend from {{ availableFrom }} to {{ availableTo }} and the joint account from {{ accountFrom }} to {{ accountTo }}."
+        }
+      }
     }
   },
   "completeProfile": {
@@ -2477,5 +2596,29 @@
     "joinGroup": "1. Join",
     "install": "2. Install",
     "dismiss": "Hide the invitation"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Your available drops by {{amount}}",
+      "up": "Your available rises by {{amount}}",
+      "same": "Your available doesn't move"
+    },
+    "templateAvailable": {
+      "down": "The template's starting available drops by {{amount}}",
+      "up": "The template's starting available rises by {{amount}}",
+      "same": "The template's starting available doesn't move"
+    },
+    "oncePointed": "Once checked:",
+    "onceIncome": "Once checked:",
+    "account": "{{name}}: {{before}} → {{after}}",
+    "debt": "Still owed on {{name}}: {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, from {{before}} to {{after}}.",
+      "account": "{{name}}, before {{before}}, after {{after}}.",
+      "debt": "Still owed on {{name}}, before {{before}}, after {{after}}."
+    },
+    "included": "{{name}}: already in your entry of {{date}}"
   }
 }

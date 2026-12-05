@@ -8,6 +8,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type {
+  SeparatedTemplateLines,
   SupportedCurrency,
   TemplateLine,
   TransactionKind,
@@ -33,7 +34,7 @@ interface TemplateLineGroup {
     FinancialKindDirective,
   ],
   template: `
-    @if (lines().length === 0) {
+    @if (lines().length === 0 && separatedAccounts().length === 0) {
       <pulpe-template-empty-state (addLine)="add.emit()" />
     } @else {
       <div class="flex flex-col gap-8">
@@ -69,6 +70,41 @@ interface TemplateLineGroup {
             </div>
           </section>
         }
+        @for (section of separatedAccounts(); track section.accountId) {
+          <section
+            class="flex flex-col gap-3"
+            [attr.data-testid]="'template-lines-separated-' + section.accountId"
+          >
+            <header class="flex flex-col gap-1">
+              <div class="flex items-center gap-2 text-title-medium">
+                <span class="ph-no-capture font-medium">{{
+                  section.accountName
+                }}</span>
+                <span
+                  class="text-label-medium text-on-surface-variant rounded-full bg-surface-container-high px-2 py-0.5"
+                >
+                  {{ 'budget.separatedAccount.badge' | transloco }}
+                </span>
+              </div>
+              <p class="text-body-medium text-on-surface-variant">
+                {{ 'budget.separatedAccount.notCounted' | transloco }}
+              </p>
+            </header>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              @for (line of section.lines; track line.id) {
+                <pulpe-template-line-card
+                  [line]="line"
+                  [currency]="currency()"
+                  [linkedGoalName]="
+                    savingsGoalNameById().get(line.savingsGoalId ?? '')
+                  "
+                  (edit)="edit.emit($event)"
+                  (delete)="delete.emit($event)"
+                />
+              }
+            </div>
+          </section>
+        }
       </div>
     }
   `,
@@ -81,6 +117,7 @@ interface TemplateLineGroup {
 })
 export class TemplateLinesGrid {
   readonly lines = input.required<readonly TemplateLine[]>();
+  readonly separatedAccounts = input<readonly SeparatedTemplateLines[]>([]);
   readonly currency = input<SupportedCurrency>('CHF');
   readonly savingsGoalNameById = input<ReadonlyMap<string, string>>(new Map());
   readonly edit = output<TemplateLine>();

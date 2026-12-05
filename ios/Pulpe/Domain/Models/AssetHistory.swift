@@ -27,7 +27,9 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
         case snapshot(value: Decimal)
         /// `effect` is `nil` without an exchange rate. `supersededAt` is the date of the entry
         /// that follows and takes over, `nil` while the movement still counts in the value.
-        case movement(name: String, effect: Decimal?, supersededAt: Date?)
+        /// `transfer` (PUL-393) is set on a transfer line, whose `name` is the server's French
+        /// fallback for installed apps: the label is built from `transfer.label`.
+        case movement(name: String, effect: Decimal?, supersededAt: Date?, transfer: AssetTransfer? = nil)
     }
 
     let sourceId: String
@@ -50,7 +52,7 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, id, at, value, name, effect, supersededAt
+        case type, id, at, value, name, effect, supersededAt, transfer
     }
 
     init(from decoder: Decoder) throws {
@@ -65,7 +67,8 @@ struct AssetHistoryEntry: Decodable, Hashable, Identifiable, Sendable {
             kind = .movement(
                 name: try container.decode(String.self, forKey: .name),
                 effect: try container.decodeIfPresent(Decimal.self, forKey: .effect),
-                supersededAt: try container.decodeIfPresent(Date.self, forKey: .supersededAt)
+                supersededAt: try container.decodeIfPresent(Date.self, forKey: .supersededAt),
+                transfer: try container.decodeIfPresent(AssetTransfer.self, forKey: .transfer)
             )
         default:
             throw DecodingError.dataCorruptedError(

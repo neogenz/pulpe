@@ -210,7 +210,11 @@ export class TransactionController {
       tagIdsParam,
     );
     const results = await this.searchUseCase.execute(filters, user);
-    return { success: true, data: results };
+    // The account is for in-process readers: the HTTP contract does not carry it.
+    return {
+      success: true,
+      data: results.map(({ accountId: _accountId, ...result }) => result),
+    };
   }
 
   @Post()

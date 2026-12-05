@@ -10,6 +10,13 @@ import type { AccountRow } from "./reconcile-account-links";
 export interface ReconcileDraft {
   budgetId: string;
   rows: AccountRow[];
+  /** The separated accounts chosen in this comparison, never kept for the next one. */
+  chosenIds: string[];
+  /**
+   * The ones offered and left unchosen. With `chosenIds`, the restore needs no
+   * list, since « Mon patrimoine » may not be read again yet.
+   */
+  unchosenIds: string[];
 }
 
 let kept: ReconcileDraft | null = null;

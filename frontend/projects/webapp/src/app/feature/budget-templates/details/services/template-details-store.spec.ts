@@ -45,6 +45,7 @@ describe('TemplateDetailsStore', () => {
   const mockDetailViewModel: BudgetTemplateDetailViewModel = {
     template: mockTemplate,
     transactions: mockTransactions,
+    separatedAccounts: [],
   };
 
   const mockGoals: SavingsGoal[] = [
@@ -74,9 +75,13 @@ describe('TemplateDetailsStore', () => {
       getById$: vi
         .fn()
         .mockReturnValue(of({ data: mockTemplate, success: true })),
-      getTemplateTransactions$: vi
-        .fn()
-        .mockReturnValue(of({ data: mockTransactions, success: true })),
+      getTemplateTransactions$: vi.fn().mockReturnValue(
+        of({
+          data: mockTransactions,
+          separatedAccounts: [],
+          success: true,
+        }),
+      ),
       cache: mockCache as unknown as BudgetTemplatesApi['cache'],
     };
     mockSavingsGoalApi = {
@@ -179,6 +184,37 @@ describe('TemplateDetailsStore', () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(store.templateLines()).toEqual(mockTransactions);
+    });
+  });
+
+  describe('separatedAccounts', () => {
+    it('keeps the sections out of the budget totals', async () => {
+      const section = {
+        accountId: 'chantier',
+        accountName: 'Chantier Dupont',
+        lines: [
+          {
+            ...mockTransactions[0],
+            id: 'sep-1',
+            amount: 9000,
+            accountId: 'chantier',
+          },
+        ],
+      };
+      (
+        mockApi.getTemplateTransactions$ as ReturnType<typeof vi.fn>
+      ).mockReturnValue(
+        of({
+          data: mockTransactions,
+          separatedAccounts: [section],
+          success: true,
+        }),
+      );
+      store.initializeTemplateId('template-1');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(store.separatedAccounts()).toEqual([section]);
+      expect(store.totals().income).toBe(3000);
     });
   });
 

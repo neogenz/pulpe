@@ -29,6 +29,8 @@ import {
   type AssetDeleteResponse,
   type AssetSnapshotsResponse,
   type AssetHistoryResponse,
+  type AssetBudgetImpactResponse,
+  type AssetTransferResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -46,14 +48,23 @@ import {
   AssetSnapshotsResponseDto,
   AssetHistoryQueryDto,
   AssetHistoryResponseDto,
+  AssetBudgetImpactQueryDto,
+  AssetBudgetImpactResponseDto,
+  AssetTransferCreateDto,
+  AssetTransferUpdateDto,
+  AssetTransferResponseDto,
 } from './dto/asset-swagger.dto';
 import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
+import { GetAssetBudgetImpactUseCase } from '../../application/get-asset-budget-impact.use-case';
 import { CreateAssetUseCase } from '../../application/create-asset.use-case';
 import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
 import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
 import { RecordAssetSnapshotsUseCase } from '../../application/record-asset-snapshots.use-case';
 import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-suggestion.use-case';
+import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
+import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
+import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
 import { AssetMapper } from '../mappers/asset.mapper';
 
 @ApiTags('Assets')
@@ -72,11 +83,15 @@ export class AssetController {
   constructor(
     private readonly getNetWorthUseCase: GetNetWorthUseCase,
     private readonly getHistoryUseCase: GetAssetHistoryUseCase,
+    private readonly budgetImpactUseCase: GetAssetBudgetImpactUseCase,
     private readonly createUseCase: CreateAssetUseCase,
     private readonly updateUseCase: UpdateAssetUseCase,
     private readonly removeUseCase: RemoveAssetUseCase,
     private readonly recordSnapshotsUseCase: RecordAssetSnapshotsUseCase,
     private readonly dismissSuggestionUseCase: DismissAssetSuggestionUseCase,
+    private readonly createTransferUseCase: CreateAssetTransferUseCase,
+    private readonly updateTransferUseCase: UpdateAssetTransferUseCase,
+    private readonly removeTransferUseCase: RemoveAssetTransferUseCase,
     private readonly mapper: AssetMapper,
   ) {}
 
@@ -96,6 +111,78 @@ export class AssetController {
   ): Promise<NetWorthResponse> {
     const netWorth = await this.getNetWorthUseCase.execute(user);
     return { success: true, data: this.mapper.toNetWorthApi(netWorth) };
+  }
+
+  @Post('transfers')
+  @ApiOperation({
+    summary: 'Note un virement entre deux de mes comptes',
+    description:
+      "Deux comptes « ce que j'ai » actifs, du même côté du budget et de la même devise, comme les listent « De » et « Vers ». Sans `transferredAt`, le virement est daté de maintenant ; une date future est refusée. Ne touche aucun chiffre du budget ni la fortune nette.",
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Virement noté avec succès',
+    type: AssetTransferResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Compte que les listes ne proposent pas, ou date future',
+    type: ErrorResponseDto,
+  })
+  async createTransfer(
+    @Body() createDto: AssetTransferCreateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetTransferResponse> {
+    const data = await this.createTransferUseCase.execute(createDto, user);
+    return { success: true, data };
+  }
+
+  @Patch('transfers/:id')
+  @ApiOperation({
+    summary: 'Modifie un virement',
+    description:
+      "Seul un compte changé est vérifié : un compte archivé ou passé de l'autre côté garde son virement, mais changer « De » revérifie la paire. `transferredAt: null` date le virement de maintenant. Une ligne de création ne change que de montant.",
+  })
+  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
+  @ApiResponse({
+    status: 200,
+    description: 'Virement modifié avec succès',
+    type: AssetTransferResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Compte que les listes ne proposent pas, ou date future',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Virement introuvable',
+    type: ErrorResponseDto,
+  })
+  async updateTransfer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateDto: AssetTransferUpdateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetTransferResponse> {
+    const data = await this.updateTransferUseCase.execute(id, updateDto, user);
+    return { success: true, data };
+  }
+
+  @Delete('transfers/:id')
+  @ApiOperation({ summary: 'Supprime un virement ou une ligne de création' })
+  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
+  @ApiResponse({
+    status: 200,
+    description: 'Virement supprimé avec succès',
+    type: AssetDeleteResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Virement introuvable',
+    type: ErrorResponseDto,
+  })
+  async removeTransfer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetDeleteResponse> {
+    await this.removeTransferUseCase.execute(id, user);
+    return { success: true, message: 'Asset transfer deleted successfully' };
   }
 
   @Get(':id/history')
@@ -127,8 +214,45 @@ export class AssetController {
     return { success: true, data: this.mapper.toAssetHistoryApi(page) };
   }
 
+  @Get(':id/budget-impact')
+  @ApiOperation({
+    summary: "Calcule à blanc l'effet d'un changement de côté",
+    description:
+      "Avant d'enregistrer `separatedFromBudget` (ou de supprimer l'avoir, demandé avec `false`) : le nombre de prévisions et de mouvements libres de l'avoir qui changent de côté, le premier et le dernier mois concernés, et « Disponible à dépenser » du mois en cours avant et après. Ne modifie rien. Un avoir archivé est accepté.",
+  })
+  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
+  @ApiResponse({
+    status: 200,
+    description: 'Effet calculé avec succès',
+    type: AssetBudgetImpactResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Identifiant ou réglage invalide',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Avoir introuvable',
+    type: ErrorResponseDto,
+  })
+  async getBudgetImpact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: AssetBudgetImpactQueryDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<AssetBudgetImpactResponse> {
+    const data = await this.budgetImpactUseCase.execute(
+      id,
+      query.separatedFromBudget === 'true',
+      user,
+    );
+    return { success: true, data };
+  }
+
   @Post()
-  @ApiOperation({ summary: 'Crée un avoir avec sa première valeur' })
+  @ApiOperation({
+    summary: 'Crée un avoir avec sa première valeur',
+    description:
+      "Avec `fundedFromAssetId`, un compte séparé « ce que j'ai » de valeur positive s'ouvre avec l'argent d'un compte « ce que j'ai » actif du budget dans sa devise : saisie de départ à 0 et ligne « Création de … » du montant, dans la même transaction. Un autre compte est refusé (400).",
+  })
   @ApiResponse({
     status: 201,
     description: 'Avoir créé avec succès',
@@ -194,7 +318,7 @@ export class AssetController {
   @ApiOperation({
     summary: 'Modifie un avoir',
     description:
-      'Nom, catégorie, marqueur « dans Pulpe » ou archivage. La devise et le sens sont figés à la création.',
+      'Nom, catégorie, marqueur « dans Pulpe », archivage ou côté du budget. La devise et le sens sont figés à la création. Changer `separatedFromBudget` déplace tous les mouvements du compte, mois passés compris, et recalcule le résultat de chaque mois touché ; un compte archivé ne change pas de côté (400).',
   })
   @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
@@ -212,7 +336,11 @@ export class AssetController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Supprime un avoir et son historique' })
+  @ApiOperation({
+    summary: 'Supprime un avoir et son historique',
+    description:
+      "Les mouvements d'un compte séparé perdent leur compte et reviennent dans le budget : le résultat de chaque mois touché est recalculé.",
+  })
   @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,

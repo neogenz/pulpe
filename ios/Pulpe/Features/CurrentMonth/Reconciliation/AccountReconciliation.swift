@@ -2,10 +2,11 @@ import Foundation
 
 /// "Comparer avec mes comptes" (PUL-351): the user's bank balances held against the
 /// checked balance of the loaded month. Pure and Foundation-only — the flow model
-/// and the sheet read every rule from here. `parseAmount`, `totalCents(of:)`, `verdict`,
-/// `rankedPointingCandidates`, `gapClosedByChecks` and the screen rules (`comparisonScreen`,
+/// and the sheet read every rule from here. `parseAmount`, `totalCents(of:)`, `verdict`, `bankBreakdown`,
+/// `gapMatchingAccounts`, `bankBalance`, `rankedPointingCandidates`, `gapClosedByChecks` and the screen
+/// rules (`comparisonScreen`,
 /// `isSalaryMaybeEarly`, `availableAfterNote`, `partlySpentBudgetLines`,
-/// `matchedBreakdown`) are the Swift twin of `shared/src/calculators/account-reconciliation.ts`,
+/// `matchedBreakdown`, `chosenUncheckedMovements`) are the Swift twin of `shared/src/calculators/account-reconciliation.ts`,
 /// fixtures included (see `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
 enum AccountReconciliation {
     /// A balance as typed. `blank` is a row nobody filled; `invalid` is never read as zero.
@@ -66,12 +67,6 @@ enum AccountReconciliation {
         case adjustment(kind: TransactionKind, amount: Decimal)
     }
 
-    /// Accounts total minus the checked balance, both settled in cents first: the
-    /// balance is summed from decoded amounts and can carry binary noise.
-    static func difference(totalCents: Int, realizedBalance: Decimal) -> Decimal {
-        amount(cents: totalCents) - realizedBalance.rounded(maxCentDigits)
-    }
-
     /// Exact in base 10, so a cent total converts with no binary noise.
     static func amount(cents: Int) -> Decimal {
         Decimal(cents) / Decimal(centsPerUnit)
@@ -79,7 +74,8 @@ enum AccountReconciliation {
 
     /// Strictly zero in cents is up to date — no tolerance threshold.
     static func verdict(totalCents: Int, realizedBalance: Decimal) -> Verdict {
-        let gap = difference(totalCents: totalCents, realizedBalance: realizedBalance)
+        // Both settled in cents first: the balance is summed from decoded amounts and can carry binary noise.
+        let gap = amount(cents: totalCents) - realizedBalance.rounded(maxCentDigits)
         if gap == 0 { return .upToDate }
         return gap > 0
             ? .adjustment(kind: .income, amount: gap)
@@ -87,14 +83,13 @@ enum AccountReconciliation {
     }
 
     /// The one create call of the flow: a checked entry with no budget line, on the
-    /// budget the home screen has loaded, dated now. `nil` when there is nothing to write.
-    /// `statesAccount` is off with the `net_worth` flag off: the body stays the pre-feature one (CA2).
+    /// budget the home screen has loaded, dated now. `nil` when there is nothing to write. No `accountId`
+    /// key: the server gives the gap the default account, or none (PUL-391 CA10).
     static func adjustmentPayload(
         budgetId: String,
         label: String,
         verdict: Verdict,
-        now: Date,
-        statesAccount: Bool = true
+        now: Date
     ) -> TransactionCreate? {
         guard case .adjustment(let kind, let amount) = verdict else { return nil }
         return TransactionCreate(
@@ -105,9 +100,7 @@ enum AccountReconciliation {
             budgetLineId: nil,
             transactionDate: now,
             checkedAt: now,
-            // The gap moves no account, whatever the default (CA44): the balances typed in the
-            // flow are what re-sync them.
-            accountId: statesAccount ? .some(nil) : nil
+            accountId: nil
         )
     }
 
@@ -233,23 +226,28 @@ extension AccountReconciliation {
     /// checked balance nearer the accounts total. The effect is measured, not read
     /// from the amount: under a checked prévision an expense moves the balance by less, or not at all.
     /// Two sources of the month only: unchecked budget lines, then unchecked movements; closest to settling
-    /// first, ties keep that source order, at most three. Previous months are closed by the month-end
-    /// recap, never here. Twin of `rankedPointingCandidates`.
+    /// first, ties keep that source order, at most three. The budget side offers only the month; a chosen
+    /// separated account's earlier unchecked movements may be passed in `separated` (PUL-388). With
+    /// `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
+    /// values: an item's effect adds what checking it moves on them, and their own unchecked movements
+    /// are offered after the budget's; a movement of an account not chosen never is. Twin of
+    /// `rankedPointingCandidates`.
     static func rankedPointingCandidates(
-        gap: Decimal, lines: [BudgetLine], transactions: [Transaction]
+        gap: Decimal, lines: [BudgetLine], transactions: [Transaction], separated: Separated? = nil
     ) -> [RankedPointingCandidate] {
         let gap = gap.rounded(maxCentDigits)
         guard gap != 0 else { return [] }
         let balanceBefore = realizedBalance(lines: lines, transactions: transactions)
+        let chosen = separated.map { ChosenAccountsMoves($0, lines: lines, transactions: transactions) }
         // A planned savings withdrawal is realized by its real income: the API refuses to check it.
-        let entries: [(RankedPointingCandidate, Decimal)] =
+        let budgetEntries: [(RankedPointingCandidate, Decimal)] =
             lines.filter { !$0.isChecked && $0.sourceSavingsGoalId == nil }.map { line in
                 (
                     RankedPointingCandidate(source: .budgetLine, id: line.id, remainingGap: 0),
                     effectAfterPointing(
                         lines: lines, transactions: transactions, balanceBefore: balanceBefore,
                         target: .budgetLine(line.id)
-                    )
+                    ) + (chosen?.lineMove(line) ?? 0)
                 )
             }
             + transactions.filter { !$0.isChecked }.map { transaction in
@@ -258,10 +256,24 @@ extension AccountReconciliation {
                     effectAfterPointing(
                         lines: lines, transactions: transactions, balanceBefore: balanceBefore,
                         target: .transaction(transaction.id)
-                    )
+                    ) + (chosen?.transactionMove(transaction) ?? 0)
                 )
             }
-        return rankByRemainingGap(gap: gap, entries: entries).map {
+        var separatedEntries: [(RankedPointingCandidate, Decimal)] = []
+        if let separated, let chosen {
+            let unchecked = chosenUncheckedMovements(separated)
+            separatedEntries =
+                unchecked.lines.filter { $0.sourceSavingsGoalId == nil }.map { line in
+                    (RankedPointingCandidate(source: .budgetLine, id: line.id, remainingGap: 0), chosen.lineMove(line))
+                }
+                + unchecked.transactions.map { transaction in
+                    (
+                        RankedPointingCandidate(source: .transaction, id: transaction.id, remainingGap: 0),
+                        chosen.transactionMove(transaction)
+                    )
+                }
+        }
+        return rankByRemainingGap(gap: gap, entries: budgetEntries + separatedEntries).map {
             RankedPointingCandidate(source: $0.item.source, id: $0.item.id, remainingGap: $0.remainingGap)
         }
     }
@@ -336,5 +348,147 @@ extension AccountReconciliation {
 
     static func matchedBreakdown(available: Decimal, compared: Decimal) -> MatchedBreakdown {
         MatchedBreakdown(stillPlanned: (available - compared).rounded(maxCentDigits), remaining: available)
+    }
+}
+
+// MARK: - Separated accounts chosen in a comparison (PUL-391)
+
+extension AccountReconciliation {
+    /// « Dont {nom} »: one chosen separated account, at its current value, shown negated.
+    struct SeparatedDeduction: Equatable, Sendable {
+        let accountId: String
+        let name: String
+        let value: Decimal
+    }
+
+    struct BankBreakdown: Equatable, Sendable {
+        /// « À la banque »: the typed total.
+        let bank: Decimal
+        /// One per chosen account, in the order given. Empty: the step stays as today.
+        let deductions: [SeparatedDeduction]
+        /// « Pour ton budget » = bank − Σ value.
+        let forBudget: Decimal
+        /// Pulpe's side against `bank`: realizedBalance + Σ value. Feeds « trouvés » and the progress bar.
+        let compared: Decimal
+        /// forBudget − realizedBalance = bank − compared.
+        let gap: Decimal
+    }
+
+    /// The typed bank total minus the current value of each separated account whose money is on the
+    /// compared bank account. An overdrawn one is subtracted at its negative value, so « Pour ton
+    /// budget » goes up. Twin of `bankBreakdown`.
+    static func bankBreakdown(totalCents: Int, realizedBalance: Decimal, chosen: [Asset]) -> BankBreakdown {
+        let bank = amount(cents: totalCents)
+        let realized = realizedBalance.rounded(maxCentDigits)
+        let chosenTotal = chosen.reduce(Decimal(0)) { $0 + $1.latestValue.rounded(maxCentDigits) }
+        let forBudget = bank - chosenTotal
+        return BankBreakdown(
+            bank: bank,
+            deductions: chosen.map { SeparatedDeduction(accountId: $0.id, name: $0.name, value: $0.latestValue) },
+            forBudget: forBudget,
+            compared: realized + chosenTotal,
+            gap: forBudget - realized
+        )
+    }
+
+    /// The unchecked separated accounts worth exactly the gap, in cents; none when the gap is 0 (PUL-388):
+    /// the bank balance probably still holds their money. Twin of `gapMatchingAccounts`.
+    static func gapMatchingAccounts(gap: Decimal, offered: [Asset], chosenIds: [String]) -> [Asset] {
+        let gap = gap.rounded(maxCentDigits)
+        guard gap != 0 else { return [] }
+        return offered.filter { !chosenIds.contains($0.id) && $0.latestValue.rounded(maxCentDigits) == gap }
+    }
+
+    /// What the bank shows for a budget account that holds separated money: its value plus theirs
+    /// (PUL-388). Twin of `bankBalance`.
+    static func bankBalance(of account: Asset, held: [Asset]) -> Decimal {
+        held.reduce(account.latestValue.rounded(maxCentDigits)) { $0 + $1.latestValue.rounded(maxCentDigits) }
+    }
+
+    /// The chosen accounts of a comparison and the month's separated movements. Twin of
+    /// `SeparatedCandidates`.
+    struct Separated: Sendable {
+        /// The chosen accounts, as `GET /v1/assets` sends them.
+        let accounts: [Asset]
+        /// Every separated movement of the month; the ranking keeps the chosen accounts' ones.
+        let lines: [BudgetLine]
+        let transactions: [Transaction]
+        let baseCurrency: SupportedCurrency
+        let now: Date
+
+        fileprivate var chosenIds: Set<String> { Set(accounts.map(\.id)) }
+
+        fileprivate var chosenMovements: (lines: [BudgetLine], transactions: [Transaction]) {
+            let chosenIds = chosenIds
+            let lineAccountIds = AccountSides.lineAccountIds(lines)
+            let isChosen = { (accountId: String?, budgetLineId: String?) in
+                AccountSides.movementSide(
+                    accountId: accountId, budgetLineId: budgetLineId, separatedIds: chosenIds,
+                    lineAccountIds: lineAccountIds
+                ) == .separated
+            }
+            return (
+                lines.filter { isChosen($0.accountId, nil) },
+                transactions.filter { isChosen($0.accountId, $0.budgetLineId) }
+            )
+        }
+    }
+
+    /// The chosen accounts' budget lines and transactions of the month not checked yet, in their input
+    /// order: what « autres à cocher » counts and looks up. A movement of an account not chosen is never
+    /// in it. Twin of `chosenUncheckedMovements`.
+    static func chosenUncheckedMovements(
+        _ separated: Separated
+    ) -> (lines: [BudgetLine], transactions: [Transaction]) {
+        let chosen = separated.chosenMovements
+        return (chosen.lines.filter { !$0.isChecked }, chosen.transactions.filter { !$0.isChecked })
+    }
+
+    /// The chosen accounts' movements of the month, kept in their input order, and what checking one
+    /// item at `now` moves on the chosen accounts' values, read from `MovementEffect`: a budget
+    /// movement moves them only through its account « d'en face ».
+    fileprivate struct ChosenAccountsMoves {
+        let lines: [BudgetLine]
+        let transactions: [Transaction]
+        private let separated: Separated
+        private let chosenIds: Set<String>
+        private let ledgerLines: [BudgetLine]
+        private let ledgerTransactions: [Transaction]
+
+        init(_ separated: Separated, lines budgetLines: [BudgetLine], transactions budgetTransactions: [Transaction]) {
+            let chosenIds = separated.chosenIds
+            (lines, transactions) = separated.chosenMovements
+            self.separated = separated
+            self.chosenIds = chosenIds
+            ledgerLines = budgetLines + lines
+            ledgerTransactions = budgetTransactions + transactions
+        }
+
+        func lineMove(_ line: BudgetLine) -> Decimal {
+            move(MovementEffect.Item(
+                type: .budgetLine, id: line.id, kind: line.kind, amount: line.amount,
+                accountId: line.accountId, assetId: line.assetId
+            ))
+        }
+
+        func transactionMove(_ transaction: Transaction) -> Decimal {
+            // Without its prévision's account « d'en face », `MovementEffect` would not see it move.
+            let assetId = transaction.budgetLineId.flatMap { id in ledgerLines.first { $0.id == id }?.assetId }
+            return move(MovementEffect.Item(
+                type: .transaction, id: transaction.id, kind: transaction.kind, amount: transaction.amount,
+                accountId: transaction.accountId, assetId: assetId, budgetLineId: transaction.budgetLineId
+            ))
+        }
+
+        private func move(_ item: MovementEffect.Item) -> Decimal {
+            var checked = item
+            checked.checkedAt = separated.now
+            let effect = MovementEffect.compute(MovementEffect.Input(
+                budgetLines: ledgerLines, transactions: ledgerTransactions, rollover: 0, separatedIds: chosenIds,
+                accounts: separated.accounts, rates: [:], baseCurrency: separated.baseCurrency,
+                before: item, after: checked, now: separated.now
+            ))
+            return effect?.accounts.reduce(Decimal(0)) { $0 + $1.after - $1.before } ?? 0
+        }
     }
 }

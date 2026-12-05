@@ -10,7 +10,7 @@ import {
   templateLineCreateWithoutTemplateIdSchema,
   templateLineUpdateSchema,
   templateLineResponseSchema,
-  templateLineListResponseSchema,
+  templateLinesResponseSchema,
   templateLineDeleteResponseSchema,
   templateLinesBulkOperationsSchema,
   templateLinesBulkOperationsResponseSchema,
@@ -50,8 +50,8 @@ export class TemplateLineUpdateDto extends createZodDto(
 export class TemplateLineResponseDto extends createZodDto(
   templateLineResponseSchema,
 ) {}
-export class TemplateLineListResponseDto extends createZodDto(
-  templateLineListResponseSchema,
+export class TemplateLinesResponseDto extends createZodDto(
+  templateLinesResponseSchema,
 ) {}
 export class TemplateLineDeleteResponseDto extends createZodDto(
   templateLineDeleteResponseSchema,

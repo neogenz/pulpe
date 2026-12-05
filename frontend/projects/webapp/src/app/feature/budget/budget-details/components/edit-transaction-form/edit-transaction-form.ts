@@ -47,6 +47,12 @@ import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MovementEffectBlock,
+} from '@app/pattern/movement-effect/movement-effect-block';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
@@ -89,6 +95,7 @@ interface DateOutOfRangeError {
     SavingsGoalSourceLine,
     TagPicker,
     AccountPickerField,
+    MovementEffectBlock,
   ],
 
   template: `
@@ -238,6 +245,10 @@ interface DateOutOfRangeError {
           [value]="model().accountId"
           (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
         />
+        <pulpe-movement-effect-block
+          [effect]="effect()"
+          [isIncome]="model().kind === 'income'"
+        />
       }
       <!-- Tags Field -->
       @if (!isFieldHidden('tags')) {
@@ -322,6 +333,37 @@ export class EditTransactionForm {
         tagIds: tx.tagIds ?? [],
         accountId: tx.accountId ?? null,
       })),
+  });
+
+  readonly #month = inject(BudgetDetailsStore, { optional: true });
+  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.#month?.movementEffectMonth();
+    const amount = this.#baseAmount();
+    if (!month || amount === null || !this.hasAccountField()) return null;
+    const stored = this.transaction();
+    const { kind, accountId } = this.model();
+    return {
+      ...month,
+      before: {
+        type: 'transaction',
+        id: stored.id,
+        kind: stored.kind,
+        amount: stored.amount,
+        accountId: stored.accountId ?? null,
+        budgetLineId: stored.budgetLineId,
+        checkedAt: stored.checkedAt,
+      },
+      after: {
+        type: 'transaction',
+        id: stored.id,
+        kind,
+        amount,
+        accountId,
+        budgetLineId: stored.budgetLineId,
+        checkedAt: stored.checkedAt,
+      },
+    };
   });
 
   protected readonly hasAccountField = computed(

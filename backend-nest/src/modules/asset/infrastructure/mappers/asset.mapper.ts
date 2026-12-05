@@ -27,6 +27,8 @@ export class AssetMapper {
       direction: entity.direction,
       inPulpe: entity.inPulpe,
       archivedAt: entity.archivedAt,
+      separatedFromBudget: entity.separatedFromBudget,
+      holdingAccountId: entity.holdingAccountId ?? null,
     };
   }
 
@@ -41,6 +43,7 @@ export class AssetMapper {
         this.toNetWorthCategoryApi(category),
       ),
       assets: netWorth.assets.map((asset) => this.toNetWorthAssetApi(asset)),
+      rates: netWorth.rates,
     };
   }
 

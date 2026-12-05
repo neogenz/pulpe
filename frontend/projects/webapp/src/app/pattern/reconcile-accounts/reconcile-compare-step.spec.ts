@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import type { Asset, SeparatedAccountMovements } from 'pulpe-shared';
+
 import {
   createMockBudgetLine,
   createMockTransaction,
@@ -37,6 +39,12 @@ const PHARMACIE = createMockTransaction({
 function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
   return {
     onAccountsCents: 95_000,
+    chosen: [],
+    offered: [],
+    separatedAccounts: [],
+    earlier: [],
+    period: { month: 11, year: 2026 },
+    currency: 'CHF',
     realizedBalance: 1050,
     available: 900,
     budgetLines: [ASSURANCE],
@@ -49,6 +57,59 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
     ...overrides,
   };
 }
+
+// PUL-391: the bank holds 25 000.00, Pulpe has 5 000.00 checked, and Chantier
+// Dupont (20 000.00) sits on the same bank account.
+const CHANTIER = {
+  id: 'chantier',
+  name: 'Chantier Dupont',
+  currency: 'CHF',
+  direction: 'own',
+  inPulpe: false,
+  separatedFromBudget: true,
+  archivedAt: null,
+  latestValue: 20_000,
+  recordedValue: 20_000,
+  latestRecordedAt: '2026-11-01T08:00:00.000Z',
+} as Asset;
+const COMMUN = {
+  ...CHANTIER,
+  id: 'commun',
+  name: 'Compte commun',
+  latestValue: 3_000,
+  recordedValue: 3_000,
+} as Asset;
+const CARRELEUR = createMockTransaction({
+  id: 'tx-carreleur',
+  name: 'Carreleur',
+  amount: 3_000,
+  kind: 'expense',
+  accountId: 'chantier',
+  checkedAt: null,
+  transactionDate: '2026-11-20T10:00:00+01:00',
+});
+const COMMUN_COURSES = createMockTransaction({
+  id: 'tx-courses',
+  name: 'Courses',
+  amount: 3_000,
+  kind: 'expense',
+  accountId: 'commun',
+  checkedAt: null,
+  transactionDate: '2026-11-20T10:00:00+01:00',
+});
+const sections = (...transactions: (typeof CARRELEUR)[]) =>
+  [CHANTIER, COMMUN].map((account) => ({
+    accountId: account.id,
+    accountName: account.name,
+    budgetLines: [],
+    transactions: transactions.filter((t) => t.accountId === account.id),
+  }));
+const SEPARATED = {
+  budgetLines: [],
+  transactions: [],
+  realizedBalance: 5_000,
+  available: 5_000,
+} as const;
 
 // Accounts 6 000.00 above Pulpe: no expense of the month can explain money that came in.
 const SIX_THOUSAND_MORE = { onAccountsCents: 705_000 };
@@ -289,6 +350,116 @@ describe('buildComparison', () => {
     expect(small.note).toEqual({ before: 900, after: 897.6 });
     expect(large.screen).toBe('largeGap');
     expect(large.note).toEqual({ before: 900, after: 780 });
+  });
+});
+
+describe('buildComparison with separated accounts', () => {
+  it('should take the chosen account off the bank total and find no gap (CA3)', () => {
+    const view = buildComparison(
+      input({ ...SEPARATED, onAccountsCents: 2_500_000, chosen: [CHANTIER] }),
+    );
+
+    expect(view.onAccounts).toBe(25_000);
+    expect(view.deductions).toEqual([
+      { accountId: 'chantier', name: 'Chantier Dupont', value: 20_000 },
+    ]);
+    expect(view.forBudget).toBe(5_000);
+    expect(view.gap).toBe(0);
+    expect(view.screen).toBe('matched');
+    expect(view.realized).toBe(5_000);
+  });
+
+  it('should move the gap with a second account, then back when it is dropped (CA4)', () => {
+    const base = { ...SEPARATED, onAccountsCents: 2_500_000 };
+    const both = buildComparison(
+      input({ ...base, chosen: [CHANTIER, COMMUN] }),
+    );
+    const dropped = buildComparison(input({ ...base, chosen: [CHANTIER] }));
+
+    expect(both.forBudget).toBe(2_000);
+    expect(both.gap).toBe(-3_000);
+    expect(dropped.forBudget).toBe(5_000);
+    expect(dropped.gap).toBe(0);
+  });
+
+  it('should offer a chosen account movement, never the one of an account not chosen (CA8)', () => {
+    const view = buildComparison(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 2_200_000,
+        chosen: [CHANTIER],
+        separatedAccounts: sections(CARRELEUR, COMMUN_COURSES),
+      }),
+    );
+
+    expect(view.gap).toBe(-3_000);
+    expect(view.suggestions.map(({ name }) => name)).toEqual(['Carreleur']);
+    expect(view.suggestions[0].settles).toBe(true);
+    expect(view.othersCount).toBe(0);
+  });
+
+  it('should settle once the movement is pointed and the value read again (CA5, CA8)', () => {
+    const view = buildComparison(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 2_200_000,
+        chosen: [{ ...CHANTIER, latestValue: 17_000 } as Asset],
+        separatedAccounts: sections({ ...CARRELEUR, checkedAt: '2026-11-21' }),
+      }),
+    );
+
+    expect(view.gap).toBe(0);
+    expect(view.deductions[0].value).toBe(17_000);
+  });
+
+  it('should not list a goal withdrawal already consumed by a pointed income of a chosen account', () => {
+    const withdrawal = createMockBudgetLine({
+      id: 'line-withdrawal',
+      name: 'Retrait voyage',
+      amount: 500,
+      kind: 'income',
+      accountId: CHANTIER.id,
+      sourceSavingsGoalId: 'goal-1',
+    });
+    const view = buildComparison(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 2_500_000,
+        chosen: [CHANTIER],
+        separatedAccounts: [
+          {
+            accountId: CHANTIER.id,
+            accountName: CHANTIER.name,
+            budgetLines: [withdrawal],
+            transactions: [
+              createMockTransaction({
+                id: 'tx-withdrawal',
+                budgetLineId: withdrawal.id,
+                accountId: CHANTIER.id,
+                amount: 500,
+                kind: 'income',
+                checkedAt: '2026-11-03T10:00:00Z',
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(view.othersCount).toBe(0);
+  });
+
+  it("should keep today's comparison with no account chosen", () => {
+    const view = buildComparison(
+      input({ separatedAccounts: sections(CARRELEUR) }),
+    );
+
+    expect(view.deductions).toEqual([]);
+    expect(view.forBudget).toBe(view.onAccounts);
+    expect(view.suggestions.map(({ name }) => name)).toEqual([
+      'Assurance',
+      'Essence',
+    ]);
   });
 });
 
@@ -674,5 +845,286 @@ describe('ReconcileCompareStep', () => {
     fixture.componentRef.setInput('hasOwe', true);
     await fixture.whenStable();
     expect(card()).toBeNull();
+  });
+
+  it('should read « À la banque », one « Dont » line per chosen account and « Pour ton budget » (CA3)', async () => {
+    const { text } = await render(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 2_200_000,
+        chosen: [CHANTIER],
+        separatedAccounts: sections(CARRELEUR),
+      }),
+    );
+
+    expect(text('reconcile-at-bank')).toEqual([money(22_000, 'CHF')]);
+    expect(text('reconcile-deduction')).toEqual([`−${money(20_000, 'CHF')}`]);
+    expect(text('reconcile-for-budget')).toEqual([money(2_000, 'CHF')]);
+    expect(text('reconcile-figures')[0]).not.toContain('Sur tes comptes');
+    expect(text('reconcile-figures')[0]).toContain('Dont Chantier Dupont');
+  });
+
+  it('should show the same lines in « Pareil des deux côtés », an overdraft added back', async () => {
+    const overdrawn = { ...CHANTIER, latestValue: -500 } as Asset;
+    const { text } = await render(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 450_000,
+        chosen: [overdrawn],
+      }),
+    );
+
+    expect(text('reconcile-step-heading')).toEqual(['Pareil des deux côtés']);
+    expect(text('reconcile-deduction')).toEqual([`+${money(500, 'CHF')}`]);
+    expect(text('reconcile-for-budget')).toEqual([money(5_000, 'CHF')]);
+  });
+
+  it('should write a negative « Pour ton budget » with the minus of the « Dont » lines', async () => {
+    const { text } = await render(
+      input({
+        ...SEPARATED,
+        onAccountsCents: 500_000,
+        chosen: [CHANTIER],
+      }),
+    );
+
+    expect(text('reconcile-for-budget')).toEqual([`−${money(15_000, 'CHF')}`]);
+  });
+
+  it('should keep « Sur tes comptes » with no chosen account', async () => {
+    const { host, text } = await render(input());
+
+    expect(text('reconcile-figures')[0]).toContain('Sur tes comptes');
+    expect(
+      host.querySelector('[data-testid="reconcile-for-budget"]'),
+    ).toBeNull();
+  });
+});
+
+describe('the gap equals a separated account (PUL-391)', () => {
+  const MORE_BY_CHANTIER = {
+    ...SEPARATED,
+    onAccountsCents: 2_500_000,
+    offered: [CHANTIER, COMMUN],
+  };
+
+  it('should name the unchecked account worth exactly the gap, then nothing once chosen', () => {
+    const open = buildComparison(input(MORE_BY_CHANTIER));
+    const chosen = buildComparison(
+      input({ ...MORE_BY_CHANTIER, chosen: [CHANTIER] }),
+    );
+
+    expect(open.gap).toBe(20_000);
+    expect(open.gapMatches.map(({ name }) => name)).toEqual([
+      'Chantier Dupont',
+    ]);
+    expect(chosen.gap).toBe(0);
+    expect(chosen.gapMatches).toEqual([]);
+  });
+
+  it('should name nothing for another gap', () => {
+    const view = buildComparison(
+      input({ ...MORE_BY_CHANTIER, onAccountsCents: 2_600_000 }),
+    );
+
+    expect(view.gapMatches).toEqual([]);
+  });
+
+  describe('on screen', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          ...provideTranslocoForTest(),
+          { provide: LOCALE_ID, useValue: 'fr-CH' },
+        ],
+      });
+    });
+
+    async function show(balanceRows: number) {
+      const fixture = TestBed.createComponent(ReconcileCompareStep);
+      fixture.componentRef.setInput(
+        'comparison',
+        buildComparison(input(MORE_BY_CHANTIER)),
+      );
+      fixture.componentRef.setInput('currency', 'CHF');
+      fixture.componentRef.setInput('hasOwe', false);
+      fixture.componentRef.setInput('balanceRows', balanceRows);
+      const taken: string[] = [];
+      fixture.componentInstance.takeGapMatch.subscribe((id) => taken.push(id));
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      document.body.append(host);
+      return {
+        host,
+        taken,
+        line: host
+          .querySelector('[data-testid="reconcile-gap-match"]')
+          ?.textContent?.replace(/[\s\u202f\u00a0]+/g, ' ')
+          .trim(),
+        button: host.querySelector<HTMLElement>(
+          '[data-testid="reconcile-gap-match-button"]',
+        ),
+      };
+    }
+
+    it('should ask « sur ce compte ? » with one balance and offer to take it out', async () => {
+      const view = await show(1);
+
+      expect(view.line).toContain(
+        'Chantier Dupont vaut 20’000.00 CHF : son argent est sur ce compte ? Oui, le retirer',
+      );
+      view.button?.click();
+      expect(view.taken).toEqual(['chantier']);
+    });
+
+    it('should name its account to a screen reader and hand the focus to the heading once taken', async () => {
+      const view = await show(1);
+      const describedBy = view.button?.getAttribute('aria-describedby');
+
+      expect(view.host.querySelector(`#${describedBy}`)?.textContent).toContain(
+        'Chantier Dupont',
+      );
+      view.button?.click();
+      expect(document.activeElement).toBe(
+        view.host.querySelector('.step-heading'),
+      );
+      view.host.remove();
+    });
+
+    it('should ask « sur un de ces comptes ? » with several balances', async () => {
+      const view = await show(2);
+
+      expect(view.line).toContain('son argent est sur un de ces comptes ?');
+    });
+  });
+});
+
+describe('earlier months of a chosen account (PUL-391)', () => {
+  const OCTOBER = (separatedAccounts: SeparatedAccountMovements[]) => [
+    {
+      budgetId: 'budget-october',
+      month: 10,
+      year: 2026,
+      separatedAccounts,
+    },
+  ];
+  const earlierInput = (overrides: Partial<ComparisonInput> = {}) =>
+    input({
+      ...SEPARATED,
+      onAccountsCents: 2_200_000,
+      chosen: [CHANTIER],
+      offered: [CHANTIER, COMMUN],
+      earlier: OCTOBER(sections(CARRELEUR)),
+      ...overrides,
+    });
+
+  it('should propose the earlier unchecked movement of a chosen account with its month', () => {
+    const view = buildComparison(earlierInput());
+
+    expect(view.forBudget).toBe(2_000);
+    expect(view.gap).toBe(-3_000);
+    expect(
+      view.suggestions.map(({ name, month }) => ({ name, month })),
+    ).toEqual([{ name: 'Carreleur', month: { month: 10, year: 2026 } }]);
+    expect(view.suggestions[0].settles).toBe(true);
+  });
+
+  it('should count it among the items to point, and keep the compared month without month', () => {
+    const view = buildComparison(
+      earlierInput({
+        separatedAccounts: sections({ ...CARRELEUR, id: 'tx-november' }),
+        earlier: OCTOBER(
+          sections({ ...CARRELEUR, id: 'tx-october', amount: 10 }),
+        ),
+      }),
+    );
+
+    expect(view.suggestions.map(({ id, month }) => [id, month])).toEqual([
+      ['tx-november', null],
+      ['tx-october', { month: 10, year: 2026 }],
+    ]);
+  });
+
+  it('should propose nothing of an account that is not chosen', () => {
+    const view = buildComparison(
+      earlierInput({ chosen: [], onAccountsCents: 2_500_000 }),
+    );
+
+    expect(view.suggestions.map(({ name }) => name)).not.toContain('Carreleur');
+  });
+
+  describe('on screen', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          ...provideTranslocoForTest(),
+          { provide: LOCALE_ID, useValue: 'fr-CH' },
+        ],
+      });
+    });
+
+    async function rows(comparisonInput: ComparisonInput) {
+      const fixture = TestBed.createComponent(ReconcileCompareStep);
+      fixture.componentRef.setInput(
+        'comparison',
+        buildComparison(comparisonInput),
+      );
+      fixture.componentRef.setInput('currency', 'CHF');
+      fixture.componentRef.setInput('hasOwe', false);
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      return Array.from(
+        host.querySelectorAll('[data-testid="reconcile-suggestion"]'),
+        (row) => ({
+          name: row
+            .querySelector('.ph-no-capture')
+            ?.textContent?.replace(/\s+/g, ' ')
+            .trim(),
+          detail: row
+            .querySelector('[data-testid="reconcile-suggestion-detail"]')
+            ?.textContent?.trim(),
+        }),
+      );
+    }
+
+    it('should name the month, keep the movement date, and add the year only when it is not the compared one', async () => {
+      expect(await rows(earlierInput())).toEqual([
+        { name: 'Carreleur, octobre', detail: '20 nov.' },
+      ]);
+      expect(
+        await rows(
+          earlierInput({
+            earlier: [{ ...OCTOBER(sections(CARRELEUR))[0], year: 2025 }],
+          }),
+        ),
+      ).toEqual([{ name: 'Carreleur, octobre 2025', detail: '20 nov.' }]);
+    });
+
+    it('should never call an earlier prévision « prévue ce mois »', async () => {
+      const assurance = createMockBudgetLine({
+        id: 'line-peinture',
+        name: 'Peinture',
+        amount: 3_000,
+        kind: 'expense',
+        accountId: 'chantier',
+        checkedAt: null,
+      });
+      const [row] = await rows(
+        earlierInput({
+          earlier: OCTOBER([
+            {
+              accountId: 'chantier',
+              accountName: 'Chantier Dupont',
+              budgetLines: [assurance],
+              transactions: [],
+            },
+          ]),
+        }),
+      );
+
+      expect(row).toEqual({ name: 'Peinture, octobre', detail: '' });
+    });
   });
 });

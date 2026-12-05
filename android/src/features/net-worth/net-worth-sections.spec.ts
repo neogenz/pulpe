@@ -23,6 +23,7 @@ function asset(overrides: Partial<Asset>): Asset {
     currency: "CHF",
     direction: "own",
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: 100,
     recordedValue: 100,
@@ -47,6 +48,7 @@ function netWorth(assets: Asset[]): NetWorth {
       { id: CATEGORY_OWE, name: "Crédit", total: 0 },
     ],
     assets,
+    rates: {},
   };
 }
 

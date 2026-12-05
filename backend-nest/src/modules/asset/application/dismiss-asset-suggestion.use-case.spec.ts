@@ -20,6 +20,7 @@ const livret: Asset = {
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
 };
 

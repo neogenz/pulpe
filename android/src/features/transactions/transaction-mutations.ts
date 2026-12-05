@@ -4,7 +4,13 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { Transaction, TransactionCreate } from "pulpe-shared";
+import {
+  movementSide,
+  type NetWorth,
+  separatedAccountIds,
+  type Transaction,
+  type TransactionCreate,
+} from "pulpe-shared";
 
 import {
   type ApiError,
@@ -16,6 +22,7 @@ import {
   budgetKeys,
   invalidateAfterBudgetWrite,
 } from "@/features/budgets/budget-queries";
+import { netWorthKeys } from "@/features/net-worth/net-worth-keys";
 import { goalKeys } from "@/features/savings-goals/goals-queries";
 
 import {
@@ -177,14 +184,70 @@ function matchesSubmittedCreate(
  * and a refetch that lags or fails would otherwise leave a write that happened
  * looking as if it had not — the surest way to have it written twice.
  */
-function addToBudgetDetails(queryClient: QueryClient, created: Transaction) {
+export function addToBudgetDetails(
+  queryClient: QueryClient,
+  created: Transaction,
+) {
   queryClient.setQueryData<BudgetDetails>(
     budgetKeys.detail(created.budgetId),
-    (details) =>
-      details === undefined ||
-      details.transactions.some((row) => row.id === created.id)
-        ? details
-        : { ...details, transactions: [...details.transactions, created] },
+    (details) => {
+      if (
+        details === undefined ||
+        details.transactions.some((row) => row.id === created.id) ||
+        details.separatedAccounts.some((section) =>
+          section.transactions.some((row) => row.id === created.id),
+        )
+      ) {
+        return details;
+      }
+      const { separatedAccounts: sections } = details;
+      const accounts =
+        queryClient.getQueryData<NetWorth>(netWorthKeys.all)?.assets ?? [];
+      const separatedIds = new Set([
+        ...sections.map((section) => section.accountId),
+        ...separatedAccountIds(accounts),
+      ]);
+      const lineAccountIds = new Map(
+        [...details.budgetLines, ...sections.flatMap((s) => s.budgetLines)].map(
+          (line) => [line.id, line.accountId ?? null],
+        ),
+      );
+      if (movementSide(created, separatedIds, lineAccountIds) === "budget") {
+        return { ...details, transactions: [...details.transactions, created] };
+      }
+
+      // A separated movement never joins the budget's list, which would move
+      // the disponible until the refetch: it goes to its section.
+      const accountId =
+        created.budgetLineId === null
+          ? created.accountId
+          : lineAccountIds.get(created.budgetLineId);
+      const section = sections.find((s) => s.accountId === accountId);
+      if (section !== undefined) {
+        return {
+          ...details,
+          separatedAccounts: sections.map((s) =>
+            s === section
+              ? { ...s, transactions: [...s.transactions, created] }
+              : s,
+          ),
+        };
+      }
+      const account = accounts.find((asset) => asset.id === accountId);
+      if (accountId == null || account === undefined) return details;
+      return {
+        ...details,
+        separatedAccounts: [
+          ...sections,
+          {
+            accountId,
+            accountName: account.name,
+            budgetLines: [],
+            transactions: [created],
+          },
+        ].sort((a, b) => a.accountName.localeCompare(b.accountName, "fr")),
+      };
+    },
   );
 }
 

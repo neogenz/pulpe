@@ -83,6 +83,8 @@ Run this before modifying release files. A failed check stops the workflow witho
 
    Missing workflow or secret names stops preparation before any release file changes.
 
+3. Read the pending floors in `docs/VERSIONING.md` § « Planchers en attente ». For each one that this release delivers, propose the `MIN_*` raise in the Step 5 proposal with its platform order (iOS may be armed in advance, Android only once the version is available on Play). NEVER change a `MIN_*` without the user's explicit confirmation of that raise.
+
 ### Step 1: Determine base reference
 
 ```bash

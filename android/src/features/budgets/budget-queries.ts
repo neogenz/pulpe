@@ -23,6 +23,8 @@ export const budgetKeys = {
   periods: (year: number) => [...budgetKeys.all, "periods", year] as const,
   details: () => [...budgetKeys.all, "detail"] as const,
   detail: (budgetId: string) => [...budgetKeys.details(), budgetId] as const,
+  earlierSeparated: (budgetId: string) =>
+    [...budgetKeys.all, "earlier-separated", budgetId] as const,
 };
 
 export function nextBudgetPageOffset(

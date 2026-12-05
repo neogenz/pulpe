@@ -116,6 +116,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     captureException: ReturnType<typeof vi.fn>;
     isInitialized: ReturnType<typeof vi.fn>;
     isEnabled: ReturnType<typeof vi.fn>;
+    isFeatureEnabled: ReturnType<typeof vi.fn>;
   };
 
   // Helper function to wait for resource to stabilize
@@ -172,6 +173,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       captureException: vi.fn(),
       isInitialized: vi.fn(() => ({ value: true })),
       isEnabled: vi.fn(() => ({ value: true })),
+      isFeatureEnabled: vi.fn(() => false),
     };
 
     TestBed.configureTestingModule({

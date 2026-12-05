@@ -1,4 +1,4 @@
-import { formatNumber } from '@angular/common';
+import { formatNumber, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -19,6 +19,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
 import {
   availableAfterNote,
+  bankBreakdown,
   comparisonScreen,
   gapClosedByChecks,
   getBudgetPeriodDates,
@@ -28,10 +29,17 @@ import {
   isSalaryMaybeEarly,
   matchedBreakdown,
   moneyDifference,
+  chosenUncheckedMovements,
+  gapMatchingAccounts,
   rankedPointingCandidates,
+  type SeparatedCandidates,
+  type Asset,
   type BudgetLine,
   type ComparisonScreen,
+  type EarlierSeparatedMonth,
   type MatchedBreakdown,
+  type SeparatedAccountMovements,
+  type SeparatedDeduction,
   type SupportedCurrency,
   type Transaction,
   type TransactionKind,
@@ -46,11 +54,11 @@ import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 /** Stands in for the amount in a translation, which is then split around it to mask the amount alone. */
 export const AMOUNT_SLOT = '\u0000';
 
-/** An amount and its currency never part across two lines. */
+/** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {
-  return (
-    new AppCurrencyPipe().transform(value, currency, '1.2-2') ?? ''
-  ).replaceAll(' ', ' ');
+  return (new AppCurrencyPipe().transform(value, currency, '1.2-2') ?? '')
+    .replaceAll(' ', ' ')
+    .replace('-', '−');
 }
 
 /** An item of the month that checking moves the compared figure: a movement or a prévision. */
@@ -64,10 +72,17 @@ export interface SuggestionRow {
   readonly date: string | null;
   /** Checking it leaves no gap, and its amount is the gap itself (spec §4.2). */
   readonly settles: boolean;
+  /** The earlier month a separated account's item belongs to; `null` for the compared month. */
+  readonly month: { readonly month: number; readonly year: number } | null;
 }
 
 export interface Comparison {
+  /** « À la banque »: the typed total. */
   readonly onAccounts: number;
+  /** One « Dont … » line per chosen separated account; empty keeps « Sur tes comptes ». */
+  readonly deductions: readonly SeparatedDeduction[];
+  /** « Pour ton budget »: the bank total minus the chosen accounts. */
+  readonly forBudget: number;
   readonly compared: number;
   /** The figure before the first check of this comparison, once a check moved it. */
   readonly comparedBefore: number | null;
@@ -80,6 +95,10 @@ export interface Comparison {
   /** How much nearer zero the gap came since the first check: a check that widens it finds nothing. */
   readonly found: number;
   readonly gap: number;
+  /** The month compared: an earlier row shows its year when it differs. */
+  readonly period: { readonly month: number; readonly year: number };
+  /** The unchecked separated accounts worth exactly the gap: their money may be on the compared account. */
+  readonly gapMatches: readonly Pick<Asset, 'id' | 'name' | 'latestValue'>[];
   readonly screen: ComparisonScreen;
   readonly suggestions: readonly SuggestionRow[];
   /** Items left to check beyond the suggestions, as the budget's « À pointer » list shows them. */
@@ -92,6 +111,16 @@ export interface Comparison {
 
 export interface ComparisonInput {
   readonly onAccountsCents: number;
+  /** The separated accounts whose money is on the compared account, at their value today. */
+  readonly chosen: readonly Asset[];
+  /** Every separated account offered by « Choisir »: the chosen ones are subtracted, the others may match the gap. */
+  readonly offered: readonly Asset[];
+  /** Every separated account's movements of the month; only the chosen ones count. */
+  readonly separatedAccounts: readonly SeparatedAccountMovements[];
+  /** The earlier months' items still to point, as the server reads them. */
+  readonly earlier: readonly EarlierSeparatedMonth[];
+  readonly period: { readonly month: number; readonly year: number };
+  readonly currency: SupportedCurrency;
   readonly realizedBalance: number;
   /** « Disponible à dépenser » of the month. */
   readonly available: number;
@@ -107,20 +136,48 @@ export interface ComparisonInput {
 /** Step 2's numbers and screen, from the shared rules (spec.md §4). */
 export function buildComparison(input: ComparisonInput): Comparison {
   const { budgetLines, transactions } = input;
-  const onAccounts = input.onAccountsCents / 100;
-  const compared = input.realizedBalance;
-  const gap = moneyDifference(onAccounts, compared);
+  const breakdown = bankBreakdown({
+    totalCents: input.onAccountsCents,
+    realizedBalance: input.realizedBalance,
+    chosen: input.chosen,
+  });
+  const { gap, compared } = breakdown;
   const comparedBefore =
     input.comparedBefore === compared ? null : input.comparedBefore;
+  const everySeparated = [
+    ...input.separatedAccounts,
+    ...input.earlier.flatMap((month) => month.separatedAccounts),
+  ];
+  const earlierMonthOf = new Map(
+    input.earlier.flatMap(({ month, year, separatedAccounts }) =>
+      separatedAccounts.flatMap((account) =>
+        [...account.budgetLines, ...account.transactions].map(
+          ({ id }) => [id, { month, year }] as const,
+        ),
+      ),
+    ),
+  );
+  const separatedLines = everySeparated.flatMap((s) => s.budgetLines);
+  const separatedTransactions = everySeparated.flatMap((s) => s.transactions);
+  const separated: SeparatedCandidates = {
+    accounts: input.chosen,
+    budgetLines: separatedLines,
+    transactions: separatedTransactions,
+    baseCurrency: input.currency,
+    now: input.today.toISOString(),
+  };
   const suggestions = rankedPointingCandidates(
     gap,
     budgetLines,
     transactions,
+    input.chosen.length > 0 ? separated : undefined,
   ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
     const item =
       source === 'budgetLine'
-        ? budgetLines.find((line) => line.id === id)
-        : transactions.find((transaction) => transaction.id === id);
+        ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
+        : [...transactions, ...separatedTransactions].find(
+            (transaction) => transaction.id === id,
+          );
     if (!item) return [];
     const date = 'transactionDate' in item ? item.transactionDate : null;
     return [
@@ -136,22 +193,27 @@ export function buildComparison(input: ComparisonInput): Comparison {
         settles:
           remainingGap === 0 &&
           moneyDifference(item.amount, Math.abs(gap)) === 0,
+        month: earlierMonthOf.get(id) ?? null,
       },
     ];
   });
   // The budget's « À pointer » list: a checked prévision hides its movements.
-  const consumption = calculateAllConsumptions(
-    [...budgetLines],
-    [...transactions],
-  );
+  const chosenUnchecked = chosenUncheckedMovements(separated);
+  const shownLines = [...budgetLines, ...chosenUnchecked.budgetLines];
+  const shownTransactions = [...transactions, ...chosenUnchecked.transactions];
+  // Pointed movements count too: an income already consumed a withdrawal.
+  const consumption = calculateAllConsumptions(shownLines, [
+    ...transactions,
+    ...separatedTransactions,
+  ]);
   const shownLineIds = new Set(
-    budgetLines
+    shownLines
       .filter((line) => !isLineEffectivelyChecked(line, consumption))
       .map((line) => line.id),
   );
   const toCheckIds = new Set([
     ...shownLineIds,
-    ...transactions
+    ...shownTransactions
       .filter(
         (transaction) =>
           transaction.checkedAt === null &&
@@ -180,7 +242,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
     realizedBefore !== null &&
     moneyDifference(realizedBefore, input.realizedBalance) !== 0;
   return {
-    onAccounts,
+    onAccounts: breakdown.bank,
+    deductions: breakdown.deductions,
+    forBudget: breakdown.forBudget,
     compared,
     comparedBefore,
     realized: input.realizedBalance,
@@ -189,8 +253,18 @@ export function buildComparison(input: ComparisonInput): Comparison {
     found:
       comparedBefore === null
         ? 0
-        : gapClosedByChecks({ onAccounts, comparedBefore, compared }),
+        : gapClosedByChecks({
+            onAccounts: breakdown.bank,
+            comparedBefore,
+            compared,
+          }),
     gap,
+    period: input.period,
+    gapMatches: gapMatchingAccounts(
+      gap,
+      input.offered,
+      input.chosen.map(({ id }) => id),
+    ),
     screen: comparisonScreen({
       gap,
       candidateCount: suggestions.length,
@@ -209,7 +283,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({
       available: input.available,
-      compared,
+      compared: input.realizedBalance,
     }),
     nextPayDay: nextStart.getDate(),
   };
@@ -222,6 +296,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
+    NgTemplateOutlet,
     TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -269,14 +344,18 @@ export function buildComparison(input: ComparisonInput): Comparison {
           data-testid="reconcile-matched"
         >
           <!-- The figure the lines below start from, so the sum can be redone by heart. -->
-          <div class="flex items-baseline justify-between gap-4">
-            <dt class="text-on-surface-variant">
-              {{ 'currentMonth.reconcile.compare.onAccounts' | transloco }}
-            </dt>
-            <dd class="ph-no-capture m-0 whitespace-nowrap">
-              {{ money(view.onAccounts) }}
-            </dd>
-          </div>
+          @if (view.deductions.length > 0) {
+            <ng-container *ngTemplateOutlet="bankLines" />
+          } @else {
+            <div class="flex items-baseline justify-between gap-4">
+              <dt class="text-on-surface-variant">
+                {{ 'currentMonth.reconcile.compare.onAccounts' | transloco }}
+              </dt>
+              <dd class="ph-no-capture m-0 whitespace-nowrap">
+                {{ money(view.onAccounts) }}
+              </dd>
+            </div>
+          }
           @if (view.matched.stillPlanned !== 0) {
             <div class="flex items-baseline justify-between gap-4">
               <dt class="text-on-surface-variant">
@@ -313,14 +392,18 @@ export function buildComparison(input: ComparisonInput): Comparison {
         class="m-0 mb-5 grid gap-2 rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-4 tabular-nums"
         data-testid="reconcile-figures"
       >
-        <div class="flex items-baseline justify-between gap-4">
-          <dt class="text-on-surface-variant">
-            {{ 'currentMonth.reconcile.compare.onAccounts' | transloco }}
-          </dt>
-          <dd class="ph-no-capture m-0 font-semibold whitespace-nowrap">
-            {{ money(view.onAccounts) }}
-          </dd>
-        </div>
+        @if (view.deductions.length > 0) {
+          <ng-container *ngTemplateOutlet="bankLines" />
+        } @else {
+          <div class="flex items-baseline justify-between gap-4">
+            <dt class="text-on-surface-variant">
+              {{ 'currentMonth.reconcile.compare.onAccounts' | transloco }}
+            </dt>
+            <dd class="ph-no-capture m-0 font-semibold whitespace-nowrap">
+              {{ money(view.onAccounts) }}
+            </dd>
+          </div>
+        }
         <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4">
           <dt class="text-on-surface-variant">
             {{ 'currentMonth.reconcile.compare.inPulpe' | transloco }}
@@ -382,6 +465,37 @@ export function buildComparison(input: ComparisonInput): Comparison {
         }
       </dl>
 
+      @for (match of view.gapMatches; track match.id) {
+        <div
+          class="mb-4 flex items-center justify-between gap-3 text-body-medium"
+          data-testid="reconcile-gap-match"
+        >
+          <span
+            class="ph-no-capture text-pretty"
+            [id]="'gap-match-' + match.id"
+            >{{
+              (balanceRows() > 1
+                ? 'currentMonth.reconcile.compare.gapMatchesMany'
+                : 'currentMonth.reconcile.compare.gapMatchesOne'
+              )
+                | transloco
+                  : { name: match.name, amount: money(match.latestValue) }
+            }}</span
+          >
+          <button
+            matButton
+            type="button"
+            class="shrink-0"
+            [disabled]="isBusy()"
+            [attr.aria-describedby]="'gap-match-' + match.id"
+            (click)="take(match.id)"
+            data-testid="reconcile-gap-match-button"
+          >
+            {{ 'currentMonth.reconcile.compare.gapMatchesTake' | transloco }}
+          </button>
+        </div>
+      }
+
       @switch (view.screen) {
         @case ('suggestions') {
           <p class="m-0 mb-3 text-body-medium text-pretty">
@@ -425,7 +539,16 @@ export function buildComparison(input: ComparisonInput): Comparison {
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span
                       class="ph-no-capture line-clamp-2 break-words text-body-large"
-                      >{{ row.name }}</span
+                      >{{
+                        row.month
+                          ? ('currentMonth.reconcile.compare.earlierRow'
+                            | transloco
+                              : {
+                                  name: row.name,
+                                  month: monthLabel(row.month, view.period),
+                                })
+                          : row.name
+                      }}</span
                     >
                     <span
                       class="text-body-small text-on-surface-variant"
@@ -433,8 +556,10 @@ export function buildComparison(input: ComparisonInput): Comparison {
                       >{{
                         row.date !== null
                           ? dayMonth(row.date)
-                          : ('currentMonth.reconcile.compare.plannedThisMonth'
-                            | transloco)
+                          : row.month
+                            ? ''
+                            : ('currentMonth.reconcile.compare.plannedThisMonth'
+                              | transloco)
                       }}</span
                     >
                   </span>
@@ -581,13 +706,57 @@ export function buildComparison(input: ComparisonInput): Comparison {
         }
       }
     }
+
+    <!-- « À la banque », what each chosen separated account holds, « Pour ton budget »: the sum redone by heart. -->
+    <ng-template #bankLines>
+      <div class="flex items-baseline justify-between gap-4">
+        <dt class="text-on-surface-variant">
+          {{ 'currentMonth.reconcile.compare.atBank' | transloco }}
+        </dt>
+        <dd
+          class="ph-no-capture m-0 whitespace-nowrap"
+          data-testid="reconcile-at-bank"
+        >
+          {{ money(view.onAccounts) }}
+        </dd>
+      </div>
+      @for (deduction of view.deductions; track deduction.accountId) {
+        @let dont =
+          (
+            'currentMonth.reconcile.compare.separatedLine'
+            | transloco: { name: AMOUNT_SLOT }
+          ).split(AMOUNT_SLOT);
+        <div class="flex items-baseline justify-between gap-4">
+          <dt class="text-on-surface-variant">
+            {{ dont[0] }}<span class="ph-no-capture">{{ deduction.name }}</span
+            >{{ dont[1] }}
+          </dt>
+          <dd
+            class="ph-no-capture m-0 whitespace-nowrap"
+            data-testid="reconcile-deduction"
+          >
+            {{ signed(-deduction.value) }}
+          </dd>
+        </div>
+      }
+      <div class="flex items-baseline justify-between gap-4 font-semibold">
+        <dt>{{ 'currentMonth.reconcile.compare.forBudget' | transloco }}</dt>
+        <dd
+          class="ph-no-capture m-0 whitespace-nowrap"
+          data-testid="reconcile-for-budget"
+        >
+          {{ money(view.forBudget) }}
+        </dd>
+      </div>
+    </ng-template>
   `,
 })
 export class ReconcileCompareStep {
   readonly #numberLocale = computed(
     () => CURRENCY_CONFIG[this.currency()].numberLocale,
   );
-  readonly #dayMonth = new Intl.DateTimeFormat(inject(LOCALE_ID), {
+  readonly #locale = inject(LOCALE_ID);
+  readonly #dayMonth = new Intl.DateTimeFormat(this.#locale, {
     day: 'numeric',
     month: 'short',
   });
@@ -598,10 +767,14 @@ export class ReconcileCompareStep {
   readonly hasOwe = input.required<boolean>();
   /** What the « Je dois » rows total, when removing them is offered. */
   readonly oweTotal = input<number | null>(null);
+  /** How many balances were typed: « sur ce compte » for one, « sur un de ces comptes » for several. */
+  readonly balanceRows = input(1);
   readonly checkingId = input<string | null>(null);
   readonly isBusy = input(false);
 
   readonly check = output<SuggestionRow>();
+  /** « Oui, le retirer »: the separated account whose money is on the compared account. */
+  readonly takeGapMatch = output<string>();
   readonly removeOwe = output<void>();
   readonly viewOthers = output<void>();
   /** Back to step 1 with a new « Je dois » row. */
@@ -623,6 +796,12 @@ export class ReconcileCompareStep {
       this.#refocusAt = null;
       (next ?? this.heading()).nativeElement.focus();
     });
+  }
+
+  // The button leaves with the match: the heading takes the focus, as after a pick.
+  protected take(id: string): void {
+    this.takeGapMatch.emit(id);
+    this.heading().nativeElement.focus();
   }
 
   protected pick(row: SuggestionRow, index: number): void {
@@ -649,6 +828,17 @@ export class ReconcileCompareStep {
 
   protected signed(value: number): string {
     return `${value < 0 ? '−' : '+'}${this.money(Math.abs(value))}`;
+  }
+
+  // « octobre », and « octobre 2025 » when the year is not the compared month's.
+  protected monthLabel(
+    { month, year }: { month: number; year: number },
+    period: { year: number },
+  ): string {
+    const name = new Intl.DateTimeFormat(this.#locale, {
+      month: 'long',
+    }).format(new Date(year, month - 1, 1));
+    return year === period.year ? name : `${name} ${year}`;
   }
 
   protected dayMonth(date: string): string {

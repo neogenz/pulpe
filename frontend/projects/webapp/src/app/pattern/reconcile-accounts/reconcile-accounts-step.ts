@@ -27,8 +27,6 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 
-import { AppCurrencyPipe } from '@core/currency';
-
 import type { RowAccount } from './reconcile-account-links';
 import {
   ReconcileAddAccountSheet,
@@ -89,7 +87,6 @@ export function summarizeRows(rows: readonly AccountRow[]) {
     MatIconModule,
     MatInputModule,
     TranslocoPipe,
-    AppCurrencyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -213,31 +210,10 @@ export function summarizeRows(rows: readonly AccountRow[]) {
               'currentMonth.reconcile.accounts.invalidAmount' | transloco
             }}</mat-error>
           </mat-form-field>
-          @if (row.account.kind === 'asset') {
-            @if (row.side === 'owe') {
-              <p class="m-0 text-xs text-pretty text-on-surface-variant">
-                {{ 'currentMonth.reconcile.accounts.cardCaption' | transloco }}
-              </p>
-            }
-            @if (itemsById().get(row.account.id); as item) {
-              <p
-                class="ph-no-capture m-0 flex items-center gap-1 text-xs text-secondary"
-                data-testid="reconcile-linked-caption"
-              >
-                <mat-icon class="mat-icon-sm" aria-hidden="true"
-                  >trending_up</mat-icon
-                >
-                {{
-                  'currentMonth.reconcile.accounts.linkedCaption'
-                    | transloco
-                      : {
-                          amount:
-                            item.latestValue
-                            | appCurrency: item.currency : '1.2-2',
-                        }
-                }}
-              </p>
-            }
+          @if (row.account.kind === 'asset' && row.side === 'owe') {
+            <p class="m-0 text-xs text-pretty text-on-surface-variant">
+              {{ 'currentMonth.reconcile.accounts.cardCaption' | transloco }}
+            </p>
           }
         </li>
       }
@@ -284,8 +260,6 @@ export class ReconcileAccountsStep {
 
   readonly accounts = model.required<AccountRow[]>();
   readonly currency = input.required<SupportedCurrency>();
-  /** Every Mon patrimoine item, read for the up-to-date value of a linked row. */
-  readonly items = input.required<readonly Asset[]>();
   /** Mon patrimoine items that may be added: already filtered by the dialog. */
   readonly offers = input.required<readonly Asset[]>();
   readonly categories = input.required<readonly AssetCategory[]>();
@@ -295,9 +269,6 @@ export class ReconcileAccountsStep {
   protected readonly sides = SIDES;
   protected readonly currencySymbol = computed(
     () => CURRENCY_METADATA[this.currency()].symbol,
-  );
-  protected readonly itemsById = computed(
-    () => new Map(this.items().map((item) => [item.id, item])),
   );
   protected readonly hasOwe = computed(() =>
     this.accounts().some((row) => row.side === 'owe'),

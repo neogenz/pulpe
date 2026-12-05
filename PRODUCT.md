@@ -70,7 +70,7 @@ Aucun autre témoignage, client, benchmark ou résultat commercial ne doit être
 1. **L'avenir avant le rétroviseur** — aider à anticiper et décider avant de résumer le passé.
 2. **La clarté avant l'exhaustivité** — montrer l'information utile au bon moment sans recréer un tableur.
 3. **Le soulagement avant la pression** — réduire le stress budgétaire sans jugement, culpabilisation ou gamification.
-4. **Le contrôle reste à l'utilisateur** — Pulpe éclaire les choix et leurs conséquences sans décider à sa place.
+4. **Le contrôle reste à l'utilisateur** — Pulpe éclaire les choix et leurs conséquences sans décider à sa place. Une nouvelle fonctionnalité ne rattache jamais d'elle-même les budgets, modèles ou comptes existants : c'est l'utilisateur qui fait ce lien.
 5. **Une vérité produit, des expériences natives** — conserver les mêmes règles et le même vocabulaire sur le web, iOS et Android, avec une interface adaptée à chaque plateforme.
 
 ## Accessibility & Inclusion

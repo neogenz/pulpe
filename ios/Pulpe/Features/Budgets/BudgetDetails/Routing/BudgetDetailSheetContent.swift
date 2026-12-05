@@ -115,7 +115,8 @@ struct BudgetDetailSheetContent: View {
         MonthLedger(
             lines: coordinator.dataStore.budgetLines,
             transactions: coordinator.dataStore.ledgerTransactions,
-            rollover: coordinator.dataStore.budget?.rollover.orZero ?? 0
+            rollover: coordinator.dataStore.budget?.rollover.orZero ?? 0,
+            sides: LedgerSides(sections: coordinator.dataStore.separatedSections)
         )
     }
 

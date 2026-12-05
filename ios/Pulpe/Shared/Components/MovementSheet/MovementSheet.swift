@@ -42,6 +42,8 @@ struct MovementSheet: View {
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
+    @Environment(AssetStore.self) var assetStore
+    @Environment(FeatureFlagsStore.self) var featureFlags
     @State var name: String
     @State var amount: Decimal?
     @State var amountText: String
@@ -118,7 +120,7 @@ struct MovementSheet: View {
             _accountId = State(initialValue: tx.accountId)
             self.initialTagIds = tagIds
         } else {
-            let line = context.preselectedLineId.flatMap { id in context.budgetLines.first { $0.id == id } }
+            let line = context.preselectedLineId.flatMap { id in context.allLines.first { $0.id == id } }
             _name = State(initialValue: "")
             _amount = State(initialValue: nil)
             _amountText = State(initialValue: "")
@@ -174,12 +176,12 @@ struct MovementSheet: View {
     /// An announced withdrawal still to realize, when the sheet was opened on one.
     var realization: AddAllocatedTransactionLogic.RealizationPrefill? {
         guard !isEditing, let line = preselectedLine else { return nil }
-        let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: context.transactions)
+        let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: context.allTransactions)
         return AddAllocatedTransactionLogic.realizationPrefill(for: line, consumption: consumption)
     }
 
     var preselectedLine: BudgetLine? {
-        context.preselectedLineId.flatMap { id in context.budgetLines.first { $0.id == id } }
+        context.preselectedLineId.flatMap { id in context.allLines.first { $0.id == id } }
     }
 
     /// A saved movement keeps the kind of its prévision or goal; a realization is an income.
@@ -225,7 +227,7 @@ struct MovementSheet: View {
         .onAppear { if !isEditing { inputCurrency = startCurrency ?? userSettingsStore.currency } }
         .onChange(of: kind) { _, newKind in
             if case .line(let id) = linePick,
-               context.budgetLines.first(where: { $0.id == id })?.kind != newKind {
+               context.allLines.first(where: { $0.id == id })?.kind != newKind {
                 linePick = nil
             }
             guard newKind != .income else { return }
@@ -275,10 +277,10 @@ struct MovementSheet: View {
             descriptionField
             lineQuestion
             if !isEditing { savingsOriginCard }
-            impactBlock
             if showsAccountField {
                 AccountPickerField(selection: $accountId, didPrefill: isEditing ? nil : $didPrefillAccount)
             }
+            impactBlock
             detailsCard
 
             if let error {

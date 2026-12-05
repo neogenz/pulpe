@@ -46,7 +46,8 @@ struct PreferencesView: View {
                     AccountPickerField(
                         selection: defaultAccountBinding,
                         title: AppLocale.string("Compte par défaut"),
-                        style: .row
+                        style: .row,
+                        isDefaultAccountSetting: true
                     )
                 } header: {
                     SettingsSectionHeader(text: AppLocale.string("Mon budget"))
@@ -152,7 +153,7 @@ struct PreferencesView: View {
     /// An archived or deleted element reads as « Aucun »: the server clears it the same way.
     private var defaultAccountBinding: Binding<String?> {
         Binding(
-            get: { assetStore.activeAssetId(userSettingsStore.defaultAccountId) },
+            get: { assetStore.offeredDefaultAccountId(userSettingsStore.defaultAccountId) },
             set: { id in Task { await userSettingsStore.setDefaultAccount(id) } }
         )
     }

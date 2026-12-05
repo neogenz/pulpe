@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { AccessibilityInfo, Text } from "react-native";
 
+import { contractAssets } from "@/core/testing/net-worth-accounts";
+
 import { buildComparison } from "../reconciliation";
 import {
   arrowed,
@@ -62,6 +64,9 @@ const happyPath = {
   available: 900,
   budgetLines: [assurance],
   transactions: [essence],
+  chosen: [],
+  separatedAccounts: [],
+  currency: "CHF" as const,
   comparedBefore: null,
   realizedBefore: null,
   isDismissed: false,
@@ -80,6 +85,10 @@ function renderStep(
     oweTotal: null,
     checkingId: null,
     isBusy: false,
+    isRereadFailed: false,
+    onRetryReread: jest.fn(),
+    hasSeveralBalances: false,
+    onTakeGapMatch: jest.fn(),
     onCheck: jest.fn(),
     onRemoveOwe: jest.fn(),
     onViewOthers: jest.fn(),
@@ -308,6 +317,7 @@ describe("a saving among the suggestions", () => {
         comparison={comparison}
         currency="CHF"
         isBusy={false}
+        isRecordBlocked={false}
         isRecording={false}
         onLeave={jest.fn()}
         onDismiss={jest.fn()}
@@ -360,4 +370,149 @@ it("asks about less on the accounts with a true minus, as on web and iOS", async
   expect(view.getByTestId("reconcile-large-gap")).toHaveTextContent(
     "home.reconcile.compare.largeGapQuestion:−550.00 CHF",
   );
+});
+
+describe("with a separated account chosen", () => {
+  const chantier = {
+    ...contractAssets()[0],
+    id: "chantier",
+    name: "Chantier Dupont",
+    separatedFromBudget: true,
+    latestValue: 20_000,
+  };
+  const onBank = {
+    ...happyPath,
+    budgetLines: [],
+    transactions: [],
+    realizedBalance: 5000,
+    onAccountsCents: 2_500_000,
+    chosen: [chantier],
+  };
+
+  it("replaces « Sur tes comptes » by the bank, what the account holds and the budget's share (CA3)", async () => {
+    const view = await renderStep(buildComparison(onBank)).view;
+
+    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
+      /^home\.reconcile\.compare\.atBank25’000\.00 CHF.*deduction:Chantier Dupont−20’000\.00 CHF.*forBudget5’000\.00 CHF.*toSpend/,
+    );
+    expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
+  });
+
+  it("keeps the breakdown above « Dans Pulpe, déjà coché » while a gap remains", async () => {
+    const view = await renderStep(
+      buildComparison({ ...onBank, onAccountsCents: 2_200_000 }),
+    ).view;
+
+    expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
+      /atBank22’000\.00 CHF.*−20’000\.00 CHF.*forBudget2’000\.00 CHF.*inPulpe5’000\.00 CHF/,
+    );
+  });
+
+  it("shows an overdrawn account with a plus (CA7)", async () => {
+    const view = await renderStep(
+      buildComparison({
+        ...onBank,
+        onAccountsCents: 2_500_000,
+        chosen: [{ ...chantier, latestValue: -500 }],
+      }),
+    ).view;
+
+    expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
+      /deduction:Chantier Dupont\+500\.00 CHF.*forBudget25’500\.00 CHF/,
+    );
+  });
+});
+
+describe("the account worth the gap and the earlier rows (PUL-388)", () => {
+  const dupont = {
+    ...contractAssets()[0],
+    id: "dupont",
+    name: "Chantier Dupont",
+    separatedFromBudget: true,
+    latestValue: 20_000,
+  };
+  const carreleur: Transaction = {
+    ...essence,
+    id: "t-carreleur",
+    name: "Carreleur",
+    amount: 3000,
+    accountId: "dupont",
+  };
+  const unchosen = buildComparison({
+    ...happyPath,
+    budgetLines: [],
+    transactions: [],
+    realizedBalance: 5000,
+    onAccountsCents: 2_500_000,
+    offered: [dupont],
+  });
+
+  it("asks under the gap, in the one-line wording, and hands the account to « Oui, le retirer »", async () => {
+    const { props, view: pending } = renderStep(unchosen);
+    const view = await pending;
+
+    expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
+      /gapMatchesOne:Chantier Dupont\|20’000\.00\sCHF/,
+    );
+    await fireEvent.press(
+      view.getByText("home.reconcile.compare.gapMatchesTake"),
+    );
+    expect(props.onTakeGapMatch).toHaveBeenCalledWith("dupont");
+  });
+
+  it("names the account in the accessible name of « Oui, le retirer »", async () => {
+    const view = await renderStep(unchosen).view;
+
+    expect(
+      view.getByLabelText(
+        "home.reconcile.compare.gapMatchesTake, Chantier Dupont",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("words it for several balance lines, and says nothing without a match", async () => {
+    const several = await renderStep(unchosen, { hasSeveralBalances: true })
+      .view;
+    expect(several.getByTestId("reconcile-gap-match")).toHaveTextContent(
+      /gapMatchesMany/,
+    );
+
+    const none = await renderStep(buildComparison(happyPath)).view;
+    expect(none.queryByTestId("reconcile-gap-match")).toBeNull();
+  });
+
+  it("names the month of an earlier row, and leaves its prévision's line empty", async () => {
+    const comparison = buildComparison({
+      ...happyPath,
+      budgetLines: [],
+      transactions: [],
+      realizedBalance: 5000,
+      onAccountsCents: 2_200_000,
+      chosen: [dupont],
+      offered: [dupont],
+      earlier: {
+        months: [
+          {
+            budgetId: "00000000-0000-4000-8000-0000000000b0",
+            month: 10,
+            year: 2025,
+            separatedAccounts: [
+              {
+                accountId: "dupont",
+                accountName: "",
+                budgetLines: [],
+                transactions: [carreleur],
+              },
+            ],
+          },
+        ],
+        period: { month: 11, year: 2026 },
+      },
+    });
+    const view = await renderStep(comparison).view;
+
+    expect(view.getByTestId("reconcile-suggestion")).toHaveTextContent(
+      /earlierRow:Carreleur\|octobre 2025/,
+    );
+  });
 });

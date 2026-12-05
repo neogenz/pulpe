@@ -1,4 +1,9 @@
-import type { BudgetLine, Transaction, TransactionKind } from "pulpe-shared";
+import type {
+  BudgetLine,
+  SeparatedAccountMovements,
+  Transaction,
+  TransactionKind,
+} from "pulpe-shared";
 
 import {
   checkedCounts,
@@ -7,6 +12,7 @@ import {
   freeTransactions,
   kindCounts,
   pointedAllocatedTransactions,
+  separatedSections,
   type DetailsFilters,
 } from "./budget-details-selectors";
 
@@ -289,5 +295,53 @@ describe("kindCounts", () => {
       expense: 1,
     });
     expect(kindCounts(lines, [], "all").all).toBe(3);
+  });
+});
+
+describe("separatedSections (PUL-389 CA11, CA14)", () => {
+  const dupont = (
+    lines: BudgetLine[],
+    transactions: Transaction[] = [],
+  ): SeparatedAccountMovements => ({
+    accountId: "dupont",
+    accountName: "Chantier Dupont",
+    budgetLines: lines,
+    transactions,
+  });
+
+  it("CA11 totals entries and exits of the account, planned amounts included", () => {
+    const [view] = separatedSections(
+      [
+        dupont([
+          line("virement", "income", 20_000),
+          line("carreleur", "expense", 3000),
+        ]),
+      ],
+      filters(),
+    );
+
+    expect(view).toMatchObject({
+      accountName: "Chantier Dupont",
+      income: 20_000,
+      expenses: 3000,
+    });
+    expect(view?.sections.map((section) => section.kind)).toEqual([
+      "income",
+      "expense",
+    ]);
+  });
+
+  it("CA14 filters and searches inside a section but keeps its full totals, and drops it when empty", () => {
+    const account = dupont([
+      line("virement", "income", 20_000),
+      line("carreleur", "expense", 3000),
+    ]);
+
+    const [income] = separatedSections([account], filters({ kind: "income" }));
+    expect(income?.sections.map((section) => section.kind)).toEqual(["income"]);
+    expect(income).toMatchObject({ income: 20_000, expenses: 3000 });
+    expect(separatedSections([account], filters({ search: "zzz" }))).toEqual(
+      [],
+    );
   });
 });

@@ -38,6 +38,32 @@ const baseLine: TemplateLine = {
 describe('BudgetTemplateMapper', () => {
   const mapper = new BudgetTemplateMapper();
 
+  describe('toApiTemplateLinesResponse', () => {
+    it('keeps the budget lines in data and the separated ones in their own entry', () => {
+      const result = mapper.toApiTemplateLinesResponse({
+        lines: [baseLine],
+        separatedAccounts: [
+          {
+            accountId: 'chantier',
+            accountName: 'Chantier Dupont',
+            lines: [{ ...baseLine, id: 'assurance', accountId: 'chantier' }],
+          },
+        ],
+      });
+
+      expect(result.data.map((l) => l.id)).toEqual(['line-1']);
+      expect(result.separatedAccounts).toHaveLength(1);
+      expect(result.separatedAccounts[0]).toMatchObject({
+        accountId: 'chantier',
+        accountName: 'Chantier Dupont',
+      });
+      expect(result.separatedAccounts[0].lines[0]).toMatchObject({
+        id: 'assurance',
+        accountId: 'chantier',
+      });
+    });
+  });
+
   describe('toApiTemplate', () => {
     it('should map domain template to API DTO', () => {
       const result = mapper.toApiTemplate(baseTemplate);

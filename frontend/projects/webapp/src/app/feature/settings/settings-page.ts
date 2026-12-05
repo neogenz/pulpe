@@ -248,6 +248,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           <!-- Saved on pick, like the language: kept out of the draft that « Annuler » resets. -->
           <pulpe-account-picker-field
             class="border-t border-outline-variant pt-6"
+            list="defaultAccount"
             labelKey="netWorth.account.defaultLabel"
             hintKey="netWorth.account.defaultHint"
             [value]="defaultAccountId()"

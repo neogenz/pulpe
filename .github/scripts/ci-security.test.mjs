@@ -164,11 +164,11 @@ test("release instructions use only the Railway-owned production path", () => {
 test("Supabase archives are pinned and verified before extraction", () => {
   assert.match(
     action,
-    /14659e7148ad17b77e69e5c36b27be572110519c76c796da1b53c07c3590f593/,
+    /bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c/,
   );
   assert.match(
     action,
-    /e2697de24a58a10820cd631dd78ae1e1ef2fe5f6625f4447ca65624dbe86072e/,
+    /d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8/,
   );
   assert.match(action, /key:.*sha256/);
 
@@ -219,11 +219,8 @@ test("Supabase type generation pulls postgres-meta inside the retry boundary", (
   // tracked file — never written over it, and never shipped via artifact.
   assert.match(workflow, /generated="\$RUNNER_TEMP\/database\.types\.ts"/);
   assert.match(workflow, /trap 'rm -f "\$generated"' EXIT/);
-  assert.match(
-    workflow,
-    /supabase gen types typescript --local > "\$generated"/,
-  );
-  assert.doesNotMatch(workflow, /--local > src\/types\/database\.types\.ts/);
+  assert.match(workflow, /supabase gen types typescript > "\$generated"/);
+  assert.doesNotMatch(workflow, /> src\/types\/database\.types\.ts/);
   assert.match(workflow, /\[ ! -s "\$generated" \]/);
   assert.match(
     workflow,
@@ -338,10 +335,10 @@ test("CI is PR-only and production owns migration credentials", () => {
   assert.doesNotMatch(workflow, /secrets\.|supabase db push/);
   assert.match(production, /environment: production/);
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   const apply = production.indexOf(
-    "          supabase db push --include-all\n",
+    "          supabase db push --remote --include-all --yes\n",
   );
   assert.notEqual(dryRun, -1);
   assert.notEqual(apply, -1);
@@ -363,7 +360,7 @@ test("the migration contract is required and replayed before production apply", 
   );
   const replay = production.indexOf("Verify migration contract");
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   assert.ok(replay >= 0 && replay < dryRun);
   assert.match(

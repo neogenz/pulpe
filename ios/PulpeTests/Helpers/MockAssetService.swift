@@ -9,7 +9,6 @@ final class MockAssetService: AssetServicing {
     var stubbedCategory = AssetCategoryRecord(id: "new-category", name: "Starter")
     /// When set, `create` throws it after the category step.
     var createError: Error?
-    var snapshotsError: Error?
     var updateError: Error?
     var getNetWorthError: Error?
     var holdGetNetWorth = false
@@ -18,6 +17,12 @@ final class MockAssetService: AssetServicing {
     var stubbedHistory: [String?: AssetHistory] = [:]
     var getHistoryError: Error?
     var holdGetHistory = false
+    var stubbedImpact = AssetBudgetImpact(
+        movementCount: 0, firstMonth: nil, lastMonth: nil,
+        currentMonth: BudgetPeriod(month: 11, year: 2026), available: nil
+    )
+    var budgetImpactError: Error?
+    private(set) var impactRequests: [Bool] = []
 
     private(set) var getNetWorthCallCount = 0
     private(set) var createCallCount = 0
@@ -25,6 +30,10 @@ final class MockAssetService: AssetServicing {
     private(set) var lastCreate: AssetCreate?
     private(set) var updates: [String: AssetUpdate] = [:]
     private(set) var calls: [String] = []
+    private(set) var createdTransfers: [AssetTransferCreate] = []
+    private(set) var updatedTransfers: [String: AssetTransferUpdate] = [:]
+    private(set) var deletedTransferIds: [String] = []
+    var transferError: Error?
     private(set) var snapshotItems: [AssetSnapshotItem] = []
     private(set) var historyCursors: [String?] = []
     private(set) var didEnterHold = false
@@ -63,6 +72,12 @@ final class MockAssetService: AssetServicing {
         return page
     }
 
+    func budgetImpact(id: String, separatedFromBudget: Bool) async throws -> AssetBudgetImpact {
+        impactRequests.append(separatedFromBudget)
+        if let budgetImpactError { throw budgetImpactError }
+        return stubbedImpact
+    }
+
     func create(_ data: AssetCreate) async throws -> AssetRecord {
         createCallCount += 1
         lastCreate = data
@@ -83,8 +98,34 @@ final class MockAssetService: AssetServicing {
     func recordSnapshots(_ data: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {
         calls.append("snapshots")
         snapshotItems += data.items
-        if let snapshotsError { throw snapshotsError }
         return AssetSnapshotsResult(recordedAt: TestDataFactory.fixedDate)
+    }
+
+    private static func transfer(id: String = "t1", amount: Decimal = 600) -> AssetTransfer {
+        AssetTransfer(
+            id: id, fromAssetId: "a1", toAssetId: "a2", amount: amount,
+            transferredAt: TestDataFactory.fixedDate, isCreation: false
+        )
+    }
+
+    func createTransfer(_ data: AssetTransferCreate) async throws -> AssetTransfer {
+        calls.append("createTransfer")
+        if let transferError { throw transferError }
+        createdTransfers.append(data)
+        return Self.transfer(amount: data.amount)
+    }
+
+    func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws -> AssetTransfer {
+        calls.append("updateTransfer")
+        if let transferError { throw transferError }
+        updatedTransfers[id] = data
+        return Self.transfer(id: id)
+    }
+
+    func deleteTransfer(id: String) async throws {
+        calls.append("deleteTransfer")
+        if let transferError { throw transferError }
+        deletedTransferIds.append(id)
     }
 
     func createCategory(_ data: AssetCategoryWrite) async throws -> AssetCategoryRecord {

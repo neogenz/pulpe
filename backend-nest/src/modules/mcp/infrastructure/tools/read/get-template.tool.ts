@@ -42,21 +42,31 @@ export class GetTemplateTool implements McpTool<Args> {
   ) {}
 
   async execute(args: Args): Promise<McpToolResult> {
-    const [{ template, lines, months }, tags] = await Promise.all([
-      this.templates.get(args.templateId),
-      this.tags.list(),
-    ]);
+    const [{ template, lines, separatedAccounts, months }, tags] =
+      await Promise.all([
+        this.templates.get(args.templateId),
+        this.tags.list(),
+      ]);
     const names = tagNames(tags);
+    const renderLine = (l: (typeof lines)[number]) =>
+      `- [${l.id}] ${KIND_LABEL[l.kind]} · ${l.name} · ${round(l.amount)} · ${l.recurrence === 'fixed' ? 'Mensuel' : 'Ponctuel'}${tagSuffix(l.tagIds, names)}`;
 
     return {
       text: [
         `Modèle « ${template.name} » (id ${template.id})${template.isDefault ? ' · par défaut' : ''}${template.description ? ` · ${template.description}` : ''}`,
         '',
         `Prévisions (${lines.length})`,
-        ...lines.map(
-          (l) =>
-            `- [${l.id}] ${KIND_LABEL[l.kind]} · ${l.name} · ${round(l.amount)} · ${l.recurrence === 'fixed' ? 'Mensuel' : 'Ponctuel'}${tagSuffix(l.tagIds, names)}`,
-        ),
+        ...lines.map(renderLine),
+        ...(separatedAccounts.length > 0
+          ? [
+              '',
+              'Séparés du budget (hors des totaux du modèle)',
+              ...separatedAccounts.flatMap((section) => [
+                `${section.accountName} (id ${section.accountId}) · Prévisions (${section.lines.length})`,
+                ...section.lines.map(renderLine),
+              ]),
+            ]
+          : []),
         '',
         months.length > 0
           ? `Mois créés depuis ce modèle (${months.length}) : ${months.map((m) => `${m.month}/${m.year}`).join(', ')}`

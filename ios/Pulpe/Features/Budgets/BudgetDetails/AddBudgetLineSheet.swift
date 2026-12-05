@@ -113,7 +113,6 @@ struct AddBudgetLineSheet: View {
         // An announcement without a goal names no pot to draw from.
         if isPlannedWithdrawalMode, sourceSavingsGoalId == nil { return false }
         if kind == .income, incomeOrigin == .asset, assetId == nil { return false }
-        if AccountLink.conflicts(account: accountId, link: linkedAssetId) { return false }
         if mode == .everyMonth, !offersEveryMonth { return false }
         return isSpreadMode ? spreadCalculator.isValid : true
     }
@@ -157,8 +156,6 @@ struct AddBudgetLineSheet: View {
 
             whenSection
 
-            impactBlock
-
             detailsCard
 
             if !isSavingsWithdrawalMode {
@@ -168,6 +165,8 @@ struct AddBudgetLineSheet: View {
                     didPrefill: $didPrefillAccount
                 )
             }
+
+            impactBlock
 
             if let error {
                 ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
@@ -179,20 +178,19 @@ struct AddBudgetLineSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onAppear { inputCurrency = userSettingsStore.currency }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Income can't be spread; only savings carry a goal; origin is income-only.
             if newKind == .income, mode == .spread { mode = .once }
             if newKind != .saving { savingsGoalId = nil }
-            assetId = nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
             if newKind != .income { incomeOrigin = .regular }
             resetIncompatibleOriginState()
         }
-        .onChange(of: incomeOrigin) { _, _ in resetIncompatibleOriginState() }
-        .onChange(of: linkedAssetId) { _, link in
-            accountId = AccountLink.afterLinkChange(
-                account: accountId, link: link, defaultId: userSettingsStore.defaultAccountId
-            )
+        .onChange(of: accountId) { _, _ in
+            assetId = keptAssetId(from: kind, to: kind)
+            resetIncompatibleOriginState()
         }
+        .onChange(of: incomeOrigin) { _, _ in resetIncompatibleOriginState() }
         .task { await Self.loadAssets(flagOn: featureFlags.isNetWorthEnabled, store: assetStore) }
         .onChange(of: spreadMonthCount, initial: true) { _, count in
             spreadCalculator.setEnd(SpreadMonth.from(ordinal: spreadCalculator.start.ordinal + count - 1))

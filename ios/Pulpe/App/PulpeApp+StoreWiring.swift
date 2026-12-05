@@ -6,7 +6,8 @@ extension PulpeApp {
         _ currentMonthStore: CurrentMonthStore,
         _ budgetListStore: BudgetListStore,
         _ dashboardStore: DashboardStore,
-        _ savingsGoalStore: SavingsGoalStore
+        _ savingsGoalStore: SavingsGoalStore,
+        _ assetStore: AssetStore
     ) {
         // Cross-store consistency (PUL-270): any amount-changing mutation on
         // the dashboard marks the sibling stores projecting the same sparse
@@ -23,6 +24,9 @@ extension PulpeApp {
             dashboardStore.invalidateCache()
             BudgetDetailCache.shared.invalidateAll()
         }
+
+        // A side change or a deletion of an account moves movements between the budget and the accounts (PUL-390).
+        assetStore.onBudgetDataMutation = savingsGoalStore.onBudgetDataMutation
     }
 
     static func wireCurrencyPersistence(_ appState: AppState, _ userSettingsStore: UserSettingsStore) {

@@ -165,6 +165,10 @@
       "row": {
         "remaining": "%{amount} übrig",
         "overrun": "%{amount} über dem Plan"
+      },
+      "separated": {
+        "totals": "Einnahmen %{income} · Ausgaben %{expenses}",
+        "note": "Zählt nicht zu Verfügbar zum Ausgeben"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "Die %{count} Bewegungen werden ungeplant: insgesamt %{total}."
         },
         "deleteNoMove": "Dein Verfügbares bleibt gleich.",
-        "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}."
+        "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}.",
+        "overrunSeparated": "Diese %{amount} gehen von %{account} ab."
       },
       "spread": {
         "complete": "Ziel erreicht",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "Das war in %{name} geplant: %{after} übrig statt %{before}.",
             "overLine": "%{name} ist überschritten: der Mehrbetrag geht von deinem Verfügbaren ab.",
-            "uncovered": "Keine Planung deckt das ab."
+            "uncovered": "Keine Planung deckt das ab.",
+            "overLineSeparated": "%{name} ist überschritten: der Mehrbetrag geht von %{account} ab."
           }
         },
         "leftChip": "noch %{amount}",
@@ -311,7 +317,9 @@
           "pointedRecurrence": "%{recurrence} · abgehakt",
           "search": "Planung suchen",
           "title": "In welcher Planung?",
-          "unplannedHint": "Keine Planung: dein Verfügbares sinkt"
+          "unplannedHint": "Keine Planung: dein Verfügbares sinkt",
+          "separatedSection": "%{name} · Vom Budget getrennt",
+          "unplannedVerdict": "Keine Planung: %{verdict}"
         },
         "placeholders": {
           "expense": "Restaurant, Benzin…",
@@ -481,7 +489,12 @@
       "over": "Dein Verfügbares sinkt um %{amount}",
       "ok": "Dein Verfügbares steigt um %{amount}",
       "availableOf": "Dein Verfügbares im %{month}",
-      "availableOfElided": "Dein Verfügbares im %{month}"
+      "availableOfElided": "Dein Verfügbares im %{month}",
+      "onceCheckedFeminine": "Sobald abgehakt:",
+      "onceCheckedMasculine": "Sobald abgehakt:",
+      "owedOn": "Noch geschuldet bei %{name}",
+      "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten"
     },
     "postpone": {
       "title": "In den %{month} verschieben?",
@@ -984,7 +997,6 @@
         "own": "Ich habe",
         "owe": "Ich schulde",
         "remove": "%{name} aus der Liste entfernen",
-        "linkedCaption": "In Mein Vermögen aktualisiert.",
         "cardCaption": "Alles, was du schuldest, auch die letzten Einkäufe. Nicht dein Limit.",
         "cardHelp": "Zahlst du auch mit Kreditkarte, PayPal oder Klarna?",
         "addOwe": "Hinzufügen, was ich schulde",
@@ -997,9 +1009,10 @@
           "newHint": "Nur zum Vergleichen",
           "oweTitle": "Ein Betrag, den ich schulde",
           "oweHint": "PayPal, Klarna, geplante Rechnung",
-          "fromNetWorth": "Aus Mein Vermögen",
-          "fromNetWorthHint": "Wird mit deiner Eingabe aktualisiert"
-        }
+          "fromNetWorth": "Aus Mein Vermögen"
+        },
+        "separatedQuestion": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
+        "separatedChoose": "Auswählen"
       },
       "compare": {
         "stepLabel": "Schritt 2 von 2",
@@ -1040,9 +1053,23 @@
         "salaryQuestion": "Ist dein Lohn früher gekommen?",
         "salaryComeBack": "Vergleich am %{day}. nochmal, an deinem Zahltag.",
         "seeOtherReasons": "Andere Gründe ansehen",
-        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?"
+        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?",
+        "atBank": "Bei der Bank",
+        "deduction": "Davon %{name}",
+        "forBudget": "Für dein Budget",
+        "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
+        "separatedRetry": "Nochmal versuchen",
+        "gapMatchesOne": "%{name} ist %{amount} wert: liegt sein Geld auf diesem Konto?",
+        "gapMatchesMany": "%{name} ist %{amount} wert: liegt sein Geld auf einem dieser Konten?",
+        "gapMatchesTake": "Ja, abziehen",
+        "earlierRow": "%{name}, %{month}"
       },
-      "followFailed": "Vergleich erledigt, aber ich konnte deine Salden nicht in Mein Vermögen speichern.",
+      "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
+      "valuesNotice": {
+        "withDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "withoutDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "done": "Verstanden"
+      },
       "guide": {
         "help": "Anleitung nochmals ansehen",
         "next": "Weiter",
@@ -1096,6 +1123,11 @@
         "savingsSample": "Sparkonto",
         "toRemove": "Entfernen",
         "reviewAccounts": "Meine Konten prüfen"
+      },
+      "separated": {
+        "title": "Getrennte Konten",
+        "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
+        "done": "OK"
       }
     },
     "reminderPrime": {
@@ -1279,6 +1311,27 @@
     "openAccessibility": "Öffnet die Details von %{name}",
     "deleteTitle": "%{name} löschen?",
     "deleteMessage": "Auch der ganze Wertverlauf wird gelöscht. Archiviere stattdessen, um den Eintrag aus den Summen zu nehmen und den Verlauf zu behalten.",
+    "archiveInstead": "Stattdessen archivieren",
+    "budgetImpact": {
+      "separateTitle": "%{name} vom Budget trennen?",
+      "returnTitle": "%{name} wieder ins Budget aufnehmen?",
+      "leaving": {
+        "one": "%{count} Bewegung%{where} verlässt dein Budget.",
+        "other": "%{count} Bewegungen%{where} verlassen dein Budget."
+      },
+      "returning": {
+        "one": "%{count} Bewegung%{where} kommt zurück in dein Budget.",
+        "other": "%{count} Bewegungen%{where} kommen zurück in dein Budget."
+      },
+      "from": "von %{month}",
+      "fromElided": "von %{month}",
+      "span": "%{from} bis %{to}",
+      "moves": "%{title} ändert sich von %{before} auf %{after}.",
+      "unchanged": "%{title} ändert sich nicht.",
+      "confirm": "Bestätigen",
+      "only": "von %{month}",
+      "onlyElided": "von %{month}"
+    },
     "hideArchived": "Archiv ausblenden",
     "showArchived": "Archiv anzeigen (%{count})",
     "updated": "Aktualisiert %{when}",
@@ -1317,7 +1370,20 @@
       "type": "Typ",
       "otherType": "Anderer Typ…",
       "save": "Speichern",
-      "create": "Hinzufügen"
+      "create": "Hinzufügen",
+      "countsInBudget": "In mein Monatsbudget einrechnen",
+      "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder Verfügbar zum Ausgeben noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
+      "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein",
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
+      "fundedFrom": "Liegt dieses Geld auf einem deiner Konten?",
+      "fundedNone": "Nein",
+      "fundedSentence": "%{name} sinkt von %{before} auf %{after}",
+      "holdingAccount": "Sein Geld liegt auf",
+      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt.",
+      "fundedFromBudget": "Zählt dieses Geld schon in deinem Budget?",
+      "fundedFromBudgetYes": "Ja",
+      "fundedFromBudgetNo": "Nein",
+      "fundedFromBudgetYesEffect": "Ich trage es diesen Monat als Ausgabe ein: dein Verfügbares sinkt um %{amount}."
     },
     "starter": {
       "accounts": "Konten",
@@ -1369,16 +1435,54 @@
       "updatedToday": "Heute aktualisiert",
       "budgetHint": "%{amount} in deinem Budget zur Seite gelegt und abgehakt → hier +%{amount}."
     },
+    "link": {
+      "ownLabel": "Eingezahlt auf",
+      "oweLabel": "Getilgte Schuld",
+      "drawnLabel": "Entnommen aus",
+      "drawnFrom": "Geholt von",
+      "expenseSuggestion": "Wenn diese %{amount} Miete oder Einkäufe bezahlen, ist es eine Ausgabe.",
+      "makeExpense": "Als Ausgabe erfassen"
+    },
     "account": {
       "label": "Konto",
       "none": "Keine",
-      "sameAsLink": "Wähle ein anderes Konto: „%{name}“ ist bereits das verknüpfte Element.",
       "defaultLabel": "Standardkonto",
       "defaultBadge": "Standard",
       "defaultSection": "Mein Budget",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
       "setDefault": "Im Budget als Standard verwenden",
-      "unsetDefault": "Nicht mehr als Standard verwenden"
+      "unsetDefault": "Nicht mehr als Standard verwenden",
+      "separatedGroup": "Vom Budget getrennt",
+      "separatedBadge": "Vom Budget getrennt"
+    },
+    "separatedGuide": {
+      "help": "Wie funktioniert das?",
+      "next": "Weiter",
+      "skip": "Überspringen",
+      "done": "Verstanden",
+      "stepOf": "Schritt %{current} von %{total}",
+      "sample": {
+        "account": "Gemeinschaftskonto",
+        "rent": "Miete",
+        "share": "Dein Anteil"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Geld zum Verfolgen, nicht zum Ausgeben",
+          "body": "Ein Gemeinschaftskonto, das Geld für eine Baustelle: Ich verfolge es hier, aber es zählt nicht zu deinem Verfügbaren.",
+          "example": "Beispiel: verfügbar zum Ausgeben %{available}, Gemeinschaftskonto %{account}, vom Budget getrennt."
+        },
+        "spend": {
+          "title": "Seine Ausgaben betreffen nur dieses Konto",
+          "body": "Wähle das Gemeinschaftskonto für deine Miete von %{rent}: Es sinkt, dein Verfügbares bleibt gleich.",
+          "example": "Beispiel: Die Miete von %{rent} senkt das Gemeinschaftskonto von %{from} auf %{to}, dein Verfügbares bleibt gleich."
+        },
+        "share": {
+          "title": "Dein Anteil kommt aus deinem Budget",
+          "body": "Dein Anteil von %{share} ist eine Ausgabe deines Budgets, eingezahlt auf das Gemeinschaftskonto: Dein Verfügbares sinkt einmal, das Gemeinschaftskonto steigt.",
+          "example": "Beispiel: Dein Anteil von %{share} senkt dein Verfügbares von %{availableFrom} auf %{availableTo} und hebt das Gemeinschaftskonto von %{accountFrom} auf %{accountTo}."
+        }
+      }
     },
     "detail": {
       "back": "Zurück zu Mein Vermögen",
@@ -1391,6 +1495,39 @@
       "notFound": "Dieses Element ist nicht mehr verfügbar",
       "monthEnd": "Ende %{month}: %{amount}",
       "monthEndAccessibility": "Ende %{month}: %{amount}, wenn diesen Monat alles wie geplant läuft"
+    },
+    "transfer": {
+      "action": "Überweisung erfassen",
+      "editTitle": "Überweisung bearbeiten",
+      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld.",
+      "amount": "Betrag",
+      "date": "Datum",
+      "from": "Von",
+      "to": "An",
+      "submit": "Überweisung erfassen",
+      "noAccount": "Kein Konto möglich",
+      "deletedAccount": "Gelöschtes Konto",
+      "hint": {
+        "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
+        "budgetNotOffered": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "budgetNotOfferedElided": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "noOtherInCurrency": "Kein anderes Konto in %{currency}."
+      },
+      "delete": "Überweisung löschen",
+      "deleteTitle": "Diese Überweisung löschen?",
+      "deleteLine": "Zeile löschen",
+      "deleteLineTitle": "Diese Zeile löschen?",
+      "icon": "Überweisung",
+      "label": {
+        "to": "Überweisung an %{name}",
+        "from": "Überweisung von %{name}",
+        "fromElided": "Überweisung von %{name}",
+        "creation": "Eröffnung von %{name}",
+        "creationElided": "Eröffnung von %{name}",
+        "toDeleted": "Überweisung an ein gelöschtes Konto",
+        "fromDeleted": "Überweisung von einem gelöschten Konto",
+        "creationDeleted": "Eröffnung eines gelöschten Kontos"
+      }
     }
   },
   "onboarding": {
@@ -1935,8 +2072,6 @@
         "one": "Diese Vorlage wird von %{count} Budget verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie.",
         "other": "Diese Vorlage wird von %{count} Budgets verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie."
       },
-      "availableImpact": "Verfügbar: %{before} → %{after}",
-      "availableUnchanged": "Verfügbar unverändert.",
       "propagationTitle": "Und deine bereits erstellten Monate?",
       "save": "Speichern",
       "templateOnly": "Nur Vorlage",
@@ -1950,7 +2085,12 @@
         "one": "Planposten geändert — %{count} Budget aktualisiert",
         "other": "Planposten geändert — %{count} Budgets aktualisiert"
       },
-      "updatedTemplateOnly": "Planposten geändert"
+      "updatedTemplateOnly": "Planposten geändert",
+      "start": {
+        "neutral": "Das Anfangsverfügbare der Vorlage ändert sich nicht",
+        "over": "Das Anfangsverfügbare der Vorlage sinkt um %{amount}",
+        "ok": "Das Anfangsverfügbare der Vorlage steigt um %{amount}"
+      }
     },
     "detail": {
       "addLine": "Planung hinzufügen",

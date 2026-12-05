@@ -45,12 +45,19 @@ import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import { assetDirectionForKind } from '@core/asset/net-worth';
-import { AssetPickerField } from '@pattern/asset-picker/asset-picker-field';
+import { injectKeptCounterpart } from '@core/asset/net-worth';
 import {
   AccountPickerField,
   injectInitialAccountId,
 } from '@pattern/account-picker/account-picker-field';
+import {
+  injectBaseAmount,
+  injectTemplateLineEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@pattern/movement-effect/movement-effect-block';
+import { ExpenseSuggestion } from '@pattern/account-picker/expense-suggestion';
+import { TemplateDetailsStore } from '../services/template-details-store';
 import { SavingsGoalPickerField } from '@pattern/savings-goal-picker/savings-goal-picker-field';
 
 const TRANSACTION_KINDS: readonly TransactionKind[] = [
@@ -92,8 +99,9 @@ interface EditTemplateLineModel {
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
-    AssetPickerField,
+    ExpenseSuggestion,
     AccountPickerField,
+    MovementEffectBlock,
   ],
   template: `
     <h2 mat-dialog-title class="text-headline-small">
@@ -144,7 +152,7 @@ interface EditTemplateLineModel {
             <mat-label>{{ 'budget.forecastTypeLabel' | transloco }}</mat-label>
             <mat-select
               [formField]="addForm.kind"
-              (selectionChange)="onKindChange()"
+              (selectionChange)="onKindChange($event.value)"
               data-testid="edit-template-line-kind"
             >
               @for (kind of kinds; track kind) {
@@ -171,18 +179,29 @@ interface EditTemplateLineModel {
               "
             />
           }
-          @if (assetDirection(); as direction) {
-            <pulpe-asset-picker-field
-              [direction]="direction"
+          @if (model().kind !== 'income') {
+            <pulpe-account-picker-field
+              list="counterpart"
+              [kind]="model().kind"
+              [accountId]="model().accountId"
               [value]="model().assetId"
-              (valueChanged)="setAssetLink($event)"
+              testId="counterpart-picker"
+              (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
+            />
+            <pulpe-expense-suggestion
+              [kind]="model().kind"
+              [savingsGoalId]="model().savingsGoalId"
+              [amount]="model().money.amount"
+              [counterpartId]="model().assetId"
+              (convert)="setKind('expense')"
             />
           }
           <pulpe-account-picker-field
             [value]="model().accountId"
-            [errorKey]="accountErrorKey()"
-            (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
+            [linkedId]="model().assetId"
+            (valueChanged)="setAccount($event)"
           />
+          <pulpe-movement-effect-block [templateEffect]="effect()" />
           <pulpe-tag-picker [control]="addForm.tagIds" />
         </div>
       </div>
@@ -206,6 +225,7 @@ interface EditTemplateLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="save-edit-template-line"
       >
         <mat-icon>{{ submitIcon() }}</mat-icon>
@@ -251,6 +271,30 @@ export class EditTemplateLineDialog {
       : this.#initialAccountId(),
   });
 
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #template = inject(TemplateDetailsStore, { optional: true });
+  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectTemplateLineEffect(() => {
+    const store = this.#template;
+    const amount = this.#baseAmount();
+    if (!store || amount === null) return null;
+    const stored = this.#data.line;
+    const { kind, accountId } = this.model();
+    return {
+      lines: store.allLines(),
+      sectionAccountIds: store.separatedAccounts().map((s) => s.accountId),
+      before: stored
+        ? {
+            id: stored.id,
+            kind: stored.kind,
+            amount: stored.amount,
+            accountId: stored.accountId ?? null,
+          }
+        : null,
+      after: { kind, amount, accountId },
+    };
+  });
+
   protected readonly addForm = form(this.model, (path) => {
     required(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
@@ -270,45 +314,52 @@ export class EditTemplateLineDialog {
 
   protected readonly conversionError = signal(false);
   protected readonly isSubmitting = signal(false);
-  // « Compte » and the link cannot name the same element.
-  protected readonly accountErrorKey = computed(() => {
-    const { accountId, assetId } = this.model();
-    return accountId !== null && accountId === assetId
-      ? 'netWorth.account.sameAsLink'
-      : null;
-  });
   protected readonly canSubmit = computed(
-    () =>
-      this.addForm().valid() &&
-      !this.isSubmitting() &&
-      this.accountErrorKey() === null,
+    () => this.addForm().valid() && !this.isSubmitting(),
   );
 
-  // Picking the link on the account a new line started on frees the account
-  // rather than blocking a form the user did not get wrong (CA45). An account
-  // picked by hand stays, and the CA25 message asks for another one.
-  protected setAssetLink(assetId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      assetId,
-      accountId:
-        !this.isEditMode() &&
-        m.accountId === assetId &&
-        m.accountId === this.#initialAccountId()
-          ? null
-          : m.accountId,
+  readonly #keptCounterpart = injectKeptCounterpart();
+  #previousKind = this.#data.line?.kind ?? 'expense';
+
+  protected onKindChange(kind: TransactionKind): void {
+    const from = this.#previousKind;
+    this.#previousKind = kind;
+    this.model.update((model) => ({
+      ...model,
+      assetId: this.#keptCounterpart({
+        from: { kind: from, counterpartId: model.assetId },
+        to: { kind, accountId: model.accountId },
+        stored: this.#stored(),
+      }),
     }));
   }
 
-  // Which assets the kind can be linked to; null hides the field (flag off, or
-  // a Revenu: a template carries no asset origin).
-  protected readonly assetDirection = computed(() =>
-    this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
-  );
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((model) => ({ ...model, kind }));
+    this.onKindChange(kind);
+  }
 
-  // Épargne and Dépense list different assets: a pick never survives the switch.
-  protected onKindChange(): void {
-    this.model.update((model) => ({ ...model, assetId: null }));
+  protected setAccount(accountId: string | null): void {
+    this.model.update((model) => ({
+      ...model,
+      accountId,
+      assetId: this.#keptCounterpart({
+        from: { kind: model.kind, counterpartId: model.assetId },
+        to: { kind: model.kind, accountId },
+        stored: this.#stored(),
+      }),
+    }));
+  }
+
+  #stored() {
+    const line = this.#data.line;
+    return line
+      ? {
+          kind: line.kind,
+          accountId: line.accountId ?? null,
+          counterpartId: line.assetId,
+        }
+      : null;
   }
 
   protected readonly submitIcon = computed(() =>

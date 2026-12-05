@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
-import type { SupportedCurrency } from 'pulpe-shared';
+import type {
+  AssetTransferCreate,
+  AssetTransferUpdate,
+  SupportedCurrency,
+} from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   ERROR_DEFINITIONS,
@@ -23,6 +27,7 @@ import type {
   AssetSnapshotInput,
   AssetMovements,
   AssetSnapshot,
+  AssetTransfer,
   AssetUpdatePatch,
   AssetWithValue,
   CheckedReal,
@@ -30,10 +35,12 @@ import type {
   MonthFreeMovement,
   MonthLine,
   MonthMovements,
+  MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
 import type { Database } from '../../../../types/database.types';
 
+type AssetTransferRow = Database['public']['Tables']['asset_transfer']['Row'];
 type ListedMovement =
   Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
 /** The generated type says every column is set; a row only fills those of its `movement`. */
@@ -342,6 +349,44 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { lines, freeMovements };
   }
 
+  async findMovementBudgets(assetId: string): Promise<MovementBudget[]> {
+    const supabase = this.supabaseProvider.client;
+    const userId = this.supabaseProvider.user.id;
+    const failed = (error: unknown) => {
+      throw this.fetchFailed('listAssetMovementBudgets', error, {
+        entityId: assetId,
+      });
+    };
+    // `!inner` so that the user filter drops rows instead of emptying the embed.
+    const [lineRows, freeRows] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from('budget_line')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('transaction')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .is('budget_line_id', null)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+    ]);
+
+    return [...lineRows, ...freeRows].map(({ monthly_budget: budget }) => ({
+      budgetId: budget.id,
+      month: budget.month,
+      year: budget.year,
+    }));
+  }
+
   async findSnapshots(assetId: string): Promise<AssetSnapshot[]> {
     const supabase = this.supabaseProvider.client;
     const rows = await fetchAllPages((from, to) =>
@@ -371,7 +416,9 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
 
   async insertAsset(input: AssetCreateInput): Promise<Asset> {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    // One transaction: an asset never exists without its first value.
+    const { funding } = input;
+    // One transaction: an asset never exists without its first value, nor a
+    // funded one without its creation line.
     const { data, error } = await this.supabaseProvider.client
       .rpc('create_asset_with_first_snapshot', {
         p_category_id: input.categoryId,
@@ -379,7 +426,15 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         p_currency: input.currency,
         p_direction: input.direction,
         p_in_pulpe: input.inPulpe,
-        p_value: this.encryption.encryptAmount(input.value, dek),
+        p_separated_from_budget: input.separatedFromBudget,
+        // A funded account opens at 0: its creation line brings the money.
+        p_value: this.encryption.encryptAmount(funding ? 0 : input.value, dek),
+        p_funded_from_asset_id: funding?.fromAssetId,
+        // The creation line's amount, or the Dépense's with `budgetId`.
+        p_funded_amount:
+          funding && this.encryption.encryptAmount(input.value, dek),
+        p_funding_budget_id: funding?.budgetId,
+        p_holding_account_id: input.holdingAccountId,
       })
       .single();
 
@@ -402,6 +457,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toAsset(data);
   }
 
+  async findBudgetId(month: number, year: number): Promise<string | null> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('monthly_budget')
+      .select('id')
+      .eq('user_id', this.supabaseProvider.user.id)
+      .eq('month', month)
+      .eq('year', year)
+      .maybeSingle();
+
+    if (error) throw this.fetchFailed('findFundingBudget', error);
+    return data?.id ?? null;
+  }
+
   async update(id: string, patch: AssetUpdatePatch): Promise<Asset> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
@@ -409,6 +477,8 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         name: patch.name,
         category_id: patch.categoryId,
         in_pulpe: patch.inPulpe,
+        separated_from_budget: patch.separatedFromBudget,
+        holding_account_id: patch.holdingAccountId,
         archived_at: patch.archivedAt,
       })
       .eq('id', id)
@@ -461,6 +531,156 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }
     if (data.length === 0) {
       throw this.notFound(ERROR_DEFINITIONS.ASSET_NOT_FOUND, 'deleteAsset', id);
+    }
+
+    // The delete emptied its side of each transfer; one with no account left
+    // shows nowhere. Not fatal: the next account deletion removes it.
+    const { error: cleanupError } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .delete()
+      .eq('user_id', this.supabaseProvider.user.id)
+      .is('from_asset_id', null)
+      .is('to_asset_id', null);
+    if (cleanupError) {
+      this.logger.warn(
+        { ...this.logContext('deleteAsset', id), err: cleanupError },
+        'Transfers without any account left behind',
+      );
+    }
+  }
+
+  async findTransfers(filter: {
+    since?: string;
+    assetId?: string;
+  }): Promise<AssetTransfer[]> {
+    const supabase = this.supabaseProvider.client;
+    const rows = await fetchAllPages((from, to) => {
+      let query = supabase
+        .from('asset_transfer')
+        .select('*')
+        .eq('user_id', this.supabaseProvider.user.id);
+      if (filter.since) query = query.gte('transferred_at', filter.since);
+      if (filter.assetId) {
+        query = query.or(
+          `from_asset_id.eq.${filter.assetId},to_asset_id.eq.${filter.assetId}`,
+        );
+      }
+      return query.order('id', { ascending: true }).range(from, to);
+    }).catch((error: unknown) => {
+      throw this.fetchFailed('listAssetTransfers', error);
+    });
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return rows.map((row) => this.toTransfer(row, dek));
+  }
+
+  async findTransfer(id: string): Promise<AssetTransfer | null> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .maybeSingle();
+
+    if (error) {
+      throw this.fetchFailed('getAssetTransfer', error, { entityId: id });
+    }
+    if (!data) return null;
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return this.toTransfer(data, dek);
+  }
+
+  async insertTransfer(input: AssetTransferCreate): Promise<AssetTransfer> {
+    const user = this.supabaseProvider.user;
+    const dek = await this.encryption.getDekFor(user);
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .insert({
+        user_id: user.id,
+        from_asset_id: input.fromAssetId,
+        to_asset_id: input.toAssetId,
+        amount: this.encryption.encryptAmount(input.amount, dek),
+        transferred_at: input.transferredAt,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
+        'createAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    return this.toTransfer(data, dek);
+  }
+
+  async updateTransfer(
+    id: string,
+    patch: AssetTransferUpdate,
+  ): Promise<AssetTransfer> {
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .update({
+        from_asset_id: patch.fromAssetId,
+        to_asset_id: patch.toAssetId,
+        amount:
+          patch.amount === undefined
+            ? undefined
+            : this.encryption.encryptAmount(patch.amount, dek),
+        transferred_at:
+          patch.transferredAt === null
+            ? new Date().toISOString()
+            : patch.transferredAt,
+      })
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .select('*')
+      .single();
+
+    if (error?.code === POSTGREST_NO_ROWS) {
+      throw this.notFound(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        'updateAssetTransfer',
+        id,
+        error,
+      );
+    }
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
+        'updateAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    return this.toTransfer(data, dek);
+  }
+
+  async deleteTransfer(id: string): Promise<void> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .select('id');
+
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
+        'deleteAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    if (data.length === 0) {
+      throw this.notFound(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        'deleteAssetTransfer',
+        id,
+      );
     }
   }
 
@@ -580,6 +800,18 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { id: row.id, name: row.name };
   }
 
+  /** Strict: a value never moves by an amount that failed to decrypt. */
+  private toTransfer(row: AssetTransferRow, dek: Buffer): AssetTransfer {
+    return {
+      id: row.id,
+      fromAssetId: row.from_asset_id,
+      toAssetId: row.to_asset_id,
+      amount: this.encryption.decryptAmount(row.amount, dek),
+      transferredAt: row.transferred_at,
+      isCreation: row.is_creation,
+    };
+  }
+
   private toAsset(row: AssetRow): Asset {
     return {
       id: row.id,
@@ -590,6 +822,8 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       direction: row.direction as Asset['direction'],
       inPulpe: row.in_pulpe,
       archivedAt: row.archived_at,
+      separatedFromBudget: row.separated_from_budget,
+      holdingAccountId: row.holding_account_id,
     };
   }
 }

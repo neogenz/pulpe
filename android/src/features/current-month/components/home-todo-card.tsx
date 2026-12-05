@@ -66,7 +66,7 @@ export function HomeTodoCard({
   const { locale, t } = useTranslation();
   const financial = useFinancialColors();
 
-  if (items.length === 0 && drifts.length === 0 && recap === undefined)
+  if (uncheckedCount === 0 && drifts.length === 0 && recap === undefined)
     return null;
 
   const now = new Date();
@@ -85,7 +85,7 @@ export function HomeTodoCard({
     return { text: `${place} · ${day}`, isOverrun: false, hasAmount: false };
   }
 
-  if (items.length > 0) {
+  if (uncheckedCount > 0) {
     rows.push(
       <LedgerRow
         key="to-point"

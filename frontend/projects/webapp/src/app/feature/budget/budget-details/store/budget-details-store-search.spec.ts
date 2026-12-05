@@ -168,6 +168,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
             captureException: vi.fn(),
             isInitialized: vi.fn(() => ({ value: true })),
             isEnabled: vi.fn(() => ({ value: true })),
+            isFeatureEnabled: vi.fn(() => false),
           },
         },
       ],

@@ -74,27 +74,13 @@ enum TemplatePresentation {
             : AppLocale.string("Cette prévision est notée ponctuelle dans les mois créés avec \(templateName).")
     }
 
-    /// The model's disponible before and after one line is replaced; `nil` when nothing moves.
-    static func availableImpact(
-        lines: [TemplateLine], lineId: String, amount: Decimal, kind: TransactionKind
-    ) -> (before: Decimal, after: Decimal)? {
-        guard let line = lines.first(where: { $0.id == lineId }),
-              line.amount != amount || line.kind != kind else { return nil }
-        let after = lines.map { candidate in
-            guard candidate.id == lineId else { return candidate }
-            return TemplateLine(
-                id: candidate.id,
-                templateId: candidate.templateId,
-                name: candidate.name,
-                amount: amount,
-                kind: kind,
-                recurrence: candidate.recurrence,
-                description: candidate.description,
-                createdAt: candidate.createdAt,
-                updatedAt: candidate.updatedAt
-            )
-        }
-        return (Split(lines: lines).available, Split(lines: after).available)
+    /// « Le disponible de départ du modèle baisse de 100.00 », or that it does not move.
+    static func impactTitle(_ impact: MovementEffect.Available, currency: SupportedCurrency) -> String {
+        let step = abs(impact.delta).asAmount(for: currency)
+        if impact.delta == 0 { return AppLocale.string("Le disponible de départ du modèle ne bouge pas") }
+        return impact.delta < 0
+            ? AppLocale.string("Le disponible de départ du modèle baisse de \(step)")
+            : AppLocale.string("Le disponible de départ du modèle monte de \(step)")
     }
 
     // MARK: - Propagation step

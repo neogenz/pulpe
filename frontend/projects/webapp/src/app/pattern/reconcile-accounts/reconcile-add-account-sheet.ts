@@ -74,9 +74,6 @@ export interface AddAccountSheetData {
           <span class="font-medium">{{
             'currentMonth.reconcile.accounts.add.fromNetWorth' | transloco
           }}</span>
-          <span class="text-sm text-on-surface-variant">{{
-            'currentMonth.reconcile.accounts.add.fromNetWorthHint' | transloco
-          }}</span>
         </div>
         @for (group of data.groups; track group.name) {
           <div class="flex flex-col">

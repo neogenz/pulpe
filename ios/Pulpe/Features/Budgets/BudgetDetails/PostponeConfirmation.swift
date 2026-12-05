@@ -8,6 +8,8 @@ struct PostponeConfirmation: ViewModifier {
     let dataStore: BudgetDataStore
     let currency: SupportedCurrency
     let onConfirm: (BudgetLine) -> Void
+    @Environment(AssetStore.self) private var assetStore
+    @Environment(FeatureFlagsStore.self) private var featureFlags
 
     func body(content: Content) -> some View {
         content.sheet(item: $line) { line in
@@ -25,7 +27,9 @@ struct PostponeConfirmation: ViewModifier {
     }
 
     private func impact(of line: BudgetLine, nextMonth: String?) -> ImpactConfirmSheet.Impact {
-        let figures = dataStore.impactOfRemoving(lineId: line.id)
+        let figures = dataStore.impactOfRemoving(lineId: line.id) {
+            assetStore.informing($0, flagEnabled: featureFlags.isNetWorthEnabled)
+        }
         var note: String?
         if let nextMonth, let remaining = dataStore.nextMonthRemaining {
             note = AppLocale.string("""

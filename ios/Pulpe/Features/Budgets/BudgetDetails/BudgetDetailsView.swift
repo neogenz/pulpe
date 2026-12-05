@@ -11,6 +11,7 @@ struct BudgetDetailsView: View {
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(TagStore.self) var tagStore
+    @Environment(AssetStore.self) private var assetStore
     // Internal so the routing extension can read it when it dispatches a toggle.
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +46,7 @@ struct BudgetDetailsView: View {
     /// `SavingsGoalStore` directly, keeping the projection layer independent of the
     /// goals cache. Re-evaluates via Observation when goals load, surfacing the
     /// "Objectif" chip on the saving rows once resolved.
-    private var savingsGoalNamesById: [String: String] {
+    var savingsGoalNamesById: [String: String] {
         var names: [String: String] = [:]
         for goal in savingsGoalStore.goals {
             names[goal.id] = goal.name
@@ -112,6 +113,10 @@ struct BudgetDetailsView: View {
             // Resolve "Objectif" names for saving rows / the line detail chip.
             await savingsGoalStore.loadIfNeeded()
             await tagStore.loadIfNeeded()
+        }
+        // A movement filed on a separated account leaves the budget before the next reload.
+        .onChange(of: assetStore.netWorth, initial: true) { _, netWorth in
+            coordinator.dataStore.registerSeparatedAccounts(netWorth?.assets ?? [])
         }
         .task(id: screenState.referencedTagIds) { await tagStore.loadIfNeeded(for: screenState.referencedTagIds) }
         .sheet(item: $router.sheet) { destination in
@@ -202,7 +207,7 @@ struct BudgetDetailsView: View {
                         .padding(.top, DesignTokens.Spacing.xl)
                 }
 
-                if screenState.checkedFilter == .over, screenState.checkedCounts.over > 0 {
+                if screenState.checkedFilter == .over, screenState.canCatchUp {
                     Button("Rattraper le dépassement") { router.present(.catchUp(focusLineId: nil)) }
                         .secondaryButtonStyle(size: .small)
                         .padding(.horizontal, DesignTokens.Spacing.lg)

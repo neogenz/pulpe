@@ -2,11 +2,13 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SupportedCurrency } from 'pulpe-shared';
+import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { of } from 'rxjs';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { createMockBudgetLine } from '@app/testing/mock-factories';
+import { setTestInput } from '@app/testing/signal-test-utils';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -17,6 +19,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
+  CHANTIER_DUPONT,
   COMPTE_COURANT,
   REVOLUT,
   TICKET_ASSETS,
@@ -44,11 +47,13 @@ function configureForm({
   showCurrencyPref = true,
   defaultAccountId = null as string | null,
   isNetWorthEnabled = true,
+  assets = TICKET_ASSETS,
 }: {
   userCurrency?: SupportedCurrency;
   showCurrencyPref?: boolean;
   defaultAccountId?: string | null;
   isNetWorthEnabled?: boolean;
+  assets?: Asset[];
 } = {}) {
   const postHog = createMockPostHogService();
   postHog.isFeatureEnabled.mockReturnValue(isNetWorthEnabled);
@@ -92,7 +97,7 @@ function configureForm({
         provide: AssetApi,
         useValue: {
           cache: createMockDataCache(),
-          getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
+          getNetWorth$: () => of(netWorthResponse(assets)),
         },
       },
       { provide: TagStore, useValue: createMockTagStore() },
@@ -542,6 +547,63 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy.mock.calls[0][0]).not.toHaveProperty('accountId');
+    });
+  });
+
+  describe('movement effect (PUL-389)', () => {
+    it('CA24, CA28: announces the Dépense once it has an amount, and follows the account', async () => {
+      const { fixture, component } = configureForm({
+        defaultAccountId: COMPTE_COURANT.id,
+        assets: [COMPTE_COURANT, CHANTIER_DUPONT],
+      });
+      setTestInput(component.effectMonth, {
+        ledger: {
+          budgetLines: [
+            createMockBudgetLine({
+              kind: 'income',
+              amount: 6000,
+              accountId: COMPTE_COURANT.id,
+              checkedAt: '2026-11-02T08:00:00.000Z',
+            }),
+          ],
+          transactions: [],
+          rollover: 0,
+        },
+        sectionAccountIds: [CHANTIER_DUPONT.id],
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const lines = (testId: string) => {
+        fixture.detectChanges();
+        return Array.from<HTMLElement>(
+          fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+        ).map((node) =>
+          (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+        );
+      };
+      expect(lines('movement-effect-verdict')).toEqual([]);
+
+      component['model'].update((m) => ({
+        ...m,
+        name: 'Courses',
+        isChecked: true,
+        money: { ...m.money, amount: 80 },
+      }));
+      expect(lines('movement-effect-verdict')).toEqual([
+        'Ton disponible baisse de 80',
+      ]);
+      expect(lines('movement-effect-account')).toEqual([]);
+
+      component['model'].update((m) => ({
+        ...m,
+        accountId: CHANTIER_DUPONT.id,
+      }));
+      expect(lines('movement-effect-verdict')).toEqual([
+        'Ton disponible ne bouge pas',
+      ]);
+      expect(lines('movement-effect-account')).toEqual([
+        'Chantier Dupont : 20’000 → 19’920',
+      ]);
     });
   });
 });

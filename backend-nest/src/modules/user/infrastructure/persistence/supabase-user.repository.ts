@@ -5,6 +5,10 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import {
+  fetchSideAccounts,
+  type NamedSideAccount,
+} from '@common/utils/side-accounts';
+import {
   type SupportedCurrency,
   payDayOfMonthSchema,
   supportedCurrencySchema,
@@ -104,6 +108,22 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       );
     }
     return data?.asset_id ?? null;
+  }
+
+  async findSideAccounts(): Promise<NamedSideAccount[]> {
+    try {
+      return await fetchSideAccounts(
+        this.authenticatedProvider.client,
+        this.authenticatedProvider.user.id,
+      );
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.USER_FETCH_FAILED,
+        undefined,
+        { operation: 'user.findSideAccounts' },
+        { cause },
+      );
+    }
   }
 
   /**

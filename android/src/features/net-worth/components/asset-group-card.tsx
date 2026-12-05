@@ -1,4 +1,9 @@
-import type { Asset, SupportedCurrency } from "pulpe-shared";
+import {
+  type Asset,
+  isAccountOffered,
+  offersTransfer,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
@@ -21,6 +26,12 @@ import {
   showsConversion,
 } from "../net-worth-sections";
 
+const BADGE_KEYS = {
+  overdraft: "netWorth.badgeOverdraft",
+  excluded: "netWorth.badgeExcluded",
+  separated: "netWorth.account.separatedBadge",
+} as const;
+
 export interface AssetActions {
   /** The element's detail and history; the menu still edits in place. */
   open: (asset: Asset) => void;
@@ -29,11 +40,14 @@ export interface AssetActions {
   remove: (asset: Asset) => void;
   /** « Utiliser par défaut dans le budget », on an active element (CA47). */
   toggleDefault: (asset: Asset) => void;
+  transfer: (asset: Asset) => void;
 }
 
 interface AssetGroupCardProps {
   group: NetWorthGroup;
   baseCurrency: SupportedCurrency;
+  /** Every account, not only this group's: whether a transfer is offered depends on the others. */
+  accounts: readonly Asset[];
   /** Absent for « Découverts », which is not a Type and cannot be renamed. */
   onRenameType?: (group: NetWorthGroup) => void;
   /** Names a row's Type where the card is not one (« Découverts »). */
@@ -47,6 +61,7 @@ interface AssetGroupCardProps {
 export function AssetGroupCard({
   group,
   baseCurrency,
+  accounts,
   onRenameType,
   categoryNames,
   actions,
@@ -98,6 +113,7 @@ export function AssetGroupCard({
       <AssetRows
         assets={group.assets}
         baseCurrency={baseCurrency}
+        accounts={accounts}
         categoryNames={group.isType ? undefined : categoryNames}
         actions={actions}
         defaultAccountId={defaultAccountId}
@@ -109,6 +125,7 @@ export function AssetGroupCard({
 interface AssetRowsProps {
   assets: Asset[];
   baseCurrency: SupportedCurrency;
+  accounts: readonly Asset[];
   categoryNames?: Record<string, string>;
   actions: AssetActions;
   defaultAccountId: string | null;
@@ -117,6 +134,7 @@ interface AssetRowsProps {
 export function AssetRows({
   assets,
   baseCurrency,
+  accounts,
   categoryNames,
   actions,
   defaultAccountId,
@@ -128,6 +146,7 @@ export function AssetRows({
           key={asset.id}
           asset={asset}
           baseCurrency={baseCurrency}
+          canTransfer={offersTransfer(accounts, asset.id)}
           categoryName={categoryNames?.[asset.categoryId]}
           actions={actions}
           isDefault={isDefaultAccount(asset, defaultAccountId)}
@@ -140,12 +159,14 @@ export function AssetRows({
 function AssetRow({
   asset,
   baseCurrency,
+  canTransfer,
   categoryName,
   actions,
   isDefault,
 }: {
   asset: Asset;
   baseCurrency: SupportedCurrency;
+  canTransfer: boolean;
   categoryName?: string;
   actions: AssetActions;
   isDefault: boolean;
@@ -169,16 +190,17 @@ function AssetRow({
     ? `≈ ${formatCurrency(asset.convertedValue ?? 0, baseCurrency)}`
     : null;
   const badges = assetBadges(asset);
-  const badgeLabels = [
-    ...(isDefault ? [t("netWorth.account.defaultBadge")] : []),
-    ...badges.map((badge) =>
-      t(
-        badge === "overdraft"
-          ? "netWorth.badgeOverdraft"
-          : "netWorth.badgeExcluded",
-      ),
-    ),
+  const calm = theme.colors.primary;
+  const chips = [
+    ...(isDefault
+      ? [{ label: t("netWorth.account.defaultBadge"), tint: calm }]
+      : []),
+    ...badges.map((badge) => ({
+      label: t(BADGE_KEYS[badge]),
+      tint: badge === "separated" ? calm : financial.overBudget,
+    })),
   ];
+  const badgeLabels = chips.map((chip) => chip.label);
   // The row's own label hides its children from TalkBack: the badges go in it too.
   const rowLabel = [asset.name, value, converted, caption, ...badgeLabels]
     .filter(Boolean)
@@ -214,17 +236,10 @@ function AssetRow({
       >
         {caption}
       </Text>
-      {badgeLabels.length > 0 && (
+      {chips.length > 0 && (
         <View style={styles.badges}>
-          {badgeLabels.map((label, index) => (
-            <StateChip
-              key={label}
-              tint={
-                isDefault && index === 0
-                  ? theme.colors.primary
-                  : financial.overBudget
-              }
-            >
+          {chips.map(({ label, tint }) => (
+            <StateChip key={label} tint={tint}>
               {label}
             </StateChip>
           ))}
@@ -277,22 +292,38 @@ function AssetRow({
               }}
             />
           )}
-          {!isArchived && (
+          {canTransfer && (
             <Menu.Item
-              leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
-              style={styles.wideMenuItem}
-              contentStyle={styles.wideMenuItem}
-              title={t(
-                isDefault
-                  ? "netWorth.account.unsetDefault"
-                  : "netWorth.account.setDefault",
-              )}
+              leadingIcon="swap-horizontal"
+              title={t("netWorth.transfer.action")}
               onPress={() => {
                 setMenuVisible(false);
-                actions.toggleDefault(asset);
+                actions.transfer(asset);
               }}
             />
           )}
+          {!isArchived &&
+            (isDefault ||
+              isAccountOffered(
+                [asset],
+                { list: "defaultAccount" },
+                asset.id,
+              )) && (
+              <Menu.Item
+                leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
+                style={styles.wideMenuItem}
+                contentStyle={styles.wideMenuItem}
+                title={t(
+                  isDefault
+                    ? "netWorth.account.unsetDefault"
+                    : "netWorth.account.setDefault",
+                )}
+                onPress={() => {
+                  setMenuVisible(false);
+                  actions.toggleDefault(asset);
+                }}
+              />
+            )}
           <Menu.Item
             leadingIcon={
               isArchived ? "archive-arrow-up-outline" : "archive-outline"

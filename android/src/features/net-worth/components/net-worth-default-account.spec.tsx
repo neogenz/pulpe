@@ -56,6 +56,7 @@ const actions = {
   toggleArchive: jest.fn(),
   remove: jest.fn(),
   toggleDefault: jest.fn(),
+  transfer: jest.fn(),
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -76,6 +77,7 @@ function card(
           isType: true,
         }}
         baseCurrency="CHF"
+        accounts={assets}
         actions={actions}
         defaultAccountId={defaultAccountId}
       />

@@ -4,6 +4,7 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 import {
   BUDGET_PAGE_SIZE,
   fetchBudgetDeletionImpact,
+  fetchEarlierSeparatedMovements,
   fetchBudgetListPage,
   fetchBudgetPeriods,
   generateBudgets,
@@ -94,5 +95,33 @@ describe("budget list API", () => {
     );
     const responseSchema = mockedGet.mock.calls[0]?.[1];
     expect(() => responseSchema?.parse({ success: true, data: {} })).toThrow();
+  });
+
+  it("reads the earlier separated movements of one budget and unwraps its payload", async () => {
+    const months = [
+      {
+        budgetId: "11111111-2222-4333-8444-555555555555",
+        month: 10,
+        year: 2026,
+        separatedAccounts: [],
+      },
+    ];
+    mockedGet.mockResolvedValue({ success: true, data: months });
+
+    await expect(fetchEarlierSeparatedMovements("budget-1")).resolves.toEqual(
+      months,
+    );
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      ENDPOINTS.budgetEarlierSeparated("budget-1"),
+      expect.objectContaining({ parse: expect.any(Function) }),
+    );
+    expect(ENDPOINTS.budgetEarlierSeparated("budget-1")).toBe(
+      "/budgets/budget-1/earlier-separated-movements",
+    );
+    const responseSchema = mockedGet.mock.calls[0]?.[1];
+    expect(() =>
+      responseSchema?.parse({ success: true, data: [{ month: 13 }] }),
+    ).toThrow();
   });
 });

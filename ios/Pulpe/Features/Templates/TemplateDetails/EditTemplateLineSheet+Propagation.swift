@@ -20,12 +20,15 @@ struct TemplateLinePropagation: Equatable {
     let monthAmount: Decimal?
     /// The month's disponible before and after, when it follows the line.
     let available: (before: Decimal, after: Decimal)?
+    /// The block's verdict then its account lines (CA29), only when the line touches a separated account.
+    let accountImpact: MovementImpact?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.monthName == rhs.monthName && lhs.budgetCount == rhs.budgetCount
             && lhs.lineName == rhs.lineName && lhs.newAmount == rhs.newAmount
             && lhs.monthAmount == rhs.monthAmount
             && lhs.available?.before == rhs.available?.before && lhs.available?.after == rhs.available?.after
+            && lhs.accountImpact == rhs.accountImpact
     }
 
     /// The line as the user is about to save it.
@@ -33,6 +36,18 @@ struct TemplateLinePropagation: Equatable {
         let name: String
         let amount: Decimal
         let kind: TransactionKind
+        /// The month's line takes both accounts from the model line too, a checked one included.
+        let accountId: String?
+        let assetId: String?
+    }
+
+    /// The month's line made from the model line and still following it, on either side of the budget.
+    static func monthLine(
+        of templateLineId: String, lines: [BudgetLine], sections: [SeparatedAccountMovements]
+    ) -> BudgetLine? {
+        (lines + sections.flatMap(\.budgetLines)).first {
+            $0.templateLineId == templateLineId && !$0.isManuallyAdjusted
+        }
     }
 
     /// `monthLine` is the current month's line made from the model line, `nil` when the
@@ -48,11 +63,16 @@ struct TemplateLinePropagation: Equatable {
         guard let monthLine, let monthName else {
             return TemplateLinePropagation(
                 monthName: nil, budgetCount: budgetCount, lineName: lineName,
-                newAmount: newAmount, monthAmount: nil, available: nil
+                newAmount: newAmount, monthAmount: nil, available: nil, accountImpact: nil
             )
         }
-        let impact = ledger.map {
-            MovementImpact.between($0, $0.replacing(lineId: monthLine.id, amount: newAmount, kind: kind))
+        let impact = ledger.map { ledger in
+            var after = MovementEffect.Item(line: monthLine)
+            after.amount = newAmount
+            after.kind = kind
+            after.accountId = edit.accountId
+            after.assetId = edit.assetId
+            return MovementImpact.change(in: ledger, before: MovementEffect.Item(line: monthLine), after: after)
         }
         return TemplateLinePropagation(
             monthName: monthName,
@@ -60,7 +80,8 @@ struct TemplateLinePropagation: Equatable {
             lineName: lineName,
             newAmount: newAmount,
             monthAmount: monthLine.amount,
-            available: impact.map { ($0.before, $0.after) }
+            available: impact.map { ($0.before, $0.after) },
+            accountImpact: impact.flatMap { $0.accounts.isEmpty ? nil : $0 }
         )
     }
 
@@ -88,7 +109,9 @@ struct TemplateLinePropagation: Equatable {
         let amount = newAmount.asAmount(for: currency)
         let scope = TemplatePresentation.propagationScope(monthName: monthName, budgetCount: budgetCount)
         var detail = AppLocale.string("\(lineName) passe à \(amount) dans \(scope).")
-        if let available {
+        if let accountImpact {
+            detail += " " + accountImpact.announcement(currency: currency, startsSentence: true)
+        } else if let available {
             let before = available.before.asAmount(for: currency)
             let after = available.after.asAmount(for: currency)
             detail += " " + (available.before == available.after
@@ -111,15 +134,25 @@ struct TemplateLinePropagation: Equatable {
 }
 
 extension EditTemplateLineSheet {
+    /// The origin asset the line has once saved: an Income line keeps the one it had.
+    static func savedAssetId(line: TemplateLine, kind: TransactionKind, assetId: String?) -> String? {
+        assetChange(line: line, kind: kind, assetId: assetId) ?? line.assetId
+    }
+
     var propagation: TemplateLinePropagation {
-        let monthLine = currentMonthStore.budgetLines.first {
-            $0.templateLineId == templateLine.id && !$0.isManuallyAdjusted
-        }
+        let editedKind = pendingUpdate?.kind ?? templateLine.kind
+        let monthLine = TemplateLinePropagation.monthLine(
+            of: templateLine.id, lines: currentMonthStore.budgetLines, sections: currentMonthStore.separatedSections
+        )
         let month = currentMonthStore.budget.map { Formatters.monthNameInText(for: $0.month) }
-        let ledger = MonthLedger(
-            lines: currentMonthStore.budgetLines,
-            transactions: currentMonthStore.transactions,
-            rollover: currentMonthStore.budget?.rollover.orZero ?? 0
+        let ledger = assetStore.informing(
+            MonthLedger(
+                lines: currentMonthStore.budgetLines,
+                transactions: currentMonthStore.transactions,
+                rollover: currentMonthStore.budget?.rollover.orZero ?? 0,
+                sides: LedgerSides(sections: currentMonthStore.separatedSections)
+            ),
+            flagEnabled: featureFlags.isNetWorthEnabled
         )
         return .make(
             monthLine: monthLine,
@@ -129,7 +162,9 @@ extension EditTemplateLineSheet {
             edit: .init(
                 name: pendingUpdate?.name ?? templateLine.name,
                 amount: pendingUpdate?.amount ?? templateLine.amount,
-                kind: pendingUpdate?.kind ?? templateLine.kind
+                kind: editedKind,
+                accountId: accountId,
+                assetId: Self.savedAssetId(line: templateLine, kind: editedKind, assetId: assetId)
             )
         )
     }

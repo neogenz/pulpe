@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
+import { UserSettingsStore } from '@core/user-settings';
 import {
   buildAsset,
   DEBTS_CATEGORY_ID,
@@ -20,6 +21,9 @@ import {
   HISTORY_ENTRIES,
   historyResponse,
   LIVRET,
+  transferEntry,
+  COMPTE_COURANT,
+  CHANTIER_MARTIN,
   movementEntry,
   SAVINGS_CATEGORY_ID,
   snapshotEntry,
@@ -48,8 +52,10 @@ describe('AssetDetailPage', () => {
     assets: signal([HISTORY_ACCOUNT]),
     isSaving: signal(false),
     saveAsset: vi.fn(),
+    saveTransfer: vi.fn(),
   };
-  const dialogs = { openEdit: vi.fn() };
+  const dialogs = { openEdit: vi.fn(), openTransfer: vi.fn() };
+  const settings = { reload: vi.fn() };
 
   const byTestId = (id: string) =>
     fixture.nativeElement.querySelector(
@@ -88,6 +94,9 @@ describe('AssetDetailPage', () => {
     vi.clearAllMocks();
     netWorth.saveAsset.mockResolvedValue(undefined);
     dialogs.openEdit.mockResolvedValue(undefined);
+    dialogs.openTransfer.mockResolvedValue(undefined);
+    netWorth.saveTransfer.mockResolvedValue(undefined);
+    netWorth.assets.set([HISTORY_ACCOUNT]);
 
     await TestBed.configureTestingModule({
       imports: [AssetDetailPage],
@@ -101,6 +110,7 @@ describe('AssetDetailPage', () => {
           useValue: { cache: createMockDataCache(), getHistory$ },
         },
         { provide: NetWorthStore, useValue: netWorth },
+        { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
@@ -254,6 +264,28 @@ describe('AssetDetailPage', () => {
     expect(netWorth.saveAsset).toHaveBeenCalledWith(HISTORY_ACCOUNT.id, {
       value: 9_000,
     });
+  });
+
+  it('CA5: setting the account apart reloads the settings the server may have cleared', async () => {
+    dialogs.openEdit.mockResolvedValue({
+      updates: { separatedFromBudget: true },
+    });
+    await render();
+
+    byTestId('asset-detail-edit-button')!.click();
+    await settle();
+
+    expect(settings.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload the settings for another edit', async () => {
+    dialogs.openEdit.mockResolvedValue({ value: 9_000 });
+    await render();
+
+    byTestId('asset-detail-edit-button')!.click();
+    await settle();
+
+    expect(settings.reload).not.toHaveBeenCalled();
   });
 
   it('CA13: shows a debt in amber with the effects the server kept', async () => {
@@ -475,6 +507,228 @@ describe('AssetDetailPage', () => {
         expect(shown()).toBe(expected);
       },
     );
+  });
+
+  describe('transfers (PUL-393)', () => {
+    const OTHER = COMPTE_COURANT.id;
+    const label = { nameStartsWithVowel: false };
+    const entries = [
+      transferEntry(
+        20,
+        '2026-11-12T09:00:00.000Z',
+        { fromAssetId: HISTORY_ACCOUNT.id, toAssetId: OTHER },
+        -600,
+      ),
+      ...HISTORY_ENTRIES.slice(0, 2),
+    ];
+    const transferRows = () =>
+      [
+        ...fixture.nativeElement.querySelectorAll(
+          '[data-testid="asset-history-transfer-button"]',
+        ),
+      ] as HTMLElement[];
+
+    it('CA1: offers « Noter un virement » after « Modifier » when another account shares the currency', async () => {
+      netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
+      await render();
+
+      const edit = byTestId('asset-detail-edit-button')!;
+      const transfer = byTestId('asset-detail-transfer-button')!;
+      expect(text('asset-detail-transfer-button')).toContain(
+        'Noter un virement',
+      );
+      expect(edit.nextElementSibling).toBe(transfer);
+      expect(byTestId('asset-detail-transfer-icon-button')).not.toBeNull();
+    });
+
+    it('CA1: offers nothing on an account alone in its currency', async () => {
+      await render();
+
+      expect(byTestId('asset-detail-transfer-button')).toBeNull();
+      expect(byTestId('asset-detail-transfer-icon-button')).toBeNull();
+    });
+
+    it('CA2: opens the dialog on this account and writes what it returns', async () => {
+      const write = { kind: 'delete', id: 'x' };
+      dialogs.openTransfer.mockResolvedValue(write);
+      netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
+      await render();
+
+      byTestId('asset-detail-transfer-button')!.click();
+      await settle();
+
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        fromId: HISTORY_ACCOUNT.id,
+      });
+      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+    });
+
+    it('CA3, CA8: a transfer line is a button named from its label, a plain line is not', async () => {
+      await render(historyResponse({ entries }));
+
+      expect(column('asset-history-label').slice(0, 2)).toEqual([
+        'Virement vers Revolut',
+        'Salaire',
+      ]);
+      expect(transferRows()).toHaveLength(1);
+      expect(
+        rows()[0].querySelector('mat-icon')?.getAttribute('aria-label'),
+      ).toBe('Virement');
+      expect(rows()[1].querySelector('button')).toBeNull();
+    });
+
+    it('CA3: never shows the server name of a transfer', async () => {
+      await render(historyResponse({ entries }));
+
+      expect(text('asset-detail-page')).not.toContain('Virement,');
+      expect(column('asset-history-label')[0]).not.toBe('Virement');
+    });
+
+    it('CA3: elides « de » before a vowel in French, on the flag only', async () => {
+      await render(
+        historyResponse({
+          entries: [
+            transferEntry(
+              21,
+              '2026-11-12T09:00:00.000Z',
+              {
+                fromAssetId: OTHER,
+                toAssetId: HISTORY_ACCOUNT.id,
+                label: {
+                  kind: 'from',
+                  name: 'Épargne',
+                  nameStartsWithVowel: true,
+                },
+              },
+              600,
+            ),
+            transferEntry(
+              22,
+              '2026-11-11T09:00:00.000Z',
+              {
+                fromAssetId: OTHER,
+                toAssetId: HISTORY_ACCOUNT.id,
+                label: {
+                  kind: 'creation',
+                  name: 'Épargne',
+                  nameStartsWithVowel: true,
+                },
+                isCreation: true,
+              },
+              600,
+            ),
+            transferEntry(
+              23,
+              '2026-11-10T09:00:00.000Z',
+              {
+                fromAssetId: OTHER,
+                toAssetId: HISTORY_ACCOUNT.id,
+                label: { kind: 'from', name: 'Ecole', ...label },
+              },
+              600,
+            ),
+          ],
+        }),
+      );
+
+      expect(column('asset-history-label')).toEqual([
+        "Virement d'Épargne",
+        "Création d'Épargne",
+        'Virement de Ecole',
+      ]);
+    });
+
+    it('CA3: names a deleted account with the fixed text', async () => {
+      await render(
+        historyResponse({
+          entries: [
+            transferEntry(
+              24,
+              '2026-11-12T09:00:00.000Z',
+              {
+                fromAssetId: HISTORY_ACCOUNT.id,
+                toAssetId: null,
+                label: { kind: 'to', name: null, ...label },
+              },
+              -600,
+            ),
+          ],
+        }),
+      );
+
+      expect(column('asset-history-label')).toEqual([
+        'Virement vers un compte supprimé',
+      ]);
+    });
+
+    it('CA3: reads in English from the same label', async () => {
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      await render(
+        historyResponse({
+          entries: [
+            transferEntry(
+              25,
+              '2026-11-12T09:00:00.000Z',
+              {
+                fromAssetId: HISTORY_ACCOUNT.id,
+                toAssetId: CHANTIER_MARTIN.id,
+                label: { kind: 'creation', name: 'Chantier Martin', ...label },
+                isCreation: true,
+              },
+              -3000,
+            ),
+            transferEntry(
+              26,
+              '2026-11-11T09:00:00.000Z',
+              { fromAssetId: HISTORY_ACCOUNT.id, toAssetId: OTHER },
+              -600,
+            ),
+          ],
+        }),
+      );
+
+      expect(column('asset-history-label')).toEqual([
+        'Opening of Chantier Martin',
+        'Transfer to Revolut',
+      ]);
+    });
+
+    it('CA10: a transfer an entry already holds stays grey with its legend, and still opens', async () => {
+      await render(
+        historyResponse({
+          entries: [
+            transferEntry(
+              27,
+              '2026-11-10T09:00:00.000Z',
+              { fromAssetId: HISTORY_ACCOUNT.id, toAssetId: OTHER },
+              -600,
+              '2026-11-11T08:00:00.000Z',
+            ),
+          ],
+        }),
+      );
+
+      expect(isSuperseded(rows()[0])).toBe(true);
+      expect(cell(rows()[0], 'asset-history-superseded')).toMatch(
+        /^Déjà compris dans ta saisie du 11 novembre/,
+      );
+      expect(transferRows()).toHaveLength(1);
+    });
+
+    it('CA8: a tap on the line opens the dialog on that transfer and writes the answer', async () => {
+      const write = { kind: 'update', id: 'x', updates: { amount: 700 } };
+      dialogs.openTransfer.mockResolvedValue(write);
+      await render(historyResponse({ entries }));
+
+      transferRows()[0].click();
+      await settle();
+
+      const entry = entries[0];
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        transfer: entry.type === 'movement' ? entry.transfer : undefined,
+      });
+      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+    });
   });
 
   it('goes back to « Mon patrimoine »', async () => {

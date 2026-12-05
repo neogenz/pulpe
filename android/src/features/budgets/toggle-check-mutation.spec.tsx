@@ -68,6 +68,7 @@ describe("reconciliation with other taps pending", () => {
     return {
       budget: {},
       transactions: [],
+      separatedAccounts: [],
       budgetLines: (budgetId === "budget-1" ? ["A", "B"] : ["C"]).map((id) => ({
         id,
         checkedAt: server.get(id) ?? null,
@@ -282,6 +283,7 @@ describe("a failed toggle", () => {
     client.setQueryData(detailKey, {
       budget: {},
       transactions: [],
+      separatedAccounts: [],
       budgetLines: [
         { id: "A", checkedAt: null },
         { id: "B", checkedAt: null },

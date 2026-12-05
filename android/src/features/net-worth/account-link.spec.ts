@@ -1,60 +1,98 @@
+import { accountChoices, isAccountOffered } from "pulpe-shared";
+
 import {
   CARTE,
+  COMPTE_COMMUN,
   COMPTE_COURANT,
   contractAssets,
-  LEASING,
   LIVRET,
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
 
 import {
   accountChange,
-  accountChoices,
-  accountConflicts,
+  assetChange,
   defaultAfterToggle,
-  isAccountOffered,
+  isAccountFieldShown,
   isDefaultAccount,
   startAccount,
 } from "./account-link";
 
 const assets = contractAssets();
-const choices = accountChoices(assets);
+const list = { list: "account" } as const;
+const choices = accountChoices(assets, list);
+const separated = contractAssets([{}, { separatedFromBudget: true }]);
 
-describe("accountChoices (CA1)", () => {
-  it("lists what I have, then what I owe, active ones only", () => {
-    expect(choices.own.map((asset) => asset.name)).toEqual([
+describe("the « Compte » list comes from the shared function (CA7, CA18)", () => {
+  it("lists what I have, then what I owe, then the separated ones", () => {
+    const grouped = accountChoices(separated, list);
+    expect(grouped.own.map((asset) => asset.name)).toEqual([
       "Compte courant",
-      "Revolut",
       "Livret",
     ]);
-    expect(choices.owe.map((asset) => asset.name)).toEqual([
+    expect(grouped.owe.map((asset) => asset.name)).toEqual([
       "Leasing",
       "Carte de crédit",
     ]);
-    const archived = accountChoices(
-      contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
-    );
-    expect(archived.own.map((asset) => asset.id)).not.toContain(REVOLUT);
+    expect(grouped.separated.map((asset) => asset.name)).toEqual(["Revolut"]);
   });
 
-  it("keeps the archived account a movement already has (CA24)", () => {
-    const kept = accountChoices(
-      contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
+  it("keeps the archived account a movement already has, in its own group (CA18)", () => {
+    const archived = contractAssets([
+      {},
+      { separatedFromBudget: true, archivedAt: "2026-11-02T00:00:00.000Z" },
+    ]);
+    expect(accountChoices(archived, list).separated.map((a) => a.id)).toEqual(
+      [],
+    );
+    expect(
+      accountChoices(archived, {
+        list: "account",
+        selectedId: REVOLUT,
+      }).separated.map((a) => a.id),
+    ).toEqual([REVOLUT]);
+  });
+});
+
+describe("the default account is never separated (CA5)", () => {
+  it("leaves a separated account out of the setting and its menu entry", () => {
+    const request = { list: "defaultAccount" } as const;
+    const offered = accountChoices(separated, request);
+    expect(offered.separated).toEqual([]);
+    expect([...offered.own, ...offered.owe].map((a) => a.id)).not.toContain(
       REVOLUT,
     );
-    expect(kept.own.map((asset) => asset.id)).toContain(REVOLUT);
+    expect(isAccountOffered(separated, request, REVOLUT)).toBe(false);
+    expect(isAccountOffered(separated, request, LIVRET)).toBe(true);
+  });
+
+  it("does not start a movement on a separated default", () => {
+    expect(startAccount(REVOLUT, accountChoices(separated, list))).toBeNull();
   });
 });
 
-describe("isAccountOffered (CA2)", () => {
-  it("is absent with the flag off or with no active element", () => {
-    expect(isAccountOffered(true, choices)).toBe(true);
-    expect(isAccountOffered(false, choices)).toBe(false);
-    expect(isAccountOffered(true, accountChoices([]))).toBe(false);
+describe("isAccountFieldShown (CA4)", () => {
+  it("is absent with the flag off or with no account to choose from", () => {
+    expect(isAccountFieldShown(true, choices)).toBe(true);
+    expect(isAccountFieldShown(false, choices)).toBe(false);
+    expect(isAccountFieldShown(true, accountChoices([], list))).toBe(false);
+  });
+
+  it("is present when only separated accounts remain", () => {
+    const onlySeparated = contractAssets([
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+      { separatedFromBudget: true },
+    ]);
+    expect(isAccountFieldShown(true, accountChoices(onlySeparated, list))).toBe(
+      true,
+    );
   });
 });
 
-describe("startAccount (CA3, CA29, CA33, CA45)", () => {
+describe("startAccount (CA3, CA29, CA33)", () => {
   it("starts on « Aucun » without a default", () => {
     expect(startAccount(null, choices)).toBeNull();
   });
@@ -68,22 +106,18 @@ describe("startAccount (CA3, CA29, CA33, CA45)", () => {
   it("ignores a default that is no longer active (CA35)", () => {
     const withoutRevolut = accountChoices(
       contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
+      list,
     );
     expect(startAccount(REVOLUT, withoutRevolut)).toBeNull();
   });
 
   it("never starts on the element the line already feeds (CA45)", () => {
-    expect(startAccount(LIVRET, choices, LIVRET)).toBeNull();
-    expect(startAccount(COMPTE_COURANT, choices, LIVRET)).toBe(COMPTE_COURANT);
-  });
-});
-
-describe("accountConflicts (CA25)", () => {
-  it("refuses the same element as account and as link", () => {
-    expect(accountConflicts(LIVRET, LIVRET)).toBe(true);
-    expect(accountConflicts(COMPTE_COURANT, LIVRET)).toBe(false);
-    expect(accountConflicts(null, null)).toBe(false);
-    expect(accountConflicts(LEASING, null)).toBe(false);
+    const withoutLivret = accountChoices(assets, {
+      ...list,
+      linkedId: LIVRET,
+    });
+    expect(startAccount(LIVRET, withoutLivret)).toBeNull();
+    expect(startAccount(COMPTE_COURANT, withoutLivret)).toBe(COMPTE_COURANT);
   });
 });
 
@@ -98,6 +132,34 @@ describe("accountChange (CA26)", () => {
       accountId: REVOLUT,
     });
     expect(accountChange(COMPTE_COURANT, null)).toEqual({ accountId: null });
+  });
+});
+
+describe("assetChange (CA9, CA13, CA14)", () => {
+  const expense = { kind: "expense", assetId: COMPTE_COMMUN } as const;
+
+  it("sends nothing while the counterpart and the nature are untouched", () => {
+    expect(assetChange(expense, expense)).toEqual({});
+  });
+
+  it("states the counterpart on a change of nature, kept or cleared", () => {
+    expect(assetChange(expense, { ...expense, kind: "saving" })).toEqual({
+      assetId: COMPTE_COMMUN,
+    });
+    expect(assetChange(expense, { kind: "income", assetId: null })).toEqual({
+      assetId: null,
+    });
+  });
+
+  it("sends a counterpart that moved", () => {
+    expect(assetChange(expense, { ...expense, assetId: null })).toEqual({
+      assetId: null,
+    });
+  });
+
+  it("never sends the frozen origin of a Revenu that stays one", () => {
+    const income = { kind: "income", assetId: LIVRET } as const;
+    expect(assetChange(income, { ...income, assetId: null })).toEqual({});
   });
 });
 

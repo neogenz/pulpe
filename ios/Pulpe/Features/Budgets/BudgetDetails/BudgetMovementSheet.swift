@@ -19,7 +19,7 @@ struct BudgetMovementSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var editedTransaction: Transaction? {
-        transactionId.flatMap { id in coordinator.dataStore.ledgerTransactions.first { $0.id == id } }
+        transactionId.flatMap { id in coordinator.dataStore.storedTransactions.first { $0.id == id } }
     }
 
     private var toastContext: ToastContext {
@@ -38,6 +38,7 @@ struct BudgetMovementSheet: View {
                     budgetLines: store.budgetLines,
                     transactions: store.ledgerTransactions,
                     rollover: store.budget?.rollover.orZero ?? 0,
+                    sections: store.separatedSections,
                     preselectedLineId: lineId,
                     editing: editedTransaction,
                     source: .budgetDetails

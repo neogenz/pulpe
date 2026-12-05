@@ -118,23 +118,24 @@ extension AddBudgetLineSheet {
 
     @ViewBuilder
     var impactBlock: some View {
-        if let ledger, let share = monthShareInAccountCurrency, !isPlannedWithdrawalMode, !isSavingsWithdrawalMode {
-            let impact = MovementImpact.forecast(ledger: ledger, budgetId: budgetId, kind: kind, amount: share)
-            let currency = userSettingsStore.currency
+        if let ledger, let share = monthShareInAccountCurrency, !isPlannedWithdrawalMode, !isSavingsWithdrawalMode,
+           let impact = MovementImpact.forecast(
+               ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
+               kind: kind, amount: share, accountId: accountId, assetId: linkedAssetId
+           ) {
             ImpactBlock(
-                title: impact.title(currency: currency),
-                before: impact.before,
-                after: impact.after,
-                currency: currency,
-                tone: impact.tone == .over ? .over : (impact.tone == .ok ? .ok : .neutral),
-                showsFigures: impact.tone != .neutral
+                title: impact.title(currency: userSettingsStore.currency), impact: impact,
+                currency: userSettingsStore.currency
             )
             .transition(.revealBelowTrigger)
         }
     }
 
     private var showsAssetPicker: Bool {
-        AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled)
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
     }
 
     /// Only the pickers that apply: a goal for a saving, an origin for an income.
@@ -155,13 +156,17 @@ extension AddBudgetLineSheet {
                 }
                 if showsAssetPicker {
                     if Self.showsSavingsGoalPicker(kind: kind) { FormRowDivider() }
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
                 if kind == .income {
                     originPicker
                     if incomeOrigin == .asset {
                         FormRowDivider()
-                        AssetPickerField(selection: $assetId, kind: .income, drawn: true)
+                        AssetPickerField(selection: $assetId, kind: .income, accountId: accountId)
                     }
                 }
                 if isPlannedWithdrawalMode {

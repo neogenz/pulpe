@@ -45,6 +45,7 @@ const MONTH = {
     movement({ id: 't-tagged', name: 'Migros', tagIds: [COURSES] }),
     movement({ id: 't-plain', name: 'Café' }),
   ],
+  separatedAccounts: [],
   rollover: 0,
   previousBudgetId: null,
 } as unknown as BudgetWithDetails;

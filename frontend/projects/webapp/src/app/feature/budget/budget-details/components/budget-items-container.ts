@@ -15,6 +15,7 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -46,6 +47,7 @@ import { PostHogService } from '@core/analytics';
 import { map } from 'rxjs/operators';
 import { BudgetGrid } from './budget-grid';
 import { BudgetTable } from './budget-table/budget-table';
+import { SeparatedAccountSection } from './separated-account-section';
 import { offsetMonth } from '../budget-line/create/spread.utils';
 import type {
   BudgetLineTableItem,
@@ -101,6 +103,8 @@ import {
     TranslocoPipe,
     SearchBar,
     BudgetGrid,
+    NgTemplateOutlet,
+    SeparatedAccountSection,
     BudgetTable,
     BudgetViewToggle,
     BudgetTableCheckedFilter,
@@ -266,42 +270,29 @@ import {
           store.isShowingOnlyUnchecked() &&
           store.totalBudgetLinesCount() > 0
         ) {
-          <div class="text-center py-12 px-4">
-            <div
-              class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
-            >
-              <mat-icon class="text-primary shrink-0">check_circle</mat-icon>
+          @if (!hasSeparatedRows()) {
+            <div class="text-center py-12 px-4">
+              <div
+                class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
+              >
+                <mat-icon class="text-primary shrink-0">check_circle</mat-icon>
+              </div>
+              <p class="text-body-large text-on-surface mb-2">
+                {{ 'budget.allCheckedFilterEmpty' | transloco }}
+              </p>
+              <p class="text-body-medium text-on-surface-variant">
+                {{ 'budget.allCheckedFilterDescription' | transloco }}
+              </p>
             </div>
-            <p class="text-body-large text-on-surface mb-2">
-              {{ 'budget.allCheckedFilterEmpty' | transloco }}
-            </p>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'budget.allCheckedFilterDescription' | transloco }}
-            </p>
-          </div>
+          }
         } @else if (isMobile() || viewMode() === 'envelopes') {
-          <pulpe-budget-grid
-            [currency]="currency()"
-            [budgetLineItems]="budgetLineItems()"
-            [savingsGoalNameById]="store.savingsGoalNameById()"
-            [transactionItems]="transactionItems()"
-            [transactions]="store.filteredTransactions()"
-            [isMobile]="isMobile()"
-            [hasNextMonthBudget]="store.hasNextMonthBudget()"
-            [nextMonthLabel]="store.nextMonthLabel()"
-            (edit)="startEditBudgetLine($event)"
-            (delete)="handleDeleteItem($event)"
-            (deleteTransaction)="handleDeleteItem($event)"
-            (editTransaction)="handleEditAllocatedTransaction($event)"
-            (add)="openAddBudgetLineDialog()"
-            (addTransaction)="openCreateAllocatedTransactionDialog($event)"
-            (spread)="handleSpreadBudgetLine($event)"
-            (spreadTransaction)="handleSpreadTransaction($event)"
-            (resetFromTemplate)="onResetFromTemplateClick($event)"
-            (postpone)="handlePostponeBudgetLine($event)"
-            (postponeTransaction)="handlePostponeTransaction($event)"
-            (toggleCheck)="handleToggleCheck($event)"
-            (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
+          <ng-container
+            [ngTemplateOutlet]="gridTemplate"
+            [ngTemplateOutletContext]="{
+              lines: budgetLineItems(),
+              transactionItems: transactionItems(),
+              transactions: store.filteredTransactions(),
+            }"
           />
         } @else {
           <pulpe-budget-table
@@ -322,6 +313,56 @@ import {
           />
         }
       </div>
+
+      <ng-template
+        #gridTemplate
+        let-lines="lines"
+        let-transactionItems="transactionItems"
+        let-transactions="transactions"
+      >
+        <pulpe-budget-grid
+          [currency]="currency()"
+          [budgetLineItems]="lines"
+          [savingsGoalNameById]="store.savingsGoalNameById()"
+          [transactionItems]="transactionItems"
+          [transactions]="transactions"
+          [isMobile]="isMobile()"
+          [hasNextMonthBudget]="store.hasNextMonthBudget()"
+          [nextMonthLabel]="store.nextMonthLabel()"
+          (edit)="startEditBudgetLine($event)"
+          (delete)="handleDeleteItem($event)"
+          (deleteTransaction)="handleDeleteItem($event)"
+          (editTransaction)="handleEditAllocatedTransaction($event)"
+          (add)="openAddBudgetLineDialog()"
+          (addTransaction)="openCreateAllocatedTransactionDialog($event)"
+          (spread)="handleSpreadBudgetLine($event)"
+          (spreadTransaction)="handleSpreadTransaction($event)"
+          (resetFromTemplate)="onResetFromTemplateClick($event)"
+          (postpone)="handlePostponeBudgetLine($event)"
+          (postponeTransaction)="handlePostponeTransaction($event)"
+          (toggleCheck)="handleToggleCheck($event)"
+          (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
+        />
+      </ng-template>
+
+      @for (row of separatedSectionRows(); track row.section.accountId) {
+        <pulpe-separated-account-section
+          [accountId]="row.section.accountId"
+          [accountName]="row.section.accountName"
+          [income]="row.section.income"
+          [expenses]="row.section.expenses"
+          [currency]="currency()"
+        >
+          <ng-container
+            [ngTemplateOutlet]="gridTemplate"
+            [ngTemplateOutletContext]="{
+              lines: row.lines,
+              transactionItems: row.transactionItems,
+              transactions: row.section.transactions,
+            }"
+          />
+        </pulpe-separated-account-section>
+      }
 
       <!-- Footer -->
       @if (budgetTableData().length > 0) {
@@ -501,6 +542,43 @@ export class BudgetItemsContainer {
       this.#tableRows(),
       this.#selectedTagIdSet(),
       this.store.filteredTransactions(),
+    ),
+  );
+
+  // Separated accounts: same rows as the budget, always as cards.
+  protected readonly separatedSectionRows = computed(() =>
+    this.store.separatedSections().map((section) => {
+      const rows = filterTableRowsByTags(
+        this.#budgetItemDataProvider.provideTableData({
+          budgetLines: section.budgetLines,
+          transactions: section.transactions,
+          searchText: this.store.searchText(),
+          postpone: {
+            hasNextMonthBudget: this.store.hasNextMonthBudget(),
+            nextMonthLabel: this.store.nextMonthLabel(),
+          },
+        }),
+        this.#selectedTagIdSet(),
+        section.transactions,
+      );
+      return {
+        section,
+        lines: rows.filter(
+          (item): item is BudgetLineTableItem =>
+            item.metadata.itemType === 'budget_line',
+        ),
+        transactionItems: rows.filter(
+          (item): item is TransactionTableItem =>
+            item.metadata.itemType === 'transaction',
+        ),
+      };
+    }),
+  );
+
+  /** A separated card lists something: « Tout est pointé » would be false. */
+  protected readonly hasSeparatedRows = computed(() =>
+    this.separatedSectionRows().some(
+      (row) => row.lines.length + row.transactionItems.length > 0,
     ),
   );
 
@@ -769,7 +847,7 @@ export class BudgetItemsContainer {
   ): WithdrawalRealizationContext | null {
     const { sourceSavingsGoalId, sourceSavingsGoalName } = budgetLine;
     if (!sourceSavingsGoalId || !sourceSavingsGoalName) return null;
-    const details = this.store.budgetDetails();
+    const details = this.store.ledger();
     const { remaining } = calculateBudgetLineConsumption(
       budgetLine,
       details?.transactions ?? [],
@@ -782,7 +860,7 @@ export class BudgetItemsContainer {
   }
 
   protected async handleToggleCheck(budgetLineId: string): Promise<void> {
-    const details = this.store.budgetDetails();
+    const details = this.store.ledger();
     if (!details) return;
 
     const sourceLine = details.budgetLines.find(
@@ -845,12 +923,12 @@ export class BudgetItemsContainer {
       return;
     }
 
-    const allocated = (this.store.budgetDetails()?.transactions ?? []).filter(
+    const allocated = (this.store.ledger()?.transactions ?? []).filter(
       (tx) => tx.budgetLineId === line.id,
     );
     // Plusieurs revenus : lequel annuler est un choix, pas un réflexe.
     if (allocated.length !== 1) {
-      const details = this.store.budgetDetails();
+      const details = this.store.ledger();
       await this.openAllocatedTransactionsDialog({
         budgetLine: line,
         consumption: calculateBudgetLineConsumption(
@@ -923,7 +1001,7 @@ export class BudgetItemsContainer {
   }
 
   #showEnvelopeSnackbar(budgetLineId: string): void {
-    const details = this.store.budgetDetails();
+    const details = this.store.ledger();
     if (!details) return;
     const message = computeEnvelopeSnackbarMessage(
       budgetLineId,
@@ -936,7 +1014,7 @@ export class BudgetItemsContainer {
   }
 
   #showTransactionSnackbar(transactionId: string): void {
-    const details = this.store.budgetDetails();
+    const details = this.store.ledger();
     if (!details) return;
     const message = computeTransactionSnackbarMessage(
       transactionId,
@@ -980,7 +1058,7 @@ export class BudgetItemsContainer {
   // single `postpone` output (id only), so route by item type — mirrors
   // handleDeleteItem.
   protected async handlePostponeItem(id: string): Promise<void> {
-    const data = this.store.budgetDetails();
+    const data = this.store.ledger();
     if (!data) return;
 
     const isBudgetLine = data.budgetLines.some((line) => line.id === id);
@@ -1011,7 +1089,7 @@ export class BudgetItemsContainer {
   }
 
   protected async handleDeleteItem(id: string): Promise<void> {
-    const data = this.store.budgetDetails();
+    const data = this.store.ledger();
     if (!data) return;
 
     const budgetLine = data.budgetLines.find((line) => line.id === id);

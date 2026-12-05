@@ -1,6 +1,28 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
-import { computeMovementImpact, impactNote } from "./movement-impact";
+import {
+  COMPTE_COURANT,
+  DUPONT,
+  separatedAccounts,
+} from "@/core/testing/net-worth-accounts";
+import { accountFigure } from "@/features/budget-details/components/impact-confirm-sheet";
+import type { EffectContext } from "@/features/budget-details/month-impact";
+
+import {
+  computeMovementImpact,
+  impactNote,
+  movementImpactContent,
+} from "./movement-impact";
+
+jest.mock("@/core/ui/amount-visibility", () => ({
+  areAmountsHidden: jest.fn(() => false),
+}));
+
+function impactOf(input: Parameters<typeof computeMovementImpact>[0]) {
+  const impact = computeMovementImpact(input);
+  if (impact === null) throw new Error("expected an impact to announce");
+  return impact;
+}
 
 const rent = {
   id: "rent",
@@ -20,7 +42,7 @@ const lines = [rent, salary];
 
 describe("computeMovementImpact", () => {
   it("lowers the disponible by an uncovered expense", () => {
-    const impact = computeMovementImpact({
+    const impact = impactOf({
       lines,
       transactions: [],
       rollover: 0,
@@ -38,7 +60,7 @@ describe("computeMovementImpact", () => {
   });
 
   it("leaves the disponible alone when the prévision has room", () => {
-    const impact = computeMovementImpact({
+    const impact = impactOf({
       lines,
       transactions: [],
       rollover: 0,
@@ -55,7 +77,7 @@ describe("computeMovementImpact", () => {
   });
 
   it("lowers it by the surplus once the prévision is exceeded", () => {
-    const impact = computeMovementImpact({
+    const impact = impactOf({
       lines,
       transactions: [],
       rollover: 0,
@@ -77,13 +99,13 @@ describe("computeMovementImpact", () => {
       budgetLineId: null,
     } as Transaction;
 
-    const raise = computeMovementImpact({
+    const raise = impactOf({
       lines,
       transactions: [],
       rollover: 0,
       draft: { kind: "income", amount: 25, lineId: null },
     });
-    const swap = computeMovementImpact({
+    const swap = impactOf({
       lines,
       transactions: [edited],
       rollover: 0,
@@ -94,5 +116,283 @@ describe("computeMovementImpact", () => {
     expect(raise).toMatchObject({ delta: 25, tone: "ok" });
     expect(impactNote(raise, undefined)).toBeNull();
     expect(swap).toMatchObject({ before: 850, after: 830, delta: -20 });
+  });
+});
+
+describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
+  const salary6000 = {
+    id: "salaire",
+    name: "Salaire",
+    kind: "income",
+    amount: 6000,
+    checkedAt: "2026-11-01T08:00:00.000Z",
+  } as BudgetLine;
+  const context = (assets = separatedAccounts()): EffectContext => ({
+    accounts: assets,
+    rates: {},
+    baseCurrency: "CHF",
+    separatedIds: new Set([DUPONT]),
+    accountNames: new Map(assets.map((asset) => [asset.id, asset.name])),
+  });
+  const courses = (accountId: string, isChecked = true) =>
+    impactOf({
+      lines: [salary6000],
+      transactions: [],
+      rollover: 0,
+      context: context(),
+      draft: {
+        kind: "expense",
+        amount: 80,
+        lineId: null,
+        accountId,
+        isChecked,
+      },
+    });
+  const t = (key: string, options?: Record<string, unknown>) =>
+    jest
+      .requireActual("@/core/i18n/i18n")
+      .translateForLocale("fr", key, options);
+
+  it("CA24 lowers the disponible for an account of the budget, with no account line", () => {
+    const impact = courses(COMPTE_COURANT);
+
+    expect(impact).toMatchObject({
+      before: 6000,
+      after: 5920,
+      delta: -80,
+      tone: "over",
+      accounts: [],
+    });
+    expect(
+      movementImpactContent(t, impact, undefined, "CHF", "expense"),
+    ).toMatchObject({
+      title: "Ton disponible baisse de 80.00",
+    });
+  });
+
+  it("CA24 keeps the disponible and names the separated account that moves", () => {
+    const impact = courses(DUPONT);
+    const block = movementImpactContent(t, impact, undefined, "CHF", "expense");
+
+    expect(impact).toMatchObject({
+      before: 6000,
+      after: 6000,
+      tone: "neutral",
+    });
+    expect(block.title).toBe("Ton disponible ne bouge pas");
+    expect(block.accounts).toEqual([
+      {
+        accountId: DUPONT,
+        label: "Chantier Dupont",
+        before: 20_000,
+        after: 19_920,
+        currency: "CHF",
+      },
+    ]);
+    expect(block.pendingLabel).toBeUndefined();
+    expect(courses(COMPTE_COURANT)).toMatchObject({ accounts: [] });
+  });
+
+  it("CA25 waits for the check: « Une fois pointée : », « pointé » for an income", () => {
+    const pending = courses(DUPONT, false);
+    const pendingBlock = movementImpactContent(
+      t,
+      pending,
+      undefined,
+      "CHF",
+      "expense",
+    );
+    const income = impactOf({
+      lines: [salary6000],
+      transactions: [],
+      rollover: 0,
+      context: context(),
+      draft: { kind: "income", amount: 80, lineId: null, accountId: DUPONT },
+    });
+
+    expect(pendingBlock.pendingLabel).toBe("Une fois pointée :");
+    expect(pendingBlock.accounts?.[0]).toMatchObject({
+      before: 20_000,
+      after: 19_920,
+    });
+    expect(
+      movementImpactContent(t, income, undefined, "CHF", "income").pendingLabel,
+    ).toBe("Une fois pointé :");
+  });
+
+  it("CA26 goes below zero without blocking, and reads a debt as what is left owed", () => {
+    const [courant, dupont] = separatedAccounts();
+    const charpente = impactOf({
+      lines: [salary6000],
+      transactions: [],
+      rollover: 0,
+      context: context([courant, dupont]),
+      draft: {
+        kind: "expense",
+        amount: 25_000,
+        lineId: null,
+        accountId: DUPONT,
+        isChecked: true,
+      },
+    });
+    const carte = {
+      ...dupont,
+      id: "carte",
+      name: "Carte pro",
+      direction: "owe" as const,
+      latestValue: 0,
+    };
+    const owed = impactOf({
+      lines: [salary6000],
+      transactions: [],
+      rollover: 0,
+      context: {
+        ...context([courant, carte]),
+        separatedIds: new Set(["carte"]),
+      },
+      draft: {
+        kind: "expense",
+        amount: 300,
+        lineId: null,
+        accountId: "carte",
+        isChecked: true,
+      },
+    });
+
+    expect(charpente.accounts[0]).toMatchObject({
+      before: 20_000,
+      after: -5000,
+    });
+    expect(
+      movementImpactContent(t, owed, undefined, "CHF", "expense").accounts,
+    ).toEqual([
+      {
+        accountId: "carte",
+        label: "Reste dû sur Carte pro",
+        before: 0,
+        after: 300,
+        currency: "CHF",
+      },
+    ]);
+  });
+
+  it("CA27 moving « Menuisier » out of Chantier Dupont says both sides, and nothing else changes nothing", () => {
+    const menuisier = {
+      id: "menuisier",
+      kind: "expense",
+      amount: 5000,
+      budgetLineId: null,
+      accountId: DUPONT,
+      checkedAt: "2026-11-10T08:00:00.000Z",
+    } as Transaction;
+    const assets = separatedAccounts([{}, { latestValue: 15_000 }]);
+    const input = {
+      lines: [salary6000],
+      transactions: [menuisier],
+      rollover: 0,
+      separatedIds: new Set([DUPONT]),
+      context: context(assets),
+      replacingId: "menuisier",
+    };
+
+    const moved = impactOf({
+      ...input,
+      draft: {
+        kind: "expense",
+        amount: 5000,
+        lineId: null,
+        accountId: COMPTE_COURANT,
+        isChecked: true,
+      },
+    });
+
+    expect(moved).toMatchObject({ before: 6000, after: 1000, delta: -5000 });
+    expect(moved.accounts).toEqual([
+      expect.objectContaining({
+        name: "Compte courant",
+        before: 5000,
+        after: 0,
+      }),
+      expect.objectContaining({
+        name: "Chantier Dupont",
+        before: 15_000,
+        after: 20_000,
+      }),
+    ]);
+    expect(
+      computeMovementImpact({
+        ...input,
+        draft: {
+          kind: "expense",
+          amount: 5000,
+          lineId: null,
+          accountId: DUPONT,
+          isChecked: true,
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it("CA28 hides the figures and keeps the names with the amounts hidden", () => {
+    const block = movementImpactContent(
+      t,
+      courses(DUPONT),
+      undefined,
+      "CHF",
+      "expense",
+    );
+    const { areAmountsHidden } = jest.requireMock(
+      "@/core/ui/amount-visibility",
+    );
+    areAmountsHidden.mockReturnValue(true);
+
+    const reading = t("budgets.impact.accountReading", {
+      name: block.accounts?.[0]?.label,
+      before: accountFigure(20_000, "CHF", "CHF"),
+      after: accountFigure(19_920, "CHF", "CHF"),
+    });
+
+    expect(reading).toBe("Chantier Dupont, avant •••, après •••.");
+    areAmountsHidden.mockReturnValue(false);
+  });
+
+  it("CA29 says the surplus of a separated prévision leaves its account", () => {
+    const carreleur = {
+      id: "carreleur",
+      name: "Carreleur",
+      kind: "expense",
+      amount: 3000,
+      accountId: DUPONT,
+      checkedAt: null,
+    } as BudgetLine;
+    const impact = impactOf({
+      lines: [salary6000, carreleur],
+      transactions: [],
+      rollover: 0,
+      context: context(),
+      draft: {
+        kind: "expense",
+        amount: 3500,
+        lineId: "carreleur",
+        isChecked: true,
+      },
+    });
+
+    expect(impact.tone).toBe("neutral");
+    expect(impactNote(impact, carreleur, "Chantier Dupont")).toEqual({
+      kind: "overLine",
+      lineName: "Carreleur",
+      accountName: "Chantier Dupont",
+    });
+    expect(
+      movementImpactContent(
+        t,
+        impact,
+        carreleur,
+        "CHF",
+        "expense",
+        "Chantier Dupont",
+      ).note,
+    ).toBe("Carreleur est dépassée : le surplus sort de Chantier Dupont.");
   });
 });

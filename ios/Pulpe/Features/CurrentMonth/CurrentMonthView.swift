@@ -16,6 +16,7 @@ struct CurrentMonthView: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
     @Environment(TagStore.self) var tagStore
+    @Environment(AssetStore.self) private var assetStore
     @Environment(ToastManager.self) var toastManager
     @State var activeSheet: CurrentMonthSheet?
     @Environment(UIPreferencesState.self) var uiPreferences
@@ -171,6 +172,10 @@ struct CurrentMonthView: View {
             if store.budgetLines.contains(where: { $0.savingsGoalId != nil }) {
                 await savingsGoalStore.loadIfNeeded()
             }
+        }
+        // A movement filed on a separated account leaves the budget before the next reload.
+        .onChange(of: assetStore.netWorth, initial: true) { _, netWorth in
+            store.registerSeparatedAccounts(netWorth?.assets ?? [])
         }
         .task(id: referencedTagIds) {
             await tagStore.loadIfNeeded(for: referencedTagIds)

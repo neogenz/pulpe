@@ -127,6 +127,7 @@ export interface TransactionUpdatePatch {
 export interface TransactionMutationContext {
   budgetId: string;
   budgetLineId: string | null;
+  accountId: string | null;
   kind: TransactionKind;
   amount: number;
   sourceSavingsGoalId: string | null;
@@ -161,6 +162,7 @@ export interface TransactionSearchTransactionRow {
   kind: string;
   transactionDate: string;
   budgetId: string;
+  accountId: string | null;
   budget: { description: string; month: number; year: number } | null;
   tagIds: string[];
 }
@@ -172,6 +174,7 @@ export interface TransactionSearchBudgetLineRow {
   kind: string;
   recurrence: 'fixed' | 'one_off';
   budgetId: string;
+  accountId: string | null;
   budget: { description: string; month: number; year: number } | null;
   tagIds: string[];
 }

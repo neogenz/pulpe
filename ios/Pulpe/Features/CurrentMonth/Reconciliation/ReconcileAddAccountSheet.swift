@@ -55,15 +55,10 @@ struct ReconcileAddAccountSheet: View {
         }
         if !groups.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    Text("Depuis Mon patrimoine")
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Mis à jour avec ce que tu tapes")
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                }
+                Text("Depuis Mon patrimoine")
+                    .font(PulpeTypography.rowTitle)
+                    .foregroundStyle(Color.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(groups, id: \.name) { group in
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                         Text(verbatim: group.name)

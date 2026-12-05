@@ -13,6 +13,10 @@ import {
   templateLinesBulkOperationsSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
 import {
   savingsGoalIdForKind,
@@ -84,6 +88,13 @@ export class BulkTemplateLineOperationsUseCase {
         rawUpdates.map((line) => line.id),
       );
     }
+
+    await this.assertAccountChoices(
+      templateId,
+      rawUpdates,
+      rawCreates,
+      user.id,
+    );
 
     let updatedLines = await this.toRpcUpdates(rawUpdates);
     let createdLines = await this.toRpcCreates(rawCreates);
@@ -227,6 +238,70 @@ export class BulkTemplateLineOperationsUseCase {
       updatedLines: updatedLines.map(attach),
       createdLines: createdLines.map(attach),
     };
+  }
+
+  /** Only a choice set or changed is checked; the accounts and the stored lines are read at most once. */
+  private async assertAccountChoices(
+    templateId: string,
+    updates: NonNullable<TemplateLinesBulkOperations['update']>,
+    creates: NonNullable<TemplateLinesBulkOperations['create']>,
+    userId: string,
+  ): Promise<void> {
+    const touches = (line: {
+      accountId?: string | null;
+      assetId?: string | null;
+    }) => line.accountId != null || line.assetId != null;
+    if (!creates.some(touches) && !updates.some(touches)) {
+      return;
+    }
+    const accounts = await this.repo.findSideAccounts();
+    const loadAccounts = async () => accounts;
+    const context = { operation: 'bulkTemplateLineOperations', userId };
+
+    for (const line of creates) {
+      await assertAccountChoice(loadAccounts, line.accountId, null, context);
+      await assertCounterpartChoice(
+        loadAccounts,
+        {
+          kind: line.kind,
+          accountId: line.accountId ?? null,
+          assetId: line.assetId ?? null,
+        },
+        null,
+        context,
+      );
+    }
+    if (!updates.length) return;
+    const storedById = new Map(
+      (await this.repo.findLinesByTemplateId(templateId)).map((line) => [
+        line.id,
+        line,
+      ]),
+    );
+    for (const line of updates) {
+      const stored = storedById.get(line.id);
+      if (!stored) continue;
+      await assertAccountChoice(
+        loadAccounts,
+        line.accountId,
+        stored.accountId,
+        context,
+      );
+      const assetId = assetIdPatchForKind(line.kind, stored.kind, line.assetId);
+      await assertCounterpartChoice(
+        loadAccounts,
+        {
+          kind: line.kind ?? stored.kind,
+          accountId:
+            line.accountId === undefined
+              ? (stored.accountId ?? null)
+              : line.accountId,
+          assetId: assetId === undefined ? (stored.assetId ?? null) : assetId,
+        },
+        stored,
+        context,
+      );
+    }
   }
 
   private async toRpcUpdates(

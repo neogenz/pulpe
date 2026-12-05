@@ -6,18 +6,25 @@ import {
 } from "@tanstack/react-query";
 
 import { queryClient } from "@/core/query/query-client";
+import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
+import { budgetKeys } from "@/features/budgets/budget-queries";
+import { templateKeys } from "@/features/templates/template-queries";
 
 import { followAccounts } from "./follow-accounts";
 import {
   createAsset,
   createAssetCategory,
+  createTransfer,
   deleteAsset,
+  deleteTransfer,
+  fetchAssetBudgetImpact,
   fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
   renameAssetCategory,
   updateAsset,
+  updateTransfer,
 } from "./net-worth-api";
 import { netWorthKeys } from "./net-worth-keys";
 
@@ -66,6 +73,23 @@ export function useAssetHistory(assetId: string) {
   });
 }
 
+/**
+ * What a side change or a deletion moves, read fresh each time: a stale read
+ * could announce figures the budget no longer has.
+ */
+export function useAssetBudgetImpact(
+  assetId: string | null,
+  separatedFromBudget: boolean,
+) {
+  return useQuery({
+    queryKey: netWorthKeys.budgetImpact(assetId ?? "", separatedFromBudget),
+    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", separatedFromBudget),
+    enabled: assetId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 /** One read carries totals, Types and assets, so every write refreshes it whole. */
 function useNetWorthMutation<TInput, TResult>(
   mutationFn: (input: TInput) => Promise<TResult>,
@@ -79,20 +103,68 @@ function useNetWorthMutation<TInput, TResult>(
   });
 }
 
+/** « Oui » to « compte-t-il déjà dans ton budget ? » writes a Dépense in the month: the budget is read again. */
 export function useCreateAsset() {
-  return useNetWorthMutation(createAsset);
+  return useNetWorthMutation(
+    async (payload: Parameters<typeof createAsset>[0]) => {
+      const record = await createAsset(payload);
+      if (payload.fundedFromBudget === true) await invalidateBudgetReads();
+      return record;
+    },
+  );
 }
 
+/**
+ * The server moves the account's movements to the other side and recomputes
+ * every month they touch: the months and the templates read it again.
+ */
+function invalidateBudgetReads() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    queryClient.invalidateQueries({ queryKey: templateKeys.all }),
+  ]);
+}
+
+/** Separating an account clears the default account on the server: read the settings again. */
 export function useUpdateAsset() {
-  return useNetWorthMutation(updateAsset);
+  return useNetWorthMutation(
+    async (input: Parameters<typeof updateAsset>[0]) => {
+      const record = await updateAsset(input);
+      if (input.changes.separatedFromBudget !== undefined) {
+        await invalidateBudgetReads();
+      }
+      if (input.changes.separatedFromBudget === true) {
+        await invalidateUserSettings();
+      }
+      return record;
+    },
+  );
 }
 
+/** A deleted account's movements lose it, so the months move whichever side it was on. */
 export function useDeleteAsset() {
-  return useNetWorthMutation(deleteAsset);
+  return useNetWorthMutation(async (assetId: string) => {
+    const result = await deleteAsset(assetId);
+    await invalidateBudgetReads();
+    return result;
+  });
 }
 
 export function useRecordAssetSnapshots() {
   return useNetWorthMutation(recordAssetSnapshots);
+}
+
+/** A transfer moves no budget figure: only the accounts and their histories are read again. */
+export function useCreateTransfer() {
+  return useNetWorthMutation(createTransfer);
+}
+
+export function useUpdateTransfer() {
+  return useNetWorthMutation(updateTransfer);
+}
+
+export function useDeleteTransfer() {
+  return useNetWorthMutation(deleteTransfer);
 }
 
 export function useCreateAssetCategory() {

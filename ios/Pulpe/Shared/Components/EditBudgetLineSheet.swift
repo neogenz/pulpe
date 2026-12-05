@@ -15,6 +15,7 @@ struct EditBudgetLineSheet: View {
     @Environment(ToastManager.self) private var toastManager
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(AssetStore.self) private var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind
@@ -76,7 +77,6 @@ struct EditBudgetLineSheet: View {
     private var canSubmit: Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-            && !AccountLink.conflicts(account: accountId, link: linkedAssetId)
     }
 
     /// The element the line feeds, repays or is drawn from, as the form stands.
@@ -127,29 +127,29 @@ struct EditBudgetLineSheet: View {
                         .sensitiveAmount()
                 }
             }
-            if let impact = availableImpact, let month = budgetPeriod?.month {
-                ImpactBlock(
-                    title: ReportWording.availableTitle(of: month),
-                    before: impact.figures.before,
-                    after: impact.figures.after,
-                    currency: userSettingsStore.currency,
-                    note: impact.note(currency: userSettingsStore.currency),
-                    showsFigures: impact.figures.tone != .neutral
-                )
-                .sensitiveAmount()
-            }
-
             if kind == .saving {
                 FormCard {
                     SavingsGoalPickerField(selection: $savingsGoalId, budgetPeriod: budgetPeriod, style: .row)
                 }
             }
-            if AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled) {
+            if showsAssetPicker {
                 FormCard {
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
             }
-            AccountPickerField(selection: $accountId, link: linkedAssetId)
+            AccountPickerField(selection: $accountId, link: linkedAssetId, counterpartId: frozenOriginId)
+            if let impact = availableImpact {
+                ImpactBlock(
+                    title: impact.title(currency: userSettingsStore.currency),
+                    impact: impact.figures,
+                    currency: userSettingsStore.currency,
+                    note: impact.note(currency: userSettingsStore.currency)
+                )
+            }
             // PUL-329 v2 — the goal an income was announced to be drawn from is
             // read-only: the origin is fixed at creation, and a second picker
             // here would suggest the source could be swapped.
@@ -174,11 +174,12 @@ struct EditBudgetLineSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task { await loadTemplateAmount() }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
             if newKind != .saving { savingsGoalId = nil }
-            assetId = newKind == budgetLine.kind ? budgetLine.assetId : nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
         }
+        .onChange(of: accountId) { _, _ in assetId = keptAssetId(from: kind, to: kind) }
     }
 
     // MARK: - Month context
@@ -208,12 +209,17 @@ struct EditBudgetLineSheet: View {
         return AppLocale.string("Seul \(monthName) change. Ton modèle garde \(kept) et la fréquence se règle là-bas.")
     }
 
-    /// Shown once the amount or the nature moves. ponytail: a line typed in another currency
+    /// Shown once the amount, the nature or the account moves. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
     private var availableImpact: BudgetLineEditImpact? {
+        let place = (accountId: accountId, assetId: linkedAssetId)
         guard let ledger, !isAlternateCurrency, let amount, amount > 0,
-              amount != budgetLine.amount || kind != budgetLine.kind else { return nil }
-        return BudgetLineEditImpact.compute(ledger: ledger, line: budgetLine, amount: amount, kind: kind)
+              BudgetLineEditImpact.isChange(of: budgetLine, amount: amount, kind: kind, place: place)
+        else { return nil }
+        return BudgetLineEditImpact.compute(
+            ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
+            line: budgetLine, amount: amount, kind: kind, place: place
+        )
     }
 
     /// One cheap read of the model's lines; without it the note drops the amount.
@@ -377,7 +383,8 @@ extension EditBudgetLineSheet {
 struct EditBudgetLineDependencies: Sendable {
     var updateBudgetLine: @Sendable (String, BudgetLineUpdate) async throws -> BudgetLine
     var templateLines: @Sendable (String) async throws -> [TemplateLine] = { templateId in
-        try await TemplateService.shared.getTemplateLines(templateId: templateId)
+        let response = try await TemplateService.shared.getTemplateLinesBySide(templateId: templateId)
+        return response.data + response.separatedAccounts.flatMap(\.lines)
     }
 
     static let live = EditBudgetLineDependencies(
@@ -456,4 +463,31 @@ private struct DrawnFromAssetCard: View {
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
+}
+
+extension EditBudgetLineSheet {
+    /// A Revenu keeps the origin it was created with: only its « Compte » may give way (CA3).
+    fileprivate var frozenOriginId: String? {
+        kind == .income && budgetLine.kind == .income ? budgetLine.assetId : nil
+    }
+
+    fileprivate var showsAssetPicker: Bool {
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte »: back on the stored
+    /// nature and « Compte », the stored one returns.
+    fileprivate func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: StoredCounterpart(
+                kind: budgetLine.kind, accountId: budgetLine.accountId, counterpartId: budgetLine.assetId
+            )
+        )
+    }
 }

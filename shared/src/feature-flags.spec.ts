@@ -15,4 +15,16 @@ describe('ANALYTICS_EVENTS guide names', () => {
       'account_reconciliation_guide_skipped',
     );
   });
+
+  it('keeps the separated-account guide event names shared with iOS', () => {
+    expect(ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_VIEWED).toBe(
+      'separated_account_guide_viewed',
+    );
+    expect(ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_COMPLETED).toBe(
+      'separated_account_guide_completed',
+    );
+    expect(ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_SKIPPED).toBe(
+      'separated_account_guide_skipped',
+    );
+  });
 });

@@ -7,6 +7,10 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
 import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
+import {
   USER_REPOSITORY,
   type UserRepositoryPort,
 } from '@modules/user/domain/ports/user-repository.port';
@@ -106,8 +110,20 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
       exchangeRate: dto.exchangeRate ?? null,
     };
     // Additive flow only: spreading an existing line keeps its own account.
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      dto.accountId,
+      null,
+      { operation: 'budgetLine.spread', userId: user.id },
+    );
     const accountId = await accountIdForCreate(dto.accountId, dto.assetId, () =>
       this.userRepo.findDefaultAccountId(),
+    );
+    await assertCounterpartChoice(
+      () => this.userRepo.findSideAccounts(),
+      { kind: dto.kind, accountId, assetId: dto.assetId ?? null },
+      null,
+      { operation: 'budgetLine.spread', userId: user.id },
     );
 
     // Total mode DIVIDES a typed total (Σ === total), so a month that cannot be

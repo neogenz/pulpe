@@ -1,5 +1,22 @@
 @if (guideSource(); as source) {
 <pulpe-reconcile-guide [source]="source" (finished)="leaveGuide()" />
+} @if (valuesNotice(); as notice) {
+<section class="values-notice" data-testid="reconcile-values-notice">
+  <h2 mat-dialog-title class="reconcile-title">
+    {{ 'currentMonth.reconcile.title' | transloco }}
+  </h2>
+  <p #noticeText tabindex="-1" class="values-notice-text">
+    {{ 'currentMonth.reconcile.valuesNotice.' + notice | transloco }}
+  </p>
+  <button
+    matButton="filled"
+    class="values-notice-done"
+    (click)="close()"
+    data-testid="reconcile-values-notice-done"
+  >
+    {{ 'currentMonth.reconcile.valuesNotice.done' | transloco }}
+  </button>
+</section>
 }
 
 <header class="reconcile-header" [class.has-back]="step() === 2">
@@ -60,20 +77,39 @@
     <pulpe-reconcile-accounts-step
       [(accounts)]="accounts"
       [currency]="data.currency()"
-      [items]="data.netWorth?.items ?? []"
       [offers]="offers()"
       [categories]="data.netWorth?.categories ?? []"
     />
   </section>
-  } @case (2) { @if (comparison(); as view) {
+  } @case (2) { @if (comparison(); as view) { @if (isSeparatedStale()) {
+  <div
+    class="mb-4 flex items-center justify-between gap-3 text-sm text-error"
+    role="alert"
+    data-testid="reconcile-separated-stale"
+  >
+    <span
+      >{{ 'currentMonth.reconcile.compare.separatedStale' | transloco }}</span
+    >
+    <button
+      matButton
+      [disabled]="isBusy()"
+      (click)="retryReadSeparated()"
+      data-testid="reconcile-separated-retry-button"
+    >
+      {{ 'currentMonth.reconcile.compare.separatedRetry' | transloco }}
+    </button>
+  </div>
+  }
   <pulpe-reconcile-compare-step
     [comparison]="view"
     [currency]="data.currency()"
     [hasOwe]="summary().hasOwe"
+    [balanceRows]="balanceRows()"
     [oweTotal]="oweTotal()"
     [checkingId]="checkingId()"
     [isBusy]="isBusy()"
     (check)="check($event)"
+    (takeGapMatch)="takeGapMatch($event)"
     (removeOwe)="removeOwe()"
     (viewOthers)="viewItemsToCheck()"
     (addOwe)="addOwe()"
@@ -117,7 +153,36 @@
       {{ money((summary().totalCents ?? 0) / 100) }}
     </strong>
   </div>
-  }
+  @if (isSeparatedOffered()) {
+  <div
+    class="separated-row flex items-center justify-between gap-3"
+    data-testid="reconcile-separated"
+  >
+    <div class="flex min-w-0 flex-col">
+      <span class="text-sm text-pretty"
+        >{{ 'currentMonth.reconcile.accounts.separated.question' | transloco
+        }}</span
+      >
+      @if (chosen().length > 0) {
+      <span
+        class="ph-no-capture text-xs text-on-surface-variant break-words"
+        data-testid="reconcile-separated-chosen"
+        >{{ chosenNames() }}</span
+      >
+      }
+    </div>
+    <button
+      matButton="outlined"
+      type="button"
+      class="shrink-0"
+      (click)="chooseSeparated()"
+      [disabled]="isBusy()"
+      data-testid="reconcile-separated-button"
+    >
+      {{ 'currentMonth.reconcile.accounts.separated.choose' | transloco }}
+    </button>
+  </div>
+  } }
   <mat-dialog-actions
     class="reconcile-actions"
     [class.compare-actions]="step() === 2"
@@ -197,7 +262,7 @@
         type="button"
         testId="reconcile-record-button"
         [loading]="isRecording()"
-        [disabled]="isBusy()"
+        [disabled]="isBusy() || isSeparatedStale()"
         [loadingText]="'currentMonth.reconcile.compare.recording' | transloco"
         (click)="record()"
       >

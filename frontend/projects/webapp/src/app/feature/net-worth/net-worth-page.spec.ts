@@ -34,6 +34,7 @@ function makeAsset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>) {
     currency: 'CHF',
     direction: 'own',
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     latestValue: 0,
     latestRecordedAt: new Date().toISOString(),
@@ -90,6 +91,7 @@ const populated: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
+  rates: {},
 };
 
 @Component({ selector: 'pulpe-net-worth-sankey', template: '' })
@@ -132,6 +134,7 @@ describe('NetWorthPage', () => {
     saveAsset: vi.fn(),
     deleteAsset: vi.fn(),
     renameCategory: vi.fn(),
+    saveTransfer: vi.fn(),
   };
   const defaultAccountId = signal<string | null>(null);
   const settings = {
@@ -141,8 +144,10 @@ describe('NetWorthPage', () => {
   };
   const dialogs = {
     openCreate: vi.fn(),
+    openEdit: vi.fn(),
     openIntro: vi.fn(),
     confirmDelete: vi.fn(),
+    openTransfer: vi.fn(),
   };
   const matDialog = { open: vi.fn() };
   const snackBar = { open: vi.fn() };
@@ -178,7 +183,8 @@ describe('NetWorthPage', () => {
     store.setArchived.mockResolvedValue(undefined);
     store.saveAsset.mockResolvedValue(undefined);
     store.deleteAsset.mockResolvedValue(undefined);
-    dialogs.confirmDelete.mockResolvedValue(true);
+    store.saveTransfer.mockResolvedValue(undefined);
+    dialogs.confirmDelete.mockResolvedValue('delete');
     defaultAccountId.set(null);
     // The server answers with the account it now holds: both screens read it.
     settings.setDefaultAccount.mockImplementation(async (id: string | null) => {
@@ -541,6 +547,69 @@ describe('NetWorthPage', () => {
       expect(settings.reload).toHaveBeenCalledTimes(2);
     });
 
+    it('CA10: « Archiver plutôt » archives the account and deletes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockResolvedValue('archive');
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(store.setArchived).toHaveBeenCalledWith('a1', true);
+      expect(store.deleteAsset).not.toHaveBeenCalled();
+      expect(settings.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA10: leaving the confirmation changes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockResolvedValue(null);
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(store.deleteAsset).not.toHaveBeenCalled();
+      expect(store.setArchived).not.toHaveBeenCalled();
+      expect(settings.reload).not.toHaveBeenCalled();
+    });
+
+    it('CA10: a failed dry run shows the error and deletes nothing', async () => {
+      render(populated);
+      dialogs.confirmDelete.mockRejectedValue(new Error('boom'));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'delete',
+      });
+
+      expect(snackBar.open).toHaveBeenCalled();
+      expect(store.deleteAsset).not.toHaveBeenCalled();
+    });
+
+    it('CA6: setting the default account apart reloads the setting, which reads « Aucun »', async () => {
+      defaultAccountId.set('a1');
+      render(populated);
+      dialogs.openEdit.mockResolvedValue({
+        updates: { separatedFromBudget: true },
+      });
+      // The server clears the default; the reload brings that back.
+      settings.reload.mockImplementation(() => defaultAccountId.set(null));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'edit',
+      });
+      fixture.detectChanges();
+
+      expect(store.saveAsset).toHaveBeenCalledWith('a1', {
+        updates: { separatedFromBudget: true },
+      });
+      expect(settings.reload).toHaveBeenCalledTimes(1);
+      expect(badgeNames()).toEqual([]);
+    });
+
     it('says so when the setting cannot be written', async () => {
       render(populated);
       settings.setDefaultAccount.mockRejectedValue(new Error('boom'));
@@ -549,6 +618,55 @@ describe('NetWorthPage', () => {
 
       expect(snackBar.open).toHaveBeenCalledOnce();
       expect(badgeNames()).toEqual([]);
+    });
+  });
+
+  describe('« Noter un virement » (PUL-393)', () => {
+    const openMenuOf = (name: string) => {
+      [...fixture.nativeElement.querySelectorAll('[data-testid="asset-row"]')]
+        .find((row) => row.textContent?.includes(name))!
+        .querySelector('[data-testid="asset-row-menu-button"]')
+        .click();
+      fixture.detectChanges();
+    };
+    const entry = () =>
+      document.querySelector<HTMLElement>(
+        '[data-testid="asset-transfer-action"]',
+      );
+
+    it('CA1: opens the transfer dialog on the account and writes what it returns', async () => {
+      const write = {
+        kind: 'create',
+        transfer: { fromAssetId: 'a1', toAssetId: 'a2', amount: 600 },
+      };
+      dialogs.openTransfer.mockResolvedValue(write);
+      render(populated);
+
+      openMenuOf('UBS');
+      entry()!.click();
+      await fixture.whenStable();
+
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({ fromId: 'a1' });
+      expect(store.saveTransfer).toHaveBeenCalledWith(write);
+    });
+
+    it('writes nothing when the dialog is left', async () => {
+      dialogs.openTransfer.mockResolvedValue(undefined);
+      render(populated);
+
+      openMenuOf('UBS');
+      entry()!.click();
+      await fixture.whenStable();
+
+      expect(store.saveTransfer).not.toHaveBeenCalled();
+    });
+
+    it('CA1: a debt has no such entry', () => {
+      render(populated);
+
+      openMenuOf('Leasing');
+
+      expect(entry()).toBeNull();
     });
   });
 

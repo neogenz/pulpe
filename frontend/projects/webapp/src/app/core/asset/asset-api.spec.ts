@@ -36,6 +36,7 @@ const netWorth: NetWorth = {
       currency: 'CHF',
       direction: 'own',
       inPulpe: true,
+      separatedFromBudget: false,
       archivedAt: null,
       recordedValue: 1000,
       latestValue: 1000,
@@ -44,6 +45,7 @@ const netWorth: NetWorth = {
       suggestion: null,
     },
   ],
+  rates: {},
 };
 
 describe('AssetApi', () => {
@@ -106,6 +108,7 @@ describe('AssetApi', () => {
       currency: 'CHF' as const,
       direction: 'own' as const,
       inPulpe: false,
+      separatedFromBudget: false,
       value: 150,
     };
     const response = firstValueFrom(api.create$(body));
@@ -121,6 +124,36 @@ describe('AssetApi', () => {
     expect((await response).data.name).toBe('Cash');
   });
 
+  it.each([true, false, undefined])(
+    'create$ with fundedFromBudget %s marks the budget stale only for « Oui »',
+    async (fundedFromBudget) => {
+      const budgets = TestBed.inject(BudgetApi).cache;
+      const before = budgets.version();
+      const response = firstValueFrom(
+        api.create$({
+          name: 'Chantier Martin',
+          categoryId: CATEGORY_ID,
+          currency: 'CHF',
+          direction: 'own',
+          inPulpe: false,
+          separatedFromBudget: true,
+          value: 3000,
+          ...(fundedFromBudget !== undefined && { fundedFromBudget }),
+        }),
+      );
+      httpTesting
+        .expectOne(`${BASE_URL}/assets`)
+        .flush({ success: true, data: netWorth.assets[0] });
+      await response;
+
+      if (fundedFromBudget === true) {
+        expect(budgets.version()).toBeGreaterThan(before);
+      } else {
+        expect(budgets.version()).toBe(before);
+      }
+    },
+  );
+
   it('update$ PATCHes only the given fields', async () => {
     const response = firstValueFrom(api.update$(ASSET_ID, { archived: true }));
 
@@ -130,6 +163,48 @@ describe('AssetApi', () => {
     req.flush({ success: true, data: netWorth.assets[0] });
 
     await response;
+  });
+
+  it('update$ marks budgets and templates stale only when the side changes', async () => {
+    const budgets = TestBed.inject(BudgetApi).cache;
+    const templates = TestBed.inject(BudgetTemplatesApi).cache;
+    const patch = async (updates: {
+      name?: string;
+      separatedFromBudget?: boolean;
+    }) => {
+      const response = firstValueFrom(api.update$(ASSET_ID, updates));
+      httpTesting
+        .expectOne(`${BASE_URL}/assets/${ASSET_ID}`)
+        .flush({ success: true, data: netWorth.assets[0] });
+      await response;
+    };
+
+    const before = [budgets.version(), templates.version()];
+    await patch({ name: 'UBS Pro' });
+    expect([budgets.version(), templates.version()]).toEqual(before);
+
+    await patch({ separatedFromBudget: true });
+    expect(budgets.version()).toBeGreaterThan(before[0]);
+    expect(templates.version()).toBeGreaterThan(before[1]);
+  });
+
+  it('budgetImpact$ GETs the dry run with the setting about to be saved', async () => {
+    const impact = {
+      movementCount: 3,
+      firstMonth: { month: 10, year: 2026 },
+      lastMonth: { month: 11, year: 2026 },
+      currentMonth: { month: 11, year: 2026 },
+      available: { before: 11000, after: 6000 },
+    };
+    const response = firstValueFrom(api.budgetImpact$(ASSET_ID, true));
+
+    const req = httpTesting.expectOne(
+      `${BASE_URL}/assets/${ASSET_ID}/budget-impact?separatedFromBudget=true`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ success: true, data: impact });
+
+    expect((await response).data).toEqual(impact);
   });
 
   it('update$ refuses an empty patch before any request', async () => {
@@ -204,6 +279,61 @@ describe('AssetApi', () => {
       data: { id: CATEGORY_ID, name: 'Placements' },
     });
     expect((await renamed).data.name).toBe('Placements');
+  });
+
+  describe('transfers (PUL-393)', () => {
+    const FROM = '11111111-1111-4111-8111-111111111111';
+    const TO = '22222222-2222-4222-8222-222222222222';
+    const TRANSFER_ID = '33333333-3333-4333-8333-333333333333';
+    const transfer = {
+      id: TRANSFER_ID,
+      fromAssetId: FROM,
+      toAssetId: TO,
+      amount: 600,
+      transferredAt: '2026-11-12T09:00:00.000Z',
+      isCreation: false,
+    };
+
+    it('createTransfer$ POSTs the pair and the amount, without a date for today', async () => {
+      const response = firstValueFrom(
+        api.createTransfer$({ fromAssetId: FROM, toAssetId: TO, amount: 600 }),
+      );
+      const req = httpTesting.expectOne(`${BASE_URL}/assets/transfers`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        fromAssetId: FROM,
+        toAssetId: TO,
+        amount: 600,
+      });
+      req.flush({ success: true, data: transfer });
+      expect((await response).data.id).toBe(TRANSFER_ID);
+    });
+
+    it('updateTransfer$ PATCHes the given fields only', async () => {
+      const response = firstValueFrom(
+        api.updateTransfer$(TRANSFER_ID, { amount: 700 }),
+      );
+      const req = httpTesting.expectOne(
+        `${BASE_URL}/assets/transfers/${TRANSFER_ID}`,
+      );
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ amount: 700 });
+      req.flush({ success: true, data: { ...transfer, amount: 700 } });
+      expect((await response).data.amount).toBe(700);
+    });
+
+    it('deleteTransfer$ DELETEs it and leaves the budget cache alone', async () => {
+      const budgetCache = TestBed.inject(BudgetApi).cache;
+      budgetCache.set(['budget', 'details', 'x'], {});
+      const response = firstValueFrom(api.deleteTransfer$(TRANSFER_ID));
+      const req = httpTesting.expectOne(
+        `${BASE_URL}/assets/transfers/${TRANSFER_ID}`,
+      );
+      expect(req.request.method).toBe('DELETE');
+      req.flush({ success: true, message: 'deleted' });
+      await response;
+      expect(budgetCache.get(['budget', 'details', 'x'])?.fresh).toBe(true);
+    });
   });
 
   it('clearCache wipes every cached entry', () => {

@@ -12,7 +12,7 @@ struct ReconcileCompareFiguresTests {
     func matchedCard_startsFromTheAccounts() async throws {
         let flow = await makeComparingFlow("1020")
         let matched = try #require(flow.comparison(realizedBalance: 1020, lines: [], transactions: []))
-        let card = AccountReconciliation.matchedBreakdown(available: 700, compared: matched.compared)
+        let card = AccountReconciliation.matchedBreakdown(available: 700, compared: matched.realized)
 
         #expect(matched.screen == .matched)
         #expect(matched.accounts == 1020)

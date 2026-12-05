@@ -1,6 +1,18 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
-import { impactBetween, impactOfRemoving } from "./month-impact";
+import {
+  ANCIEN,
+  COMPTE_COURANT,
+  REVOLUT,
+  transferAccounts,
+} from "@/core/testing/net-worth-accounts";
+
+import {
+  impactBetween,
+  impactOfRemoving,
+  NO_EFFECT_CONTEXT,
+  transferEffectOf,
+} from "./month-impact";
 
 function line(
   id: string,
@@ -95,5 +107,68 @@ describe("impactBetween", () => {
       delta: -40,
       tone: "over",
     });
+  });
+});
+
+describe("transferEffectOf (PUL-393 CA2, CA10)", () => {
+  const accounts = transferAccounts();
+  const context = { ...NO_EFFECT_CONTEXT, accounts, rates: { EUR: 0.94 } };
+  const now = "2026-11-12T09:00:00.000Z";
+  const noted = (amount: number, transferredAt: string) => ({
+    amount,
+    fromAssetId: COMPTE_COURANT,
+    toAssetId: REVOLUT,
+    transferredAt,
+    isCreation: false,
+  });
+
+  it("moves two accounts and leaves the disponible neutral", () => {
+    const effect = transferEffectOf(context, null, noted(600, now));
+
+    expect(effect).toMatchObject({
+      before: 0,
+      after: 0,
+      delta: 0,
+      tone: "neutral",
+      onceChecked: false,
+    });
+    expect(
+      effect?.accounts.map((a) => [a.accountId, a.before, a.after]),
+    ).toEqual([
+      [COMPTE_COURANT, 5000, 4400],
+      [REVOLUT, 200, 800],
+    ]);
+  });
+
+  it("names the entry that already holds a transfer dated before it", () => {
+    const effect = transferEffectOf(
+      context,
+      null,
+      noted(600, "2026-11-09T23:00:00.000Z"),
+    );
+
+    expect(effect?.accounts).toContainEqual(
+      expect.objectContaining({
+        accountId: REVOLUT,
+        before: 200,
+        after: 200,
+        includedIn: new Date(2026, 10, 11, 10).toISOString(),
+      }),
+    );
+  });
+
+  it("gives no line for an archived end", () => {
+    const effect = transferEffectOf(context, null, {
+      ...noted(600, now),
+      toAssetId: ANCIEN,
+    });
+
+    expect(effect?.accounts.map((a) => a.accountId)).toEqual([COMPTE_COURANT]);
+  });
+
+  it("says nothing when nothing changes", () => {
+    const same = noted(600, now);
+
+    expect(transferEffectOf(context, same, { ...same })).toBeNull();
   });
 });
