@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 90
     environment: android-distribution
     steps:
-      # Fails before the build, which takes ~20 minutes and spends a versionCode.
+      # Fails before the build, which takes ~35 minutes and spends a versionCode.
       - name: Check distribution secrets
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -98,8 +98,8 @@ jobs:
       - name: Build production AAB
         working-directory: android
         # A runner starved of memory stops answering and GitHub drops the job
-        # and its logs after an hour; failing here first keeps the logs.
-        timeout-minutes: 45
+        # and its logs; failing here first keeps them. A healthy build takes ~36 min.
+        timeout-minutes: 60
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           # A Secret-visibility EAS variable never reaches a local build.
