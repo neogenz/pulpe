@@ -97,16 +97,22 @@ jobs:
 
       - name: Build production AAB
         working-directory: android
+        # A runner starved of memory stops answering and GitHub drops the job
+        # and its logs after an hour; failing here first keeps the logs.
+        timeout-minutes: 45
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           # A Secret-visibility EAS variable never reaches a local build.
           POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
           # The default 512 MiB Metaspace makes the Gradle daemon loop on
-          # OutOfMemoryError forever instead of failing.
+          # OutOfMemoryError forever instead of failing. The Kotlin daemon
+          # inherits the same values, and both must fit next to Metro and the
+          # native compilers in the runner's 16 GB, with two Gradle workers.
           # The backslash is kept on purpose: gradlew splits GRADLE_OPTS with
           # xargs, so both flags reach the daemon as one jvmargs value.
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g\ -XX:MaxMetaspaceSize=2g
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.workers.max=2
         run: |
+          (while sleep 60; do free -m | awk '/^Mem/ { print "memory used: " $3 " / " $2 " MiB" }'; done) &
           pnpm dlx "eas-cli@${EAS_CLI_VERSION}" build --platform android --profile production \
             --local --non-interactive --output "$RUNNER_TEMP/pulpe.aab"
 
