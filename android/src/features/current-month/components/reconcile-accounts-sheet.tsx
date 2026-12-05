@@ -589,6 +589,8 @@ export function ReconcileAccountsSheet({
   }
 
   async function retryReread() {
+    // One read at a time: the first to answer would mark the values fresh while the other still runs.
+    if (isRereading) return;
     setRereading(true);
     try {
       setRereadFailed(!(await reread()));

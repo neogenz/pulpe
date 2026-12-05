@@ -1842,6 +1842,23 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.getByText(NOTE_EXPENSE)).toBeTruthy();
   });
 
+  it("starts no second read when « Choisir » closes while one is out", async () => {
+    offered(dupont);
+    const view = await renderSheet(FIVE_THOUSAND).view;
+    mockNetWorth.refetch.mockClear();
+    let settle: (value: { isError: boolean }) => void = () => {};
+    mockNetWorth.refetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await choose(view, "dupont");
+    await choose(view);
+
+    expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
+    await act(async () => settle({ isError: false }));
+  });
+
   describe("when the values cannot be read again", () => {
     const STALE = "home.reconcile.compare.separatedStale";
     const RETRY = "home.reconcile.compare.separatedRetry";
