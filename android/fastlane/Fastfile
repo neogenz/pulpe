@@ -1,0 +1,41 @@
+# Google Play publication for the AAB built by `eas build --local`.
+# Credentials come from SUPPLY_JSON_KEY_DATA (the Play service account JSON), and
+# SUPPLY_VALIDATE_ONLY=true checks the whole edit with Google without committing it.
+# The store listing is edited in the Play Console, never from here.
+default_platform(:android)
+
+LISTING_UNTOUCHED = {
+  skip_upload_metadata: true,
+  skip_upload_changelogs: true,
+  skip_upload_images: true,
+  skip_upload_screenshots: true
+}.freeze
+
+platform :android do
+  desc "Upload an AAB to the internal track and roll it out to internal testers"
+  lane :internal do |options|
+    upload_to_play_store(
+      track: "internal",
+      aab: options.fetch(:aab),
+      # Becomes the release name in the Play Console; without it the release
+      # keeps the name of an earlier version.
+      version_name: options.fetch(:version_name),
+      release_status: "completed",
+      **LISTING_UNTOUCHED
+    )
+  end
+
+  desc "Promote the internal release to the closed Alpha track"
+  lane :promote_alpha do |options|
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: "alpha",
+      # Without it, supply promotes the only completed internal release and
+      # stops when there are several.
+      version_code: options[:version_code],
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      **LISTING_UNTOUCHED
+    )
+  end
+end

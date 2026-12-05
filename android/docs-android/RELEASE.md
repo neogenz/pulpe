@@ -11,7 +11,7 @@ checklist rather than a description of a finished release pipeline.
 | --- | ----------------------------------------- | -------------------------------------------------------------------- | ---------------------- |
 | 1   | Expo account + `eas init` + GitHub link   | expo.dev                                                             | every build/workflow   |
 | 2   | Google Play Console account (one-off fee) | play.google.com/console                                              | every submit           |
-| 3   | Play service-account JSON                 | Play Console → API access                                            | `eas submit`           |
+| 3   | Play service-account JSON                 | Play Console → API access                                            | Play upload (fastlane) |
 | 4   | Google OAuth client IDs (web + Android)   | Google Cloud, project `894420283180`                                 | Google sign-in         |
 | 5   | PostHog project key (EU host)             | posthog.com                                                          | analytics + JS errors  |
 | 6   | Backend env on Railway                    | `MIN_ANDROID_VERSION`, `LATEST_ANDROID_VERSION`, `ANDROID_STORE_URL` | force-update gate      |
@@ -73,13 +73,42 @@ Android version as a separate release step.
 
 ## Workflows
 
-One file in `.eas/workflows/` handles distributable builds:
+`.github/workflows/android-distribute.yml` publishes to Google Play. It only
+runs when dispatched by hand (the `/release` skill does it after production is
+finalized), and it never touches the production or beta tracks:
 
-- **`deploy-production.yml`** — pushes to `production` build the AAB and submit
-  it to the Play **internal** track as a **draft**. `production` is the
-  production pointer, advanced only by the release publish job, so a push there
-  is already a deliberate act; the draft status means nothing reaches a user
-  until it is promoted by hand. `main` is the trunk and never builds here.
+- **`internal`** builds the dispatched ref with `eas build --local` on the
+  GitHub runner, then uploads the AAB with fastlane `supply` to the **internal**
+  track, rolled out to internal testers under the release name `version`. The
+  local build still uses the upload key and the remote `versionCode` that EAS
+  owns, but it spends none of the monthly cloud-build quota, and the upload
+  skips the EAS submission queue, which once held a release for three hours.
+- **`promote-alpha`** promotes the internal release to the closed **Alpha**
+  track. With several releases on internal, pass the `versionCode` to promote.
+- **`validate_only`** has Google check the whole change without publishing it.
+  A build run still consumes a `versionCode`, like every build attempt.
+
+```bash
+gh workflow run android-distribute.yml --ref production -f action=internal
+gh workflow run android-distribute.yml --ref production -f action=promote-alpha
+```
+
+GitHub dispatches a workflow only from a ref that contains it: until a release
+brings this file to `production`, use `--ref main`.
+
+The lanes live in `fastlane/Fastfile`, pinned by `Gemfile.lock`. The jobs run in
+the GitHub environment `android-distribution`, which holds three secrets:
+
+| Secret                      | Value                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_TOKEN`                | expo.dev → account settings → Access tokens (a robot token of the `maximedesogus` account works); lets the build fetch the upload key and `versionCode` |
+| `PLAY_SERVICE_ACCOUNT_JSON` | the full JSON key of the Play service account that `eas submit` used (item 3), pasted as is                                                             |
+| `POSTHOG_CLI_API_KEY`       | the same PostHog personal API key as the EAS variable of that name (see Crash symbols); a Secret EAS variable never reaches a local build               |
+
+A manual fallback stays available: `eas submit -p android --profile production`
+sends an AAB through EAS to the internal track as a draft. `promote-alpha` only
+picks a completed release on its own, so after this fallback pass the
+`versionCode` to promote.
 
 There is no per-pull-request EAS build on purpose. The Free plan meters cloud
 builds per month, and a build on every Android PR spent the quota the
@@ -88,11 +117,6 @@ production AAB needs; the preview APK a PR requires is already built by
 run `eas build -p android -e preview` by hand, or wait for the Play internal
 track. A shareable APK per PR without the quota would be
 `eas build --local` on the runner with an `EXPO_TOKEN`; not wired today.
-
-This is a deliberate divergence from iOS, whose distribution workflow is
-`workflow_dispatch`-only with an explicit SHA. The safety comes from a
-different place on each platform — an explicit trigger there, a draft on a
-closed track here — and both end with a human promoting the build.
 
 `.github/workflows/android-e2e.yml` owns the smoke gate without a paid Expo
 plan. It generates a release APK for x86_64, checks that every native library
@@ -113,8 +137,9 @@ A personal Play developer account gets production access only after a closed
 test that keeps at least 12 opted-in testers for 14 consecutive days. The
 counter starts once the twelfth tester has opted in.
 
-- The internal draft is promoted by hand to the closed track in the Play
-  Console, and Google reviews every closed release before testers see it.
+- `android-distribute.yml` promotes the internal release to the closed track
+  (`promote-alpha`), and Google reviews every closed release before testers see
+  it. Managed publishing is off, so it reaches testers once approved.
 - The testers of the closed track are the members of the Google Group
   `pulpe-android-beta`. Link to its About page
   (<https://groups.google.com/g/pulpe-android-beta/about>): the group home
@@ -157,7 +182,11 @@ pnpm dlx eas-cli@latest env:set --environment production --visibility secret --n
 `eu.i.` ingestion host) and `POSTHOG_CLI_PROJECT_ID` are not secret and live in
 the `production` profile of `eas.json`.
 
-To verify an upload happened, search the EAS build log (Run gradlew phase) for
+The GitHub build cannot read that Secret variable, so `android-distribute.yml`
+takes the same key from the `POSTHOG_CLI_API_KEY` secret of the
+`android-distribution` environment.
+
+To verify an upload happened, search the build log (Run gradlew phase) for
 the `PostHogUpload` and `uploadPostHogProguardMappings` tasks, then open PostHog
 → Error tracking → Configuration → Symbol sets: the build adds a Hermes source
 map and a ProGuard mapping for `app.pulpe.android`, `version`, `versionCode`.
