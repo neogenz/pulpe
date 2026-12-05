@@ -103,6 +103,8 @@ jobs:
           POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
           # The default 512 MiB Metaspace makes the Gradle daemon loop on
           # OutOfMemoryError forever instead of failing.
+          # The backslash is kept on purpose: gradlew splits GRADLE_OPTS with
+          # xargs, so both flags reach the daemon as one jvmargs value.
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g\ -XX:MaxMetaspaceSize=2g
         run: |
           pnpm dlx "eas-cli@${EAS_CLI_VERSION}" build --platform android --profile production \
