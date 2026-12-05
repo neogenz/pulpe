@@ -649,8 +649,10 @@ The Step 5 approval already authorized this handoff. Do not ask again.
 
    ```bash
    set -euo pipefail
-   test "$(gh secret list --repo neogenz/pulpe --env android-distribution --json name --jq '.[].name' | sort | paste -sd' ' -)" \
-     = "EXPO_TOKEN PLAY_SERVICE_ACCOUNT_JSON POSTHOG_CLI_API_KEY"
+   ANDROID_SECRETS=$(gh secret list --repo neogenz/pulpe --env android-distribution --json name --jq '.[].name')
+   for secret in EXPO_TOKEN PLAY_SERVICE_ACCOUNT_JSON POSTHOG_CLI_API_KEY; do
+     grep -qx "$secret" <<< "$ANDROID_SECRETS"
+   done
 
    publish_android() {
      local before run_id tries=0
