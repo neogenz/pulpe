@@ -155,3 +155,4 @@ jobs:
           else
             bundle exec fastlane android promote_alpha
           fi
+          echo "Promoted versionCode ${VERSION_CODE:-of the completed internal release} to alpha (validate only: $SUPPLY_VALIDATE_ONLY)" >> "$GITHUB_STEP_SUMMARY"
