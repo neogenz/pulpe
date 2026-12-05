@@ -251,6 +251,51 @@ struct AppStateBackgroundLockTests {
         #expect(sut.isRestoringSession == false)
     }
 
+    @Test func foregroundAfterGracePeriod_biometricFails_pinScreenDoesNotAskAgainUntilUnlocked() async {
+        let now = AtomicProperty(Date(timeIntervalSince1970: 0))
+        let sut = AppState(
+            postAuthResolver: pinResolver,
+            biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
+            resolveBiometricKey: { nil },
+            nowProvider: { now.value }
+        )
+        sut.biometricEnabled = true
+        await authenticateViaPinEntry(sut)
+        #expect(sut.biometricAskedBeforePinEntry == false)
+
+        sut.handleEnterBackground()
+        now.set(Date(timeIntervalSince1970: 31))
+        sut.prepareForForeground()
+        await sut.handleEnterForeground()
+
+        #expect(sut.authState == .needsPinEntry)
+        #expect(sut.biometricAskedBeforePinEntry == true)
+
+        await sut.completePinEntry()
+        #expect(sut.biometricAskedBeforePinEntry == false)
+    }
+
+    @Test func foregroundDuringMaintenance_pinScreenStillAsksForBiometric() async {
+        let now = AtomicProperty(Date(timeIntervalSince1970: 0))
+        let sut = AppState(
+            postAuthResolver: pinResolver,
+            biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
+            resolveBiometricKey: { nil },
+            maintenanceChecking: { true },
+            nowProvider: { now.value }
+        )
+        sut.biometricEnabled = true
+        await authenticateViaPinEntry(sut)
+
+        sut.handleEnterBackground()
+        now.set(Date(timeIntervalSince1970: 31))
+        sut.prepareForForeground()
+        await sut.handleEnterForeground()
+
+        #expect(sut.isInMaintenance)
+        #expect(sut.biometricAskedBeforePinEntry == false)
+    }
+
     // MARK: - PUL-279: Bounded Foreground Unlock (Frozen Privacy Shield)
 
     /// A Face ID prompt the user never answers must not freeze the privacy shield: once
