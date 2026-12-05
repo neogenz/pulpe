@@ -178,23 +178,24 @@ struct ReconcileSeparatedReloadTests {
         var busyWhilePointing: Bool?
         var busyWhileReading: Bool?
         var pointingWhileReading: Bool?
-        var readsWhileReading = 0
+        var readsWhileBusy = 0
+        let read: () async -> [Asset]? = {
+            readsWhileBusy += 1
+            return nil
+        }
 
         #expect(flow.beginCheck())
         #expect(await flow.check(
             try #require(opened.suggestions.first), realizedBalance: 5_000, reloadSeparated: { nil },
             using: {
                 busyWhilePointing = flow.isBusy
+                await flow.take(id: "chantier", reloadSeparated: read)
                 return true
             }
         ))
         await flow.reloadSeparatedValues {
             busyWhileReading = flow.isBusy
             pointingWhileReading = flow.beginCheck()
-            let read: () async -> [Asset]? = {
-                readsWhileReading += 1
-                return nil
-            }
             await flow.take(id: "chantier", reloadSeparated: read)
             // « Choisir » closed during the read.
             await flow.reloadSeparatedValues(using: read)
@@ -204,7 +205,7 @@ struct ReconcileSeparatedReloadTests {
         #expect(busyWhilePointing == true)
         #expect(busyWhileReading == true)
         #expect(pointingWhileReading == false)
-        #expect(readsWhileReading == 0)
+        #expect(readsWhileBusy == 0)
         #expect(!flow.isBusy)
     }
 
