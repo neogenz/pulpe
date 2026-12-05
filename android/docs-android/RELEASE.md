@@ -93,8 +93,9 @@ gh workflow run android-distribute.yml --ref production -f action=internal
 gh workflow run android-distribute.yml --ref production -f action=promote-alpha
 ```
 
-GitHub dispatches a workflow only from a ref that contains it: until a release
-brings this file to `production`, use `--ref main`.
+GitHub dispatches a workflow only once it exists on `main`, and only from a ref
+that contains it: until a release brings this file to `production`, use
+`--ref main`.
 
 The lanes live in `fastlane/Fastfile`, pinned by `Gemfile.lock`. The jobs run in
 the GitHub environment `android-distribution`, which holds three secrets:
