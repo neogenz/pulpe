@@ -363,6 +363,7 @@ export function ReconcileAccountsSheet({
     setFocusRowId(null);
     setLeftRowIds(new Set());
     setPointFailed(false);
+    setRereadFailed(false);
     isSubmitting.current = false;
     attempt.current = null;
     create.reset();

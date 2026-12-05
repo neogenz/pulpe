@@ -1919,6 +1919,36 @@ describe("separated accounts (PUL-391)", () => {
       await reachVerdict(view, "22000");
       expect(view.getByText(STALE)).toBeTruthy();
     });
+
+    it("forgets the failure once the sheet closes, so the next opening can note the gap", async () => {
+      const pro = { ...account("pro", true), latestValue: 5000 };
+      offered(pro, { ...dupont, holdingAccountId: "pro" });
+      const { props, view: pending } = renderSheet(
+        FIVE_THOUSAND,
+        [],
+        [],
+        false,
+        [section("dupont", [carreleur])],
+      );
+      const view = await pending;
+      await reachVerdict(view, "22000");
+      mockNetWorth.refetch.mockResolvedValueOnce({ isError: true });
+      await fireEvent.press(view.getByText("Carreleur"));
+      expect(view.getByText(STALE)).toBeTruthy();
+
+      await fireEvent.press(view.getByLabelText("scrim"));
+      expect(props.onDismiss).toHaveBeenCalledTimes(1);
+      await view.rerender(
+        <ReconcileAccountsSheet {...props} isVisible={false} />,
+      );
+      await view.rerender(<ReconcileAccountsSheet {...props} />);
+      // The balance line chooses the held account again, without a new read.
+      await reachVerdict(view, "22000");
+      expect(
+        view.getByText("home.reconcile.compare.deduction:Chantier Dupont"),
+      ).toBeTruthy();
+      expect(view.queryByText(STALE)).toBeNull();
+    });
   });
 
   it("reads the values again when an account is chosen, for a pointing done before (CA5)", async () => {
