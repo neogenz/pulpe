@@ -121,8 +121,12 @@ const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'phone', width: 390, height: 664 },
 ];
+// A laptop once the browser's bars are drawn: the dialog leaves the guide about 520px.
+const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
+// About what Safari leaves on an iPhone SE once its bars are drawn.
+const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
   test(`guides the first comparison, then goes straight to step 1 (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -140,10 +144,32 @@ for (const viewport of VIEWPORTS) {
       'true',
     );
     // Each scene's button must fit on screen: a click would scroll to it.
+    // Each drawing must fit its frame: on a short screen it shrinks instead of covering the title.
+    // The frame keeps one height, so the drawing keeps one size from scene to scene.
+    const frame = page.getByTestId('reconcile-guide-scene');
+    let firstFrameHeight: number | undefined;
     for (let scene = 0; scene < 3; scene++) {
       await expect(page.getByTestId('reconcile-guide-primary')).toBeInViewport({
         ratio: 1,
       });
+      const [frameBox, drawingBox] = await Promise.all([
+        frame.boundingBox(),
+        frame.locator(':scope > *').boundingBox(),
+      ]);
+      if (!frameBox || !drawingBox) {
+        throw new Error('Guide scene geometry is unavailable');
+      }
+      // Shrunk, the drawing fills the frame exactly: a sub-pixel rounding must not fail the check.
+      expect(drawingBox.y).toBeGreaterThanOrEqual(frameBox.y - 1);
+      expect(drawingBox.y + drawingBox.height).toBeLessThanOrEqual(
+        frameBox.y + frameBox.height + 1,
+      );
+      // The layout height, not the box: the dialog opens with a scale animation that the box includes.
+      const frameHeight = await frame.evaluate(
+        (element) => (element as HTMLElement).offsetHeight,
+      );
+      firstFrameHeight ??= frameHeight;
+      expect(frameHeight).toBe(firstFrameHeight);
       await page.getByTestId('reconcile-guide-primary').click();
     }
     await expect(page.getByTestId('reconcile-guide')).toBeHidden();

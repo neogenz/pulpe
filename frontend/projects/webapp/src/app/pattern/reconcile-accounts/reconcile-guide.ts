@@ -69,26 +69,45 @@ import {
       }
     </div>
 
-    <!-- Focus lands on the title on open, so the first scene is read; later scenes are announced live. -->
-    <div class="text" aria-live="polite">
-      <h2
-        #title
-        class="title"
-        tabindex="-1"
-        aria-describedby="reconcile-guide-sentence"
-        data-testid="reconcile-guide-title"
-      >
-        {{
-          'currentMonth.reconcile.guide.scenes.' + sceneName() + '.title'
-            | transloco
-        }}
-      </h2>
-      <p id="reconcile-guide-sentence" class="sentence">
-        {{
-          'currentMonth.reconcile.guide.scenes.' + sceneName() + '.body'
-            | transloco
-        }}
-      </p>
+    <div class="texts">
+      <!-- Focus lands on the title on open, so the first scene is read; later scenes are announced live. -->
+      <div class="text" aria-live="polite">
+        <h2
+          #title
+          class="title"
+          tabindex="-1"
+          aria-describedby="reconcile-guide-sentence"
+          data-testid="reconcile-guide-title"
+        >
+          {{
+            'currentMonth.reconcile.guide.scenes.' + sceneName() + '.title'
+              | transloco
+          }}
+        </h2>
+        <p id="reconcile-guide-sentence" class="sentence">
+          {{
+            'currentMonth.reconcile.guide.scenes.' + sceneName() + '.body'
+              | transloco
+          }}
+        </p>
+      </div>
+      <!-- Every scene's text, invisible in the same cell: the text keeps the longest one's height in any language and width, so the drawing above keeps one size. -->
+      @for (name of scenes; track name) {
+        <div class="text text-sizer" aria-hidden="true">
+          <p class="title">
+            {{
+              'currentMonth.reconcile.guide.scenes.' + name + '.title'
+                | transloco
+            }}
+          </p>
+          <p class="sentence">
+            {{
+              'currentMonth.reconcile.guide.scenes.' + name + '.body'
+                | transloco
+            }}
+          </p>
+        </div>
+      }
     </div>
 
     <div class="bottom">
@@ -119,6 +138,7 @@ import {
     :host {
       display: flex;
       flex-direction: column;
+      min-height: 0;
       padding: 0.5rem 1.75rem 1.5rem;
       /* One step of the choreography: delays are written as --i multiples of it. */
       --beat: var(--pulpe-motion-slow);
@@ -133,7 +153,6 @@ import {
       }
       .scene {
         flex: 1 1 0;
-        min-height: 12rem;
         max-height: 26rem;
       }
       .bottom {
@@ -153,17 +172,34 @@ import {
       min-height: 2.75rem;
       margin-right: -0.5rem;
     }
+    /* On a short screen the drawing gives up its height first, so the button below stays in view. */
     .scene {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      min-height: 22rem;
+      flex: 0 1 22rem;
+      min-height: 12rem;
+      /* Lets the drawing inside read the scene's height as 100cqh. */
+      container-type: size;
       margin-top: 0.5rem;
       padding: 1.25rem;
       border-radius: var(--pulpe-surface-radius-card);
       background: var(--mat-sys-surface-container);
     }
-    /* Room for the longest scene (two-line title and sentence), so the dialog keeps one height. */
+    /* 19.5rem is the tallest drawing at full size; tan(atan2(a, b)) gives a / b as a plain number, which calc() cannot do with two lengths. */
+    .scene > * {
+      zoom: min(1, tan(atan2(100cqh, 19.5rem)));
+    }
+    .texts {
+      display: grid;
+    }
+    .texts > * {
+      grid-area: 1 / 1;
+    }
+    .text-sizer {
+      visibility: hidden;
+    }
+    /* A floor, so the desktop dialog keeps its height in languages whose texts are all shorter (en, it). */
     .text {
       min-height: 9rem;
     }
