@@ -36,6 +36,6 @@ flowchart LR
 ## Build and release
 
 - Generate with XcodeGen, build/test through Xcode/GitHub Actions, and export for App Store Connect; no OTA path exists.
-- Android uses EAS for distributable builds and GitHub Actions for Maestro smoke flows; Expo Updates provides the OTA path within the configured runtime version.
-- Each production AAB reaches the Play internal track as a draft and is promoted by hand to the closed test, whose testers are a Google Group; the 12-testers/14-days gate, the webapp invite and its flag are in `android/docs-android/RELEASE.md#closed-test`.
+- Android builds its production AAB with `eas build --local` on a GitHub runner (EAS keeps the upload key and `versionCode`) and GitHub Actions runs the Maestro smoke flows; Expo Updates provides the OTA path within the configured runtime version.
+- `android-distribute.yml` uploads each production AAB to the Play internal track with fastlane and promotes it to the closed test, whose testers are a Google Group; the 12-testers/14-days gate, the webapp invite and its flag are in `android/docs-android/RELEASE.md#closed-test`.
 - Android mirrors the iOS feedback sheet, assistant connections and reminders. Feedback is stored under its own `platform` value, and every analytics event carries `platform: android` (`android/docs-android/ANALYTICS.md`).

@@ -1358,13 +1358,32 @@ test("Android diagnostics identify failed flows without printing their output", 
   }
 });
 
-test("the Android production build follows the production pointer", () => {
-  // `main` est le tronc : chaque merge de feature y arrive. Un build EAS
-  // déclenché depuis `main` consommerait le quota du plan Free et pousserait
-  // un brouillon Play à chaque feature.
-  const easProduction = read("android/.eas/workflows/deploy-production.yml");
-  assert.match(easProduction, /on:\n  push:\n    branches: \[production\]/);
-  assert.doesNotMatch(easProduction, /branches: \[main\]/);
+test("Android distribution is dispatched by hand and builds on the runner", () => {
+  // Un build cloud EAS consomme le quota mensuel du plan Free, et un
+  // déclencheur sur push publierait un AAB à chaque merge. Les pistes
+  // production et beta de Play restent vides tant que le test fermé dure.
+  const distribution = read(".github/workflows/android-distribute.yml");
+  const fastfile = read("android/fastlane/Fastfile");
+
+  assert.equal(
+    readOptional("android/.eas/workflows/deploy-production.yml"),
+    "",
+  );
+  assert.match(distribution, /^on:\n  workflow_dispatch:\n/m);
+  assert.doesNotMatch(distribution, /^ {2}(push|pull_request|schedule):/m);
+  assert.match(
+    distribution,
+    /eas-cli@\$\{EAS_CLI_VERSION\}" build [^\n]*\n\s+--local /,
+  );
+  for (const actionUse of distribution.matchAll(/^\s*uses:\s*([^\s#]+)/gm)) {
+    assert.match(actionUse[1], /@[0-9a-f]{40}$/, `unpinned: ${actionUse[1]}`);
+  }
+
+  const tracks = [...fastfile.matchAll(/track(?:_promote_to)?: "([^"]+)"/g)];
+  assert.ok(tracks.length > 0, "the Fastfile must name its Play tracks");
+  for (const [, track] of tracks) {
+    assert.ok(["internal", "alpha"].includes(track), `track ${track}`);
+  }
 });
 
 test("the boundaries upgrade keeps a modern explicit policy", () => {
