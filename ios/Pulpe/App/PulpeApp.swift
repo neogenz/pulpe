@@ -435,6 +435,7 @@ struct RootView: View {
                     appState.send(.biometricUnlockSucceeded)
                 }
             } : nil,
+            autoTriggersBiometric: !appState.biometricAskedBeforePinEntry,
             onForgotPin: { appState.send(.recoveryInitiated) },
             onLogout: { await appState.logout() }
         )
