@@ -42,6 +42,8 @@ import type { TransferWrite } from '../services/net-worth-store';
 
 export type TransferFormDialogData = {
   isFullScreen?: boolean;
+  /** Writes the transfer; the sheet stays open, with what was typed, until it answers `true`. */
+  save: (write: TransferWrite) => Promise<boolean>;
 } & (
   | { fromId: string; transfer?: undefined }
   | { transfer: AssetHistoryTransfer; fromId?: undefined }
@@ -265,8 +267,7 @@ export type TransferFormDialogData = {
   `,
 })
 export class TransferFormDialog {
-  readonly #dialogRef =
-    inject<MatDialogRef<TransferFormDialog, TransferWrite>>(MatDialogRef);
+  readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #netWorth = injectNetWorthResource();
   readonly #baseCurrency = inject(UserSettingsStore).currency;
@@ -502,8 +503,8 @@ export class TransferFormDialog {
     this.fromId.set(next);
   }
 
-  protected submit(): void {
-    if (!this.canSubmit()) return;
+  protected async submit(): Promise<void> {
+    if (!this.canSubmit() || this.#isSaving) return;
     const amount = this.amount() as number;
     const stored = this.#stored;
     const sentAt = this.#isToday()
@@ -516,7 +517,7 @@ export class TransferFormDialog {
         amount,
         ...(sentAt && { transferredAt: sentAt }),
       };
-      this.#dialogRef.close({ kind: 'create', transfer });
+      await this.#save({ kind: 'create', transfer });
       return;
     }
     const updates: AssetTransferUpdate = {
@@ -527,16 +528,25 @@ export class TransferFormDialog {
         !this.areAccountsLocked() && { toAssetId: this.toId() as string }),
       ...(this.#isDayChanged() && { transferredAt: sentAt ?? null }),
     };
-    this.#dialogRef.close(
-      Object.keys(updates).length > 0
-        ? { kind: 'update', id: stored.id, updates }
-        : undefined,
-    );
+    if (Object.keys(updates).length === 0) this.#dialogRef.close();
+    else await this.#save({ kind: 'update', id: stored.id, updates });
   }
 
-  protected confirmDelete(): void {
-    if (this.#stored)
-      this.#dialogRef.close({ kind: 'delete', id: this.#stored.id });
+  protected async confirmDelete(): Promise<void> {
+    if (this.#stored && !this.#isSaving)
+      await this.#save({ kind: 'delete', id: this.#stored.id });
+  }
+
+  // A guard, not a disabled button: a disabled button drops the keyboard focus to the page.
+  #isSaving = false;
+
+  async #save(write: TransferWrite): Promise<void> {
+    this.#isSaving = true;
+    try {
+      if (await this.#data.save(write)) this.#dialogRef.close();
+    } finally {
+      this.#isSaving = false;
+    }
   }
 
   protected cancel(): void {

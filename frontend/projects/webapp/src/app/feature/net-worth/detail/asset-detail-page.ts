@@ -543,8 +543,9 @@ export default class AssetDetailPage {
   async #openTransfer(
     data: { fromId: string } | { transfer: AssetHistoryTransfer },
   ): Promise<void> {
-    const write = await this.#dialogs.openTransfer(data);
-    if (write) await this.#attempt(() => this.netWorth.saveTransfer(write));
+    await this.#dialogs.openTransfer(data, (write) =>
+      this.#attempt(() => this.netWorth.saveTransfer(write)),
+    );
   }
 
   /** The real minus sign, as on the rows of « Mon patrimoine ». */

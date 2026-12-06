@@ -50,6 +50,7 @@ const stored = (
 
 describe('TransferFormDialog', () => {
   const close = vi.fn();
+  const save = vi.fn();
   const getNetWorth$ = vi.fn();
   const postHog = createMockPostHogService();
 
@@ -58,6 +59,8 @@ describe('TransferFormDialog', () => {
     vi.setSystemTime(NOW);
     TestBed.resetTestingModule();
     close.mockClear();
+    save.mockReset();
+    save.mockResolvedValue(true);
     getNetWorth$.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
   });
@@ -65,7 +68,7 @@ describe('TransferFormDialog', () => {
   afterEach(() => vi.useRealTimers());
 
   async function render(
-    data: TransferFormDialogData,
+    data: { fromId: string } | { transfer: AssetHistoryTransfer },
     assets: Asset[] = TRANSFER_ASSETS,
   ): Promise<ComponentFixture<TransferFormDialog>> {
     const response = netWorthResponse(assets);
@@ -81,7 +84,10 @@ describe('TransferFormDialog', () => {
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { ...data, save } satisfies TransferFormDialogData,
+        },
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
@@ -191,7 +197,7 @@ describe('TransferFormDialog', () => {
         'Revolut : 200 → 800',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'create',
         transfer: {
           fromAssetId: COMPTE_COURANT.id,
@@ -199,6 +205,47 @@ describe('TransferFormDialog', () => {
           amount: 600,
         },
       });
+    });
+
+    it('stays open with what was typed when the write is refused, and closes once it goes through', async () => {
+      save.mockResolvedValueOnce(false);
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      const write = {
+        kind: 'create',
+        transfer: {
+          fromAssetId: COMPTE_COURANT.id,
+          toAssetId: REVOLUT_TRANSFER.id,
+          amount: 600,
+        },
+      };
+      expect(save.mock.calls).toEqual([[write], [write]]);
+      expect(close).toHaveBeenCalledWith();
+    });
+
+    it('writes once when « Noter le virement » is pressed again while the write is pending', async () => {
+      let answer!: (isSaved: boolean) => void;
+      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      submit(fixture).click();
+      answer(true);
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledOnce();
     });
 
     it('CA4: says the separated accounts are not offered, and swaps when « De » takes the account of « Vers »', async () => {
@@ -298,7 +345,7 @@ describe('TransferFormDialog', () => {
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'create',
         transfer: {
           fromAssetId: COMPTE_COURANT.id,
@@ -352,7 +399,7 @@ describe('TransferFormDialog', () => {
         'Revolut : 800 → 900',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 700 },
@@ -364,7 +411,8 @@ describe('TransferFormDialog', () => {
 
       submit(fixture).click();
 
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(save).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledWith();
     });
 
     it('changing « De » keeps the stored « Vers » only while the pair stays valid, and sends both accounts', async () => {
@@ -378,7 +426,7 @@ describe('TransferFormDialog', () => {
       expect(select(fixture, 'from')).toBe('Livret');
       expect(select(fixture, 'to')).toBe('Revolut');
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { fromAssetId: 'e1' },
@@ -395,7 +443,7 @@ describe('TransferFormDialog', () => {
       setDate(fixture, NOW);
       submit(fixture).click();
 
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { transferredAt: null },
@@ -420,7 +468,7 @@ describe('TransferFormDialog', () => {
       ]);
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
-      expect(close).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
     });
 
     it('moves the focus to the confirm button, then back to the delete button', async () => {
@@ -483,7 +531,7 @@ describe('TransferFormDialog', () => {
       expect(byTestId(fixture, 'transfer-delete-button')).not.toBeNull();
       await type(fixture, 'transfer-amount-input', '700');
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 700 },
@@ -530,7 +578,7 @@ describe('TransferFormDialog', () => {
         'Chantier Martin : 3’000 → 3’500',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 3500 },

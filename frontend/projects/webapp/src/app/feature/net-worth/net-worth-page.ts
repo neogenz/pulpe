@@ -533,8 +533,9 @@ export default class NetWorthPage {
         return;
       }
       case 'transfer': {
-        const write = await this.#dialogs.openTransfer({ fromId: asset.id });
-        if (write) await this.#attempt(() => this.store.saveTransfer(write));
+        await this.#dialogs.openTransfer({ fromId: asset.id }, (write) =>
+          this.#attempt(() => this.store.saveTransfer(write)),
+        );
         return;
       }
       case 'archive':

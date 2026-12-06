@@ -77,7 +77,7 @@ export class NetWorthStore {
     onError: () => this.#api.cache.invalidate(['assets']),
   });
 
-  /** True while a write is in flight; a second one is dropped meanwhile. */
+  /** True while a write is in flight; a second one is not written meanwhile. */
   readonly isSaving = this.#write.isPending;
 
   refresh(): void {
@@ -130,17 +130,21 @@ export class NetWorthStore {
   }
 
   addTransfer(transfer: AssetTransferCreate): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.createTransfer$(transfer)));
+    return this.#run(
+      () => firstValueFrom(this.#api.createTransfer$(transfer)),
+      true,
+    );
   }
 
   updateTransfer(id: string, updates: AssetTransferUpdate): Promise<void> {
-    return this.#run(() =>
-      firstValueFrom(this.#api.updateTransfer$(id, updates)),
+    return this.#run(
+      () => firstValueFrom(this.#api.updateTransfer$(id, updates)),
+      true,
     );
   }
 
   removeTransfer(id: string): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.deleteTransfer$(id)));
+    return this.#run(() => firstValueFrom(this.#api.deleteTransfer$(id)), true);
   }
 
   deleteAsset(id: string): Promise<void> {
@@ -157,7 +161,7 @@ export class NetWorthStore {
    * Resolves once the write is done and the asset cache invalidated; the
    * refetch lands after. Throws on failure. Ignored while another write is in
    * flight, so a double click never records twice. With `isRefusedWhenBusy`
-   * the skipped write throws instead: the asset form must not close as saved.
+   * the skipped write throws instead: a form must not close as saved.
    */
   async #run(
     run: () => Promise<unknown>,

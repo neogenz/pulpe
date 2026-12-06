@@ -75,18 +75,20 @@ export class NetWorthDialogService {
     });
   }
 
-  /** Resolves with what to write, or nothing when the sheet was left or untouched. */
+  /** The sheet stays open until `save` answers `true`; a left or untouched sheet never calls it. */
   async openTransfer(
     data: { fromId: string } | { transfer: AssetHistoryTransfer },
-  ): Promise<TransferWrite | undefined> {
+    save: (write: TransferWrite) => Promise<boolean>,
+  ): Promise<void> {
     const dialogRef = this.#dialog.open(TransferFormDialog, {
       data: {
         ...data,
+        save,
         isFullScreen: this.#breakpoints.isMatched(Breakpoints.Handset),
       } as TransferFormDialogData,
       ...this.#size(),
     });
-    return firstValueFrom(dialogRef.afterClosed());
+    await firstValueFrom(dialogRef.afterClosed());
   }
 
   /** Resolves with `'add'` when the explainer ends on « Ajouter mon premier compte ». */
