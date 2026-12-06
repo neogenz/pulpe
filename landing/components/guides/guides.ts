@@ -67,7 +67,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       "YNAB est en dollars et en anglais. Voici les alternatives suisses, gratuites ou en francs, pour planifier son budget sans compte bancaire branché.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-08-18",
+    updatedAt: "2026-12-06",
     readingMinutes: 8,
   },
   {
@@ -85,7 +85,7 @@ export const GUIDES: readonly Guide[] = [
     description:
       "Deux apps suisses sans connexion bancaire obligatoire. L’une importe tes CSV et propose une IA. L’autre projette tes mois à venir, gratuitement et sans plafond.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-08-18",
+    updatedAt: "2026-12-06",
     readingMinutes: 6,
   },
   {
