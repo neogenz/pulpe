@@ -55,6 +55,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
               url: absolute(
                 localizedPath(locale, GUIDE_CHROMES[locale].sectionPath),
               ),
+              lastModified: GUIDES_BY_LOCALE[locale]
+                .map((guide) => guide.updatedAt)
+                .reduce((latest, date) => (date > latest ? date : latest)),
             },
           ]
         : []),

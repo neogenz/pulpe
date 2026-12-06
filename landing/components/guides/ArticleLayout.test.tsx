@@ -659,8 +659,10 @@ describe("German advice discovery", () => {
 
 describe("Budget app comparison", () => {
   it("sources every app on an https page and fills each language", async () => {
-    const { BUDGET_APPS } = await import("./budgetApps");
+    const { BUDGET_APPS, NO_BANK_APPS } = await import("./budgetApps");
     assert.equal(BUDGET_APPS.length, 10);
+    // The no-bank pages say « six apps » in their copy.
+    assert.equal(NO_BANK_APPS.length, 6);
     for (const app of BUDGET_APPS) {
       assert.match(app.source, /^https:\/\//, app.name);
       for (const field of [
@@ -680,7 +682,7 @@ describe("Budget app comparison", () => {
 
   it("publishes the Italian version with its hub in the sitemap", () => {
     const urls = sitemap().map((entry) => entry.url);
-    assert.ok(urls.includes("https://pulpe.app/it/guida-budget"));
+    assert.ok(urls.some((url) => url === "https://pulpe.app/it/guida-budget"));
     const italian = sitemap().find(
       (entry) =>
         entry.url ===

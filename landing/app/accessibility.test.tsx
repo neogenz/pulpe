@@ -1804,12 +1804,15 @@ describe("landing accessibility contracts", () => {
     assert.match(frDict.support.guidesHeading, /Bien démarrer avec Pulpe/);
     assert.doesNotMatch(frDict.support.guidesHeading, /Guides pour utiliser/);
     assert.equal(frDict.footer.links.support, "FAQ et tutoriels");
-    // Les conseils budget n'existent qu'en français : leur libellé vit dans le
-    // code, et le lien se retire des trois autres langues.
+    // Chaque hub de conseils n'existe que dans sa langue : son lien se retire
+    // des autres footers. `[^}]*` reste dans l'objet du lien, sinon le
+    // `onlyIn` d'un lien voisin ferait passer le test.
     assert.match(
       componentSources.footer,
-      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[\s\S]*onlyIn: "fr"/,
+      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[^}]*onlyIn: "fr"/,
     );
+    assert.match(componentSources.footer, /id: "deGuides",[^}]*onlyIn: "de"/);
+    assert.match(componentSources.footer, /id: "itGuides",[^}]*onlyIn: "it"/);
     // Les deux tutoriels sont listés depuis leur constante de route : le
     // sitemap et les `hreflang` partent de la même table, donc une carte ne
     // peut plus pointer vers une URL que le site ne sert pas.
