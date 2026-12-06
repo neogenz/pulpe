@@ -1,4 +1,5 @@
 import {
+  API_ERROR_CODES,
   type Asset,
   type AssetBudgetImpact,
   CURRENCY_METADATA,
@@ -18,6 +19,7 @@ import {
   useTheme,
 } from "react-native-paper";
 
+import { isApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
@@ -124,7 +126,10 @@ export function AssetFormSheet({
     );
 
   // The separated accounts whose money is on this one: its bank balance holds theirs.
-  const held = asset === undefined ? [] : heldBy(assets, asset);
+  // Frozen at opening, like the amount typed from it: a later net worth must not change what saving subtracts.
+  const [held] = useState(() =>
+    asset === undefined ? [] : heldBy(assets, asset),
+  );
 
   const [draft, setDraft] = useState(() => {
     if (asset !== undefined) return assetDraftFrom(asset, held);
@@ -134,7 +139,9 @@ export function AssetFormSheet({
   const [typedType, setTypedType] = useState("");
   const [isTypingType, setTypingType] = useState(false);
   const [isSaving, setSaving] = useState(false);
-  const [hasFailed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"generic" | "needsBudget" | null>(
+    null,
+  );
   const [hasTouchedName, setTouchedName] = useState(false);
   // The announcement over the form; `impact` is null when the dry run failed.
   const [announcement, setAnnouncement] = useState<{
@@ -219,7 +226,7 @@ export function AssetFormSheet({
     if (asset === undefined || newSide === undefined) return void save();
 
     setSaving(true);
-    setFailed(false);
+    setFailure(null);
     try {
       const impact = await fetchAssetBudgetImpact(asset.id, newSide);
       if (impact.movementCount === 0) return void save();
@@ -233,7 +240,7 @@ export function AssetFormSheet({
   async function save() {
     if (draft.category === null) return;
     setSaving(true);
-    setFailed(false);
+    setFailure(null);
     try {
       if (asset === undefined) {
         const categoryId = await resolveCategoryId(draft.category);
@@ -265,11 +272,21 @@ export function AssetFormSheet({
       }
       hapticSuccess();
       onDismiss();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(
+        isApiError(error) &&
+          error.code === API_ERROR_CODES.ASSET_FUNDING_NEEDS_BUDGET
+          ? "needsBudget"
+          : "generic",
+      );
       setSaving(false);
     }
   }
+
+  const failureMessage =
+    failure === "needsBudget"
+      ? t("netWorth.form.fundingNeedsBudget")
+      : t("netWorth.saveError");
 
   const nameError =
     hasTouchedName && draft.name.trim() === ""
@@ -280,7 +297,10 @@ export function AssetFormSheet({
   // Only while the account stays in the budget: leaving it, the figure typed is its own.
   const showsBankBreakdown = held.length > 0 && draft.countsInBudget;
   const budgetPart = showsBankBreakdown ? budgetShare(draft, held) : null;
-  const asksHolding = draft.direction === "own" && !draft.countsInBudget;
+  const asksHolding =
+    draft.direction === "own" &&
+    !draft.countsInBudget &&
+    holdingChoices(assets, draft, asset).own.length > 0;
   const funding = fundingChoices(assets, draft);
   const asksFunding =
     !isEditing &&
@@ -348,8 +368,8 @@ export function AssetFormSheet({
         }
         footer={
           <>
-            {hasFailed && (
-              <FieldError visible>{t("netWorth.saveError")}</FieldError>
+            {failure !== null && (
+              <FieldError visible>{failureMessage}</FieldError>
             )}
             <Button
               mode="contained"
@@ -466,6 +486,7 @@ export function AssetFormSheet({
                 testID="counts-in-budget"
                 value={draft.countsInBudget}
                 onValueChange={changeCountsInBudget}
+                disabled={isSaving}
                 accessibilityLabel={t("netWorth.form.countsInBudget")}
               />
             </View>
@@ -734,8 +755,8 @@ export function AssetFormSheet({
           error={
             announcement.impact === null
               ? t("netWorth.form.impactError")
-              : hasFailed
-                ? t("netWorth.saveError")
+              : failure !== null
+                ? failureMessage
                 : null
           }
         />

@@ -53,6 +53,7 @@ import {
 import {
   propagationBudgetCount,
   propagationCurrentPeriod,
+  templateLineCount,
 } from "@/features/templates/template-vm";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
@@ -476,7 +477,10 @@ export default function TemplateDetailScreen() {
           <Dialog.Content>
             <Text variant="bodyMedium">
               {t("templates.detail.deleteTemplateBody", {
-                count: list.length,
+                count: templateLineCount({
+                  lines: list,
+                  separatedAccounts: separatedLines,
+                }),
               })}
             </Text>
             {removeTemplate.isError && (

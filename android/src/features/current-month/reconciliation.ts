@@ -216,8 +216,14 @@ export function buildComparison(input: {
       },
     ];
   });
-  // What the « À pointer » page lists: unchecked movements and prévisions, savings withdrawals aside.
-  const chosenUnchecked = separated && chosenUncheckedMovements(separated);
+  // What the « À pointer » page lists: this month's unchecked movements and prévisions, savings withdrawals aside. Earlier months are not on that page.
+  const chosenUnchecked =
+    separated &&
+    chosenUncheckedMovements({
+      ...separated,
+      budgetLines: input.separatedAccounts.flatMap((s) => s.budgetLines),
+      transactions: input.separatedAccounts.flatMap((s) => s.transactions),
+    });
   const toCheckCount =
     [...transactions, ...(chosenUnchecked?.transactions ?? [])].filter(
       (transaction) => transaction.checkedAt === null,
@@ -274,7 +280,9 @@ export function buildComparison(input: {
       input.offered ?? [],
       chosen.map(({ id }) => id),
     ),
-    othersCount: toCheckCount - suggestions.length,
+    othersCount:
+      toCheckCount -
+      suggestions.filter(({ earlier }) => earlier === null).length,
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({
       available: input.available,

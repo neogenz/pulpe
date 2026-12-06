@@ -408,6 +408,29 @@ describe("buildComparison", () => {
         expect(unchosen.othersCount).toBe(0);
       });
 
+      it("does not count an earlier row the page never lists among the others", () => {
+        const wrongWay = {
+          ...october,
+          id: "t-wrong-way",
+          kind: "income" as const,
+        };
+        const comparison = buildComparison({
+          ...atBank,
+          onAccountsCents: 2_300_000,
+          earlier: {
+            ...earlierOf(2026),
+            months: [
+              {
+                ...earlierOf(2026).months[0],
+                separatedAccounts: [section(DUPONT, [wrongWay])],
+              },
+            ],
+          },
+        });
+
+        expect(comparison.othersCount).toBe(0);
+      });
+
       it("leaves this month's rows without a month", () => {
         expect(
           buildComparison({

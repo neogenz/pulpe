@@ -11,6 +11,7 @@ import {
   propagationCurrentPeriod,
   type TemplateUsage,
   templateAvailable,
+  templateLineCount,
   templateLineSections,
   templateStartEffect,
 } from "./template-vm";
@@ -273,5 +274,16 @@ describe("templateStartEffect (PUL-389 CA21)", () => {
       after: 6000,
       tone: "neutral",
     });
+  });
+});
+
+describe("templateLineCount", () => {
+  it("counts the lines of the separated accounts with the budget's", () => {
+    const view = {
+      lines: [line(), line()],
+      separatedAccounts: [{ lines: [line()] }, { lines: [line(), line()] }],
+    };
+
+    expect(templateLineCount(view)).toBe(5);
   });
 });

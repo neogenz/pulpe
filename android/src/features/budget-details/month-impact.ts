@@ -96,23 +96,6 @@ export function impactBetween(
   };
 }
 
-/**
- * Taking one prévision out of the month: its movements stay, Hors prévision —
- * `BudgetDataStore.impactOfRemoving`.
- */
-export function impactOfRemoving(
-  ledger: MonthLedger,
-  lineId: string,
-): DisponibleImpact {
-  const lines = ledger.lines.filter((line) => line.id !== lineId);
-  const transactions = ledger.transactions.map((transaction) =>
-    transaction.budgetLineId === lineId
-      ? { ...transaction, budgetLineId: null }
-      : transaction,
-  );
-  return impactBetween(ledger, { ...ledger, lines, transactions });
-}
-
 /** The same month with one prévision planned at another amount. */
 export function replacingAmount(
   ledger: MonthLedger,

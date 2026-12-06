@@ -373,3 +373,64 @@ describe("a failed toggle", () => {
     await hook.unmount();
   });
 });
+
+describe("a separated account's row", () => {
+  const details = (carreleurCheckedAt: string | null) =>
+    ({
+      budget: {},
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [
+        {
+          accountId: "dupont",
+          accountName: "Chantier Dupont",
+          budgetLines: [{ id: "carreleur", checkedAt: carreleurCheckedAt }],
+          transactions: [],
+        },
+      ],
+    }) as unknown as BudgetDetails;
+
+  async function tapCarreleur(outcome: "succeed" | "fail") {
+    const client = new QueryClient({
+      defaultOptions: {
+        mutations: { retry: false, gcTime: Infinity },
+        queries: { retry: false },
+      },
+    });
+    jest.spyOn(client, "invalidateQueries").mockResolvedValue(undefined);
+    client.setQueryData(budgetKeys.detail("budget-1"), details(null));
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const hook = await renderHook(() => useToggleCheck("budget-1"), {
+      wrapper,
+    });
+    if (outcome === "fail") {
+      jest.mocked(toggleCheck).mockRejectedValueOnce(new Error("down"));
+    }
+    const target: CheckTarget = { source: "budgetLine", sourceId: "carreleur" };
+    await act(() => hook.result.current.mutate(target));
+    await waitFor(() => expect(hook.result.current.isIdle).toBe(false));
+    await waitFor(() => expect(hook.result.current.isPending).toBe(false));
+    const row = () =>
+      client.getQueryData<BudgetDetails>(budgetKeys.detail("budget-1"))
+        ?.separatedAccounts[0].budgetLines[0].checkedAt;
+    return { row, hook, client };
+  }
+
+  it("points it in place", async () => {
+    const { row, hook, client } = await tapCarreleur("succeed");
+
+    expect(row()).not.toBeNull();
+    await hook.unmount();
+    client.clear();
+  });
+
+  it("puts it back when the pointing fails", async () => {
+    const { row, hook, client } = await tapCarreleur("fail");
+
+    expect(row()).toBeNull();
+    await hook.unmount();
+    client.clear();
+  });
+});

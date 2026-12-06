@@ -56,11 +56,13 @@ const mockFollow = { mutate: jest.fn(), reset: jest.fn(), isError: false };
 const mockNetWorth: {
   isOn: boolean;
   isFetching: boolean;
+  isError: boolean;
   data: NetWorth | undefined;
   refetch: jest.Mock;
 } = {
   isOn: false,
   isFetching: false,
+  isError: false,
   data: undefined,
   refetch: jest.fn(() => Promise.resolve({ isError: false })),
 };
@@ -74,12 +76,14 @@ function offer(linked: LinkedAccounts | null | undefined) {
 }
 jest.mock("@/features/net-worth/net-worth-queries", () => ({
   useFollowAccounts: () => mockFollow,
-  useNetWorth: () => mockNetWorth,
+  // A fresh object per render, as react-query gives: the memoized hooks see a change.
+  useNetWorth: () => ({ ...mockNetWorth }),
 }));
 // The earlier months' read is the hook's own spec; here it only has to answer.
 const mockEarlier = {
   months: [] as EarlierSeparatedMonth[],
   reread: jest.fn(() => Promise.resolve()),
+  clear: jest.fn(),
 };
 const mockEarlierEnabled = jest.fn();
 jest.mock("../reconcile-linked-accounts", () => ({
@@ -484,6 +488,7 @@ beforeEach(() => {
   Object.assign(mockCreate, { isPending: false, isError: false });
   mockFollow.isError = false;
   mockEarlier.months = [];
+  mockNetWorth.isError = false;
   mockCreateHook = () => mockCreate;
   mockPayDay = null;
   offer(null);
@@ -1903,6 +1908,28 @@ describe("separated accounts (PUL-391)", () => {
       expect(mockCreate.mutate).toHaveBeenCalledTimes(1);
     });
 
+    it("warns when the opening read failed, and a retry that reads clears it", async () => {
+      offered(dupont);
+      mockNetWorth.isError = true;
+      const { props, view: pending } = renderSheet(
+        FIVE_THOUSAND,
+        [],
+        [],
+        false,
+        [section("dupont", [carreleur])],
+      );
+      const view = await pending;
+      await choose(view, "dupont");
+      await reachVerdict(view, "22000");
+      expect(view.getByText(STALE)).toBeTruthy();
+
+      await fireEvent.press(view.getByText(RETRY));
+      // The read succeeded: react-query clears `isError` and renders again.
+      mockNetWorth.isError = false;
+      await view.rerender(<ReconcileAccountsSheet {...props} />);
+      expect(view.queryByText(STALE)).toBeNull();
+    });
+
     it("hides the failure while nothing is chosen, and shows it again when the re-read on choosing fails", async () => {
       const view = await pointCarreleur();
       expect(view.getByText(STALE)).toBeTruthy();
@@ -1949,6 +1976,14 @@ describe("separated accounts (PUL-391)", () => {
       ).toBeTruthy();
       expect(view.queryByText(STALE)).toBeNull();
     });
+  });
+
+  it("forgets the earlier months read when the sheet closes", async () => {
+    const { props, view: pending } = renderSheet(FIVE_THOUSAND);
+    const view = await pending;
+    await fireEvent.press(view.getByLabelText("scrim"));
+    expect(props.onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockEarlier.clear).toHaveBeenCalled();
   });
 
   it("reads the values again when an account is chosen, for a pointing done before (CA5)", async () => {

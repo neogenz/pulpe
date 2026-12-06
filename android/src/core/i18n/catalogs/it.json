@@ -1383,7 +1383,8 @@
       "fundedFromBudget": "Questi soldi contano già nel tuo budget?",
       "fundedFromBudgetYes": "Sì",
       "fundedFromBudgetNo": "No",
-      "fundedFromBudgetYesEffect": "Lo registro come spesa questo mese: il tuo disponibile scende di %{amount}."
+      "fundedFromBudgetYesEffect": "Lo registro come spesa questo mese: il tuo disponibile scende di %{amount}.",
+      "fundingNeedsBudget": "Questo mese non ha ancora un budget: crealo prima, oppure rispondi «No»."
     },
     "starter": {
       "accounts": "Conti",

@@ -1,5 +1,10 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
-import type { Asset, AssetBudgetImpact, NetWorth } from "pulpe-shared";
+import {
+  API_ERROR_CODES,
+  type Asset,
+  type AssetBudgetImpact,
+  type NetWorth,
+} from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import {
@@ -10,6 +15,8 @@ import {
   separatedAccounts,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
+
+import { ApiError } from "@/core/api/api-error";
 
 import { fetchAssetBudgetImpact } from "../net-worth-api";
 import { AssetFormSheet } from "./asset-form-sheet";
@@ -343,6 +350,16 @@ describe("the announcement before saving a side change (PUL-390)", () => {
     expect(fetchAssetBudgetImpact).not.toHaveBeenCalled();
   });
 
+  it("locks the setting while the budget impact is being read", async () => {
+    jest.mocked(fetchAssetBudgetImpact).mockReturnValue(new Promise(() => {}));
+    const { view } = await editAccount(courant);
+
+    await fireEvent(view.getByLabelText(countsLabel), "valueChange", false);
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    expect(view.getByTestId("counts-in-budget")).toBeDisabled();
+  });
+
   it("shows an error and cannot confirm when the dry run fails", async () => {
     jest.mocked(fetchAssetBudgetImpact).mockRejectedValue(new Error("down"));
     const { view } = await editAccount(courant);
@@ -575,6 +592,30 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
 
       await waitFor(() => expect(onDismiss).toHaveBeenCalled());
       expect(created()).toMatchObject({ fundedFromBudget: false });
+    });
+
+    it("says the month has no budget, and keeps what was typed, when the server refuses « Oui »", async () => {
+      mockMutation.mutateAsync.mockRejectedValue(
+        new ApiError(
+          "no budget",
+          API_ERROR_CODES.ASSET_FUNDING_NEEDS_BUDGET,
+          422,
+          undefined,
+        ),
+      );
+      const { view, onDismiss } = await create();
+      await setApart(view);
+      await fund(view);
+      await fireEvent.press(view.getByText("Oui"));
+      await fireEvent.press(view.getByText("Ajouter"));
+
+      expect(
+        await view.findByText(
+          "Ce mois n'a pas encore de budget : crée-le d'abord, ou réponds « Non ».",
+        ),
+      ).toBeTruthy();
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(view.getByDisplayValue("Chantier Martin")).toBeTruthy();
     });
 
     it("lets the holder differ from the source", async () => {
@@ -894,6 +935,24 @@ describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
     expect(view.queryByTestId("holding-account")).toBeNull();
   });
 
+  it("hides the field when no account can hold the money", async () => {
+    const asset = accounts.find(({ id }) => id === DUPONT) as Asset;
+    const view = await render(
+      <PaperProvider>
+        <AssetFormSheet
+          asset={asset}
+          netWorth={{ ...worth, assets: [asset] }}
+          baseCurrency="CHF"
+          onDismiss={jest.fn()}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.queryByTestId("holding-account")).toBeNull();
+  });
+
   it("sends the holder alone when it changes, then null for « Aucun »", async () => {
     const { view, onDismiss } = await editOf(DUPONT);
 
@@ -916,6 +975,33 @@ describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
     expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
       assetId: DUPONT,
       changes: { holdingAccountId: null },
+    });
+  });
+
+  it("writes no value on a rename when the net worth loads after the form opened", async () => {
+    const asset = accounts.find(({ id }) => id === COMPTE_COURANT) as Asset;
+    const sheet = (netWorth: NetWorth | undefined) => (
+      <PaperProvider>
+        <AssetFormSheet
+          asset={asset}
+          netWorth={netWorth}
+          baseCurrency="CHF"
+          onDismiss={jest.fn()}
+          onToggleArchive={jest.fn()}
+          onDelete={jest.fn()}
+        />
+      </PaperProvider>
+    );
+    const view = await render(sheet(undefined));
+    await view.rerender(sheet(worth));
+    await fireEvent.changeText(view.getByDisplayValue(asset.name), "Renommé");
+    await fireEvent.press(view.getByText("Enregistrer"));
+
+    await waitFor(() => expect(mockMutation.mutateAsync).toHaveBeenCalled());
+    expect(mockMutation.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockMutation.mutateAsync).toHaveBeenCalledWith({
+      assetId: COMPTE_COURANT,
+      changes: { name: "Renommé" },
     });
   });
 

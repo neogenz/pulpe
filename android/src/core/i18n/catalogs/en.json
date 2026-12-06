@@ -1383,7 +1383,8 @@
       "fundedFromBudget": "Does this money already count in your budget?",
       "fundedFromBudgetYes": "Yes",
       "fundedFromBudgetNo": "No",
-      "fundedFromBudgetYesEffect": "I record it as an expense this month: your available amount drops by %{amount}."
+      "fundedFromBudgetYesEffect": "I record it as an expense this month: your available amount drops by %{amount}.",
+      "fundingNeedsBudget": "This month has no budget yet: create it first, or answer “No”."
     },
     "starter": {
       "accounts": "Accounts",

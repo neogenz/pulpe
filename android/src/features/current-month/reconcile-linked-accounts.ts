@@ -6,7 +6,7 @@ import {
   FEATURE_FLAGS,
   type SupportedCurrency,
 } from "pulpe-shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { useFeatureFlag } from "@/core/observability/feature-flags";
@@ -64,6 +64,8 @@ export function useReconcileSeparatedAccounts(
     : [];
   return {
     accounts: isEnabled ? accounts : [],
+    // The opening read failed: the cached values may be older than the budget's pointings.
+    readFailed: isEnabled && netWorth.isError && !netWorth.isFetching,
     // `refetch` ignores `enabled`: with the flag off nothing is read.
     // True once the values are the server's; false when the read failed and the old ones stay.
     reread: async () => !isEnabled || !(await refetch()).isError,
@@ -79,6 +81,7 @@ export function useEarlierSeparatedMovements(
   budgetId: string,
   isEnabled: boolean,
 ) {
+  const queryClient = useQueryClient();
   const { data, refetch } = useQuery({
     queryKey: budgetKeys.earlierSeparated(budgetId),
     queryFn: () => fetchEarlierSeparatedMovements(budgetId),
@@ -87,5 +90,13 @@ export function useEarlierSeparatedMovements(
   });
   // A failed re-read keeps the last months read: react-query keeps `data` on error.
   const months: EarlierSeparatedMonth[] = data ?? [];
-  return { months, reread: () => refetch() };
+  return {
+    months,
+    reread: () => refetch(),
+    // Pointings change this list without invalidating it: a closed comparison must not show it again.
+    clear: () =>
+      queryClient.removeQueries({
+        queryKey: budgetKeys.earlierSeparated(budgetId),
+      }),
+  };
 }

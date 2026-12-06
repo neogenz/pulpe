@@ -172,10 +172,11 @@ export function ReconcileAccountsSheet({
   }, [isVisible]);
   const linked = useReconcileLinkedAccounts(isVisible, currency);
   // Read live, unlike the balance lines: their values move with each pointing.
-  const { accounts: separated, reread } = useReconcileSeparatedAccounts(
-    isVisible,
-    currency,
-  );
+  const {
+    accounts: separated,
+    reread,
+    readFailed,
+  } = useReconcileSeparatedAccounts(isVisible, currency);
   // Set by hand in « Choisir » (or « Oui, le retirer »), this comparison's only, per account: an account without one follows the balances typed.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   // The accounts of Mon patrimoine compared as of the last render: when one enters or leaves, what it holds follows it again.
@@ -228,7 +229,7 @@ export function ReconcileAccountsSheet({
   function setChosen(id: string, isChosen: boolean) {
     setOverrides((current) => ({ ...current, [id]: isChosen }));
   }
-  const isRereadStale = hasRereadFailed && chosen.length > 0;
+  const isRereadStale = (hasRereadFailed || readFailed) && chosen.length > 0;
   // My accounts as this opening found them: its rows are seeded once, and a
   // refetch never reshuffles them. `undefined` until they are read, `null`
   // when « Mon patrimoine » is off: plain lines, nothing written there.
@@ -359,6 +360,7 @@ export function ReconcileAccountsSheet({
     setRows([FIRST_ROW]);
     setSeparatedOpen(false);
     setPointedEarlierIds([]);
+    earlier.clear();
     setAddOpen(false);
     setFocusRowId(null);
     setLeftRowIds(new Set());

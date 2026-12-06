@@ -165,7 +165,12 @@ export function ReconcileCompareStep({
       </View>
 
       {isRereadFailed && (
-        <View style={styles.stale} testID="reconcile-stale">
+        <View
+          style={styles.stale}
+          testID="reconcile-stale"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           <Text variant="bodyMedium" style={styles.grow}>
             {t("home.reconcile.compare.separatedStale")}
           </Text>

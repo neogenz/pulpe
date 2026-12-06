@@ -21,6 +21,17 @@ import {
 /** Same ceiling as iOS (`AppConfiguration.maxTemplates`). */
 export const MAX_TEMPLATES = 5;
 
+/** Every line the template holds, the budget's and the separated accounts': all of them go with it. */
+export function templateLineCount(view: {
+  lines: readonly unknown[];
+  separatedAccounts: readonly { lines: readonly unknown[] }[];
+}): number {
+  return view.separatedAccounts.reduce(
+    (total, account) => total + account.lines.length,
+    view.lines.length,
+  );
+}
+
 export type TemplateUsage = TemplateUsageResponse["data"];
 
 /** Income first, then what leaves — the order every other screen reads in. */

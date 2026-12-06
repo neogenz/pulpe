@@ -27,10 +27,11 @@ const OCTOBER = {
   separatedAccounts: [],
 };
 
+const client = new QueryClient({
+  defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+});
+
 function render(isEnabled: boolean) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -39,7 +40,10 @@ function render(isEnabled: boolean) {
   });
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  client.clear();
+});
 
 describe("useEarlierSeparatedMovements", () => {
   it("reads the months before the budget once enabled", async () => {
@@ -75,5 +79,14 @@ describe("useEarlierSeparatedMovements", () => {
 
     await waitFor(() => expect(fetchEarlier).toHaveBeenCalled());
     await waitFor(() => expect(result.current.months).toEqual([]));
+  });
+
+  it("forgets the months read once cleared", async () => {
+    fetchEarlier.mockResolvedValue([OCTOBER]);
+    const { result } = await render(true);
+    await waitFor(() => expect(result.current.months).toEqual([OCTOBER]));
+
+    await act(async () => result.current.clear());
+    expect(client.getQueryData(["earlier", "budget-1"])).toBeUndefined();
   });
 });

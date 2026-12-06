@@ -124,6 +124,17 @@ it("lists the happy path's suggestions in order, each with where it comes from",
   );
 });
 
+it("announces the stale-values warning to a screen reader", async () => {
+  const view = await renderStep(buildComparison(happyPath), {
+    isRereadFailed: true,
+  }).view;
+
+  expect(view.getByTestId("reconcile-stale")).toHaveProp(
+    "accessibilityLiveRegion",
+    "polite",
+  );
+});
+
 it("puts each amount under its words at a large font, and lets « Voir les autres » wrap", async () => {
   // A refund cannot explain money missing: it stays for « Voir les autres ».
   const refund = {
