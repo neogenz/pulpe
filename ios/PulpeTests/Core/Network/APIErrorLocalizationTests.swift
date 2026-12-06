@@ -90,6 +90,10 @@ struct APIErrorLocalizationTests {
         ("ERR_ASSET_CREATE_FAILED", "L'ajout a échoué — réessaie"),
         ("ERR_ASSET_UPDATE_FAILED", "La modification a échoué — réessaie"),
         ("ERR_ASSET_DELETE_FAILED", "La suppression a échoué — réessaie"),
+        (
+            "ERR_ASSET_FUNDING_NEEDS_BUDGET",
+            "Ce mois n'a pas encore de budget : crée-le d'abord, ou réponds « Non »."
+        ),
     ])
     func from_assetCode_mapsToItsFrenchMessage_andTranslatesElsewhere(code: String, french: String) {
         let error = APIError.from(code: code, message: "English server message", statusCode: 400)

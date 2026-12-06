@@ -8,7 +8,9 @@ import Observation
 @Observable @MainActor
 final class ReconcileAccountsFlow {
     /// Form input, bound field by field.
-    var accounts: [AccountReconciliation.Account]
+    var accounts: [AccountReconciliation.Account] {
+        didSet { forgetOverridesOnHoldersChange() }
+    }
     /// « Écart avec mes comptes », in the interface language: the name of the one entry I can note.
     private let entryName: String
 
@@ -40,29 +42,48 @@ final class ReconcileAccountsFlow {
     private(set) var step = Step.accounts
 
     /// What finishing writes to « Mon patrimoine »: the accounts I finish with are the ones
-    /// followed. The twin of the web `planAccountLinks`.
+    /// followed, with no balance (PUL-391 CA9). The twin of the web `planAccountLinks`.
     struct LinkPlan: Equatable {
         /// Accounts picked here that were not followed yet.
         var links: [String] = []
         /// Followed accounts that no row holds any more.
         var unlinks: [String] = []
-        var snapshots: [AssetSnapshotItem] = []
 
-        var isEmpty: Bool { links.isEmpty && unlinks.isEmpty && snapshots.isEmpty }
+        var isEmpty: Bool { links.isEmpty && unlinks.isEmpty }
     }
 
     /// My accounts and what I owe in the user's currency, followed or not. `nil` when
     /// « Mon patrimoine » is off or unread: every row is a free one and finishing writes nothing there.
     @ObservationIgnored private let ownAccounts: [Asset]?
     /// The « Mon patrimoine » item behind a row; a row missing here is a free one.
-    private(set) var assetIds: [AccountReconciliation.Account.ID: String]
+    private(set) var assetIds: [AccountReconciliation.Account.ID: String] {
+        didSet { forgetOverridesOnHoldersChange() }
+    }
 
     @ObservationIgnored private let createTransaction: @Sendable (TransactionCreate) async throws -> Transaction
     @ObservationIgnored private let onAdjustmentCreated: @MainActor (Transaction) -> Void
     @ObservationIgnored private let onCompleted: @MainActor (AccountReconciliation.Completion) -> Void
     @ObservationIgnored let now: () -> Date
-    /// Off with the `net_worth` flag off: the gap then goes out without an account key (CA2).
-    @ObservationIgnored private let statesAccount: Bool
+
+    /// The separated accounts « Choisir » offers, with the value they have now. Empty with
+    /// « Mon patrimoine » off or unread.
+    private(set) var separatedAccounts: [Asset]
+    /// What the user chose by hand in « Choisir » or « Oui, le retirer », per account: it wins over the rows
+    /// until the account holding it starts or stops being compared (PUL-388).
+    private var manualChoice: [String: Bool] = [:]
+    /// The accounts compared at the last change, to see which ones entered or left.
+    @ObservationIgnored private var comparedHolders: Set<String> = []
+    /// The balance rows of « Ce que j'ai » with an amount: « sur ce compte » or « sur un de ces comptes ».
+    var balanceRowCount: Int {
+        accounts.filter { account in
+            guard !account.isOwed, case .valid = account.amount else { return false }
+            return true
+        }.count
+    }
+    /// The year of the compared month: an earlier month of another year says its year.
+    @ObservationIgnored let comparedYear: Int?
+    /// What is left to point on the separated accounts before the compared month, newest first (PUL-388).
+    private(set) var earlier: [EarlierSeparatedMonth] = []
 
     init(
         budgetId: String,
@@ -71,13 +92,17 @@ final class ReconcileAccountsFlow {
         onAdjustmentCreated: @escaping @MainActor (Transaction) -> Void,
         onCompleted: @escaping @MainActor (AccountReconciliation.Completion) -> Void,
         netWorthAccounts: [Asset]? = nil,
+        separatedAccounts: [Asset] = [],
+        isSeparatedReadFailed: Bool = false,
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = [],
         restoring draft: Draft? = nil,
-        statesAccount: Bool = true,
+        comparedYear: Int? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.budgetId = budgetId
-        self.statesAccount = statesAccount
+        self.comparedYear = comparedYear
+        self.separatedAccounts = separatedAccounts
+        self.isSeparatedReloadFailed = isSeparatedReadFailed
         // The accounts followed so far open the sheet, one row each, then the free rows of last time.
         let seeded = (netWorthAccounts ?? []).filter(\.inPulpe).map {
             (account: AccountReconciliation.Account(label: $0.name, isOwed: $0.direction == .owe), asset: $0)
@@ -90,6 +115,9 @@ final class ReconcileAccountsFlow {
             // side and amount, so the save never names a gone item. Unread, nothing is known gone.
             let offered = netWorthAccounts.map { Set($0.map(\.id)) }
             self.assetIds = draft.assetIds.filter { offered?.contains($0.value) ?? true }
+            manualChoice = Dictionary(uniqueKeysWithValues: separatedAccounts.map {
+                ($0.id, draft.chosenSeparatedIds.contains($0.id))
+            })
         } else {
             let rows = seeded.map(\.account) + remembered
             self.accounts = rows.isEmpty ? [AccountReconciliation.Account()] : rows
@@ -100,6 +128,7 @@ final class ReconcileAccountsFlow {
         self.onAdjustmentCreated = onAdjustmentCreated
         self.onCompleted = onCompleted
         self.now = now
+        comparedHolders = Set(comparedAssetIds)
     }
 
     // MARK: - Accounts
@@ -111,7 +140,7 @@ final class ReconcileAccountsFlow {
     /// Any balance typed, read or not: « 12. » has no total yet and is still worth keeping.
     var hasTypedBalance: Bool { accounts.contains { $0.amount != .blank } }
 
-    /// What I have and what I owe, each as a positive figure; the total is the first minus the second.
+    /// What I have, below zero when my accounts are overdrawn, and what I owe; the total is the first minus the second.
     var haveCents: Int { cents(owed: false) }
     var oweCents: Int { cents(owed: true) }
     var hasOwedRow: Bool { accounts.contains(where: \.isOwed) }
@@ -159,6 +188,10 @@ final class ReconcileAccountsFlow {
 
     var linksToNetWorth: Bool { ownAccounts != nil }
 
+    /// Whether an account read at opening was already followed; `nil` when none was read. The opening
+    /// snapshot: finishing writes the follow plan to the store, never to this list.
+    var followedBefore: Bool? { ownAccounts.map { $0.contains(where: \.inPulpe) } }
+
     /// The item behind a row, whose side is fixed and whose last value is shown as its hint.
     func asset(id: AccountReconciliation.Account.ID) -> Asset? {
         guard let assetId = assetIds[id] else { return nil }
@@ -184,13 +217,6 @@ final class ReconcileAccountsFlow {
         guard let ownAccounts else { return LinkPlan() }
         var plan = LinkPlan()
         let picked = accounts.compactMap { assetIds[$0.id] }
-        for account in accounts {
-            guard let id = assetIds[account.id], case .valid(let cents) = account.amount else { continue }
-            // Mon patrimoine values what I owe by the remaining balance: a positive figure.
-            let isOwed = ownAccounts.first { $0.id == id }?.direction == .owe
-            let value = AccountReconciliation.amount(cents: isOwed ? abs(cents) : cents)
-            plan.snapshots.append(AssetSnapshotItem(assetId: id, value: value))
-        }
         let followed = ownAccounts.filter(\.inPulpe).map(\.id)
         plan.links = picked.filter { !followed.contains($0) }
         plan.unlinks = followed.filter { !picked.contains($0) }
@@ -224,6 +250,25 @@ final class ReconcileAccountsFlow {
         accounts.first { $0.id == id }?.amount == .invalid
     }
 
+    /// The accounts chosen in this comparison, as « Choisir » lists them: one archived or put back in
+    /// the budget since drops out.
+    var chosenSeparated: [Asset] { separatedAccounts.filter { chosenSeparatedIds.contains($0.id) } }
+
+    func toggleSeparated(id: String) {
+        manualChoice[id] = !chosenSeparatedIds.contains(id)
+    }
+
+    /// « Oui, le retirer »: the account the gap is worth is chosen, then the values are read as after « Choisir ».
+    func take(id: String, reloadSeparated: () async -> [Asset]?) async {
+        guard !isBusy else { return }
+        manualChoice[id] = true
+        await reloadSeparatedValues(using: reloadSeparated)
+    }
+
+    func updateSeparated(_ accounts: [Asset]) {
+        separatedAccounts = accounts
+    }
+
     // MARK: - Comparison
 
     /// One check at a time, from the tap that fills its circle to the store's answer.
@@ -243,25 +288,90 @@ final class ReconcileAccountsFlow {
     private(set) var checkedSuggestions: [Suggestion] = []
 
     /// The tap: the circle fills before the request leaves, so from here nothing may end the
-    /// comparison. `false` while another check, a write or the completion is out.
+    /// comparison. `false` while the flow is busy or the comparison is completed.
     func beginCheck() -> Bool {
-        guard !isChecking, !isSubmitting, !isCompleted else { return false }
+        guard !isBusy, !isCompleted else { return false }
         isChecking = true
         return true
     }
 
     /// Sends the check `beginCheck()` started through the screen that opened me: the month's items move
     /// the balance the screen already reads. `false` when refused.
-    func check(_ suggestion: Suggestion, realizedBalance: Decimal, using toggle: () async -> Bool) async -> Bool {
+    func check(
+        _ suggestion: Suggestion, realizedBalance: Decimal,
+        reloadSeparated: () async -> [Asset]? = { nil },
+        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
+        using toggle: () async -> Bool
+    ) async -> Bool {
         guard isChecking else { return false }
         defer { isChecking = false }
+        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
         guard await toggle() else { return false }
+        await reloadSeparatedValues(using: reloadSeparated)
+        if suggestion.earlierMonth != nil {
+            forgetEarlier(suggestion.target)
+            await loadEarlier(using: reloadEarlier)
+        }
         if beforeChecks?.compared == nil {
-            beforeChecks = BeforeChecks(compared: realizedBalance, realized: beforeChecks?.realized ?? realizedBalance)
+            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
         }
         checkedSuggestions.append(suggestion)
         return true
     }
+
+    /// A pointing can move a separated account, chosen or not, so the values are read again after each one and
+    /// when « Choisir » closes with one chosen. A failed read keeps the old values and blocks the write once an
+    /// account is chosen, until one succeeds, or a pointed amount would count twice.
+    func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
+        guard !separatedAccounts.isEmpty, !isReloadingSeparated else { return }
+        isReloadingSeparated = true
+        defer { isReloadingSeparated = false }
+        if let reloaded = await reload() {
+            updateSeparated(reloaded)
+            isSeparatedReloadFailed = false
+        } else {
+            isSeparatedReloadFailed = true
+        }
+    }
+
+    /// Read at opening and after an earlier pointing. Nothing is asked without a separated account, and a
+    /// failed read keeps what was shown: the month's own items still compare.
+    func loadEarlier(using load: () async -> [EarlierSeparatedMonth]?) async {
+        guard !separatedAccounts.isEmpty, let months = await load() else { return }
+        earlier = months
+    }
+
+    /// A pointed item leaves the list at once, before the read that confirms it.
+    private func forgetEarlier(_ target: Suggestion.Target) {
+        let pointed: (line: String?, transaction: String?) = switch target {
+        case .budgetLine(let line): (line.id, nil)
+        case .transaction(let transaction): (nil, transaction.id)
+        }
+        earlier = earlier.map { month in
+            EarlierSeparatedMonth(
+                budgetId: month.budgetId, month: month.month, year: month.year,
+                separatedAccounts: month.separatedAccounts.map { section in
+                    SeparatedAccountMovements(
+                        accountId: section.accountId, accountName: section.accountName,
+                        budgetLines: section.budgetLines.filter { $0.id != pointed.line },
+                        transactions: section.transactions.filter { $0.id != pointed.transaction }
+                    )
+                }
+            )
+        }
+    }
+
+    private(set) var isSeparatedReloadFailed = false
+    /// A read of the separated accounts is out: the gap is one read behind until it answers.
+    private(set) var isReloadingSeparated = false
+
+    /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
+    var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
+
+    /// A pointing, a write or a read of the separated accounts is out. A second one would race it: a read
+    /// started before a pointing could answer last with the values from before it, and the first read
+    /// to answer would turn « Noter l'écart » back on while the other still runs.
+    var isBusy: Bool { isChecking || isSubmitting || isReloadingSeparated }
 
     func dismissSuggestions() {
         isDismissed = true
@@ -283,7 +393,7 @@ final class ReconcileAccountsFlow {
     /// The balance must be read from the month this flow opened on: a refresh can load
     /// another one under the sheet, and its balance never meets a draft aimed at this budget.
     func canSubmitAdjustment(realizedBalance: Decimal, of loadedBudgetId: String) -> Bool {
-        guard canFinish(of: loadedBudgetId) else { return false }
+        guard canFinish(of: loadedBudgetId), !hasStaleSeparatedValues, !isReloadingSeparated else { return false }
         return adjustmentPayload(realizedBalance: realizedBalance) != nil
     }
 
@@ -330,8 +440,7 @@ final class ReconcileAccountsFlow {
     private func adjustmentPayload(realizedBalance: Decimal) -> TransactionCreate? {
         guard let verdict = verdict(realizedBalance: realizedBalance),
               let payload = AccountReconciliation.adjustmentPayload(
-                  budgetId: budgetId, label: entryName, verdict: verdict, now: now(),
-                  statesAccount: statesAccount
+                  budgetId: budgetId, label: entryName, verdict: verdict, now: now()
               ),
               !payload.name.isEmpty
         else { return nil }
@@ -340,6 +449,13 @@ final class ReconcileAccountsFlow {
 }
 
 extension ReconcileAccountsFlow {
+    /// The ones chosen in this comparison: those held on an account compared by a row with a valid amount
+    /// (PUL-388), unless the user chose otherwise by hand. Kept by the lock-time draft and by nothing else (CA6).
+    var chosenSeparatedIds: Set<String> {
+        let held = Set(AccountSides.accountsHeldOn(separatedAccounts, holdingIds: comparedAssetIds).map(\.id))
+        return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
+    }
+
     // MARK: - Draft
 
     /// Everything typed so far, to reopen on after a lock rebuilt the screen.
@@ -347,16 +463,36 @@ extension ReconcileAccountsFlow {
         let budgetId: String
         let accounts: [AccountReconciliation.Account]
         let assetIds: [AccountReconciliation.Account.ID: String]
+        var chosenSeparatedIds: Set<String> = []
     }
 
     /// `nil` once finished: a completed reconciliation leaves nothing to reopen.
     var draft: Draft? {
         guard !isCompleted else { return nil }
-        return Draft(budgetId: budgetId, accounts: accounts, assetIds: assetIds)
+        return Draft(
+            budgetId: budgetId, accounts: accounts, assetIds: assetIds, chosenSeparatedIds: chosenSeparatedIds
+        )
     }
 }
 
 private extension ReconcileAccountsFlow {
+    /// An account starts or stops being compared: the accounts it holds follow the rows again.
+    private func forgetOverridesOnHoldersChange() {
+        let now = Set(comparedAssetIds)
+        let changed = Array(now.symmetricDifference(comparedHolders))
+        comparedHolders = now
+        for account in AccountSides.accountsHeldOn(separatedAccounts, holdingIds: changed) {
+            manualChoice[account.id] = nil
+        }
+    }
+
+    private var comparedAssetIds: [String] {
+        accounts.compactMap { account in
+            guard case .valid = account.amount else { return nil }
+            return assetIds[account.id]
+        }
+    }
+
     /// The checked balance before the first check still stands; only the « trouvés » reference goes.
     func forgetComparedBeforeChecks() {
         beforeChecks = beforeChecks.map { BeforeChecks(compared: nil, realized: $0.realized) }

@@ -27,6 +27,8 @@ struct ReconcileReasonsSheet: View {
     let partlySpent: PartlySpent?
     /// « Disponible : avant → après » once the gap is noted as an income.
     let note: AccountReconciliation.AvailableNote
+    /// `false` when the income cannot be written now: the chosen accounts are being read again or are out of date.
+    var canNoteIncome = true
     let onChoose: (Choice) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -181,9 +183,11 @@ struct ReconcileReasonsSheet: View {
                 ? AppLocale.string("Noter un revenu")
                 : AppLocale.string("Noter un revenu de \(gap.asInlineCurrency(currency))")) { choose(.noteIncome) }
                 .monospacedDigit()
+                .disabled(!canNoteIncome)
                 .secondaryButtonStyle(size: .small)
                 .accessibilityIdentifier("reconcileReasonsIncome")
-            let before = note.before.asInlineCurrency(currency), after = note.after.asInlineCurrency(currency)
+            let before = note.before.asMinusSignedInlineCurrency(currency)
+            let after = note.after.asMinusSignedInlineCurrency(currency)
             caption(Text(AppLocale.string("Disponible : \(before) → \(after)")))
                 .monospacedDigit()
                 .sensitiveAmount()

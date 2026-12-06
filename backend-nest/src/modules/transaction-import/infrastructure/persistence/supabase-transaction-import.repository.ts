@@ -5,6 +5,7 @@ import {
   fetchAllPages,
   fetchRowsByParentIds,
 } from '@common/utils/postgrest-pagination';
+import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -66,7 +67,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
       const rows = await fetchAllPages((from, to) =>
         supabase
           .from('budget_line')
-          .select('id, name, kind, amount')
+          .select('id, name, kind, amount, account_id')
           .eq('budget_id', budgetId)
           .is('source_savings_goal_id', null)
           .is('source_savings_goal_name', null)
@@ -76,11 +77,18 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
       if (rows.length === 0) return [];
 
       const dek = await this.encryption.getDekFor(user);
+      const separatedNames = new Map(
+        (await fetchSideAccounts(supabase, user.id))
+          .filter((account) => account.separatedFromBudget)
+          .map((account) => [account.id, account.name]),
+      );
       return rows.map((row) => ({
         id: row.id,
         name: row.name,
         kind: row.kind,
         amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
+        separatedAccountName:
+          (row.account_id && separatedNames.get(row.account_id)) || null,
       }));
     } catch (cause) {
       throw new BusinessException(

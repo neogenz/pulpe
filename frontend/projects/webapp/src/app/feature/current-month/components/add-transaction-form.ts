@@ -6,6 +6,7 @@ import {
   output,
   signal,
   viewChild,
+  input,
 } from '@angular/core';
 import { FEATURE_FLAGS } from 'pulpe-shared';
 import { FormField, form, required, validate } from '@angular/forms/signals';
@@ -22,6 +23,12 @@ import {
   AccountPickerField,
   injectInitialAccountId,
 } from '@app/pattern/account-picker/account-picker-field';
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MovementEffectBlock,
+  type MovementEffectMonth,
+} from '@app/pattern/movement-effect/movement-effect-block';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
@@ -29,7 +36,6 @@ import {
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
-  injectLiveConversionPreview,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -71,6 +77,7 @@ interface AddTransactionModel {
     TagPicker,
     SavingsGoalPickerField,
     AccountPickerField,
+    MovementEffectBlock,
   ],
   template: `
     <form
@@ -165,6 +172,10 @@ interface AddTransactionModel {
         <pulpe-account-picker-field
           [value]="model().accountId"
           (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
+        />
+        <pulpe-movement-effect-block
+          [effect]="effect()"
+          [isIncome]="model().kind === 'income'"
         />
         <pulpe-tag-picker [control]="transactionForm.tagIds" />
         @if (model().kind === 'income') {
@@ -274,6 +285,8 @@ export class AddTransactionForm {
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isSubmittingState = signal(false);
 
+  /** The month the movement lands in; set by the shell that opens the form. */
+  readonly effectMonth = input<MovementEffectMonth | null>(null);
   readonly created = output<TransactionFormData>();
   readonly isSubmitting = this.#isSubmittingState.asReadonly();
 
@@ -312,21 +325,9 @@ export class AddTransactionForm {
 
   // Le contrôle de solde porte sur le montant réellement retiré, donc converti
   // dans la devise du compte (RG-009) — jamais sur le montant saisi.
-  readonly #conversionPreview = injectLiveConversionPreview(
-    computed(() => this.model().money.amount),
-    computed(() => this.model().money.inputCurrency),
-    this.currency,
+  protected readonly withdrawalAmount = injectBaseAmount(
+    () => this.model().money,
   );
-
-  protected readonly withdrawalAmount = computed<number | null>(() => {
-    const { amount, inputCurrency } = this.model().money;
-    if (amount === null || amount <= 0) return null;
-    if (inputCurrency === this.currency()) return amount;
-    const preview = this.#conversionPreview();
-    if (preview.status !== 'ready' && preview.status !== 'fallback')
-      return null;
-    return preview.convertedAmount ?? null;
-  });
 
   protected toggleSavingsGoalSource(isEnabled: boolean): void {
     this.isFromSavingsGoal.set(isEnabled);
@@ -336,6 +337,24 @@ export class AddTransactionForm {
   protected onKindChange(): void {
     this.toggleSavingsGoalSource(false);
   }
+
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.effectMonth();
+    const amount = this.withdrawalAmount();
+    if (!month || amount === null) return null;
+    const { kind, accountId, isChecked } = this.model();
+    return {
+      ...month,
+      before: null,
+      after: {
+        type: 'transaction',
+        kind,
+        amount,
+        accountId,
+        checkedAt: isChecked ? new Date().toISOString() : null,
+      },
+    };
+  });
 
   protected readonly transactionForm = form(this.model, (path) => {
     required(path.name, {

@@ -100,6 +100,8 @@ struct NetWorthSections: Equatable {
 enum NetWorthBadge: Equatable {
     case overdraft
     case excluded
+    /// Its movements stay out of « Disponible à dépenser » (PUL-389).
+    case separated
 }
 
 extension Asset {
@@ -109,6 +111,7 @@ extension Asset {
         var badges: [NetWorthBadge] = []
         if direction == .own, latestValue < 0 { badges.append(.overdraft) }
         if isActive, convertedValue == nil { badges.append(.excluded) }
+        if separatedFromBudget { badges.append(.separated) }
         return badges
     }
 
@@ -197,8 +200,6 @@ extension Asset {
 extension Decimal {
     /// Signed as on the web: U+2212 « − » for a negative amount, « + » for a positive one on demand.
     func netWorthSigned(_ currency: SupportedCurrency, showsPlus: Bool) -> String {
-        let amount = magnitude.asCurrency(currency)
-        if self < 0 { return "\u{2212}\(amount)" }
-        return showsPlus && self > 0 ? "+\(amount)" : amount
+        showsPlus && self > 0 ? "+\(asCurrency(currency))" : asMinusSignedCurrency(currency)
     }
 }

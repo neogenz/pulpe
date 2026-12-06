@@ -10,6 +10,7 @@ import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { MaterializedBudgetPeriod } from '../../domain/ports/savings-goal-horizon.port';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
+import { isClosedMonth } from '../../domain/drift-history';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -104,6 +105,23 @@ function pagedRowsQuery(
   return chain;
 }
 
+/** `.from('asset').select(...)`: the accounts that tell a movement's side. */
+function accountsQuery(rows: unknown[] = []) {
+  return {
+    select: () => ({
+      eq: () => Promise.resolve({ data: rows, error: null }),
+    }),
+  };
+}
+
+const assetRow = (id: string, name: string, separated: boolean) => ({
+  id,
+  name,
+  direction: 'own',
+  archived_at: null,
+  separated_from_budget: separated,
+});
+
 function fetchBudgetDataProvider(
   lineRow: BudgetLineRow,
 ): AuthenticatedSupabaseProvider {
@@ -125,6 +143,7 @@ function fetchBudgetDataProvider(
         }),
       };
     }
+    if (table === 'asset') return accountsQuery();
     if (table === 'budget_line') {
       return {
         select: () => ({
@@ -237,8 +256,10 @@ describe('SupabaseBudgetRepository fetchBudgetDataForRecalc (strict decrypt)', (
   function recalcProvider(
     lineRows: unknown[],
     txRows: unknown[],
+    accountRows: unknown[] = [],
   ): AuthenticatedSupabaseProvider {
     return createMockProvider((table: string) => {
+      if (table === 'asset') return accountsQuery(accountRows);
       if (table === 'budget_line') {
         return {
           select: () => ({ in: () => pagedRowsQuery(lineRows) }),
@@ -305,6 +326,61 @@ describe('SupabaseBudgetRepository fetchBudgetDataForRecalc (strict decrypt)', (
     ]);
     expect(result.transactions).toEqual([
       { kind: 'expense', amount: 0, budgetLineId: null },
+    ]);
+  });
+
+  // CA19: the month ends on 6 000, whatever moved on Chantier Dupont.
+  it('leaves out the movements of a separated account, reals of its prévisions included', async () => {
+    const provider = recalcProvider(
+      [
+        {
+          id: 'salaire',
+          kind: 'income',
+          amount: OWNED_CIPHERTEXT,
+          account_id: 'courant',
+        },
+        {
+          id: 'carreleur',
+          kind: 'expense',
+          amount: OWNED_CIPHERTEXT,
+          account_id: 'chantier',
+        },
+      ],
+      [
+        {
+          kind: 'expense',
+          amount: OWNED_CIPHERTEXT,
+          budget_line_id: null,
+          account_id: 'chantier',
+        },
+        {
+          kind: 'expense',
+          amount: OWNED_CIPHERTEXT,
+          budget_line_id: 'carreleur',
+          account_id: null,
+        },
+        {
+          kind: 'expense',
+          amount: OWNED_CIPHERTEXT,
+          budget_line_id: null,
+          account_id: 'courant',
+        },
+      ],
+      [
+        assetRow('courant', 'Compte courant', false),
+        assetRow('chantier', 'Chantier Dupont', true),
+      ],
+    );
+    const repo = new SupabaseBudgetRepository(
+      provider,
+      createStrictEncryption(),
+    );
+
+    const result = await repo.fetchBudgetDataForRecalc('budget-1');
+
+    expect(result.budgetLines.map((l) => l.id)).toEqual(['salaire']);
+    expect(result.transactions).toEqual([
+      { kind: 'expense', amount: 500, budgetLineId: null },
     ]);
   });
 });
@@ -1012,6 +1088,7 @@ describe('SupabaseBudgetRepository toTransactionDecrypted (PUL-329)', () => {
           }),
         };
       }
+      if (table === 'asset') return accountsQuery();
       if (table === 'budget_line') {
         return {
           select: () => ({ in: () => pagedRowsQuery([]) }),
@@ -1128,6 +1205,7 @@ describe('SupabaseBudgetRepository row cap', () => {
       };
       chain.select = () => chain;
       chain.in = () => chain;
+      chain.eq = () => chain;
       chain.order = (column: string, opts: { ascending: boolean }) => {
         orderCalls.push([table, column, opts]);
         return chain;
@@ -1231,6 +1309,117 @@ describe('SupabaseBudgetRepository row cap', () => {
 
     await expect(repo.fetchBudgetAggregates(['budget-1'])).rejects.toThrow(
       BusinessException,
+    );
+  });
+});
+
+describe('SupabaseBudgetRepository totals with a separated account (PUL-388)', () => {
+  const CHANTIER = 'chantier';
+  const COURANT = 'courant';
+  const plain = (n: string) => Number(n.replace('enc:', ''));
+  const encryption = () =>
+    ({
+      getDekFor: jest.fn().mockResolvedValue(Buffer.from('dek')),
+      decryptAmount: jest.fn((c: string) => plain(c)),
+      tryDecryptAmount: jest.fn((c: string) => plain(c)),
+    }) as unknown as EncryptionPort;
+
+  function providerOf(lines: unknown[], transactions: unknown[]) {
+    return createMockProvider((table: string) => {
+      if (table === 'asset') {
+        return accountsQuery([
+          assetRow(COURANT, 'Compte courant', false),
+          assetRow(CHANTIER, 'Chantier Dupont', true),
+        ]);
+      }
+      const rows = table === 'budget_line' ? lines : transactions;
+      return { select: () => ({ in: () => pagedRowsQuery(rows) }) };
+    });
+  }
+
+  // CA19, CA20: the list shows 6 000 left, not the 3 000 plus 5 000 of Chantier.
+  it('computes the list totals from the budget side only', async () => {
+    const repo = new SupabaseBudgetRepository(
+      providerOf(
+        [
+          {
+            id: 'salaire',
+            budget_id: 'nov',
+            kind: 'income',
+            amount: 'enc:6000',
+            account_id: COURANT,
+          },
+          {
+            id: 'carreleur',
+            budget_id: 'nov',
+            kind: 'expense',
+            amount: 'enc:3000',
+            account_id: CHANTIER,
+          },
+        ],
+        [
+          {
+            budget_id: 'nov',
+            kind: 'expense',
+            amount: 'enc:5000',
+            budget_line_id: null,
+            account_id: CHANTIER,
+          },
+          {
+            budget_id: 'nov',
+            kind: 'expense',
+            amount: 'enc:1000',
+            budget_line_id: 'carreleur',
+            account_id: null,
+          },
+        ],
+      ),
+      encryption(),
+    );
+
+    const aggregates = await repo.fetchBudgetAggregates(['nov']);
+
+    expect(aggregates.get('nov')).toEqual({
+      totalIncome: 6000,
+      totalExpenses: 0,
+      totalSavings: 0,
+    });
+  });
+
+  // CA20: October stays closed although the Chantier prévision is not checked.
+  it('closes a past month whose only unchecked prévision is separated', async () => {
+    const repo = new SupabaseBudgetRepository(
+      providerOf(
+        [
+          {
+            id: 'salaire',
+            budget_id: 'oct',
+            kind: 'income',
+            amount: 'enc:6000',
+            checked_at: '2026-10-28T10:00:00Z',
+            account_id: COURANT,
+          },
+          {
+            id: 'bois',
+            budget_id: 'oct',
+            kind: 'expense',
+            amount: 'enc:4000',
+            checked_at: null,
+            account_id: CHANTIER,
+          },
+        ],
+        [],
+      ),
+      encryption(),
+    );
+
+    const [october] = await repo.fetchHistoryData([
+      { id: 'oct', month: 10, year: 2026 },
+    ]);
+
+    expect(october.budgetLines.map((l) => l.id)).toEqual(['salaire']);
+    expect(isClosedMonth(october, 1, new Date('2026-11-12T00:00:00Z'))).toBe(
+      true,
     );
   });
 });

@@ -35,6 +35,7 @@ const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 0,
   latestValue: 0,
@@ -91,14 +92,12 @@ describe('summarizeRows', () => {
   template: `<pulpe-reconcile-accounts-step
     [(accounts)]="rows"
     currency="CHF"
-    [items]="items"
     [offers]="offers"
     [categories]="categories"
   />`,
 })
 class Host {
   readonly rows = signal<AccountRow[]>([]);
-  items: Asset[] = [];
   offers: Asset[] = [];
   readonly categories = [{ id: 'cat', name: 'Comptes', total: 0 }];
 }
@@ -108,11 +107,7 @@ describe('ReconcileAccountsStep', () => {
   let choice: unknown;
   let handset: boolean;
 
-  const setup = async (
-    rows: AccountRow[],
-    offers: Asset[] = [],
-    items: Asset[] = offers,
-  ) => {
+  const setup = async (rows: AccountRow[], offers: Asset[] = []) => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -141,7 +136,6 @@ describe('ReconcileAccountsStep', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.rows.set(rows);
     fixture.componentInstance.offers = offers;
-    fixture.componentInstance.items = items;
     fixture.detectChanges();
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
@@ -162,22 +156,14 @@ describe('ReconcileAccountsStep', () => {
     handset = false;
   });
 
-  // A saving target of the month is never offered, yet its row still shows its value.
-  it('should give a followed item its up-to-date value, not only my last entry', async () => {
-    const livret = asset('livret', {
-      name: 'Livret',
-      recordedValue: 10_000,
-      latestValue: 10_500,
-    });
+  it('should show no « updated in Mon patrimoine » line under a followed row', async () => {
     const view = await setup(
       [row(0, { account: { kind: 'asset', id: 'livret' } })],
       [],
-      [livret],
     );
 
-    expect(view.q('reconcile-linked-caption')!.textContent).toContain(
-      "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui 10’500.00 CHF.",
-    );
+    expect(view.q('reconcile-linked-caption')).toBeNull();
+    expect(view.host.textContent).not.toContain('Mon patrimoine');
   });
 
   it('should open the add dialog on desktop, listing no item already on the list', async () => {

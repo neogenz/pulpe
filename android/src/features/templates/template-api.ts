@@ -9,7 +9,8 @@ import {
   type TemplateLine,
   templateLineCreateSchema,
   templateLineCreateWithoutTemplateIdSchema,
-  templateLineListResponseSchema,
+  templateLinesResponseSchema,
+  type SeparatedTemplateLines,
   templateLineResponseSchema,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsResponseSchema,
@@ -44,12 +45,21 @@ export function fetchTemplate(templateId: string): Promise<BudgetTemplate> {
     .then((response) => response.data);
 }
 
+/** The budget's lines, and apart from them the lines of each separated account. */
+export interface TemplateLinesView {
+  lines: TemplateLine[];
+  separatedAccounts: SeparatedTemplateLines[];
+}
+
 export function fetchTemplateLines(
   templateId: string,
-): Promise<TemplateLine[]> {
+): Promise<TemplateLinesView> {
   return api
-    .get(ENDPOINTS.templateLines(templateId), templateLineListResponseSchema)
-    .then((response) => response.data);
+    .get(ENDPOINTS.templateLines(templateId), templateLinesResponseSchema)
+    .then((response) => ({
+      lines: response.data,
+      separatedAccounts: response.separatedAccounts,
+    }));
 }
 
 /**

@@ -1,4 +1,8 @@
-import type { AssetHistoryEntry, SupportedCurrency } from "pulpe-shared";
+import type {
+  AssetHistoryEntry,
+  AssetHistoryTransfer,
+  SupportedCurrency,
+} from "pulpe-shared";
 import { View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
@@ -9,6 +13,7 @@ import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerRow } from "@/core/ui/ledger";
 
 import { formatEntryDate, signedAmount } from "../net-worth-sections";
+import { transferLabelText } from "../transfer-label";
 
 const NO_EFFECT = "—";
 
@@ -39,7 +44,11 @@ export function assetHistoryEntryText(
     };
   }
   return {
-    title: entry.name,
+    // A transfer is named from its label: `name` is the French text of the installed apps.
+    title:
+      entry.transfer === undefined
+        ? entry.name
+        : transferLabelText(t, entry.transfer.label),
     date,
     // No rate for a foreign element: the server could not convert the effect.
     amount:
@@ -72,23 +81,41 @@ export function assetHistoryEntryLabel(text: EntryText): string {
 export function AssetHistoryRow({
   entry,
   currency,
+  onOpenTransfer,
 }: {
   entry: AssetHistoryEntry;
   currency: SupportedCurrency;
+  /** A transfer line opens its form; any other line stays inert. */
+  onOpenTransfer?: (transfer: AssetHistoryTransfer) => void;
 }) {
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const text = assetHistoryEntryText(entry, currency, locale, t);
   const isSuperseded = text.legend !== null;
   const quiet = theme.colors.onSurfaceVariant;
+  const transfer = entry.type === "movement" ? entry.transfer : undefined;
 
   return (
     <LedgerRow
       leading={
         <IconDisc
-          name={entry.type === "snapshot" ? "pencil-outline" : "check"}
+          name={
+            transfer !== undefined
+              ? "swap-horizontal"
+              : entry.type === "snapshot"
+                ? "pencil-outline"
+                : "check"
+          }
           tint={isSuperseded ? quiet : theme.colors.primary}
+          label={
+            transfer === undefined ? undefined : t("netWorth.transfer.icon")
+          }
         />
+      }
+      onPress={
+        transfer === undefined || onOpenTransfer === undefined
+          ? undefined
+          : () => onOpenTransfer(transfer)
       }
       title={text.title}
       wrapsTitle

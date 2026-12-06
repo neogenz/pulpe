@@ -1,15 +1,17 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { TransactionSearchResult } from 'pulpe-shared';
 import type { Tag } from '@modules/tag/domain/tag.entity';
 import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
-import type { TransactionSearchPort } from '@modules/transaction/domain/ports/transaction-search.port';
+import type {
+  SearchedMovement,
+  TransactionSearchPort,
+} from '@modules/transaction/domain/ports/transaction-search.port';
 import { SearchMovementsTool } from './search-movements.tool';
 
 const COURSES = '11111111-1111-4111-8111-111111111111';
 const LOISIRS = '22222222-2222-4222-8222-222222222222';
 const BUDGET = '44444444-4444-4444-8444-444444444444';
 
-const result = (over: Partial<TransactionSearchResult>) =>
+const result = (over: Partial<SearchedMovement>) =>
   ({
     id: '55555555-5555-4555-8555-555555555555',
     itemType: 'transaction',
@@ -19,10 +21,11 @@ const result = (over: Partial<TransactionSearchResult>) =>
     month: 3,
     year: 2026,
     budgetId: BUDGET,
+    separatedAccount: null,
     ...over,
-  }) as TransactionSearchResult;
+  }) as SearchedMovement;
 
-function setup(results: TransactionSearchResult[]) {
+function setup(results: SearchedMovement[]) {
   const search = mock(async () => results);
   const tool = new SearchMovementsTool(
     { search } satisfies TransactionSearchPort,
@@ -38,6 +41,27 @@ function setup(results: TransactionSearchResult[]) {
 }
 
 describe('SearchMovementsTool', () => {
+  it('should cite a separated movement under its account, outside the count', async () => {
+    const { tool } = setup([
+      result({ name: 'Migros', amount: 10 }),
+      result({
+        name: 'Carrelage',
+        amount: 500,
+        separatedAccount: { id: 'acc-1', name: 'Chantier Dupont' },
+      }),
+    ]);
+
+    const { text } = await tool.execute({ query: 'a' });
+
+    const [header, budgetRow, , title, separatedRow] = text.split('\n');
+    expect(header).toBe('Résultats pour « a » (1)');
+    expect(budgetRow).toContain('Migros');
+    expect(budgetRow).not.toContain('Compte séparé');
+    expect(title).toStartWith('Séparés du budget (hors du décompte');
+    expect(separatedRow).toEndWith(' · Compte séparé : Chantier Dupont');
+    expect(text.indexOf('Carrelage')).toBeGreaterThan(text.indexOf(title));
+  });
+
   it('should forward tagIds alone to the search port and show each result with its tag names', async () => {
     const { tool, search } = setup([
       result({ tagIds: [COURSES, LOISIRS] }),

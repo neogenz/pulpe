@@ -79,11 +79,13 @@ export class GetAssetHistoryUseCase {
       parseIsoDateLocal(formatBusinessCalendarDate()),
       user.payDayOfMonth,
     );
-    const [movements, monthMovements, rate] = await Promise.all([
+    const [movements, transfers, monthMovements, rate] = await Promise.all([
       this.repo.findMovementsSince(
         snapshots.at(0)?.recordedAt ?? asset.latestRecordedAt,
         id,
       ),
+      // All of them: a transfer before the first entry is listed too (CA10).
+      this.repo.findTransfers({ assetId: id }),
       this.monthMovementsOf(id, month, year, user),
       asset.currency === baseCurrency
         ? 1
@@ -96,6 +98,7 @@ export class GetAssetHistoryUseCase {
       assets: [asset],
       rates: rate === undefined ? {} : { [asset.currency]: rate },
       movements,
+      transfers,
     }).assets;
     const value =
       monthMovements === null
@@ -104,7 +107,17 @@ export class GetAssetHistoryUseCase {
     return {
       asset: valued,
       monthEndProjection: value === null ? null : { month, year, value },
-      ...pageOf(assetHistory(asset, snapshots, movements, rate), query),
+      ...pageOf(
+        assetHistory(
+          asset,
+          snapshots,
+          movements,
+          rate,
+          transfers,
+          new Map(assets.map(({ id, name }) => [id, name])),
+        ),
+        query,
+      ),
     };
   }
 

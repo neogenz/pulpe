@@ -437,6 +437,7 @@ function readyMonth() {
       driftTotal: 0,
       savings: { isComplete: false, totalRealized: 0 },
       uncheckedCount: 1,
+      separatedToPoint: [],
       uncheckedItems: [{ id: "item-1", name: "Courses", type: "transaction" }],
       realized: {},
     },
@@ -556,7 +557,12 @@ it("reopens the reconciliation a lock took away, on its own month only", async (
       transactions: [],
     },
   };
-  const draft = { rows: [], hasCompleted: false };
+  const draft = {
+    rows: [],
+    chosenIds: [],
+    unchosenIds: [],
+    hasCompleted: false,
+  };
   Object.assign(mockCurrentMonth, readyMonth(), loaded);
   keepReconcileDraft({ budgetId: "budget-1", ...draft });
   const view = await render(<HomeScreen />);

@@ -18,7 +18,7 @@ fi
 echo -e "${GREEN}✅ Supabase CLI version: $(supabase --version)${NC}"
 
 echo -e "${YELLOW}🐳 Starting Supabase local (optimized)...${NC}"
-supabase start --exclude studio,inbucket,imgproxy
+supabase start --exclude studio,mailpit,imgproxy
 
 echo -e "${YELLOW}⏳ Health check with timeout...${NC}"
 timeout=120
@@ -37,7 +37,7 @@ done
 echo -e "${GREEN}✅ Supabase ready!${NC}"
 
 echo -e "${YELLOW}📝 Generating TypeScript types...${NC}"
-supabase gen types typescript --local > src/types/database.types.ts
+supabase gen types typescript > src/types/database.types.ts
 
 echo -e "${YELLOW}🔧 Setting up environment variables...${NC}"
 cp .env.ci .env

@@ -74,7 +74,6 @@ struct ReconcileAccountRow: View {
                 if asset.direction == .owe {
                     caption(AppLocale.string("Tout ce que tu dois, achats récents compris. Pas ta limite."))
                 }
-                caption(Self.followedCaption(asset)).sensitiveAmount()
             }
         }
         .padding(.vertical, DesignTokens.Spacing.md)
@@ -101,14 +100,6 @@ struct ReconcileAccountRow: View {
             .padding(.horizontal, DesignTokens.Spacing.sm)
             .padding(.vertical, DesignTokens.Spacing.xxs)
             .background(color.opacity(DesignTokens.Opacity.badgeBackground), in: Capsule())
-    }
-
-    /// A hint, never a prefill: the balance typed here comes from the bank.
-    static func followedCaption(_ asset: Asset, language: SupportedLocale = AppLocale.current) -> String {
-        AppLocale.string(
-            "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui \(asset.latestValue.asCurrency(asset.currency)).",
-            locale: AppLocale.uiLocale(for: language)
-        )
     }
 
     private func caption(_ text: String) -> some View {

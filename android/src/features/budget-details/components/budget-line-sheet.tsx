@@ -1,9 +1,10 @@
-import type {
-  BudgetLine,
-  SupportedCurrency,
-  TransactionKind,
+import {
+  keptCounterpart,
+  type BudgetLine,
+  type SupportedCurrency,
+  type TransactionKind,
 } from "pulpe-shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
 import { Button, Text, TextInput, useTheme } from "react-native-paper";
@@ -16,9 +17,15 @@ import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import { accountConflicts } from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
-import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
+import {
+  useAccountSelection,
+  useCounterpartChoices,
+} from "@/features/net-worth/use-account-selection";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
+import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
 import {
   budgetLineDraftFrom,
@@ -33,8 +40,10 @@ import {
   useCreateBudgetLine,
   useUpdateBudgetLine,
 } from "../budget-line-mutations";
+import { effectOf, lineItem, monthOf } from "../month-impact";
 import { SpreadFormSection } from "../spread/components/spread-form-section";
 
+import { effectBlockFor, ImpactBlock } from "./impact-confirm-sheet";
 import { SavingsGoalLinks } from "./savings-goal-links";
 import { useCreateSpread } from "../spread/spread-queries";
 import {
@@ -104,11 +113,35 @@ export function BudgetLineSheet({
   // after the rows were written must not leave a second group behind.
   const [spreadGroupId, setSpreadGroupId] = useState(() => randomUUID());
   const isEditing = line !== undefined;
-  const account = useAccountSelection(line?.accountId ?? null, !isEditing);
-  // The element the line already feeds, repays or is drawn from (CA25).
-  const link = line?.kind === draft.kind ? (line.assetId ?? null) : null;
-  const hasAccountConflict = accountConflicts(account.account, link);
+  // A saved Revenu keeps its origin: the « Compte » then offers no separated account.
+  const savedOrigin =
+    line?.kind === "income" && draft.kind === "income" ? draft.assetId : null;
+  const account = useAccountSelection(
+    line?.accountId ?? null,
+    !isEditing,
+    savedOrigin,
+    draft.assetId,
+  );
   const isPlannedWithdrawal = line?.sourceSavingsGoalId != null;
+  const accountId = account.isOffered
+    ? account.account
+    : (line?.accountId ?? null);
+  const counterpart = useCounterpartChoices(
+    draft.kind,
+    accountId,
+    draft.assetId,
+  );
+  const isOriginFrozen = isEditing && draft.kind === "income";
+  const isCounterpartShown =
+    counterpart.isOffered && !isPlannedWithdrawal && !isOriginFrozen;
+  const frozenOrigin = isOriginFrozen
+    ? counterpart.accounts.find((asset) => asset.id === draft.assetId)
+    : undefined;
+  const stored = line && {
+    kind: line.kind,
+    accountId: line.accountId ?? null,
+    counterpartId: line.assetId ?? null,
+  };
   // A spread is a shape of expense, and a revenue has no shape to spread.
   const canSpread = !isEditing && draft.kind !== "income";
   const cells = spreadWindow(anchor, spreadLength, deselected);
@@ -139,9 +172,61 @@ export function BudgetLineSheet({
       : []),
   ];
   const mutation = isSpreading ? spread : isEditing ? update : create;
+  const details = useBudgetDetails(budgetId);
+  const effectContext = useEffectContext(details.data?.separatedAccounts);
+  // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
+  useEffect(() => {
+    if (isVisible) void refetchStaleNetWorth();
+  }, [isVisible]);
+  const effect =
+    details.data === undefined ||
+    isSpreading ||
+    draft.amount === null ||
+    draft.amount <= 0
+      ? null
+      : effectOf(
+          monthOf(details.data),
+          effectContext,
+          line === undefined ? null : lineItem(line),
+          {
+            type: "budgetLine",
+            id: line?.id,
+            kind: draft.kind,
+            amount: draft.amount,
+            accountId,
+            assetId: draft.assetId,
+            checkedAt: line?.checkedAt ?? null,
+          },
+        );
 
   function change(changes: Partial<BudgetLineDraft>) {
     setDraft((current) => ({ ...current, ...changes }));
+  }
+
+  function changeKind(kind: TransactionKind) {
+    change({
+      kind,
+      assetId: keptCounterpart(counterpart.accounts, {
+        from: { kind: draft.kind, counterpartId: draft.assetId },
+        to: { kind, accountId },
+        stored: stored ?? null,
+      }),
+    });
+  }
+
+  function changeAccount(id: string | null) {
+    account.setAccount(id);
+    change({
+      assetId: keptCounterpart(counterpart.accounts, {
+        from: { kind: draft.kind, counterpartId: draft.assetId },
+        to: { kind: draft.kind, accountId: id },
+        stored: stored ?? null,
+      }),
+    });
+  }
+
+  function changeCounterpart(id: string | null) {
+    change({ assetId: id });
   }
 
   function reset() {
@@ -165,7 +250,7 @@ export function BudgetLineSheet({
   }
 
   function submit() {
-    if (!isBudgetLineDraftSubmittable(draft) || hasAccountConflict) return;
+    if (!isBudgetLineDraftSubmittable(draft)) return;
 
     const onSuccess = () => {
       hapticSuccess();
@@ -185,6 +270,7 @@ export function BudgetLineSheet({
             ? { totalAmount: draft.amount }
             : { perMonthAmount: draft.amount }),
           spreadGroupId,
+          ...(draft.assetId !== null ? { assetId: draft.assetId } : {}),
           ...account.create,
         },
         { onSuccess },
@@ -228,9 +314,7 @@ export function BudgetLineSheet({
             mode="contained"
             onPress={submit}
             disabled={
-              !isBudgetLineDraftSubmittable(draft) ||
-              hasAccountConflict ||
-              mutation.isPending
+              !isBudgetLineDraftSubmittable(draft) || mutation.isPending
             }
             loading={mutation.isPending}
           >
@@ -256,7 +340,7 @@ export function BudgetLineSheet({
 
       <SegmentedPicker
         value={draft.kind}
-        onValueChange={(kind) => change({ kind: kind as TransactionKind })}
+        onValueChange={(kind) => changeKind(kind as TransactionKind)}
         buttons={kindOptions(t).map((button) => ({
           ...button,
           disabled: isPlannedWithdrawal,
@@ -300,8 +384,44 @@ export function BudgetLineSheet({
         <AccountField
           choices={account.choices}
           value={account.account}
-          onChange={account.setAccount}
-          link={link}
+          onChange={changeAccount}
+        />
+      )}
+
+      {isCounterpartShown && (
+        <AccountField
+          testID="counterpart-field"
+          label={counterpart.label}
+          choices={counterpart.choices}
+          value={draft.assetId}
+          onChange={changeCounterpart}
+        />
+      )}
+
+      {frozenOrigin !== undefined && (
+        <Text
+          variant="bodyMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {`${t("netWorth.link.drawnFrom")} · ${frozenOrigin.name}`}
+        </Text>
+      )}
+
+      {isCounterpartShown && (
+        <ExpenseSuggestion
+          kind={draft.kind}
+          savingsGoalId={line?.savingsGoalId ?? null}
+          amount={draft.amount}
+          counterpartId={draft.assetId}
+          currency={currency}
+          onConvert={() => change({ kind: "expense" })}
+        />
+      )}
+
+      {effect !== null && (
+        <ImpactBlock
+          {...effectBlockFor(t, effect, currency, draft.kind)}
+          currency={currency}
         />
       )}
 

@@ -42,10 +42,11 @@ struct HomeTodoCard: View {
 
     var body: some View {
         let unchecked = store.allUncheckedItems
-        let uncheckedMovements = store.transactions.count { !$0.isChecked }
+        let uncheckedMovements = store.transactions.count { !$0.isChecked } + store.separatedUncheckedMovementCount
+        let hasSeparatedToPoint = store.separatedUncheckedCount > 0
         let drifts = store.driftLines
         let recap = visibleRecap
-        if !unchecked.isEmpty || !drifts.isEmpty || recap != nil {
+        if !unchecked.isEmpty || hasSeparatedToPoint || !drifts.isEmpty || recap != nil {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Text("À faire")
                     .font(PulpeTypography.sectionTitle)
@@ -54,7 +55,7 @@ struct HomeTodoCard: View {
                     .padding(.horizontal, DesignTokens.Spacing.xs)
 
                 VStack(spacing: DesignTokens.Spacing.none) {
-                    if !unchecked.isEmpty {
+                    if !unchecked.isEmpty || hasSeparatedToPoint {
                         TodoRow(
                             systemImage: "checkmark.circle",
                             title: HomeTodoPresentation.toPointTitle(
@@ -72,7 +73,7 @@ struct HomeTodoCard: View {
                         }
                     }
                     if !drifts.isEmpty {
-                        divider(after: !unchecked.isEmpty)
+                        divider(after: !unchecked.isEmpty || hasSeparatedToPoint)
                         TodoRow(
                             systemImage: "chart.line.uptrend.xyaxis",
                             tone: .warning,

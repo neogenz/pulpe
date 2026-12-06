@@ -23,6 +23,8 @@ export interface AttachableLine {
   name: string;
   kind: TransactionKind;
   amount: number;
+  /** Its account's name when that account is separated from the budget. */
+  separatedAccountName: string | null;
 }
 
 /** A validated `new` operation of the file, before the user's decisions. */

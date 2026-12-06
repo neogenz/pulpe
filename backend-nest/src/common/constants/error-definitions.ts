@@ -562,6 +562,11 @@ export const ERROR_DEFINITIONS = {
         : 'Invalid asset value',
     httpStatus: HttpStatus.BAD_REQUEST,
   },
+  ASSET_FUNDING_NEEDS_BUDGET: {
+    code: API_ERROR_CODES.ASSET_FUNDING_NEEDS_BUDGET,
+    message: () => 'Budget funding needs a budget for the current month',
+    httpStatus: HttpStatus.BAD_REQUEST,
+  },
   ASSET_FETCH_FAILED: {
     code: API_ERROR_CODES.ASSET_FETCH_FAILED,
     message: () => 'Failed to fetch assets',

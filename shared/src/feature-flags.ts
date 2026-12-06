@@ -211,6 +211,17 @@ export const ANALYTICS_EVENTS = {
   NET_WORTH_INTRO_COMPLETED: 'net_worth_intro_completed',
   NET_WORTH_INTRO_SKIPPED: 'net_worth_intro_skipped',
   /**
+   * Separated-account guide, web, iOS and Android. `viewed` fires when the
+   * guide opens, then exactly one of `completed` (« Compris » on the last
+   * scene) or `skipped` (« Passer », close, back, swipe, Escape). Properties:
+   * `source` (`'auto' | 'help'`) on all three: opened by itself when the user
+   * turns « Compter dans mon budget du mois » off, or from « Comment ça
+   * marche ? ». Never carries an amount or an account name.
+   */
+  SEPARATED_ACCOUNT_GUIDE_VIEWED: 'separated_account_guide_viewed',
+  SEPARATED_ACCOUNT_GUIDE_COMPLETED: 'separated_account_guide_completed',
+  SEPARATED_ACCOUNT_GUIDE_SKIPPED: 'separated_account_guide_skipped',
+  /**
    * Feedback form, web and iOS. `viewed` fires on open, then exactly one of
    * `submitted` or `cancelled`. Properties on all three: `source`
    * (`'automatic' | 'settings'`; the web only offers `automatic`) and, for

@@ -180,21 +180,10 @@ export function ReconcileAccountRow({
           {t("home.reconcile.accounts.invalidAmount")}
         </FieldError>
       )}
-      {isLinked && (
-        <>
-          {isOwed && (
-            <Text
-              variant="bodySmall"
-              style={muted}
-              textBreakStrategy="balanced"
-            >
-              {t("home.reconcile.accounts.cardCaption")}
-            </Text>
-          )}
-          <Text variant="bodySmall" style={muted} textBreakStrategy="balanced">
-            {t("home.reconcile.accounts.linkedCaption")}
-          </Text>
-        </>
+      {isLinked && isOwed && (
+        <Text variant="bodySmall" style={muted} textBreakStrategy="balanced">
+          {t("home.reconcile.accounts.cardCaption")}
+        </Text>
       )}
     </View>
   );

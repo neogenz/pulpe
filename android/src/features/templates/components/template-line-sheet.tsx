@@ -1,8 +1,9 @@
-import type {
-  SupportedCurrency,
-  TemplateLine,
-  TransactionKind,
-  TransactionRecurrence,
+import {
+  keptCounterpart,
+  type SupportedCurrency,
+  type TemplateLine,
+  type TransactionKind,
+  type TransactionRecurrence,
 } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -18,25 +19,39 @@ import {
 
 import { kindOptions, recurrenceOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { AmountField } from "@/core/ui/amount-field";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import { accountConflicts } from "@/features/net-worth/account-link";
+import { assetChange } from "@/features/net-worth/account-link";
 import { AccountField } from "@/features/net-worth/components/account-field";
-import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
+import {
+  useAccountSelection,
+  useCounterpartChoices,
+} from "@/features/net-worth/use-account-selection";
 import type { MonthLedger } from "@/features/budget-details/month-impact";
+import {
+  effectBlockFor,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
 import {
   useBulkTemplateLines,
   useCreateTemplateLine,
+  useTemplateLines,
   useUpdateTemplateLine,
 } from "../template-queries";
-import { propagationAvailableImpact } from "../template-vm";
+import {
+  propagationAvailableImpact,
+  templateStartEffect,
+} from "../template-vm";
 
 const NAME_MAX_LENGTH = 100;
 
@@ -101,13 +116,16 @@ export function TemplateLineSheet({
   const [savingsGoalId, setSavingsGoalId] = useState<string | null>(
     line?.savingsGoalId ?? null,
   );
+  const [assetId, setAssetId] = useState<string | null>(line?.assetId ?? null);
   const [isPropagationVisible, setPropagationVisible] = useState(false);
 
   const isEditing = line !== undefined;
-  const account = useAccountSelection(line?.accountId ?? null, !isEditing);
-  // The element the line already feeds, repays or is drawn from (CA25).
-  const link = line?.kind === kind ? (line.assetId ?? null) : null;
-  const hasAccountConflict = accountConflicts(account.account, link);
+  const account = useAccountSelection(
+    line?.accountId ?? null,
+    !isEditing,
+    null,
+    assetId,
+  );
   // The one asked last — starting either resets the other — so a failure
   // stays on screen once it lands. Keyed on `isPending` alone, a failed
   // "Appliquer" fell back to the untouched update and said nothing.
@@ -120,14 +138,80 @@ export function TemplateLineSheet({
     name.trim().length > 0 &&
     amount !== null &&
     amount > 0 &&
-    !hasAccountConflict &&
     !mutation.isPending;
   // The backend guards the same way: only a saving carries a goal.
   const goalLink = kind === "saving" ? savingsGoalId : null;
+  const templateLines = useTemplateLines(templateId).data;
+  const sections = templateLines?.separatedAccounts;
+  const effectContext = useEffectContext();
+  // The model's own sections count too, so the flag off still keeps them out.
+  const separatedIds = new Set([
+    ...effectContext.separatedIds,
+    ...(sections ?? []).map((section) => section.accountId),
+  ]);
+  const chosenAccount = account.isOffered
+    ? account.account
+    : (line?.accountId ?? null);
+  const counterpart = useCounterpartChoices(kind, chosenAccount, assetId);
+  const stored = line && {
+    kind: line.kind,
+    accountId: line.accountId ?? null,
+    counterpartId: line.assetId ?? null,
+  };
+  const assetChanges = line
+    ? assetChange(
+        { kind: line.kind, assetId: line.assetId ?? null },
+        {
+          kind,
+          assetId,
+        },
+      )
+    : {};
+
+  function keep(to: { kind: TransactionKind; accountId: string | null }) {
+    setAssetId(
+      keptCounterpart(counterpart.accounts, {
+        from: { kind, counterpartId: assetId },
+        to,
+        stored: stored ?? null,
+      }),
+    );
+  }
+
+  function changeKind(next: TransactionKind) {
+    setKind(next);
+    keep({ kind: next, accountId: chosenAccount });
+  }
+
+  function changeAccount(id: string | null) {
+    account.setAccount(id);
+    keep({ kind, accountId: id });
+  }
+
+  function changeCounterpart(id: string | null) {
+    setAssetId(id);
+  }
+  const startEffect =
+    templateLines === undefined || amount === null || amount <= 0
+      ? null
+      : templateStartEffect(
+          [
+            ...templateLines.lines,
+            ...(sections ?? []).flatMap((section) => section.lines),
+          ],
+          separatedIds,
+          line ?? null,
+          { kind, amount, accountId: chosenAccount },
+        );
   const impact =
     line === undefined || monthLedger === null || amount === null
       ? null
-      : propagationAvailableImpact(monthLedger, line.id, { amount, kind });
+      : propagationAvailableImpact(
+          monthLedger,
+          line.id,
+          { amount, kind, accountId: chosenAccount, assetId },
+          effectContext,
+        );
 
   function dismiss() {
     setPropagationVisible(false);
@@ -156,6 +240,7 @@ export function TemplateLineSheet({
           recurrence,
           description: "",
           savingsGoalId: goalLink,
+          ...(assetId !== null ? { assetId } : {}),
           ...account.create,
         },
         { onSuccess: () => succeed() },
@@ -186,6 +271,7 @@ export function TemplateLineSheet({
           kind,
           recurrence,
           savingsGoalId: goalLink,
+          ...assetChanges,
           ...account.change,
         },
       },
@@ -210,6 +296,7 @@ export function TemplateLineSheet({
               kind,
               recurrence,
               savingsGoalId: goalLink,
+              ...assetChanges,
               ...account.change,
             },
           ],
@@ -253,7 +340,7 @@ export function TemplateLineSheet({
       >
         <SegmentedPicker
           value={kind}
-          onValueChange={setKind}
+          onValueChange={changeKind}
           buttons={kindOptions(t).map((button) => ({
             ...button,
             icon: KIND_ICONS[button.value],
@@ -279,8 +366,39 @@ export function TemplateLineSheet({
           <AccountField
             choices={account.choices}
             value={account.account}
-            onChange={account.setAccount}
-            link={link}
+            onChange={changeAccount}
+          />
+        )}
+
+        {kind !== "income" && counterpart.isOffered && (
+          <>
+            <AccountField
+              testID="counterpart-field"
+              label={counterpart.label}
+              choices={counterpart.choices}
+              value={assetId}
+              onChange={changeCounterpart}
+            />
+            <ExpenseSuggestion
+              kind={kind}
+              savingsGoalId={goalLink}
+              amount={amount}
+              counterpartId={assetId}
+              currency={currency}
+              onConvert={() => setKind("expense")}
+            />
+          </>
+        )}
+
+        {startEffect !== null && (
+          <ImpactBlock
+            {...impactBlockFor(
+              startEffect,
+              t(`templates.lines.start.${startEffect.tone}`, {
+                amount: formatAmount(Math.abs(startEffect.delta), currency),
+              }),
+            )}
+            currency={currency}
           />
         )}
 
@@ -358,14 +476,12 @@ export function TemplateLineSheet({
               })}
             </Text>
             {impact !== null && (
-              <Text variant="bodyMedium" style={styles.impact}>
-                {impact.delta === 0
-                  ? t("templates.lines.availableUnchanged")
-                  : t("templates.lines.availableImpact", {
-                      before: formatCurrency(impact.before, currency),
-                      after: formatCurrency(impact.after, currency),
-                    })}
-              </Text>
+              <View style={styles.impact}>
+                <ImpactBlock
+                  {...effectBlockFor(t, impact, currency, kind)}
+                  currency={currency}
+                />
+              </View>
             )}
           </Dialog.Content>
           <Dialog.Actions style={styles.dialogActions}>

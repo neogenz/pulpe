@@ -36,6 +36,7 @@ const details = (overrides: Partial<TemplateDetails> = {}): TemplateDetails =>
         tagIds: [],
       },
     ],
+    separatedAccounts: [],
     months: [],
     ...overrides,
   }) as TemplateDetails;
@@ -89,6 +90,39 @@ describe('GetTemplateTool', () => {
     });
 
     expect(text).toContain('Aucun mois créé depuis ce modèle.');
+  });
+
+  // CA21, CA32: the separated line is quoted apart, outside the template lines.
+  it('should list the lines of a separated account in their own block', async () => {
+    const { text } = await toolFor(
+      details({
+        separatedAccounts: [
+          {
+            accountId: 'chantier',
+            accountName: 'Chantier Dupont',
+            lines: [
+              {
+                id: 'line-3',
+                kind: 'expense',
+                name: 'Assurance chantier',
+                amount: 200,
+                recurrence: 'fixed',
+                tagIds: [],
+              },
+            ] as unknown as TemplateDetails['lines'],
+          },
+        ],
+      }),
+    ).execute({ templateId: TEMPLATE_ID });
+
+    expect(text).toContain('Séparés du budget (hors des totaux du modèle)');
+    expect(text).toContain('Chantier Dupont (id chantier) · Prévisions (1)');
+    expect(text).toContain(
+      '- [line-3] Dépense · Assurance chantier · 200 · Mensuel',
+    );
+    expect(text.indexOf('Assurance chantier')).toBeGreaterThan(
+      text.indexOf('Voyage'),
+    );
   });
 
   it('should be a read tool, hence listed for read-only connections', () => {

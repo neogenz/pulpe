@@ -11,12 +11,14 @@ struct ReconcileCompareStepView: View {
     let checking: ReconciliationChecking
     let currency: SupportedCurrency
 
-    @Environment(\.dismiss) private var dismiss
+    /// Ends the comparison: the sheet closes, or shows its last page first.
+    let close: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
+    @Environment(AssetStore.self) private var assetStore
     @State var submitSuccessTrigger = false
     /// What « Voir les autres raisons » opened on, and what that sheet answered once closed.
     @State var reasons: ReasonsRequest?
@@ -34,7 +36,8 @@ struct ReconcileCompareStepView: View {
         Group {
             if let comparison = flow.comparison(
                 realizedBalance: realizedBalance, lines: checking.budgetLines, transactions: checking.transactions,
-                payDayOfMonth: userSettingsStore.payDayOfMonth
+                payDayOfMonth: userSettingsStore.payDayOfMonth,
+                separatedSections: checking.separatedSections, currency: currency
             ) {
                 content(comparison)
             }
@@ -56,8 +59,12 @@ struct ReconcileCompareStepView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                 header(comparison.gap)
+                if flow.hasStaleSeparatedValues { staleSeparatedNotice }
                 // Once they match, the title says it all: the card below explains the rest.
-                if comparison.screen != .matched { figures(comparison) }
+                if comparison.screen != .matched {
+                    figures(comparison)
+                    gapMatchCards(comparison.gapMatches)
+                }
                 switch comparison.screen {
                 case .matched: matchedCard(comparison)
                 case .suggestions: suggestions(comparison)
@@ -76,6 +83,22 @@ struct ReconcileCompareStepView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { if !isStacked { footer(comparison) } }
+    }
+
+    private var staleSeparatedNotice: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(AppLocale.string("Je n'ai pas pu mettre à jour la valeur des comptes choisis."))
+                .font(PulpeTypography.rowTitleRegular)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(AppLocale.string("Réessayer")) {
+                Task { await flow.reloadSeparatedValues(using: reloadSeparated) }
+            }
+            .textLinkButtonStyle()
+            .disabled(flow.isBusy)
+            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            .accessibilityIdentifier("reconcileRetrySeparated")
+        }
     }
 
     // MARK: - Header and figures
@@ -116,14 +139,12 @@ struct ReconcileCompareStepView: View {
 
     private func figures(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
         FormCard {
-            figureRow(AppLocale.string("Sur tes comptes")) {
-                Text(verbatim: comparison.accounts.asCurrency(currency))
-            }
+            bankLines(comparison)
             FormRowDivider()
             figureRow(AppLocale.string("Dans Pulpe, déjà coché")) {
                 // The Accueil's « Solde pointé »: the gap reads it alone.
-                let now = comparison.realized.asCurrency(currency)
-                let before = comparison.realizedBefore?.asCurrency(currency)
+                let now = comparison.realized.asMinusSignedCurrency(currency)
+                let before = comparison.realizedBefore?.asMinusSignedCurrency(currency)
                 VStack(alignment: isStacked ? .leading : .trailing, spacing: DesignTokens.Spacing.xxs) {
                     if let before {
                         Text(verbatim: before)
@@ -180,11 +201,9 @@ extension ReconcileCompareStepView {
         // A checked row leaves: the bar and the struck figure carry what it found.
         let rows = comparison.suggestions
         let shown = Set(rows.map(\.id))
-        let others = checking.items.filter { item in
-            // A planned savings withdrawal is realized by its real income: the API refuses to check it.
-            if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
-            return !shown.contains(item.id)
-        }
+        let others = flow.othersToCheck(
+            budgetItems: checking.items, sections: checking.separatedSections, currency: currency, excluding: shown
+        )
         let lead = Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).lead
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             Text(verbatim: lead)
@@ -194,7 +213,7 @@ extension ReconcileCompareStepView {
             suggestionCard(rows)
             if !others.isEmpty {
                 Button {
-                    toCheck = others.map(Suggestion.init)
+                    toCheck = others.map(flow.suggestion(for:))
                     showsToCheck = true
                 } label: {
                     Text(AppLocale.string("Voir les \(others.count) autres à cocher"))
@@ -232,20 +251,19 @@ extension ReconcileCompareStepView {
                 isPointed: isChecked, isSyncing: flow.isChecking,
                 onPrepareToggle: { flow.beginCheck() }, onToggle: { Task { await check(suggestion) } }
             )
-            .disabled(isChecked || month.hasPointingInFlight)
-            .accessibilityLabel(
-                isChecked
-                    ? AppLocale.string("\(suggestion.name), pointé") : AppLocale.string("Pointer \(suggestion.name)")
-            )
+            .disabled(isChecked || month.hasPointingInFlight || flow.isBusy)
+            .accessibilityLabel(flow.pointLabel(of: suggestion, isChecked: isChecked))
             layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(suggestion.name)
+                    Text(flow.title(of: suggestion))
                         .font(PulpeTypography.rowTitle)
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(isStacked ? nil : 2)
-                    Text(verbatim: origin(of: suggestion))
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+                    if let origin = origin(of: suggestion) {
+                        Text(verbatim: origin)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: suggestion.amount.asCurrency(currency))
@@ -266,9 +284,10 @@ extension ReconcileCompareStepView {
         .accessibilityIdentifier("reconcileSuggestion")
     }
 
-    private func origin(of suggestion: Suggestion) -> String {
+    private func origin(of suggestion: Suggestion) -> String? {
         switch suggestion.origin {
         case .plannedThisMonth: AppLocale.string("Prévue ce mois")
+        case .earlierPlanned: nil
         case .date(let date): date.relativeFormatted
         }
     }
@@ -393,7 +412,8 @@ extension ReconcileCompareStepView {
 
     private func availableNote(gap: Decimal) -> some View {
         let note = AccountReconciliation.availableAfterNote(available: month.available, gap: gap)
-        let before = note.before.asInlineCurrency(currency), after = note.after.asInlineCurrency(currency)
+        let before = note.before.asMinusSignedInlineCurrency(currency)
+        let after = note.after.asMinusSignedInlineCurrency(currency)
         return Text(AppLocale.string("Disponible : \(before) → \(after)"))
             .font(PulpeTypography.captionRegular)
             .multilineTextAlignment(.center)
@@ -404,14 +424,26 @@ extension ReconcileCompareStepView {
     }
 
     private func check(_ suggestion: Suggestion) async {
-        _ = await flow.check(suggestion, realizedBalance: realizedBalance) {
-            let didCheck = await checking.check(suggestion.target)
-            if !didCheck {
-                let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
-                toastManager.show(message, type: .error)
+        _ = await flow.check(
+            suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated,
+            reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
+        ) {
+            do {
+                let didCheck = try await checking.check(suggestion)
+                if !didCheck {
+                    let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
+                    toastManager.show(message, type: .error)
+                }
+                return didCheck
+            } catch {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+                return false
             }
-            return didCheck
         }
+    }
+
+    func reloadSeparated() async -> [Asset]? {
+        await assetStore.separatedAccounts(currency: currency)
     }
 
     /// A refusal keeps everything: one toast, then the same button retries.
@@ -424,7 +456,7 @@ extension ReconcileCompareStepView {
         case .written:
             submitSuccessTrigger.toggle()
             toastManager.show(AppLocale.string("« Écart avec mes comptes » noté"))
-            dismiss()
+            close()
         case .failed:
             toastManager.show(AppLocale.string("L'ajout a échoué — réessaie"), type: .error)
         case .ignored:
@@ -435,6 +467,6 @@ extension ReconcileCompareStepView {
     func finish() {
         guard flow.finishWithoutEntry(of: month.budgetId) else { return }
         submitSuccessTrigger.toggle()
-        dismiss()
+        close()
     }
 }

@@ -9,6 +9,8 @@ struct AssetHistoryLine: Equatable {
     let amount: String?
     let legend: String?
     let isSuperseded: Bool
+    /// A transfer line (PUL-393): it opens the transfer form.
+    let transfer: AssetTransfer?
 
     /// The amount is left out while amounts are hidden, as the blurred figure is.
     func accessibilityLabel(amountsHidden: Bool) -> String {
@@ -31,8 +33,10 @@ struct AssetHistoryLine: Equatable {
             amount = value.netWorthSigned(currency, showsPlus: false)
             legend = nil
             isSuperseded = false
-        case let .movement(name, effect, supersededAt):
-            title = name
+            transfer = nil
+        case let .movement(name, effect, supersededAt, transfer):
+            self.transfer = transfer
+            title = transfer?.label?.text(language: language) ?? name
             date = day(entry.at)
             amount = effect?.netWorthSigned(currency, showsPlus: true)
             legend = supersededAt.map {
@@ -92,9 +96,17 @@ struct AssetHistoryRow: View {
     }
 
     private var title: some View {
-        Text(line.title)
-            .font(line.isSuperseded ? PulpeTypography.rowTitleRegular : PulpeTypography.rowTitle)
-            .foregroundStyle(ink)
+        HStack(spacing: DesignTokens.Spacing.xs) {
+            if line.transfer != nil {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            Text(line.title)
+                .font(line.isSuperseded ? PulpeTypography.rowTitleRegular : PulpeTypography.rowTitle)
+                .foregroundStyle(ink)
+        }
     }
 
     private var amount: some View {

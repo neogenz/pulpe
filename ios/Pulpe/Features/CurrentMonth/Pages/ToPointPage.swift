@@ -32,7 +32,7 @@ struct ToPointPage: View {
     }
 
     private var lineNames: [String: String] {
-        Dictionary(uniqueKeysWithValues: store.budgetLines.map { ($0.id, $0.name) })
+        Dictionary(uniqueKeysWithValues: store.month.storedLines.map { ($0.id, $0.name) })
     }
 
     var body: some View {
@@ -45,7 +45,9 @@ struct ToPointPage: View {
                 balanceCard
                 if !movements.isEmpty { movementsSection }
                 if !lines.isEmpty { linesSection }
-                if movements.isEmpty, lines.isEmpty { doneBlock }
+                let groups = separatedGroups
+                ForEach(groups) { separatedSection($0) }
+                if movements.isEmpty, lines.isEmpty, groups.isEmpty { doneBlock }
             }
             .padding(.top, DesignTokens.Spacing.sm)
         }
@@ -128,30 +130,34 @@ struct ToPointPage: View {
         ) {
             ForEach(Array(movements.enumerated()), id: \.element.id) { index, transaction in
                 if index > 0 { rowDivider }
-                PointRow(
-                    id: transaction.id,
-                    title: transaction.name,
-                    subtitle: ToPointPresentation.movementFact(
-                        for: transaction,
-                        lineName: transaction.budgetLineId.flatMap { lineNames[$0] },
-                        pointedNow: ToPointPresentation.isPointedNow(
-                            pointedHere: pointedHere, id: transaction.id, isChecked: transaction.isChecked
-                        )
-                    ),
-                    amount: transaction.amount.asAmount(for: currency),
-                    isIncome: transaction.kind == .income,
-                    isPointed: transaction.isChecked,
-                    isSyncing: store.syncingTransactionIds.contains(transaction.id),
-                    onToggle: {
-                        toggle(.transaction(transaction), id: transaction.id, wasPointed: transaction.isChecked)
-                    },
-                    onOpen: {
-                        guard let budgetId = store.budget?.id else { return }
-                        requestEditMovement?(budgetId, transaction.id)
-                    }
-                )
+                movementRow(transaction)
             }
         }
+    }
+
+    private func movementRow(_ transaction: Transaction) -> some View {
+        PointRow(
+            id: transaction.id,
+            title: transaction.name,
+            subtitle: ToPointPresentation.movementFact(
+                for: transaction,
+                lineName: transaction.budgetLineId.flatMap { lineNames[$0] },
+                pointedNow: ToPointPresentation.isPointedNow(
+                    pointedHere: pointedHere, id: transaction.id, isChecked: transaction.isChecked
+                )
+            ),
+            amount: transaction.amount.asAmount(for: currency),
+            isIncome: transaction.kind == .income,
+            isPointed: transaction.isChecked,
+            isSyncing: store.syncingTransactionIds.contains(transaction.id),
+            onToggle: {
+                toggle(.transaction(transaction), id: transaction.id, wasPointed: transaction.isChecked)
+            },
+            onOpen: {
+                guard let budgetId = store.budget?.id else { return }
+                requestEditMovement?(budgetId, transaction.id)
+            }
+        )
     }
 
     private var linesSection: some View {
@@ -161,25 +167,70 @@ struct ToPointPage: View {
             caption: AppLocale.string("Pointe-les dès que le prélèvement est passé")
         ) {
             ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-                let fact = ToPointPresentation.lineFact(
-                    for: line,
-                    consumption: BudgetFormulas.calculateConsumption(for: line, transactions: store.transactions),
-                    currency: currency
-                )
                 if index > 0 { rowDivider }
-                PointRow(
-                    id: line.id,
-                    title: line.name,
-                    subtitle: fact.text,
-                    isOverrun: fact.isOverrun,
-                    subtitleHasAmount: fact.hasAmount,
-                    amount: line.amount.asAmount(for: currency),
-                    isIncome: line.kind == .income,
-                    isPointed: line.isChecked,
-                    isSyncing: store.syncingBudgetLineIds.contains(line.id),
-                    onToggle: { toggle(.budgetLine(line), id: line.id, wasPointed: line.isChecked) },
-                    onOpen: { appState.pushOnActiveStack(BudgetDestination.details(budgetId: line.budgetId)) }
-                )
+                lineRow(line)
+            }
+        }
+    }
+
+    private func lineRow(_ line: BudgetLine) -> some View {
+        let fact = ToPointPresentation.lineFact(
+            for: line,
+            consumption: BudgetFormulas.calculateConsumption(for: line, transactions: store.month.storedTransactions),
+            currency: currency
+        )
+        return PointRow(
+            id: line.id,
+            title: line.name,
+            subtitle: fact.text,
+            isOverrun: fact.isOverrun,
+            subtitleHasAmount: fact.hasAmount,
+            amount: line.amount.asAmount(for: currency),
+            isIncome: line.kind == .income,
+            isPointed: line.isChecked,
+            isSyncing: store.syncingBudgetLineIds.contains(line.id),
+            onToggle: { toggle(.budgetLine(line), id: line.id, wasPointed: line.isChecked) },
+            onOpen: { appState.pushOnActiveStack(BudgetDestination.details(budgetId: line.budgetId)) }
+        )
+    }
+
+    /// One group per separated account, under the others (CA30): pointing moves the account only.
+    private var separatedGroups: [SeparatedGroup] {
+        store.separatedSections.compactMap { section in
+            let movements = section.transactions
+                .filter { !$0.isChecked || pointedHere.contains($0.id) }
+                .sorted { $0.transactionDate > $1.transactionDate }
+            let lines = section.budgetLines
+                .filter { !($0.isRollover ?? false) && (!$0.isChecked || pointedHere.contains($0.id)) }
+            guard !movements.isEmpty || !lines.isEmpty else { return nil }
+            return SeparatedGroup(
+                name: section.accountName, accountId: section.accountId, movements: movements, lines: lines
+            )
+        }
+    }
+
+    private struct SeparatedGroup: Identifiable {
+        let name: String
+        let accountId: String
+        let movements: [Transaction]
+        let lines: [BudgetLine]
+        var id: String { accountId }
+    }
+
+    private func separatedSection(_ group: SeparatedGroup) -> some View {
+        let remaining = group.movements.count { !$0.isChecked } + group.lines.count { !$0.isChecked }
+        return section(
+            title: group.name,
+            trailing: AppLocale.string("\(remaining) à pointer"),
+            caption: AppLocale.string("Ne compte pas dans Disponible à dépenser")
+        ) {
+            ForEach(Array(group.movements.enumerated()), id: \.element.id) { index, transaction in
+                if index > 0 { rowDivider }
+                movementRow(transaction)
+            }
+            ForEach(Array(group.lines.enumerated()), id: \.element.id) { index, line in
+                if index > 0 || !group.movements.isEmpty { rowDivider }
+                lineRow(line)
             }
         }
     }

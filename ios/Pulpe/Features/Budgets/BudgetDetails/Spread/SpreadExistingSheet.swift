@@ -17,6 +17,8 @@ struct SpreadExistingSheet: View {
     let onSpread: ([SpreadFromExistingPeriod]) async -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(AssetStore.self) private var assetStore
+    @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var calculator: SpreadExistingCalculator
     @State private var isPickingEnd = false
@@ -62,6 +64,7 @@ struct SpreadExistingSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .pulpeBackground()
+            .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
             .pulpeStickyBottomCTA { submitButton }
             .navigationTitle(spreadTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -227,11 +230,16 @@ struct SpreadExistingSheet: View {
         } else {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 if let ledger, let share = calculator.split(total: source.total).first {
+                    let impact = source.impact(
+                        share: share, on: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled)
+                    )
                     ImpactBlock(
-                        title: AppLocale.string(
-                            "Ton disponible de \(Formatters.monthNameInText(for: calculator.start.month))"
-                        ),
-                        impact: source.impact(share: share, on: ledger),
+                        title: impact.accounts.isEmpty
+                            ? AppLocale.string(
+                                "Ton disponible de \(Formatters.monthNameInText(for: calculator.start.month))"
+                            )
+                            : impact.title(currency: currency),
+                        impact: impact,
                         currency: currency,
                         note: impactNote
                     )

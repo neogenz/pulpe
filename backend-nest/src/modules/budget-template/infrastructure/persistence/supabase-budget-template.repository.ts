@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
+import {
+  fetchSideAccounts,
+  type NamedSideAccount,
+} from '@common/utils/side-accounts';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   ERROR_DEFINITIONS,
@@ -231,6 +235,22 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
         { id },
         { operation: 'delete', entityId: id },
         { cause: error },
+      );
+    }
+  }
+
+  async findSideAccounts(): Promise<NamedSideAccount[]> {
+    try {
+      return await fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
+      );
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
+        undefined,
+        { operation: 'findSideAccounts' },
+        { cause },
       );
     }
   }

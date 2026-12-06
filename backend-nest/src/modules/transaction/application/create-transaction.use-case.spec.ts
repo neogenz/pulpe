@@ -40,6 +40,9 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
+const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
+const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
+
 describe('CreateTransactionUseCase', () => {
   let useCase: CreateTransactionUseCase;
   let mockRepo: {
@@ -51,7 +54,10 @@ describe('CreateTransactionUseCase', () => {
   let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockUserRepo: { findDefaultAccountId: ReturnType<typeof jest.fn> };
+  let mockUserRepo: {
+    findDefaultAccountId: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
+  };
 
   beforeEach(async () => {
     mockRepo = {
@@ -71,7 +77,31 @@ describe('CreateTransactionUseCase', () => {
     mockBudget = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
-    mockUserRepo = { findDefaultAccountId: jest.fn().mockResolvedValue(null) };
+    mockUserRepo = {
+      findDefaultAccountId: jest.fn().mockResolvedValue(null),
+      findSideAccounts: jest.fn().mockResolvedValue(
+        [
+          {
+            id: '123e4567-e89b-42d3-a456-000000000001',
+            separatedFromBudget: false,
+          },
+          {
+            id: '123e4567-e89b-42d3-a456-000000000002',
+            separatedFromBudget: false,
+          },
+          { id: CHANTIER_ID, separatedFromBudget: true },
+          {
+            id: ARCHIVED_ID,
+            separatedFromBudget: false,
+            archivedAt: '2026-10-01T00:00:00.000Z',
+          },
+        ].map((account) => ({
+          direction: 'own',
+          archivedAt: null,
+          ...account,
+        })),
+      ),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -419,6 +449,34 @@ describe('CreateTransactionUseCase', () => {
     const compteCourantId = '123e4567-e89b-42d3-a456-000000000001';
     const budgetId = '123e4567-e89b-12d3-a456-426614174001';
 
+    it('PUL-388: accepts a separated account, refuses an archived one before writing', async () => {
+      await useCase.execute(
+        {
+          budgetId,
+          name: 'Menuisier',
+          amount: 5000,
+          kind: 'expense',
+          accountId: CHANTIER_ID,
+        },
+        mockUser,
+      );
+      expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(CHANTIER_ID);
+
+      await expect(
+        useCase.execute(
+          {
+            budgetId,
+            name: 'Menuisier',
+            amount: 5000,
+            kind: 'expense',
+            accountId: ARCHIVED_ID,
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insert).toHaveBeenCalledTimes(1);
+    });
+
     it('CA5: writes the chosen account on a free movement (Restaurant 80 on Compte courant)', async () => {
       await useCase.execute(
         {
@@ -506,7 +564,7 @@ describe('CreateTransactionUseCase', () => {
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
     });
 
-    it('CA32, CA44: an explicit « Aucun » stays without account, the default is not read', async () => {
+    it('CA32, PUL-391 CA10: an explicit « Aucun » stays without account, the default is not read', async () => {
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
       await useCase.execute(
@@ -528,31 +586,22 @@ describe('CreateTransactionUseCase', () => {
       'Ausgleich',
       'Allineamento',
     ])(
-      'CA44: the gap « %s » from an app that sends no account stays without account',
+      'PUL-391 CA10: the gap « %s » sent without account takes the default',
       async (name) => {
         mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
 
-        // iOS 1.14.2 notes a gap of −80: free, checked now, no `accountId`.
+        // A gap of −60 noted by the comparison: free, checked now, no `accountId`.
         await useCase.execute(
           { ...restaurant, name, checkedAt: '2026-11-24T10:00:00.000Z' },
           mockUser,
         );
 
-        expect(mockRepo.insert.mock.calls[0][0].accountId).toBeNull();
-        expect(mockUserRepo.findDefaultAccountId).not.toHaveBeenCalled();
+        expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(
+          compteCourantId,
+        );
+        expect(mockUserRepo.findDefaultAccountId).toHaveBeenCalledTimes(1);
       },
     );
-
-    it('CA32: a movement named like the gap but not yet checked takes the default', async () => {
-      mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);
-
-      await useCase.execute(
-        { ...restaurant, name: 'Écart avec mes comptes' },
-        mockUser,
-      );
-
-      expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
-    });
 
     it('CA29: a chosen account wins over the default', async () => {
       mockUserRepo.findDefaultAccountId.mockResolvedValue(compteCourantId);

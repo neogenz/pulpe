@@ -48,6 +48,13 @@ import { createMockPostHogService } from '@app/testing/mock-posthog';
  * We test this contract in isolation because the component uses templateUrl
  * which is not resolved by the vitest setup (no Angular vite plugin).
  */
+const CHANTIER_SECTION = {
+  accountId: '22222222-2222-4222-8222-222222222222',
+  accountName: 'Chantier Dupont',
+  budgetLines: [],
+  transactions: [],
+};
+
 describe('BudgetDetailsPage — loading indicator contract', () => {
   let loadingIndicator: LoadingIndicator;
   let isStale: ReturnType<typeof signal<boolean>>;
@@ -338,6 +345,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                   }),
                   budgetLines: [],
                   transactions: [],
+                  separatedAccounts: [CHANTIER_SECTION],
                 }),
                 financialTotals: signal({
                   income: 100,
@@ -409,6 +417,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       query('budget-reconcile-button')!.click();
       await vi.waitFor(() => expect(data).toBeDefined());
       expect(data.realized()).toEqual({ balance: 40, available: 900 });
+      expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
       await data.checkItem({ source: 'transaction', id: 'tx-1' });
       await data.checkItem({ source: 'budgetLine', id: 'line-1' });
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-1');
@@ -427,7 +436,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
           checkedAt: expect.any(String),
         }),
       );
-      // CA2, CA44: flag off, no accountId key at all.
+      // CA10: no accountId key, so the server applies the default account.
       expect(
         store.createAllocatedTransaction.mock.calls.at(-1)![0],
       ).not.toHaveProperty('accountId');
@@ -438,7 +447,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     },
   );
 
-  it('CA2, CA44: with the flag on the reconciliation adjustment sends an explicit null accountId', async () => {
+  it('CA10: with the flag on the reconciliation adjustment sends no accountId either', async () => {
     TestBed.resetTestingModule();
     await setup(12, '11111111-1111-4111-8111-111111111111', undefined, true);
     let data!: ReconcileAccountsDialogData;
@@ -453,10 +462,9 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
 
     await data.recordAdjustment({ name: 'Écart', amount: 10, kind: 'income' });
 
-    expect(store.createAllocatedTransaction.mock.calls[0][0]).toHaveProperty(
-      'accountId',
-      null,
-    );
+    expect(
+      store.createAllocatedTransaction.mock.calls[0][0],
+    ).not.toHaveProperty('accountId');
   });
 
   const itemsList = (): BudgetItemsStub =>

@@ -74,14 +74,13 @@ export function ReconcileAddAccountSheet({
       ))}
       {groups.length > 0 && (
         <View style={styles.block}>
-          <View style={styles.blockHeader}>
-            <Text variant="titleSmall" accessibilityRole="header">
-              {t("home.reconcile.accounts.add.fromNetWorth")}
-            </Text>
-            <Text variant="bodySmall" style={muted}>
-              {t("home.reconcile.accounts.add.fromNetWorthHint")}
-            </Text>
-          </View>
+          <Text
+            variant="titleSmall"
+            accessibilityRole="header"
+            style={styles.blockHeader}
+          >
+            {t("home.reconcile.accounts.add.fromNetWorth")}
+          </Text>
           {groups.map((group) => (
             <View key={group.id}>
               <Text variant="labelLarge" style={muted}>

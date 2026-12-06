@@ -255,6 +255,7 @@ it.each([
               amount: 120,
               recurrence: "fixed",
               checkedAt: null,
+              separated: false,
               updatedAt: "2026-08-01T00:00:00.000Z",
               transactions: [],
             },

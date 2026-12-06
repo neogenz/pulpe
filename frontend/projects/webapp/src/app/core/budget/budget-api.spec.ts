@@ -158,6 +158,33 @@ describe('BudgetApi', () => {
     });
   });
 
+  describe('earlierSeparatedMovements$', () => {
+    it('should GET /budgets/:id/earlier-separated-movements and unwrap the months', async () => {
+      const { service, httpTesting } = createTestBed();
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      const months = [
+        {
+          budgetId: '550e8400-e29b-41d4-a716-446655440001',
+          month: 10,
+          year: 2026,
+          separatedAccounts: [],
+        },
+      ];
+
+      const resultPromise = firstValueFrom(
+        service.earlierSeparatedMovements$(id),
+      );
+
+      const req = httpTesting.expectOne(
+        `http://localhost:3000/api/v1/budgets/${id}/earlier-separated-movements`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush({ success: true, data: months });
+
+      expect(await resultPromise).toEqual(months);
+    });
+  });
+
   describe('getDeletionImpact$', () => {
     it('should GET /budgets/:id/deletion-impact and unwrap the impact', async () => {
       const { service, httpTesting } = createTestBed();

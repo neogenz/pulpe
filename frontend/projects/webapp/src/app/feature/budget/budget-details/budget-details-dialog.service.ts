@@ -118,6 +118,7 @@ export class BudgetDetailsDialogService {
       } satisfies BudgetLineDialogData,
       width: '600px',
       maxWidth: '90vw',
+      injector: this.#injector,
     });
 
     return firstValueFrom(dialogRef.afterClosed());
@@ -235,6 +236,7 @@ export class BudgetDetailsDialogService {
       data: { budgetLine, budgetPeriod },
       width: '400px',
       maxWidth: '90vw',
+      injector: this.#injector,
     });
 
     return firstValueFrom(dialogRef.afterClosed());
@@ -273,6 +275,7 @@ export class BudgetDetailsDialogService {
       } satisfies EditTransactionDialogData,
       width: '500px',
       maxWidth: '90vw',
+      injector: this.#injector,
     });
 
     return firstValueFrom<TransactionUpdate | undefined>(

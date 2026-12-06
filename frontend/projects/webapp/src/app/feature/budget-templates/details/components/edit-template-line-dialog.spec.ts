@@ -6,7 +6,10 @@ import {
 } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import {
+  CHANTIER_DUPONT,
+  COMPTE_COMMUN,
   COMPTE_COURANT,
+  CREDIT_AUTO,
   LIVRET,
   REVOLUT,
   TICKET_ASSETS,
@@ -22,6 +25,7 @@ import { CurrencyConverterService } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
+import { TemplateDetailsStore } from '../services/template-details-store';
 import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
@@ -541,7 +545,7 @@ describe('EditTemplateLineDialog — asset link', () => {
     await component.handleSubmit();
 
     expect(
-      fixture.nativeElement.querySelector('pulpe-asset-picker-field'),
+      fixture.nativeElement.querySelector('[list="counterpart"] mat-select'),
     ).toBeNull();
     expect(dialogRef.close.mock.calls[0][0]).not.toHaveProperty('assetId');
   });
@@ -557,22 +561,10 @@ describe('EditTemplateLineDialog — asset link', () => {
   it('should clear the asset when the kind changes', async () => {
     const { component, dialogRef } = setupWithFlag(true);
 
-    component['model'].update((m) => ({ ...m, kind: 'expense' }));
-    component['onKindChange']();
+    component['setKind']('expense');
     await component.handleSubmit();
 
     expect(dialogRef.close.mock.calls[0][0].assetId).toBeNull();
-  });
-
-  it('should offer own assets to a saving, debts to an expense, nothing to an income', () => {
-    const { component } = setupWithFlag(true);
-    const direction = () => component['assetDirection']();
-
-    expect(direction()).toBe('own');
-    component['model'].update((m) => ({ ...m, kind: 'expense' }));
-    expect(direction()).toBe('owe');
-    component['model'].update((m) => ({ ...m, kind: 'income' }));
-    expect(direction()).toBeNull();
   });
 });
 
@@ -665,45 +657,204 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
     ).toBeNull();
     expect(await fillAndSubmit(context)).not.toHaveProperty('accountId');
   });
+});
 
-  it('CA25: blocks saving when « Compte » and « Versée sur » are the same item', async () => {
-    const context = await open({
-      line: {
-        ...baseLine,
-        kind: 'saving',
-        assetId: LIVRET.id,
-        accountId: LIVRET.id,
-      },
+describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const open = async (
+    line: TemplateLine | undefined,
+    assets = [
+      COMPTE_COURANT,
+      LIVRET,
+      CREDIT_AUTO,
+      CHANTIER_DUPONT,
+      COMPTE_COMMUN,
+    ],
+  ) => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const dialog = setup({
+      line,
+      defaultAccountId: COMPTE_COURANT.id,
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () => of(netWorthResponse(assets)),
+          },
+        },
+      ],
+    });
+    dialog.converter.convertWithMetadata.mockImplementation(
+      async (amount: number) => ({ convertedAmount: amount, metadata: null }),
+    );
+    dialog.fixture.detectChanges();
+    await dialog.fixture.whenStable();
+    dialog.fixture.detectChanges();
+    return dialog;
+  };
+
+  it('CA5: a new Dépense line is paid into Compte commun and sends it', async () => {
+    const { fixture, component, dialogRef } = await open(undefined);
+    component['model'].update((m) => ({
+      ...m,
+      name: 'Ma part du compte commun',
+      kind: 'expense',
+      assetId: COMPTE_COMMUN.id,
+      accountId: COMPTE_COURANT.id,
+      money: { amount: 1500, inputCurrency: 'CHF' },
+    }));
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement
+        .querySelector('[list="counterpart"] mat-label')
+        .textContent.trim(),
+    ).toBe('Versée sur');
+    await component.handleSubmit();
+
+    expect(dialogRef.close.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        assetId: COMPTE_COMMUN.id,
+        accountId: COMPTE_COURANT.id,
+      }),
+    );
+  });
+
+  it('CA5: a Revenu line has no counterpart field', async () => {
+    const { fixture, component } = await open(undefined);
+
+    component['setKind']('income');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[list="counterpart"]'),
+    ).toBeNull();
+  });
+
+  it('CA9: the account follows between Dépense and Épargne, and goes across a Revenu', async () => {
+    const { component } = await open({
+      ...baseLine,
+      kind: 'expense',
+      assetId: COMPTE_COMMUN.id,
+      accountId: COMPTE_COURANT.id,
     });
 
-    expect(context.component['accountErrorKey']()).toBe(
-      'netWorth.account.sameAsLink',
-    );
-    expect(context.component['canSubmit']()).toBe(false);
+    component['setKind']('saving');
+    expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
+    component['setKind']('income');
+    expect(component['model']().assetId).toBeNull();
   });
 
-  it('CA25: on a new line, an account picked by hand stays when the link takes it', async () => {
+  it('CA14: a stored counterpart the list no longer offers survives a nature round trip', async () => {
+    const { component } = await open(
+      {
+        ...baseLine,
+        kind: 'expense',
+        assetId: COMPTE_COMMUN.id,
+        accountId: COMPTE_COURANT.id,
+      },
+      [
+        COMPTE_COURANT,
+        CREDIT_AUTO,
+        { ...COMPTE_COMMUN, separatedFromBudget: false },
+      ],
+    );
+
+    component['setKind']('income');
+    expect(component['model']().assetId).toBeNull();
+    component['setKind']('expense');
+    expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
+  });
+
+  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+    const { component } = await open({
+      ...baseLine,
+      kind: 'saving',
+      assetId: LIVRET.id,
+      accountId: COMPTE_COURANT.id,
+    });
+
+    component['setAccount'](CHANTIER_DUPONT.id);
+
+    expect(component['model']().assetId).toBeNull();
+  });
+});
+
+describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const open = async (options: SetupOptions) => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const context = setup({
+      ...options,
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () =>
+              of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+          },
+        },
+        {
+          provide: TemplateDetailsStore,
+          useValue: {
+            allLines: () => [baseLine],
+            separatedAccounts: () => [],
+          },
+        },
+      ],
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const lines = (
+    { fixture }: Awaited<ReturnType<typeof open>>,
+    testId: string,
+  ) =>
+    Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+    ).map((node) =>
+      (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+    );
+
+  it('CA28: a separated line leaves the starting disponible still and shows no account line', async () => {
     const context = await open({});
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
+
     context.component['model'].update((m) => ({
       ...m,
-      kind: 'saving',
-      accountId: LIVRET.id,
+      money: { amount: 200, inputCurrency: 'CHF' },
+      accountId: CHANTIER_DUPONT.id,
     }));
+    context.fixture.detectChanges();
 
-    context.component['setAssetLink'](LIVRET.id);
-
-    expect(context.component['model']().accountId).toBe(LIVRET.id);
-    expect(context.component['accountErrorKey']()).toBe(
-      'netWorth.account.sameAsLink',
-    );
+    expect(lines(context, 'movement-effect-verdict')).toEqual([
+      'Le disponible de départ du modèle ne bouge pas',
+    ]);
+    expect(lines(context, 'movement-effect-account')).toEqual([]);
   });
 
-  it('CA45: on a new line, choosing the prefilled account as the link frees « Compte »', async () => {
-    const context = await open({ defaultAccountId: LIVRET.id });
-    context.component['model'].update((m) => ({ ...m, kind: 'saving' }));
+  it('CA27: editing shows nothing until the account changes, then only that change', async () => {
+    const context = await open({ line: baseLine });
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
 
-    context.component['setAssetLink'](LIVRET.id);
+    context.component['model'].update((m) => ({
+      ...m,
+      accountId: CHANTIER_DUPONT.id,
+    }));
+    context.fixture.detectChanges();
 
-    expect(context.component['model']().accountId).toBeNull();
+    expect(lines(context, 'movement-effect-verdict')).toEqual([
+      'Le disponible de départ du modèle monte de 1’500',
+    ]);
   });
 });

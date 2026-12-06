@@ -129,6 +129,7 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
                 [baseCurrency]="baseCurrency()"
                 [busy]="busy()"
                 [isDefault]="asset.id === defaultAccountId()"
+                [accounts]="accounts()"
                 [categoryName]="
                   showCategory()
                     ? (categoryNames().get(asset.categoryId) ?? null)
@@ -184,6 +185,7 @@ export class NetWorthSection {
   readonly categoryNames = input<ReadonlyMap<string, string>>(new Map());
   /** A write is in flight: the rows' quick actions wait for it. */
   readonly defaultAccountId = input<string | null>(null);
+  readonly accounts = input<readonly Asset[]>([]);
   readonly busy = input(false);
   /** `null` keeps the card open for good (the archives already sit behind their own toggle). */
   readonly collapsed = input<boolean | null>(null);

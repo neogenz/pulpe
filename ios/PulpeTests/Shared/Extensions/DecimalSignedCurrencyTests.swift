@@ -4,6 +4,22 @@ import Testing
 
 @Suite("Decimal asArithmeticSignedCompactCurrency")
 struct DecimalSignedCurrencyTests {
+    @Test func signedInlineCurrency_signsByItsOwnValue() {
+        #expect(Decimal(500).asSignedInlineCurrency(.chf).hasPrefix("+500"))
+        #expect(Decimal(-500).asSignedInlineCurrency(.chf).hasPrefix("\u{2212}500"))
+    }
+
+    @Test func minusSignedCurrency_negativeTakesATrueMinus_positiveStaysUnsigned() {
+        #expect(Decimal(-15000).asMinusSignedCurrency(.chf) == "\u{2212}15\u{2019}000.00 CHF")
+        #expect(Decimal(5000).asMinusSignedCurrency(.chf) == "5\u{2019}000.00 CHF")
+    }
+
+    @Test func minusSignedInlineCurrency_negativeTakesATrueMinus_positiveStaysUnsigned() throws {
+        let negative = try #require(Decimal(string: "-1832.48"))
+        #expect(negative.asMinusSignedInlineCurrency(.chf) == "\u{2212}1\u{2019}832.48\u{00A0}CHF")
+        #expect(Decimal(5000).asMinusSignedInlineCurrency(.chf) == "5\u{2019}000.00\u{00A0}CHF")
+    }
+
     // MARK: - asSignedCurrency(for:) — kind-driven sign
 
     @Test func signedCurrencyForKind_chf_income_prependsPlusAndKeepsCode() {

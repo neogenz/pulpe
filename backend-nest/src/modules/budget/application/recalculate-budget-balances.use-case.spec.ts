@@ -150,4 +150,180 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
     });
   });
+
+  describe('computeEndingBalances', () => {
+    const sideAccounts = [
+      {
+        id: 'chantier',
+        name: 'Chantier Dupont',
+        direction: 'own' as const,
+        archivedAt: null,
+        separatedFromBudget: true,
+        currency: 'CHF' as const,
+      },
+    ];
+
+    it('should compute with the given accounts and write nothing', async () => {
+      const results = await useCase.computeEndingBalances(['a'], sideAccounts);
+
+      expect(results).toEqual([{ budgetId: 'a', endingBalance: 400 }]);
+      expect(mockRepo.fetchBudgetDataForRecalc).toHaveBeenCalledWith(
+        'a',
+        sideAccounts,
+      );
+      expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
+    });
+
+    it('should leave out a budget holding an undecryptable amount', async () => {
+      mockRepo.fetchBudgetDataForRecalc = mock((budgetId: string) =>
+        budgetId === 'bad'
+          ? Promise.reject(
+              new BusinessException(
+                ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
+                {
+                  budgetId,
+                },
+              ),
+            )
+          : Promise.resolve(MOCK_BUDGET_DATA),
+      );
+
+      const results = await useCase.computeEndingBalances(
+        ['bad', 'good'],
+        sideAccounts,
+      );
+
+      expect(results).toEqual([{ budgetId: 'good', endingBalance: 400 }]);
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('should propagate any other error', async () => {
+      mockRepo.fetchBudgetDataForRecalc = mock(() =>
+        Promise.reject(new Error('connection reset')),
+      );
+
+      await expect(
+        useCase.computeEndingBalances(['a'], sideAccounts),
+      ).rejects.toThrow('connection reset');
+    });
+  });
+
+  describe('previewAvailable', () => {
+    // The ticket's data set: October ends on 6 000 (Acompte Dupont 10 000,
+    // Bois 4 000, both on Chantier Dupont), November holds Salaire 6 000 and
+    // Carreleur 1 000 on Chantier Dupont.
+    const CHANTIER = {
+      id: 'chantier',
+      name: 'Chantier Dupont',
+      direction: 'own' as const,
+      archivedAt: null,
+      separatedFromBudget: true,
+      currency: 'CHF' as const,
+    };
+    const stored = (october: number | null) => [
+      { id: 'oct', month: 10, year: 2026, endingBalance: october },
+      { id: 'nov', month: 11, year: 2026, endingBalance: null },
+    ];
+    const input = {
+      userId: USER_ID,
+      month: 11,
+      year: 2026,
+      payDayOfMonth: 1,
+      budgetIds: ['oct', 'nov'],
+      sideAccounts: [CHANTIER],
+    };
+    // Without `sideAccounts` every movement counts; with Chantier separated
+    // only the salary is left in November and nothing in October.
+    const budgetData = (budgetId: string, separated: boolean) => {
+      const lines =
+        budgetId === 'oct'
+          ? [
+              { id: 'a', kind: 'income', amount: 10000 },
+              { id: 'b', kind: 'expense', amount: 4000 },
+            ]
+          : [
+              { id: 's', kind: 'income', amount: 6000 },
+              { id: 'c', kind: 'expense', amount: 1000 },
+            ];
+      return {
+        budgetLines: separated ? lines.filter((l) => l.id === 's') : lines,
+        transactions: [],
+      } as BudgetDataForRecalc;
+    };
+
+    beforeEach(() => {
+      mockRepo.fetchAllBudgetsForRollover = mock(() =>
+        Promise.resolve(stored(6000)),
+      );
+      mockRepo.fetchBudgetDataForRecalc = mock(
+        (budgetId: string, sideAccounts?: unknown[]) =>
+          Promise.resolve(budgetData(budgetId, sideAccounts !== undefined)),
+      );
+    });
+
+    it('should announce 11 000 then 6 000 when the account leaves the budget (CA1)', async () => {
+      const result = await useCase.previewAvailable(input);
+
+      expect(result).toEqual({ before: 11000, after: 6000 });
+    });
+
+    it('should announce 6 000 then 11 000 when the account returns (CA4, CA10)', async () => {
+      mockRepo.fetchAllBudgetsForRollover = mock(() =>
+        Promise.resolve(stored(0)),
+      );
+      mockRepo.fetchBudgetDataForRecalc = mock(
+        (budgetId: string, sideAccounts?: unknown[]) =>
+          Promise.resolve(budgetData(budgetId, sideAccounts === undefined)),
+      );
+
+      const result = await useCase.previewAvailable({
+        ...input,
+        sideAccounts: [{ ...CHANTIER, separatedFromBudget: false }],
+      });
+
+      expect(result).toEqual({ before: 6000, after: 11000 });
+    });
+
+    it('should follow an earlier month even when the current month is not touched', async () => {
+      const result = await useCase.previewAvailable({
+        ...input,
+        budgetIds: ['oct'],
+      });
+
+      expect(result).toEqual({ before: 11000, after: 6000 });
+    });
+
+    it('should keep the stored result of a month holding an undecryptable amount', async () => {
+      const base = mockRepo.fetchBudgetDataForRecalc;
+      mockRepo.fetchBudgetDataForRecalc = mock(
+        (budgetId: string, sideAccounts?: unknown[]) =>
+          budgetId === 'oct'
+            ? Promise.reject(
+                new BusinessException(
+                  ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
+                  { budgetId },
+                ),
+              )
+            : base(budgetId, sideAccounts),
+      );
+
+      const result = await useCase.previewAvailable(input);
+
+      // October keeps its stored 6 000; November (6 000) is recomputed.
+      expect(result).toEqual({ before: 11000, after: 12000 });
+    });
+
+    it('should write nothing', async () => {
+      await useCase.previewAvailable(input);
+
+      expect(mockRepo.persistEndingBalance).not.toHaveBeenCalled();
+    });
+
+    it('should be null without a budget for the month', async () => {
+      const result = await useCase.previewAvailable({ ...input, month: 12 });
+
+      expect(result).toBeNull();
+      expect(mockRepo.fetchBudgetDataForRecalc).not.toHaveBeenCalled();
+    });
+  });
 });

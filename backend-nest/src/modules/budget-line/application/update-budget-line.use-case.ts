@@ -7,6 +7,14 @@ import { CurrencyService } from '@modules/currency/currency.service';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
 import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
+import {
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from '@modules/user/domain/ports/user-repository.port';
+import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
@@ -44,6 +52,8 @@ export class UpdateBudgetLineUseCase {
     private readonly currencyService: CurrencyService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepo: UserRepositoryPort,
     @InjectInfoLogger(UpdateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -57,12 +67,29 @@ export class UpdateBudgetLineUseCase {
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
     const current = await this.repo.findById(id);
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      withRate.accountId,
+      current.accountId,
+      { operation: 'budgetLine.update', userId: user.id, entityId: id },
+    );
     const currentKind =
       withRate.kind === undefined && typeof withRate.savingsGoalId === 'string'
         ? current.kind
         : undefined;
     const patch = this.buildPatch(withRate, current.kind, currentKind);
-    BudgetLineInvariants.validateMergedUpdate({ ...current, ...patch });
+    const merged = { ...current, ...patch };
+    BudgetLineInvariants.validateMergedUpdate(merged);
+    await assertCounterpartChoice(
+      () => this.userRepo.findSideAccounts(),
+      {
+        kind: merged.kind,
+        accountId: merged.accountId ?? null,
+        assetId: merged.assetId ?? null,
+      },
+      current,
+      { operation: 'budgetLine.update', userId: user.id, entityId: id },
+    );
 
     const entity = await this.repo.update(id, patch);
 

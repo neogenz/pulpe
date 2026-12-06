@@ -103,7 +103,7 @@ struct BudgetDetailsFreeTransactionsList: View {
 /// `PointCircle` disc, then name + date subtitle on the left, the ink amount on the right (V2: color never codes the kind),
 /// chevron. Tapping the circle points/unpoints the transaction
 /// (`onTogglePointed`); tapping the row surface runs `onTap`.
-private struct BudgetDetailsFreeTransactionRow: View {
+struct BudgetDetailsFreeTransactionRow: View {
     let transaction: Transaction
     let isSyncing: Bool
     let currency: SupportedCurrency

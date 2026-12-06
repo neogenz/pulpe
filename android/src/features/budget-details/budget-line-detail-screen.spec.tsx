@@ -80,6 +80,7 @@ it("shows the missing-line state only after queries succeeded", async () => {
       budget: { year: 2026, month: 12 },
       budgetLines: [],
       transactions: [],
+      separatedAccounts: [],
     },
     refetch: mockDetailsRefetch,
   });
