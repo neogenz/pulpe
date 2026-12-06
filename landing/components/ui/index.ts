@@ -4,7 +4,7 @@ export { Section } from "./Section";
 export { Steps } from "./Steps";
 export { Badge } from "./Badge";
 export { FadeIn } from "./FadeIn";
-export { HeroDashboard } from "./HeroDashboard";
+export { YearBoard } from "./YearBoard";
 export { AccordionItem } from "./AccordionItem";
 export { GrainOverlay } from "./GrainOverlay";
 export { MarkerDraw } from "./MarkerDraw";

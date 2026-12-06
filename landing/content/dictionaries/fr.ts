@@ -119,18 +119,16 @@ const fr = {
       subheadTail:
         ". Tu vois combien il te restera chaque mois pour préparer tes projets plus sereinement.",
       cta: "Créer mon budget gratuitement",
-      reassurance: "Gratuit · Montants chiffrés · Aucune connexion bancaire",
+      reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
+      demoCta: "Essayer la démo",
     },
 
     dashboard: {
-      caption: "Aperçu du tableau de bord Pulpe",
       title: "Tableau de bord",
       scope: "Vue annuelle",
-      currentMonth: "Mois en cours",
       available: "Disponible ce mois",
       spent: "Dépensé",
       outOf: "sur",
-      note: "Tes grosses dépenses sont déjà intégrées aux mois qui arrivent.",
       previsionsTitle: "Prévisions du mois",
       previsions: {
         rent: "Loyer",
@@ -139,7 +137,32 @@ const fr = {
       },
       projectionTitle: "Projection du solde",
       projectionHint: "Tu vois venir",
-      projectionAriaLabel: "Projection du solde en hausse sur l’année",
+    },
+
+    yearBoard: {
+      caption:
+        "Aperçu de ton année dans Pulpe, avec ce qu’il te restera chaque mois",
+      title: "Ton année",
+      monthsLabel: "Disponible par mois, choisis un mois",
+      income: "Revenu",
+      recurring: "Mensuel",
+      saving: "Épargne",
+      usual: "Disponible habituel",
+      legendLeft: "Il te restera",
+      legendOneOff: "Dépense ponctuelle prévue",
+      upcoming: "à venir",
+      left: "Il te restera",
+      oneOffs: {
+        tax: "Impôts",
+        holidays: "Vacances",
+        purchase: "Gros achat",
+      },
+      notes: {
+        tax: "Tes impôts sont déjà comptés dans le mois où ils tombent.",
+        holidays: "Tes vacances sont déjà prévues dans ce mois.",
+        purchase: "Ton gros achat est déjà placé dans ce mois.",
+        usual: "Un mois habituel : ton disponible ne bouge pas.",
+      },
     },
 
     painPoints: {
@@ -154,6 +177,10 @@ const fr = {
       tracking: {
         title: "Le suivi commence une fois l’argent dépensé.",
         text: "Une app de suivi t’explique où ton argent est parti. Elle t’aide moins à savoir si une dépense prévue en septembre tient encore dans ton budget.",
+      },
+      pulpe: {
+        title: "Avec Pulpe, tu le sais avant.",
+        text: "Tu places tes dépenses dans leur mois. Pulpe calcule combien il te restera chaque mois, et recalcule la suite quand tes plans changent.",
       },
     },
 
@@ -262,6 +289,8 @@ const fr = {
         text: "Une app native avec notifications, widgets et Face ID, pensée pour consulter et mettre à jour ton budget partout.",
         storeAriaLabel: "Télécharger Pulpe sur l’App Store",
         storeBadgeAlt: "Télécharger sur l’App Store",
+        screenAlt:
+          "L’accueil de Pulpe sur iPhone, avec le disponible du mois et les dépenses à pointer.",
       },
       web: {
         title: "Dans ton navigateur",
@@ -304,6 +333,8 @@ const fr = {
 
     faq: {
       heading: "Questions fréquentes.",
+      moreLead: "Ta question n’y est pas ? ",
+      moreLink: "Toutes les réponses sont dans l’aide.",
       // `isOpen` reste dans le composant : c’est une décision de mise en page,
       // pas de la copie, et elle vaut pour les quatre langues.
       items: [
@@ -347,8 +378,9 @@ const fr = {
 
     finalCta: {
       heading: "Prépare ton année. Vois combien il te restera chaque mois.",
-      body: "Commence gratuitement, sans connecter tes comptes bancaires. Tes montants sont chiffrés en base de données, et ne sont jamais revendus.",
+      body: "Commence gratuitement, sans connecter tes comptes bancaires. Tes montants sont protégés et ne sont jamais revendus.",
       cta: "Créer mon budget gratuitement",
+      demoCta: "Essayer la démo",
       arrowNote: "Prêt à respirer ?",
     },
 

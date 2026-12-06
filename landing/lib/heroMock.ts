@@ -1,9 +1,7 @@
-// Le mois de démonstration du hero. Il vit ici plutôt que dans `HeroDashboard`
-// parce qu'une seconde surface le redessine à l'identique : `scripts/generate-og-image.ts`
-// compose l'aperçu social sous `tsx`, hors de Next, où importer le composant
-// ferait entrer `next/image` que rien ne résout en dehors du bundler. Quand les
-// deux portaient chacun leurs chiffres, l'aperçu écrivait `1 200 CHF` là où la
-// page rendait `1’200 CHF`.
+// The sample month drawn by the social preview image, `scripts/generate-og-image.ts`.
+// The page hero no longer uses it (it shows the year board from `lib/yearPlan.ts`);
+// it stays a plain module because the OG script runs under `tsx`, outside Next,
+// where importing a component would pull in `next/image` that nothing resolves.
 export const HERO_AVAILABLE = 926;
 export const HERO_SPENT = 3374;
 export const HERO_BUDGET = 4300;

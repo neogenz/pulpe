@@ -25,6 +25,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Testimonials } from "../components/sections/Testimonials";
 import { Assistants } from "../components/sections/Assistants";
 import { TESTIMONIAL_SIGNATURES } from "../components/sections/testimonialSignatures";
+import {
+  FULL_MONTH,
+  INCOME,
+  MONTH_AVAILABLE,
+  ONE_OFFS,
+  RECURRING,
+  SAVING,
+} from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
 import { SignupCta } from "../components/ui/SignupCta";
 import { AndroidBetaBanner } from "../components/android/AndroidBetaBanner";
@@ -171,8 +179,8 @@ const componentSources = {
     new URL("../components/ui/FadeIn.tsx", import.meta.url),
     "utf8",
   ),
-  heroDashboard: readFileSync(
-    new URL("../components/ui/HeroDashboard.tsx", import.meta.url),
+  yearBoard: readFileSync(
+    new URL("../components/ui/YearBoard.tsx", import.meta.url),
     "utf8",
   ),
   money: readFileSync(
@@ -249,29 +257,22 @@ const rootDocuments = {
   ),
 };
 
-// La source des trois visuels de planification, son `FULL_MONTH` résolu. Deux
-// tests ont besoin de cette valeur pour additionner ; ils la lisent de la
-// source plutôt que d'en garder une copie, qui ne suivrait pas la constante.
-const fullMonthDeclaration = componentSources.howItWorksVisuals.match(
-  /const FULL_MONTH = (\d+)/,
+// La source des trois visuels de planification, ses constantes remplacées par
+// leur valeur. Le hero et les visuels lisent la même année dans `lib/yearPlan` ;
+// les tests additionnent les nombres que chaque visuel dessine, donc ils
+// résolvent les noms plutôt que d'en garder une copie qui ne suivrait pas.
+assert.match(
+  componentSources.howItWorksVisuals,
+  /from "@\/lib\/yearPlan"/,
+  "HowItWorksVisuals ne lit plus l'année de lib/yearPlan",
 );
-assert.ok(fullMonthDeclaration, "HowItWorksVisuals ne déclare plus FULL_MONTH");
-const fullMonth = fullMonthDeclaration[1];
-const planningVisuals = componentSources.howItWorksVisuals.replace(
-  /FULL_MONTH/g,
-  fullMonth,
-);
-
-// Les douze disponibles du graphe annuel, `FULL_MONTH` déjà résolu. Les mois
-// eux-mêmes n'ont plus d'initiale ici : elle vient du catalogue, parce que
-// l'année italienne commence par `G`.
-function monthAvailable(): number[] {
-  const block = planningVisuals.match(
-    /const MONTH_AVAILABLE = \[([\s\S]*?)\];/,
-  );
-  assert.ok(block, "HowItWorksVisuals ne déclare plus MONTH_AVAILABLE");
-  return [...block[1].matchAll(/\d+/g)].map(([amount]) => Number(amount));
-}
+const fullMonth = String(FULL_MONTH);
+const planningVisuals = componentSources.howItWorksVisuals
+  .replace(/\bJULY_TAX\b/g, String(ONE_OFFS[6]?.amount ?? 0))
+  .replace(/\bJULY_AVAILABLE\b/g, String(MONTH_AVAILABLE[6]))
+  .replace(/\bFULL_MONTH\b/g, fullMonth)
+  .replace(/\bRECURRING\b/g, String(RECURRING))
+  .replace(/\bSAVING\b/g, String(SAVING));
 
 function getDeclarations(selector: string): string {
   const ruleStart = globalsCss.indexOf(`${selector} {`);
@@ -378,7 +379,21 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.painPoints, /pain-points-mesh/);
   });
 
-  it("keeps the hero focused on one CTA without competing proof", () => {
+  it("tracks the demo CTA in the hero and the final CTA", () => {
+    for (const [source, location] of [
+      [componentSources.hero, "hero"],
+      [componentSources.finalCta, "final_cta"],
+    ] as const) {
+      assert.match(
+        source,
+        new RegExp(
+          `data-cta-name="essayer_demo"[\\s\\S]*?data-cta-location="${location}"[\\s\\S]*?data-cta-destination="/welcome"`,
+        ),
+      );
+    }
+  });
+
+  it("keeps the hero to one dominant CTA without competing proof", () => {
     assert.match(componentSources.hero, /\bpb-12\b/);
     assert.match(componentSources.hero, /\bmd:pb-28\b/);
     // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
@@ -650,7 +665,7 @@ describe("landing accessibility contracts", () => {
         (total, [, amount]) => total + Number(amount),
         0,
       );
-    assert.match(planningVisuals, /const INCOME = 3500/);
+    assert.equal(INCOME, 3500);
     assert.equal(segmentTotal(body("MonthTemplateVisual")), 3500);
     assert.equal(segmentTotal(body("MonthAvailableVisual")), 3500);
     assert.match(
@@ -662,10 +677,10 @@ describe("landing accessibility contracts", () => {
     // aux rangs de juillet, août et décembre, et la légende sous le graphe les
     // nomme toutes les trois.
     assert.deepEqual(
-      monthAvailable(),
+      MONTH_AVAILABLE,
       [1400, 1400, 1400, 1400, 1400, 1400, 500, 700, 1400, 1400, 1400, 200],
     );
-    const dips = monthAvailable().filter(
+    const dips = MONTH_AVAILABLE.filter(
       (amount) => amount !== Number(fullMonth),
     );
     assert.equal(dips.length, 3);
@@ -688,7 +703,7 @@ describe("landing accessibility contracts", () => {
       planningVisuals.match(
         new RegExp(`export function ${name}[\\s\\S]*?\\n}`),
       )?.[0] ?? "";
-    const income = amounts(planningVisuals, /const INCOME = (\d+)/g);
+    const income = [INCOME];
     const composition = (name: string) => [
       ...income,
       ...amounts(body(name), /amount: (\d+)/g),
@@ -696,7 +711,7 @@ describe("landing accessibility contracts", () => {
     ];
     const drawn = [
       composition("MonthTemplateVisual"),
-      monthAvailable(),
+      MONTH_AVAILABLE,
       composition("MonthAvailableVisual"),
     ];
 
@@ -902,9 +917,9 @@ describe("landing accessibility contracts", () => {
     ]) {
       assert.doesNotMatch(source, /use client/);
     }
-    // Ceux-là gardent React : maquette animée, montants du visiteur, observateur
+    // Ceux-là gardent React : tableau de l’année cliquable, montants du visiteur, observateur
     // de défilement.
-    assert.match(componentSources.heroDashboard, /use client/);
+    assert.match(componentSources.yearBoard, /use client/);
     assert.match(componentSources.money, /use client/);
     assert.match(componentSources.stickyCta, /use client/);
   });
@@ -1231,7 +1246,7 @@ describe("landing accessibility contracts", () => {
     // Le contrat survit à la disparition des captures : la surface qui tient
     // lieu de preuve produit ne flotte pas sans bord, qu'elle soit le tableau
     // de bord du hero ou les visuels de la section « comment ça marche ».
-    assert.match(componentSources.heroDashboard, /outline-black\/10/);
+    assert.match(componentSources.yearBoard, /outline-black\/10/);
     assert.match(componentSources.howItWorksVisuals, /outline-black\/5/);
   });
 
@@ -1270,10 +1285,7 @@ describe("landing accessibility contracts", () => {
       componentSources.fadeIn,
       /js-scroll-hidden|fade-in-view/,
     );
-    assert.doesNotMatch(
-      componentSources.heroDashboard,
-      /animate-fade-in-scale/,
-    );
+    assert.doesNotMatch(componentSources.yearBoard, /animate-fade-in-scale/);
     assert.doesNotMatch(
       globalsCss,
       /feTurbulence|cubic-bezier\(0\.34,\s*1\.56/,

@@ -78,17 +78,15 @@ const en: Dictionary = {
         ". You see what you’ll have left each month, so you can prepare your plans with a clearer head.",
       cta: "Create my budget for free",
       reassurance: "Free · Encrypted amounts · No bank connection",
+      demoCta: "Try the demo",
     },
 
     dashboard: {
-      caption: "Preview of the Pulpe dashboard",
       title: "Dashboard",
       scope: "Year view",
-      currentMonth: "Current month",
       available: "Available this month",
       spent: "Spent",
       outOf: "of",
-      note: "Your big expenses are already built into the months ahead.",
       previsionsTitle: "Planned this month",
       previsions: {
         rent: "Rent",
@@ -97,7 +95,32 @@ const en: Dictionary = {
       },
       projectionTitle: "Balance projection",
       projectionHint: "You see it coming",
-      projectionAriaLabel: "Balance projection rising across the year",
+    },
+
+    yearBoard: {
+      caption:
+        "Preview of your year in Pulpe, with what you’ll have left each month",
+      title: "Your year",
+      monthsLabel: "Available per month, pick a month",
+      income: "Income",
+      recurring: "Monthly",
+      saving: "Savings",
+      usual: "Usual available",
+      legendLeft: "What you’ll have left",
+      legendOneOff: "Planned one-off expense",
+      upcoming: "upcoming",
+      left: "You’ll have left",
+      oneOffs: {
+        tax: "Taxes",
+        holidays: "Holidays",
+        purchase: "Big purchase",
+      },
+      notes: {
+        tax: "Your taxes are already counted in the month they land.",
+        holidays: "Your holidays are already planned in this month.",
+        purchase: "Your big purchase is already placed in this month.",
+        usual: "An ordinary month: your available amount stays the same.",
+      },
     },
 
     painPoints: {
@@ -112,6 +135,10 @@ const en: Dictionary = {
       tracking: {
         title: "Tracking starts once the money is spent.",
         text: "A tracking app explains where your money went. It helps you less to know whether an expense planned for September still fits your budget.",
+      },
+      pulpe: {
+        title: "With Pulpe, you know beforehand.",
+        text: "You place your expenses in their month. Pulpe works out what you’ll have left, and recalculates what follows when your plans change.",
       },
     },
 
@@ -237,6 +264,8 @@ const en: Dictionary = {
         text: "A native app with notifications, widgets and Face ID, built to check and update your budget anywhere.",
         storeAriaLabel: "Download Pulpe on the App Store",
         storeBadgeAlt: "Download on the App Store",
+        screenAlt:
+          "Pulpe’s home screen on iPhone, with this month’s available amount and the expenses to check off.",
       },
       web: {
         title: "In your browser",
@@ -279,6 +308,8 @@ const en: Dictionary = {
 
     faq: {
       heading: "Frequently asked questions.",
+      moreLead: "Your question isn’t here? ",
+      moreLink: "Every answer is in the help pages.",
       items: [
         {
           question: "Is Pulpe a budget app?",
@@ -322,6 +353,7 @@ const en: Dictionary = {
       heading: "Prepare your year. See what you’ll have left each month.",
       body: "Start for free, without connecting your bank accounts. Your amounts are encrypted in the database, and are never sold.",
       cta: "Create my budget for free",
+      demoCta: "Try the demo",
       arrowNote: "Ready to breathe?",
     },
 

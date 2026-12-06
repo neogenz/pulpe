@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Globe, Smartphone } from "lucide-react";
 import { Badge, Button, Section } from "@/components/ui";
@@ -37,57 +38,59 @@ export function Platforms({
         </p>
       </div>
 
-      <div className="mt-14 grid gap-6 lg:grid-cols-5 lg:gap-8">
-        {/* A corner glow used to sit here on `bg-lime/15`, a class with no
-            token behind it, so it has rendered as nothing since it was
-            written. Reinstating it with a real tint lifted this card's
-            background under the paragraph below, dropping white/80 from
-            4.72:1 to 3.94:1. The card reads fine flat, so it stays flat, and
-            the positioning scaffolding it needed goes with it. */}
-        <article className="rounded-[var(--radius-large)] bg-primary p-7 text-white sm:p-10 lg:col-span-3 lg:p-12">
-          <div className="flex h-full flex-col">
-            <div className="flex items-start justify-between gap-4">
-              <span className="flex size-16 items-center justify-center rounded-2xl bg-white/12">
-                <AppleLogo className="size-8" />
-              </span>
-              <span className="rounded-full bg-white/12 px-3 py-1 text-sm font-medium">
-                {dict.ios.badge}
-              </span>
-            </div>
-            {/* Même taille que « Dans ton navigateur » : les deux cartes sont
-                des pairs dans la même rangée, et 36 contre 30px sur des titres
-                de même niveau se lit comme un raté, pas comme une hiérarchie.
-                La carte iPhone garde son poids par sa largeur et son fond. */}
-            <h3 className="mt-10 text-3xl font-semibold tracking-[-0.03em]">
-              {dict.ios.title}
-            </h3>
-            <p className="mt-4 max-w-md text-lg leading-relaxed text-white/80">
-              {dict.ios.text}
-            </p>
-            <a
-              href={IOS_APP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-10 inline-flex w-fit rounded-xl transition-opacity duration-200 hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary motion-reduce:transition-none"
-              aria-label={dict.ios.storeAriaLabel}
-              data-cta-name="download_app_store"
-              data-cta-location="platforms"
-              data-cta-destination={IOS_APP_URL}
-            >
-              <img
-                src="/app-store-badge.svg"
-                alt={dict.ios.storeBadgeAlt}
-                width={156}
-                height={52}
-                loading="lazy"
-              />
-            </a>
+      <div className="mt-14 grid items-center gap-10 overflow-hidden rounded-[32px] bg-[radial-gradient(60%_70%_at_85%_100%,#0b8a34,transparent_60%),radial-gradient(60%_80%_at_0%_100%,#00451a,transparent_70%)] bg-primary p-7 pb-0 text-white sm:p-12 sm:pb-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14 lg:p-16 lg:pb-0">
+        <div className="lg:pb-16">
+          <div className="flex items-center gap-4">
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-white/12">
+              <AppleLogo className="size-7" />
+            </span>
+            <span className="rounded-full bg-white/12 px-3 py-1 text-sm font-medium">
+              {dict.ios.badge}
+            </span>
           </div>
-        </article>
+          <h3 className="mt-8 text-3xl font-semibold tracking-[-0.03em]">
+            {dict.ios.title}
+          </h3>
+          <p className="mt-4 max-w-md text-lg leading-relaxed text-white/90">
+            {dict.ios.text}
+          </p>
+          <a
+            href={IOS_APP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-8 inline-flex w-fit rounded-xl transition-opacity duration-200 hover:opacity-85 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary motion-reduce:transition-none"
+            aria-label={dict.ios.storeAriaLabel}
+            data-cta-name="download_app_store"
+            data-cta-location="platforms"
+            data-cta-destination={IOS_APP_URL}
+          >
+            <img
+              src="/app-store-badge.svg"
+              alt={dict.ios.storeBadgeAlt}
+              width={156}
+              height={52}
+              loading="lazy"
+            />
+          </a>
+        </div>
+        {/* A real capture from a QA account mid-December, cropped by the band's
+            bottom edge so the phone reads as rising out of it. */}
+        <div className="mx-auto h-[26rem] w-64 overflow-hidden rounded-t-[44px] bg-[#0d0f0c] p-2.5 pb-0 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.55)] ring-2 ring-white/12 sm:h-[30rem] sm:w-72">
+          <Image
+            src="/app/ios-accueil.webp"
+            alt={dict.ios.screenAlt}
+            width={540}
+            height={1174}
+            sizes="(min-width: 640px) 268px, 236px"
+            className="w-full rounded-t-[35px]"
+          />
+        </div>
+      </div>
 
-        <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-black/5 sm:p-9 lg:col-span-2">
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 outline outline-1 -outline-offset-1 outline-black/[0.08] sm:p-8">
           <Globe className="size-7 text-primary" strokeWidth={1.7} />
-          <h3 className="mt-6 text-3xl font-semibold tracking-[-0.025em]">
+          <h3 className="mt-5 text-2xl font-semibold tracking-[-0.025em]">
             {dict.web.title}
           </h3>
           <p className="mt-3 leading-relaxed text-text-secondary">
@@ -96,45 +99,36 @@ export function Platforms({
           <Button
             href={angularUrl("/welcome", "platforms_ouvrir", locale)}
             variant="secondary"
-            className="mt-7 w-full"
+            className="mt-6 w-fit"
             data-cta-name="ouvrir_navigateur"
             data-cta-location="platforms"
             data-cta-destination="/welcome"
           >
             {dict.web.cta}
           </Button>
+        </div>
 
-          <div className="mt-8 border-t border-text/10 pt-7">
-            <div className="flex items-center gap-3">
-              <Smartphone
-                className="size-5 text-text-secondary"
-                strokeWidth={1.7}
-              />
-              {/* h4 : ce bloc est une note à l'intérieur de la carte web, pas un
-                  pair de « Dans ton navigateur ». En h3 il annonçait au plan du
-                  document une troisième plateforme au même rang que les deux
-                  autres, et il apportait au rôle h3 une troisième taille. */}
-              <h4 className="font-semibold">{dict.android.title}</h4>
-              <Badge>{dict.android.badge}</Badge>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-text-secondary">
-              {dict.android.text}
-            </p>
-            <Link
-              href={localizedPath(locale, ANDROID_ROUTE)}
-              className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              data-cta-name="rejoindre_beta_android"
-              data-cta-location="platforms"
-              data-cta-destination={ANDROID_ROUTE}
-            >
-              {dict.android.cta}
-              <ArrowRight
-                className="size-4"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </Link>
+        <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 outline outline-1 -outline-offset-1 outline-black/[0.08] sm:p-8">
+          <Smartphone className="size-7 text-primary" strokeWidth={1.7} />
+          <div className="mt-5 flex items-center gap-3">
+            <h3 className="text-2xl font-semibold tracking-[-0.025em]">
+              {dict.android.title}
+            </h3>
+            <Badge>{dict.android.badge}</Badge>
           </div>
+          <p className="mt-3 leading-relaxed text-text-secondary">
+            {dict.android.text}
+          </p>
+          <Link
+            href={localizedPath(locale, ANDROID_ROUTE)}
+            className="mt-auto inline-flex min-h-11 items-center gap-1.5 pt-4 font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            data-cta-name="rejoindre_beta_android"
+            data-cta-location="platforms"
+            data-cta-destination={ANDROID_ROUTE}
+          >
+            {dict.android.cta}
+            <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </Section>
