@@ -444,10 +444,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(frDict.home.hero.subheadLead, /^Planifie ton budget /);
     assert.equal(frDict.home.hero.subheadEmphasis, "sur l’année");
-    assert.match(
-      frDict.home.hero.subheadTail,
-      /préparer tes projets plus sereinement/,
-    );
+    assert.match(frDict.home.hero.subheadTail, /Impôts, vacances, gros achats/);
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
   });
 
@@ -638,7 +635,7 @@ describe("landing accessibility contracts", () => {
   it("turns future planning into a concrete tax scenario", () => {
     assert.match(
       frDict.home.painPoints.heading,
-      /Les impôts tombent en juillet[\s\S]*combien il te restera en août/,
+      /Les impôts tombent en juillet[\s\S]*Dès janvier, ton budget en tient compte/,
     );
   });
 
@@ -1680,7 +1677,7 @@ describe("landing accessibility contracts", () => {
     }
     assert.match(
       joined(frDict.home.finalCta),
-      /Prépare ton année[\s\S]*Vois combien il te restera chaque mois/i,
+      /mois habituel[\s\S]*reste de l’année/i,
     );
   });
 
@@ -1695,9 +1692,21 @@ describe("landing accessibility contracts", () => {
       assert.doesNotMatch(joined(slice), /ce qu(?:’|')il te restera/i);
     }
 
+    // The headline owns the promise; repeating it in every section wore it out.
+    const promiseCount = [
+      frDict.home.hero,
+      frDict.home.painPoints,
+      frDict.home.howItWorks,
+      frDict.home.finalCta,
+    ]
+      .map(joined)
+      .join(" ")
+      .match(/combien il te restera/gi)?.length;
+    assert.equal(promiseCount, 1);
+
     assert.equal(
       frDict.home.howItWorks.steps.month.title,
-      "Vois combien il te restera",
+      "Vérifie chaque mois à l’avance",
     );
     assert.equal(frDict.home.faq.heading, "Questions fréquentes.");
   });

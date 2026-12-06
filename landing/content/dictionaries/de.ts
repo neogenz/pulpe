@@ -77,7 +77,7 @@ const de: Dictionary = {
       subheadLead: "Plane dein Budget ",
       subheadEmphasis: "übers ganze Jahr",
       subheadTail:
-        ". Du siehst, was dir jeden Monat bleibt, und bereitest deine Vorhaben gelassener vor.",
+        ". Steuern, Ferien, grosse Käufe: Jede Ausgabe steht schon in ihrem Monat.",
       cta: "Budget gratis erstellen",
       reassurance: "Gratis · Verschlüsselte Beträge · Keine Bankverbindung",
       demoCta: "Demo ausprobieren",
@@ -127,7 +127,7 @@ const de: Dictionary = {
 
     painPoints: {
       heading:
-        "Die Steuern kommen im Juli. Du weisst jetzt schon, was dir im August bleibt.",
+        "Die Steuern kommen im Juli. Ab Januar rechnet dein Budget schon damit.",
       spreadsheet: {
         tag: "Tabelle",
         title: "Du musst alles aktuell halten.",
@@ -169,7 +169,7 @@ const de: Dictionary = {
             " verfügbar, ausser Juli mit 500 für die Steuern, August mit 700 für die Ferien und Dezember mit 200 für eine grosse Anschaffung",
         },
         month: {
-          title: "Sieh, was dir bleibt",
+          title: "Prüf jeden Monat im Voraus",
           description:
             "Öffne einen kommenden Monat, um dein Verfügbares zu sehen, und passe dein Budget bei Bedarf an.",
           captionLead: "Juli: von 3’500 ",
@@ -352,7 +352,8 @@ const de: Dictionary = {
     },
 
     finalCta: {
-      heading: "Bereite dein Jahr vor. Sieh, was dir jeden Monat bleibt.",
+      heading:
+        "Ein gewöhnlicher Monat reicht. Pulpe plant den Rest des Jahres.",
       body: "Starte gratis, ohne deine Bankkonten zu verbinden. Deine Beträge sind in der Datenbank verschlüsselt und werden nie verkauft.",
       cta: "Budget gratis erstellen",
       demoCta: "Demo ausprobieren",

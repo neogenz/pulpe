@@ -75,7 +75,7 @@ const it: Dictionary = {
       subheadLead: "Pianifica il tuo budget ",
       subheadEmphasis: "sull’anno intero",
       subheadTail:
-        ". Vedi quanto ti resterà ogni mese e prepari i tuoi progetti con più serenità.",
+        ". Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       cta: "Crea il mio budget gratis",
       reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
       demoCta: "Prova la demo",
@@ -125,7 +125,7 @@ const it: Dictionary = {
 
     painPoints: {
       heading:
-        "Le tasse arrivano a luglio. Sai già quanto ti resterà ad agosto.",
+        "Le tasse arrivano a luglio. Da gennaio, il tuo budget ne tiene già conto.",
       spreadsheet: {
         tag: "Foglio di calcolo",
         title: "Devi tenere tutto aggiornato.",
@@ -167,7 +167,7 @@ const it: Dictionary = {
             " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per un acquisto importante",
         },
         month: {
-          title: "Vedi quanto ti resterà",
+          title: "Controlla ogni mese in anticipo",
           description:
             "Apri un mese futuro per vedere il tuo disponibile, poi correggi il budget se serve.",
           captionLead: "Luglio: su 3.500 ",
@@ -350,7 +350,7 @@ const it: Dictionary = {
     },
 
     finalCta: {
-      heading: "Prepara il tuo anno. Vedi quanto ti resterà ogni mese.",
+      heading: "Basta un mese abituale. Pulpe prepara il resto dell’anno.",
       body: "Comincia gratis, senza collegare i tuoi conti bancari. I tuoi importi sono cifrati nel database e non sono mai rivenduti.",
       cta: "Crea il mio budget gratis",
       demoCta: "Prova la demo",

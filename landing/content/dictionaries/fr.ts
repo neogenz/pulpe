@@ -117,7 +117,7 @@ const fr = {
       subheadLead: "Planifie ton budget ",
       subheadEmphasis: "sur l’année",
       subheadTail:
-        ". Tu vois combien il te restera chaque mois pour préparer tes projets plus sereinement.",
+        ". Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       cta: "Créer mon budget gratuitement",
       reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
       demoCta: "Essayer la démo",
@@ -167,7 +167,7 @@ const fr = {
 
     painPoints: {
       heading:
-        "Les impôts tombent en juillet. Tu sais déjà combien il te restera en août.",
+        "Les impôts tombent en juillet. Dès janvier, ton budget en tient compte.",
       spreadsheet: {
         tag: "Tableur",
         title: "Tu dois tout tenir à jour.",
@@ -211,7 +211,7 @@ const fr = {
             " disponibles, sauf juillet à 500 pour les impôts, août à 700 pour les vacances et décembre à 200 pour un gros achat",
         },
         month: {
-          title: "Vois combien il te restera",
+          title: "Vérifie chaque mois à l’avance",
           description:
             "Ouvre un mois à venir pour voir ton disponible, puis ajuste ton budget si besoin.",
           captionLead: "Juillet : sur 3 500 ",
@@ -376,7 +376,7 @@ const fr = {
     },
 
     finalCta: {
-      heading: "Prépare ton année. Vois combien il te restera chaque mois.",
+      heading: "Un mois habituel suffit. Pulpe prépare le reste de l’année.",
       body: "Commence gratuitement, sans connecter tes comptes bancaires. Tes montants sont protégés et ne sont jamais revendus.",
       cta: "Créer mon budget gratuitement",
       demoCta: "Essayer la démo",

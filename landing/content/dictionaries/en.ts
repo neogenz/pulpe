@@ -75,7 +75,7 @@ const en: Dictionary = {
       subheadLead: "Plan your budget ",
       subheadEmphasis: "across the year",
       subheadTail:
-        ". You see what you’ll have left each month, so you can prepare your plans with a clearer head.",
+        ". Taxes, holidays, big purchases: each one already sits in its month.",
       cta: "Create my budget for free",
       reassurance: "Free · Encrypted amounts · No bank connection",
       demoCta: "Try the demo",
@@ -125,7 +125,7 @@ const en: Dictionary = {
 
     painPoints: {
       heading:
-        "Taxes land in July. You already know what you’ll have left in August.",
+        "Taxes land in July. From January, your budget already counts them.",
       spreadsheet: {
         tag: "Spreadsheet",
         title: "You have to keep it all up to date.",
@@ -167,7 +167,7 @@ const en: Dictionary = {
             " available, except July at 500 for taxes, August at 700 for holidays and December at 200 for a big purchase",
         },
         month: {
-          title: "See what you’ll have left",
+          title: "Check any month ahead",
           description:
             "Open a month ahead to see what’s available, then adjust your budget if you need to.",
           captionLead: "July: out of 3,500 ",
@@ -349,7 +349,8 @@ const en: Dictionary = {
     },
 
     finalCta: {
-      heading: "Prepare your year. See what you’ll have left each month.",
+      heading:
+        "One ordinary month is enough. Pulpe plans the rest of the year.",
       body: "Start for free, without connecting your bank accounts. Your amounts are encrypted in the database, and are never sold.",
       cta: "Create my budget for free",
       demoCta: "Try the demo",
