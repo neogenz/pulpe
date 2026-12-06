@@ -362,13 +362,13 @@ final class ReconcileAccountsFlow {
     }
 
     private(set) var isSeparatedReloadFailed = false
-    /// A read of the chosen accounts is out: the gap is one read behind until it answers.
+    /// A read of the separated accounts is out: the gap is one read behind until it answers.
     private(set) var isReloadingSeparated = false
 
     /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
     var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
 
-    /// A pointing, a write or a read of the chosen accounts is out. A second one would race it: a read
+    /// A pointing, a write or a read of the separated accounts is out. A second one would race it: a read
     /// started before a pointing could answer last with the values from before it, and the first read
     /// to answer would turn « Noter l'écart » back on while the other still runs.
     var isBusy: Bool { isChecking || isSubmitting || isReloadingSeparated }

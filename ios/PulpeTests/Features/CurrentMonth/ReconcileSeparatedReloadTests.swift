@@ -118,7 +118,7 @@ struct ReconcileSeparatedReloadTests {
 
     @Test("a read after choosing an account blocks the gap until one succeeds")
     func reloadSeparatedValues_afterChoosing_blocksOnFailure() async {
-        // A pointing done with nothing chosen moved Chantier from 20 000 to 18 000 unseen.
+        // The read after a pointing made with nothing chosen failed: Chantier moved from 20 000 to 18 000.
         let flow = makeFlow(bank: "22000", chosen: false)
         var reads = 0
         await flow.reloadSeparatedValues {
