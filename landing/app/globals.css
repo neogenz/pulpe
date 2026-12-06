@@ -691,6 +691,13 @@ h3,
   text-decoration-thickness: 2px;
 }
 
+/* A button-styled link inside an article keeps its button colours. */
+.guide-prose a.guide-download {
+  color: white;
+  text-decoration: none;
+  border-radius: 9999px;
+}
+
 /* Tailwind preflight removes list markers and indentation. */
 .guide-prose ul {
   padding-left: 1.5rem;

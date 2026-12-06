@@ -45,20 +45,22 @@ const appStoreCta = "Télécharger sur l’App Store";
 
 const fr = {
   site: {
-    titleDefault:
-      "Pulpe : app de budget | Planifie ton année, vois combien il te restera",
+    titleDefault: "Pulpe : app de budget gratuite | Vois combien il te restera",
     titleTemplate: "%s | Pulpe",
     description:
-      "App de budget pour planifier tes revenus, tes dépenses et ton épargne. Pulpe te montre combien il te restera chaque mois, sans connexion bancaire.",
+      "App de budget gratuite, sans abonnement ni pub. Planifie revenus, dépenses et épargne : Pulpe te montre combien il te restera chaque mois, sans connexion bancaire.",
     socialImageAlt:
       "Pulpe projette ton budget sur l’année et montre combien il te restera",
     // Repris dans les deux nœuds du graphe JSON-LD.
     graphDescription:
-      "Pulpe est une app de budget pour planifier son année, sans connexion bancaire.",
+      "Pulpe est une app de budget annuel créée en Suisse, gratuite, sans abonnement, sans publicité et sans connexion bancaire. Elle est open source, sous licence AGPL-3.0.",
     featureList: [
       "Planification annuelle",
       "Disponible à dépenser chaque mois",
       "Sans connexion bancaire",
+      "Gratuit, sans abonnement ni publicité",
+      "Francs suisses et euros",
+      "Open source (licence AGPL-3.0)",
     ],
     // Les deux lignes propres à la carte sociale, plus courtes que celles de la
     // page : à 1200×630 une phrase de plus déborde du cadre.

@@ -1,6 +1,7 @@
 {
   "name": "pulpe-android",
   "version": "0.67.0",
+  "license": "AGPL-3.0-only",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

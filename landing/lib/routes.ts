@@ -52,6 +52,10 @@ export const TRUST_ROUTES = [ABOUT_ROUTE, PRIVACY_ROUTE] as const;
  * than `dict.links`.
  */
 export const DE_ADVICE_SECTION_PATH = "/budget-ratgeber";
+export const DE_ADVICE_LABEL = "Budget-Ratgeber";
+// Italian advice follows the German model: its own slugs, outside `ROUTES`.
+export const IT_ADVICE_SECTION_PATH = "/guida-budget";
+export const IT_ADVICE_LABEL = "Guida al budget";
 export const DE_COMPARISON_GUIDE_LABEL = "Beste Budget-App Schweiz";
 export const DE_PREMIUMS_GUIDE_LABEL = "Krankenkassenprämien budgetieren";
 
