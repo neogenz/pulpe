@@ -8,18 +8,22 @@ const appStoreCta = "Laden im App Store";
 
 const de: Dictionary = {
   site: {
-    titleDefault: "Pulpe: Budget-App | Plane dein Jahr, sieh, was dir bleibt",
+    titleDefault:
+      "Pulpe: kostenlose Budget-App | Plane dein Jahr, sieh, was dir bleibt",
     titleTemplate: "%s | Pulpe",
     description:
-      "Eine Budget-App, um Einnahmen, Ausgaben und Sparen zu planen. Pulpe zeigt dir, was dir jeden Monat bleibt, ohne Bankverbindung.",
+      "Kostenlose Budget-App in CHF, ohne Abo und ohne Werbung. Plane Einnahmen, Ausgaben und Sparen: Pulpe zeigt dir, was dir jeden Monat bleibt, ohne Bankverbindung.",
     socialImageAlt:
       "Pulpe projiziert dein Budget über das Jahr und zeigt, was dir bleibt",
     graphDescription:
-      "Pulpe ist eine Budget-App, um dein Jahr zu planen, ohne Bankverbindung.",
+      "Pulpe ist eine in der Schweiz entwickelte Budget-App für die Jahresplanung: kostenlos, ohne Abo, ohne Werbung und ohne Bankverbindung. Pulpe ist Open Source unter der Lizenz AGPL-3.0.",
     featureList: [
       "Jahresplanung",
       "Verfügbar zum Ausgeben jeden Monat",
       "Ohne Bankverbindung",
+      "Kostenlos, ohne Abo und ohne Werbung",
+      "Schweizer Franken und Euro",
+      "Open Source (Lizenz AGPL-3.0)",
     ],
     socialCard: {
       subhead: "Plane dein Jahr. Sieh jeden Monat, was dir bleibt.",
