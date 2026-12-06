@@ -555,6 +555,36 @@ describe('TransferFormDialog', () => {
       expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
     });
 
+    it('stays on the delete confirmation once the deletion is refused, and deletes on the next press', async () => {
+      save.mockResolvedValueOnce(false);
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      const dialogRef = TestBed.inject(MatDialogRef);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+      const confirm = byTestId(fixture, 'transfer-delete-confirm-button')!;
+
+      confirm.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
+      expect(dialogRef.disableClose).toBe(false);
+      expect(isDisabled(confirm)).toBe(false);
+      expect(isDisabled(byTestId(fixture, 'transfer-delete-back-button'))).toBe(
+        false,
+      );
+
+      confirm.click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save).toHaveBeenLastCalledWith({
+        kind: 'delete',
+        id: TRANSFER_ID,
+      });
+    });
+
     it('deletes once when the confirmation is pressed again as the sheet closes', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
       byTestId(fixture, 'transfer-delete-button')!.click();
