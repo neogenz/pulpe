@@ -562,7 +562,7 @@ describe('AssetFormDialog', () => {
       await fixture.whenStable();
     });
 
-    it('cannot be left while the save is pending, and can again once it is refused', async () => {
+    it('cannot be left, even by an untouched submit, while the save is pending, and can again once it is refused', async () => {
       let answer!: (isSaved: boolean) => void;
       saveRequest.mockReturnValueOnce(
         new Promise((resolve) => (answer = resolve)),
@@ -580,7 +580,6 @@ describe('AssetFormDialog', () => {
       fixture.detectChanges();
       byTestId(fixture, 'asset-cancel-button').click();
       byTestId(fixture, 'asset-close-button').click();
-      // Back to the stored name: an untouched submit must not close either.
       type(fixture, 'asset-name-input', asset.name);
       submitButton(fixture).click();
 

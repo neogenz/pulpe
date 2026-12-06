@@ -225,6 +225,8 @@ export type TransferFormDialogData = {
             #deleteStart
             matButton
             class="mr-auto text-error"
+            [disabled]="isSaving()"
+            [disabledInteractive]="true"
             (click)="setConfirmingDelete(true)"
             data-testid="transfer-delete-button"
           >
@@ -312,7 +314,7 @@ export class TransferFormDialog {
 
   // The focused button leaves the DOM with the swap: hand the focus to its successor.
   protected setConfirmingDelete(value: boolean): void {
-    if (!value && this.isSaving()) return;
+    if (this.isSaving()) return;
     this.isConfirmingDelete.set(value);
     afterNextRender(
       () =>

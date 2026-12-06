@@ -491,7 +491,7 @@ describe('TransferFormDialog', () => {
       expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
     });
 
-    it('cannot be left while the write is pending, and can again once it is refused', async () => {
+    it('cannot be left, even by an untouched submit, while the write is pending, and can again once it is refused', async () => {
       let answer!: (isSaved: boolean) => void;
       save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       const fixture = await render(
@@ -505,7 +505,6 @@ describe('TransferFormDialog', () => {
       fixture.detectChanges();
       byTestId(fixture, 'transfer-cancel-button')!.click();
       byTestId(fixture, 'transfer-close-button')!.click();
-      // Back to the stored amount: an untouched submit must not close either.
       await type(fixture, 'transfer-amount-input', '600');
       submit(fixture).click();
 
@@ -539,6 +538,21 @@ describe('TransferFormDialog', () => {
       fixture.detectChanges();
 
       expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
+    });
+
+    it('does not open the delete confirmation while an edit is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      await type(fixture, 'transfer-amount-input', '700');
+
+      submit(fixture).click();
+      fixture.detectChanges();
+      const remove = byTestId(fixture, 'transfer-delete-button')!;
+      expect(isDisabled(remove)).toBe(true);
+      remove.click();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
     });
 
     it('deletes once when the confirmation is pressed again as the sheet closes', async () => {
