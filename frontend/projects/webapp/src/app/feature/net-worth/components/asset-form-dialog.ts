@@ -413,6 +413,7 @@ export interface AssetFormDialogData {
       <button
         matButton="filled"
         [disabled]="!canSubmit() || isSaving()"
+        [disabledInteractive]="true"
         (click)="submit()"
         data-testid="asset-submit-button"
       >
