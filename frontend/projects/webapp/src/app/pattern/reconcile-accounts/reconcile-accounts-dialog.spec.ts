@@ -2280,6 +2280,20 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
       });
 
+      it('should read the values when a balance chooses its account, and not when clearing it un-chooses it', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          realized: pointed,
+        });
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+
+        await view.type(view.byTestId('reconcile-amount-input'), '');
+
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+      });
+
       it('should keep the values of the last read when an earlier one answers after it', async () => {
         const COMMUN = linkedAsset({
           id: '99999999-9999-4999-8999-999999999999',

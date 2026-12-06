@@ -321,14 +321,14 @@ export class ReconcileAccountsDialog {
   // The write is out: every exit waits for it, so nothing the user typed can
   // disappear behind a write that lands anyway.
   protected readonly isRecording = signal(false);
-  // The last re-read of the chosen accounts' values failed: the gap may be off.
+  // The last re-read of the separated accounts' values failed: the gap may be off.
   readonly #isReadFailed = signal(false);
   // A failure only matters while an account is chosen: un-choosing hides it,
   // choosing again re-reads.
   protected readonly isSeparatedStale = computed(
     () => this.#isReadFailed() && this.chosen().length > 0,
   );
-  // A re-read of the chosen accounts is out: a second write or read would race it.
+  // A re-read of the separated accounts is out: a second write or read would race it.
   readonly #isReading = signal(false);
   #lastReadId = 0;
   protected readonly isBusy = computed(
@@ -378,7 +378,8 @@ export class ReconcileAccountsDialog {
           ...ids.filter((id) => !lost.includes(id)),
           ...gained.filter((id) => !ids.includes(id)),
         ]);
-        void this.#readSeparated();
+        // Un-choosing the last one moves no value: nothing to read.
+        if (this.#chosenIds().length > 0) void this.#readSeparated();
       });
     });
 
