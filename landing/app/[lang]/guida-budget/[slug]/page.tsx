@@ -2,14 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleLayout } from "@/components/guides/ArticleLayout";
 import { BudgetAppsComparison } from "@/components/guides/BudgetAppsComparison";
+import { RelatedGuides } from "@/components/guides/RelatedGuides";
+import { TemplateArticle } from "@/components/guides/TemplateArticle";
 import { IT_GUIDE_CHROME } from "@/components/guides/chrome";
 import { guideMetadata } from "@/components/guides/guides";
 import {
   IT_COMPARISON_SLUG,
   IT_GUIDES,
+  IT_TEMPLATE_SLUG,
   getItGuide,
 } from "@/components/guides/guides.it";
 import { getDictionary } from "@/content/dictionary";
+import { IT_ADVICE_SECTION_PATH } from "@/lib/routes";
 
 type GuidePageParams = { params: Promise<{ lang: string; slug: string }> };
 
@@ -59,6 +63,36 @@ const comparisonFaq = [
       "Ogni prezzo e ogni funzione sono stati riletti sul sito o sulla scheda App Store dell’app il 6 dicembre 2026. Ciò che non vi è scritto è indicato come «non verificato». Nessuna app ha pagato per essere qui. Ho creato Pulpe, che fa parte della tabella.",
   },
 ];
+
+const templateFaq = [
+  {
+    question: "Il modello di budget Excel è davvero gratuito?",
+    answer:
+      "Sì. Lo scarichi senza account né indirizzo e-mail e puoi modificarlo come vuoi.",
+  },
+  {
+    question: "Funziona senza Excel?",
+    answer:
+      "Sì. Si apre in Google Sheets (File, poi Importa), in Numbers su Mac e iPhone e in LibreOffice. Le formule restano attive.",
+  },
+  {
+    question: "Perché un budget su dodici mesi invece di un budget mensile?",
+    answer:
+      "Perché in Svizzera diverse spese grosse arrivano solo una o poche volte all’anno: imposte, franchigia, Serafe, vacanze. Su dodici colonne vedi quale mese sarà stretto prima che arrivi.",
+  },
+];
+
+function ItRelatedGuides({ slugs }: { slugs: readonly string[] }) {
+  return (
+    <RelatedGuides
+      slugs={slugs}
+      resolve={getItGuide}
+      sectionPath={IT_ADVICE_SECTION_PATH}
+      locale="it"
+      heading={IT_GUIDE_CHROME.relatedHeading}
+    />
+  );
+}
 
 function ComparisonArticle() {
   return (
@@ -126,11 +160,24 @@ function ComparisonArticle() {
         è pubblico. Se ti servono importazione o sincronizzazione, scegli lo
         strumento che le offre: la tabella serve a questo.
       </p>
+
+      <ItRelatedGuides slugs={[IT_TEMPLATE_SLUG]} />
     </>
   );
 }
 
 function articleFor(slug: string) {
+  if (slug === IT_TEMPLATE_SLUG) {
+    return {
+      faq: templateFaq,
+      body: (
+        <>
+          <TemplateArticle locale="it" />
+          <ItRelatedGuides slugs={[IT_COMPARISON_SLUG]} />
+        </>
+      ),
+    };
+  }
   if (slug === IT_COMPARISON_SLUG) {
     return { faq: comparisonFaq, body: <ComparisonArticle /> };
   }

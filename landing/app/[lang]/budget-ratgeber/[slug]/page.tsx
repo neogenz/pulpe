@@ -9,9 +9,11 @@ import {
   DE_GUIDES,
   DE_NO_BANK_SLUG,
   DE_PREMIUMS_SLUG,
+  DE_TEMPLATE_SLUG,
   getDeGuide,
 } from "@/components/guides/guides.de";
 import { NoBankArticle, noBankFaq } from "@/components/guides/de/NoBankArticle";
+import { TemplateArticle } from "@/components/guides/TemplateArticle";
 import { guideMetadata } from "@/components/guides/guides";
 import { getDictionary } from "@/content/dictionary";
 import { assertPrefixedLocale } from "@/lib/i18n";
@@ -78,6 +80,29 @@ const comparisonFaq = [
     question: "Wie ist dieser Vergleich entstanden?",
     answer:
       "Jeder Preis und jede Funktion wurde am 6. Dezember 2026 auf der Website oder im App-Store-Eintrag der App nachgelesen. Was dort nicht steht, ist als «nicht geprüft» markiert. Keine App hat für ihren Platz bezahlt. Ich habe Pulpe entwickelt, das in der Tabelle steht.",
+  },
+];
+
+const templateFaq = [
+  {
+    question: "Ist die Budget-Vorlage wirklich kostenlos?",
+    answer:
+      "Ja. Du lädst sie ohne Konto und ohne E-Mail-Adresse herunter und kannst sie anpassen, wie du willst.",
+  },
+  {
+    question: "Funktioniert die Vorlage ohne Excel?",
+    answer:
+      "Ja. Sie öffnet sich in Google Sheets (Datei, dann Importieren), in Numbers auf Mac und iPhone und in LibreOffice. Die Formeln bleiben aktiv.",
+  },
+  {
+    question: "Warum ein Budget über zwölf Monate statt eines Monatsbudgets?",
+    answer:
+      "Weil in der Schweiz mehrere grosse Ausgaben nur ein- oder ein paarmal im Jahr kommen: Steuern, Franchise, Serafe, Ferien. Mit zwölf Spalten siehst du, welcher Monat knapp wird, bevor er kommt.",
+  },
+  {
+    question: "Enthält die Vorlage Schweizer Richtwerte?",
+    answer:
+      "Nein. Sie enthält nur die Kategorien und die Formeln. Du trägst deine eigenen Beträge ein, so gibt es keine Zahlen, die nicht zu dir passen oder veralten.",
   },
 ];
 
@@ -242,6 +267,17 @@ function PremiumsArticle() {
 function articleFor(slug: string) {
   if (slug === DE_COMPARISON_SLUG) {
     return { faq: comparisonFaq, body: <ComparisonArticle /> };
+  }
+  if (slug === DE_TEMPLATE_SLUG) {
+    return {
+      faq: templateFaq,
+      body: (
+        <>
+          <TemplateArticle locale="de" />
+          <DeRelatedGuides slugs={[DE_NO_BANK_SLUG, DE_PREMIUMS_SLUG]} />
+        </>
+      ),
+    };
   }
   if (slug === DE_NO_BANK_SLUG) {
     return {

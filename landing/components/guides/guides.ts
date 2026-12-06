@@ -62,6 +62,16 @@ export const GUIDES: readonly Guide[] = [
     readingMinutes: 7,
   },
   {
+    slug: "modele-budget-excel-suisse",
+    translationKey: "excel-template",
+    title: "Modèle de budget Excel gratuit pour la Suisse (2027, 12 mois)",
+    description:
+      "Télécharge un modèle de budget Excel gratuit, en francs, sur douze mois, avec impôts, primes, Serafe et 3e pilier. Sans inscription, compatible Google Sheets et Numbers.",
+    publishedAt: "2026-12-06",
+    updatedAt: "2026-12-06",
+    readingMinutes: 4,
+  },
+  {
     slug: "app-budget-sans-connexion-bancaire",
     translationKey: "no-bank",
     title: "App de budget sans connexion bancaire en Suisse : 6 options 2027",

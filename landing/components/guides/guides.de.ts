@@ -3,6 +3,7 @@ import type { Guide } from "./guides";
 export const DE_COMPARISON_SLUG = "beste-budget-app-schweiz";
 export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
 export const DE_NO_BANK_SLUG = "budget-app-ohne-bankverbindung";
+export const DE_TEMPLATE_SLUG = "budget-vorlage-excel-schweiz";
 
 export const DE_GUIDES: readonly Guide[] = [
   {
@@ -14,6 +15,16 @@ export const DE_GUIDES: readonly Guide[] = [
     publishedAt: "2026-08-18",
     updatedAt: "2026-12-06",
     readingMinutes: 7,
+  },
+  {
+    slug: DE_TEMPLATE_SLUG,
+    translationKey: "excel-template",
+    title: "Budget-Vorlage Excel Schweiz: kostenlos, 12 Monate (2027)",
+    description:
+      "Lade eine kostenlose Budget-Vorlage für Excel herunter, in Franken, über zwölf Monate, mit Steuern, Prämien, Serafe und Säule 3a. Ohne Anmeldung, auch für Google Sheets und Numbers.",
+    publishedAt: "2026-12-06",
+    updatedAt: "2026-12-06",
+    readingMinutes: 4,
   },
   {
     slug: DE_NO_BANK_SLUG,

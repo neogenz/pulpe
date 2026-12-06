@@ -664,3 +664,20 @@ describe("Budget app comparison", () => {
     );
   });
 });
+
+describe("Budget template pages", () => {
+  it("link a download that exists in public/ for each language", async () => {
+    const { TemplateArticle } = await import("./TemplateArticle");
+    for (const locale of ["fr", "de", "it"] as const) {
+      const html = renderToStaticMarkup(<TemplateArticle locale={locale} />);
+      const href = html.match(
+        /href="(\/downloads\/[^"]+\.xlsx)"[^>]*download/,
+      )?.[1];
+      assert.ok(href, locale);
+      assert.ok(
+        existsSync(new URL(`../../public${href}`, import.meta.url)),
+        href,
+      );
+    }
+  });
+});
