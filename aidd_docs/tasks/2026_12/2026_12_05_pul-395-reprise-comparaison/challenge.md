@@ -11,7 +11,6 @@ Aim: after the PIN, « Comparer avec mes comptes » comes back with the typed ba
 ### To decide
 
 - The request's "test red before, green after" exists only as the untracked `ios/PulpeUITests/PUL395ResumeReproUITests.swift`, which needs a local backend, the `:3101` holding proxy and a 33 s background wait; no committed test fails if the gate's new `.onDisappear` line is deleted, and CI runs a single UITest (`.github/workflows/ci.yml:732`, `-only-testing:PulpeUITests/BudgetOpensFromListUITests`). The scratch test does catch the regression (`test-mutation.log`: `slow resumed=false`), and the original resume (9740635f7) shipped without any UI test either, evidence `plan.md` Decisions row 2 → is the scratch replay accepted as the proof for PUL-395, or must the PR carry a committed guard (a UITest harness for the lock plus a held assets read, which does not exist today and would run locally only)?
-  → Settled: the PR carries `ReconcileResumeAfterLockUITests`, on a harness screen with no backend, and the iOS CI job runs it next to `BudgetOpensFromListUITests`.
 
 ### Suggestions
 
