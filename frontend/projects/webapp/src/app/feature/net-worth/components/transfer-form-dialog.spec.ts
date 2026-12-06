@@ -68,7 +68,9 @@ describe('TransferFormDialog', () => {
   afterEach(() => vi.useRealTimers());
 
   async function render(
-    data: { fromId: string } | { transfer: AssetHistoryTransfer },
+    data: ({ fromId: string } | { transfer: AssetHistoryTransfer }) & {
+      isFullScreen?: boolean;
+    },
     assets: Asset[] = TRANSFER_ASSETS,
   ): Promise<ComponentFixture<TransferFormDialog>> {
     const response = netWorthResponse(assets);
@@ -487,6 +489,56 @@ describe('TransferFormDialog', () => {
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
       expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+    });
+
+    it('cannot be left while the write is pending, and can again once it is refused', async () => {
+      let answer!: (isSaved: boolean) => void;
+      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const fixture = await render(
+        { transfer: stored(), isFullScreen: true },
+        afterTransfer,
+      );
+      const dialogRef = TestBed.inject(MatDialogRef);
+      await type(fixture, 'transfer-amount-input', '700');
+
+      submit(fixture).click();
+      fixture.detectChanges();
+      byTestId(fixture, 'transfer-cancel-button')!.click();
+      byTestId(fixture, 'transfer-close-button')!.click();
+      // Back to the stored amount: an untouched submit must not close either.
+      await type(fixture, 'transfer-amount-input', '600');
+      submit(fixture).click();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(dialogRef.disableClose).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'transfer-cancel-button'))).toBe(
+        true,
+      );
+      expect(isDisabled(byTestId(fixture, 'transfer-close-button'))).toBe(true);
+
+      answer(false);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRef.disableClose).toBe(false);
+      byTestId(fixture, 'transfer-cancel-button')!.click();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('stays on the delete confirmation while the deletion is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+
+      byTestId(fixture, 'transfer-delete-confirm-button')!.click();
+      fixture.detectChanges();
+      const back = byTestId(fixture, 'transfer-delete-back-button')!;
+      expect(isDisabled(back)).toBe(true);
+      back.click();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
     });
 
     it('deletes once when the confirmation is pressed again as the sheet closes', async () => {

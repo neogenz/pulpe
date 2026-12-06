@@ -562,6 +562,42 @@ describe('AssetFormDialog', () => {
       await fixture.whenStable();
     });
 
+    it('cannot be left while the save is pending, and can again once it is refused', async () => {
+      let answer!: (isSaved: boolean) => void;
+      saveRequest.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      const fixture = render({
+        categories,
+        assets: [asset],
+        asset,
+        isFullScreen: true,
+      });
+      const dialogRef = TestBed.inject(MatDialogRef);
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      fixture.detectChanges();
+      byTestId(fixture, 'asset-cancel-button').click();
+      byTestId(fixture, 'asset-close-button').click();
+      // Back to the stored name: an untouched submit must not close either.
+      type(fixture, 'asset-name-input', asset.name);
+      submitButton(fixture).click();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(dialogRef.disableClose).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'asset-cancel-button'))).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'asset-close-button'))).toBe(true);
+
+      answer(false);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRef.disableClose).toBe(false);
+      byTestId(fixture, 'asset-cancel-button').click();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
     it('saves once when « Enregistrer » is pressed again as the sheet closes', async () => {
       const fixture = render({ categories, assets: [asset], asset });
       type(fixture, 'asset-name-input', 'UBS Pro');
