@@ -70,16 +70,16 @@ export class CreateTemplateUseCase {
       }
     }
 
-    // After the checks: a refused template must not unset the current default.
-    if (validated.isDefault) {
-      await this.repo.resetDefaultTemplates(user.id, null);
-    }
-
     const overriddenLines = await Promise.all(
       validated.lines.map((line) =>
         this.currencyService.overrideExchangeRate(line),
       ),
     );
+
+    // After every check and rate fetch: a refused template must not unset the current default.
+    if (validated.isDefault) {
+      await this.repo.resetDefaultTemplates(user.id, null);
+    }
 
     const template = await this.repo.createTemplateWithLines({
       userId: user.id,

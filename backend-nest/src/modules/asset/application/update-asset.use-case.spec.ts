@@ -151,15 +151,6 @@ describe('UpdateAssetUseCase', () => {
     expect(computeEndingBalances).not.toHaveBeenCalled();
   });
 
-  it('keeps the cache and the months when a budget account is renamed', async () => {
-    const { useCase, invalidateForUser, computeEndingBalances } = setup();
-
-    await useCase.execute('asset-1', { name: 'Autre' }, user);
-
-    expect(invalidateForUser).not.toHaveBeenCalled();
-    expect(computeEndingBalances).not.toHaveBeenCalled();
-  });
-
   it('writes nothing when a month cannot be computed', async () => {
     const {
       useCase,

@@ -282,6 +282,30 @@ describe('CreateTemplateUseCase', () => {
     expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
   });
 
+  it('keeps the current default when a rate cannot be fetched', async () => {
+    mockCurrency.overrideExchangeRate.mockRejectedValueOnce(new Error('rate'));
+
+    await expect(
+      useCase.execute(
+        {
+          ...baseDto,
+          isDefault: true,
+          lines: [
+            {
+              name: 'Loyer',
+              amount: 1,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+            },
+          ],
+        },
+        mockUser,
+      ),
+    ).rejects.toThrow('rate');
+    expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
+  });
+
   describe('counterpart of an inline line (PUL-392)', () => {
     const inlineLine = (assetId: string) => ({
       name: 'Courses',

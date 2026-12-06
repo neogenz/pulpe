@@ -48,7 +48,7 @@ export class RemoveAssetUseCase {
     await this.cacheService.invalidateForUser(user.id);
 
     try {
-      // shortcut: the account is saved before the months are written, without a transaction, so a retry does not repair a failed write (the side already matches, a retried delete gets 404); upgrade if wrong past balances show up.
+      // shortcut: the account is deleted before the months are written, without a transaction, so a retried delete gets 404 and past balances stay wrong; upgrade if wrong past balances show up.
       await this.budgetRecalculation.persistEndingBalances(endingBalances);
     } catch (cause) {
       throw new BusinessException(
