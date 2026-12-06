@@ -50,6 +50,7 @@ const stored = (
 
 describe('TransferFormDialog', () => {
   const close = vi.fn();
+  const save = vi.fn();
   const getNetWorth$ = vi.fn();
   const postHog = createMockPostHogService();
 
@@ -58,6 +59,8 @@ describe('TransferFormDialog', () => {
     vi.setSystemTime(NOW);
     TestBed.resetTestingModule();
     close.mockClear();
+    save.mockReset();
+    save.mockResolvedValue(true);
     getNetWorth$.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
   });
@@ -65,7 +68,9 @@ describe('TransferFormDialog', () => {
   afterEach(() => vi.useRealTimers());
 
   async function render(
-    data: TransferFormDialogData,
+    data: ({ fromId: string } | { transfer: AssetHistoryTransfer }) & {
+      isFullScreen?: boolean;
+    },
     assets: Asset[] = TRANSFER_ASSETS,
   ): Promise<ComponentFixture<TransferFormDialog>> {
     const response = netWorthResponse(assets);
@@ -81,7 +86,10 @@ describe('TransferFormDialog', () => {
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { ...data, save } satisfies TransferFormDialogData,
+        },
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
@@ -116,6 +124,9 @@ describe('TransferFormDialog', () => {
     ).map((node) => plain(node.textContent));
   const submit = (fixture: ComponentFixture<unknown>) =>
     byTestId(fixture, 'transfer-submit-button') as HTMLButtonElement;
+  // `disabledInteractive` shows the state through aria, not the native attribute.
+  const isDisabled = (button: HTMLElement | null) =>
+    button?.getAttribute('aria-disabled') === 'true';
 
   async function type(
     fixture: ComponentFixture<unknown>,
@@ -179,7 +190,7 @@ describe('TransferFormDialog', () => {
       );
       expect(select(fixture, 'from')).toBe('Compte courant');
       expect(select(fixture, 'to')).toBe('Revolut');
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
 
       await type(fixture, 'transfer-amount-input', '600');
 
@@ -191,7 +202,7 @@ describe('TransferFormDialog', () => {
         'Revolut : 200 → 800',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'create',
         transfer: {
           fromAssetId: COMPTE_COURANT.id,
@@ -199,6 +210,62 @@ describe('TransferFormDialog', () => {
           amount: 600,
         },
       });
+    });
+
+    it('stays open with what was typed when the write is refused, and closes once it goes through', async () => {
+      save.mockResolvedValueOnce(false);
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      const write = {
+        kind: 'create',
+        transfer: {
+          fromAssetId: COMPTE_COURANT.id,
+          toAssetId: REVOLUT_TRANSFER.id,
+          amount: 600,
+        },
+      };
+      expect(save.mock.calls).toEqual([[write], [write]]);
+      expect(close).toHaveBeenCalledWith();
+    });
+
+    it('shows « Noter le virement » disabled and writes once while the write is pending', async () => {
+      let answer!: (isSaved: boolean) => void;
+      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      fixture.detectChanges();
+
+      expect(isDisabled(submit(fixture))).toBe(true);
+      submit(fixture).click();
+      answer(true);
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('writes once when « Noter le virement » is pressed again as the sheet closes', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
     });
 
     it('CA4: says the separated accounts are not offered, and swaps when « De » takes the account of « Vers »', async () => {
@@ -243,7 +310,7 @@ describe('TransferFormDialog', () => {
       expect(text(fixture, 'transfer-hint')).toContain(
         'Les comptes séparés du budget ne sont pas proposés',
       );
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
     });
 
     it('CA6: from a separated account, offers the other separated ones and names the account in the hint', async () => {
@@ -282,7 +349,7 @@ describe('TransferFormDialog', () => {
 
       expect(select(fixture, 'to')).toBe('Aucun compte possible');
       expect(text(fixture, 'transfer-hint')).toBe('Aucun autre compte en EUR.');
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
     });
 
     it('CA10: a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
@@ -298,7 +365,7 @@ describe('TransferFormDialog', () => {
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'create',
         transfer: {
           fromAssetId: COMPTE_COURANT.id,
@@ -352,7 +419,7 @@ describe('TransferFormDialog', () => {
         'Revolut : 800 → 900',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 700 },
@@ -364,7 +431,8 @@ describe('TransferFormDialog', () => {
 
       submit(fixture).click();
 
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(save).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledWith();
     });
 
     it('changing « De » keeps the stored « Vers » only while the pair stays valid, and sends both accounts', async () => {
@@ -378,7 +446,7 @@ describe('TransferFormDialog', () => {
       expect(select(fixture, 'from')).toBe('Livret');
       expect(select(fixture, 'to')).toBe('Revolut');
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { fromAssetId: 'e1' },
@@ -395,7 +463,7 @@ describe('TransferFormDialog', () => {
       setDate(fixture, NOW);
       submit(fixture).click();
 
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { transferredAt: null },
@@ -420,7 +488,118 @@ describe('TransferFormDialog', () => {
       ]);
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
-      expect(close).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+    });
+
+    it('cannot be left, even by an untouched submit, while the write is pending, and can again once it is refused', async () => {
+      let answer!: (isSaved: boolean) => void;
+      save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const fixture = await render(
+        { transfer: stored(), isFullScreen: true },
+        afterTransfer,
+      );
+      const dialogRef = TestBed.inject(MatDialogRef);
+      await type(fixture, 'transfer-amount-input', '700');
+
+      submit(fixture).click();
+      fixture.detectChanges();
+      byTestId(fixture, 'transfer-cancel-button')!.click();
+      byTestId(fixture, 'transfer-close-button')!.click();
+      await type(fixture, 'transfer-amount-input', '600');
+      submit(fixture).click();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(dialogRef.disableClose).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'transfer-cancel-button'))).toBe(
+        true,
+      );
+      expect(isDisabled(byTestId(fixture, 'transfer-close-button'))).toBe(true);
+
+      answer(false);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRef.disableClose).toBe(false);
+      byTestId(fixture, 'transfer-cancel-button')!.click();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('stays on the delete confirmation while the deletion is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+
+      byTestId(fixture, 'transfer-delete-confirm-button')!.click();
+      fixture.detectChanges();
+      const back = byTestId(fixture, 'transfer-delete-back-button')!;
+      expect(isDisabled(back)).toBe(true);
+      back.click();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
+    });
+
+    it('does not open the delete confirmation while an edit is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      await type(fixture, 'transfer-amount-input', '700');
+
+      submit(fixture).click();
+      fixture.detectChanges();
+      const remove = byTestId(fixture, 'transfer-delete-button')!;
+      expect(isDisabled(remove)).toBe(true);
+      remove.click();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
+    });
+
+    it('stays on the delete confirmation once the deletion is refused, and deletes on the next press', async () => {
+      save.mockResolvedValueOnce(false);
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      const dialogRef = TestBed.inject(MatDialogRef);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+      const confirm = byTestId(fixture, 'transfer-delete-confirm-button')!;
+
+      confirm.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
+      expect(dialogRef.disableClose).toBe(false);
+      expect(isDisabled(confirm)).toBe(false);
+      expect(isDisabled(byTestId(fixture, 'transfer-delete-back-button'))).toBe(
+        false,
+      );
+
+      confirm.click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save).toHaveBeenLastCalledWith({
+        kind: 'delete',
+        id: TRANSFER_ID,
+      });
+    });
+
+    it('deletes once when the confirmation is pressed again as the sheet closes', async () => {
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+      const confirm = byTestId(fixture, 'transfer-delete-confirm-button')!;
+
+      confirm.click();
+      fixture.detectChanges();
+      expect(isDisabled(confirm)).toBe(true);
+      await fixture.whenStable();
+      confirm.click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
+      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
     });
 
     it('moves the focus to the confirm button, then back to the delete button', async () => {
@@ -483,7 +662,7 @@ describe('TransferFormDialog', () => {
       expect(byTestId(fixture, 'transfer-delete-button')).not.toBeNull();
       await type(fixture, 'transfer-amount-input', '700');
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 700 },
@@ -530,7 +709,7 @@ describe('TransferFormDialog', () => {
         'Chantier Martin : 3’000 → 3’500',
       ]);
       submit(fixture).click();
-      expect(close).toHaveBeenCalledWith({
+      expect(save).toHaveBeenCalledWith({
         kind: 'update',
         id: TRANSFER_ID,
         updates: { amount: 3500 },

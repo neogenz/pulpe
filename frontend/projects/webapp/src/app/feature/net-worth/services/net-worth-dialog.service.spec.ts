@@ -52,24 +52,15 @@ describe('NetWorthDialogService.confirmDelete', () => {
   });
 
   describe('openTransfer (PUL-393)', () => {
-    it('opens the transfer dialog on the account and resolves with what it writes', async () => {
-      const write = {
-        kind: 'create',
-        transfer: { fromAssetId: 'a', toAssetId: 'b', amount: 600 },
-      };
-      closeWith(write);
+    it('opens the transfer dialog on the account with the write it must wait for', async () => {
+      const save = vi.fn();
+      closeWith(undefined);
 
-      expect(await service.openTransfer({ fromId: 'a' })).toBe(write);
+      await service.openTransfer({ fromId: 'a' }, save);
 
       const [component, config] = open.mock.calls[0];
       expect(component).toBe(TransferFormDialog);
-      expect(config.data).toEqual({ fromId: 'a', isFullScreen: false });
-    });
-
-    it('resolves with nothing when the dialog is left', async () => {
-      closeWith(undefined);
-
-      expect(await service.openTransfer({ fromId: 'a' })).toBeUndefined();
+      expect(config.data).toEqual({ fromId: 'a', save, isFullScreen: false });
     });
   });
 

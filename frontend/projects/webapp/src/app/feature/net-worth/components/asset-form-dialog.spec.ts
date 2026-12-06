@@ -144,6 +144,9 @@ describe('AssetFormDialog', () => {
 
   const submitButton = (fixture: ComponentFixture<AssetFormDialog>) =>
     byTestId(fixture, 'asset-submit-button') as HTMLButtonElement;
+  // `disabledInteractive` shows the state through aria, not the native attribute.
+  const isDisabled = (button: HTMLElement) =>
+    button.getAttribute('aria-disabled') === 'true';
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -173,11 +176,11 @@ describe('AssetFormDialog', () => {
 
   it('creates an asset in the Type preselected for what I own', () => {
     const fixture = render({ categories, assets: [asset] });
-    expect(submitButton(fixture).disabled).toBe(true);
+    expect(isDisabled(submitButton(fixture))).toBe(true);
 
     type(fixture, 'asset-name-input', 'Compte courant');
     type(fixture, 'asset-value-input', '1250.5');
-    expect(submitButton(fixture).disabled).toBe(false);
+    expect(isDisabled(submitButton(fixture))).toBe(false);
 
     submitButton(fixture).click();
 
@@ -249,7 +252,7 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-name-input', 'Bitcoin');
     type(fixture, 'asset-value-input', '500');
     await pickCategory(fixture, 'Autre type…');
-    expect(submitButton(fixture).disabled).toBe(true);
+    expect(isDisabled(submitButton(fixture))).toBe(true);
 
     // Left empty, the field says why saving is off; typing is capped at what
     // the API accepts, so no name can be refused for its length.
@@ -278,7 +281,7 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-name-input', 'Compte courant');
     type(fixture, 'asset-value-input', '-10');
 
-    expect(submitButton(fixture).disabled).toBe(true);
+    expect(isDisabled(submitButton(fixture))).toBe(true);
   });
 
   describe('editing', () => {
@@ -541,6 +544,69 @@ describe('AssetFormDialog', () => {
 
       expect(saveRequest).toHaveBeenCalledTimes(2);
       expect(close).toHaveBeenCalledWith(true);
+    });
+
+    it('shows « Enregistrer » disabled while the save is pending', async () => {
+      let answer!: (isSaved: boolean) => void;
+      saveRequest.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      const fixture = render({ categories, assets: [asset], asset });
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      fixture.detectChanges();
+
+      expect(isDisabled(submitButton(fixture))).toBe(true);
+      answer(true);
+      await fixture.whenStable();
+    });
+
+    it('cannot be left, even by an untouched submit, while the save is pending, and can again once it is refused', async () => {
+      let answer!: (isSaved: boolean) => void;
+      saveRequest.mockReturnValueOnce(
+        new Promise((resolve) => (answer = resolve)),
+      );
+      const fixture = render({
+        categories,
+        assets: [asset],
+        asset,
+        isFullScreen: true,
+      });
+      const dialogRef = TestBed.inject(MatDialogRef);
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      fixture.detectChanges();
+      byTestId(fixture, 'asset-cancel-button').click();
+      byTestId(fixture, 'asset-close-button').click();
+      type(fixture, 'asset-name-input', asset.name);
+      submitButton(fixture).click();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(dialogRef.disableClose).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'asset-cancel-button'))).toBe(true);
+      expect(isDisabled(byTestId(fixture, 'asset-close-button'))).toBe(true);
+
+      answer(false);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogRef.disableClose).toBe(false);
+      byTestId(fixture, 'asset-cancel-button').click();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('saves once when « Enregistrer » is pressed again as the sheet closes', async () => {
+      const fixture = render({ categories, assets: [asset], asset });
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      await fixture.whenStable();
+      submitButton(fixture).click();
+      await fixture.whenStable();
+
+      expect(saveRequest).toHaveBeenCalledOnce();
     });
 
     it('closes without a request when nothing changed', () => {
@@ -985,7 +1051,7 @@ describe('AssetFormDialog', () => {
         );
         expect(isChecked(fixture, 'yes')).toBe(false);
         expect(isChecked(fixture, 'no')).toBe(false);
-        expect(submitButton(fixture).disabled).toBe(true);
+        expect(isDisabled(submitButton(fixture))).toBe(true);
       });
 
       it('follows the amount in the sentence of « Oui »', async () => {
@@ -1016,7 +1082,7 @@ describe('AssetFormDialog', () => {
           const fixture = await openFundedForm();
           await pickSource(fixture, COMPTE_COURANT.id);
           await answer(fixture, which);
-          expect(submitButton(fixture).disabled).toBe(false);
+          expect(isDisabled(submitButton(fixture))).toBe(false);
 
           submitButton(fixture).click();
 
@@ -1051,7 +1117,7 @@ describe('AssetFormDialog', () => {
 
         await pickSource(fixture, REVOLUT.id);
         expect(isChecked(fixture, 'yes')).toBe(false);
-        expect(submitButton(fixture).disabled).toBe(true);
+        expect(isDisabled(submitButton(fixture))).toBe(true);
         expect(
           byTestId(fixture, 'asset-holding-account-select').textContent,
         ).toContain('Revolut');
@@ -1069,7 +1135,7 @@ describe('AssetFormDialog', () => {
         fixture.detectChanges();
 
         expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
-        expect(submitButton(fixture).disabled).toBe(false);
+        expect(isDisabled(submitButton(fixture))).toBe(false);
         expect(
           byTestId(fixture, 'asset-holding-account-select').textContent,
         ).toContain('Revolut');
@@ -1152,7 +1218,7 @@ describe('AssetFormDialog', () => {
         await pickSource(fixture, LIVRET_EUR.id);
 
         expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
-        expect(submitButton(fixture).disabled).toBe(false);
+        expect(isDisabled(submitButton(fixture))).toBe(false);
         expect(
           byTestId(fixture, 'asset-holding-account-select').textContent,
         ).toContain('Livret EUR');
@@ -1399,6 +1465,8 @@ describe('AssetFormDialog', () => {
         });
 
         it('puts the own value back when turned off untouched, and the bank balance when turned on again', async () => {
+          // Refused, so the sheet stays open for the second toggle.
+          saveRequest.mockResolvedValueOnce(false);
           const fixture = await openEdit(COMPTE_PRO, assets);
 
           await toggle(fixture);

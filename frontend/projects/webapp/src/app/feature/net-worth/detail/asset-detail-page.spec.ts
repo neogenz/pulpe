@@ -557,18 +557,19 @@ describe('AssetDetailPage', () => {
       expect(byTestId('asset-detail-transfer-icon-button')).toBeNull();
     });
 
-    it('CA2: opens the dialog on this account and writes what it returns', async () => {
+    it('CA2: opens the dialog on this account and writes what it confirms', async () => {
       const write = { kind: 'delete', id: 'x' };
-      dialogs.openTransfer.mockResolvedValue(write);
+      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
       netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
       await render();
 
       byTestId('asset-detail-transfer-button')!.click();
       await settle();
 
-      expect(dialogs.openTransfer).toHaveBeenCalledWith({
-        fromId: HISTORY_ACCOUNT.id,
-      });
+      expect(dialogs.openTransfer).toHaveBeenCalledWith(
+        { fromId: HISTORY_ACCOUNT.id },
+        expect.any(Function),
+      );
       expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
     });
 
@@ -724,18 +725,19 @@ describe('AssetDetailPage', () => {
       expect(transferRows()).toHaveLength(1);
     });
 
-    it('CA8: a tap on the line opens the dialog on that transfer and writes the answer', async () => {
+    it('CA8: a tap on the line opens the dialog on that transfer and writes what it confirms', async () => {
       const write = { kind: 'update', id: 'x', updates: { amount: 700 } };
-      dialogs.openTransfer.mockResolvedValue(write);
+      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
       await render(historyResponse({ entries }));
 
       transferRows()[0].click();
       await settle();
 
       const entry = entries[0];
-      expect(dialogs.openTransfer).toHaveBeenCalledWith({
-        transfer: entry.type === 'movement' ? entry.transfer : undefined,
-      });
+      expect(dialogs.openTransfer).toHaveBeenCalledWith(
+        { transfer: entry.type === 'movement' ? entry.transfer : undefined },
+        expect.any(Function),
+      );
       expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
     });
   });

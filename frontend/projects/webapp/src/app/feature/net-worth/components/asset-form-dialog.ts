@@ -124,6 +124,8 @@ export interface AssetFormDialogData {
         <button
           matIconButton
           class="mt-3 mr-3 shrink-0"
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="cancel()"
           [attr.aria-label]="'common.close' | transloco"
           data-testid="asset-close-button"
@@ -407,12 +409,19 @@ export interface AssetFormDialogData {
     </mat-dialog-content>
 
     <mat-dialog-actions align="end" class="gap-2">
-      <button matButton (click)="cancel()" data-testid="asset-cancel-button">
+      <button
+        matButton
+        [disabled]="isSaving()"
+        [disabledInteractive]="true"
+        (click)="cancel()"
+        data-testid="asset-cancel-button"
+      >
         {{ 'common.cancel' | transloco }}
       </button>
       <button
         matButton="filled"
         [disabled]="!canSubmit() || isSaving()"
+        [disabledInteractive]="true"
         (click)="submit()"
         data-testid="asset-submit-button"
       >
@@ -735,13 +744,20 @@ export class AssetFormDialog {
     else await this.#save(edit);
   }
 
+  // Stays saving once saved: the sheet still takes clicks while it fades out. Leaving
+  // is blocked meanwhile (Annuler, Échap, the backdrop): the write would land after the
+  // user thought it cancelled.
   async #save(request: AssetCreateRequest | AssetEditRequest): Promise<void> {
     this.isSaving.set(true);
+    this.#dialogRef.disableClose = true;
+    let isSaved = false;
     try {
-      if (await this.#data.save(request)) this.#dialogRef.close(true);
+      isSaved = await this.#data.save(request);
     } finally {
-      this.isSaving.set(false);
+      this.isSaving.set(isSaved);
+      this.#dialogRef.disableClose = isSaved;
     }
+    if (isSaved) this.#dialogRef.close(true);
   }
 
   /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
@@ -785,7 +801,7 @@ export class AssetFormDialog {
   }
 
   protected cancel(): void {
-    this.#dialogRef.close();
+    if (!this.isSaving()) this.#dialogRef.close();
   }
 
   #initialValue(): AssetFormValue {

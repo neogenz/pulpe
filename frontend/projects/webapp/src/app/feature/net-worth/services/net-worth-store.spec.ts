@@ -5,7 +5,7 @@ import { of, Subject, throwError } from 'rxjs';
 import type { Asset, NetWorth } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
-import { NetWorthStore } from './net-worth-store';
+import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const ASSET_ID = '22222222-2222-4222-8222-222222222222';
@@ -293,6 +293,37 @@ describe('NetWorthStore', () => {
       amount: 700,
     });
     expect(api['deleteTransfer$']).toHaveBeenCalledWith(ASSET_ID);
+  });
+
+  it('refuses a transfer write while another write is in flight instead of reporting it saved', async () => {
+    const pending = new Subject<{
+      success: true;
+      data: { recordedAt: string };
+    }>();
+    api['recordSnapshots$'].mockReturnValueOnce(pending);
+    const first = store.saveAsset(ASSET_ID, { value: 100 });
+    const writes: TransferWrite[] = [
+      {
+        kind: 'create',
+        transfer: { fromAssetId: ASSET_ID, toAssetId: CHECKING, amount: 600 },
+      },
+      { kind: 'update', id: ASSET_ID, updates: { amount: 700 } },
+      { kind: 'delete', id: ASSET_ID },
+    ];
+
+    for (const write of writes) {
+      await expect(store.saveTransfer(write)).rejects.toThrow('in flight');
+    }
+    pending.next({
+      success: true,
+      data: { recordedAt: '2026-11-03T10:00:00.000Z' },
+    });
+    pending.complete();
+    await first;
+
+    expect(api['createTransfer$']).not.toHaveBeenCalled();
+    expect(api['updateTransfer$']).not.toHaveBeenCalled();
+    expect(api['deleteTransfer$']).not.toHaveBeenCalled();
   });
 
   it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {

@@ -640,31 +640,47 @@ describe('NetWorthPage', () => {
         '[data-testid="asset-transfer-action"]',
       );
 
-    it('CA1: opens the transfer dialog on the account and writes what it returns', async () => {
-      const write = {
-        kind: 'create',
-        transfer: { fromAssetId: 'a1', toAssetId: 'a2', amount: 600 },
-      };
-      dialogs.openTransfer.mockResolvedValue(write);
+    const write = {
+      kind: 'create',
+      transfer: { fromAssetId: 'a1', toAssetId: 'a2', amount: 600 },
+    };
+    let isSaved: boolean | undefined;
+    const confirmTransfer = () => {
+      isSaved = undefined;
+      dialogs.openTransfer.mockImplementation(async (_data, save) => {
+        isSaved = await save(write);
+      });
+    };
+
+    it('CA1: opens the transfer dialog on the account and writes what it confirms', async () => {
+      confirmTransfer();
       render(populated);
 
       openMenuOf('UBS');
       entry()!.click();
       await fixture.whenStable();
 
-      expect(dialogs.openTransfer).toHaveBeenCalledWith({ fromId: 'a1' });
+      expect(dialogs.openTransfer).toHaveBeenCalledWith(
+        { fromId: 'a1' },
+        expect.any(Function),
+      );
       expect(store.saveTransfer).toHaveBeenCalledWith(write);
+      expect(isSaved).toBe(true);
     });
 
-    it('writes nothing when the dialog is left', async () => {
-      dialogs.openTransfer.mockResolvedValue(undefined);
+    it('tells the sheet a refused transfer did not go through, in a snackbar', async () => {
+      store.saveTransfer.mockRejectedValue(
+        new Error('Another write is in flight'),
+      );
+      confirmTransfer();
       render(populated);
 
       openMenuOf('UBS');
       entry()!.click();
       await fixture.whenStable();
 
-      expect(store.saveTransfer).not.toHaveBeenCalled();
+      expect(isSaved).toBe(false);
+      expect(snackBar.open).toHaveBeenCalledOnce();
     });
 
     it('CA1: a debt has no such entry', () => {

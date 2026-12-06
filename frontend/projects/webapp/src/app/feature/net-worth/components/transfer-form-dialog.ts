@@ -42,6 +42,8 @@ import type { TransferWrite } from '../services/net-worth-store';
 
 export type TransferFormDialogData = {
   isFullScreen?: boolean;
+  /** Writes the transfer; the sheet stays open, with what was typed, until it answers `true`. */
+  save: (write: TransferWrite) => Promise<boolean>;
 } & (
   | { fromId: string; transfer?: undefined }
   | { transfer: AssetHistoryTransfer; fromId?: undefined }
@@ -92,6 +94,8 @@ export type TransferFormDialogData = {
         <button
           matIconButton
           class="mt-3 mr-3 shrink-0"
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="cancel()"
           [attr.aria-label]="'common.close' | transloco"
           data-testid="transfer-close-button"
@@ -197,6 +201,8 @@ export type TransferFormDialogData = {
       @if (isConfirmingDelete()) {
         <button
           matButton
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="setConfirmingDelete(false)"
           data-testid="transfer-delete-back-button"
         >
@@ -206,6 +212,8 @@ export type TransferFormDialogData = {
           #deleteConfirm
           matButton="filled"
           class="confirm-warn"
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="confirmDelete()"
           data-testid="transfer-delete-confirm-button"
         >
@@ -217,6 +225,8 @@ export type TransferFormDialogData = {
             #deleteStart
             matButton
             class="mr-auto text-error"
+            [disabled]="isSaving()"
+            [disabledInteractive]="true"
             (click)="setConfirmingDelete(true)"
             data-testid="transfer-delete-button"
           >
@@ -230,6 +240,8 @@ export type TransferFormDialogData = {
         }
         <button
           matButton
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="cancel()"
           data-testid="transfer-cancel-button"
         >
@@ -237,7 +249,8 @@ export type TransferFormDialogData = {
         </button>
         <button
           matButton="filled"
-          [disabled]="!canSubmit()"
+          [disabled]="!canSubmit() || isSaving()"
+          [disabledInteractive]="true"
           (click)="submit()"
           data-testid="transfer-submit-button"
         >
@@ -265,8 +278,7 @@ export type TransferFormDialogData = {
   `,
 })
 export class TransferFormDialog {
-  readonly #dialogRef =
-    inject<MatDialogRef<TransferFormDialog, TransferWrite>>(MatDialogRef);
+  readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #netWorth = injectNetWorthResource();
   readonly #baseCurrency = inject(UserSettingsStore).currency;
@@ -293,6 +305,7 @@ export class TransferFormDialog {
     this.#stored ? this.#stored.toAssetId : undefined,
   );
   protected readonly isConfirmingDelete = signal(false);
+  protected readonly isSaving = signal(false);
   readonly #injector = inject(Injector);
   private readonly deleteConfirm = viewChild('deleteConfirm', {
     read: ElementRef,
@@ -301,6 +314,7 @@ export class TransferFormDialog {
 
   // The focused button leaves the DOM with the swap: hand the focus to its successor.
   protected setConfirmingDelete(value: boolean): void {
+    if (this.isSaving()) return;
     this.isConfirmingDelete.set(value);
     afterNextRender(
       () =>
@@ -502,8 +516,8 @@ export class TransferFormDialog {
     this.fromId.set(next);
   }
 
-  protected submit(): void {
-    if (!this.canSubmit()) return;
+  protected async submit(): Promise<void> {
+    if (!this.canSubmit() || this.isSaving()) return;
     const amount = this.amount() as number;
     const stored = this.#stored;
     const sentAt = this.#isToday()
@@ -516,7 +530,7 @@ export class TransferFormDialog {
         amount,
         ...(sentAt && { transferredAt: sentAt }),
       };
-      this.#dialogRef.close({ kind: 'create', transfer });
+      await this.#save({ kind: 'create', transfer });
       return;
     }
     const updates: AssetTransferUpdate = {
@@ -527,19 +541,33 @@ export class TransferFormDialog {
         !this.areAccountsLocked() && { toAssetId: this.toId() as string }),
       ...(this.#isDayChanged() && { transferredAt: sentAt ?? null }),
     };
-    this.#dialogRef.close(
-      Object.keys(updates).length > 0
-        ? { kind: 'update', id: stored.id, updates }
-        : undefined,
-    );
+    if (Object.keys(updates).length === 0) this.#dialogRef.close();
+    else await this.#save({ kind: 'update', id: stored.id, updates });
   }
 
-  protected confirmDelete(): void {
-    if (this.#stored)
-      this.#dialogRef.close({ kind: 'delete', id: this.#stored.id });
+  protected async confirmDelete(): Promise<void> {
+    if (this.#stored) await this.#save({ kind: 'delete', id: this.#stored.id });
+  }
+
+  // `disabledInteractive` keeps the keyboard focus on a busy button but lets its clicks
+  // through, and the sheet still takes clicks while it fades out: this check stops a
+  // second write, so it stays up once saved. Leaving is blocked meanwhile (Annuler,
+  // Échap, the backdrop): the write would land after the user thought it cancelled.
+  async #save(write: TransferWrite): Promise<void> {
+    if (this.isSaving()) return;
+    this.isSaving.set(true);
+    this.#dialogRef.disableClose = true;
+    let isSaved = false;
+    try {
+      isSaved = await this.#data.save(write);
+    } finally {
+      this.isSaving.set(isSaved);
+      this.#dialogRef.disableClose = isSaved;
+    }
+    if (isSaved) this.#dialogRef.close();
   }
 
   protected cancel(): void {
-    this.#dialogRef.close();
+    if (!this.isSaving()) this.#dialogRef.close();
   }
 }
