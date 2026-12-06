@@ -35,8 +35,11 @@ print(devices[0]['udid'] if devices else '')")
 if [[ -z "$UDID" ]]; then
   RUNTIME=$(xcrun simctl list -j runtimes available | python3 -c "
 import json, sys
-print([r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS'
-       and any(d['identifier'] == '$DEVICE_TYPE' for d in r.get('supportedDeviceTypes', []))][-1])")
+runtimes = [r['identifier'] for r in json.load(sys.stdin)['runtimes'] if r['platform'] == 'iOS'
+            and any(d['identifier'] == '$DEVICE_TYPE' for d in r.get('supportedDeviceTypes', []))]
+if not runtimes:
+    sys.exit('No installed iOS runtime supports $DEVICE_TYPE: install one in Xcode > Settings > Components.')
+print(runtimes[-1])")
   UDID=$(xcrun simctl create "$DEVICE_NAME" "$DEVICE_TYPE" "$RUNTIME")
 fi
 xcrun simctl boot "$UDID" 2>/dev/null || true

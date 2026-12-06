@@ -98,6 +98,9 @@ export function YearBoard({
     <figure className="overflow-hidden rounded-[var(--radius-large)] bg-surface text-left shadow-[var(--shadow-screenshot)] outline outline-1 -outline-offset-1 outline-black/10">
       <figcaption className="sr-only">{dict.caption}</figcaption>
       <div className="flex items-center gap-2.5 border-b border-text/[0.06] px-4 py-3.5 md:px-6">
+        {/* A plain img on purpose: next.config sets images.unoptimized, so
+            next/image would add nothing to this 22 px icon, and it breaks the
+            render test that mounts YearBoard. */}
         <img
           src="/icon-64.webp"
           alt=""
