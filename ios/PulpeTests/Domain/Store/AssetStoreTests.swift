@@ -71,11 +71,11 @@ struct AssetStoreTests {
         #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 1)
     }
 
-    @Test func save_aRename_leavesTheBudgetDataAlone() async throws {
+    @Test func save_aRename_tellsTheBudgetDataChanged() async throws {
         var updates = AssetUpdate()
         updates.name = "Nouveau nom"
 
-        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 0)
+        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 1)
     }
 
     @Test func delete_tellsTheBudgetDataChanged() async throws {

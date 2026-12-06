@@ -64,6 +64,7 @@ struct SpreadExistingSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .pulpeBackground()
+            .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
             .pulpeStickyBottomCTA { submitButton }
             .navigationTitle(spreadTitle)
             .navigationBarTitleDisplayMode(.inline)

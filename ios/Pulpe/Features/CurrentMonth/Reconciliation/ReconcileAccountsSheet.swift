@@ -88,6 +88,7 @@ struct ReconcileAccountsSheet: View {
         checking: ReconciliationChecking,
         dependencies: AddTransactionDependencies = .live,
         accountChoices: AccountChoices? = nil,
+        isSeparatedReadFailed: Bool = false,
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = ReconcileFreeAccountsStore.shared.entries,
         restoring draft: ReconcileAccountsFlow.Draft? = nil,
         onLeave: (@MainActor (ReconcileAccountsFlow.Draft?) -> Void)? = nil,
@@ -111,7 +112,7 @@ struct ReconcileAccountsSheet: View {
             },
             netWorthAccounts: accountChoices.map { $0.own + $0.owe },
             separatedAccounts: accountChoices?.separated ?? [],
-            isSeparatedReadFailed: accountChoices?.isFromFailedRead ?? false,
+            isSeparatedReadFailed: isSeparatedReadFailed,
             freeAccounts: freeAccounts,
             restoring: draft,
             comparedYear: month.year

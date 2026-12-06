@@ -21,7 +21,7 @@ struct BudgetDetailsRealizedBalanceSheet: View {
         )
         .sheet(isPresented: $isReconciling) {
             if let month = reconciledMonth {
-                ReconcileLinkedAccountsGate { accountChoices in
+                ReconcileLinkedAccountsGate { accountChoices, isReadFailed in
                     ReconcileAccountsSheet(
                         month: month,
                         checking: coordinator.reconciliationChecking(
@@ -29,6 +29,7 @@ struct BudgetDetailsRealizedBalanceSheet: View {
                             amountsHidden: amountsHidden
                         ),
                         accountChoices: accountChoices,
+                        isSeparatedReadFailed: isReadFailed,
                         restoring: drafts.draft(for: month.budgetId),
                         // Only the PIN lock takes the sheet without the user: closed any other way, it starts over.
                         onLeave: { drafts.keep(appState.authState == .needsPinEntry ? $0 : nil, resumes: false) },

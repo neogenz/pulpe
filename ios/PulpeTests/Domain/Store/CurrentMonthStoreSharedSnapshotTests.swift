@@ -46,7 +46,8 @@ struct CurrentMonthStoreSharedSnapshotTests {
             budgetListStore: BudgetListStore(),
             dashboardStore: DashboardStore(),
             currentMonthStore: accueil,
-            savingsGoalStore: SavingsGoalStore()
+            savingsGoalStore: SavingsGoalStore(),
+            assetStore: AssetStore()
         )
         return (accueil, coordinator)
     }

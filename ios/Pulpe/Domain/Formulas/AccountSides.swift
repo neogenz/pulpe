@@ -58,8 +58,6 @@ struct AccountChoices: Equatable, Sendable {
     let own: [Asset]
     let owe: [Asset]
     let separated: [Asset]
-    /// The accounts come from an earlier load: the read made when the list opened failed.
-    var isFromFailedRead = false
 }
 
 /// A side's movements, in their input order.

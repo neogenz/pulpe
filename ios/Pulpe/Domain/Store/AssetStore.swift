@@ -185,7 +185,7 @@ final class AssetStore: StoreProtocol {
             var updates = edit.updates ?? AssetUpdate()
             if let category = edit.category { updates.categoryId = try await self.resolve(category) }
             if updates != AssetUpdate() { _ = try await self.service.update(id: id, updates) }
-            if updates.separatedFromBudget != nil { self.notifyBudgetDataMutation() }
+            if updates.separatedFromBudget != nil || updates.name != nil { self.notifyBudgetDataMutation() }
             if let value = edit.value {
                 let item = AssetSnapshotItem(assetId: id, value: value)
                 _ = try await self.service.recordSnapshots(AssetSnapshotsCreate(items: [item]))
