@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { useMemo, useState } from "react";
+import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import type { Dictionary } from "@/content/dictionary";
 import { currencyUnit, formatAmount, formatMoney } from "@/lib/amount";
 import type { Locale } from "@/lib/i18n";
@@ -26,6 +25,15 @@ const INTL_LOCALE: Record<Locale, string> = {
   it: "it-CH",
 };
 
+// Arrow keys move the selection the way a radio group does; Home and End jump
+// to the first and last month.
+const STEP_BY_KEY: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
 const HATCH =
   "repeating-linear-gradient(135deg, rgb(26 28 25 / 0.12) 0 2px, transparent 2px 7px)";
 
@@ -39,6 +47,23 @@ export function YearBoard({
   const currency = useVisitorCurrency();
   const unit = currencyUnit(currency);
   const [selected, setSelected] = useState(FEATURED_MONTH);
+  const monthRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function selectFromKey(event: KeyboardEvent) {
+    const step = STEP_BY_KEY[event.key];
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? 11
+          : step === undefined
+            ? undefined
+            : (selected + step + 12) % 12;
+    if (next === undefined) return;
+    event.preventDefault();
+    setSelected(next);
+    monthRefs.current[next]?.focus();
+  }
 
   const monthNames = useMemo(() => {
     const format = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
@@ -73,14 +98,12 @@ export function YearBoard({
     <figure className="overflow-hidden rounded-[var(--radius-large)] bg-surface text-left shadow-[var(--shadow-screenshot)] outline outline-1 -outline-offset-1 outline-black/10">
       <figcaption className="sr-only">{dict.caption}</figcaption>
       <div className="flex items-center gap-2.5 border-b border-text/[0.06] px-4 py-3.5 md:px-6">
-        <Image
+        <img
           src="/icon-64.webp"
           alt=""
-          aria-hidden="true"
           width={22}
           height={22}
           className="h-[22px] w-[22px]"
-          priority
         />
         <span className="text-sm font-semibold text-text">{dict.title}</span>
       </div>
@@ -119,8 +142,9 @@ export function YearBoard({
           </dl>
 
           <div
-            role="group"
+            role="radiogroup"
             aria-label={dict.monthsLabel}
+            onKeyDown={selectFromKey}
             className="relative grid h-52 grid-cols-12 items-end gap-[3px] sm:h-64 sm:gap-2"
           >
             {MONTH_AVAILABLE.map((available, month) => {
@@ -129,8 +153,13 @@ export function YearBoard({
               return (
                 <button
                   key={month}
+                  ref={(node) => {
+                    monthRefs.current[month] = node;
+                  }}
                   type="button"
-                  aria-pressed={isSelected}
+                  role="radio"
+                  aria-checked={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
                   aria-label={`${monthNames[month]}, ${available} ${unit}`}
                   onClick={() => setSelected(month)}
                   className={`flex h-full cursor-pointer flex-col gap-2 rounded-xl px-px pb-1.5 pt-1 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-hover motion-reduce:transition-none sm:px-1 ${
@@ -204,6 +233,7 @@ export function YearBoard({
 
         <div
           aria-live="polite"
+          aria-atomic="true"
           className="flex flex-col border-t border-text/[0.06] bg-gradient-to-b from-surface-alt to-surface p-5 md:border-l md:border-t-0 md:p-6"
         >
           <p className="flex items-center gap-2 text-sm font-semibold text-primary">

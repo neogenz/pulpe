@@ -12,7 +12,17 @@ DERIVED_DATA="${PULPE_CAPTURE_DERIVED_DATA:-$WORKSPACE_DIR/ios/build/landing-cap
 DEVICE_NAME="Pulpe Landing Captures"
 DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
 
-constant() { sed -n "s/^export const $1 = '\(.*\)';/\1/p" "$DATASET"; }
+# Fails loudly when the dataset changes its quoting, instead of signing in with an
+# empty email and timing out 90 s later.
+constant() {
+  local value
+  value=$(sed -n "s/^export const $1 = '\(.*\)';/\1/p" "$DATASET")
+  [[ -n "$value" ]] || { echo "constant $1 not found in $DATASET" >&2; exit 1; }
+  echo "$value"
+}
+QA_EMAIL=$(constant QA_EMAIL)
+QA_PASSWORD=$(constant QA_PASSWORD)
+QA_PIN=$(constant QA_PIN)
 
 curl --fail --silent http://127.0.0.1:3000/health >/dev/null ||
   { echo "Start this worktree's backend on port 3000 first." >&2; exit 1; }
@@ -45,9 +55,9 @@ trap cleanup EXIT
 
 cd "$WORKSPACE_DIR/ios"
 xcodegen generate --use-cache >/dev/null
-TEST_RUNNER_PULPE_CAPTURE_EMAIL=$(constant QA_EMAIL) \
-TEST_RUNNER_PULPE_CAPTURE_PASSWORD=$(constant QA_PASSWORD) \
-TEST_RUNNER_PULPE_CAPTURE_PIN=$(constant QA_PIN) \
+TEST_RUNNER_PULPE_CAPTURE_EMAIL=$QA_EMAIL \
+TEST_RUNNER_PULPE_CAPTURE_PASSWORD=$QA_PASSWORD \
+TEST_RUNNER_PULPE_CAPTURE_PIN=$QA_PIN \
 TEST_RUNNER_CAPTURE_OUTPUT_DIR="$OUT_DIR" \
   xcodebuild test -project Pulpe.xcodeproj -scheme PulpeUITests -configuration Local \
     -derivedDataPath "$DERIVED_DATA" -destination "id=$UDID" \

@@ -97,6 +97,7 @@ const nextImageMock = {
 };
 mock.module("next/image", nextImageMock);
 const { Footer } = await import("../components/sections/Footer");
+const { YearBoard } = await import("../components/ui/YearBoard");
 
 const globalsCss = readFileSync(
   new URL("./globals.css", import.meta.url),
@@ -377,6 +378,23 @@ describe("landing accessibility contracts", () => {
       /\.pain-points-mesh::after\s*\{[^}]*--halo:\s*var\(--ambient-mobile-leaf\);/,
     );
     assert.match(componentSources.painPoints, /pain-points-mesh/);
+  });
+
+  it("lets the year board pick one month like a radio group", () => {
+    const html = renderToStaticMarkup(
+      <YearBoard dict={frDict.home.yearBoard} locale="fr" />,
+    );
+    assert.match(html, /role="radiogroup"/);
+    const months = [...html.matchAll(/<button[^>]*role="radio"[^>]*>/g)].map(
+      ([tag]) => tag,
+    );
+    assert.equal(months.length, 12);
+    const checked = months.filter((tag) => /aria-checked="true"/.test(tag));
+    assert.equal(checked.length, 1);
+    assert.match(checked[0], /aria-label="Juillet, 500 CHF"/);
+    assert.match(checked[0], /tabindex="0"/);
+    assert.equal(months.filter((tag) => /tabindex="-1"/.test(tag)).length, 11);
+    assert.match(html, /aria-live="polite" aria-atomic="true"/);
   });
 
   it("tracks the demo CTA in the hero and the final CTA", () => {
