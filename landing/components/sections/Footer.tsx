@@ -19,6 +19,8 @@ import {
   DE_ADVICE_LABEL,
   DE_ADVICE_SECTION_PATH,
   DE_COMPARISON_GUIDE_LABEL,
+  IT_ADVICE_LABEL,
+  IT_ADVICE_SECTION_PATH,
   DE_PREMIUMS_GUIDE_LABEL,
   localizedPath,
   type Route,
@@ -50,6 +52,12 @@ const FOOTER_GROUPS = [
         href: DE_ADVICE_SECTION_PATH,
         internal: true,
         onlyIn: "de",
+      },
+      {
+        id: "itGuides",
+        href: IT_ADVICE_SECTION_PATH,
+        internal: true,
+        onlyIn: "it",
       },
       {
         id: "deComparison",
@@ -117,6 +125,7 @@ export function Footer({
     if (id === "guides") return ADVICE_LABEL_FR;
     if (id === "calculator") return CALCULATOR_LABEL_FR;
     if (id === "deGuides") return DE_ADVICE_LABEL;
+    if (id === "itGuides") return IT_ADVICE_LABEL;
     if (id === "deComparison") return DE_COMPARISON_GUIDE_LABEL;
     if (id === "dePremiums") return DE_PREMIUMS_GUIDE_LABEL;
     return dict.links[id as FooterLinkId];

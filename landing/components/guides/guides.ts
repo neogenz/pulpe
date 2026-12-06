@@ -54,12 +54,12 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "meilleure-app-budget-suisse",
     translationKey: "best-app",
-    title: "Meilleure app de budget en Suisse : comparatif 2026",
+    title: "Meilleure app de budget en Suisse : comparatif 2027",
     description:
-      "Cinq apps de budget utilisables en Suisse, comparées sur le prix, le français, le franc suisse et la connexion bancaire. Sans classement payant.",
+      "Dix apps de budget utilisables en Suisse comparées sur le prix, les langues, le franc suisse et la connexion bancaire, avec la limite de chacune. Sans classement payant.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-08-18",
-    readingMinutes: 9,
+    updatedAt: "2026-12-06",
+    readingMinutes: 7,
   },
   {
     slug: "alternative-ynab-suisse",

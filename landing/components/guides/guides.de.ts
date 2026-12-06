@@ -7,12 +7,12 @@ export const DE_GUIDES: readonly Guide[] = [
   {
     slug: DE_COMPARISON_SLUG,
     translationKey: "best-app",
-    title: "Beste Budget-App Schweiz: Vergleich 2026",
+    title: "Beste Budget-App Schweiz: Vergleich 2027",
     description:
-      "Budget-Apps, die du in der Schweiz nutzen kannst, verglichen nach Deutsch, CHF, Preis und Bankanschluss. Ohne bezahltes Ranking.",
+      "Zehn Budget-Apps für die Schweiz, verglichen nach Preis, Sprache, CHF und Bankanbindung, mit der Grenze jeder App. Ohne bezahltes Ranking.",
     publishedAt: "2026-08-18",
-    updatedAt: "2026-08-18",
-    readingMinutes: 9,
+    updatedAt: "2026-12-06",
+    readingMinutes: 7,
   },
   {
     slug: DE_PREMIUMS_SLUG,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { ComparisonTable } from "@/components/guides/ComparisonTable";
+import { BudgetAppsComparison } from "@/components/guides/BudgetAppsComparison";
 import { RelatedGuides } from "@/components/guides/RelatedGuides";
 import { DE_GUIDE_CHROME } from "@/components/guides/chrome";
 import {
@@ -55,12 +55,27 @@ const comparisonFaq = [
   {
     question: "Welche ist die beste Budget-App für die Schweiz?",
     answer:
-      "Das hängt von der Arbeit ab. Für die Jahresplanung ohne Bank: Pulpe. Für die Haushaltsführung im Verein: BudgetCH. Für CSV und einen Assistenten: BudgetHub. Für Umschläge: Goodbudget.",
+      "Es gibt nicht die eine für alle. Für die Jahresplanung ohne Bank: Pulpe. Für das Haushaltsbudget mit dem Tool der Schweizer Budgetberatungen: BudgetCH. Für den Import von Auszügen und QR-Rechnungen: BudgetHub. Für synchronisierte Konten bei UBS oder PostFinance: Finch.",
   },
   {
-    question: "Brauchst du einen Bankanschluss?",
+    question: "Gibt es eine kostenlose Budget-App für die Schweiz?",
     answer:
-      "Nein. Die Apps in diesem Vergleich laufen mit Hand-Eingabe oder Dateiimport. Ein Bankanschluss ist nirgendwo Pflicht.",
+      "Ja. Pulpe, BudgetCH und Finudy sind gratis und ohne Abo. BudgetHub, Finch, MoneyControl und Wallet haben eine begrenzte Gratisversion und ein kostenpflichtiges Angebot.",
+  },
+  {
+    question: "Welche Budget-App funktioniert ohne Bankverbindung?",
+    answer:
+      "Pulpe, BudgetCH, MoneyControl und Finudy funktionieren ohne Bankanbindung. BudgetHub importiert Dateien (CSV, camt.053, PDF) ohne Synchronisation. Finch und Wallet bieten eine Bankensynchronisation.",
+  },
+  {
+    question: "Welche Budget-App ist Open Source?",
+    answer:
+      "Actual Budget ist Open Source unter MIT-Lizenz, muss aber selbst installiert werden. Der Quellcode von Pulpe ist öffentlich auf GitHub.",
+  },
+  {
+    question: "Wie ist dieser Vergleich entstanden?",
+    answer:
+      "Jeder Preis und jede Funktion wurde am 6. Dezember 2026 auf der Website oder im App-Store-Eintrag der App nachgelesen. Was dort nicht steht, ist als «nicht geprüft» markiert. Keine App hat für ihren Platz bezahlt. Ich habe Pulpe entwickelt, das in der Tabelle steht.",
   },
 ];
 
@@ -87,98 +102,66 @@ function ComparisonArticle() {
   return (
     <>
       <p>
-        Welche Budget-App in der Schweiz zu dir passt, hängt davon ab, ob du das
-        Jahr planen, den Haushalt führen oder Dateien importieren willst. Ein
-        einziges Produkt gewinnt das nicht für alle drei Fälle.
+        <strong>Kurz gesagt:</strong> Die beste Budget-App für die Schweiz hängt
+        davon ab, was du tun willst. Das Jahr ohne Bank planen: Pulpe. Das
+        Haushaltsbudget führen: BudgetCH. Auszüge importieren: BudgetHub. Konten
+        synchronisieren: Finch. Die ersten drei gibt es auf Deutsch, alle
+        rechnen in Franken.
       </p>
       <p>
-        Deutsch, Franken und ein klarer Preis zählen mehr als ein Ranking. Die
-        Tabelle unten stellt fünf Apps an denselben Kriterien, inklusive der
-        Grenzen von Pulpe.
-      </p>
-
-      <h2>Die Kriterien des Vergleichs</h2>
-      <p>
-        Eine App aus einem anderen Markt zwingt dich oft ins Englische, in den
-        Dollar oder in eine Bankanbindung, die hier fehlt. Die Kriterien: Preis,
-        Deutsch, CHF, Bankanschluss, und worin die App stark ist.
-      </p>
-      <ComparisonTable
-        caption="Vergleich von Budget-Apps, die du in der Schweiz nutzen kannst"
-        headers={["App", "Preis", "Deutsch", "CHF", "Bank", "Stärke"]}
-        rows={[
-          ["Pulpe", "Gratis, ohne Limit", "Ja", "Ja", "Nein", "Jahresplanung"],
-          [
-            "BudgetCH",
-            "Gratis (Verein)",
-            "Ja",
-            "Ja",
-            "Nein",
-            "Haushaltsführung",
-          ],
-          [
-            "BudgetHub",
-            "Gratis begrenzt, dann 6.90 / 11.90\u00a0CHF/Monat",
-            "Ja",
-            "Ja",
-            "CSV, kein Zwangssync",
-            "Import und Assistent",
-          ],
-          [
-            "YNAB",
-            "14.99 $/Monat oder 109 $/Jahr",
-            "Nein (Englisch)",
-            "Ein Budget pro Währung",
-            "Sync ausserhalb der Schweiz",
-            "Umschlagmethode",
-          ],
-          [
-            "Goodbudget",
-            "Gratis begrenzt, sonst 10 $/Monat",
-            "Englisch",
-            "Ja, wenn du es erfasst",
-            "Sync nur USA",
-            "Geteilte Umschläge",
-          ],
-        ]}
-      />
-      <p>
-        YNAB stellt den Preis in USD aus, Wechselkurse stehen nicht darin.
-        BudgetHub-Preise stammen von der Herstellerseite. Goodbudget: gratis bis
-        20 Umschläge, ein Konto, zwei Geräte.
+        Dieser Vergleich 2027 stellt zehn Apps an dieselben Kriterien: echter
+        Preis, Sprachen, Schweizer Franken und Bankanbindung. Zu jeder App
+        steht, für wen sie gemacht ist und wo ihre Grenze liegt, auch bei Pulpe.
+        Ich habe Pulpe entwickelt. Deshalb führt jede Zahl unten zur Website der
+        jeweiligen App.
       </p>
 
-      <h2>Für wen welche App</h2>
-      <ul>
-        <li>
-          <strong>Pulpe. </strong>Du willst einen normalen Monat setzen, Steuern
-          und Ferien einplanen und das Verfügbar zum Ausgeben der nächsten
-          Monate sehen. Keine Bankensynchronisation, kein gemeinsames
-          Haushaltsbudget, junges Produkt.
-        </li>
-        <li>
-          <strong>BudgetCH. </strong>Du willst das Tool von Budget-Beratung
-          Schweiz, gratis, für einen Haushalt, der Ausgaben festhält. Weniger
-          auf die Jahresplanung ausgerichtet.
-        </li>
-        <li>
-          <strong>BudgetHub. </strong>Du willst CSV importieren, Belege scannen
-          und einem Assistenten Fragen stellen. Das Gratisangebot ist gedeckelt
-          (zwei Konten, fünf KI-Scans pro Monat).
-        </li>
-        <li>
-          <strong>YNAB. </strong>Du arbeitest schon mit der Methode und nimmst
-          Englisch, den USD-Tarif und ein Budget pro Währung in Kauf.
-        </li>
-        <li>
-          <strong>Goodbudget. </strong>Geteilte Umschläge, mit den Grenzen des
-          Gratisplans.
-        </li>
-      </ul>
+      <h2>Die zehn Apps im Vergleich</h2>
       <p>
-        Pulpe synchronisiert keine Bank und teilt keinen Haushalt. Wenn du genau
-        das brauchst, nimm das Tool, das es kann. Die Tabelle ist kein bezahltes
-        Ranking.
+        Die Preise stammen von den offiziellen Seiten oder aus dem Schweizer App
+        Store, nachgelesen am 6. Dezember 2026. Wo eine Seite zu einem Punkt
+        nichts sagt, steht «nicht geprüft» statt einer Vermutung.
+      </p>
+      <BudgetAppsComparison locale="de" />
+
+      <h2>Mit oder ohne Bankanbindung?</h2>
+      <p>
+        Eine Bankensynchronisation erspart dir das Erfassen, gibt der App aber
+        Zugriff auf deine Konten und zeigt nur, was schon passiert ist. Ohne
+        Anbindung trägst du selbst ein, was zählt. Das ist am Anfang langsamer
+        und bringt dich oft erst dazu, deine Ausgaben wirklich anzuschauen.
+      </p>
+      <p>
+        In der Schweiz ist die Synchronisation weniger verbreitet als in
+        Deutschland oder den USA. Finch deckt UBS, PostFinance, Revolut und Wise
+        ab, bei Raiffeisen aber nur die Eingabe von Hand. YNAB nennt keinen
+        Direktimport für Schweizer Banken. Ist deine Bank nicht dabei, erspart
+        dir eine App für die Eingabe von Hand eine Enttäuschung.
+      </p>
+
+      <h2>Den Monat verfolgen oder das Jahr planen?</h2>
+      <p>
+        Die meisten Apps zeigen dir, was du diesen Monat schon ausgegeben hast.
+        In der Schweiz kommen die grossen Beträge aber selten jeden Monat:
+        Steuern, Krankenkassenprämien, die im Januar steigen, die
+        Serafe-Rechnung, Sommerferien, die Säule 3a am Jahresende.
+      </p>
+      <p>
+        Überraschen dich diese Monate, nimm eine App, die das Jahr
+        vorausrechnet. In Pulpe setzt du einen normalen Monat, legst diese
+        Ausgaben in die richtigen Monate und siehst sofort, was dir im März oder
+        im Dezember bleibt. Willst du vor allem verstehen, wohin dein Geld
+        gegangen ist, helfen dir BudgetHub, Finch oder Wallet mehr.
+      </p>
+
+      <h2>Was Pulpe nicht kann</h2>
+      <p>
+        Pulpe verbindet sich mit keiner Bank, importiert keine Auszüge und
+        verwaltet noch kein gemeinsames Budget für Paare. Die iPhone-App und die
+        Web-App sind verfügbar, die Android-App ist im Test. Ich führe das
+        Projekt allein: Es ist gratis, ohne Werbung und ohne Abo, und der
+        Quellcode ist öffentlich. Brauchst du Import oder Synchronisation, nimm
+        das Tool, das es kann. Dafür ist die Tabelle da.
       </p>
 
       <DeRelatedGuides slugs={[DE_PREMIUMS_SLUG]} />

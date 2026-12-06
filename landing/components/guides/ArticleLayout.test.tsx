@@ -400,18 +400,19 @@ describe("German budget comparison page", async () => {
     assert.deepEqual(metadata.alternates?.languages, {
       fr: "/conseils-budget/meilleure-app-budget-suisse",
       de: "/de/budget-ratgeber/beste-budget-app-schweiz",
+      it: "/it/guida-budget/migliore-app-budget-svizzera",
       "x-default": "/conseils-budget/meilleure-app-budget-suisse",
     });
   });
 
-  it("answers with Budget-App Schweiz, a Deutsch column, and a Pulpe limit", () => {
+  it("answers with Budget-App Schweiz, a Sprachen column, and a Pulpe limit", () => {
     assert.equal(pageHtml.match(/<h1[\s>]/g)?.length, 1);
     assert.match(
       pageHtml,
       /<h1[^>]*>[\s\S]*Budget-App[\s\S]*Schweiz[\s\S]*<\/h1>/,
     );
     assert.ok(articleHtml, "the page must render an <article>");
-    assert.match(articleHtml, /<th[^>]*>Deutsch<\/th>/);
+    assert.match(articleHtml, /<th[^>]*>Sprachen<\/th>/);
     assert.doesNotMatch(articleHtml, /Français/);
     assert.ok(articleHtml.includes("Pulpe"));
     assert.ok(articleHtml.includes("BudgetCH") || articleHtml.includes("YNAB"));
@@ -623,6 +624,42 @@ describe("German advice discovery", () => {
     const comparison = find(`/de/budget-ratgeber/${DE_COMPARISON_SLUG}`);
     assert.equal(
       comparison?.alternates?.languages?.fr,
+      "https://pulpe.app/conseils-budget/meilleure-app-budget-suisse",
+    );
+  });
+});
+
+describe("Budget app comparison", () => {
+  it("sources every app on an https page and fills each language", async () => {
+    const { BUDGET_APPS } = await import("./budgetApps");
+    assert.equal(BUDGET_APPS.length, 10);
+    for (const app of BUDGET_APPS) {
+      assert.match(app.source, /^https:\/\//, app.name);
+      for (const field of [
+        app.price,
+        app.languages,
+        app.chf,
+        app.bank,
+        app.bestFor,
+        app.limit,
+      ]) {
+        for (const locale of ["fr", "de", "it"] as const) {
+          assert.ok(field[locale].trim().length > 0, `${app.name} ${locale}`);
+        }
+      }
+    }
+  });
+
+  it("publishes the Italian version with its hub in the sitemap", () => {
+    const urls = sitemap().map((entry) => entry.url);
+    assert.ok(urls.includes("https://pulpe.app/it/guida-budget"));
+    const italian = sitemap().find(
+      (entry) =>
+        entry.url ===
+        "https://pulpe.app/it/guida-budget/migliore-app-budget-svizzera",
+    );
+    assert.equal(
+      italian?.alternates?.languages?.fr,
       "https://pulpe.app/conseils-budget/meilleure-app-budget-suisse",
     );
   });
