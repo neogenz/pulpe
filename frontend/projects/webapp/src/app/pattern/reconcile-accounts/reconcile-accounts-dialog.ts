@@ -378,8 +378,8 @@ export class ReconcileAccountsDialog {
           ...ids.filter((id) => !lost.includes(id)),
           ...gained.filter((id) => !ids.includes(id)),
         ]);
-        // Un-choosing the last one moves no value: nothing to read.
-        if (this.#chosenIds().length > 0) void this.#readSeparated();
+        // Un-choosing moves no value: only a newly chosen account is read.
+        if (gained.length > 0) void this.#readSeparated();
       });
     });
 

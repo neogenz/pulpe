@@ -1426,7 +1426,7 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.byTestId('reconcile-separated-stale')).not.toBeNull();
     });
 
-    it('should grey « Réessayer » while another read of the chosen accounts is out', async () => {
+    it('should grey « Réessayer » while another read of the separated accounts is out', async () => {
       const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
       const view = await setup({
         accounts: [PRO],
@@ -2280,18 +2280,24 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
       });
 
-      it('should read the values when a balance chooses its account, and not when clearing it un-chooses it', async () => {
+      it('should read the values when a balance chooses its account, and not when clearing one un-chooses it', async () => {
         const view = await setup({
-          accounts: [PRO],
-          separated: [CHANTIER],
+          accounts: [PRO, POSTFINANCE],
+          separated: [
+            CHANTIER,
+            { ...COMMUN, holdingAccountId: POSTFINANCE.id },
+          ],
           realized: pointed,
         });
-        await view.type(view.byTestId('reconcile-amount-input'), '25000');
-        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+        const [pro, postFinance] = view.allByTestId('reconcile-amount-input');
+        await view.type(pro, '25000');
+        await view.type(postFinance, '4000');
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
 
-        await view.type(view.byTestId('reconcile-amount-input'), '');
+        await view.type(postFinance, '');
+        await view.type(pro, '');
 
-        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
       });
 
       it('should keep the values of the last read when an earlier one answers after it', async () => {
