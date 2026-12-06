@@ -50,16 +50,71 @@ extension ReconcileCompareStepView {
         }
     }
 
+    /// « Sur tes comptes », or with chosen separated accounts the bank, what each takes out, and what is left
+    /// for the budget. A chosen account that is overdrawn takes out a negative figure, shown as « +500 ».
+    @ViewBuilder
+    func bankLines(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
+        if comparison.deductions.isEmpty {
+            figureRow(AppLocale.string("Sur tes comptes")) {
+                Text(verbatim: comparison.accounts.asMinusSignedCurrency(currency))
+            }
+        } else {
+            figureRow(AppLocale.string("À la banque")) {
+                Text(verbatim: comparison.accounts.asMinusSignedCurrency(currency))
+            }
+            ForEach(comparison.deductions, id: \.accountId) { deduction in
+                FormRowDivider()
+                figureRow(AppLocale.string("Dont \(deduction.name)")) {
+                    Text(verbatim: signedCurrency(-deduction.value))
+                }
+            }
+            FormRowDivider()
+            figureRow(AppLocale.string("Pour ton budget")) {
+                Text(verbatim: comparison.forBudget.asMinusSignedCurrency(currency))
+            }
+        }
+    }
+
+    /// The gap is worth exactly a separated account I did not choose: its money may still be in the bank balance
+    /// (PUL-388). One card per account; « Oui, le retirer » chooses it like « Choisir » does.
+    @ViewBuilder
+    func gapMatchCards(_ matches: [Asset]) -> some View {
+        ForEach(matches) { account in
+            FormCard {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    Text(verbatim: ReconcileAccountsFlow.gapMatchQuestion(
+                        for: account, currency: currency, hidesAmounts: amountsHidden,
+                        manyBalanceRows: flow.balanceRowCount > 1
+                    ))
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(AppLocale.string("Oui, le retirer")) {
+                        Task {
+                            await flow.take(id: account.id, reloadSeparated: reloadSeparated)
+                            isTitleFocused = true
+                        }
+                    }
+                    .accessibilityLabel(ReconcileAccountsFlow.takeButtonLabel(for: account, among: matches.count))
+                    .secondaryButtonStyle(size: .small)
+                    .disabled(flow.isBusy)
+                    .accessibilityIdentifier("reconcileTakeSeparatedButton")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, DesignTokens.Spacing.lg)
+            }
+            .accessibilityIdentifier("reconcileGapMatch")
+        }
+    }
+
     /// Why « Disponible à dépenser » and the compared figure differ once they match.
     func matchedCard(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
         let breakdown = AccountReconciliation.matchedBreakdown(
-            available: month.available, compared: comparison.compared
+            available: month.available, compared: comparison.realized
         )
         return FormCard {
             // The figure the lines below start from, so the card adds up: 4 120.00, −320.00, 3 800.00.
-            figureRow(AppLocale.string("Sur tes comptes")) {
-                Text(verbatim: comparison.accounts.asCurrency(currency))
-            }
+            bankLines(comparison)
             FormRowDivider()
             if breakdown.stillPlanned != 0 {
                 let title = breakdown.stillPlanned < 0
@@ -74,7 +129,7 @@ extension ReconcileCompareStepView {
                 AppLocale.string("À dépenser ce mois"),
                 tint: breakdown.remaining >= 0 ? Color.financialSavings : Color.textPrimary
             ) {
-                Text(verbatim: breakdown.remaining.asCurrency(currency))
+                Text(verbatim: breakdown.remaining.asMinusSignedCurrency(currency))
             }
         }
         // A bare id on a container would replace the ids of every row in it.
@@ -123,8 +178,5 @@ extension ReconcileCompareStepView {
         .accessibilityIdentifier("reconcileFound")
     }
 
-    /// "+60.00 CHF" / "−60.00 CHF": signed by its own value with a true minus, like the web's `signed()`.
-    func signedCurrency(_ value: Decimal) -> String {
-        "\(value < 0 ? "\u{2212}" : "+")\(value.absoluteValue.asInlineCurrency(currency))"
-    }
+    func signedCurrency(_ value: Decimal) -> String { value.asSignedInlineCurrency(currency) }
 }

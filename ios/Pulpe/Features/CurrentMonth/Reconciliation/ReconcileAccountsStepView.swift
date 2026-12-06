@@ -10,8 +10,10 @@ struct ReconcileAccountsStepView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(AssetStore.self) private var assetStore
     @FocusState private var focus: ReconcileAccountField?
     @State private var isAdding = false
+    @State private var isChoosingSeparated = false
     @State private var pendingFocus: ReconcileAccountField?
 
     var body: some View {
@@ -34,6 +36,11 @@ struct ReconcileAccountsStepView: View {
         .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { footer }
         .sheet(isPresented: $isAdding, onDismiss: { focus = pendingFocus }, content: {
             ReconcileAddAccountSheet(flow: flow, fedAssetIds: fedAssetIds) { pendingFocus = $0 }
+        })
+        .sheet(isPresented: $isChoosingSeparated, onDismiss: {
+            Task { await flow.finishChoosing { await assetStore.separatedAccounts(currency: currency) } }
+        }, content: {
+            ReconcileSeparatedSheet(flow: flow, currency: currency)
         })
         .task {
             // « Ajouter ce que je dois » on step 2 hands over the row to name; otherwise opening on an empty
@@ -108,41 +115,71 @@ struct ReconcileAccountsStepView: View {
     private var totalCard: some View {
         FormCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                // Stacked at accessibility sizes, so « En tout » never breaks beside the figure.
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
-                    : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
-                layout {
-                    Text("En tout")
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(verbatim: (flow.total ?? 0).asCurrency(currency))
-                        .font(PulpeTypography.totalAmount)
-                        // Muted until a figure reads, as on the web: a grey 0.00 is not a balance.
-                        .foregroundStyle(flow.total == nil ? Color.textSecondary : Color.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(DesignTokens.TextScale.compact)
-                        .layoutPriority(1)
-                        .sensitiveAmount()
-                        .accessibilityIdentifier("reconcileTotal")
-                }
-                if flow.hasOwedRow, flow.total != nil {
-                    let have = AccountReconciliation.amount(cents: flow.haveCents).asInlineCurrency(currency)
-                    let owe = AccountReconciliation.amount(cents: flow.oweCents).asInlineCurrency(currency)
-                    Text(AppLocale.string("\(have) − \(owe) que tu dois"))
-                        .font(PulpeTypography.captionRegular)
-                        .monospacedDigit()
-                        .foregroundStyle(Color.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .sensitiveAmount()
-                        .accessibilityIdentifier("reconcileTotalDetail")
-                }
+                totalFigures
+                if !flow.separatedAccounts.isEmpty { separatedQuestion }
             }
-            .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, DesignTokens.Spacing.lg)
         }
+    }
+
+    private var totalFigures: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            // Stacked at accessibility sizes, so « En tout » never breaks beside the figure.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
+                : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
+            layout {
+                Text("En tout")
+                    .font(PulpeTypography.rowTitle)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: (flow.total ?? 0).asMinusSignedCurrency(currency))
+                    .font(PulpeTypography.totalAmount)
+                    // Muted until a figure reads, as on the web: a grey 0.00 is not a balance.
+                    .foregroundStyle(flow.total == nil ? Color.textSecondary : Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .layoutPriority(1)
+                    .sensitiveAmount()
+                    .accessibilityIdentifier("reconcileTotal")
+            }
+            if flow.hasOwedRow, flow.total != nil {
+                let have = AccountReconciliation.amount(cents: flow.haveCents).asMinusSignedInlineCurrency(currency)
+                let owe = AccountReconciliation.amount(cents: flow.oweCents).asMinusSignedInlineCurrency(currency)
+                Text(AppLocale.string("\(have) − \(owe) que tu dois"))
+                    .font(PulpeTypography.captionRegular)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .sensitiveAmount()
+                    .accessibilityIdentifier("reconcileTotalDetail")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Only with a separated account to offer: part of the bank's money may sit on it, and the
+    /// comparison then leaves that part out.
+    private var separatedQuestion: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            HStack(spacing: DesignTokens.Spacing.md) {
+                Text("Une partie de cet argent est à un compte séparé ?")
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(AppLocale.string("Choisir")) { isChoosingSeparated = true }
+                    .secondaryButtonStyle(size: .small)
+                    .accessibilityIdentifier("reconcileChooseSeparatedButton")
+            }
+            ForEach(flow.chosenSeparated) { account in
+                Text(account.name)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .padding(.top, DesignTokens.Spacing.sm)
     }
 
     private var footer: some View {

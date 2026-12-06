@@ -89,6 +89,7 @@ export class PreloadService {
           ...response.data.budget,
           budgetLines: response.data.budgetLines,
           transactions: response.data.transactions,
+          separatedAccounts: response.data.separatedAccounts,
         };
         return viewModel;
       })

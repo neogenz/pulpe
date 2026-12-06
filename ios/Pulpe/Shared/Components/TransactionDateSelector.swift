@@ -8,6 +8,8 @@ struct TransactionDateSelector: View {
     let currency: SupportedCurrency
     /// `.standalone` draws its own soft background; `.row` is a bare line for a `FormCard`.
     var style: FormRowStyle = .standalone
+    /// The days the picker allows: a transfer stops at today (PUL-393).
+    var range = Date.distantPast...Date.distantFuture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -38,7 +40,7 @@ struct TransactionDateSelector: View {
 
             if !isStacked { Spacer() }
 
-            DatePicker("", selection: $date, displayedComponents: .date)
+            DatePicker("", selection: $date, in: range, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.compact)
                 .environment(\.locale, Formatters.locale(for: currency))

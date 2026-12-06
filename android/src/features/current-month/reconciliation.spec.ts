@@ -1,12 +1,28 @@
-import type { BudgetLine, Transaction } from "pulpe-shared";
+import {
+  type BudgetLine,
+  rankedPointingCandidates,
+  type SeparatedAccountMovements,
+  type Transaction,
+} from "pulpe-shared";
+
+import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
 import { buildAdjustmentPayload, buildComparison } from "./reconciliation";
+
+jest.mock("pulpe-shared", () => {
+  const actual = jest.requireActual("pulpe-shared");
+  return {
+    ...actual,
+    rankedPointingCandidates: jest.fn(actual.rankedPointingCandidates),
+  };
+});
+const ranking = jest.mocked(rankedPointingCandidates);
 
 // Parsing, total and verdict are shared with the web: their cases live in
 // `shared/src/calculators/account-reconciliation.spec.ts`.
 
 describe("buildAdjustmentPayload", () => {
-  it("writes one checked, free entry on the active budget, with no account (CA44)", () => {
+  it("writes one checked, free entry on the active budget, and no account: the server picks the default one (CA10)", () => {
     const now = new Date("2026-10-02T09:30:00.000Z");
 
     expect(
@@ -15,29 +31,15 @@ describe("buildAdjustmentPayload", () => {
         name: "  Ajustement ",
         adjustment: { kind: "expense", amount: 170.3 },
         now,
-        isNetWorthEnabled: true,
       }),
-    ).toEqual({
+    ).toStrictEqual({
       budgetId: "budget-1",
       name: "Ajustement",
       amount: 170.3,
       kind: "expense",
       transactionDate: "2026-10-02T09:30:00.000Z",
       checkedAt: "2026-10-02T09:30:00.000Z",
-      accountId: null,
     });
-  });
-
-  it("states no account at all with the flag off (CA2)", () => {
-    expect(
-      buildAdjustmentPayload({
-        budgetId: "budget-1",
-        name: "Ajustement",
-        adjustment: { kind: "expense", amount: 170.3 },
-        now: new Date("2026-10-02T09:30:00.000Z"),
-        isNetWorthEnabled: false,
-      }),
-    ).not.toHaveProperty("accountId");
   });
 });
 
@@ -84,6 +86,9 @@ describe("buildComparison", () => {
     available: 900,
     budgetLines: [assurance, withdrawal],
     transactions: [essence],
+    chosen: [],
+    separatedAccounts: [],
+    currency: "CHF" as const,
     comparedBefore: null,
     realizedBefore: null,
     isDismissed: false,
@@ -203,6 +208,238 @@ describe("buildComparison", () => {
         isDismissed: true,
       }).screen,
     ).toBe("smallGap");
+  });
+
+  describe("separated accounts chosen (PUL-391)", () => {
+    const [, dupont] = separatedAccounts();
+    const commun = {
+      ...dupont,
+      id: "commun",
+      name: "Compte commun",
+      latestValue: 3000,
+    };
+    const carreleur: Transaction = {
+      ...essence,
+      id: "t-carreleur",
+      name: "Carreleur",
+      amount: 3000,
+      accountId: DUPONT,
+    };
+    const section = (
+      accountId: string,
+      transactions: Transaction[],
+    ): SeparatedAccountMovements => ({
+      accountId,
+      accountName: "",
+      budgetLines: [],
+      transactions,
+    });
+    const onBank = {
+      ...base,
+      onAccountsCents: 2_500_000,
+      realizedBalance: 5000,
+      budgetLines: [],
+      transactions: [],
+      chosen: [dupont],
+    };
+
+    it("takes the chosen value off the bank total and finds no gap (CA3)", () => {
+      expect(buildComparison(onBank)).toMatchObject({
+        onAccounts: 25_000,
+        deductions: [{ name: "Chantier Dupont", value: 20_000 }],
+        forBudget: 5000,
+        gap: 0,
+        screen: "matched",
+      });
+    });
+
+    it("a second chosen account moves the gap, and removing it brings it back (CA4)", () => {
+      expect(
+        buildComparison({ ...onBank, chosen: [dupont, commun] }),
+      ).toMatchObject({
+        forBudget: 2000,
+        gap: -3000,
+      });
+      expect(buildComparison(onBank).gap).toBe(0);
+    });
+
+    it("offers a chosen account's unchecked movement, never an unchosen one's (CA8)", () => {
+      const comparison = buildComparison({
+        ...onBank,
+        onAccountsCents: 2_200_000,
+        separatedAccounts: [
+          section(DUPONT, [carreleur]),
+          section("commun", [
+            { ...carreleur, id: "t-other", name: "Autre", accountId: "commun" },
+          ]),
+        ],
+      });
+
+      expect(comparison.gap).toBe(-3000);
+      expect(comparison.suggestions).toMatchObject([
+        { name: "Carreleur", source: "transaction", settles: true },
+      ]);
+      expect(comparison.othersCount).toBe(0);
+    });
+
+    it("never counts a chosen account's savings withdrawal, pointed income or not", () => {
+      const comparison = buildComparison({
+        ...onBank,
+        onAccountsCents: 2_200_000,
+        separatedAccounts: [
+          {
+            accountId: DUPONT,
+            accountName: "",
+            budgetLines: [{ ...withdrawal, id: "l-w", accountId: DUPONT }],
+            transactions: [
+              {
+                ...carreleur,
+                id: "t-in",
+                kind: "income",
+                budgetLineId: "l-w",
+                checkedAt: STAMP,
+              },
+              carreleur,
+            ],
+          },
+        ],
+      });
+
+      // Only Carreleur is left to point.
+      expect(comparison.suggestions).toHaveLength(1);
+      expect(comparison.othersCount).toBe(0);
+    });
+
+    it("hands the ranking the separated candidates only once an account is chosen", () => {
+      ranking.mockClear();
+      const sections = [section(DUPONT, [carreleur])];
+
+      buildComparison({ ...onBank, chosen: [], separatedAccounts: sections });
+      expect(ranking.mock.calls[0][3]).toBeUndefined();
+
+      buildComparison({ ...onBank, separatedAccounts: sections });
+      expect(ranking.mock.calls[1][3]).toMatchObject({ accounts: [dupont] });
+    });
+
+    it("offers no separated movement without a chosen account", () => {
+      expect(
+        buildComparison({
+          ...onBank,
+          chosen: [],
+          onAccountsCents: 502_000,
+          separatedAccounts: [section(DUPONT, [carreleur])],
+        }).suggestions,
+      ).toEqual([]);
+    });
+
+    describe("the account worth the gap (PUL-388 C)", () => {
+      const notChosen = {
+        ...onBank,
+        chosen: [],
+        offered: [dupont, commun],
+      };
+
+      it("lists the unchosen account whose value is the gap", () => {
+        expect(buildComparison(notChosen).gapMatches).toMatchObject([
+          { name: "Chantier Dupont" },
+        ]);
+      });
+
+      it("lists nothing once it is chosen, or when there is no gap", () => {
+        expect(
+          buildComparison({ ...notChosen, chosen: [dupont] }).gapMatches,
+        ).toEqual([]);
+        expect(
+          buildComparison({
+            ...notChosen,
+            onAccountsCents: 500_000,
+          }).gapMatches,
+        ).toEqual([]);
+      });
+    });
+
+    describe("the earlier months (PUL-388 D)", () => {
+      const october: Transaction = { ...carreleur, id: "t-october" };
+      const earlierOf = (year: number) => ({
+        months: [
+          {
+            budgetId: "00000000-0000-4000-8000-0000000000b0",
+            month: 10,
+            year,
+            separatedAccounts: [section(DUPONT, [october])],
+          },
+        ],
+        period: { month: 11, year: 2026 },
+      });
+      const atBank = { ...onBank, onAccountsCents: 2_200_000 };
+
+      it("offers a chosen account's earlier movement with its month", () => {
+        const comparison = buildComparison({
+          ...atBank,
+          earlier: earlierOf(2026),
+        });
+
+        expect(comparison.suggestions).toMatchObject([
+          {
+            id: "t-october",
+            source: "transaction",
+            settles: true,
+            earlier: { month: 10, year: 2026, showsYear: false },
+          },
+        ]);
+      });
+
+      it("adds the year when it differs from the compared month's", () => {
+        expect(
+          buildComparison({ ...atBank, earlier: earlierOf(2025) })
+            .suggestions[0].earlier,
+        ).toMatchObject({ year: 2025, showsYear: true });
+      });
+
+      it("counts it among the others to point, and offers nothing from an account not chosen", () => {
+        const unchosen = buildComparison({
+          ...atBank,
+          chosen: [],
+          onAccountsCents: 502_000,
+          earlier: earlierOf(2026),
+        });
+
+        expect(unchosen.suggestions).toEqual([]);
+        expect(unchosen.othersCount).toBe(0);
+      });
+
+      it("does not count an earlier row the page never lists among the others", () => {
+        const wrongWay = {
+          ...october,
+          id: "t-wrong-way",
+          kind: "income" as const,
+        };
+        const comparison = buildComparison({
+          ...atBank,
+          onAccountsCents: 2_300_000,
+          earlier: {
+            ...earlierOf(2026),
+            months: [
+              {
+                ...earlierOf(2026).months[0],
+                separatedAccounts: [section(DUPONT, [wrongWay])],
+              },
+            ],
+          },
+        });
+
+        expect(comparison.othersCount).toBe(0);
+      });
+
+      it("leaves this month's rows without a month", () => {
+        expect(
+          buildComparison({
+            ...atBank,
+            separatedAccounts: [section(DUPONT, [carreleur])],
+          }).suggestions[0].earlier,
+        ).toBeNull();
+      });
+    });
   });
 
   describe("salary early", () => {

@@ -1,3 +1,4 @@
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type {
   UpdateUserProfileInput,
   UpdateUserSettingsInput,
@@ -38,6 +39,9 @@ export interface UserRepositoryPort {
    * Supabase Auth: every create of a movement may need it.
    */
   findDefaultAccountId(): Promise<string | null>;
+
+  /** Every account of the caller, archived ones included, with its side. */
+  findSideAccounts(): Promise<NamedSideAccount[]>;
 
   /**
    * Update only supplied keys. Locale is persisted in the dedicated table;

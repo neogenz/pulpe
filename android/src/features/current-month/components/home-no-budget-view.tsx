@@ -50,7 +50,7 @@ export function HomeNoBudgetView({
     templates.data?.find((candidate) => candidate.isDefault === true) ??
     templates.data?.[0];
   const lines = useTemplateLines(template?.id ?? "");
-  const items = template === undefined ? undefined : lines.data;
+  const items = template === undefined ? undefined : lines.data?.lines;
   const summary = noBudgetSummary(items ?? []);
   const hasFailed = templates.isError || lines.isError;
   const hasNoTemplate = templates.data?.length === 0;

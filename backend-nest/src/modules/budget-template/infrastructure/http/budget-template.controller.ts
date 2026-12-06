@@ -27,7 +27,7 @@ import {
   type BudgetTemplateResponse as _BudgetTemplateResponse,
   type BudgetTemplateCreateResponse as _BudgetTemplateCreateResponse,
   type BudgetTemplateDeleteResponse as _BudgetTemplateDeleteResponse,
-  type TemplateLineListResponse,
+  type TemplateLinesResponse,
   type TemplateLineResponse as _TemplateLineResponse,
   type TemplateLineDeleteResponse as _TemplateLineDeleteResponse,
   type TemplateLinesBulkOperationsResponse as _TemplateLinesBulkOperationsResponse,
@@ -48,7 +48,7 @@ import {
   BudgetTemplateDeleteResponseDto,
   TemplateLineCreateDto,
   TemplateLineUpdateDto,
-  TemplateLineListResponseDto,
+  TemplateLinesResponseDto,
   TemplateLineResponseDto,
   TemplateLineDeleteResponseDto,
   TemplateLinesBulkOperationsDto,
@@ -271,7 +271,7 @@ export class BudgetTemplateController {
   @ApiOperation({
     summary: 'Get template lines',
     description:
-      'Retrieves all transactions associated with a specific budget template',
+      "Retrieves a budget template's lines. `data` holds the budget side only; the lines of accounts separated from the budget are in `separatedAccounts`, one entry per account sorted by name",
   })
   @ApiParam({
     name: 'id',
@@ -283,7 +283,7 @@ export class BudgetTemplateController {
   @ApiResponse({
     status: 200,
     description: 'Template lines retrieved successfully',
-    type: TemplateLineListResponseDto,
+    type: TemplateLinesResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Budget template not found',
@@ -292,9 +292,9 @@ export class BudgetTemplateController {
   async findTemplateLines(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineListResponse> {
+  ): Promise<TemplateLinesResponse> {
     const lines = await this.findTemplateLinesUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApiTemplateLineList(lines) };
+    return this.mapper.toApiTemplateLinesResponse(lines);
   }
 
   @Post(':id/lines/bulk-operations')

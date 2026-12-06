@@ -34,7 +34,10 @@ import { NetWorthFxNotes } from './components/net-worth-fx-notes';
 import { type IntroSource } from './components/net-worth-intro.model';
 import { NetWorthSankey } from './components/net-worth-sankey';
 import { NetWorthSection } from './components/net-worth-section';
-import { NetWorthDialogService } from './services/net-worth-dialog.service';
+import {
+  type DeletionChoice,
+  NetWorthDialogService,
+} from './services/net-worth-dialog.service';
 import { NetWorthStore } from './services/net-worth-store';
 import { injectWriteAttempt } from './services/write-attempt';
 
@@ -240,6 +243,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
                     [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [renamable]="true"
                     [collapsed]="collapsedTypeIds().has(group.category.id)"
                     (toggleCollapsed)="toggleType(group.category.id)"
@@ -271,6 +275,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
                       [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [renamable]="true"
                       [collapsed]="collapsedTypeIds().has(category.id)"
@@ -286,6 +291,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
                       [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [showCategory]="true"
                       [categoryNames]="categoryNames()"
@@ -324,6 +330,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
                     [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [showCategory]="true"
                     [categoryNames]="categoryNames()"
                     (action)="onAction($event)"
@@ -496,11 +503,11 @@ export default class NetWorthPage {
   }
 
   protected async onAdd(): Promise<void> {
-    const request = await this.#dialogs.openCreate(
+    await this.#dialogs.openCreate(
       this.store.categories(),
       this.store.assets(),
+      (request) => this.#attempt(() => this.store.addAsset(request)),
     );
-    if (request) await this.#attempt(() => this.store.addAsset(request));
   }
 
   protected async onAction({ asset, action }: AssetRowEvent): Promise<void> {
@@ -509,14 +516,25 @@ export default class NetWorthPage {
         await this.#router.navigate([asset.id], { relativeTo: this.#route });
         return;
       case 'edit': {
-        const request = await this.#dialogs.openEdit(
+        await this.#dialogs.openEdit(
           asset,
           this.store.categories(),
           this.store.assets(),
+          async (request) => {
+            const isSaved = await this.#attempt(() =>
+              this.store.saveAsset(asset.id, request),
+            );
+            // The server clears the default account when it is set apart (CA6).
+            if (isSaved && request.updates?.separatedFromBudget)
+              this.#settings.reload();
+            return isSaved;
+          },
         );
-        if (request) {
-          await this.#attempt(() => this.store.saveAsset(asset.id, request));
-        }
+        return;
+      }
+      case 'transfer': {
+        const write = await this.#dialogs.openTransfer({ fromId: asset.id });
+        if (write) await this.#attempt(() => this.store.saveTransfer(write));
         return;
       }
       case 'archive':
@@ -527,12 +545,21 @@ export default class NetWorthPage {
         // The server clears the default account when it goes away (CA35).
         this.#settings.reload();
         return;
-      case 'delete':
-        if (await this.#dialogs.confirmDelete(asset)) {
-          await this.#attempt(() => this.store.deleteAsset(asset.id));
-          this.#settings.reload();
-        }
+      case 'delete': {
+        // A cast: TS does not see the assignment made inside the callback.
+        let choice = null as DeletionChoice | null;
+        const asked = await this.#attempt(async () => {
+          choice = await this.#dialogs.confirmDelete(asset);
+        });
+        if (!asked || choice === null) return;
+        await this.#attempt(() =>
+          choice === 'archive'
+            ? this.store.setArchived(asset.id, true)
+            : this.store.deleteAsset(asset.id),
+        );
+        this.#settings.reload();
         return;
+      }
       case 'setDefault':
       case 'unsetDefault':
         await this.#attempt(async () => {

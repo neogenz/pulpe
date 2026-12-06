@@ -57,6 +57,8 @@ const SEARCH_TRANSACTION_FIELDS = `
   kind,
   transaction_date,
   budget_id,
+  account_id,
+  line:budget_line_id (account_id),
   budget:budget_id (
     description,
     month,
@@ -515,7 +517,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const { data, error } = await supabase
       .from('transaction')
       .select(
-        'budget_id, budget_line_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
+        'budget_id, budget_line_id, account_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', id)
       .single();
@@ -542,6 +544,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     return {
       budgetId: data.budget_id,
       budgetLineId: data.budget_line_id,
+      accountId: data.account_id,
       kind: data.kind,
       amount: this.decryptMutationAmount(data, dek, id),
       sourceSavingsGoalId: data.source_savings_goal_id,
@@ -1086,6 +1089,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1136,6 +1140,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1208,6 +1213,8 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       transactionDate: row.transaction_date,
       budgetId: row.budget_id,
+      // An allocated movement follows its forecast's account, as in the month view.
+      accountId: row.line ? row.line.account_id : row.account_id,
       budget: row.budget as TransactionSearchTransactionRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1226,6 +1233,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       recurrence: row.recurrence,
       budgetId: row.budget_id,
+      accountId: row.account_id,
       budget: row.budget as TransactionSearchBudgetLineRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1330,6 +1338,8 @@ interface RawSearchTransactionRow {
   kind: string;
   transaction_date: string;
   budget_id: string;
+  account_id: string | null;
+  line: { account_id: string | null } | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }
@@ -1341,6 +1351,7 @@ interface RawSearchBudgetLineRow {
   kind: string;
   recurrence: 'fixed' | 'one_off';
   budget_id: string;
+  account_id: string | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }

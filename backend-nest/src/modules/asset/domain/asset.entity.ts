@@ -1,10 +1,21 @@
 import type {
   AssetDirection,
+  AssetHistoryTransfer,
   NetWorthTotals,
   SupportedCurrency,
   TransactionKind,
 } from 'pulpe-shared';
 import type { Database } from '../../../types/database.types';
+
+// The value rules and the movements they read live in `pulpe-shared`, where
+// the effect of a movement reads them too.
+export type {
+  AssetMovements,
+  AssetTransfer,
+  CheckedReal,
+  FreeMovement,
+  MovementLine,
+} from 'pulpe-shared';
 
 export type AssetRow = Database['public']['Tables']['asset']['Row'];
 export type AssetCategoryRow =
@@ -24,6 +35,10 @@ export interface Asset {
   direction: AssetDirection;
   inPulpe: boolean;
   archivedAt: string | null;
+  /** Its movements move only its own value, never a budget total (PUL-388). */
+  separatedFromBudget: boolean;
+  /** « Son argent est sur » (PUL-391): the budget account holding its money. */
+  holdingAccountId?: string | null;
 }
 
 /**
@@ -34,50 +49,6 @@ export interface Asset {
 export interface AssetWithValue extends Asset {
   recordedValue: number;
   latestRecordedAt: string;
-}
-
-/** A checked movement of a prévision: it counts through the prévision. */
-export interface CheckedReal {
-  amount: number;
-  checkedAt: string;
-}
-
-/**
- * A prévision linked to an asset, as its account (`accountId`) or as the asset
- * it feeds, draws from or repays (`assetId`). `amount` is decrypted and in the
- * budget currency, the one the totals are converted into, like the amounts of
- * its checked movements. The movements of a prévision never carry an account
- * of their own: they follow the prévision's.
- */
-export interface MovementLine {
-  id: string;
-  name: string;
-  kind: TransactionKind;
-  amount: number;
-  checkedAt: string | null;
-  accountId: string | null;
-  assetId: string | null;
-  checkedReals: CheckedReal[];
-}
-
-/** A checked movement outside any prévision, with an account. */
-export interface FreeMovement {
-  id: string;
-  name: string;
-  accountId: string;
-  kind: TransactionKind;
-  amount: number;
-  checkedAt: string;
-}
-
-/**
- * What can move an asset after an instant: the linked prévisions checked after
- * it or holding a movement checked after it, with all their checked movements,
- * and the free movements checked after it.
- */
-export interface AssetMovements {
-  lines: MovementLine[];
-  freeMovements: FreeMovement[];
 }
 
 /** A movement of a prévision, checked or not. */
@@ -114,6 +85,13 @@ export interface MonthMovements {
   freeMovements: MonthFreeMovement[];
 }
 
+/** A budget that holds one movement of an asset, one row per movement. */
+export interface MovementBudget {
+  budgetId: string;
+  month: number;
+  year: number;
+}
+
 /** The value of an asset once the current budget is all checked, own currency. */
 export interface MonthEndProjection {
   month: number;
@@ -133,7 +111,8 @@ export interface AssetSnapshot {
  * prévision or a free movement over one period between two entries, dated by
  * its last check in that period; `effect` is what it retained on the value
  * (`null` without a rate). `supersededAt` is the entry that closes the period,
- * `null` while the movement still counts in the value.
+ * `null` while the movement still counts in the value. A transfer is a
+ * movement carrying `transfer`.
  */
 export type AssetHistoryEntry =
   | { type: 'snapshot'; id: string; at: string; value: number }
@@ -144,6 +123,7 @@ export type AssetHistoryEntry =
       name: string;
       effect: number | null;
       supersededAt: string | null;
+      transfer?: AssetHistoryTransfer;
     };
 
 export interface AssetCreateInput {
@@ -152,8 +132,17 @@ export interface AssetCreateInput {
   currency: SupportedCurrency;
   direction: AssetDirection;
   inPulpe: boolean;
-  /** First snapshot. */
+  separatedFromBudget: boolean;
+  /** First snapshot; the creation line's amount when funded (CA11). */
   value: number;
+  /** « Son argent est sur » (PUL-391). */
+  holdingAccountId?: string;
+  /**
+   * The budget account the money comes from: the first snapshot is then 0.
+   * With `budgetId`, a checked Dépense of that budget replaces the creation
+   * line (« Cet argent compte-t-il déjà dans ton budget ? » answered yes).
+   */
+  funding?: { fromAssetId: string; budgetId?: string };
 }
 
 /** `undefined` means "do not touch"; `archivedAt: null` unarchives. */
@@ -161,6 +150,9 @@ export interface AssetUpdatePatch {
   name?: string;
   categoryId?: string;
   inPulpe?: boolean;
+  separatedFromBudget?: boolean;
+  /** `null` clears the link. */
+  holdingAccountId?: string | null;
   archivedAt?: string | null;
 }
 
@@ -188,6 +180,8 @@ export interface NetWorth {
   totals: NetWorthTotals;
   categories: NetWorthCategory[];
   assets: NetWorthAsset[];
+  /** Today's rate per foreign currency, as given to the formula. */
+  rates: Partial<Record<SupportedCurrency, number>>;
 }
 
 /** The asset as `GET /v1/assets` values it, and one page of its history. */

@@ -24,6 +24,12 @@ struct NetWorthDefaultAccountTests {
 
     // MARK: - CA47: the badge and the menu
 
+    @Test("a separated account never carries the default badge")
+    func separatedAccount_noBadge() {
+        let separated = TestDataFactory.makeAsset(id: "chantier", separatedFromBudget: true)
+        #expect(!NetWorthDefaultAccount.isDefault(separated, defaultId: "chantier"))
+    }
+
     @Test("CA47: only the default element carries the badge")
     func ca47_badge() {
         #expect(NetWorthDefaultAccount.isDefault(Self.checking, defaultId: "checking"))
@@ -60,11 +66,24 @@ struct NetWorthDefaultAccountTests {
     @Test("The menu entry is offered on an active element only, and only with the flag on")
     func menuEntry_activeOnly() {
         let archived = TestDataFactory.makeAsset(id: "old", archivedAt: TestDataFactory.fixedDate)
-        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, flagEnabled: true))
-        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.leasing, flagEnabled: true))
-        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: archived, flagEnabled: true))
-        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, flagEnabled: false))
+        let assets = [Self.checking, Self.leasing, archived]
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: true))
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.leasing, in: assets, flagEnabled: true))
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: archived, in: assets, flagEnabled: true))
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: false))
         #expect(!NetWorthDefaultAccount.isDefault(archived, defaultId: "old"))
+    }
+
+    @Test("CA5: Chantier Dupont is offered neither by the menu nor by the preference list")
+    func ca5_separatedAccountIsNeverTheDefault() {
+        let chantier = TestDataFactory.makeAsset(
+            id: "chantier", name: "Chantier Dupont", latestValue: 20000, separatedFromBudget: true
+        )
+        let assets = [Self.checking, chantier]
+
+        #expect(!NetWorthDefaultAccount.offersMenuEntry(for: chantier, in: assets, flagEnabled: true))
+        #expect(NetWorthDefaultAccount.offersMenuEntry(for: Self.checking, in: assets, flagEnabled: true))
+        #expect(AccountSides.accountChoices(assets, request: .defaultAccount).own.map(\.id) == ["checking"])
     }
 
     // MARK: - CA28: absent without the flag or an active element
@@ -172,10 +191,10 @@ struct NetWorthDefaultAccountTests {
         ])
         let store = AssetStore(service: service)
         await store.forceRefresh()
-        #expect(store.activeAssetId("checking") == nil)
-        #expect(store.activeAssetId("gone") == nil)
-        #expect(store.activeAssetId("revolut") == "revolut")
-        #expect(store.activeAssetId(nil) == nil)
+        #expect(store.offeredDefaultAccountId("checking") == nil)
+        #expect(store.offeredDefaultAccountId("gone") == nil)
+        #expect(store.offeredDefaultAccountId("revolut") == "revolut")
+        #expect(store.offeredDefaultAccountId(nil) == nil)
     }
 
     @Test("Signing out forgets the default account")

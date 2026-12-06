@@ -1,23 +1,30 @@
-import type {
-  AssetDirection,
-  SupportedCurrency,
-  TransactionKind,
+import {
+  countedCents,
+  linkSign,
+  nameStartsWithVowel,
+  retainedMoves,
+  toCents,
+  toUnits,
+  transferCounts,
+  transferredSince,
+  transferSign,
+  type AssetHistoryTransfer,
+  type AssetMovements,
+  type CheckedReal,
+  type RetainedMove,
+  type SupportedCurrency,
 } from 'pulpe-shared';
 import type {
   Asset,
   AssetCategory,
   AssetHistoryEntry,
-  AssetMovements,
   AssetSnapshot,
+  AssetTransfer,
   AssetWithValue,
-  CheckedReal,
   MonthMovements,
-  MovementLine,
   NetWorth,
   NetWorthAsset,
 } from './asset.entity';
-
-const CENTS_PER_UNIT = 100;
 
 export interface NetWorthInput {
   baseCurrency: SupportedCurrency;
@@ -34,6 +41,8 @@ export interface NetWorthInput {
    * (`movementsSince`). Amounts are in `baseCurrency`.
    */
   movements: AssetMovements;
+  /** Every transfer that can move an active asset after its last entry. */
+  transfers: readonly AssetTransfer[];
 }
 
 /**
@@ -50,7 +59,8 @@ export interface NetWorthInput {
  * and stays out of the totals, which then carry `incomplete`.
  */
 export function computeNetWorth(input: NetWorthInput): NetWorth {
-  const { baseCurrency, categories, assets, rates, movements } = input;
+  const { baseCurrency, categories, assets, rates, movements, transfers } =
+    input;
   const categoryCents = new Map(categories.map((c) => [c.id, 0]));
   let grossCents = 0;
   let debtsCents = 0;
@@ -63,7 +73,7 @@ export function computeNetWorth(input: NetWorthInput): NetWorth {
       return { ...asset, value: asset.recordedValue, convertedValue: null };
     }
 
-    const valueCents = assetValueCents(asset, movements, rate);
+    const valueCents = assetValueCents(asset, movements, transfers, rate);
     const cents = Math.round(valueCents * rate);
     if (asset.archivedAt === null) {
       if (asset.direction === 'own' && cents >= 0) {
@@ -96,6 +106,7 @@ export function computeNetWorth(input: NetWorthInput): NetWorth {
       total: toUnits(categoryCents.get(category.id) ?? 0),
     })),
     assets: valuedAssets,
+    rates,
   };
 }
 
@@ -115,173 +126,24 @@ export function movementsSince(assets: AssetWithValue[]): string | null {
 }
 
 /**
- * How a checked prévision moves the asset it is linked to by `assetId`: an
- * Épargne adds to what I own, a Revenu drawn from it subtracts, a Dépense
- * repays what I owe. Any other pairing (the database refuses to link them)
- * moves nothing.
- */
-function linkedAssetSign(direction: AssetDirection, kind: TransactionKind) {
-  if (direction === 'own') {
-    return kind === 'saving' ? 1 : kind === 'income' ? -1 : 0;
-  }
-  return kind === 'expense' ? -1 : 0;
-}
-
-/**
- * How a checked movement moves its account (`accountId`): a Revenu raises what
- * I own, a Dépense or an Épargne lowers it. A debt is the other way round.
- */
-function accountSign(direction: AssetDirection, kind: TransactionKind) {
-  const inflow = kind === 'income' ? 1 : -1;
-  return direction === 'own' ? inflow : -inflow;
-}
-
-/**
- * How a movement moves `asset`: by its account first, else by the asset it is
- * linked to. 0 when it is linked to neither.
- */
-function linkSign(
-  asset: Asset,
-  movement: Pick<MovementLine, 'kind' | 'accountId'> & {
-    assetId?: string | null;
-  },
-): number {
-  if (movement.accountId === asset.id) {
-    return accountSign(asset.direction, movement.kind);
-  }
-  if (movement.assetId === asset.id) {
-    return linkedAssetSign(asset.direction, movement.kind);
-  }
-  return 0;
-}
-
-/**
- * What a prévision counts at `at`, in cents, by the rule of the checked
- * balance: checked by then, the larger of its amount and its movements
- * checked by then; otherwise those movements alone.
- */
-function countedCents(
-  line: Pick<MovementLine, 'amount' | 'checkedAt' | 'checkedReals'>,
-  at: number,
-): number {
-  const realsCents = line.checkedReals
-    .filter((real) => Date.parse(real.checkedAt) <= at)
-    .reduce((sum, real) => sum + toCents(real.amount), 0);
-  const lineChecked =
-    line.checkedAt !== null && Date.parse(line.checkedAt) <= at;
-  return lineChecked ? Math.max(toCents(line.amount), realsCents) : realsCents;
-}
-
-interface MoveEvent {
-  at: number;
-  /** Signed, in base-currency cents. */
-  cents: number;
-}
-
-/**
- * What a prévision added after `since`, one event per instant it counted more:
- * its own check and each of its checked movements. The sum is what it counts
- * now minus what it counted at `since`, both from the current amounts.
- */
-function lineEvents(line: MovementLine, since: number): MoveEvent[] {
-  const instants = [
-    ...new Set(
-      [line.checkedAt, ...line.checkedReals.map((real) => real.checkedAt)]
-        .filter((checkedAt) => checkedAt !== null)
-        .map((checkedAt) => Date.parse(checkedAt))
-        .filter((at) => at > since),
-    ),
-  ].sort((a, b) => a - b);
-
-  let previous = countedCents(line, since);
-  return instants.flatMap((at) => {
-    const counted = countedCents(line, at);
-    const cents = counted - previous;
-    previous = counted;
-    return cents > 0 ? [{ at, cents }] : [];
-  });
-}
-
-/** What one event of a source retained on an asset, in the asset's cents. */
-interface RetainedMove {
-  sourceId: string;
-  name: string;
-  at: number;
-  cents: number;
-}
-
-/**
- * What each event in `(since, until]` retained on an asset worth `startCents`
- * at `since`, in its own currency: each amount converted from base currency at
- * `rate`, in the order they were checked. A debt never goes below zero: an
- * event only retains what remains due at that moment.
- */
-function retainedMoves(
-  asset: Asset,
-  startCents: number,
-  movements: AssetMovements,
-  rate: number,
-  since: number,
-  until = Infinity,
-): RetainedMove[] {
-  const lineMoves = movements.lines.flatMap((line) => {
-    const sign = linkSign(asset, line);
-    if (sign === 0) return [];
-    return lineEvents(line, since)
-      .filter(({ at }) => at <= until)
-      .map(({ at, cents }) => ({
-        sourceId: line.id,
-        name: line.name,
-        at,
-        cents: sign * cents,
-      }));
-  });
-  const freeMoves = movements.freeMovements.flatMap((movement) => {
-    const at = Date.parse(movement.checkedAt);
-    const sign = linkSign(asset, movement);
-    if (sign === 0 || at <= since || at > until) return [];
-    return [
-      {
-        sourceId: movement.id,
-        name: movement.name,
-        at,
-        cents: sign * toCents(movement.amount),
-      },
-    ];
-  });
-
-  let valueCents = startCents;
-  return [...lineMoves, ...freeMoves]
-    .sort((a, b) => a.at - b.at)
-    .map((move) => {
-      const next = valueCents + Math.round(move.cents / rate);
-      const retained =
-        (asset.direction === 'owe' ? Math.max(0, next) : next) - valueCents;
-      valueCents += retained;
-      return { ...move, cents: retained };
-    });
-}
-
-/**
  * The value of an asset in its own currency, in cents: its last entry plus
- * what moved it after that entry (`retainedMoves`). An archived asset keeps its
- * last entry.
+ * what moved it after that entry (`retainedMoves`) and the transfers noted
+ * since, never converted. An archived asset keeps its last entry.
  */
 function assetValueCents(
   asset: AssetWithValue,
   movements: AssetMovements,
+  transfers: readonly AssetTransfer[],
   rate: number,
 ): number {
   const recordedCents = toCents(asset.recordedValue);
   if (asset.archivedAt !== null) return recordedCents;
 
-  return retainedMoves(
-    asset,
-    recordedCents,
-    movements,
-    rate,
-    Date.parse(asset.latestRecordedAt),
-  ).reduce((valueCents, move) => valueCents + move.cents, recordedCents);
+  const since = Date.parse(asset.latestRecordedAt);
+  return retainedMoves(asset, recordedCents, movements, rate, since).reduce(
+    (valueCents, move) => valueCents + move.cents,
+    recordedCents + transferredSince(asset.id, transfers, since),
+  );
 }
 
 /**
@@ -354,18 +216,28 @@ export function historyRank(entry: AssetHistoryEntry) {
  * movement that moved it, with what it retained over that period
  * (`retainedMoves` from the entry that opens it) at its last check in the
  * period. The movements of the open period add up to the value minus the last
- * entry. Nothing before the first entry is shown.
+ * entry. Nothing before the first entry is shown, except a transfer: each one
+ * shows once at its instant, under the first entry that holds it. The starting
+ * entry of a funded account stays hidden while its creation line exists.
  *
  * `snapshots` are oldest first, the last one being the asset's last entry;
- * `movements` hold what moved it after the first one. Without a `rate` the
- * movements are listed with a `null` effect.
+ * `movements` hold what moved it after the first one, `transfers` every
+ * transfer of the asset, and `names` the name of each account, archived ones
+ * included. Without a `rate` the movements are listed with a `null` effect.
  */
 export function assetHistory(
   asset: Asset,
   snapshots: AssetSnapshot[],
   movements: AssetMovements,
   rate: number | undefined,
+  transfers: readonly AssetTransfer[],
+  names: ReadonlyMap<string, string>,
 ): AssetHistoryEntry[] {
+  const funded = new Set(
+    transfers
+      .filter((t) => t.isCreation && t.toAssetId === asset.id)
+      .map((t) => Date.parse(t.transferredAt)),
+  );
   const entries = snapshots.flatMap((snapshot, i): AssetHistoryEntry[] => {
     const next = snapshots[i + 1];
     const bySource = new Map<string, RetainedMove>();
@@ -384,13 +256,18 @@ export function assetHistory(
       });
     }
 
+    const shown = !funded.has(Date.parse(snapshot.recordedAt));
     return [
-      {
-        type: 'snapshot',
-        id: snapshot.id,
-        at: toIso(snapshot.recordedAt),
-        value: snapshot.value,
-      },
+      ...(shown
+        ? [
+            {
+              type: 'snapshot' as const,
+              id: snapshot.id,
+              at: toIso(snapshot.recordedAt),
+              value: snapshot.value,
+            },
+          ]
+        : []),
       ...[...bySource.values()].map(
         (move): AssetHistoryEntry => ({
           type: 'movement',
@@ -403,6 +280,25 @@ export function assetHistory(
       ),
     ];
   });
+  for (const transfer of transfers) {
+    const holder = snapshots.find(
+      (snapshot) =>
+        !transferCounts(transfer, asset.id, Date.parse(snapshot.recordedAt)),
+    );
+    const label = transferLabel(transfer, asset.id, names);
+    entries.push({
+      type: 'movement',
+      id: transfer.id,
+      at: toIso(transfer.transferredAt),
+      name: transferName(label),
+      effect:
+        rate === undefined
+          ? null
+          : transferSign(asset.id, transfer) * transfer.amount,
+      supersededAt: holder ? toIso(holder.recordedAt) : null,
+      transfer: { ...transfer, label },
+    });
+  }
 
   return entries.sort((a, b) => {
     const x = historyRank(a);
@@ -411,14 +307,48 @@ export function assetHistory(
   });
 }
 
+/**
+ * Who a transfer line names, seen from `assetId`: « Vers » from its « De »,
+ * « De » from its « Vers », the opened account for a creation line; `null`
+ * once that account is deleted. Built at read, so a rename follows.
+ */
+export function transferLabel(
+  transfer: AssetTransfer,
+  assetId: string,
+  names: ReadonlyMap<string, string>,
+): AssetHistoryTransfer['label'] {
+  const kind = transfer.isCreation
+    ? 'creation'
+    : transfer.fromAssetId === assetId
+      ? 'to'
+      : 'from';
+  const namedId = kind === 'from' ? transfer.fromAssetId : transfer.toAssetId;
+  const name = (namedId && names.get(namedId)) ?? null;
+  return {
+    kind,
+    name,
+    nameStartsWithVowel: name !== null && nameStartsWithVowel(name),
+  };
+}
+
+/** The French line for apps installed before the label existed. */
+function transferName({
+  kind,
+  name,
+  nameStartsWithVowel,
+}: AssetHistoryTransfer['label']): string {
+  if (kind === 'to') {
+    return `Virement vers ${name ?? 'un compte supprimé'}`;
+  }
+  const of =
+    name === null
+      ? "d'un compte supprimé"
+      : nameStartsWithVowel
+        ? `d'${name}`
+        : `de ${name}`;
+  return `${kind === 'from' ? 'Virement' : 'Création'} ${of}`;
+}
+
 function toIso(instant: string): string {
   return new Date(instant).toISOString();
-}
-
-function toCents(amount: number): number {
-  return Math.round(amount * CENTS_PER_UNIT);
-}
-
-function toUnits(cents: number): number {
-  return cents === 0 ? 0 : cents / CENTS_PER_UNIT;
 }

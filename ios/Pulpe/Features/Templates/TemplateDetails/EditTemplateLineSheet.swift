@@ -19,20 +19,24 @@ struct EditTemplateLineSheet: View {
     let templateName: String
     /// The model's lines, to judge what the edit does to its disponible.
     let templateLines: [TemplateLine]
+    /// The accounts of the model's sections, which its disponible never reads.
+    let separatedIds: Set<String>
     let onUpdate: (TemplateLine, EditTemplateLineSaveImpact) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amountsHidden) var amountsHidden
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(CurrentMonthStore.self) var currentMonthStore
-    @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(FeatureFlagsStore.self) var featureFlags
+    @Environment(AssetStore.self) var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind
     @State private var recurrence: TransactionRecurrence
     @State private var savingsGoalId: String?
-    @State private var assetId: String?
-    @State private var accountId: String?
+    @State var assetId: String?
+    @State var accountId: String?
     @State private var selectedTagIds: Set<String>
     @State var isLoading = false
     @State var error: Error?
@@ -56,6 +60,7 @@ struct EditTemplateLineSheet: View {
         templateLine: TemplateLine,
         templateName: String = "",
         templateLines: [TemplateLine] = [],
+        separatedIds: Set<String> = [],
         userCurrency: SupportedCurrency,
         dependencies: EditTemplateLineDependencies = .live,
         onUpdate: @escaping (TemplateLine, EditTemplateLineSaveImpact) -> Void
@@ -63,6 +68,7 @@ struct EditTemplateLineSheet: View {
         self.templateLine = templateLine
         self.templateName = templateName
         self.templateLines = templateLines
+        self.separatedIds = separatedIds
         self.dependencies = dependencies
         self.onUpdate = onUpdate
         _name = State(initialValue: templateLine.name)
@@ -90,7 +96,6 @@ struct EditTemplateLineSheet: View {
     private var canSubmit: Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
-            && !AccountLink.conflicts(account: accountId, link: Self.linkedAssetId(kind: kind, assetId: assetId))
     }
 
     var propagationBudgetCount: Int {
@@ -141,9 +146,13 @@ struct EditTemplateLineSheet: View {
                     SavingsGoalPickerField(selection: $savingsGoalId, style: .row)
                 }
             }
-            if AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled) {
+            if showsAssetPicker {
                 FormCard {
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
             }
             AccountPickerField(
@@ -152,12 +161,14 @@ struct EditTemplateLineSheet: View {
             )
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: AppLocale.string("Disponible de départ du modèle"),
+                    title: TemplatePresentation.impactTitle(impact, currency: userSettingsStore.currency),
                     before: impact.before,
                     after: impact.after,
-                    currency: userSettingsStore.currency
+                    currency: userSettingsStore.currency,
+                    tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
+                    showsFigures: impact.delta != 0,
+                    titleFigure: impact.delta == 0 ? nil : abs(impact.delta).asAmount(for: userSettingsStore.currency)
                 )
-                .sensitiveAmount()
             }
 
             if let error {
@@ -169,11 +180,12 @@ struct EditTemplateLineSheet: View {
             saveButton
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
             if newKind != .saving { savingsGoalId = nil }
-            assetId = newKind == templateLine.kind ? templateLine.assetId : nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
         }
+        .onChange(of: accountId) { _, _ in assetId = keptAssetId(from: kind, to: kind) }
         .task {
             do {
                 usageData = try await dependencies.checkTemplateUsage(templateLine.templateId)
@@ -191,10 +203,16 @@ struct EditTemplateLineSheet: View {
 
     /// What the edit does to the model's disponible. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
-    private var availableImpact: (before: Decimal, after: Decimal)? {
+    private var availableImpact: MovementEffect.Available? {
         guard !isAlternateCurrency, let amount, amount > 0 else { return nil }
-        return TemplatePresentation.availableImpact(
-            lines: templateLines, lineId: templateLine.id, amount: amount, kind: kind
+        return MovementEffect.templateLine(
+            lines: templateLines,
+            separatedIds: separatedIds.union(AccountSides.separatedAccountIds(assetStore.netWorth?.assets ?? [])),
+            before: MovementEffect.TemplateItem(
+                id: templateLine.id, kind: templateLine.kind, amount: templateLine.amount,
+                accountId: templateLine.accountId
+            ),
+            after: MovementEffect.TemplateItem(id: templateLine.id, kind: kind, amount: amount, accountId: accountId)
         )
     }
 
@@ -454,4 +472,26 @@ struct EditTemplateLineDependencies: Sendable {
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
+}
+
+extension EditTemplateLineSheet {
+    fileprivate var showsAssetPicker: Bool {
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte »: back on the stored
+    /// nature and « Compte », the stored one returns.
+    fileprivate func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: StoredCounterpart(
+                kind: templateLine.kind, accountId: templateLine.accountId, counterpartId: templateLine.assetId
+            )
+        )
+    }
 }

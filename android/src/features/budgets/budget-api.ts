@@ -4,6 +4,8 @@ import {
   type BudgetGenerateResponse,
   type BudgetDetailsResponse,
   type BudgetSparse,
+  type EarlierSeparatedMonth,
+  earlierSeparatedMovementsResponseSchema,
   budgetGenerateResponseSchema,
   budgetGenerateSchema,
   budgetDeletionImpactResponseSchema,
@@ -61,6 +63,18 @@ export function fetchBudgetPeriods(year: number): Promise<BudgetSparse[]> {
 export function fetchBudgetDetails(budgetId: string): Promise<BudgetDetails> {
   return api
     .get(ENDPOINTS.budgetDetails(budgetId), budgetDetailsResponseSchema)
+    .then((response) => response.data);
+}
+
+/** The separated accounts' movements still to point in the months before this one, most recent first. */
+export function fetchEarlierSeparatedMovements(
+  budgetId: string,
+): Promise<EarlierSeparatedMonth[]> {
+  return api
+    .get(
+      ENDPOINTS.budgetEarlierSeparated(budgetId),
+      earlierSeparatedMovementsResponseSchema,
+    )
     .then((response) => response.data);
 }
 

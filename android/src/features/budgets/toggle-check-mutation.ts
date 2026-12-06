@@ -183,8 +183,11 @@ function findRow(
   details: BudgetDetails,
   target: CheckTarget,
 ): CheckableRow | undefined {
+  const sections = details.separatedAccounts;
   const rows: CheckableRow[] =
-    target.source === "budgetLine" ? details.budgetLines : details.transactions;
+    target.source === "budgetLine"
+      ? [...details.budgetLines, ...sections.flatMap((s) => s.budgetLines)]
+      : [...details.transactions, ...sections.flatMap((s) => s.transactions)];
   return rows.find((row) => row.id === target.sourceId);
 }
 
@@ -200,9 +203,22 @@ function withCheckedAt(
         : row,
     );
 
+  const separatedAccounts = details.separatedAccounts.map((section) =>
+    target.source === "budgetLine"
+      ? { ...section, budgetLines: update(section.budgetLines) }
+      : { ...section, transactions: update(section.transactions) },
+  );
   return target.source === "budgetLine"
-    ? { ...details, budgetLines: update(details.budgetLines) }
-    : { ...details, transactions: update(details.transactions) };
+    ? {
+        ...details,
+        budgetLines: update(details.budgetLines),
+        separatedAccounts,
+      }
+    : {
+        ...details,
+        transactions: update(details.transactions),
+        separatedAccounts,
+      };
 }
 
 /**

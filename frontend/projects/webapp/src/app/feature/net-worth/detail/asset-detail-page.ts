@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,12 +16,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import {
+  offersTransfer,
+  type AssetHistoryTransfer,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { ROUTES } from '@core/routing';
+import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
-import { formatEntryDate } from '../components/entry-date';
+import { transferLabelKey } from '../components/transfer-label';
+import { formatEntryDate } from '@core/date/entry-date';
 import { NetWorthDialogService } from '../services/net-worth-dialog.service';
 import { NetWorthStore } from '../services/net-worth-store';
 import { injectWriteAttempt } from '../services/write-attempt';
@@ -35,6 +42,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
 @Component({
   selector: 'pulpe-asset-detail-page',
   imports: [
+    NgTemplateOutlet,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -65,7 +73,20 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
         @if (viewState() === 'ready') {
           <!-- An icon on a phone: the labelled button would leave the name a few letters. -->
           <!-- Wrapped: a Material button's own display beats a hiding utility. -->
-          <div class="ml-auto shrink-0 md:hidden">
+          <div class="ml-auto flex shrink-0 gap-1 md:hidden">
+            @if (offersTransfer()) {
+              <button
+                matIconButton
+                [disabled]="
+                  !netWorth.netWorth.hasValue() || netWorth.isSaving()
+                "
+                [attr.aria-label]="'netWorth.transfer.action' | transloco"
+                (click)="onTransfer()"
+                data-testid="asset-detail-transfer-icon-button"
+              >
+                <mat-icon>swap_horiz</mat-icon>
+              </button>
+            }
             <button
               matIconButton
               [disabled]="!netWorth.netWorth.hasValue() || netWorth.isSaving()"
@@ -76,7 +97,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               <mat-icon>edit</mat-icon>
             </button>
           </div>
-          <div class="ml-auto hidden shrink-0 md:block">
+          <div class="ml-auto hidden shrink-0 gap-2 md:flex">
             <button
               matButton="outlined"
               [disabled]="!netWorth.netWorth.hasValue() || netWorth.isSaving()"
@@ -86,6 +107,19 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               <mat-icon>edit</mat-icon>
               {{ 'netWorth.menu.edit' | transloco }}
             </button>
+            @if (offersTransfer()) {
+              <button
+                matButton="outlined"
+                [disabled]="
+                  !netWorth.netWorth.hasValue() || netWorth.isSaving()
+                "
+                (click)="onTransfer()"
+                data-testid="asset-detail-transfer-button"
+              >
+                <mat-icon>swap_horiz</mat-icon>
+                {{ 'netWorth.transfer.action' | transloco }}
+              </button>
+            }
           </div>
         }
       </header>
@@ -183,39 +217,31 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
             >
               @for (row of rows(); track row.key) {
                 <li
-                  class="row"
+                  class="entry"
                   [class.recorded]="row.isRecorded"
                   [class.superseded]="row.supersededDate !== null"
                   data-testid="asset-history-entry"
                 >
-                  <!-- Never narrower than a few letters: with large text the amount wraps below instead. -->
-                  <span class="flex min-w-[8ch] flex-1 flex-col">
-                    <span
-                      class="ph-no-capture break-words hyphens-auto text-body-large"
-                      [class.font-semibold]="row.isRecorded"
-                      data-testid="asset-history-label"
-                      >{{ row.label }}</span
+                  @if (row.transfer; as transfer) {
+                    <button
+                      type="button"
+                      class="row row-button"
+                      (click)="onOpenTransfer(transfer)"
+                      data-testid="asset-history-transfer-button"
                     >
-                    <span
-                      class="text-body-small text-on-surface-variant"
-                      data-testid="asset-history-date"
-                      >{{ row.date }}</span
-                    >
-                    @if (row.supersededDate; as date) {
-                      <span
-                        class="text-body-small text-on-surface-variant"
-                        data-testid="asset-history-superseded"
-                        >{{
-                          'netWorth.detail.superseded' | transloco: { date }
-                        }}</span
-                      >
-                    }
-                  </span>
-                  <span
-                    class="ph-no-capture ml-auto whitespace-nowrap text-title-small font-semibold tabular-nums"
-                    data-testid="asset-history-amount"
-                    >{{ row.amount }}</span
-                  >
+                      <ng-container
+                        [ngTemplateOutlet]="entryContent"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                      />
+                    </button>
+                  } @else {
+                    <div class="row">
+                      <ng-container
+                        [ngTemplateOutlet]="entryContent"
+                        [ngTemplateOutletContext]="{ $implicit: row }"
+                      />
+                    </div>
+                  }
                 </li>
               }
             </ol>
@@ -247,10 +273,55 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
         }
       }
     </div>
+
+    <ng-template #entryContent let-row>
+      <!-- Never narrower than a few letters: with large text the amount wraps below instead. -->
+      <span class="flex flex-1 flex-col">
+        <span class="flex min-w-[8ch] items-center gap-2">
+          @if (row.transfer) {
+            <mat-icon
+              class="shrink-0"
+              role="img"
+              [attr.aria-label]="'netWorth.transfer.icon' | transloco"
+              >swap_horiz</mat-icon
+            >
+          }
+          <span
+            class="ph-no-capture break-words hyphens-auto text-body-large"
+            [class.font-semibold]="row.isRecorded"
+            data-testid="asset-history-label"
+            >{{ row.label }}</span
+          >
+        </span>
+        <span
+          class="text-body-small text-on-surface-variant"
+          data-testid="asset-history-date"
+          >{{ row.date }}</span
+        >
+        @if (row.supersededDate; as date) {
+          <span
+            class="text-body-small text-on-surface-variant"
+            data-testid="asset-history-superseded"
+            >{{ 'netWorth.detail.superseded' | transloco: { date } }}</span
+          >
+        }
+      </span>
+      <span
+        class="ph-no-capture ml-auto whitespace-nowrap text-title-small font-semibold tabular-nums"
+        data-testid="asset-history-amount"
+        >{{ row.amount }}</span
+      >
+    </ng-template>
   `,
   styles: `
     :host {
       display: block;
+    }
+    .entry {
+      list-style: none;
+    }
+    .entry + .entry {
+      border-top: 1px solid var(--mat-sys-outline-variant);
     }
     .row {
       display: flex;
@@ -258,10 +329,19 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
       align-items: center;
       gap: 1rem;
       padding: 0.75rem 1.25rem;
-      list-style: none;
     }
-    .row + .row {
-      border-top: 1px solid var(--mat-sys-outline-variant);
+    .row-button {
+      width: 100%;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .row-button:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
     }
     .recorded {
       background: var(--mat-sys-surface-container);
@@ -285,6 +365,7 @@ export default class AssetDetailPage {
   readonly #transloco = inject(TranslocoService);
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
+  readonly #settings = inject(UserSettingsStore);
   readonly #attempt = injectWriteAttempt();
 
   readonly id = input.required<string>();
@@ -352,6 +433,11 @@ export default class AssetDetailPage {
     };
   });
 
+  protected readonly offersTransfer = computed(() => {
+    const asset = this.asset();
+    return !!asset && offersTransfer(this.netWorth.assets(), asset.id);
+  });
+
   /** Newest first, so an entry on top means nothing was checked since it. */
   protected readonly isNothingSince = computed(
     () => this.history.entries()[0]?.type === 'snapshot',
@@ -373,11 +459,18 @@ export default class AssetDetailPage {
           date,
           amount: this.#signed(entry.value, asset.currency, false),
           supersededDate: null,
+          transfer: null,
         };
       }
       return {
         key,
-        label: entry.name,
+        // A transfer names itself from its label, never from the French `name`.
+        label: entry.transfer
+          ? this.#transloco.translate(transferLabelKey(entry.transfer.label), {
+              name: entry.transfer.label.name,
+            })
+          : entry.name,
+        transfer: entry.transfer ?? null,
         isRecorded: false,
         date,
         // No rate for a foreign currency: the server could not convert it.
@@ -420,14 +513,38 @@ export default class AssetDetailPage {
   protected async onEdit(): Promise<void> {
     const asset = this.asset();
     if (!asset) return;
-    const request = await this.#dialogs.openEdit(
+    await this.#dialogs.openEdit(
       asset,
       this.netWorth.categories(),
       this.netWorth.assets(),
+      async (request) => {
+        const isSaved = await this.#attempt(() =>
+          this.netWorth.saveAsset(asset.id, request),
+        );
+        // The server clears the default account when it is set apart (CA5).
+        if (isSaved && request.updates?.separatedFromBudget)
+          this.#settings.reload();
+        return isSaved;
+      },
     );
-    if (request) {
-      await this.#attempt(() => this.netWorth.saveAsset(asset.id, request));
-    }
+  }
+
+  protected async onTransfer(): Promise<void> {
+    const asset = this.asset();
+    if (asset) await this.#openTransfer({ fromId: asset.id });
+  }
+
+  protected async onOpenTransfer(
+    transfer: AssetHistoryTransfer,
+  ): Promise<void> {
+    await this.#openTransfer({ transfer });
+  }
+
+  async #openTransfer(
+    data: { fromId: string } | { transfer: AssetHistoryTransfer },
+  ): Promise<void> {
+    const write = await this.#dialogs.openTransfer(data);
+    if (write) await this.#attempt(() => this.netWorth.saveTransfer(write));
   }
 
   /** The real minus sign, as on the rows of « Mon patrimoine ». */

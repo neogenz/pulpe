@@ -133,14 +133,14 @@ struct NetWorthAccountsUITestHarness: View {
                 ) { _ in }
             }
         case .templateLine:
-            // Linked to « Livret Raiffeisen » and moved on it too: the conflict message shows.
+            // Versée sur « Livret Raiffeisen », taken from « Compte courant ».
             sheet {
                 EditTemplateLineSheet(
                     templateLine: TemplateLine(
                         id: "template-line", templateId: "template", name: "Épargne mensuelle",
                         amount: 500, kind: .saving, recurrence: .fixed, description: "",
                         createdAt: Date(), updatedAt: Date(),
-                        assetId: "raiffeisen", accountId: "raiffeisen"
+                        assetId: "raiffeisen", accountId: "courant"
                     ),
                     templateName: "Mon modèle",
                     userCurrency: .chf
@@ -248,11 +248,19 @@ private struct NetWorthUITestAssetService: AssetServicing {
     }
 
     func create(_: AssetCreate) async throws -> AssetRecord { throw URLError(.unsupportedURL) }
+    func budgetImpact(id _: String, separatedFromBudget _: Bool) async throws -> AssetBudgetImpact {
+        throw URLError(.unsupportedURL)
+    }
     func update(id _: String, _: AssetUpdate) async throws -> AssetRecord { throw URLError(.unsupportedURL) }
     func delete(id _: String) async throws { throw URLError(.unsupportedURL) }
     func recordSnapshots(_: AssetSnapshotsCreate) async throws -> AssetSnapshotsResult {
         throw URLError(.unsupportedURL)
     }
+    func createTransfer(_: AssetTransferCreate) async throws -> AssetTransfer { throw URLError(.unsupportedURL) }
+    func updateTransfer(id _: String, _: AssetTransferUpdate) async throws -> AssetTransfer {
+        throw URLError(.unsupportedURL)
+    }
+    func deleteTransfer(id _: String) async throws { throw URLError(.unsupportedURL) }
     func createCategory(_: AssetCategoryWrite) async throws -> AssetCategoryRecord { throw URLError(.unsupportedURL) }
     func renameCategory(id _: String, _: AssetCategoryWrite) async throws -> AssetCategoryRecord {
         throw URLError(.unsupportedURL)

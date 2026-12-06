@@ -1,5 +1,9 @@
 import { BudgetFormulas } from 'pulpe-shared';
-import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type {
+  BudgetLineDecrypted,
+  BudgetWithDetails,
+  TransactionDecrypted,
+} from '@modules/budget/domain/budget.entity';
 import type { Tag } from '@modules/tag/domain/tag.entity';
 
 export const KIND_LABEL = {
@@ -45,21 +49,51 @@ export function renderMonth(
   // A live planned withdrawal is pointed once its allocated Réel covers it, never
   // through `checkedAt` (the server refuses to check it). Same rule as web
   // `budget-item-data-builder.ts` (`isPointed`) and iOS `BudgetLine.isPointed`.
-  const isPointed = (l: (typeof budgetLines)[number]): boolean =>
+  const isPointed = (
+    l: BudgetLineDecrypted,
+    movements: readonly TransactionDecrypted[],
+  ): boolean =>
     l.sourceSavingsGoalId
-      ? BudgetFormulas.calculateConsumption(l, transactions).available <= 0
+      ? BudgetFormulas.calculateConsumption(l, [...movements]).available <= 0
       : !!l.checkedAt;
-  const lines = budgetLines.map(
-    (l) =>
-      `- [${l.id}] ${KIND_LABEL[l.kind]} · ${l.name} · ${round(l.amount)} · ${l.recurrence === 'fixed' ? 'Mensuel' : 'Ponctuel'} · ${isPointed(l) ? 'Pointé' : 'À pointer'}${tagSuffix(l.tagIds, names)}`,
-  );
-  // Keep the timezone: a UTC date alone can be the previous local day. The
-  // forecast is named because an allocated movement keeps its nature and is
-  // the only kind adjust_over_months can follow across months.
-  const moves = transactions.map(
-    (t) =>
-      `- [${t.id}] ${KIND_LABEL[t.kind]} · ${t.name} · ${round(t.amount)} · ${t.transactionDate} · ${t.checkedAt ? 'Pointé' : 'À pointer'}${t.budgetLineId ? ` · Prévision [${t.budgetLineId}]` : ''}${tagSuffix(t.tagIds, names)}`,
-  );
+  const renderLists = (
+    sectionLines: readonly BudgetLineDecrypted[],
+    sectionTransactions: readonly TransactionDecrypted[],
+  ) => ({
+    lines: sectionLines.map(
+      (l) =>
+        `- [${l.id}] ${KIND_LABEL[l.kind]} · ${l.name} · ${round(l.amount)} · ${l.recurrence === 'fixed' ? 'Mensuel' : 'Ponctuel'} · ${isPointed(l, sectionTransactions) ? 'Pointé' : 'À pointer'}${tagSuffix(l.tagIds, names)}`,
+    ),
+    // Keep the timezone: a UTC date alone can be the previous local day. The
+    // forecast is named because an allocated movement keeps its nature and is
+    // the only kind adjust_over_months can follow across months.
+    moves: sectionTransactions.map(
+      (t) =>
+        `- [${t.id}] ${KIND_LABEL[t.kind]} · ${t.name} · ${round(t.amount)} · ${t.transactionDate} · ${t.checkedAt ? 'Pointé' : 'À pointer'}${t.budgetLineId ? ` · Prévision [${t.budgetLineId}]` : ''}${tagSuffix(t.tagIds, names)}`,
+    ),
+  });
+  const { lines, moves } = renderLists(budgetLines, transactions);
+
+  // Outside every total above: a separated account only moves its own value.
+  const separated = details.separatedAccounts.flatMap((section) => {
+    const rendered = renderLists(section.budgetLines, section.transactions);
+    const income = BudgetFormulas.calculateTotalIncome(
+      section.budgetLines,
+      section.transactions,
+    );
+    const outflow = BudgetFormulas.calculateTotalExpenses(
+      section.budgetLines,
+      section.transactions,
+    );
+    return [
+      '',
+      `${section.accountName} (id ${section.accountId}) · Entrées ${round(income)} · Sorties ${round(outflow)}`,
+      `Prévisions (${section.budgetLines.length})`,
+      ...rendered.lines,
+      `Mouvements (${section.transactions.length})`,
+      ...rendered.moves,
+    ];
+  });
 
   return [
     `Budget ${budget.month}/${budget.year} (id ${budget.id})`,
@@ -70,5 +104,8 @@ export function renderMonth(
     '',
     `Mouvements (${transactions.length})`,
     ...moves,
+    ...(separated.length > 0
+      ? ['', 'Séparés du budget (hors des totaux ci-dessus)', ...separated]
+      : []),
   ].join('\n');
 }

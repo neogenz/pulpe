@@ -59,18 +59,31 @@ extension AddBudgetLineSheet {
         kind == .income && origin == .savingsGoal
     }
 
-    /// Mon patrimoine on, and an own asset to draw from.
+    /// Mon patrimoine on, and an account to draw from for the current « Compte ».
     var offersAsset: Bool {
-        Self.offersAsset(flagOn: featureFlags.isNetWorthEnabled, store: assetStore)
+        Self.offersAsset(flagOn: featureFlags.isNetWorthEnabled, store: assetStore, accountId: accountId)
     }
 
-    static func offersAsset(flagOn: Bool, store: AssetStore) -> Bool {
-        flagOn && !store.activeAssets(direction: .own).isEmpty
+    static func offersAsset(flagOn: Bool, store: AssetStore, accountId: String?) -> Bool {
+        AssetPickerField.isShown(
+            flagEnabled: flagOn,
+            choices: store.accountChoices(.counterpart(kind: .income, accountId: accountId, selectedId: nil))
+        )
     }
 
     /// The origin reads the store, and an income sheet is the only thing opened here: load it.
     static func loadAssets(flagOn: Bool, store: AssetStore) async {
         if flagOn { await store.loadIfNeeded() }
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte ».
+    func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: nil
+        )
     }
 
     /// The asset to write: an income carries one only when drawn from it.
@@ -111,6 +124,7 @@ extension AddBudgetLineSheet {
     /// never the amount or the description, which stay true whatever the origin.
     func resetIncompatibleOriginState() {
         if !isPlannedWithdrawalMode { sourceSavingsGoalId = nil }
+        if kind == .income, incomeOrigin == .asset, !offersAsset { incomeOrigin = .regular }
         if kind == .income, incomeOrigin != .asset { assetId = nil }
         if mode == .everyMonth, !offersEveryMonth { mode = .once }
     }

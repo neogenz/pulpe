@@ -18,7 +18,7 @@ extension MovementSheet {
 
     var selectedLine: BudgetLine? {
         guard let id = selectedLineId else { return nil }
-        return context.budgetLines.first { $0.id == id }
+        return context.allLines.first { $0.id == id }
     }
 
     var suggestedLine: BudgetLine? {
@@ -31,7 +31,7 @@ extension MovementSheet {
     }
 
     var hasEligibleLines: Bool {
-        !MovementLineChoices.eligible(lines: context.budgetLines, kind: kind).isEmpty
+        !MovementLineChoices.eligible(lines: context.allLines, kind: kind).isEmpty
     }
 
     /// True once the answer cannot be changed here: an edit (the PATCH has no prévision), or
@@ -42,7 +42,7 @@ extension MovementSheet {
 
     var availableOnSelectedLine: Decimal? {
         selectedLine.map {
-            BudgetFormulas.calculateConsumption(for: $0, transactions: context.transactions).available
+            BudgetFormulas.calculateConsumption(for: $0, transactions: context.allTransactions).available
         }
     }
 
@@ -95,12 +95,12 @@ extension MovementSheet {
     /// The first chip: the user's own pick, else the suggestion. An edit shows its current line.
     private var shownLine: BudgetLine? {
         if isEditing { return selectedLine }
-        if case .line(let id) = linePick { return context.budgetLines.first { $0.id == id } }
+        if case .line(let id) = linePick { return context.allLines.first { $0.id == id } }
         return suggestedLine
     }
 
     private func lineChip(_ line: BudgetLine, isSelected: Bool) -> some View {
-        let left = BudgetFormulas.calculateConsumption(for: line, transactions: context.transactions).available
+        let left = BudgetFormulas.calculateConsumption(for: line, transactions: context.allTransactions).available
         let currency = userSettingsStore.currency
         return PulpeChip(
             label: line.name,
@@ -126,36 +126,39 @@ extension MovementSheet {
         return inputCurrency == userSettingsStore.currency ? amount : convertedAmount
     }
 
+    /// The month with the accounts the effect reads; the sections only with the flag off.
+    var effectLedger: MonthLedger {
+        assetStore.informing(context.ledger, flagEnabled: featureFlags.isNetWorthEnabled)
+    }
+
     var impact: MovementImpact? {
         guard let value = amountInAccountCurrency else { return nil }
-        let isUnchanged = context.editing.map {
-            $0.amount == value && $0.kind == kind
-        } ?? false
-        guard !isUnchanged else { return nil }
         return MovementImpact.compute(
-            lines: context.budgetLines,
-            transactions: context.transactions,
-            rollover: context.rollover,
-            replacing: context.editing?.id,
-            draft: MovementImpact.Draft(kind: kind, amount: value, lineId: selectedLineId)
+            ledger: effectLedger,
+            editing: context.editing,
+            draft: MovementImpact.Draft(
+                kind: kind, amount: value, lineId: selectedLineId,
+                accountId: showsAccountField ? accountId : nil, isChecked: isChecked
+            )
         )
     }
 
     @ViewBuilder
     var impactBlock: some View {
         if !routesToWithdrawal, let impact {
-            let currency = userSettingsStore.currency
             ImpactBlock(
-                title: impact.title(currency: currency),
-                before: impact.before,
-                after: impact.after,
-                currency: currency,
-                note: impactNote(impact),
-                tone: impact.tone == .over ? .over : (impact.tone == .ok ? .ok : .neutral),
-                showsFigures: impact.tone != .neutral
+                title: impact.title(currency: userSettingsStore.currency),
+                impact: impact,
+                currency: userSettingsStore.currency,
+                note: impactNote(impact)
             )
             .transition(.revealBelowTrigger)
         }
+    }
+
+    /// « Carreleur est dépassée : le surplus sort de Chantier Dupont. »
+    static func separatedOverrunSentence(line: String, account: String) -> String {
+        AppLocale.string("\(line) est dépassée : le surplus sort de \(account).")
     }
 
     private func impactNote(_ impact: MovementImpact) -> String? {
@@ -163,15 +166,16 @@ extension MovementSheet {
         if let line = selectedLine, let before = impact.lineBefore, let after = impact.lineAfter {
             let beforeText = max(before, 0).asAmount(for: currency)
             let afterText = max(after, 0).asAmount(for: currency)
-            if impact.tone == .neutral {
-                return AppLocale.string(
-                    "C'était prévu dans \(line.name) : il y reste \(afterText) au lieu de \(beforeText)."
-                )
-            }
-            if impact.tone == .over {
+            // A separated prévision overruns into its own account, never into the disponible.
+            if let account = effectLedger.separatedAccountName(of: line) {
+                if after < 0 { return Self.separatedOverrunSentence(line: line.name, account: account) }
+            } else if impact.tone == .over {
                 return AppLocale.string("\(line.name) est dépassée : le surplus sort de ton disponible.")
             }
-            return nil
+            guard impact.tone == .neutral || effectLedger.separatedAccountName(of: line) != nil else { return nil }
+            return AppLocale.string(
+                "C'était prévu dans \(line.name) : il y reste \(afterText) au lieu de \(beforeText)."
+            )
         }
         if impact.tone == .over { return AppLocale.string("Aucune prévision ne la couvre.") }
         if savingsOriginRule.isActive, let goalId = savingsGoalId,
@@ -184,17 +188,41 @@ extension MovementSheet {
     // MARK: - Pushed list
 
     var linePickerPage: some View {
-        MovementLinePicker(
+        let eligibleLines = context.budgetLines
+        return MovementLinePicker(
             sections: MovementLineChoices.sections(
-                lines: context.budgetLines, transactions: context.transactions, kind: kind
+                lines: eligibleLines, transactions: context.transactions, kind: kind
             ),
-            transactions: context.transactions,
+            separated: context.sections.map {
+                MovementLinePicker.SeparatedGroup(
+                    id: $0.accountId,
+                    name: $0.accountName,
+                    lines: MovementLineChoices.eligible(lines: $0.budgetLines, kind: kind)
+                )
+            },
+            transactions: context.allTransactions,
             kind: kind,
             currency: userSettingsStore.currency,
-            selectedLineId: selectedLineId
+            selectedLineId: selectedLineId,
+            unplannedSubtitle: unplannedSubtitle
         ) { answer in
             pick(answer)
             showsLinePicker = false
         }
+    }
+
+    /// What leaving the movement without a prévision does, by the block's own verdict (CA29): it
+    /// follows the account chosen at the time the list shows.
+    private var unplannedSubtitle: String {
+        guard let value = amountInAccountCurrency,
+              let unplanned = MovementImpact.compute(
+                  ledger: effectLedger, editing: context.editing,
+                  draft: MovementImpact.Draft(
+                      kind: kind, amount: value, lineId: nil,
+                      accountId: showsAccountField ? accountId : nil, isChecked: isChecked
+                  )
+              ) else { return AppLocale.string("Aucune prévision : ton disponible baisse") }
+        let announcement = unplanned.announcement(currency: userSettingsStore.currency, hidesAmounts: amountsHidden)
+        return AppLocale.string("Aucune prévision : \(announcement)")
     }
 }

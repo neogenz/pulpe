@@ -6,6 +6,7 @@ import {
 } from "pulpe-shared";
 
 import {
+  budgetSide,
   impactBetween,
   type DisponibleImpact,
   type MonthLedger,
@@ -48,7 +49,9 @@ export function catchUpPlan(
   focusLineId: string | null,
   userCurrency: SupportedCurrency,
 ): CatchUpPlan {
-  const expenses = ledger.lines.filter(
+  // A separated prévision overruns its own account, not the disponible: nothing to take back.
+  const { lines, transactions } = budgetSide(ledger);
+  const expenses = lines.filter(
     (line) =>
       line.kind === "expense" &&
       line.isRollover !== true &&
@@ -58,8 +61,7 @@ export function catchUpPlan(
     expenses.map((line) => [
       line.id,
       moneyDifference(
-        BudgetFormulas.calculateConsumption(line, ledger.transactions)
-          .available,
+        BudgetFormulas.calculateConsumption(line, transactions).available,
         0,
       ),
     ]),

@@ -1,3 +1,4 @@
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { DriftHistory } from './drift-history';
 import type { Database } from '../../../types/database.types';
 
@@ -65,6 +66,24 @@ export interface BudgetWithRelations {
   budget: Budget;
   budgetLines: BudgetLineDecrypted[];
   transactions: TransactionDecrypted[];
+  /** Every account of the caller, to tell which movements are on the budget side. */
+  accounts: readonly NamedSideAccount[];
+}
+
+/** The movements of one separated account for a month (PUL-388). */
+export interface SeparatedAccountSection {
+  accountId: string;
+  accountName: string;
+  budgetLines: BudgetLineDecrypted[];
+  transactions: TransactionDecrypted[];
+}
+
+/** What is left to point on the separated accounts in one earlier month (PUL-391). */
+export interface EarlierSeparatedMonth {
+  budgetId: string;
+  month: number;
+  year: number;
+  separatedAccounts: SeparatedAccountSection[];
 }
 
 /**
@@ -81,8 +100,10 @@ export interface BudgetWithRemaining extends Budget {
  */
 export interface BudgetWithDetails {
   budget: Budget;
+  /** The budget side only: a separated account's movements are in `separatedAccounts`. */
   budgetLines: BudgetLineDecrypted[];
   transactions: TransactionDecrypted[];
+  separatedAccounts: SeparatedAccountSection[];
   rollover: number;
   previousBudgetId: string | null;
   history?: DriftHistory | null;

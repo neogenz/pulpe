@@ -35,6 +35,16 @@ struct AssetStoreTests {
         #expect(store.netWorth == service.stubbedNetWorth)
     }
 
+    @Test func separatedAccounts_failsAfterALoad_returnsNil() async {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        #expect(await store.separatedAccounts(currency: .chf) != nil)
+
+        service.getNetWorthError = APIError.networkError(URLError(.notConnectedToInternet))
+
+        #expect(await store.separatedAccounts(currency: .chf) == nil)
+    }
+
     @Test func forceRefresh_failsWithNothingLoaded_hasError() async {
         let service = MockAssetService()
         service.getNetWorthError = APIError.networkError(URLError(.notConnectedToInternet))
@@ -46,6 +56,49 @@ struct AssetStoreTests {
         #expect(store.activeAssets.isEmpty)
     }
 
+    private func saveCountingMutations(_ edit: AssetEdit) async throws -> Int {
+        let store = AssetStore(service: MockAssetService())
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+        try await store.save(id: "a1", edit)
+        return mutations
+    }
+
+    @Test func save_aSideChange_tellsTheBudgetDataChanged() async throws {
+        var updates = AssetUpdate()
+        updates.separatedFromBudget = true
+
+        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 1)
+    }
+
+    @Test func save_aRename_tellsTheBudgetDataChanged() async throws {
+        var updates = AssetUpdate()
+        updates.name = "Nouveau nom"
+
+        #expect(try await saveCountingMutations(AssetEdit(updates: updates)) == 1)
+    }
+
+    @Test func delete_tellsTheBudgetDataChanged() async throws {
+        let store = AssetStore(service: MockAssetService())
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+
+        try await store.delete(id: "a1")
+
+        #expect(mutations == 1)
+        #expect(store.budgetMutationVersion == 1)
+    }
+
+    @Test func budgetImpact_isReadEachTime_neverCached() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+
+        _ = try await store.budgetImpact(id: "a1", separatedFromBudget: true)
+        _ = try await store.budgetImpact(id: "a1", separatedFromBudget: false)
+
+        #expect(service.impactRequests == [true, false])
+    }
+
     @Test func create_starterCategory_createsCategoryThenAssetThenRefetches() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)
@@ -54,6 +107,82 @@ struct AssetStoreTests {
 
         #expect(service.calls == ["createCategory", "create", "get"])
         #expect(service.lastCreate?.categoryId == "new-category")
+    }
+
+    @Test("PUL-393: the funding account is copied into the body the service gets")
+    func create_sendsFundedFromAssetId() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        var funded = makeCreate()
+        funded.fundedFromAssetId = "compte-courant"
+
+        try await store.create(funded, category: .existing(id: "c9"))
+
+        #expect(service.lastCreate?.fundedFromAssetId == "compte-courant")
+    }
+
+    @Test("PUL-393: the link and the answer reach the service, and only « Oui » tells the budget")
+    func create_budgetAnswer_notifiesOnlyOnYes() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+        var create = makeCreate()
+        create.holdingAccountId = "compte-courant"
+
+        try await store.create(create, category: .existing(id: "c9"))
+        create.fundedFromBudget = false
+        try await store.create(create, category: .existing(id: "c9"))
+        #expect(mutations == 0)
+        #expect(service.lastCreate?.holdingAccountId == "compte-courant")
+        #expect(service.lastCreate?.fundedFromBudget == false)
+
+        create.fundedFromBudget = true
+        try await store.create(create, category: .existing(id: "c9"))
+        #expect(mutations == 1)
+        #expect(service.lastCreate?.fundedFromBudget == true)
+    }
+
+    @Test("PUL-393: each transfer write is followed by a refetch")
+    func transferWrites_refetchTheAccounts() async throws {
+        let service = MockAssetService()
+        let store = AssetStore(service: service)
+
+        try await store.createTransfer(AssetTransferCreate(fromAssetId: "a1", toAssetId: "a2", amount: 600))
+        try await store.updateTransfer(id: "t1", AssetTransferUpdate(amount: 700))
+        try await store.deleteTransfer(id: "t1")
+
+        #expect(service.calls == ["createTransfer", "get", "updateTransfer", "get", "deleteTransfer", "get"])
+        #expect(service.createdTransfers.first?.amount == 600)
+        #expect(service.updatedTransfers["t1"] == AssetTransferUpdate(amount: 700))
+        #expect(service.deletedTransferIds == ["t1"])
+    }
+
+    @Test("PUL-393: a failed transfer write still refetches and throws")
+    func transferWrite_failure_refetchesAndThrows() async {
+        let service = MockAssetService()
+        service.transferError = APIError.networkError(URLError(.notConnectedToInternet))
+        let store = AssetStore(service: service)
+
+        await #expect(throws: APIError.self) { try await store.deleteTransfer(id: "t1") }
+
+        #expect(service.calls == ["deleteTransfer", "get"])
+    }
+
+    @Test("PUL-393: the store announces a transfer with its accounts and rates")
+    func transferEffect_readsTheLoadedAccounts() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: TransferFixtures.book)
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+
+        let item = MovementEffect.TransferItem(
+            amount: 600, fromAssetId: "compte-courant", toAssetId: "revolut",
+            transferredAt: TransferFixtures.now, isCreation: false
+        )
+        let effect = store.transferEffect(before: nil, after: item)
+
+        #expect(effect?.accounts.map(\.accountId) == ["compte-courant", "revolut"])
     }
 
     @Test func create_existingCategory_skipsCategoryCreation() async throws {
@@ -152,6 +281,22 @@ struct AssetStoreTests {
         #expect(store.isLoading == false)
     }
 
+    @Test("CA7: the « Compte » list ends with the separated accounts, the default account list leaves them out")
+    func accountChoices_groupsTheSeparatedAccounts() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),
+            TestDataFactory.makeAsset(id: "chantier", name: "Chantier Dupont", separatedFromBudget: true),
+        ])
+        let store = AssetStore(service: service)
+        await store.forceRefresh()
+
+        let account = store.accountChoices(.account(selectedId: nil))
+        #expect(account.own.map(\.id) == ["courant"])
+        #expect(account.separated.map(\.id) == ["chantier"])
+        #expect(store.accountChoices(.defaultAccount).separated.isEmpty)
+    }
+
     @Test func readHelpers_splitActiveArchivedAndInPulpeAccounts() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
@@ -165,8 +310,7 @@ struct AssetStoreTests {
         await store.forceRefresh()
 
         #expect(store.archivedAssets.map(\.id) == ["old"])
-        #expect(store.activeAssets(direction: .owe).map(\.id) == ["debt"])
-        #expect(store.accountChoices(direction: .own, keeping: nil).map(\.id).contains("old") == false)
-        #expect(store.accountChoices(direction: .own, keeping: "old").map(\.id).contains("old"))
+        #expect(store.accountChoices(.account(selectedId: nil)).own.map(\.id).contains("old") == false)
+        #expect(store.accountChoices(.account(selectedId: "old")).own.map(\.id).contains("old"))
     }
 }

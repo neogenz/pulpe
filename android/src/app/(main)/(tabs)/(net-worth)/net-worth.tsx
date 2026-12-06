@@ -25,6 +25,7 @@ import {
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 import { defaultAfterToggle } from "@/features/net-worth/account-link";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
+import { TransferSheet } from "@/features/net-worth/components/transfer-sheet";
 import { DeleteAssetDialog } from "@/features/net-worth/components/delete-asset-dialog";
 import {
   type IntroOutcome,
@@ -78,7 +79,9 @@ export default function NetWorthScreen() {
   const settings = useUserSettings();
   const updateSettings = useUpdateUserSettings();
   const defaultAccountId = settings.data?.defaultAccountId ?? null;
+  const accounts = netWorth.data?.assets ?? [];
   const [form, setForm] = useState<FormTarget | null>(null);
+  const [transferFrom, setTransferFrom] = useState<Asset | null>(null);
   const [renaming, setRenaming] = useState<NetWorthGroup | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Asset | null>(null);
   const [showsArchived, setShowsArchived] = useState(false);
@@ -116,6 +119,7 @@ export default function NetWorthScreen() {
         afterRemoval,
       ),
     remove: setPendingDelete,
+    transfer: setTransferFrom,
     toggleDefault: (asset) =>
       updateSettings.mutate(
         { defaultAccountId: defaultAfterToggle(asset, defaultAccountId) },
@@ -203,6 +207,7 @@ export default function NetWorthScreen() {
               key={group.id}
               group={group}
               baseCurrency={sections.baseCurrency}
+              accounts={accounts}
               onRenameType={group.isType ? setRenaming : undefined}
               categoryNames={categoryNames}
               actions={actions}
@@ -243,6 +248,7 @@ export default function NetWorthScreen() {
                 <AssetRows
                   assets={sections.archived}
                   baseCurrency={sections.baseCurrency}
+                  accounts={accounts}
                   actions={actions}
                   defaultAccountId={defaultAccountId}
                 />
@@ -286,14 +292,23 @@ export default function NetWorthScreen() {
           }}
         />
       )}
+      {transferFrom !== null && netWorth.data !== undefined && (
+        <TransferSheet
+          netWorth={netWorth.data}
+          fromId={transferFrom.id}
+          onDismiss={() => setTransferFrom(null)}
+        />
+      )}
       {renaming !== null && (
         <RenameTypeSheet type={renaming} onDismiss={() => setRenaming(null)} />
       )}
 
       <DeleteAssetDialog
         asset={pendingDelete}
+        baseCurrency={netWorth.data?.totals.baseCurrency ?? "CHF"}
         onDismiss={() => setPendingDelete(null)}
         onConfirm={(asset) => deleteAsset.mutate(asset.id, afterRemoval)}
+        onArchive={actions.toggleArchive}
       />
 
       <Notice

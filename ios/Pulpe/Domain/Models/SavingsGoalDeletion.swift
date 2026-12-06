@@ -45,6 +45,8 @@ struct SavingsGoalDeletionBudgetLine: Codable, Identifiable, Hashable, Sendable 
     let checkedAt: Date?
     let updatedAt: String
     let transactions: [Transaction]
+    /// Filed under a separated account: deleting it frees nothing of the disponible (PUL-389).
+    var separated: Bool?
 
     var id: String { lineId }
 }

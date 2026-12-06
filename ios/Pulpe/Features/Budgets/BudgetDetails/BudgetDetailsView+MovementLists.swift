@@ -26,6 +26,19 @@ extension BudgetDetailsView {
                 onTogglePointed: toggleTransaction
             )
         }
+        ForEach(screenState.separated) { section in
+            SeparatedAccountSection(
+                section: section,
+                currency: userSettingsStore.currency,
+                goalNamesById: savingsGoalNamesById,
+                tagNamesById: tagStore.namesById,
+                onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
+                onTapLine: { router.push(.lineDetail(lineId: $0.id)) },
+                onToggleLine: { handlePointGesture(on: $0) },
+                onTapTransaction: { router.present(.movement(lineId: nil, transactionId: $0.id)) },
+                onToggleTransaction: toggleTransaction
+            )
+        }
     }
 
     private func toggleTransaction(_ transaction: Transaction) {

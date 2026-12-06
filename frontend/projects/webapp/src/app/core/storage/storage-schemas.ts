@@ -117,6 +117,16 @@ export const STORAGE_SCHEMAS = {
     schema: z.boolean(),
     scope: 'app',
   },
+  [STORAGE_KEYS.SEPARATED_GUIDE_SEEN]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
+  },
+  [STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
+  },
 
   // Scope 'user': account names belong to the person, a sign-out clears them.
   [STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS]: {

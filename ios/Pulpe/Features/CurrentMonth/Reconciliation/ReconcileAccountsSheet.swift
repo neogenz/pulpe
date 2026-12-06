@@ -8,13 +8,35 @@ struct ReconciliationChecking {
     let budgetLines: [BudgetLine]
     let syncingTransactionIds: Set<String>
     let syncingBudgetLineIds: Set<String>
+    /// The month's movements of each separated account: the ones of the accounts chosen in the comparison are offered.
+    var separatedSections: [SeparatedAccountMovements] = []
     let toggle: @MainActor (CurrentMonthStore.CheckableItem) async -> Bool
+    /// Points an item of an earlier month, which no screen of the loaded month holds (PUL-388). Throws what
+    /// the server refused with.
+    var toggleEarlier: @MainActor (ReconcileAccountsFlow.Suggestion.Target) async throws -> Void = Self.toggleOnServer
 
     @MainActor
     func check(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
         switch target {
         case .transaction(let transaction): await toggle(.transaction(transaction))
         case .budgetLine(let line): await toggle(.budgetLine(line))
+        }
+    }
+
+    @MainActor
+    func check(_ suggestion: ReconcileAccountsFlow.Suggestion) async throws -> Bool {
+        guard suggestion.earlierMonth != nil else { return await check(suggestion.target) }
+        try await toggleEarlier(suggestion.target)
+        // No store holds that month: its cached detail would show the item unpointed for the next 30 s.
+        BudgetDetailCache.shared.invalidateAll()
+        return true
+    }
+
+    @MainActor
+    private static func toggleOnServer(_ target: ReconcileAccountsFlow.Suggestion.Target) async throws {
+        switch target {
+        case .transaction(let transaction): _ = try await TransactionService.shared.toggleCheck(id: transaction.id)
+        case .budgetLine(let line): _ = try await BudgetLineService.shared.toggleCheck(id: line.id)
         }
     }
 
@@ -34,6 +56,8 @@ struct ReconcileAccountsSheet: View {
     /// The loaded month, read again on every render.
     struct Month {
         let budgetId: String
+        /// The compared month's year: an earlier month of another year says its year.
+        var year: Int?
         let realizedMetrics: BudgetFormulas.RealizedMetrics
         /// « Disponible à dépenser » now.
         let available: Decimal
@@ -49,19 +73,24 @@ struct ReconcileAccountsSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(UserSettingsStore.self) private var userSettingsStore
+    @Environment(AssetStore.self) private var assetStore
+    @Environment(ToastManager.self) private var toastManager
     @State private var flow: ReconcileAccountsFlow
     /// The guide page, shown instead of the form while set; `nil` shows the form.
     @State private var guideSource: ReconcileGuideSource?
     @AppStorage(ReconcileGuideGate.storageKey) private var hasSeenGuide = false
+    /// The comparison's last page, shown once on this device to someone who followed an account (PUL-394).
+    @State private var showsValuesNotice = false
+    @AppStorage(ReconcileValuesNoticeGate.storageKey) private var hasSeenValuesNotice = false
 
     init(
         month: Month,
         checking: ReconciliationChecking,
         dependencies: AddTransactionDependencies = .live,
-        netWorthAccounts: [Asset]? = nil,
+        accountChoices: AccountChoices? = nil,
+        isSeparatedReadFailed: Bool = false,
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = ReconcileFreeAccountsStore.shared.entries,
         restoring draft: ReconcileAccountsFlow.Draft? = nil,
-        statesAccount: Bool,
         onLeave: (@MainActor (ReconcileAccountsFlow.Draft?) -> Void)? = nil,
         onAdjustmentCreated: @escaping @MainActor (Transaction) -> Void
     ) {
@@ -81,10 +110,12 @@ struct ReconcileAccountsSheet: View {
                     properties: completion.analyticsProperties
                 )
             },
-            netWorthAccounts: netWorthAccounts,
+            netWorthAccounts: accountChoices.map { $0.own + $0.owe },
+            separatedAccounts: accountChoices?.separated ?? [],
+            isSeparatedReadFailed: isSeparatedReadFailed,
             freeAccounts: freeAccounts,
             restoring: draft,
-            statesAccount: statesAccount
+            comparedYear: month.year
         ))
     }
 
@@ -97,7 +128,9 @@ struct ReconcileAccountsSheet: View {
                 flow: flow, currency: currency, fedAssetIds: checking.savingAssetIds
             )
         case .comparison:
-            ReconcileCompareStepView(flow: flow, month: month, checking: checking, currency: currency)
+            ReconcileCompareStepView(
+                flow: flow, month: month, checking: checking, currency: currency, close: endComparison
+            )
         }
     }
 
@@ -110,19 +143,15 @@ struct ReconcileAccountsSheet: View {
                 }
                 // No bar title: the guide's own title says it, and « Passer » leaves no room for this long one
                 .navigationBarTitleDisplayMode(.inline)
+            } else if showsValuesNotice {
+                ReconcileValuesNoticeView(hasDefaultAccount: userSettingsStore.defaultAccountId != nil) { dismiss() }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { comparisonTitle }
             } else {
                 currentStep
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .principal) {
-                            // Scaled, then wrapped: the long name never ends in an ellipsis.
-                            Text("Comparer avec mes comptes")
-                                .font(PulpeTypography.headline)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(DesignTokens.TextScale.compact)
-                                .accessibilityAddTraits(.isHeader)
-                        }
+                        comparisonTitle
                         ToolbarItem(placement: .cancellationAction) {
                             leadingButton.disabled(flow.isSubmitting || flow.isChecking)
                         }
@@ -141,14 +170,46 @@ struct ReconcileAccountsSheet: View {
         // Nothing leaves the sheet while a write or a check is in flight, nor by a swipe once a balance is
         // typed: a swipe meant to lower the keyboard would throw them away. The close button still leaves.
         .interactiveDismissDisabled(
-            flow.isSubmitting || flow.isChecking || flow.hasTypedBalance || guideSource == .help
+            flow.isSubmitting || flow.isChecking || (flow.hasTypedBalance && !showsValuesNotice) || guideSource == .help
         )
         .onChange(of: flow.shouldClose(loadedBudgetId: month.budgetId)) { _, shouldClose in
             if shouldClose { dismiss() }
         }
+        .task { await flow.loadEarlier(using: ReconcileEarlierMovements.read(budgetId: month.budgetId)) }
         .onDisappear { onLeave?(flow.draft) }
         .appliesAccountLinks(of: flow)
         .suppressesTips()
+        // The compare step is replaced by the notice in the same update as its own success trigger: it never plays.
+        .sensoryFeedback(.success, trigger: showsValuesNotice) { _, shown in shown }
+    }
+
+    private var comparisonTitle: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            // Scaled, then wrapped: the long name never ends in an ellipsis.
+            Text("Comparer avec mes comptes")
+                .font(PulpeTypography.headline)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// A finished comparison closes the sheet, or, the first time for someone who followed an account,
+    /// first shows the page saying the values no longer move. A page, never a sheet presented while this one closes.
+    private func endComparison() {
+        switch ReconcileValuesNoticeGate.outcome(hasSeen: hasSeenValuesNotice, followedBefore: flow.followedBefore) {
+        case .show:
+            hasSeenValuesNotice = true
+            showsValuesNotice = true
+            // The notice keeps the sheet open until « Compris »: an app lock there must not drop the plan.
+            Task { await flow.applyAccountLinks(into: assetStore, toastManager: toastManager) }
+        case .mark:
+            hasSeenValuesNotice = true
+            dismiss()
+        case .none:
+            dismiss()
+        }
     }
 
     /// Step 1 closes the sheet; step 2 goes back to the balances.
@@ -184,7 +245,6 @@ struct ReconcileAccountsSheet: View {
                     syncingTransactionIds: [], syncingBudgetLineIds: [],
                     toggle: { _ in false }
                 ),
-                statesAccount: true,
                 onAdjustmentCreated: { _ in }
             )
             .environment(ToastManager())

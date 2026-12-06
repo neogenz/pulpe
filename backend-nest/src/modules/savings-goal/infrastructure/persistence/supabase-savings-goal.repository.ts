@@ -4,6 +4,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import {
   savingsGoalDeletionImpactSchema,
+  separatedAccountIds,
   type BudgetLine,
   type BudgetPeriod,
   type LinkedSavingLine,
@@ -15,6 +16,8 @@ import {
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
+import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
+import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -362,6 +365,43 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
             error instanceof ZodError ? error.issues : undefined,
         },
         { cause: error },
+      );
+    }
+  }
+
+  async findSeparatedLineIds(lineIds: string[]): Promise<Set<string>> {
+    if (lineIds.length === 0) return new Set();
+    const supabase = this.supabaseProvider.client;
+    try {
+      const [accounts, lines] = await Promise.all([
+        fetchSideAccounts(supabase, this.supabaseProvider.user.id),
+        fetchRowsByParentIds(lineIds, (ids, from, to) =>
+          supabase
+            .from('budget_line')
+            .select('id, account_id')
+            .in('id', ids)
+            .order('id', { ascending: true })
+            .range(from, to),
+        ),
+      ]);
+      const separatedIds = separatedAccountIds(accounts);
+      return new Set(
+        lines
+          .filter(
+            (line) => line.account_id && separatedIds.has(line.account_id),
+          )
+          .map((line) => line.id),
+      );
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        undefined,
+        {
+          operation: 'findSeparatedLineIds',
+          entityType: 'budget_line',
+          userId: this.supabaseProvider.user.id,
+        },
+        { cause },
       );
     }
   }

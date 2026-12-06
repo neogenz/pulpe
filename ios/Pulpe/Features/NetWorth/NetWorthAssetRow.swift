@@ -8,20 +8,23 @@ struct NetWorthAssetActions {
     let delete: () -> Void
     /// « Utiliser par défaut dans le budget » (PUL-378). `nil` where the entry is not offered.
     var toggleDefault: (() -> Void)?
+    /// « Noter un virement » (PUL-393). `nil` where the entry is not offered.
+    var transfer: (() -> Void)?
 }
 
 /// What a row's ⋮ menu offers (PUL-379): « Modifier » stays there now that a tap opens the detail.
 enum NetWorthRowMenuEntry: Equatable {
-    case edit, toggleDefault, archive, unarchive, delete
+    case edit, transfer, toggleDefault, archive, unarchive, delete
 }
 
 extension Asset {
     /// An archived row is inert: it has no detail (CA15).
     var opensDetail: Bool { archivedAt == nil }
 
-    func rowMenuEntries(offersDefault: Bool) -> [NetWorthRowMenuEntry] {
+    func rowMenuEntries(offersDefault: Bool, offersTransfer: Bool = false) -> [NetWorthRowMenuEntry] {
         let isArchived = archivedAt != nil
         return (isArchived ? [] : [.edit])
+            + (offersTransfer && !isArchived ? [.transfer] : [])
             + (offersDefault ? [.toggleDefault] : [])
             + [isArchived ? .unarchive : .archive, .delete]
     }
@@ -30,13 +33,15 @@ extension Asset {
 /// The default account as « Mon patrimoine » shows it (PUL-378): the badge, and the menu entry
 /// that sets or unsets it. The setting itself lives in `UserSettingsStore`.
 enum NetWorthDefaultAccount {
-    /// An archived element is never the default: archiving clears the setting.
+    /// An archived or separated element is never the default: archiving clears the setting, and a
+    /// separated account can be separated from another device while still stored as the default.
     static func isDefault(_ asset: Asset, defaultId: String?) -> Bool {
-        asset.archivedAt == nil && asset.id == defaultId
+        asset.archivedAt == nil && !asset.separatedFromBudget && asset.id == defaultId
     }
 
-    static func offersMenuEntry(for asset: Asset, flagEnabled: Bool) -> Bool {
-        flagEnabled && asset.archivedAt == nil
+    /// A separated account is never the default (CA5): the shared function decides.
+    static func offersMenuEntry(for asset: Asset, in assets: [Asset], flagEnabled: Bool) -> Bool {
+        flagEnabled && AccountSides.isAccountOffered(assets, request: .defaultAccount, accountId: asset.id)
     }
 
     static func menuTitle(isDefault: Bool) -> String {
@@ -109,7 +114,11 @@ struct NetWorthAssetRow: View {
                         )
                     }
                     ForEach(asset.badges, id: \.self) { badge in
-                        PulpeChip(label: label(of: badge), style: .semantic(.financialOverBudget))
+                        if badge == .separated {
+                            SeparatedBadge()
+                        } else {
+                            PulpeChip(label: label(of: badge), style: .semantic(.financialOverBudget))
+                        }
                     }
                 }
                 .padding(.top, DesignTokens.Spacing.xs)
@@ -144,7 +153,10 @@ struct NetWorthAssetRow: View {
 
     private func menu(_ actions: NetWorthAssetActions) -> some View {
         Menu {
-            ForEach(asset.rowMenuEntries(offersDefault: actions.toggleDefault != nil), id: \.self) { entry in
+            let entries = asset.rowMenuEntries(
+                offersDefault: actions.toggleDefault != nil, offersTransfer: actions.transfer != nil
+            )
+            ForEach(entries, id: \.self) { entry in
                 menuButton(entry, actions)
             }
         } label: {
@@ -159,6 +171,10 @@ struct NetWorthAssetRow: View {
         switch entry {
         case .edit:
             Button(AppLocale.string("Modifier"), systemImage: "pencil", action: actions.edit)
+        case .transfer:
+            Button(AppLocale.string("Noter un virement"), systemImage: "arrow.left.arrow.right") {
+                actions.transfer?()
+            }
         case .toggleDefault:
             Button(
                 NetWorthDefaultAccount.menuTitle(isDefault: isDefault),
@@ -177,6 +193,7 @@ struct NetWorthAssetRow: View {
         switch badge {
         case .overdraft: AppLocale.string("Découvert")
         case .excluded: AppLocale.string("Hors total")
+        case .separated: AppLocale.string("Séparé du budget")
         }
     }
 }

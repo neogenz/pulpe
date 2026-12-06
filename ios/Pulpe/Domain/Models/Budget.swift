@@ -90,10 +90,35 @@ struct BudgetDetailsResponse: Decodable {
     let data: BudgetDetails
 }
 
+/// The movements of one separated account for the month (PUL-389). They are kept out of
+/// `budgetLines` and `transactions`, which every budget total reads.
+struct SeparatedAccountMovements: Decodable, Equatable, Sendable, Identifiable {
+    let accountId: String
+    let accountName: String
+    let budgetLines: [BudgetLine]
+    let transactions: [Transaction]
+
+    var id: String { accountId }
+}
+
+/// What is left to point on the separated accounts in one month before the compared one (PUL-388).
+struct EarlierSeparatedMonth: Decodable, Equatable, Sendable {
+    let budgetId: String
+    let month: Int
+    let year: Int
+    let separatedAccounts: [SeparatedAccountMovements]
+}
+
+struct EarlierSeparatedMovementsResponse: Decodable {
+    let data: [EarlierSeparatedMonth]
+}
+
 struct BudgetDetails: Decodable {
     let budget: Budget
-    let transactions: [Transaction]
-    let budgetLines: [BudgetLine]
+    var transactions: [Transaction]
+    var budgetLines: [BudgetLine]
+    /// Sorted by account name. Absent on an older server: none.
+    var separatedAccounts: [SeparatedAccountMovements] = []
     /// Absent on older backends and `null` until one month has closed: both mean no prior.
     var history: DriftHistory?
     var checkingDays: [String: Int]?
@@ -134,8 +159,54 @@ struct BudgetWithDetails: Decodable {
     let previousBudgetId: String?
     let transactions: [Transaction]
     let budgetLines: [BudgetLine]
+    var separatedAccounts: [SeparatedAccountMovements] = []
     let createdAt: Date
     let updatedAt: Date
+}
+
+extension BudgetDetails {
+    private enum CodingKeys: String, CodingKey {
+        case budget, transactions, budgetLines, separatedAccounts, history, checkingDays
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        budget = try container.decode(Budget.self, forKey: .budget)
+        transactions = try container.decode([Transaction].self, forKey: .transactions)
+        budgetLines = try container.decode([BudgetLine].self, forKey: .budgetLines)
+        separatedAccounts = try container.decodeIfPresent(
+            [SeparatedAccountMovements].self, forKey: .separatedAccounts
+        ) ?? []
+        history = try container.decodeIfPresent(DriftHistory.self, forKey: .history)
+        checkingDays = try container.decodeIfPresent([String: Int].self, forKey: .checkingDays)
+    }
+}
+
+extension BudgetWithDetails {
+    private enum CodingKeys: String, CodingKey {
+        case id, month, year, description, templateId, endingBalance, rollover, remaining
+        case previousBudgetId, transactions, budgetLines, separatedAccounts, createdAt, updatedAt
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        month = try container.decode(Int.self, forKey: .month)
+        year = try container.decode(Int.self, forKey: .year)
+        description = try container.decode(String.self, forKey: .description)
+        templateId = try container.decode(String.self, forKey: .templateId)
+        endingBalance = try container.decodeIfPresent(Decimal.self, forKey: .endingBalance)
+        rollover = try container.decode(Decimal.self, forKey: .rollover)
+        remaining = try container.decode(Decimal.self, forKey: .remaining)
+        previousBudgetId = try container.decodeIfPresent(String.self, forKey: .previousBudgetId)
+        transactions = try container.decode([Transaction].self, forKey: .transactions)
+        budgetLines = try container.decode([BudgetLine].self, forKey: .budgetLines)
+        separatedAccounts = try container.decodeIfPresent(
+            [SeparatedAccountMovements].self, forKey: .separatedAccounts
+        ) ?? []
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
 }
 
 // MARK: - Sparse Fieldsets (Dashboard optimized)

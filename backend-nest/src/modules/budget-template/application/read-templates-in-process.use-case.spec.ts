@@ -19,7 +19,9 @@ const budgets = [{ id: 'budget-1', month: 10, year: 2026, description: '' }];
 describe('ReadTemplatesInProcessUseCase', () => {
   const findAll = { execute: mock(async () => []) };
   const findTemplate = { execute: mock(async () => template) };
-  const findLines = { execute: mock(async () => lines) };
+  const findLines = {
+    execute: mock(async () => ({ lines, separatedAccounts: [] })),
+  };
   const checkUsage = {
     execute: mock(async () => ({
       isUsed: true,
@@ -39,6 +41,7 @@ describe('ReadTemplatesInProcessUseCase', () => {
     await expect(port.get('template-1')).resolves.toEqual({
       template,
       lines,
+      separatedAccounts: [],
       months: budgets,
     });
 

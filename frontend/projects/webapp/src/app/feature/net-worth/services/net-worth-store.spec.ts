@@ -19,6 +19,7 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
     currency: 'CHF',
     direction: 'own',
     inPulpe: true,
+    separatedFromBudget: false,
     archivedAt: null,
     recordedValue: 1000,
     latestValue: 1000,
@@ -46,6 +47,7 @@ const netWorth: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
+  rates: {},
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -84,6 +86,11 @@ describe('NetWorthStore', () => {
         }),
       ),
       updateCategory$: vi.fn(),
+      createTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      updateTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      deleteTransfer$: vi
+        .fn()
+        .mockReturnValue(of({ success: true, message: 'ok' })),
     };
 
     TestBed.configureTestingModule({
@@ -127,6 +134,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 150,
       },
       category: { id: CHECKING },
@@ -146,6 +154,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 500,
       },
       category: { name: 'Placements' },
@@ -170,6 +179,7 @@ describe('NetWorthStore', () => {
           currency: 'CHF',
           direction: 'own',
           inPulpe: false,
+          separatedFromBudget: false,
           value: 500,
         },
         category: { name: 'Placements' },
@@ -221,7 +231,7 @@ describe('NetWorthStore', () => {
     });
   });
 
-  it('drops a second write while the first is in flight', async () => {
+  it('drops a second write while the first is in flight, and refuses a form save instead of reporting it saved', async () => {
     const pending = new Subject<{
       success: true;
       data: { recordedAt: string };
@@ -230,7 +240,10 @@ describe('NetWorthStore', () => {
 
     const first = store.saveAsset(ASSET_ID, { value: 100 });
     expect(store.isSaving()).toBe(true);
-    await store.saveAsset(ASSET_ID, { value: 100 });
+    await expect(store.saveAsset(ASSET_ID, { value: 100 })).rejects.toThrow(
+      'in flight',
+    );
+    await store.setArchived(ASSET_ID, true);
     pending.next({
       success: true,
       data: { recordedAt: '2026-11-03T10:00:00.000Z' },
@@ -263,5 +276,32 @@ describe('NetWorthStore', () => {
     await expect(store.renameCategory(CHECKING, 'Épargne')).rejects.toBe(
       refusal,
     );
+  });
+
+  it('writes a transfer, edits it and removes it through the API', async () => {
+    const transfer = {
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    };
+    await store.addTransfer(transfer);
+    await store.updateTransfer(ASSET_ID, { amount: 700 });
+    await store.removeTransfer(ASSET_ID);
+
+    expect(api['createTransfer$']).toHaveBeenCalledWith(transfer);
+    expect(api['updateTransfer$']).toHaveBeenCalledWith(ASSET_ID, {
+      amount: 700,
+    });
+    expect(api['deleteTransfer$']).toHaveBeenCalledWith(ASSET_ID);
+  });
+
+  it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {
+    await store.addTransfer({
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    });
+
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 });

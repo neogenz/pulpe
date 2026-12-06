@@ -1,24 +1,11 @@
 import SwiftUI
 
-/// What the « Compte » of a movement may be, given the element it is also linked to (PUL-378).
+/// What the « Compte » of a movement sends and starts on (PUL-378).
 enum AccountLink {
-    /// The default account as a start value: still active, and never the element the movement
-    /// already feeds, repays or draws from (CA45).
+    /// The default account as a start value: still offered (not archived, not separated).
     @MainActor
-    static func start(defaultId: String?, link: String?, store: AssetStore) -> String? {
-        let active = store.activeAssetId(defaultId)
-        return active == link ? nil : active
-    }
-
-    /// The same element cannot be both (CA25): the API refuses it too.
-    static func conflicts(account: String?, link: String?) -> Bool {
-        account != nil && account == link
-    }
-
-    /// A link that lands on the prefilled account puts the account back on « Aucun » (CA45); one
-    /// the user chose on purpose stays, and is refused with a message instead.
-    static func afterLinkChange(account: String?, link: String?, defaultId: String?) -> String? {
-        conflicts(account: account, link: link) && account == defaultId ? nil : account
+    static func start(defaultId: String?, store: AssetStore) -> String? {
+        store.offeredDefaultAccountId(defaultId)
     }
 
     /// What a creation sends. Nothing until the field has shown, so with the flag off the body
@@ -38,33 +25,47 @@ enum AccountLink {
     static func onUpdate(lineId: String?, initial: String?, account: String?) -> String?? {
         lineId == nil ? assetLinkChange(initial: initial, current: account) : nil
     }
-
-    /// Keeps the action and names the element chosen twice (CA25).
-    static func conflictMessage(name: String) -> String {
-        AppLocale.string("Choisis un autre compte : « \(name) » est déjà l'élément lié.")
-    }
 }
 
 /// Form field that says which net-worth element a movement moves once pointed (PUL-378):
-/// « Aucun », then what I have, then what I owe. Renders nothing when the `net_worth` flag is
+/// « Aucun », then what I have, what I owe, and the separated accounts the shared rule offers. Renders nothing when the `net_worth` flag is
 /// off or no element is active, so callers place it unconditionally. `selection` is the element
 /// id (`nil` = « Aucun »).
 struct AccountPickerField: View {
     @Binding var selection: String?
     var title = AppLocale.string("Compte")
-    /// The « Versée sur » / « Dette remboursée » / « Tiré de » element.
+    /// The « Versée sur » / « Dette remboursée » / « Tiré de » element: never offered as « Compte ».
     var link: String?
+    /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered (CA3).
+    var counterpartId: String?
     /// Starts on the default account once the elements are loaded (creation only): `nil` never
     /// prefills. The sheet owns the flag, because the field leaves the screen and comes back
     /// (a prévision picked then dropped) and must not prefill over « Aucun » a second time.
     var didPrefill: Binding<Bool>?
     /// Alone in its own card, or a bare row for a `List`.
     var style: FormRowStyle = .standalone
+    /// The « Compte par défaut » setting: never a separated account (CA5).
+    var isDefaultAccountSetting = false
+    /// The list the shared rules ask for, instead of the « Compte » one (« De », « Vers », the funding
+    /// account of a new account: PUL-393).
+    var request: AccountListRequest?
+    /// The empty choice's name; `nil` leaves it out, so a choice is always made.
+    var noneTitle: String? = AppLocale.string("Aucun")
+    /// Shown, disabled, when the list is empty.
+    var emptyTitle: String?
 
     @Environment(AssetStore.self) private var store
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(UserSettingsStore.self) private var settings
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var choices: AccountChoices {
+        store.accountChoices(
+            request ?? (isDefaultAccountSetting
+                ? .defaultAccount
+                : .account(selectedId: selection, counterpartId: counterpartId, linkedId: link))
+        )
+    }
 
     private var selectedAsset: Asset? {
         guard let selection else { return nil }
@@ -74,12 +75,6 @@ struct AccountPickerField: View {
     /// Absent with the flag off, or with no element to choose from (CA2, CA28).
     static func isShown(flagEnabled: Bool, store: AssetStore) -> Bool {
         flagEnabled && !store.activeAssets.isEmpty
-    }
-
-    private var conflictMessage: String? {
-        guard AccountLink.conflicts(account: selection, link: link),
-              let name = selectedAsset?.name else { return nil }
-        return AccountLink.conflictMessage(name: name)
     }
 
     private var isShown: Bool {
@@ -92,39 +87,42 @@ struct AccountPickerField: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 if isShown {
                     if style == .standalone {
-                        FormCard { menu }
+                        FormCard { field }
                     } else {
-                        menu
-                    }
-                    if let conflictMessage {
-                        Text(conflictMessage)
-                            .font(PulpeTypography.footnote)
-                            .foregroundStyle(Color.destructivePrimary)
+                        field
                     }
                 }
-            }
-            // The message appears below a menu VoiceOver has just closed: said aloud, or the
-            // save button turns disabled with no reason given.
-            .onChange(of: conflictMessage) { _, message in
-                if let message { AccessibilityNotification.Announcement(message).post() }
             }
             .task {
                 await store.loadIfNeeded()
                 guard let didPrefill, !didPrefill.wrappedValue else { return }
                 didPrefill.wrappedValue = true
                 if selection == nil {
-                    selection = AccountLink.start(defaultId: settings.defaultAccountId, link: link, store: store)
+                    selection = AccountLink.start(defaultId: settings.defaultAccountId, store: store)
                 }
             }
         }
     }
 
+    /// The menu, or its disabled stand-in when nothing can be chosen and the caller says so.
+    @ViewBuilder
+    private var field: some View {
+        if let emptyTitle, choices.isEmpty {
+            label(value: emptyTitle, isPlaceholder: true)
+                .accessibilityElement(children: .combine)
+                .disabled(true)
+        } else {
+            menu
+        }
+    }
+
     private var menu: some View {
-        let none = AppLocale.string("Aucun")
+        let none = noneTitle ?? AppLocale.string("Choisir")
         return Menu {
-            savingsGoalPickerButton(title: none, isSelected: selection == nil) { selection = nil }
-            section(AppLocale.string("Ce que j'ai"), direction: .own)
-            section(AppLocale.string("Ce que je dois"), direction: .owe)
+            if let noneTitle {
+                savingsGoalPickerButton(title: noneTitle, isSelected: selection == nil) { selection = nil }
+            }
+            AccountChoiceSections(choices: choices, selection: $selection)
         } label: {
             label(value: selectedAsset?.name ?? none, isPlaceholder: selectedAsset == nil)
         }
@@ -170,19 +168,5 @@ struct AccountPickerField: View {
 
     private var rowTitle: some View {
         Text(title).font(PulpeTypography.listRowTitle).foregroundStyle(Color.textPrimary)
-    }
-
-    @ViewBuilder
-    private func section(_ name: String, direction: AssetDirection) -> some View {
-        let assets = store.accountChoices(direction: direction, keeping: selection)
-        if !assets.isEmpty {
-            Section(name) {
-                ForEach(assets) { asset in
-                    savingsGoalPickerButton(title: asset.name, isSelected: asset.id == selection) {
-                        selection = asset.id
-                    }
-                }
-            }
-        }
     }
 }

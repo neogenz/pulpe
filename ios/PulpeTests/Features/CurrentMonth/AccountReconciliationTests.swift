@@ -100,7 +100,7 @@ struct AccountReconciliationTests {
     @Test("accounts equal to the checked balance to the cent are up to date")
     func verdict_sameCents_isUpToDate() throws {
         let realized = try #require(Decimal(string: "0.3"))
-        #expect(AccountReconciliation.difference(totalCents: 30, realizedBalance: realized) == 0)
+        #expect(AccountReconciliation.bankBreakdown(totalCents: 30, realizedBalance: realized, chosen: []).gap == 0)
         #expect(AccountReconciliation.verdict(totalCents: 30, realizedBalance: realized) == .upToDate)
     }
 
@@ -114,7 +114,8 @@ struct AccountReconciliationTests {
     func verdict_oneCentMore_isIncome() throws {
         let realized = try #require(Decimal(string: "1250.40"))
         let cent = try #require(Decimal(string: "0.01"))
-        #expect(AccountReconciliation.difference(totalCents: 125_041, realizedBalance: realized) == cent)
+        let gap = AccountReconciliation.bankBreakdown(totalCents: 125_041, realizedBalance: realized, chosen: []).gap
+        #expect(gap == cent)
         #expect(
             AccountReconciliation.verdict(totalCents: 125_041, realizedBalance: realized)
                 == .adjustment(kind: .income, amount: cent)
@@ -125,7 +126,8 @@ struct AccountReconciliationTests {
     func verdict_oneCentLess_isExpense() throws {
         let realized = try #require(Decimal(string: "1250.40"))
         let cent = try #require(Decimal(string: "0.01"))
-        #expect(AccountReconciliation.difference(totalCents: 125_039, realizedBalance: realized) == -cent)
+        let gap = AccountReconciliation.bankBreakdown(totalCents: 125_039, realizedBalance: realized, chosen: []).gap
+        #expect(gap == -cent)
         #expect(
             AccountReconciliation.verdict(totalCents: 125_039, realizedBalance: realized)
                 == .adjustment(kind: .expense, amount: cent)
@@ -191,6 +193,7 @@ struct AccountReconciliationTests {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
 
         #expect(body?["budgetLineId"] == nil)
+        #expect(body?.keys.contains("accountId") == false)
         #expect(body?["checkedAt"] != nil)
         #expect(body?["kind"] as? String == "income")
     }
@@ -408,9 +411,9 @@ extension AccountReconciliationTests {
 
     @Test("the « Solde pointé » alone is compared: -1 832.48 against -1 862 on the accounts")
     func comparisonScreen_comparesTheRealizedBalanceAlone() throws {
-        let gap = AccountReconciliation.difference(
-            totalCents: -186_200, realizedBalance: try #require(Decimal(string: "-1832.48"))
-        )
+        let gap = AccountReconciliation.bankBreakdown(
+            totalCents: -186_200, realizedBalance: try #require(Decimal(string: "-1832.48")), chosen: []
+        ).gap
 
         #expect(gap == (try #require(Decimal(string: "-29.52"))))
         #expect(AccountReconciliation.comparisonScreen(

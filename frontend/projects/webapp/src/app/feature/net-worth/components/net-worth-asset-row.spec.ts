@@ -7,6 +7,14 @@ import {
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Asset } from 'pulpe-shared';
+import {
+  CHANTIER_LYON_TRANSFER,
+  COMPTE_COURANT,
+  CHANTIER_DUPONT,
+  CREDIT_AUTO,
+  OLD_ACCOUNT,
+  TRANSFER_ASSETS,
+} from '@app/testing/net-worth-fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
@@ -17,6 +25,7 @@ const asset: Asset = {
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 1234.5,
   latestValue: 1234.5,
@@ -36,6 +45,7 @@ const asset: Asset = {
           [categoryName]="categoryName()"
           [busy]="busy()"
           [isDefault]="isDefault()"
+          [accounts]="accounts()"
           (action)="events.push($event)"
         />
       </li>
@@ -47,6 +57,7 @@ class HostComponent {
   readonly categoryName = signal<string | null>(null);
   readonly busy = signal(false);
   readonly isDefault = signal(false);
+  readonly accounts = signal<readonly Asset[]>([]);
   readonly events: AssetRowEvent[] = [];
 }
 
@@ -338,12 +349,78 @@ describe('NetWorthAssetRow', () => {
       );
     });
 
+    it('CA3: an account set apart carries the badge « Séparé du budget »', () => {
+      render({ separatedFromBudget: true });
+      expect(text('asset-separated-chip')).toBe('Séparé du budget');
+      render({ separatedFromBudget: false });
+      expect(text('asset-separated-chip')).toBeNull();
+    });
+
+    it('CA5: an account set apart is never offered as the default account', () => {
+      render({ separatedFromBudget: true });
+
+      openMenu();
+
+      expect(defaultEntry()).toBeNull();
+    });
+
     it('offers no default entry on an archived item', () => {
       render({ archivedAt: '2026-10-01T08:00:00.000Z' });
 
       openMenu();
 
       expect(defaultEntry()).toBeNull();
+    });
+  });
+
+  describe('« Noter un virement » (PUL-393)', () => {
+    const menuEntries = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[mat-menu-item]')).map(
+        (entry) => entry.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    const openFor = (
+      row: Asset,
+      accounts: readonly Asset[] = TRANSFER_ASSETS,
+    ) => {
+      fixture.componentInstance.accounts.set(accounts);
+      render(row);
+      fixture.nativeElement
+        .querySelector('[data-testid="asset-row-menu-button"]')
+        .click();
+      fixture.detectChanges();
+    };
+
+    it('CA1: comes right after « Modifier » and emits transfer', () => {
+      openFor(COMPTE_COURANT);
+
+      const entries = menuEntries();
+      const edit = entries.findIndex((entry) => entry?.includes('Modifier'));
+      expect(entries[edit + 1]).toContain('Noter un virement');
+      document
+        .querySelector<HTMLElement>('[data-testid="asset-transfer-action"]')!
+        .click();
+      expect(fixture.componentInstance.events.at(-1)?.action).toBe('transfer');
+    });
+
+    it.each([
+      ['a debt', CREDIT_AUTO],
+      ['an archived account', OLD_ACCOUNT],
+      ['an account with no other in its currency', CHANTIER_LYON_TRANSFER],
+    ])('CA1: is absent on %s', (_label, row) => {
+      openFor(row);
+
+      expect(
+        document.querySelector('[data-testid="asset-transfer-action"]'),
+      ).toBeNull();
+    });
+
+    it('CA5: stays on a separated account while another one shares its currency', () => {
+      openFor(CHANTIER_DUPONT, [COMPTE_COURANT, CHANTIER_DUPONT]);
+
+      expect(
+        document.querySelector('[data-testid="asset-transfer-action"]'),
+      ).not.toBeNull();
     });
   });
 });

@@ -16,7 +16,9 @@ struct BudgetLineEditImpactTests {
 
     @Test func raise_aboveSpent_onlyThePartAboveSpendingLeaves() {
         let (ledger, line) = Self.month(spent: 664.20)
-        let impact = BudgetLineEditImpact.compute(ledger: ledger, line: line, amount: 700, kind: .expense)
+        let impact = BudgetLineEditImpact.compute(
+            ledger: ledger, line: line, amount: 700, kind: .expense, place: (nil, nil)
+        )
         #expect(impact.figures.before == 4335.80)
         #expect(impact.figures.after == 4300)
         #expect(impact.figures.delta == -35.80)
@@ -26,7 +28,9 @@ struct BudgetLineEditImpactTests {
 
     @Test func lower_aboveSpent_onlyTheUnspentPartComesBack() {
         let (ledger, line) = Self.month(spent: 500)
-        let impact = BudgetLineEditImpact.compute(ledger: ledger, line: line, amount: 400, kind: .expense)
+        let impact = BudgetLineEditImpact.compute(
+            ledger: ledger, line: line, amount: 400, kind: .expense, place: (nil, nil)
+        )
         #expect(impact.figures.delta == 100)
         #expect(impact.figures.tone == .ok)
         #expect(impact.isCutBySpending)
@@ -34,7 +38,9 @@ struct BudgetLineEditImpactTests {
 
     @Test func raise_stillBelowSpent_disponibleDoesNotMove() {
         let (ledger, line) = Self.month(spent: 664.20)
-        let impact = BudgetLineEditImpact.compute(ledger: ledger, line: line, amount: 650, kind: .expense)
+        let impact = BudgetLineEditImpact.compute(
+            ledger: ledger, line: line, amount: 650, kind: .expense, place: (nil, nil)
+        )
         #expect(impact.figures.delta == 0)
         #expect(impact.figures.tone == .neutral)
         #expect(impact.note(currency: .chf) != nil)
@@ -42,14 +48,18 @@ struct BudgetLineEditImpactTests {
 
     @Test func sameAmount_nothingMovesAndNoNote() {
         let (ledger, line) = Self.month(spent: 664.20)
-        let impact = BudgetLineEditImpact.compute(ledger: ledger, line: line, amount: 600, kind: .expense)
+        let impact = BudgetLineEditImpact.compute(
+            ledger: ledger, line: line, amount: 600, kind: .expense, place: (nil, nil)
+        )
         #expect(impact.figures.delta == 0)
         #expect(impact.note(currency: .chf) == nil)
     }
 
     @Test func raise_withoutSpending_wholeRaiseLeavesWithoutNote() {
         let (ledger, line) = Self.month(spent: 0)
-        let impact = BudgetLineEditImpact.compute(ledger: ledger, line: line, amount: 700, kind: .expense)
+        let impact = BudgetLineEditImpact.compute(
+            ledger: ledger, line: line, amount: 700, kind: .expense, place: (nil, nil)
+        )
         #expect(impact.figures.delta == -100)
         #expect(impact.note(currency: .chf) == nil)
     }

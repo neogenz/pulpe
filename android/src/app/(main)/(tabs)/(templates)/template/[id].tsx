@@ -37,6 +37,7 @@ import { Amount } from "@/core/ui/amount";
 import { RADIUS, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
+import { monthOf } from "@/features/budget-details/month-impact";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 import { useNow } from "@/features/current-month/current-month-queries";
 import { TemplateFormSheet } from "@/features/templates/components/template-form-sheet";
@@ -52,6 +53,7 @@ import {
 import {
   propagationBudgetCount,
   propagationCurrentPeriod,
+  templateLineCount,
 } from "@/features/templates/template-vm";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
@@ -99,11 +101,7 @@ export default function TemplateDetailScreen() {
   const monthLedger =
     currentPeriodNow === null || currentBudget.data === undefined
       ? null
-      : {
-          lines: currentBudget.data.budgetLines,
-          transactions: currentBudget.data.transactions,
-          rollover: currentBudget.data.budget.rollover ?? 0,
-        };
+      : monthOf(currentBudget.data);
   const goals = useSavingsGoals();
   const goalIds = useMemo(
     () => new Set((goals.data ?? []).map((goal) => goal.id)),
@@ -165,7 +163,8 @@ export default function TemplateDetailScreen() {
     );
   }
 
-  const list = lines.data ?? [];
+  const list = lines.data?.lines ?? [];
+  const separatedLines = lines.data?.separatedAccounts ?? [];
   const totals = BudgetFormulas.calculateTemplateTotals(list);
   const financialOverBudget = financial.overBudget;
   const isUsageReady = usage.data !== undefined && !usage.isError;
@@ -283,7 +282,7 @@ export default function TemplateDetailScreen() {
           </Text>
         </View>
 
-        {list.length === 0 ? (
+        {list.length === 0 && separatedLines.length === 0 ? (
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -297,6 +296,7 @@ export default function TemplateDetailScreen() {
           >
             <TemplateLines
               lines={list}
+              separatedAccounts={separatedLines}
               currency={currency}
               goalIds={goalIds}
               isDeleting={removeLine.isPending || !isUsageReady}
@@ -477,7 +477,10 @@ export default function TemplateDetailScreen() {
           <Dialog.Content>
             <Text variant="bodyMedium">
               {t("templates.detail.deleteTemplateBody", {
-                count: list.length,
+                count: templateLineCount({
+                  lines: list,
+                  separatedAccounts: separatedLines,
+                }),
               })}
             </Text>
             {removeTemplate.isError && (

@@ -34,11 +34,20 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
+const accountDto: TemplateLineCreateWithoutTemplateId = {
+  name: 'Carreleur',
+  amount: 3000,
+  kind: 'expense',
+  recurrence: 'fixed',
+  description: '',
+};
+
 describe('CreateTemplateLineUseCase', () => {
   let useCase: CreateTemplateLineUseCase;
   let mockRepo: {
     validateAccess: ReturnType<typeof jest.fn>;
     insertLine: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
   };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
 
@@ -46,6 +55,32 @@ describe('CreateTemplateLineUseCase', () => {
     mockRepo = {
       validateAccess: jest.fn().mockResolvedValue(undefined),
       insertLine: jest.fn().mockResolvedValue(mockTemplateLine),
+      findSideAccounts: jest.fn().mockResolvedValue([
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-777777777777',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: true,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-888888888888',
+          direction: 'own',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+          separatedFromBudget: false,
+        },
+      ]),
     };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
@@ -162,5 +197,60 @@ describe('CreateTemplateLineUseCase', () => {
     await useCase.execute('template-1', dto, mockUser);
 
     expect(mockCurrency.overrideExchangeRate).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a separated account', async () => {
+    const accountId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+    await useCase.execute('template-1', { ...accountDto, accountId }, mockUser);
+
+    expect(mockRepo.insertLine).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId }),
+    );
+  });
+
+  it('refuses an archived account and inserts nothing', async () => {
+    await expect(
+      useCase.execute(
+        'template-1',
+        {
+          ...accountDto,
+          accountId: '8a0f6c80-1234-4e5f-89ab-888888888888',
+        },
+        mockUser,
+      ),
+    ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+    expect(mockRepo.insertLine).not.toHaveBeenCalled();
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const dto = {
+      name: 'Courses',
+      amount: 100,
+      kind: 'expense' as const,
+      recurrence: 'fixed' as const,
+      description: '',
+    };
+
+    it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          'template-1',
+          { ...dto, assetId: '8a0f6c80-1234-4e5f-89ab-555555555555' },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insertLine).not.toHaveBeenCalled();
+    });
+
+    it('accepts a Dépense « Versée sur » a separated account', async () => {
+      await useCase.execute(
+        'template-1',
+        { ...dto, assetId: '8a0f6c80-1234-4e5f-89ab-777777777777' },
+        mockUser,
+      );
+
+      expect(mockRepo.insertLine).toHaveBeenCalled();
+    });
   });
 });

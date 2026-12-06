@@ -3,7 +3,7 @@
   "buildCommand": "pnpm build:shared && turbo build --filter=pulpe-frontend && pnpm --filter=pulpe-frontend upload:sourcemaps",
   "outputDirectory": "frontend/dist/webapp/browser",
   "installCommand": "pnpm install --frozen-lockfile --filter=pulpe-frontend --filter=pulpe-shared --ignore-scripts",
-  "ignoreCommand": "[ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- frontend shared vercel.json .vercelignore package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json .npmrc .nvmrc",
+  "ignoreCommand": "git cat-file -e \"$VERCEL_GIT_PREVIOUS_SHA^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- frontend shared vercel.json .vercelignore package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json .npmrc .nvmrc",
   "framework": "angular",
   "redirects": [
     {

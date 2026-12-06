@@ -45,13 +45,19 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
+const CHANTIER_ID = '8a0f6c80-1234-4e5f-89ab-777777777777';
+const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
+
 describe('CreateBudgetLineUseCase', () => {
   let useCase: CreateBudgetLineUseCase;
   let mockRepo: { insert: ReturnType<typeof jest.fn> };
   let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockUserRepo: { findDefaultAccountId: ReturnType<typeof jest.fn> };
+  let mockUserRepo: {
+    findDefaultAccountId: ReturnType<typeof jest.fn>;
+    findSideAccounts: ReturnType<typeof jest.fn>;
+  };
 
   beforeEach(async () => {
     mockRepo = {
@@ -64,7 +70,41 @@ describe('CreateBudgetLineUseCase', () => {
     mockBudget = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
-    mockUserRepo = { findDefaultAccountId: jest.fn().mockResolvedValue(null) };
+    mockUserRepo = {
+      findDefaultAccountId: jest.fn().mockResolvedValue(null),
+      findSideAccounts: jest.fn().mockResolvedValue([
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+          direction: 'owe',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-666666666666',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: '8a0f6c80-1234-4e5f-89ab-555555555555',
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: false,
+        },
+        {
+          id: CHANTIER_ID,
+          direction: 'own',
+          archivedAt: null,
+          separatedFromBudget: true,
+        },
+        {
+          id: ARCHIVED_ID,
+          direction: 'own',
+          archivedAt: '2026-10-01T00:00:00.000Z',
+          separatedFromBudget: false,
+        },
+      ]),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -147,6 +187,30 @@ describe('CreateBudgetLineUseCase', () => {
 
     expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(compteCourantId);
     expect(mockRepo.insert.mock.calls[1][0].accountId).toBeNull();
+  });
+
+  describe('account choice (PUL-388)', () => {
+    const base = {
+      budgetId: '123e4567-e89b-12d3-a456-426614174001',
+      name: 'Carreleur',
+      amount: 3000,
+      kind: 'expense' as const,
+      recurrence: 'fixed' as const,
+      isManuallyAdjusted: false,
+    };
+
+    it('accepts a separated account', async () => {
+      await useCase.execute({ ...base, accountId: CHANTIER_ID }, mockUser);
+
+      expect(mockRepo.insert.mock.calls[0][0].accountId).toBe(CHANTIER_ID);
+    });
+
+    it('refuses an archived account and writes nothing', async () => {
+      await expect(
+        useCase.execute({ ...base, accountId: ARCHIVED_ID }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insert).not.toHaveBeenCalled();
+    });
   });
 
   describe('default account (PUL-378)', () => {
@@ -289,5 +353,35 @@ describe('CreateBudgetLineUseCase', () => {
     );
 
     expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const base = {
+      budgetId: '123e4567-e89b-12d3-a456-426614174001',
+      name: 'Courses',
+      amount: 100,
+      recurrence: 'fixed' as const,
+      isManuallyAdjusted: false,
+    };
+
+    it('refuses a Dépense « Versée sur » an account of the budget and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          { ...base, kind: 'expense', assetId: livretId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.insert).not.toHaveBeenCalled();
+    });
+
+    it('accepts a Dépense « Versée sur » a separated account', async () => {
+      await useCase.execute(
+        { ...base, kind: 'expense', assetId: CHANTIER_ID },
+        mockUser,
+      );
+
+      expect(mockRepo.insert.mock.calls[0][0].assetId).toBe(CHANTIER_ID);
+    });
   });
 });

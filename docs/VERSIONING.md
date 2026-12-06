@@ -133,6 +133,15 @@ Hors ces cas, `MIN_*` reste figé. Une release web classique ne modifie aucune v
 de version ; l'iOS continue d'utiliser son fallback `LATEST_IOS_VERSION`, tandis que
 `LATEST_ANDROID_VERSION` suit manuellement la version réellement disponible sur Play.
 
+### Planchers en attente
+
+Un plancher en attente est un relèvement de `MIN_*` que la release suivante doit proposer, sans le faire d'avance. Chaque entrée dit quelle version le déclenche et pourquoi ; on la retire une fois le plancher relevé.
+
+- **PUL-388 (séparer un compte de mon budget).** La version qui livre l'epic doit devenir le minimum iOS et Android. Raison : les apps plus anciennes proposent encore les comptes séparés dans « Compte », et un mouvement qu'elles y mettent quitte le budget sans qu'elles le sachent ; elles enregistrent aussi encore le solde tapé comme valeur du compte, et leur « Modifier » d'un compte qui porte un compte séparé (« Son argent est sur ») enregistre le solde bancaire tapé entier, si bien que l'argent séparé compte deux fois ; elles appellent « Dette remboursée » une Dépense versée sur un compte et y affichent l'aide d'une dette, et leur Épargne ou Revenu avec un compte d'en face sur un « Compte » séparé est refusé (400).
+  - `MIN_IOS_VERSION` peut s'armer d'avance : le plancher servi est borné par la version App Store téléchargeable.
+  - `MIN_ANDROID_VERSION` ne se relève qu'après la disponibilité sur Play, jamais avant.
+  - Rien n'est relevé par le code ni par la release sans confirmation explicite.
+
 ### Procédure de rollout
 
 1. **Publier la cible AVANT le bump de son `MIN_*`.** La webapp doit déjà être publique sur Vercel. La version Android doit déjà être disponible sur Play pour l'audience concernée avant de relever `MIN_ANDROID_VERSION`. Côté iOS, le plancher servi est borné par la version App Store réellement téléchargeable.

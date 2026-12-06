@@ -141,6 +141,35 @@ describe('ExcelExportService', () => {
       });
     });
 
+    it('should write each separated account after the month, outside every SUM range', async () => {
+      const response = createExportResponse({
+        budgetLines: [createMockBudgetLine({ id: 'line-1', amount: 100 })],
+        separatedAccounts: [
+          {
+            accountId: '00000000-0000-4000-8000-000000000001',
+            accountName: 'Chantier Dupont',
+            budgetLines: [
+              createMockBudgetLine({ id: 'sep-line', amount: 9000 }),
+            ],
+            transactions: [createMockTransaction({ id: 'sep-tx', amount: 40 })],
+          },
+        ],
+      });
+
+      const rows = (await service.buildSheets(response))[0].data;
+
+      const titleIndex = rows.findIndex((row) =>
+        String(row[0]).startsWith('Chantier Dupont'),
+      );
+      const sumRows = rows.flatMap((row, index) =>
+        row.some((cell) => (cell as { type?: string })?.type === 'Formula')
+          ? [index]
+          : [],
+      );
+      expect(titleIndex).toBeGreaterThan(Math.max(...sumRows));
+      expect(rows.length).toBe(titleIndex + 5);
+    });
+
     it('should omit both totals when the budget holds no line and no transaction', async () => {
       const sheets = await service.buildSheets(createExportResponse({}));
 

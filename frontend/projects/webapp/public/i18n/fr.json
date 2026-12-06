@@ -804,7 +804,12 @@
       "error": "La pioche n'a pas marché — rien n'a changé, tu peux réessayer."
     },
     "viewModeLabel": "Mode d'affichage",
-    "transactionActions": "Actions"
+    "transactionActions": "Actions",
+    "separatedAccount": {
+      "badge": "Séparé du budget",
+      "notCounted": "Ne compte pas dans Disponible à dépenser",
+      "totals": "Entrées {{income}} · Sorties {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "Pointer {{ name }}",
@@ -1189,7 +1194,6 @@
         "own": "J'ai",
         "owe": "Je dois",
         "remove": "Retirer {{ name }} de la liste",
-        "linkedCaption": "Mis à jour dans Mon patrimoine, où il vaut aujourd'hui {{amount}}.",
         "cardCaption": "Tout ce que tu dois, achats récents compris. Pas ta limite.",
         "cardHelp": "Tu paies aussi par carte de crédit, PayPal ou Klarna ?",
         "addOwe": "Ajouter ce que je dois",
@@ -1204,11 +1208,17 @@
           "newHint": "Juste pour comparer",
           "oweTitle": "Une somme que je dois",
           "oweHint": "PayPal, Klarna, facture programmée",
-          "fromNetWorth": "Depuis Mon patrimoine",
-          "fromNetWorthHint": "Mis à jour avec ce que tu tapes"
+          "fromNetWorth": "Depuis Mon patrimoine"
+        },
+        "separated": {
+          "question": "Une partie de cet argent est à un compte séparé ?",
+          "choose": "Choisir",
+          "title": "Comptes séparés",
+          "hint": "Coche ceux dont l'argent est sur un compte que tu compares.",
+          "ok": "OK"
         }
       },
-      "balancesNotSaved": "Comparaison faite, mais je n'ai pas pu enregistrer tes soldes dans Mon patrimoine.",
+      "balancesNotSaved": "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
       "compare": {
         "stepLabel": "Étape 2 sur 2",
         "less": "Tes comptes ont {{ amount }} de moins que Pulpe",
@@ -1249,7 +1259,16 @@
         "toSpend": "À dépenser ce mois",
         "finish": "Terminer",
         "entryName": "Écart avec mes comptes",
-        "seeOtherReasons": "Voir les autres raisons"
+        "seeOtherReasons": "Voir les autres raisons",
+        "atBank": "À la banque",
+        "separatedLine": "Dont {{ name }}",
+        "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
+        "separatedRetry": "Réessayer",
+        "forBudget": "Pour ton budget",
+        "gapMatchesOne": "{{name}} vaut {{amount}} : son argent est sur ce compte ?",
+        "gapMatchesMany": "{{name}} vaut {{amount}} : son argent est sur un de ces comptes ?",
+        "gapMatchesTake": "Oui, le retirer",
+        "earlierRow": "{{name}}, {{month}}"
       },
       "reasons": {
         "label": "Autres raisons",
@@ -1268,6 +1287,11 @@
         "savingsSample": "Compte épargne",
         "toRemove": "À retirer",
         "reviewAccounts": "Revoir mes comptes"
+      },
+      "valuesNotice": {
+        "withDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "withoutDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
+        "done": "Compris"
       }
     }
   },
@@ -1588,7 +1612,20 @@
       "typeName": "Nom du type",
       "value": "Valeur actuelle",
       "nameRequired": "Donne-lui un nom",
-      "add": "Ajouter"
+      "add": "Ajouter",
+      "countedInBudget": "Compter dans mon budget du mois",
+      "separatedHint": "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.",
+      "defaultLost": "{{name}} ne sera plus ton compte par défaut",
+      "impactError": "Impossible de calculer l'effet sur ton budget. Réessaie.",
+      "fundedFromLabel": "Cet argent est sur un de tes comptes ?",
+      "fundedFromNone": "Non",
+      "fundedFromEffect": "{{name}} passera de {{before}} à {{after}}",
+      "holdingAccount": "Son argent est sur",
+      "holdingAccountHint": "Le compte du budget où cet argent se trouve à la banque.",
+      "fundedFromBudget": "Cet argent compte-t-il déjà dans ton budget ?",
+      "fundedFromBudgetYes": "Oui",
+      "fundedFromBudgetNo": "Non",
+      "fundedFromBudgetYesEffect": "Je le note en Dépense ce mois-ci : ton disponible baisse de {{amount}}."
     },
     "value": {
       "lastValue": "Ta dernière saisie : {{amount}}, le {{date}}",
@@ -1598,10 +1635,10 @@
       "none": "Aucun",
       "ownLabel": "Versée sur",
       "oweLabel": "Dette remboursée",
-      "oweHint": "Une fois pointée, elle baisse ce qu'il reste dû sur {{debt}}.",
       "drawnLabel": "Tiré de",
-      "drawnHint": "Une fois pointé, il baisse la valeur de {{asset}}.",
-      "drawnFrom": "Pris sur"
+      "drawnFrom": "Pris sur",
+      "expenseSuggestion": "Si ces {{amount}} paient un loyer ou des courses, c'est une Dépense.",
+      "makeExpense": "En faire une Dépense"
     },
     "starter": {
       "accounts": "Comptes",
@@ -1659,10 +1696,10 @@
       "label": "Compte",
       "groupOwn": "Ce que j'ai",
       "groupOwe": "Ce que je dois",
-      "sameAsLink": "Choisis un autre compte : « {{name}} » est déjà l'élément lié.",
       "defaultLabel": "Compte par défaut",
       "defaultHint": "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.",
-      "defaultBadge": "Par défaut"
+      "defaultBadge": "Par défaut",
+      "groupSeparated": "Séparés du budget"
     },
     "detail": {
       "back": "Retour à Mon patrimoine",
@@ -1675,6 +1712,87 @@
       "notFound": "Cet élément n'est plus disponible",
       "monthEnd": "Fin {{month}} : {{amount}}",
       "monthEndAccessibility": "Fin {{month}} : {{amount}}, si tout se passe comme prévu ce mois-ci"
+    },
+    "impact": {
+      "leaving": "{{count}} mouvements{{months}} quittent ton budget.",
+      "leavingOne": "{{count}} mouvement{{months}} quitte ton budget.",
+      "returning": "{{count}} mouvements{{months}} reviennent dans ton budget.",
+      "returningOne": "{{count}} mouvement{{months}} revient dans ton budget.",
+      "from": "de {{month}}",
+      "fromElided": "d'{{month}}",
+      "only": "de {{month}}",
+      "onlyElided": "d'{{month}}",
+      "range": "{{from}} à {{to}}",
+      "moves": "Ton disponible de {{month}} passe de {{before}} à {{after}}.",
+      "movesElided": "Ton disponible d'{{month}} passe de {{before}} à {{after}}.",
+      "same": "Ton disponible de {{month}} ne change pas.",
+      "sameElided": "Ton disponible d'{{month}} ne change pas."
+    },
+    "separateTitle": "Séparer {{name}} du budget ?",
+    "returnTitle": "Remettre {{name}} dans le budget ?",
+    "archiveInstead": "Archiver plutôt",
+    "transfer": {
+      "action": "Noter un virement",
+      "title": "Noter un virement",
+      "editTitle": "Modifier le virement",
+      "amount": "Montant",
+      "date": "Date",
+      "from": "De",
+      "to": "Vers",
+      "submit": "Noter le virement",
+      "empty": "Aucun compte possible",
+      "hint": {
+        "separatedNotOffered": "Les comptes séparés du budget ne sont pas proposés. Pour mettre de l'argent sur l'un d'eux, ajoute dans ton budget une dépense ou une épargne versée sur ce compte.",
+        "budgetNotOffered": "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré de {{name}}.",
+        "budgetNotOfferedElided": "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré d'{{name}}.",
+        "noOtherInCurrency": "Aucun autre compte en {{currency}}."
+      },
+      "delete": "Supprimer le virement",
+      "deleteTitle": "Supprimer ce virement ?",
+      "deleteLine": "Supprimer la ligne",
+      "deleteLineTitle": "Supprimer cette ligne ?",
+      "icon": "Virement",
+      "deletedAccount": "Compte supprimé",
+      "label": {
+        "to": "Virement vers {{name}}",
+        "from": "Virement de {{name}}",
+        "fromElided": "Virement d'{{name}}",
+        "creation": "Création de {{name}}",
+        "creationElided": "Création d'{{name}}",
+        "toDeleted": "Virement vers un compte supprimé",
+        "fromDeleted": "Virement d'un compte supprimé",
+        "creationDeleted": "Création d'un compte supprimé"
+      },
+      "subtitle": "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent."
+    },
+    "separatedGuide": {
+      "next": "Suivant",
+      "skip": "Passer",
+      "done": "Compris",
+      "stepOf": "Étape {{ step }} sur 3",
+      "help": "Comment ça marche ?",
+      "sample": {
+        "account": "Compte commun",
+        "rent": "Loyer",
+        "share": "Ta part"
+      },
+      "scenes": {
+        "separate": {
+          "title": "De l'argent à suivre, pas à dépenser",
+          "body": "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.",
+          "example": "Exemple : disponible à dépenser {{ available }}, compte commun {{ account }}, séparé du budget."
+        },
+        "spend": {
+          "title": "Ses dépenses ne touchent que lui",
+          "body": "Choisis le compte commun pour ton loyer de {{ rent }} : il baisse, ton disponible ne bouge pas.",
+          "example": "Exemple : le loyer de {{ rent }} fait passer le compte commun de {{ from }} à {{ to }}, ton disponible ne bouge pas."
+        },
+        "share": {
+          "title": "Ta part sort de ton budget",
+          "body": "Ta part de {{ share }} est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.",
+          "example": "Exemple : ta part de {{ share }} fait passer ton disponible de {{ availableFrom }} à {{ availableTo }} et le compte commun de {{ accountFrom }} à {{ accountTo }}."
+        }
+      }
     }
   },
   "completeProfile": {
@@ -2274,7 +2392,8 @@
     "assetFetchFailed": "Impossible de charger ton patrimoine — réessaie",
     "assetCreateFailed": "L'ajout a échoué — réessaie",
     "assetUpdateFailed": "La modification a échoué — réessaie",
-    "assetDeleteFailed": "La suppression a échoué — réessaie"
+    "assetDeleteFailed": "La suppression a échoué — réessaie",
+    "assetFundingNeedsBudget": "Ce mois n'a pas encore de budget : crée-le d'abord, ou réponds « Non »."
   },
   "logout": {
     "inProgress": "Déconnexion...",
@@ -2477,5 +2596,29 @@
     "joinGroup": "1. Rejoindre",
     "install": "2. Installer",
     "dismiss": "Masquer l'invitation"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Ton disponible baisse de {{amount}}",
+      "up": "Ton disponible monte de {{amount}}",
+      "same": "Ton disponible ne bouge pas"
+    },
+    "templateAvailable": {
+      "down": "Le disponible de départ du modèle baisse de {{amount}}",
+      "up": "Le disponible de départ du modèle monte de {{amount}}",
+      "same": "Le disponible de départ du modèle ne bouge pas"
+    },
+    "oncePointed": "Une fois pointée :",
+    "onceIncome": "Une fois pointé :",
+    "account": "{{name}} : {{before}} → {{after}}",
+    "debt": "Reste dû sur {{name}} : {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, de {{before}} à {{after}}.",
+      "account": "{{name}}, avant {{before}}, après {{after}}.",
+      "debt": "Reste dû sur {{name}}, avant {{before}}, après {{after}}."
+    },
+    "included": "{{name}} : déjà compris dans ta saisie du {{date}}"
   }
 }

@@ -8,7 +8,7 @@ final class UserSettingsStore: StoreProtocol {
     private(set) var currency: SupportedCurrency = .chf
     private(set) var showCurrencySelector = false
     /// Net-worth element new movements start on (PUL-378), as the server holds it. It may name
-    /// an element since archived: read it through `AssetStore.activeAssetId(_:)`.
+    /// an element since archived or separated: read it through `AssetStore.offeredDefaultAccountId(_:)`.
     private(set) var defaultAccountId: String?
 
     /// Seeded from the persisted snapshot so the first frame paints in the user's language,
