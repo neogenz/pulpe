@@ -1947,6 +1947,31 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.getByText(STALE)).toBeTruthy();
     });
 
+    it("warns once a typed balance chooses the account, after the read of a pointing made with none chosen failed", async () => {
+      const pro = { ...account("pro", true), latestValue: 5000 };
+      offered(pro, { ...dupont, holdingAccountId: "pro" });
+      const plain: Transaction = {
+        ...carreleur,
+        id: "t-plain",
+        name: "Essence",
+        amount: 60,
+        accountId: undefined,
+      };
+      const view = await renderSheet(FIVE_THOUSAND, [plain]).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "4940");
+      await choose(view, "dupont");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+      mockNetWorth.refetch.mockResolvedValueOnce({ isError: true });
+      await fireEvent.press(view.getByText("Essence"));
+      expect(view.queryByText(STALE)).toBeNull();
+
+      // Typing the balance again chooses the held account without a read: only the failure blocks the gap.
+      await fireEvent.press(view.getByLabelText("android-back"));
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
+      await reachVerdict(view, "4940");
+      expect(view.getByText(STALE)).toBeTruthy();
+    });
+
     it("forgets the failure once the sheet closes, so the next opening can note the gap", async () => {
       const pro = { ...account("pro", true), latestValue: 5000 };
       offered(pro, { ...dupont, holdingAccountId: "pro" });

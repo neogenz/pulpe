@@ -163,8 +163,8 @@ export function ReconcileAccountsSheet({
   // moves with each one, so nothing is written or ended meanwhile.
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [hasPointFailed, setPointFailed] = useState(false);
-  // The last re-read of the chosen accounts' values failed: the gap still counts
-  // the old ones, so noting it would count a pointed movement twice.
+  // The last re-read of the separated accounts' values failed: once one is chosen, the gap
+  // counts its old value, so noting it would count a pointed movement twice.
   const [hasRereadFailed, setRereadFailed] = useState(false);
   // Asked before the adjustment is saved: afterwards the server always says yes.
   useEffect(() => {
