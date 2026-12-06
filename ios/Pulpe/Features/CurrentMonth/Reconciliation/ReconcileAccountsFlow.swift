@@ -308,7 +308,6 @@ final class ReconcileAccountsFlow {
         let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
         guard await toggle() else { return false }
         await reloadSeparatedValues(using: reloadSeparated)
-        if chosenSeparated.isEmpty { separatedMayBeOutdated = !separatedAccounts.isEmpty }
         if suggestion.earlierMonth != nil {
             forgetEarlier(suggestion.target)
             await loadEarlier(using: reloadEarlier)
@@ -320,11 +319,11 @@ final class ReconcileAccountsFlow {
         return true
     }
 
-    /// The chosen accounts' values are read again after each pointing and when « Choisir » closes; a failed read
-    /// keeps the old ones and blocks the write until one succeeds. With none chosen, a pointing only marks them.
+    /// A pointing can move a separated account, chosen or not, so the values are read again after each one and
+    /// when « Choisir » closes. A failed read keeps the old values and blocks the write once an account is
+    /// chosen, until one succeeds, or a pointed amount would count twice.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
-        guard !chosenSeparated.isEmpty, !isReloadingSeparated else { return }
-        separatedMayBeOutdated = false
+        guard !separatedAccounts.isEmpty, !isReloadingSeparated else { return }
         isReloadingSeparated = true
         defer { isReloadingSeparated = false }
         if let reloaded = await reload() {
@@ -335,7 +334,8 @@ final class ReconcileAccountsFlow {
         }
     }
 
-    /// Read at opening and after an earlier pointing; a failed read keeps what was shown.
+    /// Read at opening and after an earlier pointing. Nothing is asked without a separated account, and a
+    /// failed read keeps what was shown: the month's own items still compare.
     func loadEarlier(using load: () async -> [EarlierSeparatedMonth]?) async {
         guard !separatedAccounts.isEmpty, let months = await load() else { return }
         earlier = months
@@ -362,23 +362,23 @@ final class ReconcileAccountsFlow {
     }
 
     private(set) var isSeparatedReloadFailed = false
-    /// A pointing with no account chosen: the values may be behind for the next one chosen.
-    private(set) var separatedMayBeOutdated = false
     /// A read of the chosen accounts is out: the gap is one read behind until it answers.
     private(set) var isReloadingSeparated = false
 
     /// The values shown may be one pointing behind. Nothing to fix once no account is chosen.
     var hasStaleSeparatedValues: Bool { isSeparatedReloadFailed && !chosenSeparated.isEmpty }
 
-    /// A pointing, a write or a read is out. A second would race it: a read started before a pointing could
-    /// answer last with older values, and the first to answer would unblock « Noter l'écart » too early.
+    /// A pointing, a write or a read of the chosen accounts is out. A second one would race it: a read
+    /// started before a pointing could answer last with the values from before it, and the first read
+    /// to answer would turn « Noter l'écart » back on while the other still runs.
     var isBusy: Bool { isChecking || isSubmitting || isReloadingSeparated }
 
     func dismissSuggestions() {
         isDismissed = true
     }
 
-    /// « Retirer « Je dois … » »: card purchases are checked when the bill is paid, so what I owe leaves.
+    /// « Retirer « Je dois … » »: I check card purchases when the bill is paid, so what I owe leaves
+    /// the comparison, as « Retirer » does on each row.
     func removeOwedRows() {
         let totalBefore = totalCents
         for account in accounts where account.isOwed {

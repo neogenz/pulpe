@@ -125,14 +125,14 @@ struct ReconcileSeparatedReloadTests {
             reads += 1
             return nil
         }
-        #expect(reads == 0)
+        #expect(reads == 1)
 
         flow.toggleSeparated(id: "chantier")
         await flow.reloadSeparatedValues {
             reads += 1
             return nil
         }
-        #expect(reads == 1)
+        #expect(reads == 2)
         #expect(!flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
 
         await flow.reloadSeparatedValues { [Self.chantier(18_000)] }
@@ -339,42 +339,36 @@ struct ReconcileSeparatedReloadTests {
 }
 
 extension ReconcileSeparatedReloadTests {
-    @Test("a pointing with no chosen account reads nothing, then one read at the next choice sees fresh values")
-    func check_withoutChosenAccount_readsOnceAtTheNextChoice() async throws {
+    @Test("a pointing with no chosen account still reads the accounts, so a later tick sees fresh values")
+    func check_withoutChosenAccount_readsForTheNextTick() async throws {
         let flow = makeFlow(bank: "5000", chosen: false)
-        var reads = 0
+        let suggestion = ReconcileAccountsFlow.Suggestion(.budgetLine(
+            TestDataFactory.createBudgetLine(id: "l", budgetId: "budget-current", name: "L", amount: 10)
+        ))
 
-        await point(flow) { reads += 1
-            return [Self.chantier(19_000)] }
-        #expect(reads == 0)
-        #expect(flow.separatedMayBeOutdated)
+        #expect(flow.beginCheck())
+        #expect(await flow.check(suggestion, realizedBalance: 5_000, reloadSeparated: {
+            [Self.chantier(19_000)]
+        }, using: { true }))
 
         flow.toggleSeparated(id: "chantier")
-        await flow.reloadSeparatedValues { reads += 1
-            return [Self.chantier(19_000)] }
-        #expect(reads == 1)
-        #expect(!flow.separatedMayBeOutdated)
         #expect(flow.chosenSeparated.map(\.latestValue) == [19_000])
         #expect(!flow.hasStaleSeparatedValues)
     }
 
-    @Test("a failed read at the next choice, after a pointing with none chosen, flags the values stale")
-    func check_withoutChosenAccount_failedRead_flagsTheNextChoice() async throws {
+    @Test("a pointing with no chosen account whose read fails flags the values stale once one is ticked")
+    func check_withoutChosenAccount_failedRead_flagsTheNextTick() async throws {
         let flow = makeFlow(bank: "5000", chosen: false)
-        await point(flow) { nil }
-        #expect(!flow.hasStaleSeparatedValues)
-
-        flow.toggleSeparated(id: "chantier")
-        await flow.reloadSeparatedValues { nil }
-        #expect(flow.hasStaleSeparatedValues)
-    }
-
-    private func point(_ flow: ReconcileAccountsFlow, reload: () async -> [Asset]?) async {
         let suggestion = ReconcileAccountsFlow.Suggestion(.budgetLine(
             TestDataFactory.createBudgetLine(id: "l", budgetId: "budget-current", name: "L", amount: 10)
         ))
+
         #expect(flow.beginCheck())
-        #expect(await flow.check(suggestion, realizedBalance: 5_000, reloadSeparated: reload, using: { true }))
+        #expect(await flow.check(suggestion, realizedBalance: 5_000, reloadSeparated: { nil }, using: { true }))
+        #expect(!flow.hasStaleSeparatedValues)
+
+        flow.toggleSeparated(id: "chantier")
+        #expect(flow.hasStaleSeparatedValues)
     }
 
     @Test("a failed opening read with cached accounts blocks the gap once an account is chosen, until a read succeeds")

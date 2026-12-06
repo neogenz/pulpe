@@ -83,7 +83,6 @@ struct ReconcileCompareStepView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { if !isStacked { footer(comparison) } }
-        .task(id: flow.chosenSeparatedIds) { await reloadIfOutdated() }
     }
 
     private var staleSeparatedNotice: some View {
@@ -441,11 +440,6 @@ extension ReconcileCompareStepView {
                 return false
             }
         }
-    }
-
-    /// An account became chosen after a pointing made with none chosen: read once, as « Choisir » does.
-    private func reloadIfOutdated() async {
-        if flow.separatedMayBeOutdated { await flow.reloadSeparatedValues(using: reloadSeparated) }
     }
 
     func reloadSeparated() async -> [Asset]? {
