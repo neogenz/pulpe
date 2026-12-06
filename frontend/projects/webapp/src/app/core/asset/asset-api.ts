@@ -117,8 +117,13 @@ export class AssetApi {
       .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
       .pipe(
         tap(() => {
-          // A side change moves movements and carry-overs of cached months.
-          if (updates.separatedFromBudget === undefined) return;
+          // A side change moves movements and carry-overs of cached months;
+          // a rename retitles the account's section in them.
+          if (
+            updates.separatedFromBudget === undefined &&
+            updates.name === undefined
+          )
+            return;
           this.#budgetApi.cache.invalidate(['budget']);
           this.#templatesApi.cache.invalidate(['templates']);
         }),

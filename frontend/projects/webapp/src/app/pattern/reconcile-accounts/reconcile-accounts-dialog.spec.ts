@@ -2279,6 +2279,68 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
       });
 
+      it('should keep the values of the last read when an earlier one answers after it', async () => {
+        const COMMUN = linkedAsset({
+          id: '99999999-9999-4999-8999-999999999999',
+          name: 'Compte commun',
+          inPulpe: false,
+          separatedFromBudget: true,
+          latestValue: 3_000,
+          recordedValue: 3_000,
+          holdingAccountId: POSTFINANCE.id,
+        });
+        const view = await setup({
+          accounts: [PRO, POSTFINANCE],
+          separated: [CHANTIER, COMMUN],
+          realized: pointed,
+        });
+        const answer = (assets: Asset[]) => ({
+          success: true as const,
+          data: {
+            totals: {
+              baseCurrency: 'CHF' as const,
+              gross: 0,
+              debts: 0,
+              net: 0,
+              incomplete: false,
+            },
+            categories: [],
+            assets,
+            rates: {},
+          },
+        });
+        const first = new Subject<ReturnType<typeof answer>>();
+        const second = new Subject<ReturnType<typeof answer>>();
+        view.assetApi.getNetWorth$
+          .mockImplementationOnce(
+            () =>
+              first as unknown as ReturnType<typeof view.assetApi.getNetWorth$>,
+          )
+          .mockImplementationOnce(
+            () =>
+              second as unknown as ReturnType<
+                typeof view.assetApi.getNetWorth$
+              >,
+          );
+
+        await view.type(view.allByTestId('reconcile-amount-input')[0], '25000');
+        await view.type(view.allByTestId('reconcile-amount-input')[1], '3000');
+        second.next(
+          answer([
+            { ...CHANTIER, latestValue: 17_000 },
+            { ...COMMUN, latestValue: 2_000 },
+          ]),
+        );
+        second.complete();
+        await view.fixture.whenStable();
+        first.next(answer([{ ...CHANTIER, latestValue: 20_000 }, COMMUN]));
+        first.complete();
+        await view.fixture.whenStable();
+        await view.click(view.byTestId('reconcile-next-button'));
+
+        expect(text(view, 'reconcile-deduction')).toContain('17’000.00');
+      });
+
       it('should not choose what a followed account holds while its row is empty', async () => {
         const view = await setup({
           accounts: [PRO, POSTFINANCE],

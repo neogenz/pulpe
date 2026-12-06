@@ -261,14 +261,15 @@ import {
         <!-- Content -->
         @if (
           budgetTableData().length === 0 &&
-          store.searchText() &&
-          !hasSeparatedRows()
+          (store.searchText() || selectedTagIds().length > 0)
         ) {
-          <div class="py-8 px-4 text-center text-on-surface-variant">
-            <p class="text-body-medium">
-              {{ 'budget.noForecastFound' | transloco }}
-            </p>
-          </div>
+          @if (!hasSeparatedRows()) {
+            <div class="py-8 px-4 text-center text-on-surface-variant">
+              <p class="text-body-medium">
+                {{ 'budget.noForecastFound' | transloco }}
+              </p>
+            </div>
+          }
         } @else if (
           budgetTableData().length === 0 &&
           store.isShowingOnlyUnchecked() &&

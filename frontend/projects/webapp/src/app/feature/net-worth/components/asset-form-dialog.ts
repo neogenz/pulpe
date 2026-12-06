@@ -15,6 +15,7 @@ import {
   MatDialogModule,
   MatDialog,
   MatDialogRef,
+  MatDialogState,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -461,7 +462,6 @@ export class AssetFormDialog {
   protected readonly impactFailed = signal(false);
   protected readonly isSaving = signal(false);
   #checking = false;
-  #cancelled = false;
 
   readonly #netWorth = this.isNetWorthEnabled ? injectNetWorthResource() : null;
 
@@ -759,8 +759,8 @@ export class AssetFormDialog {
     } finally {
       this.#checking = false;
     }
-    // « Annuler » closed the form while the read was in flight.
-    if (this.#cancelled) return false;
+    // Annuler, Escape or a backdrop click closed the form while the read was in flight.
+    if (this.#dialogRef.getState() !== MatDialogState.OPEN) return false;
     if (impact.movementCount === 0) return true;
     const translate = (key: string, params?: Record<string, unknown>) =>
       this.#transloco.translate(key, params);
@@ -785,7 +785,6 @@ export class AssetFormDialog {
   }
 
   protected cancel(): void {
-    this.#cancelled = true;
     this.#dialogRef.close();
   }
 

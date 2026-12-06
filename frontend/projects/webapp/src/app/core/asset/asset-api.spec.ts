@@ -165,11 +165,12 @@ describe('AssetApi', () => {
     await response;
   });
 
-  it('update$ marks budgets and templates stale only when the side changes', async () => {
+  it('update$ marks budgets and templates stale only when the side or the name changes', async () => {
     const budgets = TestBed.inject(BudgetApi).cache;
     const templates = TestBed.inject(BudgetTemplatesApi).cache;
     const patch = async (updates: {
       name?: string;
+      archived?: boolean;
       separatedFromBudget?: boolean;
     }) => {
       const response = firstValueFrom(api.update$(ASSET_ID, updates));
@@ -180,12 +181,17 @@ describe('AssetApi', () => {
     };
 
     const before = [budgets.version(), templates.version()];
-    await patch({ name: 'UBS Pro' });
+    await patch({ archived: true });
     expect([budgets.version(), templates.version()]).toEqual(before);
 
-    await patch({ separatedFromBudget: true });
+    await patch({ name: 'UBS Pro' });
     expect(budgets.version()).toBeGreaterThan(before[0]);
     expect(templates.version()).toBeGreaterThan(before[1]);
+
+    const afterRename = [budgets.version(), templates.version()];
+    await patch({ separatedFromBudget: true });
+    expect(budgets.version()).toBeGreaterThan(afterRename[0]);
+    expect(templates.version()).toBeGreaterThan(afterRename[1]);
   });
 
   it('budgetImpact$ GETs the dry run with the setting about to be saved', async () => {

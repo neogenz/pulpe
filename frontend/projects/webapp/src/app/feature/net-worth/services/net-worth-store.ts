@@ -88,7 +88,7 @@ export class NetWorthStore {
     return this.#run(async () => {
       const categoryId = await this.#resolveCategory(category);
       await firstValueFrom(this.#api.create$({ ...asset, categoryId }));
-    });
+    }, true);
   }
 
   /** Patches the name and the Type, then records the value: each only when present. */
@@ -111,7 +111,7 @@ export class NetWorthStore {
           this.#api.recordSnapshots$({ items: [{ assetId: id, value }] }),
         );
       }
-    });
+    }, true);
   }
 
   setArchived(id: string, archived: boolean): Promise<void> {
@@ -156,10 +156,17 @@ export class NetWorthStore {
   /**
    * Resolves once the write is done and the asset cache invalidated; the
    * refetch lands after. Throws on failure. Ignored while another write is in
-   * flight, so a double click never records twice.
+   * flight, so a double click never records twice. With `isRefusedWhenBusy`
+   * the skipped write throws instead: the asset form must not close as saved.
    */
-  async #run(run: () => Promise<unknown>): Promise<void> {
-    if (this.isSaving()) return;
+  async #run(
+    run: () => Promise<unknown>,
+    isRefusedWhenBusy = false,
+  ): Promise<void> {
+    if (this.isSaving()) {
+      if (isRefusedWhenBusy) throw new Error('Another write is in flight');
+      return;
+    }
     const done = await this.#write.mutate(run);
     if (!done) {
       throw this.#write.error() ?? new Error('Net worth write failed');

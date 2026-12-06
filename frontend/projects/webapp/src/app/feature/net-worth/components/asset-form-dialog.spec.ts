@@ -8,6 +8,7 @@ import {
   MAT_DIALOG_DATA,
   MatDialog,
   MatDialogRef,
+  MatDialogState,
 } from '@angular/material/dialog';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
@@ -56,7 +57,10 @@ const asset: Asset = {
 };
 
 describe('AssetFormDialog', () => {
-  const close = vi.fn();
+  let dialogState = MatDialogState.OPEN;
+  const close = vi.fn(() => {
+    dialogState = MatDialogState.CLOSED;
+  });
   const saveRequest = vi.fn();
   const budgetImpact$ = vi.fn();
   const openDialog = vi.fn();
@@ -73,7 +77,10 @@ describe('AssetFormDialog', () => {
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
-        { provide: MatDialogRef, useValue: { close } },
+        {
+          provide: MatDialogRef,
+          useValue: { close, getState: () => dialogState },
+        },
         {
           provide: AssetApi,
           useValue: {
@@ -146,6 +153,7 @@ describe('AssetFormDialog', () => {
       JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
     );
     close.mockClear();
+    dialogState = MatDialogState.OPEN;
     saveRequest.mockReset().mockResolvedValue(true);
     budgetImpact$.mockReset();
     openDialog.mockReset();
@@ -376,19 +384,34 @@ describe('AssetFormDialog', () => {
         expect(close).not.toHaveBeenCalled();
       });
 
-      it('opens no announcement when « Annuler » closed the form during the read', async () => {
-        const read = new Subject<unknown>();
-        budgetImpact$.mockReturnValue(read);
-        const fixture = render({ categories, assets: [asset], asset });
-        toggle(fixture);
-        submitButton(fixture).click();
-        byTestId(fixture, 'asset-cancel-button').click();
-        read.next({ success: true, data: impact });
-        read.complete();
-        await fixture.whenStable();
+      it.each([
+        [
+          '« Annuler »',
+          (f: ComponentFixture<AssetFormDialog>) =>
+            byTestId(f, 'asset-cancel-button').click(),
+        ],
+        [
+          'Escape or a backdrop click',
+          () => {
+            dialogState = MatDialogState.CLOSED;
+          },
+        ],
+      ])(
+        'opens no announcement when %s closed the form during the read',
+        async (_name, dismiss) => {
+          const read = new Subject<unknown>();
+          budgetImpact$.mockReturnValue(read);
+          const fixture = render({ categories, assets: [asset], asset });
+          toggle(fixture);
+          submitButton(fixture).click();
+          dismiss(fixture);
+          read.next({ success: true, data: impact });
+          read.complete();
+          await fixture.whenStable();
 
-        expect(openDialog).not.toHaveBeenCalled();
-      });
+          expect(openDialog).not.toHaveBeenCalled();
+        },
+      );
 
       it('CA2: confirming closes the form with the change', async () => {
         budgetImpact$.mockReturnValue(of({ success: true, data: impact }));

@@ -231,7 +231,7 @@ describe('NetWorthStore', () => {
     });
   });
 
-  it('drops a second write while the first is in flight', async () => {
+  it('drops a second write while the first is in flight, and refuses a form save instead of reporting it saved', async () => {
     const pending = new Subject<{
       success: true;
       data: { recordedAt: string };
@@ -240,7 +240,10 @@ describe('NetWorthStore', () => {
 
     const first = store.saveAsset(ASSET_ID, { value: 100 });
     expect(store.isSaving()).toBe(true);
-    await store.saveAsset(ASSET_ID, { value: 100 });
+    await expect(store.saveAsset(ASSET_ID, { value: 100 })).rejects.toThrow(
+      'in flight',
+    );
+    await store.setArchived(ASSET_ID, true);
     pending.next({
       success: true,
       data: { recordedAt: '2026-11-03T10:00:00.000Z' },

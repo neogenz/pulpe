@@ -266,6 +266,7 @@ describe('BudgetItemsContainer — separated account sections', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Menuisier');
     expect(text).not.toContain('Aucune prévision trouvée');
+    expect(text).not.toContain('Pas encore de prévision');
   });
 
   it('offers a tag used only on a separated movement, and hides the section a tag filter empties', () => {
@@ -296,6 +297,14 @@ describe('BudgetItemsContainer — separated account sections', () => {
     expect(
       fixture.componentInstance.availableTags().map(({ id }) => id),
     ).toEqual([tagId]);
+
+    fixture.componentInstance.selectedTagIds.set([tagId]);
+    fixture.detectChanges();
+
+    const matching: string = fixture.nativeElement.textContent;
+    expect(matching).toContain('Menuisier');
+    expect(matching).not.toContain('Pas encore de prévision');
+    expect(matching).not.toContain('Aucune prévision trouvée');
 
     fixture.componentInstance.selectedTagIds.set(['other-tag']);
     fixture.detectChanges();
