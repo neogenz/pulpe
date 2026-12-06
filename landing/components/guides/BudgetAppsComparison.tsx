@@ -1,5 +1,5 @@
 import type { GuideLocale } from "./chrome";
-import { BUDGET_APPS } from "./budgetApps";
+import { BUDGET_APPS, type BudgetApp } from "./budgetApps";
 import { ComparisonTable } from "./ComparisonTable";
 
 const COPY = {
@@ -32,14 +32,23 @@ const COPY = {
   },
 } as const;
 
-export function BudgetAppsComparison({ locale }: { locale: GuideLocale }) {
+export function BudgetAppsComparison({
+  locale,
+  apps = BUDGET_APPS,
+  caption = COPY[locale].caption,
+}: {
+  locale: GuideLocale;
+  /** A subset for a page about one criterion, such as no bank connection. */
+  apps?: readonly BudgetApp[];
+  caption?: string;
+}) {
   const copy = COPY[locale];
   return (
     <>
       <ComparisonTable
-        caption={copy.caption}
+        caption={caption}
         headers={copy.headers}
-        rows={BUDGET_APPS.map((app) => [
+        rows={apps.map((app) => [
           app.name,
           app.price[locale],
           app.languages[locale],
@@ -50,7 +59,7 @@ export function BudgetAppsComparison({ locale }: { locale: GuideLocale }) {
 
       <h2>{copy.bestForHeading}</h2>
       <ul>
-        {BUDGET_APPS.map((app) => (
+        {apps.map((app) => (
           <li key={app.name}>
             <strong>{app.name}. </strong>
             {copy.bestFor}
@@ -64,7 +73,7 @@ export function BudgetAppsComparison({ locale }: { locale: GuideLocale }) {
 
       <h2>{copy.sourcesHeading}</h2>
       <ul>
-        {BUDGET_APPS.map((app) => (
+        {apps.map((app) => (
           <li key={app.name}>
             {app.name}
             {copy.colon}

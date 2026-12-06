@@ -62,6 +62,16 @@ export const GUIDES: readonly Guide[] = [
     readingMinutes: 7,
   },
   {
+    slug: "app-budget-sans-connexion-bancaire",
+    translationKey: "no-bank",
+    title: "App de budget sans connexion bancaire en Suisse : 6 options 2027",
+    description:
+      "Six apps de budget qui fonctionnent en Suisse sans accès à ta banque, avec leurs prix vérifiés, et la routine pour tenir ton budget à la main en dix minutes par semaine.",
+    publishedAt: "2026-12-06",
+    updatedAt: "2026-12-06",
+    readingMinutes: 5,
+  },
+  {
     slug: "alternative-ynab-suisse",
     title: "Alternative à YNAB en Suisse : options gratuites en français",
     description:

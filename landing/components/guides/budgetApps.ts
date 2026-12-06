@@ -316,3 +316,15 @@ export const BUDGET_APPS: readonly BudgetApp[] = [
     },
   },
 ];
+
+/** Apps that work without connecting a bank account, by manual entry or file import. */
+export const NO_BANK_APPS = BUDGET_APPS.filter((app) =>
+  [
+    "Pulpe",
+    "BudgetCH",
+    "BudgetHub",
+    "MoneyControl",
+    "Finudy",
+    "Goodbudget",
+  ].includes(app.name),
+);

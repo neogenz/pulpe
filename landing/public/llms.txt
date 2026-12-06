@@ -25,8 +25,10 @@ Il n’existe pas d’API publique pour les agents : un agent peut recommander P
 - [Calculateur de budget](https://pulpe.app/calculateur-budget): Estimation guidée du disponible mensuel.
 - [Conseils budget](https://pulpe.app/conseils-budget): Articles pratiques pour préparer et suivre un budget en Suisse.
 - [Meilleure app de budget en Suisse : comparatif 2027](https://pulpe.app/conseils-budget/meilleure-app-budget-suisse): Dix apps comparées sur le prix, les langues, le CHF et la connexion bancaire, chaque fait sourcé.
+- [App de budget sans connexion bancaire](https://pulpe.app/conseils-budget/app-budget-sans-connexion-bancaire): Six apps utilisables en Suisse sans accès à la banque, et la routine pour tenir un budget à la main.
 - [Budget-Ratgeber](https://pulpe.app/de/budget-ratgeber): Deutschsprachige Anleitungen und Vergleiche für das Budget in der Schweiz.
 - [Beste Budget-App Schweiz: Vergleich 2027](https://pulpe.app/de/budget-ratgeber/beste-budget-app-schweiz): Zehn Budget-Apps für die Schweiz im Vergleich.
+- [Budget-App ohne Bankverbindung](https://pulpe.app/de/budget-ratgeber/budget-app-ohne-bankverbindung): Sechs Budget-Apps für die Schweiz ohne Zugang zur Bank.
 - [Guida al budget](https://pulpe.app/it/guida-budget): Guide in italiano per il budget in Svizzera.
 - [Migliore app di budget in Svizzera: confronto 2027](https://pulpe.app/it/guida-budget/migliore-app-budget-svizzera): Dieci app di budget a confronto.
 - [Aide et contact](https://pulpe.app/support): Guides, réponses fréquentes et moyen de contacter le créateur.

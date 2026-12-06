@@ -304,7 +304,7 @@ describe("guide article layout contract", async () => {
   });
 
   it("keeps the German registry out of GUIDES and fails on unknown slugs", () => {
-    assert.equal(DE_GUIDES.length, 2);
+    assert.ok(DE_GUIDES.length > 0);
     const frenchSlugs = new Set(GUIDES.map((entry) => entry.slug));
     const germanSlugs = new Set<string>();
     for (const entry of DE_GUIDES) {

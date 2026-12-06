@@ -2,6 +2,7 @@ import type { Guide } from "./guides";
 
 export const DE_COMPARISON_SLUG = "beste-budget-app-schweiz";
 export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
+export const DE_NO_BANK_SLUG = "budget-app-ohne-bankverbindung";
 
 export const DE_GUIDES: readonly Guide[] = [
   {
@@ -13,6 +14,16 @@ export const DE_GUIDES: readonly Guide[] = [
     publishedAt: "2026-08-18",
     updatedAt: "2026-12-06",
     readingMinutes: 7,
+  },
+  {
+    slug: DE_NO_BANK_SLUG,
+    translationKey: "no-bank",
+    title: "Budget-App ohne Bankverbindung: 6 Apps für die Schweiz (2027)",
+    description:
+      "Sechs Budget-Apps, die in der Schweiz ohne Zugang zu deiner Bank funktionieren, mit geprüften Preisen, und die Routine, um dein Budget in zehn Minuten pro Woche von Hand zu führen.",
+    publishedAt: "2026-12-06",
+    updatedAt: "2026-12-06",
+    readingMinutes: 5,
   },
   {
     slug: DE_PREMIUMS_SLUG,

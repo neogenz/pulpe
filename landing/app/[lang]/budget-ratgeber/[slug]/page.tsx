@@ -7,13 +7,15 @@ import { DE_GUIDE_CHROME } from "@/components/guides/chrome";
 import {
   DE_COMPARISON_SLUG,
   DE_GUIDES,
+  DE_NO_BANK_SLUG,
   DE_PREMIUMS_SLUG,
   getDeGuide,
 } from "@/components/guides/guides.de";
+import { NoBankArticle, noBankFaq } from "@/components/guides/de/NoBankArticle";
 import { guideMetadata } from "@/components/guides/guides";
 import { getDictionary } from "@/content/dictionary";
 import { assertPrefixedLocale } from "@/lib/i18n";
-import { DE_ADVICE_SECTION_PATH } from "@/lib/routes";
+import { DE_ADVICE_SECTION_PATH, localizedPath } from "@/lib/routes";
 
 type PageParams = { lang: string; slug: string };
 type GuidePageParams = { params: Promise<PageParams> };
@@ -164,7 +166,7 @@ function ComparisonArticle() {
         das Tool, das es kann. Dafür ist die Tabelle da.
       </p>
 
-      <DeRelatedGuides slugs={[DE_PREMIUMS_SLUG]} />
+      <DeRelatedGuides slugs={[DE_NO_BANK_SLUG, DE_PREMIUMS_SLUG]} />
     </>
   );
 }
@@ -240,6 +242,22 @@ function PremiumsArticle() {
 function articleFor(slug: string) {
   if (slug === DE_COMPARISON_SLUG) {
     return { faq: comparisonFaq, body: <ComparisonArticle /> };
+  }
+  if (slug === DE_NO_BANK_SLUG) {
+    return {
+      faq: noBankFaq,
+      body: (
+        <>
+          <NoBankArticle
+            comparisonHref={localizedPath(
+              "de",
+              `${DE_ADVICE_SECTION_PATH}/${DE_COMPARISON_SLUG}`,
+            )}
+          />
+          <DeRelatedGuides slugs={[DE_COMPARISON_SLUG, DE_PREMIUMS_SLUG]} />
+        </>
+      ),
+    };
   }
   if (slug === DE_PREMIUMS_SLUG) {
     return { faq: premiumsFaq, body: <PremiumsArticle /> };
