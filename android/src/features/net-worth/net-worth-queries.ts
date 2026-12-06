@@ -130,7 +130,11 @@ export function useUpdateAsset() {
   return useNetWorthMutation(
     async (input: Parameters<typeof updateAsset>[0]) => {
       const record = await updateAsset(input);
-      if (input.changes.separatedFromBudget !== undefined) {
+      // A rename also changes the title of the account's section in the months.
+      if (
+        input.changes.separatedFromBudget !== undefined ||
+        input.changes.name !== undefined
+      ) {
         await invalidateBudgetReads();
       }
       if (input.changes.separatedFromBudget === true) {

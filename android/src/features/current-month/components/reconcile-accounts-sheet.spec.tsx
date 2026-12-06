@@ -2074,6 +2074,36 @@ describe("separated accounts (PUL-391)", () => {
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
     });
 
+    it("reads the values once when a pointing done with nothing chosen is followed by an automatic choice", async () => {
+      offered(pro, held);
+      const essence: Transaction = {
+        id: "t-essence",
+        budgetId: "budget-1",
+        budgetLineId: null,
+        name: "Essence",
+        amount: 60,
+        kind: "expense",
+        transactionDate: "2026-11-18T10:00:00.000Z",
+        checkedAt: null,
+        createdAt: "2026-11-18T10:00:00.000Z",
+        updatedAt: "2026-11-18T10:00:00.000Z",
+      };
+      const view = await renderSheet(FIVE_THOUSAND, [essence]).view;
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "4940");
+      await choose(view, "dupont");
+      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
+      mockNetWorth.refetch.mockClear();
+
+      await fireEvent.press(view.getByText("Essence"));
+      expect(mockNetWorth.refetch).not.toHaveBeenCalled();
+
+      await fireEvent.press(view.getByLabelText("android-back"));
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
+      await fireEvent.changeText(view.getByLabelText(AMOUNT), "4940");
+      expect(view.getByTestId("reconcile-separated-chosen")).toBeTruthy();
+      expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
+    });
+
     it("does not choose what an empty balance line holds when another one is typed", async () => {
       offered(pro, account("revolut", true), held);
       const view = await renderSheet(FIVE_THOUSAND).view;

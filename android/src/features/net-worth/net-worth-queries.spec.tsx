@@ -83,7 +83,7 @@ describe("the budget reads after a side change or a deletion (PUL-390)", () => {
     expect(invalidated).toContainEqual(templateKeys.all);
   });
 
-  it("leaves them alone on a rename", async () => {
+  it("drops them on a rename, so the section title follows", async () => {
     const { result } = await renderHook(() => useUpdateAsset(), { wrapper });
 
     await act(async () => {
@@ -93,8 +93,8 @@ describe("the budget reads after a side change or a deletion (PUL-390)", () => {
       });
     });
 
-    expect(invalidated).not.toContainEqual(budgetKeys.all);
-    expect(invalidated).not.toContainEqual(templateKeys.all);
+    expect(invalidated).toContainEqual(budgetKeys.all);
+    expect(invalidated).toContainEqual(templateKeys.all);
   });
 
   it("drops them after a deletion", async () => {

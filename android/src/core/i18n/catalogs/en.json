@@ -1384,7 +1384,7 @@
       "fundedFromBudgetYes": "Yes",
       "fundedFromBudgetNo": "No",
       "fundedFromBudgetYesEffect": "I record it as an expense this month: your available amount drops by %{amount}.",
-      "fundingNeedsBudget": "This month has no budget yet: create it first, or answer “No”."
+      "fundingNeedsBudget": "This month has no budget yet: create it first, or answer \"No\"."
     },
     "starter": {
       "accounts": "Accounts",
