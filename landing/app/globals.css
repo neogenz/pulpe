@@ -695,6 +695,7 @@ h3,
 .guide-prose a.guide-download {
   color: white;
   text-decoration: none;
+  border-radius: 9999px;
 }
 
 /* Tailwind preflight removes list markers and indentation. */
