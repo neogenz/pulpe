@@ -496,6 +496,8 @@ describe('TransferFormDialog', () => {
       const confirm = byTestId(fixture, 'transfer-delete-confirm-button')!;
 
       confirm.click();
+      fixture.detectChanges();
+      expect(isDisabled(confirm)).toBe(true);
       await fixture.whenStable();
       confirm.click();
       await fixture.whenStable();

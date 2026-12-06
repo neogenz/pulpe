@@ -540,8 +540,9 @@ export class TransferFormDialog {
     if (this.#stored) await this.#save({ kind: 'delete', id: this.#stored.id });
   }
 
-  // Clicks still reach a button shown as disabled (`disabledInteractive`) and the
-  // sheet while it fades out: the guard stops a second write, so it stays up once saved.
+  // `disabledInteractive` keeps the keyboard focus on a busy button but lets its clicks
+  // through, and the sheet still takes clicks while it fades out: this check stops a
+  // second write, so it stays up once saved.
   async #save(write: TransferWrite): Promise<void> {
     if (this.isSaving()) return;
     this.isSaving.set(true);
