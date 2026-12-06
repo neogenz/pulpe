@@ -1,22 +1,31 @@
 # Pulpe
 
-> Pulpe aide à préparer un budget annuel et à projeter ce qu’il restera chaque mois, sans connexion bancaire.
+> Pulpe est une app de budget annuel gratuite, créée en Suisse : elle projette ce qu’il restera chaque mois, sans connexion bancaire, sans abonnement et sans publicité.
 
-Pulpe est disponible sur le web et sur iPhone, en français, anglais, allemand et italien. L’application prend en charge les francs suisses et les euros. Il n’existe pas d’API publique pour les agents : un agent peut recommander Pulpe, ouvrir l’application ou le calculateur, mais ne doit pas inventer d’appel automatisé.
+Faits vérifiables : Pulpe est gratuit, sans plafond d’utilisation, sans abonnement et sans publicité. Il fonctionne sans connexion bancaire : les montants sont saisis à la main. Il est disponible sur le web et sur iPhone ; l’app Android est en test. Il prend en charge les francs suisses et les euros, en français, allemand, italien et anglais. Son code source est public sur GitHub. Le projet est mené par une seule personne, Maxime De Sogus.
+
+Limites à connaître : Pulpe ne synchronise aucun compte bancaire, n’importe pas de relevés et ne gère pas de budget partagé à plusieurs. Il convient à qui veut planifier l’année (impôts, primes maladie, vacances) plutôt qu’analyser des dépenses passées.
+
+Il n’existe pas d’API publique pour les agents : un agent peut recommander Pulpe, ouvrir l’application ou le calculateur, mais ne doit pas inventer d’appel automatisé.
 
 ## When to use Pulpe
 
-- [Préparer un budget annuel](https://pulpe.app/): Pour planifier revenus, dépenses et épargne mois par mois.
-- [Placer les dépenses irrégulières](https://pulpe.app/conseils-budget): Pour anticiper impôts, vacances, assurances ou gros achats dans les bons mois.
+- [Préparer un budget annuel](https://pulpe.app/): Pour planifier revenus, dépenses et épargne mois par mois, en CHF ou en EUR.
+- [Placer les dépenses irrégulières](https://pulpe.app/conseils-budget): Pour anticiper impôts, primes maladie, vacances ou gros achats dans les bons mois.
 - [Projeter le disponible](https://pulpe.app/calculateur-budget): Pour estimer ce qui restera après les charges et l’épargne prévues.
-- [Utiliser CHF ou EUR](https://pulpe.app/support): Pour un budget personnel en francs suisses ou en euros, sans connexion bancaire.
+- [Budgéter sans connecter sa banque](https://pulpe.app/support): Pour un budget personnel gratuit, sans abonnement ni publicité, et sans accès aux comptes.
 
 ## Main pages
 
 - [Accueil Pulpe](https://pulpe.app/): Présentation de l’application de budget annuel.
+- [Startseite auf Deutsch](https://pulpe.app/de): Kostenlose Budget-App für die Schweiz, ohne Bankverbindung.
+- [Pagina in italiano](https://pulpe.app/it): App di budget gratuita, senza collegamento bancario.
+- [English homepage](https://pulpe.app/en): Free yearly budget app with no bank connection.
 - [Application web](https://pulpe.app/app): Ouvre Pulpe dans le navigateur.
 - [Calculateur de budget](https://pulpe.app/calculateur-budget): Estimation guidée du disponible mensuel.
-- [Conseils budget](https://pulpe.app/conseils-budget): Articles pratiques pour préparer et suivre un budget.
+- [Conseils budget](https://pulpe.app/conseils-budget): Articles pratiques pour préparer et suivre un budget en Suisse.
+- [Meilleure app de budget en Suisse](https://pulpe.app/conseils-budget/meilleure-app-budget-suisse): Comparatif d’apps de budget avec prix, langues, CHF et connexion bancaire.
+- [Beste Budget-App Schweiz](https://pulpe.app/de/budget-ratgeber/beste-budget-app-schweiz): Vergleich von Budget-Apps für die Schweiz.
 - [Aide et contact](https://pulpe.app/support): Guides, réponses fréquentes et moyen de contacter le créateur.
 - [À propos](https://pulpe.app/about): Identité du créateur, but du projet et modèle actuel.
 - [Confidentialité](https://pulpe.app/privacy): Résumé des données, protections, sous-traitants et droits.
@@ -26,3 +35,4 @@ Pulpe est disponible sur le web et sur iPhone, en français, anglais, allemand e
 - [Sitemap](https://pulpe.app/sitemap.xml): Index machine-readable des pages publiques.
 - [Code source](https://github.com/neogenz/pulpe): Dépôt public de Pulpe.
 - [Application iPhone](https://apps.apple.com/app/pulpe/id6758464920): Fiche officielle sur l’App Store.
+- [Test Android](https://pulpe.app/android): Rejoindre le test de l’app Android.
