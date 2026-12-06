@@ -224,7 +224,7 @@ export type TransferFormDialogData = {
           <button
             #deleteStart
             matButton
-            class="mr-auto delete-start"
+            class="mr-auto warn-theme"
             [disabled]="isSaving()"
             [disabledInteractive]="true"
             (click)="setConfirmingDelete(true)"
@@ -274,10 +274,6 @@ export type TransferFormDialogData = {
     .confirm-warn {
       --mat-button-filled-container-color: var(--mat-sys-error);
       --mat-button-filled-label-text-color: var(--mat-sys-on-error);
-    }
-    // Material's own label colour wins over a utility class such as text-error.
-    .delete-start {
-      --mat-button-text-label-text-color: var(--mat-sys-error);
     }
   `,
 })

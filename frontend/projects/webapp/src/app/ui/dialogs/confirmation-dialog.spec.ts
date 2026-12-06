@@ -35,20 +35,25 @@ async function render(data: ConfirmationDialogData) {
       ?.textContent.trim();
 
   return {
-    cancel: label('confirmation-cancel-button'),
-    confirm: label('confirmation-confirm-button'),
+    labels: {
+      cancel: label('confirmation-cancel-button'),
+      confirm: label('confirmation-confirm-button'),
+    },
+    confirmButton: fixture.nativeElement.querySelector(
+      '[data-testid="confirmation-confirm-button"]',
+    ) as HTMLButtonElement,
   };
 }
 
 describe('ConfirmationDialog', () => {
   it('should label the buttons in the active language when the caller passes none', async () => {
-    const labels = await render({ title: 'Delete?', message: 'Sure?' });
+    const { labels } = await render({ title: 'Delete?', message: 'Sure?' });
 
     expect(labels).toEqual({ cancel: 'Cancel', confirm: 'Confirm' });
   });
 
   it('should keep the labels the caller passes', async () => {
-    const labels = await render({
+    const { labels } = await render({
       title: 'Delete?',
       message: 'Sure?',
       cancelText: 'Keep',
@@ -56,5 +61,18 @@ describe('ConfirmationDialog', () => {
     });
 
     expect(labels).toEqual({ cancel: 'Keep', confirm: 'Delete' });
+  });
+
+  it('should paint the confirm button with the error color only when the caller asks for warn', async () => {
+    const warn = await render({
+      title: 'Delete?',
+      message: 'Sure?',
+      confirmColor: 'warn',
+    });
+    TestBed.resetTestingModule();
+    const plain = await render({ title: 'Save?', message: 'Sure?' });
+
+    expect(warn.confirmButton.classList).toContain('warn-theme');
+    expect(plain.confirmButton.classList).not.toContain('warn-theme');
   });
 });

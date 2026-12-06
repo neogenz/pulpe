@@ -38,7 +38,7 @@ export interface ConfirmationDialogData {
       </button>
       <button
         matButton="filled"
-        [class.confirm-warn]="data.confirmColor === 'warn'"
+        [class.warn-theme]="data.confirmColor === 'warn'"
         (click)="onConfirm()"
         data-testid="confirmation-confirm-button"
       >
@@ -49,11 +49,6 @@ export interface ConfirmationDialogData {
   styles: `
     :host {
       display: block;
-    }
-
-    .confirm-warn {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
