@@ -208,6 +208,8 @@ export type TransferFormDialogData = {
           #deleteConfirm
           matButton="filled"
           class="confirm-warn"
+          [disabled]="isSaving()"
+          [disabledInteractive]="true"
           (click)="confirmDelete()"
           data-testid="transfer-delete-confirm-button"
         >
@@ -239,7 +241,8 @@ export type TransferFormDialogData = {
         </button>
         <button
           matButton="filled"
-          [disabled]="!canSubmit()"
+          [disabled]="!canSubmit() || isSaving()"
+          [disabledInteractive]="true"
           (click)="submit()"
           data-testid="transfer-submit-button"
         >
@@ -294,6 +297,7 @@ export class TransferFormDialog {
     this.#stored ? this.#stored.toAssetId : undefined,
   );
   protected readonly isConfirmingDelete = signal(false);
+  protected readonly isSaving = signal(false);
   readonly #injector = inject(Injector);
   private readonly deleteConfirm = viewChild('deleteConfirm', {
     read: ElementRef,
@@ -504,7 +508,7 @@ export class TransferFormDialog {
   }
 
   protected async submit(): Promise<void> {
-    if (!this.canSubmit() || this.#isSaving) return;
+    if (!this.canSubmit()) return;
     const amount = this.amount() as number;
     const stored = this.#stored;
     const sentAt = this.#isToday()
@@ -533,20 +537,21 @@ export class TransferFormDialog {
   }
 
   protected async confirmDelete(): Promise<void> {
-    if (this.#stored && !this.#isSaving)
-      await this.#save({ kind: 'delete', id: this.#stored.id });
+    if (this.#stored) await this.#save({ kind: 'delete', id: this.#stored.id });
   }
 
-  // A guard, not a disabled button: a disabled button drops the keyboard focus to the page.
-  #isSaving = false;
-
+  // Clicks still reach a button shown as disabled (`disabledInteractive`) and the
+  // sheet while it fades out: the guard stops a second write, so it stays up once saved.
   async #save(write: TransferWrite): Promise<void> {
-    this.#isSaving = true;
+    if (this.isSaving()) return;
+    this.isSaving.set(true);
+    let isSaved = false;
     try {
-      if (await this.#data.save(write)) this.#dialogRef.close();
+      isSaved = await this.#data.save(write);
     } finally {
-      this.#isSaving = false;
+      this.isSaving.set(isSaved);
     }
+    if (isSaved) this.#dialogRef.close();
   }
 
   protected cancel(): void {

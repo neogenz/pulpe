@@ -122,6 +122,9 @@ describe('TransferFormDialog', () => {
     ).map((node) => plain(node.textContent));
   const submit = (fixture: ComponentFixture<unknown>) =>
     byTestId(fixture, 'transfer-submit-button') as HTMLButtonElement;
+  // `disabledInteractive` shows the state through aria, not the native attribute.
+  const isDisabled = (button: HTMLElement | null) =>
+    button?.getAttribute('aria-disabled') === 'true';
 
   async function type(
     fixture: ComponentFixture<unknown>,
@@ -185,7 +188,7 @@ describe('TransferFormDialog', () => {
       );
       expect(select(fixture, 'from')).toBe('Compte courant');
       expect(select(fixture, 'to')).toBe('Revolut');
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
 
       await type(fixture, 'transfer-amount-input', '600');
 
@@ -233,19 +236,34 @@ describe('TransferFormDialog', () => {
       expect(close).toHaveBeenCalledWith();
     });
 
-    it('writes once when « Noter le virement » is pressed again while the write is pending', async () => {
+    it('shows « Noter le virement » disabled and writes once while the write is pending', async () => {
       let answer!: (isSaved: boolean) => void;
       save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await type(fixture, 'transfer-amount-input', '600');
 
       submit(fixture).click();
+      fixture.detectChanges();
+
+      expect(isDisabled(submit(fixture))).toBe(true);
       submit(fixture).click();
       answer(true);
       await fixture.whenStable();
 
       expect(save).toHaveBeenCalledOnce();
       expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('writes once when « Noter le virement » is pressed again as the sheet closes', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await type(fixture, 'transfer-amount-input', '600');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
     });
 
     it('CA4: says the separated accounts are not offered, and swaps when « De » takes the account of « Vers »', async () => {
@@ -290,7 +308,7 @@ describe('TransferFormDialog', () => {
       expect(text(fixture, 'transfer-hint')).toContain(
         'Les comptes séparés du budget ne sont pas proposés',
       );
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
     });
 
     it('CA6: from a separated account, offers the other separated ones and names the account in the hint', async () => {
@@ -329,7 +347,7 @@ describe('TransferFormDialog', () => {
 
       expect(select(fixture, 'to')).toBe('Aucun compte possible');
       expect(text(fixture, 'transfer-hint')).toBe('Aucun autre compte en EUR.');
-      expect(submit(fixture).disabled).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(true);
     });
 
     it('CA10: a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
@@ -468,6 +486,21 @@ describe('TransferFormDialog', () => {
       ]);
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
+      expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
+    });
+
+    it('deletes once when the confirmation is pressed again as the sheet closes', async () => {
+      const fixture = await render({ transfer: stored() }, afterTransfer);
+      byTestId(fixture, 'transfer-delete-button')!.click();
+      fixture.detectChanges();
+      const confirm = byTestId(fixture, 'transfer-delete-confirm-button')!;
+
+      confirm.click();
+      await fixture.whenStable();
+      confirm.click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledOnce();
       expect(save).toHaveBeenCalledWith({ kind: 'delete', id: TRANSFER_ID });
     });
 

@@ -85,7 +85,7 @@ export class NetWorthDialogService {
         ...data,
         save,
         isFullScreen: this.#breakpoints.isMatched(Breakpoints.Handset),
-      } as TransferFormDialogData,
+      } satisfies TransferFormDialogData,
       ...this.#size(),
     });
     await firstValueFrom(dialogRef.afterClosed());
