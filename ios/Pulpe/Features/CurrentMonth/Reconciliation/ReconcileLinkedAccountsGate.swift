@@ -5,6 +5,8 @@ import SwiftUI
 /// seeds its rows once. Flag off or a failed read: `nil`, the sheet has free rows only and writes
 /// nothing to « Mon patrimoine ».
 struct ReconcileLinkedAccountsGate<Content: View>: View {
+    /// Called when the sheet goes away before the accounts were read: `content` never showed, so it could not report leaving.
+    var onLeaveWhileLoading: (@MainActor () -> Void)?
     @ViewBuilder let content: (AccountChoices?) -> Content
 
     @Environment(FeatureFlagsStore.self) private var featureFlags
@@ -22,6 +24,7 @@ struct ReconcileLinkedAccountsGate<Content: View>: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.sheetBackground)
+                .onDisappear { if !isResolved { onLeaveWhileLoading?() } }
                 .task {
                     // Always fresh: a line checked a minute ago already moved the value « Choisir »
                     // shows. A failed refresh keeps the assets of an earlier load: the choices are built

@@ -877,7 +877,11 @@ test("one macOS CI job proves units and the targeted iOS smoke", () => {
     iosJob,
     /-only-testing:PulpeUITests\/BudgetOpensFromListUITests/,
   );
-  assert.match(iosJob, /Executed 1 test/);
+  assert.match(
+    iosJob,
+    /-only-testing:PulpeUITests\/ReconcileResumeAfterLockUITests/,
+  );
+  assert.match(iosJob, /Executed 2 tests/);
   assert.doesNotMatch(iosJob, /-scheme PulpeTests|xcodebuild build/);
   assert.equal(
     [...iosJob.matchAll(/xcodebuild test/g)].length,

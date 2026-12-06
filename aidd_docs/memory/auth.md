@@ -9,4 +9,5 @@
 
 ## Sessions
 - Backend is stateless and validates each request; clients persist/refresh sessions. iOS adds PIN/biometric locking and device-only Keychain storage.
+- A client-key refusal relocks the two apps differently. iOS relocks only on `ERR_ENCRYPTION_KEY_CHECK_FAILED` (`APIError.swift`); a missing key does nothing. Android relocks on a checked, missing or invalid key while unlocked, but ignores `ERR_AUTH_CLIENT_KEY_MISSING` once a key is back in memory (`key-rejection.ts`, `observeVaultKeyRejection`): a keyless request sent while locking used to relock right after the next unlock, prompting the fingerprint again and again.
 - Production provider and token settings are dashboard-managed; repo config describes local Supabase only.

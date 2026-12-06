@@ -95,9 +95,9 @@ decision is routed, the workspace runs `build`, unit tests and `lint` with
   finding remains blocking.
 - `test-ios` uses one macOS runner and one generated Xcode project. It first runs
   `xcodebuild test -scheme PulpeLocal` to compile the app and widget and execute
-  the Swift tests, then reuses the simulator and DerivedData for the single targeted
-  `BudgetOpensFromListUITests` smoke. Either proof failing or running zero tests fails
-  the same job; there is no second iOS runner.
+  the Swift tests, then reuses the simulator and DerivedData for two targeted UI tests,
+  `BudgetOpensFromListUITests` and `ReconcileResumeAfterLockUITests`. Either proof
+  failing or running fewer tests fails the same job; there is no second iOS runner.
 - `migration-contract` validates new migration metadata, additive SQL and immutable history.
 - `ci-success` is the single protected status and fails unless every required
   job succeeded — a unit may be skipped only when the routing decision

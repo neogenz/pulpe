@@ -730,6 +730,7 @@ jobs:
             -scheme PulpeUITests \
             -destination 'id=${{ steps.sim.outputs.udid }}' \
             -only-testing:PulpeUITests/BudgetOpensFromListUITests \
+            -only-testing:PulpeUITests/ReconcileResumeAfterLockUITests \
             CODE_SIGNING_ALLOWED=NO \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
@@ -747,9 +748,9 @@ jobs:
           kill $XCODE_PID 2>/dev/null || true
 
           grep -E 'Test Case|Executed|error:|XCTAssert|TEST (SUCCEEDED|FAILED)' smoke-output.log || true
-          # -only-testing on a name that matches nothing is a silent success: demand the one run.
-          if ! grep -q 'Executed 1 test' smoke-output.log; then
-            echo "❌ Expected exactly one executed test"
+          # -only-testing on a name that matches nothing is a silent success: demand both runs.
+          if ! grep -q 'Executed 2 tests' smoke-output.log; then
+            echo "❌ Expected exactly two executed tests"
             tail -40 smoke-output.log
             exit 1
           fi

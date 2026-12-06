@@ -11,7 +11,7 @@ struct CurrentMonthReconcileSheet: View {
         if let budget = store.budget {
             // `addTransaction` is the store's own landing for a created entry: the checked
             // balance moves at once and the sibling stores are invalidated.
-            ReconcileLinkedAccountsGate { accountChoices in
+            ReconcileLinkedAccountsGate(onLeaveWhileLoading: keepDraftUnderLock) { accountChoices in
                 ReconcileAccountsSheet(
                     month: .init(
                         budgetId: budget.id,
@@ -44,5 +44,11 @@ struct CurrentMonthReconcileSheet: View {
                 )
             }
         }
+    }
+
+    // Unlocked, it does nothing: swiping the spinner away is its only way out and must not throw the typed balances away.
+    private func keepDraftUnderLock() {
+        guard appState.authState == .needsPinEntry, let budgetId = store.budget?.id else { return }
+        drafts.keep(drafts.draft(for: budgetId))
     }
 }
