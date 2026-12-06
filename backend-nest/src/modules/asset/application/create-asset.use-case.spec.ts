@@ -257,7 +257,7 @@ describe('CreateAssetUseCase', () => {
         const { useCase, insertAsset } = setup();
 
         await expect(useCase.execute(yes, user)).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+          code: ERROR_DEFINITIONS.ASSET_FUNDING_NEEDS_BUDGET.code,
         });
         expect(insertAsset).not.toHaveBeenCalled();
       });

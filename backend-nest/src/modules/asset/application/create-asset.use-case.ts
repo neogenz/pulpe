@@ -120,7 +120,13 @@ export class CreateAssetUseCase {
       user.payDayOfMonth,
     );
     const budgetId = await this.repo.findBudgetId(month, year);
-    if (!budgetId) throw this.#refused('no budget this month', context);
+    if (!budgetId) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_FUNDING_NEEDS_BUDGET,
+        undefined,
+        context,
+      );
+    }
     return budgetId;
   }
 

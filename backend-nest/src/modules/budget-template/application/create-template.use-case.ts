@@ -43,10 +43,6 @@ export class CreateTemplateUseCase {
     const count = await this.repo.countForUser(user.id);
     BudgetTemplateInvariants.validateTemplateLimit(count);
 
-    if (validated.isDefault) {
-      await this.repo.resetDefaultTemplates(user.id, null);
-    }
-
     if (
       validated.lines.some(
         (line) => line.accountId != null || line.assetId != null,
@@ -72,6 +68,11 @@ export class CreateTemplateUseCase {
           context,
         );
       }
+    }
+
+    // After the checks: a refused template must not unset the current default.
+    if (validated.isDefault) {
+      await this.repo.resetDefaultTemplates(user.id, null);
     }
 
     const overriddenLines = await Promise.all(

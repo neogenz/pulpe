@@ -140,10 +140,19 @@ describe('UpdateAssetUseCase', () => {
     expect(computeEndingBalances).not.toHaveBeenCalled();
   });
 
-  it('keeps the cache and the months when the separation is untouched', async () => {
+  it('clears the cache but recalculates nothing when a separated account is renamed', async () => {
     const { useCase, invalidateForUser, computeEndingBalances } = setup(
       stored({ separatedFromBudget: true }),
     );
+
+    await useCase.execute('asset-1', { name: 'Autre' }, user);
+
+    expect(invalidateForUser).toHaveBeenCalledWith('user-1');
+    expect(computeEndingBalances).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cache and the months when a budget account is renamed', async () => {
+    const { useCase, invalidateForUser, computeEndingBalances } = setup();
 
     await useCase.execute('asset-1', { name: 'Autre' }, user);
 

@@ -463,6 +463,31 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
+    it('PUL-392: refuses to clear the account of a line whose « Versée sur » is no longer offered', async () => {
+      mockRepo.findLinesByTemplateId.mockResolvedValue([
+        {
+          ...makeTemplateLine(lineId),
+          kind: 'expense',
+          accountId: compteCourantId,
+          assetId: compteCourantId,
+        },
+      ]);
+
+      await expect(
+        useCase.execute(
+          'template-1',
+          {
+            update: [{ id: lineId, accountId: null }],
+            create: [],
+            delete: [],
+            propagateToBudgets: false,
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
+    });
+
     it('PUL-388: keeps the archived account a line already holds', async () => {
       const archivedId = '8a0f6c80-1234-4e5f-89ab-888888888888';
       mockRepo.findLinesByTemplateId.mockResolvedValue([

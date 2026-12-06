@@ -20,6 +20,13 @@ import {
 } from '@common/utils/side-accounts';
 import type { Asset } from '../domain/asset.entity';
 
+function changesMonthDetails(dto: AssetUpdate, stored?: Asset): boolean {
+  return (
+    dto.separatedFromBudget !== undefined ||
+    (dto.name !== undefined && !!stored?.separatedFromBudget)
+  );
+}
+
 @Injectable()
 export class UpdateAssetUseCase {
   constructor(
@@ -41,6 +48,7 @@ export class UpdateAssetUseCase {
     const read =
       dto.inPulpe === true ||
       dto.separatedFromBudget !== undefined ||
+      dto.name !== undefined ||
       dto.holdingAccountId !== undefined
         ? await this.#read(id, user)
         : null;
@@ -82,13 +90,15 @@ export class UpdateAssetUseCase {
       }),
     });
 
-    // The month details are cached 30 s and split by the account's side.
-    if (dto.separatedFromBudget !== undefined) {
+    // The month details are cached 30 s, split by the account's side and
+    // titled with the name of a separated account.
+    if (changesMonthDetails(dto, read?.stored)) {
       await this.cacheService.invalidateForUser(user.id);
     }
 
     if (endingBalances.length > 0) {
       try {
+        // shortcut: the account is saved before the months are written, without a transaction, so a retry does not repair a failed write (the side already matches, a retried delete gets 404); upgrade if wrong past balances show up.
         await this.budgetRecalculation.persistEndingBalances(endingBalances);
       } catch (cause) {
         throw new BusinessException(

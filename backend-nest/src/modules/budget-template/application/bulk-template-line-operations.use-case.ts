@@ -247,11 +247,20 @@ export class BulkTemplateLineOperationsUseCase {
     creates: NonNullable<TemplateLinesBulkOperations['create']>,
     userId: string,
   ): Promise<void> {
-    const touches = (line: {
+    const setsAPair = (line: {
       accountId?: string | null;
       assetId?: string | null;
     }) => line.accountId != null || line.assetId != null;
-    if (!creates.some(touches) && !updates.some(touches)) {
+    // An update that sends null can still leave a pairing no list offers.
+    const touchesAPair = (line: {
+      accountId?: string | null;
+      assetId?: string | null;
+      kind?: unknown;
+    }) =>
+      line.accountId !== undefined ||
+      line.assetId !== undefined ||
+      line.kind !== undefined;
+    if (!creates.some(setsAPair) && !updates.some(touchesAPair)) {
       return;
     }
     const accounts = await this.repo.findSideAccounts();

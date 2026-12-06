@@ -259,6 +259,29 @@ describe('CreateTemplateUseCase', () => {
     expect(mockRepo.createTemplateWithLines).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the current default when a line of the new default is refused', async () => {
+    await expect(
+      useCase.execute(
+        {
+          ...baseDto,
+          isDefault: true,
+          lines: [
+            {
+              name: 'Carreleur',
+              amount: 3000,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+              accountId: '8a0f6c80-1234-4e5f-89ab-888888888888',
+            },
+          ],
+        },
+        mockUser,
+      ),
+    ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+    expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
+  });
+
   describe('counterpart of an inline line (PUL-392)', () => {
     const inlineLine = (assetId: string) => ({
       name: 'Courses',
