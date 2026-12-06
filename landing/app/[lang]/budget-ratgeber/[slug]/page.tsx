@@ -7,6 +7,7 @@ import { DE_GUIDE_CHROME } from "@/components/guides/chrome";
 import {
   DE_COMPARISON_SLUG,
   DE_GUIDES,
+  DE_HOW_TO_SLUG,
   DE_NO_BANK_SLUG,
   DE_PREMIUMS_SLUG,
   DE_TEMPLATE_SLUG,
@@ -14,6 +15,10 @@ import {
 } from "@/components/guides/guides.de";
 import { NoBankArticle, noBankFaq } from "@/components/guides/de/NoBankArticle";
 import { TemplateArticle } from "@/components/guides/TemplateArticle";
+import {
+  BudgetHowToArticle,
+  budgetHowToFaq,
+} from "@/components/guides/de/BudgetHowToArticle";
 import { guideMetadata } from "@/components/guides/guides";
 import { getDictionary } from "@/content/dictionary";
 import { assertPrefixedLocale } from "@/lib/i18n";
@@ -268,13 +273,31 @@ function articleFor(slug: string) {
   if (slug === DE_COMPARISON_SLUG) {
     return { faq: comparisonFaq, body: <ComparisonArticle /> };
   }
+  if (slug === DE_HOW_TO_SLUG) {
+    return {
+      faq: budgetHowToFaq,
+      body: (
+        <>
+          <BudgetHowToArticle
+            templateHref={localizedPath(
+              "de",
+              `${DE_ADVICE_SECTION_PATH}/${DE_TEMPLATE_SLUG}`,
+            )}
+          />
+          <DeRelatedGuides
+            slugs={[DE_TEMPLATE_SLUG, DE_PREMIUMS_SLUG, DE_COMPARISON_SLUG]}
+          />
+        </>
+      ),
+    };
+  }
   if (slug === DE_TEMPLATE_SLUG) {
     return {
       faq: templateFaq,
       body: (
         <>
           <TemplateArticle locale="de" />
-          <DeRelatedGuides slugs={[DE_NO_BANK_SLUG, DE_PREMIUMS_SLUG]} />
+          <DeRelatedGuides slugs={[DE_HOW_TO_SLUG, DE_NO_BANK_SLUG]} />
         </>
       ),
     };

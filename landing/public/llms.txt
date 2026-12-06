@@ -28,6 +28,7 @@ Il n’existe pas d’API publique pour les agents : un agent peut recommander P
 - [App de budget sans connexion bancaire](https://pulpe.app/conseils-budget/app-budget-sans-connexion-bancaire): Six apps utilisables en Suisse sans accès à la banque, et la routine pour tenir un budget à la main.
 - [Modèle de budget Excel gratuit pour la Suisse](https://pulpe.app/conseils-budget/modele-budget-excel-suisse): Fichier Excel gratuit sur douze mois, en CHF, sans inscription.
 - [Budget-Ratgeber](https://pulpe.app/de/budget-ratgeber): Deutschsprachige Anleitungen und Vergleiche für das Budget in der Schweiz.
+- [Budget erstellen in der Schweiz](https://pulpe.app/de/budget-ratgeber/budget-erstellen-schweiz): Anleitung in vier Schritten mit Schweizer Richtwerten.
 - [Beste Budget-App Schweiz: Vergleich 2027](https://pulpe.app/de/budget-ratgeber/beste-budget-app-schweiz): Zehn Budget-Apps für die Schweiz im Vergleich.
 - [Budget-App ohne Bankverbindung](https://pulpe.app/de/budget-ratgeber/budget-app-ohne-bankverbindung): Sechs Budget-Apps für die Schweiz ohne Zugang zur Bank.
 - [Budget-Vorlage Excel Schweiz](https://pulpe.app/de/budget-ratgeber/budget-vorlage-excel-schweiz): Kostenlose Excel-Vorlage über zwölf Monate, in CHF.

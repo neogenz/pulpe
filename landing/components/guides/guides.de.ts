@@ -4,6 +4,7 @@ export const DE_COMPARISON_SLUG = "beste-budget-app-schweiz";
 export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
 export const DE_NO_BANK_SLUG = "budget-app-ohne-bankverbindung";
 export const DE_TEMPLATE_SLUG = "budget-vorlage-excel-schweiz";
+export const DE_HOW_TO_SLUG = "budget-erstellen-schweiz";
 
 export const DE_GUIDES: readonly Guide[] = [
   {
@@ -15,6 +16,16 @@ export const DE_GUIDES: readonly Guide[] = [
     publishedAt: "2026-08-18",
     updatedAt: "2026-12-06",
     readingMinutes: 7,
+  },
+  {
+    slug: DE_HOW_TO_SLUG,
+    translationKey: "how-to",
+    title: "Budget erstellen in der Schweiz: Anleitung in 4 Schritten",
+    description:
+      "So erstellst du dein Budget in der Schweiz: Einnahmen, geplante Ausgaben, Sparen und was bleibt, mit Schweizer Richtwerten und einem Beispiel bei 5’000 CHF netto.",
+    publishedAt: "2026-12-06",
+    updatedAt: "2026-12-06",
+    readingMinutes: 6,
   },
   {
     slug: DE_TEMPLATE_SLUG,

@@ -34,6 +34,7 @@ export interface Guide {
 export const GUIDES: readonly Guide[] = [
   {
     slug: "comment-faire-son-budget-en-suisse",
+    translationKey: "how-to",
     title: "Comment faire son budget en Suisse",
     description:
       "La méthode en quatre étapes pour poser ton budget suisse : revenus, prévisions, épargne, et le disponible à dépenser qui reste chaque mois.",
