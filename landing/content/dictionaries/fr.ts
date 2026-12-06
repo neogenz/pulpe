@@ -168,27 +168,26 @@ const fr = {
     painPoints: {
       heading:
         "Les impôts tombent en juillet. Tu sais déjà combien il te restera en août.",
-      intro:
-        "Une grosse dépense tombe un mois, mais son effet se fait sentir bien après. Avec un tableur, tu dois recalculer la suite. Une app de suivi ne la montre qu’une fois payée.",
       spreadsheet: {
-        title: "Avec un tableur, tu dois tout tenir à jour.",
-        text: "Au moindre changement, tu modifies les lignes, les mois et parfois les formules. Si ton fichier n’est plus à jour, ta projection ne l’est plus non plus.",
+        tag: "Tableur",
+        title: "Tu dois tout tenir à jour.",
+        text: "Un changement, et tu reprends les lignes, les mois et les formules.",
       },
       tracking: {
+        tag: "App de suivi",
         title: "Le suivi commence une fois l’argent dépensé.",
-        text: "Une app de suivi t’explique où ton argent est parti. Elle t’aide moins à savoir si une dépense prévue en septembre tient encore dans ton budget.",
+        text: "Elle ne te dit pas si la dépense prévue en septembre tient encore dans ton budget.",
       },
       pulpe: {
-        title: "Avec Pulpe, tu le sais avant.",
-        text: "Tu places tes dépenses dans leur mois. Pulpe calcule combien il te restera chaque mois, et recalcule la suite quand tes plans changent.",
+        tag: "Pulpe",
+        title: "Tu le sais avant.",
+        text: "Chaque dépense va dans son mois, et la suite se recalcule quand tes plans changent.",
       },
     },
 
     solution: {
       headingLead: "Pars d’un mois type. ",
       headingHighlight: "Pulpe projette la suite.",
-      intro:
-        "Tu pars d’un mois habituel. Pulpe s’en sert pour préparer les suivants. Ensuite, tu places les impôts, les vacances et les gros achats dans les mois concernés.",
     },
 
     howItWorks: {

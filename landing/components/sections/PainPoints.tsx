@@ -1,16 +1,5 @@
-import {
-  CalendarDays,
-  ChartNoAxesCombined,
-  FileSpreadsheet,
-} from "lucide-react";
 import { Section } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
-
-const CARD_ICONS = {
-  spreadsheet: FileSpreadsheet,
-  tracking: ChartNoAxesCombined,
-  pulpe: CalendarDays,
-} as const;
 
 export function PainPoints({
   dict,
@@ -19,7 +8,6 @@ export function PainPoints({
 }) {
   const cards = (["spreadsheet", "tracking", "pulpe"] as const).map((id) => ({
     id,
-    icon: CARD_ICONS[id],
     ...dict[id],
   }));
 
@@ -28,17 +16,12 @@ export function PainPoints({
       id="pain-points"
       className="pain-points-mesh relative overflow-hidden"
     >
-      <header className="max-w-3xl">
-        <h2 className="text-4xl font-bold leading-[1.12] tracking-[-0.035em] text-text sm:text-5xl">
-          {dict.heading}
-        </h2>
-        <p className="pretty mt-6 max-w-2xl text-lg leading-relaxed text-text-secondary">
-          {dict.intro}
-        </p>
-      </header>
+      <h2 className="balance max-w-3xl text-4xl font-bold leading-[1.12] tracking-[-0.035em] text-text sm:text-5xl">
+        {dict.heading}
+      </h2>
 
-      {/* The two limits alone left the visitor on a problem; the third card
-          answers it in the same frame, so the comparison reads at a glance. */}
+      {/* The heading states the problem; each card names the tool first, so the
+          comparison reads from the labels alone before any sentence. */}
       <div className="mt-12 grid gap-4 md:grid-cols-3">
         {cards.map((card) => {
           const isPulpe = card.id === "pulpe";
@@ -51,25 +34,21 @@ export function PainPoints({
                   : "bg-surface outline-black/[0.08]"
               }`}
             >
-              <span
-                className={`flex size-11 items-center justify-center rounded-xl ${
+              <p
+                className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
                   isPulpe ? "bg-white/15" : "bg-surface-alt text-primary"
                 }`}
               >
-                <card.icon
-                  className="size-[22px]"
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                />
-              </span>
+                {card.tag}
+              </p>
               <h3
-                className={`mt-6 text-xl font-semibold ${isPulpe ? "" : "text-text"}`}
+                className={`balance mt-5 text-xl font-semibold ${isPulpe ? "" : "text-text"}`}
               >
                 {card.title}
               </h3>
               <p
-                className={`pretty mt-3 leading-relaxed ${
-                  isPulpe ? "text-white/85" : "text-text-secondary"
+                className={`pretty mt-2 leading-relaxed ${
+                  isPulpe ? "text-white/90" : "text-text-secondary"
                 }`}
               >
                 {card.text}

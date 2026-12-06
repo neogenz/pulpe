@@ -28,7 +28,7 @@ export function Assistants({
           <p className="pretty mt-5 text-lg leading-relaxed text-text-secondary">
             {promo.intro}
           </p>
-          <p className="mt-5 leading-relaxed text-text-secondary">
+          <p className="pretty mt-5 leading-relaxed text-text-secondary">
             {dict.dataSharing}
           </p>
           <Button
@@ -50,7 +50,7 @@ export function Assistants({
             {promo.examples.map((example) => (
               <li
                 key={example}
-                className="max-w-[85%] self-end rounded-[18px] rounded-br-md bg-primary px-4 py-3 leading-relaxed text-white"
+                className="pretty max-w-[85%] self-end rounded-[18px] rounded-br-md bg-primary px-4 py-3 leading-relaxed text-white"
               >
                 <q>{example}</q>
               </li>

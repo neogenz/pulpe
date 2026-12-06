@@ -128,27 +128,26 @@ const de: Dictionary = {
     painPoints: {
       heading:
         "Die Steuern kommen im Juli. Du weisst jetzt schon, was dir im August bleibt.",
-      intro:
-        "Eine grosse Ausgabe fällt in einem Monat an, wirkt aber weit darüber hinaus. Mit einer Tabelle rechnest du den Rest selbst nach. Eine Tracking-App zeigt sie erst, wenn sie bezahlt ist.",
       spreadsheet: {
-        title: "Mit einer Tabelle musst du alles aktuell halten.",
-        text: "Bei jeder Änderung passt du Zeilen, Monate und manchmal Formeln an. Ist deine Datei nicht mehr aktuell, ist es deine Prognose auch nicht.",
+        tag: "Tabelle",
+        title: "Du musst alles aktuell halten.",
+        text: "Eine Änderung, und du passt Zeilen, Monate und Formeln an.",
       },
       tracking: {
+        tag: "Tracking-App",
         title: "Tracking beginnt, wenn das Geld ausgegeben ist.",
-        text: "Eine Tracking-App erklärt dir, wohin dein Geld geflossen ist. Weniger hilft sie dir bei der Frage, ob eine für September geplante Ausgabe noch in dein Budget passt.",
+        text: "Ob die für September geplante Ausgabe noch in dein Budget passt, sagt sie dir nicht.",
       },
       pulpe: {
-        title: "Mit Pulpe weisst du es vorher.",
-        text: "Du legst deine Ausgaben in ihren Monat. Pulpe berechnet, was dir bleibt, und rechnet den Rest neu, wenn sich deine Pläne ändern.",
+        tag: "Pulpe",
+        title: "Du weisst es vorher.",
+        text: "Jede Ausgabe liegt in ihrem Monat, und der Rest rechnet sich neu, wenn sich deine Pläne ändern.",
       },
     },
 
     solution: {
       headingLead: "Starte mit einem typischen Monat. ",
       headingHighlight: "Pulpe rechnet den Rest hoch.",
-      intro:
-        "Du startest mit einem gewöhnlichen Monat. Pulpe bereitet damit die folgenden vor. Danach setzt du Steuern, Ferien und grosse Anschaffungen in die Monate, in die sie gehören.",
     },
 
     howItWorks: {

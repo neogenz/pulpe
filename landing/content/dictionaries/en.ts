@@ -126,27 +126,26 @@ const en: Dictionary = {
     painPoints: {
       heading:
         "Taxes land in July. You already know what you’ll have left in August.",
-      intro:
-        "A big expense lands in one month, but you feel it well beyond. With a spreadsheet, you have to recalculate what follows. A tracking app only shows it once it’s paid.",
       spreadsheet: {
-        title: "With a spreadsheet, you have to keep everything up to date.",
-        text: "At the slightest change you edit the rows, the months and sometimes the formulas. If your file is out of date, so is your projection.",
+        tag: "Spreadsheet",
+        title: "You have to keep it all up to date.",
+        text: "One change, and you redo the rows, the months and the formulas.",
       },
       tracking: {
+        tag: "Tracking app",
         title: "Tracking starts once the money is spent.",
-        text: "A tracking app explains where your money went. It helps you less to know whether an expense planned for September still fits your budget.",
+        text: "It won’t tell you whether September’s planned expense still fits your budget.",
       },
       pulpe: {
-        title: "With Pulpe, you know beforehand.",
-        text: "You place your expenses in their month. Pulpe works out what you’ll have left, and recalculates what follows when your plans change.",
+        tag: "Pulpe",
+        title: "You know beforehand.",
+        text: "Every expense sits in its month, and the rest recalculates when your plans change.",
       },
     },
 
     solution: {
       headingLead: "Start from a typical month. ",
       headingHighlight: "Pulpe projects the rest.",
-      intro:
-        "You start from an ordinary month. Pulpe uses it to prepare the ones that follow. Then you drop taxes, holidays and big purchases into the months they belong to.",
     },
 
     howItWorks: {

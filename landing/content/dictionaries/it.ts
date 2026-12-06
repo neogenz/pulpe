@@ -126,27 +126,26 @@ const it: Dictionary = {
     painPoints: {
       heading:
         "Le tasse arrivano a luglio. Sai già quanto ti resterà ad agosto.",
-      intro:
-        "Una spesa grossa cade in un mese, ma il suo effetto si sente ben oltre. Con un foglio di calcolo devi ricalcolare il resto. Un’app di monitoraggio te la mostra solo una volta pagata.",
       spreadsheet: {
-        title: "Con un foglio di calcolo devi tenere tutto aggiornato.",
-        text: "Al minimo cambiamento modifichi le righe, i mesi e a volte le formule. Se il tuo file non è più aggiornato, non lo è più nemmeno la tua proiezione.",
+        tag: "Foglio di calcolo",
+        title: "Devi tenere tutto aggiornato.",
+        text: "Un cambiamento, e rifai righe, mesi e formule.",
       },
       tracking: {
+        tag: "App di monitoraggio",
         title: "Il monitoraggio comincia a soldi già spesi.",
-        text: "Un’app di monitoraggio ti spiega dove sono finiti i tuoi soldi. Ti aiuta meno a sapere se una spesa prevista a settembre rientra ancora nel tuo budget.",
+        text: "Non ti dice se la spesa prevista a settembre rientra ancora nel tuo budget.",
       },
       pulpe: {
-        title: "Con Pulpe lo sai prima.",
-        text: "Metti le spese nel loro mese. Pulpe calcola quanto ti resterà e ricalcola il seguito quando i tuoi piani cambiano.",
+        tag: "Pulpe",
+        title: "Lo sai prima.",
+        text: "Ogni spesa sta nel suo mese, e il resto si ricalcola quando i tuoi piani cambiano.",
       },
     },
 
     solution: {
       headingLead: "Parti da un mese tipo. ",
       headingHighlight: "Pulpe proietta il resto.",
-      intro:
-        "Parti da un mese abituale. Pulpe lo usa per preparare i successivi. Poi collochi le tasse, le vacanze e gli acquisti importanti nei mesi in cui cadono.",
     },
 
     howItWorks: {

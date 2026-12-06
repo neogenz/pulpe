@@ -615,9 +615,10 @@ describe("landing accessibility contracts", () => {
   });
 
   it("frames the problem and current alternatives before the solution", () => {
+    assert.equal(frDict.home.painPoints.spreadsheet.tag, "Tableur");
     assert.equal(
       frDict.home.painPoints.spreadsheet.title,
-      "Avec un tableur, tu dois tout tenir à jour.",
+      "Tu dois tout tenir à jour.",
     );
     assert.equal(
       frDict.home.painPoints.tracking.title,
