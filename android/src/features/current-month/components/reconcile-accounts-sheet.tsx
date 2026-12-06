@@ -166,8 +166,6 @@ export function ReconcileAccountsSheet({
   // The last re-read of the chosen accounts' values failed: the gap still counts
   // the old ones, so noting it would count a pointed movement twice.
   const [hasRereadFailed, setRereadFailed] = useState(false);
-  // A pointing done while nothing was chosen did not read the separated values, which it may have moved: the next account chosen reads them once.
-  const areValuesOutdated = useRef(false);
   // Asked before the adjustment is saved: afterwards the server always says yes.
   useEffect(() => {
     if (isVisible) void loadFirstMovementState();
@@ -368,7 +366,6 @@ export function ReconcileAccountsSheet({
     setLeftRowIds(new Set());
     setPointFailed(false);
     setRereadFailed(false);
-    areValuesOutdated.current = false;
     isSubmitting.current = false;
     attempt.current = null;
     create.reset();
@@ -588,9 +585,8 @@ export function ReconcileAccountsSheet({
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
       if (row.earlier !== null) await earlier.reread();
-      // The chosen accounts' values moved with the pointing: the gap reads them again.
-      if (chosen.length > 0) setRereadFailed(!(await reread()));
-      else areValuesOutdated.current = true;
+      // A pointing can move a separated account, chosen or not: the gap and « Oui, le retirer » read them again.
+      if (separated.length > 0) setRereadFailed(!(await reread()));
       setCheckingId(null);
     }
   }
@@ -598,7 +594,6 @@ export function ReconcileAccountsSheet({
   async function retryReread() {
     // One read at a time: the first to answer would mark the values fresh while the other still runs.
     if (isRereading) return;
-    areValuesOutdated.current = false;
     setRereading(true);
     try {
       setRereadFailed(!(await reread()));
@@ -606,13 +601,6 @@ export function ReconcileAccountsSheet({
       setRereading(false);
     }
   }
-
-  const rereadOutdatedValues = useEffectEvent(() => void retryReread());
-  useEffect(() => {
-    if (areValuesOutdated.current && chosen.length > 0 && !isRereading) {
-      rereadOutdatedValues();
-    }
-  }, [chosen.length, isRereading]);
 
   // « Oui, le retirer »: the value comes off the bank figure, read as it stands now.
   function takeGapMatch(accountId: string) {
@@ -839,7 +827,7 @@ export function ReconcileAccountsSheet({
         isVisible={isSeparatedOpen && isVisible}
         onDismiss={() => {
           setSeparatedOpen(false);
-          // A pointing done while nothing was chosen did not read them: they may be stale.
+          // The gap deducts the chosen accounts as they stand now.
           if (chosen.length > 0) void retryReread();
         }}
         accounts={separated}

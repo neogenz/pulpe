@@ -1804,7 +1804,7 @@ describe("separated accounts (PUL-391)", () => {
     );
   });
 
-  it("reads the values again only when an account is chosen", async () => {
+  it("reads the values again after a pointing with none chosen, for « Oui, le retirer »", async () => {
     const plain: Transaction = {
       ...carreleur,
       id: "t-plain",
@@ -1819,7 +1819,7 @@ describe("separated accounts (PUL-391)", () => {
     mockNetWorth.refetch.mockClear();
     await fireEvent.press(view.getByText("Essence"));
     expect(mockToggle.mutateAsync).toHaveBeenCalled();
-    expect(mockNetWorth.refetch).not.toHaveBeenCalled();
+    expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("lets no gap be noted while the re-read on choosing is pending", async () => {
@@ -2072,36 +2072,6 @@ describe("separated accounts (PUL-391)", () => {
       await reachVerdict(view, "25000");
       expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
       expect(view.queryByTestId("reconcile-gap-match")).toBeNull();
-    });
-
-    it("reads the values once when a pointing done with nothing chosen is followed by an automatic choice", async () => {
-      offered(pro, held);
-      const essence: Transaction = {
-        id: "t-essence",
-        budgetId: "budget-1",
-        budgetLineId: null,
-        name: "Essence",
-        amount: 60,
-        kind: "expense",
-        transactionDate: "2026-11-18T10:00:00.000Z",
-        checkedAt: null,
-        createdAt: "2026-11-18T10:00:00.000Z",
-        updatedAt: "2026-11-18T10:00:00.000Z",
-      };
-      const view = await renderSheet(FIVE_THOUSAND, [essence]).view;
-      await fireEvent.changeText(view.getByLabelText(AMOUNT), "4940");
-      await choose(view, "dupont");
-      await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-      mockNetWorth.refetch.mockClear();
-
-      await fireEvent.press(view.getByText("Essence"));
-      expect(mockNetWorth.refetch).not.toHaveBeenCalled();
-
-      await fireEvent.press(view.getByLabelText("android-back"));
-      await fireEvent.changeText(view.getByLabelText(AMOUNT), "");
-      await fireEvent.changeText(view.getByLabelText(AMOUNT), "4940");
-      expect(view.getByTestId("reconcile-separated-chosen")).toBeTruthy();
-      expect(mockNetWorth.refetch).toHaveBeenCalledTimes(1);
     });
 
     it("does not choose what an empty balance line holds when another one is typed", async () => {
