@@ -211,7 +211,7 @@ export type TransferFormDialogData = {
         <button
           #deleteConfirm
           matButton="filled"
-          class="confirm-warn"
+          class="warn-theme"
           [disabled]="isSaving()"
           [disabledInteractive]="true"
           (click)="confirmDelete()"
@@ -270,10 +270,6 @@ export type TransferFormDialogData = {
         flex: 1;
         max-height: none;
       }
-    }
-    .confirm-warn {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
 })

@@ -63,16 +63,22 @@ describe('ConfirmationDialog', () => {
     expect(labels).toEqual({ cancel: 'Keep', confirm: 'Delete' });
   });
 
-  it('should paint the confirm button with the error color only when the caller asks for warn', async () => {
-    const warn = await render({
+  it('should paint the confirm button with the error color when the caller asks for warn', async () => {
+    const { confirmButton } = await render({
       title: 'Delete?',
       message: 'Sure?',
       confirmColor: 'warn',
     });
-    TestBed.resetTestingModule();
-    const plain = await render({ title: 'Save?', message: 'Sure?' });
 
-    expect(warn.confirmButton.classList).toContain('warn-theme');
-    expect(plain.confirmButton.classList).not.toContain('warn-theme');
+    expect(confirmButton.classList).toContain('warn-theme');
+  });
+
+  it('should keep the theme color on the confirm button otherwise', async () => {
+    const { confirmButton } = await render({
+      title: 'Save?',
+      message: 'Sure?',
+    });
+
+    expect(confirmButton.classList).not.toContain('warn-theme');
   });
 });
