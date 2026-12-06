@@ -168,7 +168,9 @@ const TEMPLATE_VERDICT_KEYS = {
         class="flex flex-col gap-1 rounded-lg bg-surface-container px-4 py-3 text-body-medium"
         data-testid="movement-effect-block"
       >
-        <span class="sr-only" data-testid="movement-effect-reading"
+        <span
+          class="ph-no-capture sr-only"
+          data-testid="movement-effect-reading"
           >{{
             (view.moves
               ? 'movementEffect.aria.verdictFigures'
@@ -189,7 +191,10 @@ const TEMPLATE_VERDICT_KEYS = {
           }
         </span>
         <div aria-hidden="true" class="flex flex-col gap-1">
-          <p class="font-medium" data-testid="movement-effect-verdict">
+          <p
+            class="ph-no-capture font-medium"
+            data-testid="movement-effect-verdict"
+          >
             {{ view.verdictKey | transloco: view.verdictParams }}
           </p>
           @if (view.moves) {

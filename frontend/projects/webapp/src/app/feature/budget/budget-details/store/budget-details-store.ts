@@ -1204,9 +1204,9 @@ export class BudgetDetailsStore {
           catchError((error) =>
             this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
               map((response) => {
-                const written = response.data.transactions.find(
-                  (tx) => tx.id === data.id,
-                );
+                const written = flattenSections(
+                  response.data,
+                ).transactions.find((tx) => tx.id === data.id);
                 if (
                   !written ||
                   written.name !== data.name ||

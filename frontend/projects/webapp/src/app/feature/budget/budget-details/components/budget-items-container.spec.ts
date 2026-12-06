@@ -241,6 +241,67 @@ describe('BudgetItemsContainer — separated account sections', () => {
     expect(text).toContain('Chantier Dupont');
     expect(text).toContain('Menuisier');
   });
+
+  const chantier = (tagIds: string[]) => ({
+    accountId: 'acc-1',
+    accountName: 'Chantier Dupont',
+    income: 0,
+    expenses: 5000,
+    budgetLines: [],
+    transactions: [
+      createMockTransaction({ id: 'sep-tx-1', name: 'Menuisier', tagIds }),
+    ],
+  });
+
+  it('does not say « Aucune prévision trouvée » when the search only matches a section', () => {
+    const mockStore = createMockStore();
+    mockStore.searchText.set('Menuisier');
+    mockStore.separatedSections.set([chantier([])]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Menuisier');
+    expect(text).not.toContain('Aucune prévision trouvée');
+  });
+
+  it('offers a tag used only on a separated movement, and hides the section a tag filter empties', () => {
+    const tagId = privacyTestTag.id;
+    const mockStore = createMockStore();
+    mockStore.budgetDetails.set({
+      id: 'budget-1',
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [chantier([tagId])],
+    });
+    mockStore.separatedSections.set([chantier([tagId])]);
+    const fixture = setupComponent(
+      mockStore,
+      createMockDialogService(),
+      { open: vi.fn() },
+      createMockTagStore([
+        {
+          ...privacyTestTag,
+          userId: 'user-1',
+          createdAt: '2026-07-01T00:00:00.000Z',
+          updatedAt: '2026-07-01T00:00:00.000Z',
+        },
+      ]),
+    );
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.availableTags().map(({ id }) => id),
+    ).toEqual([tagId]);
+
+    fixture.componentInstance.selectedTagIds.set(['other-tag']);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Chantier Dupont');
+  });
 });
 
 describe('BudgetItemsContainer — deleting and postponing in a separated section', () => {

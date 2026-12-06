@@ -24,6 +24,7 @@ import {
   injectInitialAccountId,
 } from '@app/pattern/account-picker/account-picker-field';
 import {
+  injectBaseAmount,
   injectMovementEffect,
   MovementEffectBlock,
   type MovementEffectMonth,
@@ -35,7 +36,6 @@ import {
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
-  injectLiveConversionPreview,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -325,21 +325,9 @@ export class AddTransactionForm {
 
   // Le contrôle de solde porte sur le montant réellement retiré, donc converti
   // dans la devise du compte (RG-009) — jamais sur le montant saisi.
-  readonly #conversionPreview = injectLiveConversionPreview(
-    computed(() => this.model().money.amount),
-    computed(() => this.model().money.inputCurrency),
-    this.currency,
+  protected readonly withdrawalAmount = injectBaseAmount(
+    () => this.model().money,
   );
-
-  protected readonly withdrawalAmount = computed<number | null>(() => {
-    const { amount, inputCurrency } = this.model().money;
-    if (amount === null || amount <= 0) return null;
-    if (inputCurrency === this.currency()) return amount;
-    const preview = this.#conversionPreview();
-    if (preview.status !== 'ready' && preview.status !== 'fallback')
-      return null;
-    return preview.convertedAmount ?? null;
-  });
 
   protected toggleSavingsGoalSource(isEnabled: boolean): void {
     this.isFromSavingsGoal.set(isEnabled);

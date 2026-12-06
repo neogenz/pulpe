@@ -84,6 +84,21 @@ describe('MovementEffectBlock', () => {
     expect(accountLines()).toEqual([]);
   });
 
+  it('keeps the screen-reader reading and the verdict out of session replays', () => {
+    render({
+      effect: {
+        available: available(6000, 5920),
+        accounts: [],
+        onceChecked: false,
+      } satisfies MovementEffect,
+    });
+    for (const id of ['movement-effect-reading', 'movement-effect-verdict']) {
+      expect(
+        fixture.nativeElement.querySelector(`[data-testid="${id}"]`).classList,
+      ).toContain('ph-no-capture');
+    }
+  });
+
   it('CA24: a separated account leaves the disponible and shows its own line', () => {
     render({
       effect: {

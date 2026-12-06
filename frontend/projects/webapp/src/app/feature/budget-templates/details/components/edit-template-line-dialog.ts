@@ -191,7 +191,7 @@ interface EditTemplateLineModel {
             <pulpe-expense-suggestion
               [kind]="model().kind"
               [savingsGoalId]="model().savingsGoalId"
-              [amount]="model().money.amount"
+              [amount]="baseAmount()"
               [counterpartId]="model().assetId"
               (convert)="setKind('expense')"
             />
@@ -273,10 +273,10 @@ export class EditTemplateLineDialog {
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   readonly #template = inject(TemplateDetailsStore, { optional: true });
-  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly baseAmount = injectBaseAmount(() => this.model().money);
   protected readonly effect = injectTemplateLineEffect(() => {
     const store = this.#template;
-    const amount = this.#baseAmount();
+    const amount = this.baseAmount();
     if (!store || amount === null) return null;
     const stored = this.#data.line;
     const { kind, accountId } = this.model();

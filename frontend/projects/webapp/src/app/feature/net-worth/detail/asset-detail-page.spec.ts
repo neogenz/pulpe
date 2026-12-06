@@ -252,23 +252,30 @@ describe('AssetDetailPage', () => {
   });
 
   it('CA12: « Modifier » opens the existing sheet and saves what changed', async () => {
-    dialogs.openEdit.mockResolvedValue({ value: 9_000 });
+    dialogs.openEdit.mockImplementation(async (...args) => {
+      await args.at(-1)({ value: 9_000 });
+    });
     await render();
 
     byTestId('asset-detail-edit-button')!.click();
     await settle();
 
-    expect(dialogs.openEdit).toHaveBeenCalledWith(HISTORY_ACCOUNT, categories, [
+    expect(dialogs.openEdit).toHaveBeenCalledWith(
       HISTORY_ACCOUNT,
-    ]);
+      categories,
+      [HISTORY_ACCOUNT],
+      expect.any(Function),
+    );
     expect(netWorth.saveAsset).toHaveBeenCalledWith(HISTORY_ACCOUNT.id, {
       value: 9_000,
     });
   });
 
   it('CA5: setting the account apart reloads the settings the server may have cleared', async () => {
-    dialogs.openEdit.mockResolvedValue({
-      updates: { separatedFromBudget: true },
+    dialogs.openEdit.mockImplementation(async (...args) => {
+      await args.at(-1)({
+        updates: { separatedFromBudget: true },
+      });
     });
     await render();
 
@@ -279,7 +286,9 @@ describe('AssetDetailPage', () => {
   });
 
   it('does not reload the settings for another edit', async () => {
-    dialogs.openEdit.mockResolvedValue({ value: 9_000 });
+    dialogs.openEdit.mockImplementation(async (...args) => {
+      await args.at(-1)({ value: 9_000 });
+    });
     await render();
 
     byTestId('asset-detail-edit-button')!.click();

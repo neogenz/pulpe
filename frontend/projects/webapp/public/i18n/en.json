@@ -1215,8 +1215,7 @@
           "choose": "Choose",
           "title": "Separate accounts",
           "hint": "Tick the ones whose money sits in an account you're comparing.",
-          "ok": "OK",
-          "optionLabel": "{{ name }}, {{ amount }}"
+          "ok": "OK"
         }
       },
       "balancesNotSaved": "Comparison done, but I couldn't keep your accounts.",
@@ -2393,7 +2392,8 @@
     "assetFetchFailed": "Couldn't load your net worth — try again",
     "assetCreateFailed": "Couldn't add it — try again",
     "assetUpdateFailed": "Couldn't save the change — try again",
-    "assetDeleteFailed": "Couldn't delete it — try again"
+    "assetDeleteFailed": "Couldn't delete it — try again",
+    "assetFundingNeedsBudget": "This month has no budget yet: create it first, or answer \"No\"."
   },
   "logout": {
     "inProgress": "Signing out...",

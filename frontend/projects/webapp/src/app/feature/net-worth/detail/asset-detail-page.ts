@@ -513,16 +513,20 @@ export default class AssetDetailPage {
   protected async onEdit(): Promise<void> {
     const asset = this.asset();
     if (!asset) return;
-    const request = await this.#dialogs.openEdit(
+    await this.#dialogs.openEdit(
       asset,
       this.netWorth.categories(),
       this.netWorth.assets(),
+      async (request) => {
+        const isSaved = await this.#attempt(() =>
+          this.netWorth.saveAsset(asset.id, request),
+        );
+        // The server clears the default account when it is set apart (CA5).
+        if (isSaved && request.updates?.separatedFromBudget)
+          this.#settings.reload();
+        return isSaved;
+      },
     );
-    if (request) {
-      await this.#attempt(() => this.netWorth.saveAsset(asset.id, request));
-      // The server clears the default account when it is set apart (CA5).
-      if (request.updates?.separatedFromBudget) this.#settings.reload();
-    }
   }
 
   protected async onTransfer(): Promise<void> {

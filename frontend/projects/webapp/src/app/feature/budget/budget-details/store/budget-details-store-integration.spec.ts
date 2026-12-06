@@ -1044,6 +1044,54 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       },
     );
 
+    it('recovers a committed movement of a separated account after a lost response', async () => {
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await waitForResourceStable();
+      const written = createMockTransaction({
+        id: 'separated-tx-id',
+        budgetId: mockBudgetId,
+        budgetLineId: 'separated-line',
+        name: 'Carreleur',
+        amount: 3000,
+        kind: 'expense',
+        checkedAt: null,
+      });
+      mockBudgetApi.createTransaction$ = vi
+        .fn()
+        .mockReturnValue(throwError(() => new Error('Lost response')));
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+        of(
+          createMockBudgetDetailsResponse({
+            budget: { id: mockBudgetId },
+            budgetLines: [],
+            transactions: [],
+            separatedAccounts: [
+              {
+                accountId: 'acc-1',
+                accountName: 'Chantier Dupont',
+                budgetLines: [],
+                transactions: [written],
+              },
+            ],
+          }),
+        ),
+      );
+
+      expect(
+        await service.createAllocatedTransaction({
+          id: written.id,
+          budgetId: written.budgetId,
+          budgetLineId: written.budgetLineId,
+          name: written.name,
+          amount: written.amount,
+          kind: written.kind,
+          checkedAt: null,
+        }),
+      ).toBeNull();
+      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+    });
+
     it.each(['absent', 'read failed', 'different amount'])(
       'keeps a failed adjustment retryable when read-back is %s',
       async (outcome) => {

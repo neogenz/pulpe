@@ -1215,8 +1215,7 @@
           "choose": "Scegli",
           "title": "Conti separati",
           "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
-          "ok": "OK",
-          "optionLabel": "{{ name }}, {{ amount }}"
+          "ok": "OK"
         }
       },
       "balancesNotSaved": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
@@ -2393,7 +2392,8 @@
     "assetFetchFailed": "Impossibile caricare il tuo patrimonio — riprova",
     "assetCreateFailed": "Aggiunta non riuscita — riprova",
     "assetUpdateFailed": "Modifica non riuscita — riprova",
-    "assetDeleteFailed": "Eliminazione non riuscita — riprova"
+    "assetDeleteFailed": "Eliminazione non riuscita — riprova",
+    "assetFundingNeedsBudget": "Questo mese non ha ancora un budget: crealo prima, oppure rispondi «No»."
   },
   "logout": {
     "inProgress": "Disconnessione...",

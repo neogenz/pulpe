@@ -47,20 +47,32 @@ export class NetWorthDialogService {
   readonly #settings = inject(UserSettingsStore);
   readonly #locale = inject(LOCALE_ID);
 
+  /** The form stays open until `save` answers `true`. */
   async openCreate(
     categories: AssetCategory[],
     assets: Asset[],
-  ): Promise<AssetCreateRequest | undefined> {
-    return this.#openForm({ categories, assets });
+    save: (request: AssetCreateRequest) => Promise<boolean>,
+  ): Promise<void> {
+    await this.#openForm({
+      categories,
+      assets,
+      save: (request) => save(request as AssetCreateRequest),
+    });
   }
 
-  /** Resolves with what changed, or nothing when the sheet was left untouched. */
+  /** The form stays open until `save` answers `true`; an untouched sheet never calls it. */
   async openEdit(
     asset: Asset,
     categories: AssetCategory[],
     assets: Asset[],
-  ): Promise<AssetEditRequest | undefined> {
-    return this.#openForm({ categories, assets, asset });
+    save: (request: AssetEditRequest) => Promise<boolean>,
+  ): Promise<void> {
+    await this.#openForm({
+      categories,
+      assets,
+      asset,
+      save: (request) => save(request as AssetEditRequest),
+    });
   }
 
   /** Resolves with what to write, or nothing when the sheet was left or untouched. */
@@ -88,9 +100,7 @@ export class NetWorthDialogService {
   }
 
   // Full screen on a phone: the fields would not fit a centred card above a keyboard.
-  #openForm<Result>(
-    data: Omit<AssetFormDialogData, 'isFullScreen'>,
-  ): Promise<Result | undefined> {
+  #openForm(data: Omit<AssetFormDialogData, 'isFullScreen'>): Promise<unknown> {
     const isFullScreen = this.#breakpoints.isMatched(Breakpoints.Handset);
     const dialogRef = this.#dialog.open(AssetFormDialog, {
       data: { ...data, isFullScreen } satisfies AssetFormDialogData,

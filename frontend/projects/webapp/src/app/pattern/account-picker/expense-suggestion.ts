@@ -29,7 +29,7 @@ import { UserSettingsStore } from '@core/user-settings';
     @if (isShown()) {
       <div class="flex flex-col items-start gap-1">
         <p
-          class="m-0 text-body-small text-on-surface-variant"
+          class="ph-no-capture m-0 text-body-small text-on-surface-variant"
           data-testid="expense-suggestion"
         >
           {{

@@ -24,7 +24,7 @@
   <button
     matIconButton
     (click)="back()"
-    [disabled]="isRecording()"
+    [disabled]="isBusy()"
     [attr.aria-label]="'currentMonth.reconcile.back' | transloco"
     data-testid="reconcile-back-button"
   >

@@ -259,7 +259,11 @@ import {
 
       <div class="budget-items-view-transition">
         <!-- Content -->
-        @if (budgetTableData().length === 0 && store.searchText()) {
+        @if (
+          budgetTableData().length === 0 &&
+          store.searchText() &&
+          !hasSeparatedRows()
+        ) {
           <div class="py-8 px-4 text-center text-on-surface-variant">
             <p class="text-body-medium">
               {{ 'budget.noForecastFound' | transloco }}
@@ -475,6 +479,10 @@ export class BudgetItemsContainer {
     const presentIds = collectPresentTagIds([
       ...details.budgetLines,
       ...(details.transactions ?? []),
+      ...(details.separatedAccounts ?? []).flatMap((section) => [
+        ...section.budgetLines,
+        ...section.transactions,
+      ]),
     ]);
     const nameById = this.#tagStore.tagNameById();
     return [...presentIds]
@@ -547,7 +555,7 @@ export class BudgetItemsContainer {
 
   // Separated accounts: same rows as the budget, always as cards.
   protected readonly separatedSectionRows = computed(() =>
-    this.store.separatedSections().map((section) => {
+    this.store.separatedSections().flatMap((section) => {
       const rows = filterTableRowsByTags(
         this.#budgetItemDataProvider.provideTableData({
           budgetLines: section.budgetLines,
@@ -561,17 +569,19 @@ export class BudgetItemsContainer {
         this.#selectedTagIdSet(),
         section.transactions,
       );
-      return {
-        section,
-        lines: rows.filter(
-          (item): item is BudgetLineTableItem =>
-            item.metadata.itemType === 'budget_line',
-        ),
-        transactionItems: rows.filter(
-          (item): item is TransactionTableItem =>
-            item.metadata.itemType === 'transaction',
-        ),
-      };
+      const lines = rows.filter(
+        (item): item is BudgetLineTableItem =>
+          item.metadata.itemType === 'budget_line',
+      );
+      const transactionItems = rows.filter(
+        (item): item is TransactionTableItem =>
+          item.metadata.itemType === 'transaction',
+      );
+      // A tag filter that matches nothing of this account hides its section.
+      return this.#selectedTagIdSet().size > 0 &&
+        lines.length + transactionItems.length === 0
+        ? []
+        : [{ section, lines, transactionItems }];
     }),
   );
 

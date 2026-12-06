@@ -69,6 +69,10 @@ import {
 } from './asset-form-dialog.schema';
 import { formatEntryDate } from '@core/date/entry-date';
 import { SeparatedGuideDialog } from './separated-guide-dialog';
+import type {
+  AssetCreateRequest,
+  AssetEditRequest,
+} from '../services/net-worth-store';
 import type { SeparatedGuideSource } from './separated-guide.model';
 
 export interface AssetFormDialogData {
@@ -78,6 +82,8 @@ export interface AssetFormDialogData {
   /** Present when editing: direction and currency then stay read-only. */
   asset?: Asset;
   isFullScreen?: boolean;
+  /** Writes the request; the form stays open, with what was typed, until it answers `true`. */
+  save: (request: AssetCreateRequest | AssetEditRequest) => Promise<boolean>;
 }
 
 /** One sheet for an element: its name, its Type and its value of today. */
@@ -405,7 +411,7 @@ export interface AssetFormDialogData {
       </button>
       <button
         matButton="filled"
-        [disabled]="!canSubmit()"
+        [disabled]="!canSubmit() || isSaving()"
         (click)="submit()"
         data-testid="asset-submit-button"
       >
@@ -453,7 +459,9 @@ export class AssetFormDialog {
 
   protected readonly model = signal<AssetFormValue>(this.#initialValue());
   protected readonly impactFailed = signal(false);
+  protected readonly isSaving = signal(false);
   #checking = false;
+  #cancelled = false;
 
   readonly #netWorth = this.isNetWorthEnabled ? injectNetWorthResource() : null;
 
@@ -702,10 +710,10 @@ export class AssetFormDialog {
   }
 
   protected async submit(): Promise<void> {
-    if (!this.canSubmit() || this.#checking) return;
+    if (!this.canSubmit() || this.#checking || this.isSaving()) return;
     const asset = this.asset();
     if (!asset) {
-      this.#dialogRef.close(
+      await this.#save(
         buildAssetCreate(
           this.model(),
           this.#data.assets,
@@ -723,7 +731,17 @@ export class AssetFormDialog {
       return;
     }
     // An untouched sheet closes like a cancel: nothing to send.
-    this.#dialogRef.close(Object.keys(edit).length > 0 ? edit : undefined);
+    if (Object.keys(edit).length === 0) this.#dialogRef.close();
+    else await this.#save(edit);
+  }
+
+  async #save(request: AssetCreateRequest | AssetEditRequest): Promise<void> {
+    this.isSaving.set(true);
+    try {
+      if (await this.#data.save(request)) this.#dialogRef.close(true);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 
   /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
@@ -741,6 +759,8 @@ export class AssetFormDialog {
     } finally {
       this.#checking = false;
     }
+    // « Annuler » closed the form while the read was in flight.
+    if (this.#cancelled) return false;
     if (impact.movementCount === 0) return true;
     const translate = (key: string, params?: Record<string, unknown>) =>
       this.#transloco.translate(key, params);
@@ -765,6 +785,7 @@ export class AssetFormDialog {
   }
 
   protected cancel(): void {
+    this.#cancelled = true;
     this.#dialogRef.close();
   }
 

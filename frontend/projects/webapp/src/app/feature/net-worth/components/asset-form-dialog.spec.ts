@@ -9,7 +9,7 @@ import {
   MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
 import {
@@ -57,11 +57,12 @@ const asset: Asset = {
 
 describe('AssetFormDialog', () => {
   const close = vi.fn();
+  const saveRequest = vi.fn();
   const budgetImpact$ = vi.fn();
   const openDialog = vi.fn();
 
   function render(
-    data: AssetFormDialogData,
+    data: Omit<AssetFormDialogData, 'save'>,
     defaultAccountId: string | null = null,
     netWorthEnabled = true,
     worth: Asset[] = TRANSFER_ASSETS,
@@ -81,7 +82,7 @@ describe('AssetFormDialog', () => {
             getNetWorth$: vi.fn().mockReturnValue(of(netWorthResponse(worth))),
           },
         },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MAT_DIALOG_DATA, useValue: { ...data, save: saveRequest } },
         {
           provide: PostHogService,
           useValue: {
@@ -145,6 +146,7 @@ describe('AssetFormDialog', () => {
       JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
     );
     close.mockClear();
+    saveRequest.mockReset().mockResolvedValue(true);
     budgetImpact$.mockReset();
     openDialog.mockReset();
   });
@@ -171,7 +173,7 @@ describe('AssetFormDialog', () => {
 
     submitButton(fixture).click();
 
-    expect(close).toHaveBeenCalledWith({
+    expect(saveRequest).toHaveBeenCalledWith({
       asset: {
         name: 'Compte courant',
         currency: 'CHF',
@@ -190,7 +192,7 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-value-input', '10');
     submitButton(fixture).click();
 
-    expect(close).toHaveBeenCalledWith(
+    expect(saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ category: { name: 'Comptes' } }),
     );
   });
@@ -229,7 +231,7 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-name-input', 'Prêt auto');
     type(fixture, 'asset-value-input', '8000');
     submitButton(fixture).click();
-    expect(close).toHaveBeenCalledWith(
+    expect(saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ category: { name: 'Crédit' } }),
     );
   });
@@ -258,7 +260,7 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-type-name-input', 'Crypto');
     submitButton(fixture).click();
 
-    expect(close).toHaveBeenCalledWith(
+    expect(saveRequest).toHaveBeenCalledWith(
       expect.objectContaining({ category: { name: 'Crypto' } }),
     );
   });
@@ -284,7 +286,7 @@ describe('AssetFormDialog', () => {
       type(fixture, 'asset-value-input', '1400');
       submitButton(fixture).click();
 
-      expect(close).toHaveBeenCalledWith({ value: 1400 });
+      expect(saveRequest).toHaveBeenCalledWith({ value: 1400 });
     });
 
     it('starts from the up-to-date value and recalls my last entry', async () => {
@@ -305,7 +307,7 @@ describe('AssetFormDialog', () => {
       );
 
       submitButton(fixture).click();
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(close).toHaveBeenCalledWith();
     });
 
     it('CA6: warns before saving that the default account will be dropped', () => {
@@ -374,6 +376,20 @@ describe('AssetFormDialog', () => {
         expect(close).not.toHaveBeenCalled();
       });
 
+      it('opens no announcement when « Annuler » closed the form during the read', async () => {
+        const read = new Subject<unknown>();
+        budgetImpact$.mockReturnValue(read);
+        const fixture = render({ categories, assets: [asset], asset });
+        toggle(fixture);
+        submitButton(fixture).click();
+        byTestId(fixture, 'asset-cancel-button').click();
+        read.next({ success: true, data: impact });
+        read.complete();
+        await fixture.whenStable();
+
+        expect(openDialog).not.toHaveBeenCalled();
+      });
+
       it('CA2: confirming closes the form with the change', async () => {
         budgetImpact$.mockReturnValue(of({ success: true, data: impact }));
         answerWith(true);
@@ -381,7 +397,7 @@ describe('AssetFormDialog', () => {
         toggle(fixture);
         await save(fixture);
 
-        expect(close).toHaveBeenCalledWith({
+        expect(saveRequest).toHaveBeenCalledWith({
           updates: { separatedFromBudget: true },
         });
       });
@@ -443,7 +459,7 @@ describe('AssetFormDialog', () => {
         await save(fixture);
 
         expect(openDialog).not.toHaveBeenCalled();
-        expect(close).toHaveBeenCalledWith({
+        expect(saveRequest).toHaveBeenCalledWith({
           updates: { separatedFromBudget: true },
         });
       });
@@ -454,7 +470,9 @@ describe('AssetFormDialog', () => {
         await save(fixture);
 
         expect(budgetImpact$).not.toHaveBeenCalled();
-        expect(close).toHaveBeenCalledWith({ updates: { name: 'UBS Pro' } });
+        expect(saveRequest).toHaveBeenCalledWith({
+          updates: { name: 'UBS Pro' },
+        });
       });
 
       it('shows an error and saves nothing when the dry run fails', async () => {
@@ -476,14 +494,37 @@ describe('AssetFormDialog', () => {
       type(fixture, 'asset-name-input', 'UBS Pro');
       submitButton(fixture).click();
 
-      expect(close).toHaveBeenCalledWith({ updates: { name: 'UBS Pro' } });
+      expect(saveRequest).toHaveBeenCalledWith({
+        updates: { name: 'UBS Pro' },
+      });
+    });
+
+    it('stays open with what was typed when the save is refused, and closes once it succeeds', async () => {
+      saveRequest.mockResolvedValueOnce(false);
+      const fixture = render({ categories, assets: [asset], asset });
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(close).not.toHaveBeenCalled();
+      expect(
+        (byTestId(fixture, 'asset-name-input') as HTMLInputElement).value,
+      ).toBe('UBS Pro');
+
+      submitButton(fixture).click();
+      await fixture.whenStable();
+
+      expect(saveRequest).toHaveBeenCalledTimes(2);
+      expect(close).toHaveBeenCalledWith(true);
     });
 
     it('closes without a request when nothing changed', () => {
       const fixture = render({ categories, assets: [asset], asset });
       submitButton(fixture).click();
 
-      expect(close).toHaveBeenCalledWith(undefined);
+      expect(close).toHaveBeenCalledWith();
     });
 
     it('shows the magnitude of an overdrawn account with the box ticked, and my signed entry', async () => {
@@ -753,7 +794,7 @@ describe('AssetFormDialog', () => {
         .click();
       fixture.detectChanges();
       submitButton(fixture).click();
-      expect(close.mock.calls[0][0].asset.fundedFromAssetId).toBe(
+      expect(saveRequest.mock.calls[0][0].asset.fundedFromAssetId).toBe(
         COMPTE_COURANT.id,
       );
     });
@@ -763,7 +804,7 @@ describe('AssetFormDialog', () => {
 
       submitButton(fixture).click();
 
-      expect(close.mock.calls[0][0].asset).not.toHaveProperty(
+      expect(saveRequest.mock.calls[0][0].asset).not.toHaveProperty(
         'fundedFromAssetId',
       );
     });
@@ -849,7 +890,7 @@ describe('AssetFormDialog', () => {
 
       submitButton(fixture).click();
 
-      expect(close.mock.calls[0][0].asset).not.toHaveProperty(
+      expect(saveRequest.mock.calls[0][0].asset).not.toHaveProperty(
         'fundedFromAssetId',
       );
     });
@@ -898,7 +939,7 @@ describe('AssetFormDialog', () => {
         await settle();
         fixture.detectChanges();
       };
-      const sent = () => close.mock.calls[0][0].asset;
+      const sent = () => saveRequest.mock.calls[0][0].asset;
 
       it('asks nothing without a source', async () => {
         const fixture = await openFundedForm();
@@ -1182,7 +1223,7 @@ describe('AssetFormDialog', () => {
       await settle();
       submitButton(fixture).click();
 
-      expect(close).toHaveBeenCalledWith({
+      expect(saveRequest).toHaveBeenCalledWith({
         updates: { holdingAccountId: COMPTE_PRO.id },
       });
     });
@@ -1193,7 +1234,7 @@ describe('AssetFormDialog', () => {
         ...BUDGET_SIDE,
       ]);
       submitButton(fixture).click();
-      expect(close).toHaveBeenLastCalledWith(undefined);
+      expect(close).toHaveBeenLastCalledWith();
 
       await openPicker(fixture);
       [...document.querySelectorAll<HTMLElement>('mat-option')]
@@ -1203,7 +1244,7 @@ describe('AssetFormDialog', () => {
       await settle();
       submitButton(fixture).click();
 
-      expect(close).toHaveBeenLastCalledWith({
+      expect(saveRequest).toHaveBeenLastCalledWith({
         updates: { holdingAccountId: null },
       });
     });
@@ -1262,7 +1303,7 @@ describe('AssetFormDialog', () => {
 
         expect(forBudget(fixture)).toBe('6’000.00 CHF');
         submitButton(fixture).click();
-        expect(close).toHaveBeenCalledWith({ value: 6000 });
+        expect(saveRequest).toHaveBeenCalledWith({ value: 6000 });
       });
 
       it('records -5 000 for 15 000 at the bank', async () => {
@@ -1271,14 +1312,14 @@ describe('AssetFormDialog', () => {
 
         expect(forBudget(fixture)).toBe('−5’000.00 CHF');
         submitButton(fixture).click();
-        expect(close).toHaveBeenCalledWith({ value: -5000 });
+        expect(saveRequest).toHaveBeenCalledWith({ value: -5000 });
       });
 
       it('records nothing when the bank balance is left alone', async () => {
         const fixture = await openEdit(COMPTE_PRO, assets);
         submitButton(fixture).click();
 
-        expect(close).toHaveBeenCalledWith(undefined);
+        expect(close).toHaveBeenCalledWith();
       });
 
       it('records no value when « Compter dans mon budget du mois » is turned off with the bank balance untouched', async () => {
@@ -1302,7 +1343,7 @@ describe('AssetFormDialog', () => {
         submitButton(fixture).click();
         await settle();
 
-        expect(close).toHaveBeenCalledWith({
+        expect(saveRequest).toHaveBeenCalledWith({
           updates: { separatedFromBudget: true },
         });
       });
@@ -1344,7 +1385,7 @@ describe('AssetFormDialog', () => {
           );
           submitButton(fixture).click();
           await settle();
-          expect(close).toHaveBeenCalledWith({
+          expect(saveRequest).toHaveBeenCalledWith({
             updates: { separatedFromBudget: true },
           });
 
@@ -1353,7 +1394,7 @@ describe('AssetFormDialog', () => {
           expect(field(fixture)).toBe('25000');
           submitButton(fixture).click();
           await settle();
-          expect(close).toHaveBeenCalledWith(undefined);
+          expect(close).toHaveBeenCalledWith();
         });
 
         it('never replaces a value the user typed', async () => {

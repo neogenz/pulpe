@@ -1046,6 +1046,21 @@ describe('earlier months of a chosen account (PUL-391)', () => {
     ]);
   });
 
+  it('should not count earlier movements among « Voir les autres », which lists the compared month only', () => {
+    const view = buildComparison(
+      earlierInput({
+        earlier: OCTOBER(
+          sections(
+            { ...CARRELEUR, id: 'tx-october-a', amount: 10 },
+            { ...CARRELEUR, id: 'tx-october-b', amount: 20 },
+          ),
+        ),
+      }),
+    );
+
+    expect(view.othersCount).toBe(0);
+  });
+
   it('should propose nothing of an account that is not chosen', () => {
     const view = buildComparison(
       earlierInput({ chosen: [], onAccountsCents: 2_500_000 }),

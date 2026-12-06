@@ -11,7 +11,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
 import { money } from './reconcile-compare-step';
@@ -46,12 +46,13 @@ export interface SeparatedSheetData {
               class="min-w-0 flex-1"
               [checked]="ticked().includes(account.id)"
               (change)="toggle(account.id)"
-              [aria-label]="label(account)"
+              [aria-describedby]="'separated-amount-' + account.id"
               data-testid="reconcile-separated-option"
             >
               <span class="ph-no-capture break-words">{{ account.name }}</span>
             </mat-checkbox>
             <span
+              [id]="'separated-amount-' + account.id"
               class="ph-no-capture shrink-0 tabular-nums whitespace-nowrap text-on-surface-variant"
               >{{ money(account.latestValue) }}</span
             >
@@ -73,7 +74,6 @@ export interface SeparatedSheetData {
 export class ReconcileSeparatedSheet {
   readonly #dialogRef = inject(MatDialogRef, { optional: true });
   readonly #sheetRef = inject(MatBottomSheetRef, { optional: true });
-  readonly #transloco = inject(TranslocoService);
   protected readonly data: SeparatedSheetData =
     inject(MAT_DIALOG_DATA, { optional: true }) ??
     inject(MAT_BOTTOM_SHEET_DATA);
@@ -81,13 +81,6 @@ export class ReconcileSeparatedSheet {
 
   protected money(value: number): string {
     return money(value, this.data.currency);
-  }
-
-  protected label(account: Asset): string {
-    return this.#transloco.translate(
-      'currentMonth.reconcile.accounts.separated.optionLabel',
-      { name: account.name, amount: this.money(account.latestValue) },
-    );
   }
 
   protected toggle(id: string): void {

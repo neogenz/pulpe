@@ -7,7 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import {
   ANALYTICS_EVENTS,
   type Asset,
@@ -1252,6 +1252,33 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(next.byTestId('reconcile-separated-chosen')).toBeNull();
       expect(JSON.stringify({ ...localStorage })).not.toContain(CHANTIER.id);
+    });
+
+    it('should keep « Retour » disabled while a pointing is in flight', async () => {
+      const pointing = new Subject<void>();
+      const view = await setup({
+        accounts: [PRO],
+        separated: [CHANTIER],
+        sheetAnswer: [CHANTIER.id],
+        realized: pointed,
+        ledger: {
+          budgetLines: [],
+          transactions: [],
+          separatedAccounts: sections(),
+        },
+        checkItem: vi.fn(() => firstValueFrom(pointing)),
+      });
+      await view.click(view.byTestId('reconcile-separated-button'));
+      await compare(view, '22000');
+
+      void view.click(view.allByTestId('reconcile-suggestion')[0]);
+      await view.fixture.whenStable();
+      view.fixture.detectChanges();
+
+      expect(
+        (view.byTestId('reconcile-back-button') as HTMLButtonElement).disabled,
+      ).toBe(true);
+      pointing.next();
     });
 
     it('should read the values again after a pointing, before handing back the screen (CA5, CA8)', async () => {

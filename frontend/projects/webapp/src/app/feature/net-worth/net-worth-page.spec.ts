@@ -245,7 +245,11 @@ describe('NetWorthPage', () => {
     (
       byTestId('net-worth-empty')!.querySelector('button') as HTMLButtonElement
     ).click();
-    expect(dialogs.openCreate).toHaveBeenCalledWith([], []);
+    expect(dialogs.openCreate).toHaveBeenCalledWith(
+      [],
+      [],
+      expect.any(Function),
+    );
   });
 
   it('shows the API totals, with overdrawn and owe assets on the debts side only', () => {
@@ -591,8 +595,10 @@ describe('NetWorthPage', () => {
     it('CA6: setting the default account apart reloads the setting, which reads « Aucun »', async () => {
       defaultAccountId.set('a1');
       render(populated);
-      dialogs.openEdit.mockResolvedValue({
-        updates: { separatedFromBudget: true },
+      dialogs.openEdit.mockImplementation(async (...args) => {
+        await args.at(-1)({
+          updates: { separatedFromBudget: true },
+        });
       });
       // The server clears the default; the reload brings that back.
       settings.reload.mockImplementation(() => defaultAccountId.set(null));
@@ -727,7 +733,11 @@ describe('NetWorthPage', () => {
         source: 'help',
         isEmpty: true,
       });
-      expect(dialogs.openCreate).toHaveBeenCalledWith([], []);
+      expect(dialogs.openCreate).toHaveBeenCalledWith(
+        [],
+        [],
+        expect.any(Function),
+      );
     });
   });
 });

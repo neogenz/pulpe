@@ -330,6 +330,7 @@ export class ReconcileAccountsDialog {
   );
   // A re-read of the chosen accounts is out: a second write or read would race it.
   readonly #isReading = signal(false);
+  #lastReadId = 0;
   protected readonly isBusy = computed(
     () => this.isRecording() || this.checkingId() !== null || this.#isReading(),
   );
@@ -471,7 +472,7 @@ export class ReconcileAccountsDialog {
   }
 
   protected back(): void {
-    if (this.isRecording()) return;
+    if (this.isBusy()) return;
     this.#goTo(1);
   }
 
@@ -595,19 +596,22 @@ export class ReconcileAccountsDialog {
   // count the pointed movement a second time on the bank account.
   async #readSeparated(): Promise<void> {
     if (this.#chosenIds().length === 0) return;
+    // Two reads can overlap: only the last one started may answer.
+    const read = ++this.#lastReadId;
+    const isLatest = () => read === this.#lastReadId;
     this.#isReading.set(true);
     try {
-      this.#separated.set(
-        toReconcileNetWorth(
-          await firstValueFrom(loadNetWorth(this.#assetApi)),
-          this.data.currency(),
-        ).separated,
-      );
+      const separated = toReconcileNetWorth(
+        await firstValueFrom(loadNetWorth(this.#assetApi)),
+        this.data.currency(),
+      ).separated;
+      if (!isLatest()) return;
+      this.#separated.set(separated);
       this.#isReadFailed.set(false);
     } catch {
-      this.#isReadFailed.set(true);
+      if (isLatest()) this.#isReadFailed.set(true);
     } finally {
-      this.#isReading.set(false);
+      if (isLatest()) this.#isReading.set(false);
     }
   }
 

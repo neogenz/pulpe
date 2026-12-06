@@ -503,11 +503,11 @@ export default class NetWorthPage {
   }
 
   protected async onAdd(): Promise<void> {
-    const request = await this.#dialogs.openCreate(
+    await this.#dialogs.openCreate(
       this.store.categories(),
       this.store.assets(),
+      (request) => this.#attempt(() => this.store.addAsset(request)),
     );
-    if (request) await this.#attempt(() => this.store.addAsset(request));
   }
 
   protected async onAction({ asset, action }: AssetRowEvent): Promise<void> {
@@ -516,16 +516,20 @@ export default class NetWorthPage {
         await this.#router.navigate([asset.id], { relativeTo: this.#route });
         return;
       case 'edit': {
-        const request = await this.#dialogs.openEdit(
+        await this.#dialogs.openEdit(
           asset,
           this.store.categories(),
           this.store.assets(),
+          async (request) => {
+            const isSaved = await this.#attempt(() =>
+              this.store.saveAsset(asset.id, request),
+            );
+            // The server clears the default account when it is set apart (CA6).
+            if (isSaved && request.updates?.separatedFromBudget)
+              this.#settings.reload();
+            return isSaved;
+          },
         );
-        if (request) {
-          await this.#attempt(() => this.store.saveAsset(asset.id, request));
-          // The server clears the default account when it is set apart (CA6).
-          if (request.updates?.separatedFromBudget) this.#settings.reload();
-        }
         return;
       }
       case 'transfer': {

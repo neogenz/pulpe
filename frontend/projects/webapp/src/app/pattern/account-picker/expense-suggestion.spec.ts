@@ -72,6 +72,12 @@ describe('ExpenseSuggestion', () => {
     ).toBe('En faire une Dépense');
   });
 
+  it('keeps the amount out of session replays', async () => {
+    await render({});
+
+    expect(suggestion().classList).toContain('ph-no-capture');
+  });
+
   it('CA10: emits `convert` from the button', async () => {
     await render({});
     const emitted = vi.fn();

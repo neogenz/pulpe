@@ -35,7 +35,6 @@ import {
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
-  injectLiveConversionPreview,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -63,6 +62,7 @@ import {
 import { formatDate } from 'date-fns';
 
 import {
+  injectBaseAmount,
   injectMovementEffect,
   MOVEMENT_EFFECT_BLOCK_ID,
   MovementEffectBlock,
@@ -697,21 +697,9 @@ export class AddBudgetLineDialog {
 
   // Le contrôle porte sur le montant converti dans la devise du compte
   // (RG-009), jamais sur la saisie étrangère — même règle que le retrait réel.
-  readonly #conversionPreview = injectLiveConversionPreview(
-    computed(() => this.model().money.amount),
-    computed(() => this.model().money.inputCurrency),
-    this.#settings.currency,
+  protected readonly plannedWithdrawalAmount = injectBaseAmount(
+    () => this.model().money,
   );
-
-  protected readonly plannedWithdrawalAmount = computed<number | null>(() => {
-    const { amount, inputCurrency } = this.model().money;
-    if (amount === null || amount <= 0) return null;
-    if (inputCurrency === this.#settings.currency()) return amount;
-    const preview = this.#conversionPreview();
-    if (preview.status !== 'ready' && preview.status !== 'fallback')
-      return null;
-    return preview.convertedAmount ?? null;
-  });
 
   readonly #start = signal<SpreadMonth>({
     year: this.#data.budgetYear,

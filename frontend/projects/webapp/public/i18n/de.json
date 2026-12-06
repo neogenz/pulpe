@@ -1215,8 +1215,7 @@
           "choose": "Auswählen",
           "title": "Getrennte Konten",
           "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
-          "ok": "OK",
-          "optionLabel": "{{ name }}, {{ amount }}"
+          "ok": "OK"
         }
       },
       "balancesNotSaved": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
@@ -2393,7 +2392,8 @@
     "assetFetchFailed": "Dein Vermögen konnte nicht geladen werden — versuche es nochmal",
     "assetCreateFailed": "Hinzufügen fehlgeschlagen — versuche es nochmal",
     "assetUpdateFailed": "Änderung fehlgeschlagen — versuche es nochmal",
-    "assetDeleteFailed": "Löschen fehlgeschlagen — versuche es nochmal"
+    "assetDeleteFailed": "Löschen fehlgeschlagen — versuche es nochmal",
+    "assetFundingNeedsBudget": "Für diesen Monat gibt es noch kein Budget: Lege es zuerst an oder antworte mit „Nein“."
   },
   "logout": {
     "inProgress": "Abmeldung...",

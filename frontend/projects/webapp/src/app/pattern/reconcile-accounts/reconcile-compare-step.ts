@@ -198,7 +198,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
     ];
   });
   // The budget's « À pointer » list: a checked prévision hides its movements.
-  const chosenUnchecked = chosenUncheckedMovements(separated);
+  // Only the compared month's own movements: « Voir les autres » opens its list.
+  const chosenUnchecked = chosenUncheckedMovements({
+    ...separated,
+    budgetLines: input.separatedAccounts.flatMap((s) => s.budgetLines),
+    transactions: input.separatedAccounts.flatMap((s) => s.transactions),
+  });
   const shownLines = [...budgetLines, ...chosenUnchecked.budgetLines];
   const shownTransactions = [...transactions, ...chosenUnchecked.transactions];
   // Pointed movements count too: an income already consumed a withdrawal.
