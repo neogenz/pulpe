@@ -105,12 +105,20 @@ struct TemplateLinePropagation: Equatable {
             ?? AppLocale.string("Le modèle et tes mois déjà créés")
     }
 
-    func bothDetail(currency: SupportedCurrency) -> String {
-        let amount = newAmount.asAmount(for: currency)
+    /// `hidesAmounts` keeps the line and account names and says « Montant masqué » for every figure.
+    func bothDetail(currency: SupportedCurrency, hidesAmounts: Bool = false) -> String {
+        let amount = hidesAmounts ? AppLocale.string("Montant masqué") : newAmount.asAmount(for: currency)
         let scope = TemplatePresentation.propagationScope(monthName: monthName, budgetCount: budgetCount)
         var detail = AppLocale.string("\(lineName) passe à \(amount) dans \(scope).")
         if let accountImpact {
-            detail += " " + accountImpact.announcement(currency: currency, startsSentence: true)
+            detail += " " + accountImpact.announcement(
+                currency: currency, startsSentence: true, hidesAmounts: hidesAmounts
+            )
+        } else if let available, hidesAmounts {
+            detail += " " + MovementImpact(
+                before: available.before, after: available.after, lineBefore: nil, lineAfter: nil
+            )
+                .announcement(currency: currency, startsSentence: true, hidesAmounts: true)
         } else if let available {
             let before = available.before.asAmount(for: currency)
             let after = available.after.asAmount(for: currency)
@@ -121,11 +129,11 @@ struct TemplateLinePropagation: Equatable {
         return detail
     }
 
-    func templateOnlyDetail(currency: SupportedCurrency) -> String {
+    func templateOnlyDetail(currency: SupportedCurrency, hidesAmounts: Bool = false) -> String {
         guard let monthName, let monthAmount else {
             return AppLocale.string("Tes mois déjà créés gardent leur montant. Disponible inchangé.")
         }
-        let kept = monthAmount.asAmount(for: currency)
+        let kept = hidesAmounts ? AppLocale.string("Montant masqué") : monthAmount.asAmount(for: currency)
         let name = monthName.capitalized
         return budgetCount > 1
             ? AppLocale.string("\(name) et les mois suivants gardent leur montant. Disponible inchangé.")
@@ -182,13 +190,13 @@ extension EditTemplateLineSheet {
                         .sensitiveAmount()
                     ChoiceCard(
                         title: propagation.bothTitle(),
-                        detail: propagation.bothDetail(currency: currency),
+                        detail: propagation.bothDetail(currency: currency, hidesAmounts: amountsHidden),
                         isSelected: propagationChoice == .templateAndMonths
                     ) { propagationChoice = .templateAndMonths }
                     .accessibilityIdentifier("templatePropagateBothChoice")
                     ChoiceCard(
                         title: AppLocale.string("Le modèle seulement"),
-                        detail: propagation.templateOnlyDetail(currency: currency),
+                        detail: propagation.templateOnlyDetail(currency: currency, hidesAmounts: amountsHidden),
                         isSelected: propagationChoice == .templateOnly
                     ) { propagationChoice = .templateOnly }
                     .accessibilityIdentifier("templatePropagateTemplateOnlyChoice")

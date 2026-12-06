@@ -38,6 +38,7 @@ struct MovementSheet: View {
     let onRequestNewForecast: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore

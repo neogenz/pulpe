@@ -195,6 +195,7 @@ extension MovementSheet {
             ),
             separated: context.sections.map {
                 MovementLinePicker.SeparatedGroup(
+                    id: $0.accountId,
                     name: $0.accountName,
                     lines: MovementLineChoices.eligible(lines: $0.budgetLines, kind: kind)
                 )
@@ -221,6 +222,7 @@ extension MovementSheet {
                       accountId: showsAccountField ? accountId : nil, isChecked: isChecked
                   )
               ) else { return AppLocale.string("Aucune prévision : ton disponible baisse") }
-        return AppLocale.string("Aucune prévision : \(unplanned.announcement(currency: userSettingsStore.currency))")
+        let announcement = unplanned.announcement(currency: userSettingsStore.currency, hidesAmounts: amountsHidden)
+        return AppLocale.string("Aucune prévision : \(announcement)")
     }
 }

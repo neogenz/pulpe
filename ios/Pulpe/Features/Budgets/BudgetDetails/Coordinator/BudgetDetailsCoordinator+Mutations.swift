@@ -15,13 +15,15 @@ extension BudgetDetailsCoordinator {
         budgetListStore: BudgetListStore,
         dashboardStore: DashboardStore,
         currentMonthStore: CurrentMonthStore,
-        savingsGoalStore: SavingsGoalStore
+        savingsGoalStore: SavingsGoalStore,
+        assetStore: AssetStore? = nil
     ) {
         // A value, not `dataStore`: the closure is stored on the store itself.
         let budgetId = dataStore.budgetId
         dataStore.onMutation = {
             budgetListStore.invalidateCache()
             dashboardStore.invalidateCache()
+            assetStore?.invalidateCache()
             // `syncCache()` has just written the month this mutation touched. The
             // accueil's month: the accueil takes that snapshot instead of refetching,
             // so a soft-deleted row stays gone during its undo window and comes back

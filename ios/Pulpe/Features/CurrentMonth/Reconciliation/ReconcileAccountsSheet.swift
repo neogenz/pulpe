@@ -111,6 +111,7 @@ struct ReconcileAccountsSheet: View {
             },
             netWorthAccounts: accountChoices.map { $0.own + $0.owe },
             separatedAccounts: accountChoices?.separated ?? [],
+            isSeparatedReadFailed: accountChoices?.isFromFailedRead ?? false,
             freeAccounts: freeAccounts,
             restoring: draft,
             comparedYear: month.year

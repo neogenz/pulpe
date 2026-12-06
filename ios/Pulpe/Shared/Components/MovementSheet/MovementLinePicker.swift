@@ -5,7 +5,9 @@ import SwiftUI
 /// of the same kind in three sections.
 struct MovementLinePicker: View {
     /// The prévisions of one separated account, listed under its name (CA12).
-    struct SeparatedGroup: Equatable {
+    struct SeparatedGroup: Equatable, Identifiable {
+        /// The account's id: two accounts may carry the same name.
+        let id: String
         let name: String
         let lines: [BudgetLine]
     }
@@ -34,7 +36,7 @@ struct MovementLinePicker: View {
                 section(AppLocale.string("Avec de la marge"), lines: matching(sections.margin))
                 section(AppLocale.string("Déjà dépassées"), lines: matching(sections.over), isOver: true)
                 section(otherTitle, lines: matching(sections.others), isPlannedList: true)
-                ForEach(separated, id: \.name) { group in
+                ForEach(separated) { group in
                     section(group.name, lines: matching(group.lines), isPlannedList: false, isSeparated: true)
                 }
                 if hasNoMatch {

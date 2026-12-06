@@ -36,6 +36,7 @@ struct DeleteForecastConfirmation: ViewModifier {
                     accessibilityIdentifier: "deleteForecastConfirmButton"
                 ) { onConfirm(line) }
             )
+            .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
         }
     }
 

@@ -42,10 +42,19 @@ struct MovementImpact: Equatable {
 
     /// The block read in one line, for a list that announces what a choice does: the verdict, then
     /// each account that moves. « ton disponible baisse de 80.00 · Chantier Dupont : 20 000 → 19 920 ».
-    func announcement(currency: SupportedCurrency, startsSentence: Bool = false) -> String {
-        let verdict = title(currency: currency)
+    /// `hidesAmounts` keeps the words and the account names, and says « Montant masqué » for the figure.
+    func announcement(
+        currency: SupportedCurrency, startsSentence: Bool = false, hidesAmounts: Bool = false
+    ) -> String {
+        var verdict = title(currency: currency)
+        if hidesAmounts {
+            verdict = verdict.replacingOccurrences(
+                of: abs(delta).asAmount(for: currency), with: AppLocale.string("Montant masqué")
+            )
+        }
         let lowered = startsSentence ? verdict : verdict.prefix(1).lowercased() + verdict.dropFirst()
-        let lines = accounts.map { account in
+        var lines = accounts.map { account in
+            if hidesAmounts { return account.name }
             let figures = [account.before, account.after].map {
                 account.currency == currency ? $0.asAmount(for: currency) : $0.asCurrency(account.currency)
             }
@@ -53,7 +62,8 @@ struct MovementImpact: Equatable {
                 : AppLocale.string("\(account.name) :")) + " " + figures.joined(separator: " → ")
         }
         guard !lines.isEmpty else { return lowered }
-        return ([lowered] + (pendingTitle.map { [$0] } ?? []) + lines).joined(separator: " · ")
+        if let pendingTitle { lines[0] = pendingTitle + " " + lines[0] }
+        return ([lowered] + lines).joined(separator: " · ")
     }
 
     /// The impact block's caption: « Ton disponible baisse de 80.00 ».

@@ -23,6 +23,7 @@ struct PostponeConfirmation: ViewModifier {
                     onConfirm(line)
                 }
             )
+            .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
         }
     }
 

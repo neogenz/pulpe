@@ -24,14 +24,16 @@ struct ReconcileLinkedAccountsGate<Content: View>: View {
                 .background(Color.sheetBackground)
                 .task {
                     // Always fresh: a line checked a minute ago already moved the value « Choisir »
-                    // shows. A failed refresh keeps the assets of an earlier load, and `hasError`
-                    // stays false while they are there.
+                    // shows. A failed refresh keeps the assets of an earlier load: the choices are built
+                    // from them, marked, so the flow blocks the write until a read succeeds.
                     await assetStore.forceRefresh()
-                    accounts = assetStore.hasError
-                        ? nil
-                        : AccountSides.accountChoices(
+                    if !assetStore.hasError {
+                        var choices = AccountSides.accountChoices(
                             assetStore.activeAssets, request: .reconcile(currency: userSettingsStore.currency)
                         )
+                        choices.isFromFailedRead = assetStore.error != nil
+                        accounts = choices
+                    }
                     isResolved = true
                 }
         }

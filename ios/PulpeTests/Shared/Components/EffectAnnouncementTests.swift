@@ -229,6 +229,37 @@ struct EffectAnnouncementTests {
         #expect(impact.announcement(currency: .chf).hasPrefix("ton disponible ne bouge pas · Chantier Dupont :"))
     }
 
+    @Test("CA29: unchecked, « Une fois pointée : » heads the first account line without a stray separator")
+    func ca29_pendingTitleJoinsFirstLine() async throws {
+        let impact = try #require(MovementImpact.forecast(
+            ledger: await Self.ledger(), kind: .expense, amount: 3000, accountId: "chantier"
+        ))
+        #expect(impact.announcement(currency: .chf)
+            == "ton disponible ne bouge pas · Une fois pointée : Chantier Dupont : \(amount(20000)) → \(amount(17000))")
+    }
+
+    @Test("CA29: hidden amounts keep the account names and drop every figure")
+    func ca29_announcementHidesAmounts() async throws {
+        let impact = try #require(MovementImpact.compute(
+            ledger: await Self.ledger(), draft: .init(
+                kind: .expense, amount: 80, lineId: nil, accountId: "chantier", isChecked: true
+            )
+        ))
+        let text = impact.announcement(currency: .chf, hidesAmounts: true)
+        #expect(text == "ton disponible ne bouge pas · Chantier Dupont")
+        #expect(!text.contains("19"))
+    }
+
+    @Test("CA29: hidden amounts replace the verdict's figure")
+    func ca29_hiddenVerdict() async throws {
+        let impact = try #require(MovementImpact.compute(
+            ledger: await Self.ledger(), draft: .init(
+                kind: .expense, amount: 80, lineId: nil, accountId: "courant", isChecked: true
+            )
+        ))
+        #expect(impact.announcement(currency: .chf, hidesAmounts: true) == "ton disponible baisse de Montant masqué")
+    }
+
     @Test("CA29: deleting a checked Carreleur gives its 3 000 back to Chantier Dupont")
     func ca29_deleteCarreleur() async throws {
         let carreleur = TestDataFactory.createBudgetLine(

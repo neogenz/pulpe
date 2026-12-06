@@ -12,9 +12,11 @@ extension PulpeApp {
         // Cross-store consistency (PUL-270): any amount-changing mutation on
         // the dashboard marks the sibling stores projecting the same sparse
         // aggregates stale, so their next loadIfNeeded() refetches.
-        currentMonthStore.onMutation = { [budgetListStore, dashboardStore] in
+        currentMonthStore.onMutation = { [budgetListStore, dashboardStore, assetStore] in
             budgetListStore.invalidateCache()
             dashboardStore.invalidateCache()
+            // A pointing moves the value of a separated account the effect sheets read.
+            assetStore.invalidateCache()
         }
 
         // Any goal mutation touching budget data (delete-unlink, create with auto-décomposition, generation-stop freeze/remove) stales every aggregate store (PUL-270).

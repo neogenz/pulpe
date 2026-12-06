@@ -224,7 +224,7 @@ extension AssetFormDraft {
         !isEditing && offersCreationSource(accounts: accounts)
     }
 
-    private func offeredFundedFromAssetId(accounts: [Asset]) -> String? {
+    func offeredFundedFromAssetId(accounts: [Asset]) -> String? {
         let offered = creationSourceChoices(accounts: accounts).own
         guard let fundedFromAssetId, offered.contains(where: { $0.id == fundedFromAssetId }) else { return nil }
         return fundedFromAssetId

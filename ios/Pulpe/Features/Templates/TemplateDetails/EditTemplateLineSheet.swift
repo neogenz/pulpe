@@ -24,6 +24,7 @@ struct EditTemplateLineSheet: View {
     let onUpdate: (TemplateLine, EditTemplateLineSaveImpact) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.amountsHidden) var amountsHidden
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(CurrentMonthStore.self) var currentMonthStore

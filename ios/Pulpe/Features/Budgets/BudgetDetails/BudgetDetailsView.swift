@@ -101,7 +101,8 @@ struct BudgetDetailsView: View {
                 budgetListStore: budgetListStore,
                 dashboardStore: dashboardStore,
                 currentMonthStore: currentMonthStore,
-                savingsGoalStore: savingsGoalStore
+                savingsGoalStore: savingsGoalStore,
+                assetStore: assetStore
             )
             // The budget first: until its load is dispatched the screen has neither a
             // skeleton nor content, and the two lookups below cost a round trip each.

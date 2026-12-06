@@ -46544,6 +46544,28 @@
         }
       }
     },
+    "Ce mois n'a pas encore de budget : crée-le d'abord, ou réponds « Non »." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Monat hat noch kein Budget: lege es zuerst an oder antworte mit „Nein“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month has no budget yet: create it first, or answer \"No\"."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo mese non ha ancora un budget: crealo prima, oppure rispondi «No»."
+          }
+        }
+      }
+    },
     "L'ajout a échoué — réessaie" : {
       "localizations" : {
         "de" : {

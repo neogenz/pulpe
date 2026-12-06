@@ -116,6 +116,12 @@ struct TemplatePresentationTests {
         #expect(propagation.monthAmount == 600)
         #expect(propagation.bothDetail(currency: .chf).contains("mois suivants"))
 
+        let hidden = propagation.bothDetail(currency: .chf, hidesAmounts: true)
+        #expect(hidden.hasPrefix("food passe à Montant masqué dans"))
+        #expect(hidden.hasSuffix("Ton disponible baisse de Montant masqué"))
+        #expect(!hidden.contains("700") && !hidden.contains("5500") && !hidden.contains("5'500"))
+        #expect(!propagation.templateOnlyDetail(currency: .chf, hidesAmounts: true).contains("600"))
+
         let detached = TemplateLinePropagation.make(
             monthLine: nil, monthName: "novembre", ledger: ledger,
             budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)

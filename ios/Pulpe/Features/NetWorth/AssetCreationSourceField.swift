@@ -15,7 +15,10 @@ struct AssetCreationSourceField: View {
         if draft.showsCreationSource(isEditing: isEditing, accounts: store.netWorth?.assets ?? []) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 AccountPickerField(
-                    selection: $selection,
+                    selection: Binding(
+                        get: { draft.offeredFundedFromAssetId(accounts: accounts) },
+                        set: { selection = $0 }
+                    ),
                     title: AppLocale.string("Cet argent est sur un de tes comptes ?"),
                     request: draft.creationSourceRequest,
                     noneTitle: AppLocale.string("Non")

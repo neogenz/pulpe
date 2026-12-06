@@ -93,6 +93,7 @@ final class ReconcileAccountsFlow {
         onCompleted: @escaping @MainActor (AccountReconciliation.Completion) -> Void,
         netWorthAccounts: [Asset]? = nil,
         separatedAccounts: [Asset] = [],
+        isSeparatedReadFailed: Bool = false,
         freeAccounts: [ReconcileFreeAccountsStore.Entry] = [],
         restoring draft: Draft? = nil,
         comparedYear: Int? = nil,
@@ -101,6 +102,7 @@ final class ReconcileAccountsFlow {
         self.budgetId = budgetId
         self.comparedYear = comparedYear
         self.separatedAccounts = separatedAccounts
+        self.isSeparatedReloadFailed = isSeparatedReadFailed
         // The accounts followed so far open the sheet, one row each, then the free rows of last time.
         let seeded = (netWorthAccounts ?? []).filter(\.inPulpe).map {
             (account: AccountReconciliation.Account(label: $0.name, isOwed: $0.direction == .owe), asset: $0)
@@ -317,11 +319,11 @@ final class ReconcileAccountsFlow {
         return true
     }
 
-    /// A pointing can move a chosen account, and one made while nothing was chosen moved it unseen, so
-    /// the values are read again after each pointing and when « Choisir » closes. A failed read keeps the
-    /// old values and blocks the write until one succeeds, or a pointed amount would count twice.
+    /// A pointing can move a separated account, chosen or not, so the values are read again after each one and
+    /// when « Choisir » closes. A failed read keeps the old values and blocks the write once an account is
+    /// chosen, until one succeeds, or a pointed amount would count twice.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
-        guard !chosenSeparated.isEmpty, !isReloadingSeparated else { return }
+        guard !separatedAccounts.isEmpty, !isReloadingSeparated else { return }
         isReloadingSeparated = true
         defer { isReloadingSeparated = false }
         if let reloaded = await reload() {
