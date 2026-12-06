@@ -371,8 +371,8 @@ export class ReconcileAccountsDialog {
       untracked(() => {
         const heldOn = (ids: string[]) =>
           accountsHeldOn(this.#separated(), ids).map(({ id }) => id);
-        const chosen = this.#chosenIds();
-        const gained = heldOn(added).filter((id) => !chosen.includes(id));
+        const chosenIds = this.#chosenIds();
+        const gained = heldOn(added).filter((id) => !chosenIds.includes(id));
         const lost = heldOn(removed);
         if (gained.length === 0 && lost.length === 0) return;
         this.#chosenIds.update((ids) => [

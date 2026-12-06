@@ -2325,18 +2325,10 @@ describe('ReconcileAccountsDialog', () => {
       });
 
       it('should keep the values of the last read when an earlier one answers after it', async () => {
-        const COMMUN = linkedAsset({
-          id: '99999999-9999-4999-8999-999999999999',
-          name: 'Compte commun',
-          inPulpe: false,
-          separatedFromBudget: true,
-          latestValue: 3_000,
-          recordedValue: 3_000,
-          holdingAccountId: POSTFINANCE.id,
-        });
+        const HELD_COMMUN = { ...COMMUN, holdingAccountId: POSTFINANCE.id };
         const view = await setup({
           accounts: [PRO, POSTFINANCE],
-          separated: [CHANTIER, COMMUN],
+          separated: [CHANTIER, HELD_COMMUN],
           realized: pointed,
         });
         const answer = (assets: Asset[]) => ({
@@ -2373,12 +2365,12 @@ describe('ReconcileAccountsDialog', () => {
         second.next(
           answer([
             { ...CHANTIER, latestValue: 17_000 },
-            { ...COMMUN, latestValue: 2_000 },
+            { ...HELD_COMMUN, latestValue: 2_000 },
           ]),
         );
         second.complete();
         await view.fixture.whenStable();
-        first.next(answer([{ ...CHANTIER, latestValue: 20_000 }, COMMUN]));
+        first.next(answer([{ ...CHANTIER, latestValue: 20_000 }, HELD_COMMUN]));
         first.complete();
         await view.fixture.whenStable();
         await view.click(view.byTestId('reconcile-next-button'));
