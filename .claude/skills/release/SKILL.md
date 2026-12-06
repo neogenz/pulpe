@@ -670,7 +670,7 @@ The Step 5 approval already authorized this handoff. Do not ask again.
    publish_android promote-alpha
    ```
 
-   The build takes about 20 minutes and consumes one EAS `versionCode` per attempt, even a failed one. A failed `internal` run may be dispatched again. Before dispatching a failed `promote-alpha` again, check in the Play Console whether the release already reached Alpha. Google reviews the Alpha release before testers get it (up to 7 days). Never publish to the production or beta tracks from this skill. Setup and secrets: `android/docs-android/RELEASE.md#workflows`.
+   The build takes about 35 minutes on the runner and consumes one EAS `versionCode` per attempt, even a failed one. A failed `internal` run may be dispatched again. Before dispatching a failed `promote-alpha` again, check in the Play Console whether the release already reached Alpha. Google reviews the Alpha release before testers get it (up to 7 days). Never publish to the production or beta tracks from this skill. Setup and secrets: `android/docs-android/RELEASE.md#workflows`.
 
 ## Maintenance: Re-align an already published GitHub Release
 
