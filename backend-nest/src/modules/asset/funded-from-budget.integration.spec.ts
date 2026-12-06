@@ -596,7 +596,7 @@ describe('a separated account at creation (PUL-391, PUL-393)', () => {
       .catch((error: unknown) => error);
     setSystemTime(new Date('2026-11-12T10:00:00+01:00'));
 
-    expect(refused).toMatchObject(RULE);
+    expect(refused).toMatchObject({ code: 'ERR_ASSET_FUNDING_NEEDS_BUDGET' });
     expect(await written()).toEqual(before);
   });
 });
