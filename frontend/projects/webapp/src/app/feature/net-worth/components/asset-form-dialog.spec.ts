@@ -543,6 +543,18 @@ describe('AssetFormDialog', () => {
       expect(close).toHaveBeenCalledWith(true);
     });
 
+    it('saves once when « Enregistrer » is pressed again as the sheet closes', async () => {
+      const fixture = render({ categories, assets: [asset], asset });
+      type(fixture, 'asset-name-input', 'UBS Pro');
+
+      submitButton(fixture).click();
+      await fixture.whenStable();
+      submitButton(fixture).click();
+      await fixture.whenStable();
+
+      expect(saveRequest).toHaveBeenCalledOnce();
+    });
+
     it('closes without a request when nothing changed', () => {
       const fixture = render({ categories, assets: [asset], asset });
       submitButton(fixture).click();
@@ -1399,6 +1411,8 @@ describe('AssetFormDialog', () => {
         });
 
         it('puts the own value back when turned off untouched, and the bank balance when turned on again', async () => {
+          // Refused, so the sheet stays open for the second toggle.
+          saveRequest.mockResolvedValueOnce(false);
           const fixture = await openEdit(COMPTE_PRO, assets);
 
           await toggle(fixture);

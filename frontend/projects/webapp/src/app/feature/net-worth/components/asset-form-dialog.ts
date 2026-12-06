@@ -735,13 +735,16 @@ export class AssetFormDialog {
     else await this.#save(edit);
   }
 
+  // Stays saving once saved: the sheet still takes clicks while it fades out.
   async #save(request: AssetCreateRequest | AssetEditRequest): Promise<void> {
     this.isSaving.set(true);
+    let isSaved = false;
     try {
-      if (await this.#data.save(request)) this.#dialogRef.close(true);
+      isSaved = await this.#data.save(request);
     } finally {
-      this.isSaving.set(false);
+      this.isSaving.set(isSaved);
     }
+    if (isSaved) this.#dialogRef.close(true);
   }
 
   /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
