@@ -33,8 +33,7 @@ export function NoBankArticle({ comparisonHref }: { comparisonHref: string }) {
         <strong>Kurz gesagt:</strong> Ja, du kannst dein Budget in der Schweiz
         ohne Bankverbindung führen. Pulpe, BudgetCH, MoneyControl, Finudy und
         Goodbudget funktionieren mit Eingabe von Hand, BudgetHub mit
-        Dateiimport. Pulpe und BudgetCH sind gratis, ohne Abo und ohne Limit bei
-        der Eingabe.
+        Dateiimport. Pulpe und BudgetCH sind gratis und ohne Abo.
       </p>
       <p>
         Diese Seite vergleicht die sechs Apps, die keinen Zugang zu deiner Bank
@@ -57,7 +56,7 @@ export function NoBankArticle({ comparisonHref }: { comparisonHref: string }) {
         <li>
           <strong>Du schaust nach vorne, nicht zurück. </strong>Eine
           Synchronisation zeigt, was schon weg ist. Um zu wissen, was im März
-          bleibt, musst du Steuern, Prämien und Ferien ohnehin selbst setzen.
+          bleibt, musst du Steuern, Prämien und Ferien ohnehin selbst einplanen.
         </li>
       </ul>
 
@@ -95,8 +94,8 @@ export function NoBankArticle({ comparisonHref }: { comparisonHref: string }) {
         </li>
       </ol>
       <p>
-        In Pulpe läuft es genau so: Du setzt den normalen Monat, legst die
-        unregelmässigen Ausgaben fest, und die App rechnet aus, was dir in jedem
+        In Pulpe läuft es genau so: Du erfasst den normalen Monat, planst die
+        unregelmässigen Ausgaben ein, und die App rechnet aus, was dir in jedem
         Monat des Jahres bleibt.
       </p>
 

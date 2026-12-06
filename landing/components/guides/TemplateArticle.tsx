@@ -60,7 +60,7 @@ const COPY = {
       "In Google Sheets öffnest du Datei, dann Importieren, und wählst die heruntergeladene Datei. Auf Mac oder iPhone öffnet Numbers sie direkt. Die Formeln bleiben in beiden Fällen aktiv.",
     pulpeHeading: "Dasselbe ohne Tabelle",
     pulpe:
-      "Eine Tabelle verlangt, dass du die Formeln pflegst und die Beträge jedes Jahr neu abschreibst. Pulpe erledigt dasselbe im Web und auf dem iPhone, kostenlos: Du setzt deinen normalen Monat, legst die unregelmässigen Ausgaben fest, und die App rechnet aus, was dir jeden Monat bleibt. Ohne Bankverbindung, ohne Abo.",
+      "Eine Tabelle verlangt, dass du die Formeln pflegst und die Beträge jedes Jahr neu abschreibst. Pulpe erledigt dasselbe im Web und auf dem iPhone, kostenlos: Du erfasst deinen normalen Monat, planst die unregelmässigen Ausgaben ein, und die App rechnet aus, was dir jeden Monat bleibt. Ohne Bankverbindung, ohne Abo.",
   },
   it: {
     file: "/downloads/modello-budget-annuale-svizzera-2027.xlsx",

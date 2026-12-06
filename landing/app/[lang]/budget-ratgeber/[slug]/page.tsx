@@ -74,12 +74,12 @@ const comparisonFaq = [
   {
     question: "Welche Budget-App funktioniert ohne Bankverbindung?",
     answer:
-      "Pulpe, BudgetCH, MoneyControl und Finudy funktionieren ohne Bankanbindung. BudgetHub importiert Dateien (CSV, camt.053, PDF) ohne Synchronisation. Finch und Wallet bieten eine Bankensynchronisation.",
+      "Pulpe, BudgetCH, MoneyControl, Finudy und Goodbudget funktionieren ohne Bankanbindung. BudgetHub importiert Dateien (CSV, camt.053, PDF) ohne Synchronisation. Finch und Wallet bieten eine Bankensynchronisation.",
   },
   {
     question: "Welche Budget-App ist Open Source?",
     answer:
-      "Actual Budget ist Open Source unter MIT-Lizenz, muss aber selbst installiert werden. Der Quellcode von Pulpe ist öffentlich auf GitHub.",
+      "Pulpe ist Open Source (Lizenz AGPL-3.0) und läuft direkt im Web oder auf dem iPhone. Actual Budget ist Open Source unter MIT-Lizenz, muss aber selbst installiert werden.",
   },
   {
     question: "Wie ist dieser Vergleich entstanden?",
@@ -180,7 +180,7 @@ function ComparisonArticle() {
       </p>
       <p>
         Überraschen dich diese Monate, nimm eine App, die das Jahr
-        vorausrechnet. In Pulpe setzt du einen normalen Monat, legst diese
+        vorausrechnet. In Pulpe erfasst du einen normalen Monat, legst diese
         Ausgaben in die richtigen Monate und siehst sofort, was dir im März oder
         im Dezember bleibt. Willst du vor allem verstehen, wohin dein Geld
         gegangen ist, helfen dir BudgetHub, Finch oder Wallet mehr.

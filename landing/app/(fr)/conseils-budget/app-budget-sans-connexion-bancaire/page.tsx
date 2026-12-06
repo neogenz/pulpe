@@ -51,7 +51,7 @@ export default async function NoBankAppPage() {
         <strong>En bref :</strong> oui, tu peux tenir ton budget en Suisse sans
         connecter ta banque. Pulpe, BudgetCH, MoneyControl, Finudy et Goodbudget
         fonctionnent en saisie manuelle, BudgetHub par import de fichiers. Pulpe
-        et BudgetCH sont gratuites, sans abonnement ni plafond de saisie.
+        et BudgetCH sont gratuites et sans abonnement.
       </p>
       <p>
         Cette page compare les six apps qui ne demandent pas tes accès

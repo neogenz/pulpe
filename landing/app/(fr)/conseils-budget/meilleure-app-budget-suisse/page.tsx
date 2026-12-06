@@ -19,17 +19,17 @@ const faq = [
   {
     question: "Existe-t-il une app de budget gratuite en Suisse ?",
     answer:
-      "Oui. Pulpe, BudgetCH et Finudy sont gratuits sans abonnement. BudgetHub, Finch, MoneyControl et Wallet ont une version gratuite limitée, puis une offre payante.",
+      "Oui. Pulpe, BudgetCH et Finudy sont gratuites, sans abonnement. BudgetHub, Finch, MoneyControl et Wallet ont une version gratuite limitée, puis une offre payante.",
   },
   {
     question: "Quelle app de budget fonctionne sans connexion bancaire ?",
     answer:
-      "Pulpe, BudgetCH, MoneyControl et Finudy fonctionnent sans connecter de banque. BudgetHub importe des fichiers (CSV, camt.053, PDF) sans synchronisation. Finch et Wallet proposent une synchronisation bancaire.",
+      "Pulpe, BudgetCH, MoneyControl, Finudy et Goodbudget fonctionnent sans connecter de banque. BudgetHub importe des fichiers (CSV, camt.053, PDF) sans synchronisation. Finch et Wallet proposent une synchronisation bancaire.",
   },
   {
     question: "Quelle app de budget est open source ?",
     answer:
-      "Actual Budget est open source sous licence MIT, mais il faut l’installer soi-même. Le code source de Pulpe est public sur GitHub.",
+      "Pulpe est open source (licence AGPL-3.0) et s’utilise directement sur le web ou sur iPhone. Actual Budget est open source sous licence MIT, mais il faut l’installer soi-même.",
   },
   {
     question: "Comment ce comparatif a-t-il été fait ?",

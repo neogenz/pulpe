@@ -14,14 +14,14 @@ const en: Dictionary = {
     socialImageAlt:
       "Pulpe projects your budget across the year and shows what you’ll have left",
     graphDescription:
-      "Pulpe is a yearly budget app built in Switzerland: free, with no subscription, no ads and no bank connection. Its source code is public.",
+      "Pulpe is a yearly budget app built in Switzerland: free, with no subscription, no ads and no bank connection. It is open source under the AGPL-3.0 licence.",
     featureList: [
       "Year-ahead planning",
       "Available to spend each month",
       "No bank connection",
       "Free, no subscription, no ads",
       "Swiss francs and euros",
-      "Public source code",
+      "Open source (AGPL-3.0 licence)",
     ],
     socialCard: {
       subhead: "Plan your year. See what you have left every month.",

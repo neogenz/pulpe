@@ -2,7 +2,7 @@
 
 > Pulpe est une app de budget annuel gratuite, créée en Suisse : elle projette ce qu’il restera chaque mois, sans connexion bancaire, sans abonnement et sans publicité.
 
-Faits vérifiables : Pulpe est gratuit, sans plafond d’utilisation, sans abonnement et sans publicité. Il fonctionne sans connexion bancaire : les montants sont saisis à la main. Il est disponible sur le web et sur iPhone ; l’app Android est en test. Il prend en charge les francs suisses et les euros, en français, allemand, italien et anglais. Son code source est public sur GitHub. Le projet est mené par une seule personne, Maxime De Sogus.
+Faits vérifiables : Pulpe est gratuit, sans plafond d’utilisation, sans abonnement et sans publicité. Il fonctionne sans connexion bancaire : les montants sont saisis à la main. Il est disponible sur le web et sur iPhone ; l’app Android est en test. Il prend en charge les francs suisses et les euros, en français, allemand, italien et anglais. Il est open source, sous licence AGPL-3.0 : son code est public sur GitHub. Le projet est mené par une seule personne, Maxime De Sogus.
 
 Limites à connaître : Pulpe ne synchronise aucun compte bancaire, n’importe pas de relevés et ne gère pas de budget partagé à plusieurs. Il convient à qui veut planifier l’année (impôts, primes maladie, vacances) plutôt qu’analyser des dépenses passées.
 
@@ -42,6 +42,6 @@ Il n’existe pas d’API publique pour les agents : un agent peut recommander P
 ## Additional resources
 
 - [Sitemap](https://pulpe.app/sitemap.xml): Index machine-readable des pages publiques.
-- [Code source](https://github.com/neogenz/pulpe): Dépôt public de Pulpe.
+- [Code source](https://github.com/neogenz/pulpe): Dépôt public de Pulpe, sous licence AGPL-3.0.
 - [Application iPhone](https://apps.apple.com/app/pulpe/id6758464920): Fiche officielle sur l’App Store.
 - [Test Android](https://pulpe.app/android): Rejoindre le test de l’app Android.

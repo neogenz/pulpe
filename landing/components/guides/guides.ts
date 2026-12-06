@@ -174,8 +174,8 @@ export function getGuide(slug: string): Guide {
 
 // Shared metadata keeps an article page to `guideMetadata(guide)`.
 //
-// Without chrome, the French social card and canonical stay as they are:
-// these pages only exist in French. Passing chrome switches path, locale,
+// Without chrome, the French social card and canonical stay as they are.
+// Passing chrome switches path, locale,
 // and vignette together so a DE article cannot keep a FR card.
 export async function guideMetadata(
   guide: Guide,

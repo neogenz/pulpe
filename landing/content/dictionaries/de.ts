@@ -16,14 +16,14 @@ const de: Dictionary = {
     socialImageAlt:
       "Pulpe projiziert dein Budget über das Jahr und zeigt, was dir bleibt",
     graphDescription:
-      "Pulpe ist eine in der Schweiz entwickelte Budget-App für die Jahresplanung: kostenlos, ohne Abo, ohne Werbung und ohne Bankverbindung. Der Quellcode ist öffentlich.",
+      "Pulpe ist eine in der Schweiz entwickelte Budget-App für die Jahresplanung: kostenlos, ohne Abo, ohne Werbung und ohne Bankverbindung. Pulpe ist Open Source unter der Lizenz AGPL-3.0.",
     featureList: [
       "Jahresplanung",
       "Verfügbar zum Ausgeben jeden Monat",
       "Ohne Bankverbindung",
       "Kostenlos, ohne Abo und ohne Werbung",
       "Schweizer Franken und Euro",
-      "Öffentlicher Quellcode",
+      "Open Source (Lizenz AGPL-3.0)",
     ],
     socialCard: {
       subhead: "Plane dein Jahr. Sieh jeden Monat, was dir bleibt.",

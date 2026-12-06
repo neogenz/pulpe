@@ -50,12 +50,12 @@ const comparisonFaq = [
   {
     question: "Quale app di budget funziona senza collegamento bancario?",
     answer:
-      "Pulpe, BudgetCH, MoneyControl e Finudy funzionano senza collegare la banca. BudgetHub importa file (CSV, camt.053, PDF) senza sincronizzazione. Finch e Wallet offrono la sincronizzazione bancaria.",
+      "Pulpe, BudgetCH, MoneyControl, Finudy e Goodbudget funzionano senza collegare la banca. BudgetHub importa file (CSV, camt.053, PDF) senza sincronizzazione. Finch e Wallet offrono la sincronizzazione bancaria.",
   },
   {
     question: "Quale app di budget è open source?",
     answer:
-      "Actual Budget è open source con licenza MIT, ma va installata da sé. Il codice sorgente di Pulpe è pubblico su GitHub.",
+      "Pulpe è open source (licenza AGPL-3.0) e si usa direttamente sul web o su iPhone. Actual Budget è open source con licenza MIT, ma bisogna installarla da soli.",
   },
   {
     question: "Come è stato fatto questo confronto?",

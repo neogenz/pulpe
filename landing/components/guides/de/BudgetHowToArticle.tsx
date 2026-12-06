@@ -210,9 +210,9 @@ export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
         Monat, den du im Voraus den Steuern oder den Ferien zuteilen kannst.
       </p>
       <p>
-        Genau das macht Pulpe: Du setzt deinen normalen Monat einmal, passt die
-        Monate an, die anders sind, und siehst Monate im Voraus, was dir im Juli
-        oder im Dezember bleibt. Ohne Bankverbindung. Lieber mit Excel? Die
+        Genau das macht Pulpe: Du erfasst deinen normalen Monat einmal, passt
+        die Monate an, die anders sind, und siehst Monate im Voraus, was dir im
+        Juli oder im Dezember bleibt. Ohne Bankverbindung. Lieber mit Excel? Die
         kostenlose{" "}
         <Link href={templateHref}>Budget-Vorlage für die Schweiz</Link> hat
         dieselbe Struktur.

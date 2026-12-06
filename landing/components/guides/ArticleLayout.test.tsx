@@ -14,6 +14,7 @@ import {
   getDeGuide,
 } from "./guides.de";
 import { GUIDES, guideMetadata, type Guide } from "./guides";
+import { IT_GUIDES } from "./guides.it";
 import { SourcedFigures } from "./SourcedFigures";
 import sitemap from "../../app/sitemap";
 
@@ -42,6 +43,8 @@ const {
   generateStaticParams: generateDeGuideStaticParams,
   generateMetadata: generateDeGuideMetadata,
 } = await import("../../app/[lang]/budget-ratgeber/[slug]/page");
+const { default: ItGuidePage } =
+  await import("../../app/[lang]/guida-budget/[slug]/page");
 
 const sources = {
   articleLayout: readFileSync(
@@ -299,6 +302,31 @@ describe("guide article layout contract", async () => {
           ),
         ),
         `app/(fr)/conseils-budget/${entry.slug}/page.tsx is missing: the index card and sitemap would point to a 404`,
+      );
+    }
+  });
+
+  it("renders an article for every German and Italian registry entry", async () => {
+    const pages = [
+      ...DE_GUIDES.map((entry) => ({
+        page: DeComparisonPage,
+        lang: "de",
+        slug: entry.slug,
+      })),
+      ...IT_GUIDES.map((entry) => ({
+        page: ItGuidePage,
+        lang: "it",
+        slug: entry.slug,
+      })),
+    ];
+    for (const { page, lang, slug } of pages) {
+      const html = renderToStaticMarkup(
+        await page({ params: Promise.resolve({ lang, slug }) }),
+      );
+      assert.match(
+        html,
+        /<article/,
+        `${lang}/${slug} has no article: the hub card and sitemap would point to a 404`,
       );
     }
   });

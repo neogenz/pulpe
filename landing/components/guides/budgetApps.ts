@@ -46,7 +46,7 @@ export const BUDGET_APPS: readonly BudgetApp[] = [
     },
     bestFor: {
       fr: "planifier l’année et voir le disponible des mois suivants, avec impôts, primes et vacances placés d’avance",
-      de: "das Jahr planen und sehen, was in den nächsten Monaten bleibt, mit Steuern, Prämien und Ferien im Voraus gesetzt",
+      de: "das Jahr planen und sehen, was in den nächsten Monaten bleibt, mit Steuern, Prämien und Ferien im Voraus eingeplant",
       it: "pianificare l’anno e vedere il disponibile dei mesi successivi, con imposte, premi e vacanze messi in anticipo",
     },
     limit: {

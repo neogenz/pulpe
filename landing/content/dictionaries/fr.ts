@@ -53,14 +53,14 @@ const fr = {
       "Pulpe projette ton budget sur l’année et montre combien il te restera",
     // Repris dans les deux nœuds du graphe JSON-LD.
     graphDescription:
-      "Pulpe est une app de budget annuel créée en Suisse, gratuite, sans abonnement, sans publicité et sans connexion bancaire. Son code source est public.",
+      "Pulpe est une app de budget annuel créée en Suisse, gratuite, sans abonnement, sans publicité et sans connexion bancaire. Elle est open source, sous licence AGPL-3.0.",
     featureList: [
       "Planification annuelle",
       "Disponible à dépenser chaque mois",
       "Sans connexion bancaire",
       "Gratuit, sans abonnement ni publicité",
       "Francs suisses et euros",
-      "Code source public",
+      "Open source (licence AGPL-3.0)",
     ],
     // Les deux lignes propres à la carte sociale, plus courtes que celles de la
     // page : à 1200×630 une phrase de plus déborde du cadre.

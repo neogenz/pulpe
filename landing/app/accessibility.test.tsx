@@ -1864,10 +1864,25 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps guides copy free of em and en dashes", () => {
+    const copyFiles = [
+      "./(fr)/conseils-budget/meilleure-app-budget-suisse/page.tsx",
+      "./(fr)/conseils-budget/app-budget-sans-connexion-bancaire/page.tsx",
+      "./(fr)/conseils-budget/modele-budget-excel-suisse/page.tsx",
+      "./[lang]/budget-ratgeber/page.tsx",
+      "./[lang]/budget-ratgeber/[slug]/page.tsx",
+      "./[lang]/guida-budget/page.tsx",
+      "./[lang]/guida-budget/[slug]/page.tsx",
+      "./(fr)/conseils-budget/page.tsx",
+      "../components/guides/budgetApps.ts",
+      "../components/guides/TemplateArticle.tsx",
+      "../components/guides/de/NoBankArticle.tsx",
+      "../components/guides/de/BudgetHowToArticle.tsx",
+    ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
     for (const source of [
       componentSources.guidesIndex,
       componentSources.guideArticle,
       componentSources.articleLayout,
+      ...copyFiles,
     ]) {
       assert.doesNotMatch(source, /—|–/);
     }
