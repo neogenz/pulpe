@@ -1336,7 +1336,7 @@ describe('ReconcileAccountsDialog', () => {
     const recordButton = (view: Awaited<ReturnType<typeof setup>>) =>
       view.byTestId<HTMLButtonElement>('reconcile-record-button');
 
-    it('should not read the values again when no separated account is chosen', async () => {
+    it('should read the values again after a pointing with none chosen, for « Oui, le retirer »', async () => {
       const view = await setup({
         accounts: [PRO],
         separated: [CHANTIER],
@@ -1346,10 +1346,11 @@ describe('ReconcileAccountsDialog', () => {
       });
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '5000');
+      expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
 
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-      expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+      expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
     });
 
     it("should keep « Noter l'écart » disabled while a failed read stands, and enable it after a retry", async () => {

@@ -591,11 +591,11 @@ export class ReconcileAccountsDialog {
     await this.#readSeparated();
   }
 
-  // The chosen accounts' values after a pointing or choosing, so the deduction follows it.
-  // A failed read keeps the old values but blocks « Noter l'écart »: it would
-  // count the pointed movement a second time on the bank account.
+  // The separated accounts' values after a pointing or choosing: a pointing can move one, chosen or not,
+  // so the deduction and « Oui, le retirer » follow it. A failed read keeps the old values but blocks
+  // « Noter l'écart » once one is chosen: it would count the pointed movement a second time on the bank account.
   async #readSeparated(): Promise<void> {
-    if (this.#chosenIds().length === 0) return;
+    if (this.#separated().length === 0) return;
     // Two reads can overlap: only the last one started may answer.
     const read = ++this.#lastReadId;
     const isLatest = () => read === this.#lastReadId;
@@ -640,8 +640,8 @@ export class ReconcileAccountsDialog {
     );
     if (!ids) return;
     this.#chosenIds.set(ids);
-    // A pointing done while nothing was chosen moved these values unseen.
-    await this.#readSeparated();
+    // The gap deducts the chosen accounts as they stand now.
+    if (ids.length > 0) await this.#readSeparated();
   }
 
   // Both leave with the button that had the focus: the heading takes it.
