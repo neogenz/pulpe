@@ -320,8 +320,8 @@ final class ReconcileAccountsFlow {
     }
 
     /// A pointing can move a separated account, chosen or not, so the values are read again after each one and
-    /// when « Choisir » closes. A failed read keeps the old values and blocks the write once an account is
-    /// chosen, until one succeeds, or a pointed amount would count twice.
+    /// when « Choisir » closes with one chosen. A failed read keeps the old values and blocks the write once an
+    /// account is chosen, until one succeeds, or a pointed amount would count twice.
     func reloadSeparatedValues(using reload: () async -> [Asset]?) async {
         guard !separatedAccounts.isEmpty, !isReloadingSeparated else { return }
         isReloadingSeparated = true

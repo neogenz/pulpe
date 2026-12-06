@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-/// The chosen accounts' values read again after a pointing or a choice (PUL-391), and « Noter un revenu » aimed at them.
+/// The separated accounts' values read again after a pointing or a choice (PUL-391), and « Noter un revenu » aimed at them.
 @MainActor
 struct ReconcileSeparatedReloadTests {
     private static let now = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z") ?? .distantPast
@@ -140,7 +140,7 @@ struct ReconcileSeparatedReloadTests {
         #expect(flow.canSubmitAdjustment(realizedBalance: 5_000, of: "budget-current"))
     }
 
-    @Test("« Noter l'écart » waits while a read of the chosen accounts is out")
+    @Test("« Noter l'écart » waits while a read of the separated accounts is out")
     func canSubmitAdjustment_whileReloading_isFalse() async {
         let flow = makeFlow(bank: "22500", chosen: true)
         var duringRead: Bool?
@@ -339,6 +339,24 @@ struct ReconcileSeparatedReloadTests {
 }
 
 extension ReconcileSeparatedReloadTests {
+    @Test("« Choisir » closing reads the accounts only when one is chosen")
+    func finishChoosing_readsOnlyWithAChosenAccount() async {
+        let flow = makeFlow(bank: "22000", chosen: false)
+        var reads = 0
+        await flow.finishChoosing {
+            reads += 1
+            return nil
+        }
+        #expect(reads == 0)
+
+        flow.toggleSeparated(id: "chantier")
+        await flow.finishChoosing {
+            reads += 1
+            return nil
+        }
+        #expect(reads == 1)
+    }
+
     @Test("a pointing with no chosen account still reads the accounts, so a later tick sees fresh values")
     func check_withoutChosenAccount_readsForTheNextTick() async throws {
         let flow = makeFlow(bank: "5000", chosen: false)

@@ -38,8 +38,7 @@ struct ReconcileAccountsStepView: View {
             ReconcileAddAccountSheet(flow: flow, fedAssetIds: fedAssetIds) { pendingFocus = $0 }
         })
         .sheet(isPresented: $isChoosingSeparated, onDismiss: {
-            guard !flow.chosenSeparated.isEmpty else { return }
-            Task { await flow.reloadSeparatedValues { await assetStore.separatedAccounts(currency: currency) } }
+            Task { await flow.finishChoosing { await assetStore.separatedAccounts(currency: currency) } }
         }, content: {
             ReconcileSeparatedSheet(flow: flow, currency: currency)
         })
