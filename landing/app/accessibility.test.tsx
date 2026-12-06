@@ -125,7 +125,7 @@ const componentSources = {
     "utf8",
   ),
   guidesIndex: readFileSync(
-    new URL("./(fr)/conseils-budget/page.tsx", import.meta.url),
+    new URL("../components/guides/GuideIndex.tsx", import.meta.url),
     "utf8",
   ),
   guideArticle: readFileSync(
@@ -1808,7 +1808,7 @@ describe("landing accessibility contracts", () => {
     // code, et le lien se retire des trois autres langues.
     assert.match(
       componentSources.footer,
-      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[\s\S]*frenchOnly: true/,
+      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[\s\S]*onlyIn: "fr"/,
     );
     // Les deux tutoriels sont listés depuis leur constante de route : le
     // sitemap et les `hreflang` partent de la même table, donc une carte ne

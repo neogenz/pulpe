@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import { getDictionary } from "@/content/dictionary";
 import { socialPreviewImage } from "@/lib/metadata";
 import { localizedPath } from "@/lib/routes";
-import { FR_GUIDE_CHROME, type GuideChrome } from "./chrome";
+import {
+  FR_GUIDE_CHROME,
+  GUIDE_CHROMES,
+  type GuideChrome,
+  type GuideLocale,
+} from "./chrome";
+import { DE_GUIDES } from "./guides.de";
+import { IT_GUIDES } from "./guides.it";
 
 // Single source of truth: the /conseils-budget index, sitemap, and article
 // metadata all read this registry. Publishing requires an entry here and a
@@ -16,6 +23,12 @@ export interface Guide {
   /** ISO yyyy-mm-dd date feeding JSON-LD dateModified and sitemap lastmod. */
   updatedAt: string;
   readingMinutes: number;
+  /**
+   * Shared by the versions of one article in several languages, so each lists
+   * the others as hreflang alternates. Absent on an article with no
+   * translation: an alternate must never point at a page that does not exist.
+   */
+  translationKey?: string;
 }
 
 export const GUIDES: readonly Guide[] = [
@@ -40,6 +53,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: "meilleure-app-budget-suisse",
+    translationKey: "best-app",
     title: "Meilleure app de budget en Suisse : comparatif 2026",
     description:
       "Cinq apps de budget utilisables en Suisse, comparées sur le prix, le français, le franc suisse et la connexion bancaire. Sans classement payant.",
@@ -94,6 +108,40 @@ export const GUIDES: readonly Guide[] = [
   },
 ];
 
+export const GUIDES_BY_LOCALE: Record<GuideLocale, readonly Guide[]> = {
+  fr: GUIDES,
+  de: DE_GUIDES,
+  it: IT_GUIDES,
+};
+
+export function guidePath(locale: GuideLocale, slug: string): string {
+  return localizedPath(locale, `${GUIDE_CHROMES[locale].sectionPath}/${slug}`);
+}
+
+/**
+ * hreflang map for an article: itself plus every translation sharing its
+ * `translationKey`, and `x-default` on the French version when there is one.
+ * `undefined` when the article exists in a single language.
+ */
+export function guideLanguages(
+  guide: Guide,
+): Record<string, string> | undefined {
+  const { translationKey } = guide;
+  if (!translationKey) return undefined;
+  const versions = (Object.keys(GUIDES_BY_LOCALE) as GuideLocale[]).flatMap(
+    (locale) => {
+      const match = GUIDES_BY_LOCALE[locale].find(
+        (candidate) => candidate.translationKey === translationKey,
+      );
+      return match ? [[locale, guidePath(locale, match.slug)] as const] : [];
+    },
+  );
+  if (versions.length < 2) return undefined;
+  const languages: Record<string, string> = Object.fromEntries(versions);
+  languages["x-default"] = languages.fr ?? versions[0][1];
+  return languages;
+}
+
 export function getGuide(slug: string): Guide {
   const guide = GUIDES.find((candidate) => candidate.slug === slug);
   // Fail the build loudly when a page and registry entry drift apart.
@@ -124,6 +172,7 @@ export async function guideMetadata(
     description: guide.description,
     alternates: {
       canonical: path,
+      languages: guideLanguages(guide),
     },
     openGraph: {
       title: socialTitle,

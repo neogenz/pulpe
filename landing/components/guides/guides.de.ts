@@ -6,6 +6,7 @@ export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
 export const DE_GUIDES: readonly Guide[] = [
   {
     slug: DE_COMPARISON_SLUG,
+    translationKey: "best-app",
     title: "Beste Budget-App Schweiz: Vergleich 2026",
     description:
       "Budget-Apps, die du in der Schweiz nutzen kannst, verglichen nach Deutsch, CHF, Preis und Bankanschluss. Ohne bezahltes Ranking.",

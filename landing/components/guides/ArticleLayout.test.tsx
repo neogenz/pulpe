@@ -386,7 +386,7 @@ describe("German budget comparison page", async () => {
     );
   });
 
-  it("keeps a de-CH canonical without four-language alternates", async () => {
+  it("keeps a de-CH canonical and lists only the real translations", async () => {
     const metadata = await generateDeGuideMetadata({
       params: Promise.resolve({
         lang: "de",
@@ -397,7 +397,11 @@ describe("German budget comparison page", async () => {
       metadata.alternates?.canonical,
       "/de/budget-ratgeber/beste-budget-app-schweiz",
     );
-    assert.equal(metadata.alternates?.languages, undefined);
+    assert.deepEqual(metadata.alternates?.languages, {
+      fr: "/conseils-budget/meilleure-app-budget-suisse",
+      de: "/de/budget-ratgeber/beste-budget-app-schweiz",
+      "x-default": "/conseils-budget/meilleure-app-budget-suisse",
+    });
   });
 
   it("answers with Budget-App Schweiz, a Deutsch column, and a Pulpe limit", () => {
@@ -608,15 +612,18 @@ describe("sourced figures block", () => {
 });
 
 describe("German advice discovery", () => {
-  it("lists both German URLs in the sitemap without alternates", () => {
+  it("lists the German hub and guides, with alternates only for translations", () => {
     const entries = sitemap();
-    for (const slug of [DE_COMPARISON_SLUG, DE_PREMIUMS_SLUG]) {
-      const entry = entries.find(
-        (candidate) =>
-          candidate.url === `https://pulpe.app/de/budget-ratgeber/${slug}`,
-      );
-      assert.ok(entry, slug);
-      assert.equal(entry.alternates, undefined);
-    }
+    const find = (path: string) =>
+      entries.find((candidate) => candidate.url === `https://pulpe.app${path}`);
+    assert.ok(find("/de/budget-ratgeber"));
+    const premiums = find(`/de/budget-ratgeber/${DE_PREMIUMS_SLUG}`);
+    assert.ok(premiums);
+    assert.equal(premiums.alternates, undefined);
+    const comparison = find(`/de/budget-ratgeber/${DE_COMPARISON_SLUG}`);
+    assert.equal(
+      comparison?.alternates?.languages?.fr,
+      "https://pulpe.app/conseils-budget/meilleure-app-budget-suisse",
+    );
   });
 });
