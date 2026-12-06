@@ -371,14 +371,15 @@ export class ReconcileAccountsDialog {
       untracked(() => {
         const heldOn = (ids: string[]) =>
           accountsHeldOn(this.#separated(), ids).map(({ id }) => id);
-        const gained = heldOn(added);
+        const chosen = this.#chosenIds();
+        const gained = heldOn(added).filter((id) => !chosen.includes(id));
         const lost = heldOn(removed);
         if (gained.length === 0 && lost.length === 0) return;
         this.#chosenIds.update((ids) => [
           ...ids.filter((id) => !lost.includes(id)),
-          ...gained.filter((id) => !ids.includes(id)),
+          ...gained,
         ]);
-        // Un-choosing moves no value: only a newly chosen account is read.
+        // Un-choosing, or a balance holding an account already chosen, moves no value: only a newly chosen one is read.
         if (gained.length > 0) void this.#readSeparated();
       });
     });

@@ -2280,6 +2280,15 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
       });
 
+      const COMMUN = linkedAsset({
+        id: '99999999-9999-4999-8999-999999999999',
+        name: 'Compte commun',
+        inPulpe: false,
+        separatedFromBudget: true,
+        latestValue: 3_000,
+        recordedValue: 3_000,
+      });
+
       it('should read the values when a balance chooses its account, and not when clearing one un-chooses it', async () => {
         const view = await setup({
           accounts: [PRO, POSTFINANCE],
@@ -2298,6 +2307,21 @@ describe('ReconcileAccountsDialog', () => {
         await view.type(pro, '');
 
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not read the values again when a balance holds an account already chosen by hand', async () => {
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          realized: pointed,
+          sheetAnswer: [CHANTIER.id],
+        });
+        await view.click(view.byTestId('reconcile-separated-button'));
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
+
+        await view.type(view.byTestId('reconcile-amount-input'), '25000');
+
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       });
 
       it('should keep the values of the last read when an earlier one answers after it', async () => {
@@ -2388,15 +2412,6 @@ describe('ReconcileAccountsDialog', () => {
 
         await view.type(input, '');
         expect(chosen(view)).toBeUndefined();
-      });
-
-      const COMMUN = linkedAsset({
-        id: '99999999-9999-4999-8999-999999999999',
-        name: 'Compte commun',
-        inPulpe: false,
-        separatedFromBudget: true,
-        latestValue: 3_000,
-        recordedValue: 3_000,
       });
 
       it('should keep an account ticked by hand and add the ones the balance holds', async () => {
