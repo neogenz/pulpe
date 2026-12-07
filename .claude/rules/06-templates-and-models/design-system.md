@@ -96,7 +96,7 @@ The base palette is the M3 system palette — there is no `success` / `info` / `
 |------|--------------|----------------|
 | Main color | `--mat-sys-primary` | `text-primary`, `bg-primary` |
 | Accent | `--mat-sys-tertiary` | `text-tertiary` |
-| Error, destructive | `--mat-sys-error` | `text-error`, `bg-error` |
+| Error, destructive | `--mat-sys-error` | `text-error`, `bg-error` (`warn-theme` on a Material button, menu item, icon button or `mat-icon`) |
 | Surfaces | `--mat-sys-surface`, `--mat-sys-surface-container` | `bg-surface-container` |
 | Text on surface | `--mat-sys-on-surface`, `--mat-sys-on-surface-variant` | `text-on-surface-variant` |
 

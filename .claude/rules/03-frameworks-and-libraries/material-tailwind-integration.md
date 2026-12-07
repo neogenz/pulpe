@@ -281,3 +281,4 @@ Several style files come from `https://ui.angular-material.dev/api/registry/` vi
 | `@import "tailwindcss/utilities"` | `@import "tailwindcss"` (Tailwind v4 single import) |
 | Google Fonts CDN link in index.html | `@fontsource` imports in `styles.scss` |
 | `!important` in component styles | `!important` only in `@utility` definitions that override Material |
+| `text-error` on a menu item, icon button or `mat-icon` (Material's rules beat Tailwind's layer) | `class="warn-theme"`, colored in `styles/_warn-components.scss` |
