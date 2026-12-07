@@ -16,7 +16,7 @@ import { injectNetWorthResource, readNetWorth } from './net-worth';
 
 const ASSETS_URL = 'http://localhost:3000/api/v1/assets';
 
-const netWorthWorth = (value: number): NetWorth => ({
+const netWorthOf = (value: number): NetWorth => ({
   totals: {
     baseCurrency: 'CHF',
     gross: value,
@@ -73,7 +73,7 @@ describe('readNetWorth', () => {
     TestBed.tick();
     httpTesting
       .expectOne(ASSETS_URL)
-      .flush({ success: true, data: netWorthWorth(20_000) });
+      .flush({ success: true, data: netWorthOf(20_000) });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(page.value()?.totals.net).toBe(20_000);
 
@@ -84,7 +84,7 @@ describe('readNetWorth', () => {
 
     const requests = httpTesting.match(ASSETS_URL);
     expect(requests).toHaveLength(1);
-    requests[0].flush({ success: true, data: netWorthWorth(17_000) });
+    requests[0].flush({ success: true, data: netWorthOf(17_000) });
     expect((await read).totals.net).toBe(17_000);
     await TestBed.inject(ApplicationRef).whenStable();
     expect(page.value()?.totals.net).toBe(17_000);
