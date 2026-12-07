@@ -239,4 +239,30 @@ describe('BudgetDetailsStore - separated accounts', () => {
     await deletion;
     expect(store.financialTotals().remaining).toBe(6000);
   });
+
+  it('counts a Salaire received above its prévision at what was received', async () => {
+    await createStore(
+      createMockBudgetDetailsResponse({
+        budget: { id: BUDGET },
+        budgetLines: [salaire],
+        transactions: [
+          createMockTransaction({
+            id: 'salaire-recu',
+            budgetId: BUDGET,
+            budgetLineId: 'salaire',
+            name: 'Salaire',
+            amount: 6200,
+            kind: 'income',
+            accountId: COMPTE,
+          }),
+        ],
+        separatedAccounts: [],
+      }),
+    );
+
+    expect(store.financialTotals()).toMatchObject({
+      income: 6200,
+      remaining: 6200,
+    });
+  });
 });

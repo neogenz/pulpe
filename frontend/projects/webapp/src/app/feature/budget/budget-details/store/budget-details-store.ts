@@ -541,7 +541,12 @@ export class BudgetDetailsStore {
     const rollover = this.previousMonthRollover();
     const consumptionMap = calculateAllConsumptions(lines, transactions);
 
-    const income = this.#budgetCalculator.calculatePlannedIncome(lines);
+    // A Salaire received above its prévision counts what was received, as the
+    // server's figures and the effect blocks do; free movements come below.
+    const income = BudgetFormulas.calculateTotalIncome(
+      lines,
+      transactions.filter((tx) => tx.budgetLineId),
+    );
     const { expenses, savings } = this.#aggregatePlannedByKind(
       lines,
       consumptionMap,
