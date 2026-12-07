@@ -24,7 +24,8 @@ const it: Dictionary = {
       "Open source (licenza AGPL-3.0)",
     ],
     socialCard: {
-      subhead: "Pianifica il tuo anno. Vedi ogni mese quanto ti resta.",
+      subhead:
+        "Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       badge: "Gratis · Senza collegamento bancario",
     },
   },
@@ -78,22 +79,6 @@ const it: Dictionary = {
       cta: "Crea il mio budget gratis",
       reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
       demoCta: "Prova la demo",
-    },
-
-    dashboard: {
-      title: "Dashboard",
-      scope: "Vista annuale",
-      available: "Disponibile questo mese",
-      spent: "Speso",
-      outOf: "su",
-      previsionsTitle: "Previsioni del mese",
-      previsions: {
-        rent: "Affitto",
-        insurance: "Assicurazione",
-        electricity: "Elettricità",
-      },
-      projectionTitle: "Proiezione del saldo",
-      projectionHint: "Lo vedi arrivare",
     },
 
     yearBoard: {

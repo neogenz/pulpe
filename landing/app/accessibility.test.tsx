@@ -1527,14 +1527,20 @@ describe("landing accessibility contracts", () => {
       componentSources.ogGenerator,
       /children: dict\.site\.socialCard\.subhead/,
     );
+    // La carte montre le tableau de l'année de la page, avec les mêmes
+    // chiffres : un partage ne doit pas raconter un autre budget que le site.
+    assert.match(componentSources.ogGenerator, /from "@\/lib\/yearPlan"/);
     assert.match(
       componentSources.ogGenerator,
-      /children: dict\.home\.dashboard\.title/,
+      /const board = dict\.home\.yearBoard/,
     );
-    assert.doesNotMatch(componentSources.ogGenerator, /Tableau de bord/);
     assert.match(
       componentSources.ogGenerator,
-      /children: formatAmount\(\s*HERO_AVAILABLE,\s*OG_CURRENCY,?\s*\)/,
+      /formatAmount\(MONTH_AVAILABLE\[FEATURED_MONTH\], OG_CURRENCY\)/,
+    );
+    assert.doesNotMatch(
+      componentSources.ogGenerator,
+      /Tableau de bord|Mois en cours/,
     );
     assert.doesNotMatch(
       componentSources.ogGenerator,

@@ -17,12 +17,15 @@ import {
   type LandingCurrency,
 } from "@/lib/amount";
 import {
-  HERO_AVAILABLE,
-  HERO_BUDGET,
-  HERO_PREVISIONS,
-  HERO_SPENT,
-  HERO_SPENT_PERCENT,
-} from "@/lib/heroMock";
+  FEATURED_MONTH,
+  FULL_MONTH,
+  INCOME,
+  MONTH_AVAILABLE,
+  monthNames,
+  ONE_OFFS,
+  RECURRING,
+  SAVING,
+} from "@/lib/yearPlan";
 import { getDictionary, type Dictionary } from "@/content/dictionary";
 import { LOCALES, type Locale } from "@/lib/i18n";
 import { socialPreviewFile } from "@/lib/metadata";
@@ -52,6 +55,8 @@ const colors = {
   mint: "#C8F5E7",
   surface: "#FFFEFA",
   primary: "#006E25",
+  primaryHover: "#2B883B",
+  surfaceAlt: "#EAF6E6",
   marker: "#AAEC96",
   text: "#1A1C19",
   textSecondary: "#454744",
@@ -135,71 +140,248 @@ const logoDataUrl = `data:image/svg+xml,${encodeURIComponent(`<svg width="260" h
 </defs>
 </svg>`)}`;
 
-function forecastRow(label: string, amount: string, checked: boolean) {
+type Node = { type: string; props: Record<string, unknown> };
+
+function div(style: Record<string, unknown>, children?: unknown): Node {
   return {
     type: "div",
-    props: {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginTop: 6,
-        color: checked ? colors.textSecondary : colors.text,
-        fontSize: 11,
-      },
-      children: [
-        {
-          type: "div",
-          props: {
-            style: { display: "flex", alignItems: "center" },
-            children: [
-              {
-                type: "div",
-                props: {
-                  style: {
-                    width: 13,
-                    height: 13,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    marginRight: 8,
-                    borderRadius: 4,
-                    border: checked
-                      ? `1px solid ${colors.primary}`
-                      : "1px solid rgba(26, 28, 25, 0.26)",
-                    background: checked ? colors.primary : "transparent",
-                  },
-                  children: checked
-                    ? {
-                        type: "svg",
-                        props: {
-                          width: 9,
-                          height: 9,
-                          viewBox: "0 0 9 9",
-                          children: {
-                            type: "path",
-                            props: {
-                              d: "M1.7 4.7 3.6 6.5 7.4 2.4",
-                              fill: "none",
-                              stroke: "white",
-                              strokeWidth: 1.5,
-                              strokeLinecap: "round",
-                              strokeLinejoin: "round",
-                            },
-                          },
-                        },
-                      }
-                    : undefined,
-                },
-              },
-              label,
-            ],
-          },
-        },
-        amount,
-      ],
-    },
+    props: { style: { display: "flex", ...style }, children },
   };
+}
+
+// Same hatch as the page's year board, so a one-off expense reads the same in a
+// share as on the site.
+const HATCH =
+  "repeating-linear-gradient(135deg, rgba(26, 28, 25, 0.12) 0px, rgba(26, 28, 25, 0.12) 2px, transparent 2px, transparent 7px)";
+
+// The page's year board, frozen on July: the month the tax lands, the one the
+// headline promises to see coming.
+function yearBoardCard(dict: Dictionary, locale: Locale): Node {
+  const board = dict.home.yearBoard;
+  const months = monthNames(locale);
+  const oneOff = ONE_OFFS[FEATURED_MONTH];
+  const rows = [
+    [board.income, formatAmount(INCOME, OG_CURRENCY)],
+    [board.recurring, `−${formatAmount(RECURRING, OG_CURRENCY)}`],
+    [board.saving, `−${formatAmount(SAVING, OG_CURRENCY)}`],
+    ...(oneOff
+      ? [
+          [
+            board.oneOffs[oneOff.kind],
+            `−${formatAmount(oneOff.amount, OG_CURRENCY)}`,
+          ],
+        ]
+      : []),
+  ];
+
+  const bars = MONTH_AVAILABLE.map((available, month) => {
+    const isFeatured = month === FEATURED_MONTH;
+    const cost = ONE_OFFS[month]?.amount ?? 0;
+    return div(
+      {
+        flex: 1,
+        flexDirection: "column",
+        alignItems: "stretch",
+        padding: "4px 3px 5px",
+        borderRadius: 10,
+        background: isFeatured ? colors.surfaceAlt : "transparent",
+      },
+      [
+        div(
+          {
+            justifyContent: "center",
+            fontSize: 10,
+            fontWeight: 600,
+            color: isFeatured ? colors.primary : colors.textSecondary,
+          },
+          formatAmount(available, OG_CURRENCY),
+        ),
+        div(
+          {
+            height: 160,
+            marginTop: 5,
+            flexDirection: "column",
+            justifyContent: "flex-end",
+            borderRadius: 7,
+            overflow: "hidden",
+            background: "rgba(26, 28, 25, 0.04)",
+          },
+          [
+            ...(cost > 0
+              ? [
+                  div({
+                    height: `${(cost / FULL_MONTH) * 100}%`,
+                    backgroundImage: HATCH,
+                    borderBottom: `2px solid ${colors.surface}`,
+                  }),
+                ]
+              : []),
+            div({
+              height: `${(available / FULL_MONTH) * 100}%`,
+              backgroundImage: isFeatured
+                ? `linear-gradient(180deg, ${colors.primaryHover}, ${colors.primary})`
+                : "linear-gradient(180deg, #5FA867, #3D8F49)",
+            }),
+          ],
+        ),
+        div(
+          {
+            justifyContent: "center",
+            marginTop: 5,
+            fontSize: 10,
+            fontWeight: isFeatured ? 600 : 500,
+            color: isFeatured ? colors.text : colors.textSecondary,
+          },
+          months[month].charAt(0),
+        ),
+      ],
+    );
+  });
+
+  return div(
+    {
+      width: 940,
+      height: 300,
+      flexDirection: "column",
+      position: "absolute",
+      left: 130,
+      top: 337,
+      borderRadius: 18,
+      background: colors.surface,
+      boxShadow: "0 16px 34px rgba(0, 60, 20, 0.15)",
+      overflow: "hidden",
+    },
+    [
+      div(
+        {
+          height: 44,
+          alignItems: "center",
+          padding: "0 18px",
+          borderBottom: "1px solid rgba(26, 28, 25, 0.07)",
+        },
+        [
+          { type: "img", props: { src: logoDataUrl, width: 27, height: 19 } },
+          div(
+            {
+              marginLeft: 8,
+              color: colors.text,
+              fontSize: 14,
+              fontWeight: 600,
+            },
+            board.title,
+          ),
+          div(
+            {
+              marginLeft: "auto",
+              color: colors.textSecondary,
+              fontSize: 12,
+              fontWeight: 500,
+            },
+            [
+              div({ marginRight: 6 }, board.usual),
+              div(
+                { color: colors.primary, fontWeight: 600 },
+                formatMoney(FULL_MONTH, OG_CURRENCY),
+              ),
+            ],
+          ),
+        ],
+      ),
+      div({ flex: 1 }, [
+        div(
+          {
+            width: 640,
+            gap: 4,
+            alignItems: "flex-start",
+            padding: "14px 18px",
+          },
+          bars,
+        ),
+        div(
+          {
+            flex: 1,
+            flexDirection: "column",
+            padding: "16px 20px",
+            borderLeft: "1px solid rgba(26, 28, 25, 0.06)",
+            backgroundImage: `linear-gradient(180deg, ${colors.surfaceAlt}, ${colors.surface})`,
+          },
+          [
+            div(
+              {
+                alignItems: "center",
+                color: colors.primary,
+                fontSize: 12,
+                fontWeight: 600,
+              },
+              [
+                div({
+                  width: 7,
+                  height: 7,
+                  marginRight: 7,
+                  borderRadius: "50%",
+                  background: colors.primary,
+                }),
+                `${months[FEATURED_MONTH]} · ${board.upcoming}`,
+              ],
+            ),
+            div(
+              { marginTop: 10, color: colors.textSecondary, fontSize: 12 },
+              board.left,
+            ),
+            div({ alignItems: "flex-end" }, [
+              div(
+                {
+                  color: colors.text,
+                  fontSize: 50,
+                  fontWeight: 800,
+                  letterSpacing: "-0.05em",
+                  lineHeight: 1,
+                },
+                formatAmount(MONTH_AVAILABLE[FEATURED_MONTH], OG_CURRENCY),
+              ),
+              div(
+                {
+                  marginLeft: 6,
+                  marginBottom: 5,
+                  color: colors.textSecondary,
+                  fontSize: 14,
+                  fontWeight: 600,
+                },
+                currencyUnit(OG_CURRENCY),
+              ),
+            ]),
+            div(
+              {
+                flexDirection: "column",
+                marginTop: 12,
+                borderTop: "1px solid rgba(26, 28, 25, 0.08)",
+              },
+              rows.map(([label, amount], index) =>
+                div(
+                  {
+                    justifyContent: "space-between",
+                    padding: "5px 0",
+                    borderBottom: "1px solid rgba(26, 28, 25, 0.08)",
+                    fontSize: 11,
+                  },
+                  [
+                    div({ color: colors.textSecondary }, label),
+                    div(
+                      {
+                        fontWeight: 600,
+                        color: index === 3 ? "#8A5300" : colors.text,
+                      },
+                      amount,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ]),
+    ],
+  );
 }
 
 async function generateOgImage(locale: Locale, dict: Dictionary) {
@@ -399,375 +581,7 @@ async function generateOgImage(locale: Locale, dict: Dictionary) {
             ],
           },
         },
-        {
-          type: "div",
-          props: {
-            style: {
-              width: 940,
-              height: 300,
-              display: "flex",
-              flexDirection: "column",
-              position: "absolute",
-              left: 130,
-              top: 337,
-              borderRadius: 18,
-              background: colors.surface,
-              boxShadow: "0 16px 34px rgba(0, 60, 20, 0.15)",
-              overflow: "hidden",
-            },
-            children: [
-              {
-                type: "div",
-                props: {
-                  style: {
-                    height: 48,
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    padding: "0 18px",
-                    borderBottom: "1px solid rgba(26, 28, 25, 0.07)",
-                  },
-                  children: [
-                    {
-                      type: "img",
-                      props: { src: logoDataUrl, width: 27, height: 19 },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: {
-                          marginLeft: 8,
-                          color: colors.text,
-                          fontSize: 14,
-                          fontWeight: 600,
-                        },
-                        children: dict.home.dashboard.title,
-                      },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: {
-                          marginLeft: "auto",
-                          color: colors.textSecondary,
-                          fontSize: 12,
-                          fontWeight: 500,
-                        },
-                        children: dict.home.dashboard.scope,
-                      },
-                    },
-                  ],
-                },
-              },
-              {
-                type: "div",
-                props: {
-                  style: {
-                    height: 252,
-                    display: "flex",
-                    flexDirection: "row",
-                    gap: 14,
-                    padding: 14,
-                    background: "#FBFDF9",
-                  },
-                  children: [
-                    {
-                      type: "div",
-                      props: {
-                        style: {
-                          width: 492,
-                          height: 224,
-                          display: "flex",
-                          flexDirection: "column",
-                          padding: "20px 24px",
-                          borderRadius: 13,
-                          background: colors.primary,
-                          color: "white",
-                        },
-                        children: [
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                display: "flex",
-                                alignItems: "center",
-                                color: "rgba(255,255,255,0.78)",
-                                fontSize: 11,
-                                fontWeight: 600,
-                              },
-                              children: [
-                                {
-                                  type: "div",
-                                  props: {
-                                    style: {
-                                      width: 6,
-                                      height: 6,
-                                      marginRight: 7,
-                                      borderRadius: "50%",
-                                      background: "rgba(255,255,255,0.82)",
-                                    },
-                                  },
-                                },
-                                "Mois en cours · juillet",
-                              ],
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                marginTop: 15,
-                                color: "rgba(255,255,255,0.78)",
-                                fontSize: 12,
-                              },
-                              children: dict.home.dashboard.available,
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                display: "flex",
-                                alignItems: "flex-end",
-                                marginTop: -1,
-                              },
-                              children: [
-                                {
-                                  type: "div",
-                                  props: {
-                                    style: {
-                                      fontSize: 61,
-                                      fontWeight: 700,
-                                      letterSpacing: "-0.05em",
-                                      lineHeight: 1,
-                                    },
-                                    children: formatAmount(
-                                      HERO_AVAILABLE,
-                                      OG_CURRENCY,
-                                    ),
-                                  },
-                                },
-                                {
-                                  type: "div",
-                                  props: {
-                                    style: {
-                                      marginLeft: 9,
-                                      marginBottom: 7,
-                                      color: "rgba(255,255,255,0.8)",
-                                      fontSize: 15,
-                                      fontWeight: 600,
-                                    },
-                                    children: currencyUnit(OG_CURRENCY),
-                                  },
-                                },
-                              ],
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                display: "flex",
-                                justifyContent: "space-between",
-                                marginTop: "auto",
-                                color: "rgba(255,255,255,0.72)",
-                                fontSize: 9,
-                              },
-                              // Chaque montant dans sa propre boîte : satori
-                              // fond un tableau de chaînes en un seul run de
-                              // texte, où le `space-between` du parent n'a rien
-                              // à écarter. Les deux se touchaient — `CHFsur`.
-                              children: [
-                                {
-                                  type: "div",
-                                  props: {
-                                    children: `${dict.home.dashboard.spent} ${formatMoney(HERO_SPENT, OG_CURRENCY)}`,
-                                  },
-                                },
-                                {
-                                  type: "div",
-                                  props: {
-                                    children: `${dict.home.dashboard.outOf} ${formatMoney(HERO_BUDGET, OG_CURRENCY)}`,
-                                  },
-                                },
-                              ],
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                width: "100%",
-                                height: 7,
-                                display: "flex",
-                                marginTop: 6,
-                                borderRadius: 8,
-                                background: "rgba(255,255,255,0.2)",
-                              },
-                              children: {
-                                type: "div",
-                                props: {
-                                  style: {
-                                    width: `${HERO_SPENT_PERCENT}%`,
-                                    height: 7,
-                                    borderRadius: 8,
-                                    background: "rgba(255,255,255,0.9)",
-                                  },
-                                },
-                              },
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                marginTop: 9,
-                                color: "rgba(255,255,255,0.76)",
-                                fontSize: 10,
-                              },
-                              children:
-                                "Tes grosses dépenses sont déjà intégrées aux mois qui arrivent.",
-                            },
-                          },
-                        ],
-                      },
-                    },
-                    {
-                      type: "div",
-                      props: {
-                        style: {
-                          width: 406,
-                          height: 224,
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 10,
-                        },
-                        children: [
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                height: 115,
-                                display: "flex",
-                                flexDirection: "column",
-                                padding: "14px 17px",
-                                borderRadius: 13,
-                                background: "#F1F6EF",
-                              },
-                              children: [
-                                {
-                                  type: "div",
-                                  props: {
-                                    style: {
-                                      color: colors.textSecondary,
-                                      fontSize: 10,
-                                      fontWeight: 600,
-                                    },
-                                    children:
-                                      dict.home.dashboard.previsionsTitle,
-                                  },
-                                },
-                                ...HERO_PREVISIONS.map((prevision) =>
-                                  forecastRow(
-                                    dict.home.dashboard.previsions[
-                                      prevision.id
-                                    ],
-                                    formatMoney(prevision.amount, OG_CURRENCY),
-                                    prevision.state !== "unchecked",
-                                  ),
-                                ),
-                              ],
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                height: 99,
-                                display: "flex",
-                                flexDirection: "column",
-                                padding: "13px 17px",
-                                borderRadius: 13,
-                                background: "#F1F6EF",
-                              },
-                              children: [
-                                {
-                                  type: "div",
-                                  props: {
-                                    style: {
-                                      display: "flex",
-                                      justifyContent: "space-between",
-                                      alignItems: "center",
-                                    },
-                                    children: [
-                                      {
-                                        type: "div",
-                                        props: {
-                                          style: {
-                                            color: colors.textSecondary,
-                                            fontSize: 10,
-                                            fontWeight: 600,
-                                          },
-                                          children:
-                                            dict.home.dashboard.projectionTitle,
-                                        },
-                                      },
-                                      {
-                                        type: "div",
-                                        props: {
-                                          style: {
-                                            color: colors.primary,
-                                            fontSize: 11,
-                                            fontWeight: 600,
-                                          },
-                                          children:
-                                            dict.home.dashboard.projectionHint,
-                                        },
-                                      },
-                                    ],
-                                  },
-                                },
-                                {
-                                  type: "svg",
-                                  props: {
-                                    width: 372,
-                                    height: 52,
-                                    viewBox: "0 0 372 52",
-                                    style: { marginTop: 8 },
-                                    children: [
-                                      {
-                                        type: "path",
-                                        props: {
-                                          d: "M0 40 C55 36 78 44 124 31 C171 18 205 27 244 17 C287 6 321 13 372 3 L372 52 L0 52 Z",
-                                          fill: "rgba(0,110,37,0.10)",
-                                        },
-                                      },
-                                      {
-                                        type: "path",
-                                        props: {
-                                          d: "M0 40 C55 36 78 44 124 31 C171 18 205 27 244 17 C287 6 321 13 372 3",
-                                          fill: "none",
-                                          stroke: colors.primary,
-                                          strokeWidth: 3,
-                                          strokeLinecap: "round",
-                                          strokeLinejoin: "round",
-                                        },
-                                      },
-                                    ],
-                                  },
-                                },
-                              ],
-                            },
-                          },
-                        ],
-                      },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
+        yearBoardCard(dict, locale),
       ],
     },
   };

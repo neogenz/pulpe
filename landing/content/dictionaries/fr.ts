@@ -65,7 +65,8 @@ const fr = {
     // Les deux lignes propres à la carte sociale, plus courtes que celles de la
     // page : à 1200×630 une phrase de plus déborde du cadre.
     socialCard: {
-      subhead: "Planifie ton année. Vois combien il te restera chaque mois.",
+      subhead:
+        "Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       badge: "Gratuit · Sans connexion bancaire",
     },
   },
@@ -120,22 +121,6 @@ const fr = {
       cta: "Créer mon budget gratuitement",
       reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
       demoCta: "Essayer la démo",
-    },
-
-    dashboard: {
-      title: "Tableau de bord",
-      scope: "Vue annuelle",
-      available: "Disponible ce mois",
-      spent: "Dépensé",
-      outOf: "sur",
-      previsionsTitle: "Prévisions du mois",
-      previsions: {
-        rent: "Loyer",
-        insurance: "Assurance",
-        electricity: "Électricité",
-      },
-      projectionTitle: "Projection du solde",
-      projectionHint: "Tu vois venir",
     },
 
     yearBoard: {

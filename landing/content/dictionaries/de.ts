@@ -26,7 +26,8 @@ const de: Dictionary = {
       "Open Source (Lizenz AGPL-3.0)",
     ],
     socialCard: {
-      subhead: "Plane dein Jahr. Sieh jeden Monat, was dir bleibt.",
+      subhead:
+        "Steuern, Ferien, grosse Käufe: Jede Ausgabe steht schon in ihrem Monat.",
       badge: "Kostenlos · Ohne Bankverbindung",
     },
   },
@@ -80,22 +81,6 @@ const de: Dictionary = {
       cta: "Budget gratis erstellen",
       reassurance: "Gratis · Verschlüsselte Beträge · Keine Bankverbindung",
       demoCta: "Demo ausprobieren",
-    },
-
-    dashboard: {
-      title: "Dashboard",
-      scope: "Jahresansicht",
-      available: "Verfügbar diesen Monat",
-      spent: "Ausgegeben",
-      outOf: "von",
-      previsionsTitle: "Planung des Monats",
-      previsions: {
-        rent: "Miete",
-        insurance: "Versicherung",
-        electricity: "Strom",
-      },
-      projectionTitle: "Saldo-Prognose",
-      projectionHint: "Du siehst es kommen",
     },
 
     yearBoard: {

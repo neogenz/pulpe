@@ -24,7 +24,8 @@ const en: Dictionary = {
       "Open source (AGPL-3.0 licence)",
     ],
     socialCard: {
-      subhead: "Plan your year. See what you have left every month.",
+      subhead:
+        "Taxes, holidays, big purchases: each one already sits in its month.",
       badge: "Free · No bank connection",
     },
   },
@@ -78,22 +79,6 @@ const en: Dictionary = {
       cta: "Create my budget for free",
       reassurance: "Free · Encrypted amounts · No bank connection",
       demoCta: "Try the demo",
-    },
-
-    dashboard: {
-      title: "Dashboard",
-      scope: "Year view",
-      available: "Available this month",
-      spent: "Spent",
-      outOf: "of",
-      previsionsTitle: "Planned this month",
-      previsions: {
-        rent: "Rent",
-        insurance: "Insurance",
-        electricity: "Electricity",
-      },
-      projectionTitle: "Balance projection",
-      projectionHint: "You see it coming",
     },
 
     yearBoard: {
