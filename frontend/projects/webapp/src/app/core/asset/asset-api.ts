@@ -57,14 +57,29 @@ export class AssetApi {
     expireTime: 300_000,
   });
 
+  #seenBudgetVersion = 0;
+
   constructor() {
     // An asset's value includes the checked prévisions linked to it, computed
     // server-side: any budget-domain mutation (checking one, linking one…)
     // makes it stale, so returning to the page shows it unreloaded.
     effect(() => {
-      if (this.#budgetApi.cache.version() === 0) return;
-      untracked(() => this.cache.invalidate(['assets']));
+      this.#budgetApi.cache.version();
+      untracked(() => this.syncWithBudget());
     });
+  }
+
+  /**
+   * Marks the asset cache stale for budget writes not handled yet, at once
+   * instead of at the next change detection. A read started right after a
+   * pointing then joins the page's re-read: a later invalidation would make
+   * the page drop it and send `GET /assets` a second time.
+   */
+  syncWithBudget(): void {
+    const version = this.#budgetApi.cache.version();
+    if (version === this.#seenBudgetVersion) return;
+    this.#seenBudgetVersion = version;
+    this.cache.invalidate(['assets']);
   }
 
   clearCache(): void {
