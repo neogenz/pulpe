@@ -218,11 +218,7 @@ POSTHOG_HOST=https://eu.i.posthog.com            # Sourcemaps upload (CI, direct
 
 > **Note**: `PUBLIC_POSTHOG_HOST=/ph` routes analytics traffic via the Vercel reverse proxy (`/ph/*` > `eu.i.posthog.com`), bypassing ad-blockers.
 
-**Ignored Build Step** (skip build when only landing changed):
-
-```
-git diff --quiet HEAD^ HEAD -- frontend/ shared/
-```
+**Ignored Build Step**: `ignoreCommand` in [`vercel.json`](../vercel.json). It skips the build when `frontend/`, `shared/` and the root build files are unchanged since the project's last successful deployment of the same branch (`$VERCEL_GIT_PREVIOUS_SHA`). The staging proof replays this command, so it must keep comparing with that deployment.
 
 ### Frontend — Landing Page (Vercel project: `pulpe-landing`)
 
@@ -248,11 +244,7 @@ Environment variables:
 | `POSTHOG_PERSONAL_API_KEY`      | `phx_...`                  | Release creation on deploy (see [POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md)) |
 | `POSTHOG_CLI_ENV_ID`            | `87621`                    | PostHog project ID (same as webapp)                                           |
 
-**Ignored Build Step** (skip build when only frontend changed):
-
-```
-git diff --quiet HEAD^ HEAD -- landing/ shared/
-```
+**Ignored Build Step**: `ignoreCommand` in [`landing/vercel.json`](../landing/vercel.json), same rule as the Angular app for `landing/` and the root build files.
 
 ### Preview branches (Vercel)
 
@@ -407,7 +399,7 @@ The canonical proposal and preparation procedure is [.claude/skills/release/SKIL
 The owner's approval of the exact version, notes and optional iOS identity authorizes one preparation PR. GitHub does not attest chat approval: the approving releaser creates the one-commit `release/vX.Y.Z` PR and enables native auto-merge for its exact head. Never enable it on the infrastructure PR.
 
 1. Native GitHub auto-merge waits for protected PR CI and creates a merge commit. The approved notes live in `.release/manifest.json`, mirrored in the PR body below the version/head-SHA marker. Do not edit or rebase the approved head.
-2. The `main` push runs `staging-proof.yml`: canonical PR CI, exact tested tree, three provider deployments and smoke checks. Feature PRs stop here.
+2. The `main` push runs `staging-proof.yml`: canonical PR CI, exact tested tree, three provider deployments and smoke checks. A Vercel project skipped by its Ignored Build Step counts through its last `main` build of the same project tree. Feature PRs stop here.
 3. Only a release branch continues through `needs` to reusable `production.yml`: verify the one-commit approval, merge parents, exact manifest, unchanged `main` and published production anchor; migration contract → dry-run → apply → migration ledger readback; then fast-forward and read back `production`.
 4. The same run calls reusable `production-finalize.yml`. It waits for exact Vercel/Railway deployments, checks public health/version, creates the annotated tag and GitHub Release from committed notes and reads both back. No deployment webhook, cross-run production artifacts or release lock are needed.
 5. An iOS contract for this product version calls `ios-distribute.yml` after publication. It verifies the exact production SHA/tag, archives/uploads once, reads back a valid exact build, copies published metadata (no partial metadata directory/deletes), writes approved notes, validates strictly and submits once with `AFTER_APPROVAL`. Apple review is external. Internal TestFlight remains a separate manual dispatch and never submits for review.
