@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -473,5 +479,360 @@ for (const [state, accepted] of [
     if (accepted)
       assert.deepEqual(run(), { version: "1.2.3", tag: "v1.2.3", sha: anchor });
     else assert.throws(run);
+  });
+}
+
+const deploymentsStart = stagingWorkflow.indexOf(
+  "      - name: 🚦 Wait for exact staging deployments",
+);
+const deploymentsEnd = stagingWorkflow.indexOf(
+  "      - name: 🩺 Smoke test exact staging",
+);
+assert.ok(deploymentsStart > 0 && deploymentsEnd > deploymentsStart);
+const deploymentsScript = stagingWorkflow
+  .slice(
+    stagingWorkflow.indexOf("run: |\n", deploymentsStart) + "run: |\n".length,
+    deploymentsEnd,
+  )
+  .split("\n")
+  .map((line) => line.replace(/^ {10}/, ""))
+  .join("\n");
+
+// Serves GitHub deployments and statuses from a fixture world and applies
+// `--jq` with the real jq. `sleep` stops the run: reaching it means "would wait".
+const providerFixture = `#!${process.execPath}
+import { appendFileSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+const root = process.env.RUNNER_TEMP;
+const args = process.argv.slice(2);
+if (process.argv[1].endsWith("/sleep")) {
+  appendFileSync(root + "/sleeps", "sleep\\n");
+  process.exit(1);
+}
+const world = JSON.parse(readFileSync(root + "/world.json", "utf8"));
+const path = args.find((arg) => arg.startsWith("repos/"));
+const field = (name) =>
+  args.find((arg) => arg.startsWith(name + "="))?.slice(name.length + 1);
+let body;
+if (path.endsWith("/branches/main")) {
+  body = { commit: { sha: process.env.GITHUB_SHA } };
+} else if (path.endsWith("/deployments")) {
+  body = world.deployments.filter(
+    (deployment) =>
+      deployment.environment === field("environment") &&
+      deployment.sha === field("sha"),
+  );
+} else if (/\\/deployments\\/\\d+\\/statuses$/.test(path)) {
+  body = world.statuses[path.split("/")[4]] ?? [];
+} else if (path.includes("/commits/" + process.env.GITHUB_SHA + "/statuses")) {
+  body = world.commitStatuses;
+} else {
+  console.error("unexpected gh call: " + args.join(" "));
+  process.exit(1);
+}
+const jq = args.indexOf("--jq");
+if (jq === -1) {
+  console.log(JSON.stringify(body));
+} else {
+  const result = spawnSync("jq", ["-r", args[jq + 1]], {
+    input: JSON.stringify(body),
+    encoding: "utf8",
+  });
+  process.stdout.write(result.stdout);
+  process.exit(result.status);
+}
+`;
+
+const ignoreCommands = Object.fromEntries(
+  ["vercel.json", "landing/vercel.json"].map((file) => [
+    file,
+    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"),
+  ]),
+);
+
+// A pre-commit hook exports GIT_DIR and GIT_INDEX_FILE: inherited, they would
+// point the fixture's Git commands at the real repository instead.
+const isolatedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([key]) =>
+      !key.startsWith("GIT_") &&
+      !key.startsWith("LEFTHOOK") &&
+      !["GH_TOKEN", "GITHUB_TOKEN"].includes(key),
+  ),
+);
+
+// Main is A, then the merges M1 and M of the PR commits P1 and P, each
+// changing the listed files (or [file, content] pairs). Only A and M1 are earlier main pushes: P1 is
+// reachable from M but is a PR build. The projects' real Ignored Build Steps
+// are used. `edit` adjusts the GitHub world of the 9de264c96 shape.
+function runStagingDeployments({
+  m1Changes = ["frontend/app.txt"],
+  mChanges = ["frontend/app.txt"],
+  edit = () => {},
+} = {}) {
+  const directory = mkdtempSync(join(tmpdir(), "staging-deployments-"));
+  const repo = join(directory, "repo");
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=fixture", "-c", "user.email=fixture@example.com"]
+        .concat(["-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"])
+        .concat(["-c", "core.hooksPath=/dev/null"], args),
+      { cwd: repo, env: isolatedEnv, encoding: "utf8" },
+    ).trim();
+  const write = (file, content) => {
+    mkdirSync(join(repo, file, ".."), { recursive: true });
+    writeFileSync(join(repo, file), content);
+  };
+  try {
+    mkdirSync(repo);
+    git("init", "--quiet");
+    for (const [file, content] of Object.entries(ignoreCommands))
+      write(file, content);
+    for (const file of ["landing/page.txt", "frontend/app.txt", "ios/app.txt"])
+      write(file, file);
+    git("add", ".");
+    git("commit", "--quiet", "-m", "A");
+    const a = git("rev-parse", "HEAD");
+    const merge = (name, files) => {
+      git("switch", "--quiet", "-c", name);
+      for (const change of files) {
+        const [file, content] = [change].flat();
+        write(file, content ?? `${file} ${name}`);
+      }
+      git("commit", "--quiet", "-am", name);
+      const pr = git("rev-parse", "HEAD");
+      git("switch", "--quiet", "main");
+      git("merge", "--quiet", "--no-ff", "-m", `merge ${name}`, name);
+      return pr;
+    };
+    const p1 = merge("p1", m1Changes);
+    const m1 = git("rev-parse", "HEAD");
+    merge("p", mChanges);
+    const m = git("rev-parse", "HEAD");
+
+    const shas = { a, p1, m1, m };
+    const world = stagingWorld(shas);
+    edit(world, shas);
+    for (const name of ["gh", "sleep"])
+      writeFileSync(join(directory, name), providerFixture, { mode: 0o755 });
+    writeFileSync(join(directory, "world.json"), JSON.stringify(world));
+    writeFileSync(join(directory, "output"), "");
+    const result = spawnSync("bash", ["-c", deploymentsScript], {
+      cwd: repo,
+      encoding: "utf8",
+      timeout: 20000,
+      env: {
+        ...isolatedEnv,
+        PATH: `${directory}:${isolatedEnv.PATH}`,
+        RUNNER_TEMP: directory,
+        GITHUB_OUTPUT: join(directory, "output"),
+        GITHUB_REPOSITORY: "neogenz/pulpe",
+        GITHUB_SHA: m,
+      },
+    });
+    let sleeps = "";
+    try {
+      sleeps = readFileSync(join(directory, "sleeps"), "utf8");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    const output = Object.fromEntries(
+      readFileSync(join(directory, "output"), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => line.split(/=(.*)/s).slice(0, 2)),
+    );
+    return { ...result, ...shas, output, waited: sleeps.length > 0 };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const vercel = { login: "vercel[bot]" };
+const railway = { login: "railway-app[bot]" };
+const LANDING = "Preview – pulpe-landing";
+const FRONTEND = "Preview – pulpe-frontend";
+const SKIPPED = "Canceled by Ignored Build Step";
+
+function addDeployment(world, id, environment, sha, state = "success") {
+  const creator = environment.startsWith("Preview") ? vercel : railway;
+  world.deployments.push({ id, environment, sha, creator });
+  world.statuses[id] = [
+    {
+      id: id * 10,
+      state,
+      creator,
+      environment_url: `https://deployment-${id}.example`,
+    },
+  ];
+}
+
+const removeDeployment = (world, id) => {
+  world.deployments = world.deployments.filter((d) => d.id !== id);
+};
+
+const commitStatus = (id, project, state, description, creator = vercel) => ({
+  id,
+  context: `Vercel – ${project}`,
+  state,
+  description,
+  creator,
+});
+
+// The shape recorded on 9de264c96: frontend and Railway built the exact SHA,
+// the landing build was skipped and its last main build is A. P1 has a PR
+// build of the landing and M1 a frontend build in the same environments.
+function stagingWorld({ a, p1, m1, m }) {
+  const world = {
+    deployments: [],
+    statuses: {},
+    commitStatuses: [
+      commitStatus(
+        1,
+        "pulpe-landing",
+        "pending",
+        "Vercel is deploying your app",
+      ),
+      commitStatus(2, "pulpe-landing", "success", SKIPPED),
+    ],
+  };
+  addDeployment(world, 1, LANDING, a);
+  addDeployment(world, 2, LANDING, p1);
+  addDeployment(world, 3, FRONTEND, m);
+  addDeployment(world, 4, "pulpe-backend / preview", m);
+  addDeployment(world, 5, FRONTEND, m1);
+  return world;
+}
+
+const skipFrontend = (world) => {
+  removeDeployment(world, 3);
+  world.commitStatuses.push(
+    commitStatus(3, "pulpe-frontend", "success", SKIPPED),
+  );
+};
+
+test("staging deployments accept a landing build skipped on an unchanged tree", () => {
+  const result = runStagingDeployments();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.waited, false);
+  assert.equal(result.output.landing_id, "1");
+  assert.equal(result.output.landing_build_sha, result.a);
+  assert.equal(result.output.landing_url, "https://deployment-1.example");
+  assert.equal(result.output.frontend_id, "3");
+  assert.equal(result.output.frontend_build_sha, result.m);
+  assert.equal(result.output.railway_id, "4");
+});
+
+test("staging deployments accept two skipped projects, each on its own build", () => {
+  const result = runStagingDeployments({
+    mChanges: ["ios/app.txt"],
+    edit: skipFrontend,
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.output.frontend_id, "5");
+  assert.equal(result.output.frontend_build_sha, result.m1);
+  assert.equal(result.output.landing_id, "1");
+  assert.equal(result.output.landing_build_sha, result.a);
+});
+
+test("staging deployments step past a failed main build to the live one", () => {
+  const result = runStagingDeployments({
+    edit: (world, { m1 }) => addDeployment(world, 6, LANDING, m1, "failure"),
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.output.landing_id, "1");
+});
+
+for (const [name, options, project] of [
+  [
+    "a skipped landing changed by the last push",
+    { mChanges: ["frontend/app.txt", "landing/page.txt"] },
+    "pulpe-landing",
+  ],
+  [
+    // Only a comparison with the last successful build sees this change: the
+    // push before the exact SHA changed the landing and its build failed.
+    "a skipped landing changed since its last successful build",
+    {
+      m1Changes: ["landing/page.txt"],
+      edit: (world, { m1 }) => addDeployment(world, 6, LANDING, m1, "failure"),
+    },
+    "pulpe-landing",
+  ],
+  [
+    "a skipped frontend whose tree changed",
+    { mChanges: ["frontend/app.txt"], edit: skipFrontend },
+    "pulpe-frontend",
+  ],
+]) {
+  test(`staging deployments reject ${name}`, () => {
+    const result = runStagingDeployments(options);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stdout,
+      new RegExp(`${project} changed since its last successful main build`),
+    );
+  });
+}
+
+test("staging deployments reject a skip whose own ignoreCommand broke", () => {
+  // A wrong path makes `git diff --quiet` see no file, so it always exits 0:
+  // Vercel skips the changed landing and a replay of that command agrees.
+  const broken = ignoreCommands["landing/vercel.json"].replace(
+    "HEAD -- . ",
+    "HEAD -- landing ",
+  );
+  assert.notEqual(broken, ignoreCommands["landing/vercel.json"]);
+  const result = runStagingDeployments({
+    mChanges: ["landing/page.txt", ["landing/vercel.json", broken]],
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stdout,
+    /pulpe-landing vercel.json changed since its last successful main build/,
+  );
+});
+
+test("staging deployments keep waiting without an exact Railway deployment", () => {
+  const result = runStagingDeployments({
+    edit: (world) => removeDeployment(world, 4),
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.waited, true);
+});
+
+test("staging deployments never take a PR branch build as the live landing", () => {
+  const result = runStagingDeployments({
+    edit: (world) => removeDeployment(world, 1),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /no successful main build of pulpe-landing/);
+});
+
+test("staging deployments fail at once on a real Vercel failure", () => {
+  const result = runStagingDeployments({
+    edit: (world) => {
+      Object.assign(world.commitStatuses[1], {
+        state: "failure",
+        description: "Deployment has failed",
+      });
+    },
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.waited, false);
+  assert.match(result.stdout, /provider deployment failed: success\/failure/);
+});
+
+for (const [name, change] of [
+  ["not written by Vercel", { creator: { login: "someone" } }],
+  ["of a completed build", { description: "Deployment has completed" }],
+]) {
+  test(`staging deployments keep waiting on a success status ${name}`, () => {
+    const result = runStagingDeployments({
+      edit: (world) => Object.assign(world.commitStatuses[1], change),
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.waited, true);
   });
 }

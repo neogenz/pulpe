@@ -510,6 +510,7 @@ test("the shadow staging proof fails closed on identity or deployment drift", ()
   assert.match(stagingProof, /actions: read/);
   assert.match(stagingProof, /deployments: read/);
   assert.match(stagingProof, /pull-requests: read/);
+  assert.match(stagingProof, /statuses: read/);
   assert.match(stagingProof, /timeout-minutes: 55/);
   assert.match(stagingProof, /for iteration in \{1\.\.180\}/);
   assert.match(stagingProof, /actions\/runs\/\$ci_run_id/);
