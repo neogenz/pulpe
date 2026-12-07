@@ -127,6 +127,11 @@ enum AnalyticsEvent: String, CaseIterable {
     case netWorthIntroViewed = "net_worth_intro_viewed"
     case netWorthIntroCompleted = "net_worth_intro_completed"
     case netWorthIntroSkipped = "net_worth_intro_skipped"
+    /// Separated-account guide. `viewed` fires on open, then exactly one of
+    /// `completed` (last scene button) or `skipped` (any other exit).
+    case separatedAccountGuideViewed = "separated_account_guide_viewed"
+    case separatedAccountGuideCompleted = "separated_account_guide_completed"
+    case separatedAccountGuideSkipped = "separated_account_guide_skipped"
 
     // MARK: - Feedback
     /// `viewed` fires on open, then exactly one of `submitted` or `cancelled`.

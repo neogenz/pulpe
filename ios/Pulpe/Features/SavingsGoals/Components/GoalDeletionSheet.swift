@@ -300,6 +300,7 @@ private extension GoalDeletionSheet {
                 ? presentation.budgets
                     .filter { $0.month == month && $0.year == year }
                     .flatMap(\.lines)
+                    .filter { $0.separated != true }
                     .reduce(Decimal.zero) { total, line in
                         let real = line.transactions.reduce(Decimal.zero) { $0 + $1.amount }
                         let cost = max(line.amount, real)

@@ -23,6 +23,7 @@ import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encrypt
 import type { UserEncryptionKey } from '../../domain/encryption.entity';
 import {
   rekeyAssetSnapshotsRpcPayloadSchema,
+  rekeyAssetTransfersRpcPayloadSchema,
   rekeyBudgetLinesRpcPayloadSchema,
   rekeyMonthlyBudgetsRpcPayloadSchema,
   rekeyPlanWithdrawalsRpcPayloadSchema,
@@ -590,6 +591,13 @@ export class AesGcmCryptoService {
       ),
       this.#queryHasRows(
         supabase
+          .from('asset_transfer')
+          .select('id')
+          .eq('user_id', userId)
+          .limit(1),
+      ),
+      this.#queryHasRows(
+        supabase
           .from('user_reconciliation')
           .select('user_id')
           .eq('user_id', userId)
@@ -1025,6 +1033,7 @@ export class AesGcmCryptoService {
       savingsGoals,
       planWithdrawals,
       assetSnapshots,
+      assetTransfers,
       startingAmount,
     ] = await Promise.all([
       this.#fetchBudgetLines(budgetIds, supabase),
@@ -1033,6 +1042,7 @@ export class AesGcmCryptoService {
       this.#fetchSavingsGoals(userId, supabase),
       this.#fetchPlanWithdrawals(userId, supabase),
       this.#fetchAssetSnapshots(userId, supabase),
+      this.#fetchAssetTransfers(userId, supabase),
       this.#fetchStartingAmount(userId, supabase),
     ]);
 
@@ -1045,6 +1055,7 @@ export class AesGcmCryptoService {
         monthlyBudgets,
         planWithdrawals,
         assetSnapshots,
+        assetTransfers,
         startingAmount,
       },
       oldDek,
@@ -1073,6 +1084,7 @@ export class AesGcmCryptoService {
           monthly_budget: payloads.monthlyBudgets.length,
           savings_goal_plan_withdrawal: payloads.planWithdrawals.length,
           asset_snapshot: payloads.assetSnapshots.length,
+          asset_transfer: payloads.assetTransfers.length,
           user_reconciliation: Number(payloads.startingAmount !== null),
         },
       },
@@ -1091,6 +1103,7 @@ export class AesGcmCryptoService {
       monthlyBudgets: unknown;
       planWithdrawals: unknown;
       assetSnapshots: unknown;
+      assetTransfers: unknown;
     },
     userId: string,
   ) {
@@ -1116,6 +1129,9 @@ export class AesGcmCryptoService {
         ),
         assetSnapshots: rekeyAssetSnapshotsRpcPayloadSchema.parse(
           payloads.assetSnapshots,
+        ),
+        assetTransfers: rekeyAssetTransfersRpcPayloadSchema.parse(
+          payloads.assetTransfers,
         ),
       };
     } catch (validationError) {
@@ -1162,6 +1178,7 @@ export class AesGcmCryptoService {
       }>;
       planWithdrawals: Array<{ id: string; amount: string }>;
       assetSnapshots: Array<{ id: string; value: string }>;
+      assetTransfers: Array<{ id: string; amount: string }>;
       startingAmount: string | null;
     },
     oldDek: Buffer,
@@ -1205,6 +1222,10 @@ export class AesGcmCryptoService {
       assetSnapshots: rows.assetSnapshots.map((r) => ({
         id: r.id,
         value: this.#reEncryptAmountStrict(r.value, oldDek, newDek),
+      })),
+      assetTransfers: rows.assetTransfers.map((r) => ({
+        id: r.id,
+        amount: this.#reEncryptAmountStrict(r.amount, oldDek, newDek),
       })),
       startingAmount: rekey(rows.startingAmount),
     };
@@ -1332,6 +1353,22 @@ export class AesGcmCryptoService {
       supabase
         .from('asset_snapshot')
         .select('id, value')
+        .eq('user_id', userId)
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  }
+
+  // Every transfer of the person, including one whose two accounts are deleted:
+  // its amount stays encrypted with the old key otherwise.
+  async #fetchAssetTransfers(
+    userId: string,
+    supabase: AuthenticatedSupabaseClient,
+  ) {
+    return fetchAllPages((from, to) =>
+      supabase
+        .from('asset_transfer')
+        .select('id, amount')
         .eq('user_id', userId)
         .order('id', { ascending: true })
         .range(from, to),

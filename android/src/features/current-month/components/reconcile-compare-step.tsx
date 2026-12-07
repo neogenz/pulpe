@@ -20,7 +20,7 @@ import {
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency, formatSignedCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
@@ -58,6 +58,13 @@ interface ReconcileCompareStepProps {
   oweTotal: number | null;
   checkingId: string | null;
   isBusy: boolean;
+  /** The chosen accounts' values could not be read again: the figures are stale. */
+  isRereadFailed: boolean;
+  onRetryReread: () => void;
+  /** More than one balance line: the money may be on any of them. */
+  hasSeveralBalances: boolean;
+  /** « Oui, le retirer »: the separated account is one of the chosen ones now. */
+  onTakeGapMatch: (accountId: string) => void;
   onCheck: (row: SuggestionRow) => void;
   onRemoveOwe: () => void;
   onViewOthers: () => void;
@@ -77,6 +84,10 @@ export function ReconcileCompareStep({
   oweTotal,
   checkingId,
   isBusy,
+  isRereadFailed,
+  onRetryReread,
+  hasSeveralBalances,
+  onTakeGapMatch,
   onCheck,
   onRemoveOwe,
   onViewOthers,
@@ -153,6 +164,22 @@ export function ReconcileCompareStep({
         </View>
       </View>
 
+      {isRereadFailed && (
+        <View
+          style={styles.stale}
+          testID="reconcile-stale"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          <Text variant="bodyMedium" style={styles.grow}>
+            {t("home.reconcile.compare.separatedStale")}
+          </Text>
+          <Button mode="text" onPress={onRetryReread} disabled={isBusy}>
+            {t("home.reconcile.compare.separatedRetry")}
+          </Button>
+        </View>
+      )}
+
       {screen === "matched" ? (
         <>
           <View
@@ -167,10 +194,7 @@ export function ReconcileCompareStep({
           </View>
           <View style={card} testID="reconcile-matched">
             {/* The figure the lines below start from, to redo the sum by eye. */}
-            <Figure
-              label={t("home.reconcile.compare.onAccounts")}
-              amount={money(comparison.onAccounts, currency)}
-            />
+            <BankFigures comparison={comparison} currency={currency} />
             {matched.stillPlanned !== 0 && (
               <Figure
                 label={t(
@@ -200,10 +224,7 @@ export function ReconcileCompareStep({
         </>
       ) : (
         <View style={card} testID="reconcile-figures">
-          <Figure
-            label={t("home.reconcile.compare.onAccounts")}
-            amount={money(comparison.onAccounts, currency)}
-          />
+          <BankFigures comparison={comparison} currency={currency} />
           {/* One stop for TalkBack, the new figure before the one it replaces. */}
           <View
             style={stacks ? styles.stacked : styles.figure}
@@ -259,6 +280,32 @@ export function ReconcileCompareStep({
           )}
         </View>
       )}
+
+      {comparison.gapMatches.map((account) => (
+        <View key={account.id} style={card} testID="reconcile-gap-match">
+          <Text variant="bodyMedium" textBreakStrategy="balanced">
+            {t(
+              hasSeveralBalances
+                ? "home.reconcile.compare.gapMatchesMany"
+                : "home.reconcile.compare.gapMatchesOne",
+              {
+                name: account.name,
+                amount: money(account.latestValue, currency),
+              },
+            )}
+          </Text>
+          <Button
+            mode="outlined"
+            onPress={() => onTakeGapMatch(account.id)}
+            accessibilityLabel={`${t("home.reconcile.compare.gapMatchesTake")}, ${account.name}`}
+            disabled={isBusy}
+            style={styles.start}
+            contentStyle={styles.target}
+          >
+            {t("home.reconcile.compare.gapMatchesTake")}
+          </Button>
+        </View>
+      ))}
 
       {screen === "suggestions" && (
         <>
@@ -318,13 +365,29 @@ export function ReconcileCompareStep({
                       variant="bodyLarge"
                       numberOfLines={stacks ? undefined : 2}
                     >
-                      {row.name}
+                      {row.earlier === null
+                        ? row.name
+                        : t("home.reconcile.compare.earlierRow", {
+                            name: row.name,
+                            month: [
+                              formatMonthName(
+                                row.earlier.month,
+                                row.earlier.year,
+                                locale,
+                              ),
+                              row.earlier.showsYear && row.earlier.year,
+                            ]
+                              .filter(Boolean)
+                              .join(" "),
+                          })}
                     </Text>
-                    <Text variant="bodySmall" style={muted}>
-                      {row.date !== null
-                        ? formatDayMonth(new Date(row.date), locale)
-                        : t("home.reconcile.compare.plannedThisMonth")}
-                    </Text>
+                    {(row.date !== null || row.earlier === null) && (
+                      <Text variant="bodySmall" style={muted}>
+                        {row.date !== null
+                          ? formatDayMonth(new Date(row.date), locale)
+                          : t("home.reconcile.compare.plannedThisMonth")}
+                      </Text>
+                    )}
                     {stacks && amount}
                   </View>
                   {!stacks && amount}
@@ -448,6 +511,48 @@ function useStacksAmounts(): boolean {
   return useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 }
 
+/**
+ * What the bank shows: « Sur tes comptes », or, with separated accounts chosen,
+ * « À la banque », what each holds and « Pour ton budget ».
+ */
+function BankFigures({
+  comparison,
+  currency,
+}: {
+  comparison: Comparison;
+  currency: SupportedCurrency;
+}) {
+  const { t } = useTranslation();
+  const { deductions } = comparison;
+  if (deductions.length === 0) {
+    return (
+      <Figure
+        label={t("home.reconcile.compare.onAccounts")}
+        amount={money(comparison.onAccounts, currency)}
+      />
+    );
+  }
+  return (
+    <>
+      <Figure
+        label={t("home.reconcile.compare.atBank")}
+        amount={money(comparison.onAccounts, currency)}
+      />
+      {deductions.map(({ accountId, name, value }) => (
+        <Figure
+          key={accountId}
+          label={t("home.reconcile.compare.deduction", { name })}
+          amount={signed(0 - value, currency)}
+        />
+      ))}
+      <Figure
+        label={t("home.reconcile.compare.forBudget")}
+        amount={money(comparison.forBudget, currency)}
+      />
+    </>
+  );
+}
+
 function Figure({ label, amount }: { label: string; amount: string }) {
   const theme = useTheme();
   const stacks = useStacksAmounts();
@@ -473,6 +578,8 @@ interface ReconcileCompareActionsProps {
   comparison: Comparison;
   currency: SupportedCurrency;
   isBusy: boolean;
+  /** Stale accounts' values: « Noter l'écart » would count a pointed movement twice. */
+  isRecordBlocked: boolean;
   isRecording: boolean;
   /** [Terminer], « Laisser comme ça » and « Non, laisser comme ça »: completed, nothing written. */
   onLeave: () => void;
@@ -488,6 +595,7 @@ export function ReconcileCompareActions({
   comparison,
   currency,
   isBusy,
+  isRecordBlocked,
   isRecording,
   onLeave,
   onDismiss,
@@ -568,7 +676,7 @@ export function ReconcileCompareActions({
           { amount: money(Math.abs(gap), currency) },
         )}
         onPress={onRecord}
-        isDisabled={isBusy}
+        isDisabled={isBusy || isRecordBlocked}
         isLoading={isRecording}
       />
       <Text
@@ -674,6 +782,7 @@ const styles = StyleSheet.create({
   figures: { alignItems: "flex-end" },
   stacked: { alignItems: "flex-start" },
   grow: { flex: 1 },
+  stale: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   struck: { textDecorationLine: "line-through" },
   found: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   mark: {

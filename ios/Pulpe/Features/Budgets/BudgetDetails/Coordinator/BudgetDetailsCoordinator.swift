@@ -217,7 +217,7 @@ final class BudgetDetailsCoordinator {
         guard !syncStore.isSyncing(lineId: line.id) else { return false }
 
         if !line.isChecked, !line.isPlannedSavingsWithdrawal,
-           dataStore.transactions.contains(where: {
+           dataStore.storedTransactions.contains(where: {
                 $0.budgetLineId == line.id && !$0.isChecked
            }) {
             syncStore.presentCheckAllAlert(for: line)
@@ -253,8 +253,8 @@ final class BudgetDetailsCoordinator {
         syncStore.markSyncing(lineId: line.id)
         defer { syncStore.clearSyncing(lineId: line.id) }
 
-        let originalLines = dataStore.budgetLines
-        if dataStore.budgetLines.contains(where: { $0.id == line.id }) {
+        let originalLines = dataStore.storedBudgetLines
+        if dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) {
             dataStore.updateBudgetLine(line.toggled())
             dataStore.recomputeMetrics()
             dataStore.syncCache()
@@ -278,7 +278,7 @@ final class BudgetDetailsCoordinator {
     /// the error toast; this method only reconciles local state via reload.
     @discardableResult
     private func checkAllAllocatedTransactions(for budgetLineId: String) async -> Bool {
-        let unchecked = dataStore.transactions.filter {
+        let unchecked = dataStore.storedTransactions.filter {
             $0.budgetLineId == budgetLineId && !$0.isChecked
         }
         guard !unchecked.isEmpty else { return false }
@@ -325,8 +325,8 @@ final class BudgetDetailsCoordinator {
 
         syncStore.markSyncing(txId: transaction.id)
 
-        let originalTransactions = dataStore.transactions
-        if dataStore.transactions.contains(where: { $0.id == transaction.id }) {
+        let originalTransactions = dataStore.storedTransactions
+        if dataStore.storedTransactions.contains(where: { $0.id == transaction.id }) {
             dataStore.updateTransaction(transaction.toggled())
             dataStore.recomputeMetrics()
             dataStore.syncCache()

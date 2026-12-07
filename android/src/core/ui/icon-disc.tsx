@@ -10,6 +10,8 @@ interface IconDiscProps {
   name: ComponentProps<typeof MaterialCommunityIcons>["name"];
   /** Colours both the glyph and, faintly, the disc it sits on. */
   tint: string;
+  /** Names the icon when it says something the words do not (a transfer). */
+  label?: string;
 }
 
 /**
@@ -18,13 +20,21 @@ interface IconDiscProps {
  * out separately, each with its own copy of the diameter and of the two hex
  * digits that make the disc faint — the same numbers, kept in step by nothing.
  */
-export function IconDisc({ name, tint }: IconDiscProps) {
+export function IconDisc({ name, tint, label }: IconDiscProps) {
   return (
     // Decorative: the row's words say the same. Left visible, the glyph's
     // private-use character was read aloud at the start of the row's label.
     <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
+      {...(label === undefined
+        ? {
+            importantForAccessibility: "no-hide-descendants" as const,
+            accessibilityElementsHidden: true,
+          }
+        : {
+            accessible: true,
+            accessibilityLabel: label,
+            accessibilityRole: "image" as const,
+          })}
       style={[styles.disc, { backgroundColor: `${tint}${TINT_ALPHA.icon}` }]}
     >
       <MaterialCommunityIcons name={name} size={ICON_SIZE.md} color={tint} />

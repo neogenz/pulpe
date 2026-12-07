@@ -164,11 +164,11 @@ test("release instructions use only the Railway-owned production path", () => {
 test("Supabase archives are pinned and verified before extraction", () => {
   assert.match(
     action,
-    /14659e7148ad17b77e69e5c36b27be572110519c76c796da1b53c07c3590f593/,
+    /bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c/,
   );
   assert.match(
     action,
-    /e2697de24a58a10820cd631dd78ae1e1ef2fe5f6625f4447ca65624dbe86072e/,
+    /d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8/,
   );
   assert.match(action, /key:.*sha256/);
 
@@ -219,11 +219,8 @@ test("Supabase type generation pulls postgres-meta inside the retry boundary", (
   // tracked file — never written over it, and never shipped via artifact.
   assert.match(workflow, /generated="\$RUNNER_TEMP\/database\.types\.ts"/);
   assert.match(workflow, /trap 'rm -f "\$generated"' EXIT/);
-  assert.match(
-    workflow,
-    /supabase gen types typescript --local > "\$generated"/,
-  );
-  assert.doesNotMatch(workflow, /--local > src\/types\/database\.types\.ts/);
+  assert.match(workflow, /supabase gen types typescript > "\$generated"/);
+  assert.doesNotMatch(workflow, /> src\/types\/database\.types\.ts/);
   assert.match(workflow, /\[ ! -s "\$generated" \]/);
   assert.match(
     workflow,
@@ -338,10 +335,10 @@ test("CI is PR-only and production owns migration credentials", () => {
   assert.doesNotMatch(workflow, /secrets\.|supabase db push/);
   assert.match(production, /environment: production/);
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   const apply = production.indexOf(
-    "          supabase db push --include-all\n",
+    "          supabase db push --remote --include-all --yes\n",
   );
   assert.notEqual(dryRun, -1);
   assert.notEqual(apply, -1);
@@ -363,7 +360,7 @@ test("the migration contract is required and replayed before production apply", 
   );
   const replay = production.indexOf("Verify migration contract");
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   assert.ok(replay >= 0 && replay < dryRun);
   assert.match(
@@ -880,7 +877,11 @@ test("one macOS CI job proves units and the targeted iOS smoke", () => {
     iosJob,
     /-only-testing:PulpeUITests\/BudgetOpensFromListUITests/,
   );
-  assert.match(iosJob, /Executed 1 test/);
+  assert.match(
+    iosJob,
+    /-only-testing:PulpeUITests\/ReconcileResumeAfterLockUITests/,
+  );
+  assert.match(iosJob, /Executed 2 tests/);
   assert.doesNotMatch(iosJob, /-scheme PulpeTests|xcodebuild build/);
   assert.equal(
     [...iosJob.matchAll(/xcodebuild test/g)].length,
@@ -1361,13 +1362,32 @@ test("Android diagnostics identify failed flows without printing their output", 
   }
 });
 
-test("the Android production build follows the production pointer", () => {
-  // `main` est le tronc : chaque merge de feature y arrive. Un build EAS
-  // déclenché depuis `main` consommerait le quota du plan Free et pousserait
-  // un brouillon Play à chaque feature.
-  const easProduction = read("android/.eas/workflows/deploy-production.yml");
-  assert.match(easProduction, /on:\n  push:\n    branches: \[production\]/);
-  assert.doesNotMatch(easProduction, /branches: \[main\]/);
+test("Android distribution is dispatched by hand and builds on the runner", () => {
+  // Un build cloud EAS consomme le quota mensuel du plan Free, et un
+  // déclencheur sur push publierait un AAB à chaque merge. Les pistes
+  // production et beta de Play restent vides tant que le test fermé dure.
+  const distribution = read(".github/workflows/android-distribute.yml");
+  const fastfile = read("android/fastlane/Fastfile");
+
+  assert.equal(
+    readOptional("android/.eas/workflows/deploy-production.yml"),
+    "",
+  );
+  assert.match(distribution, /^on:\n  workflow_dispatch:\n/m);
+  assert.doesNotMatch(distribution, /^ {2}(push|pull_request|schedule):/m);
+  assert.match(
+    distribution,
+    /eas-cli@\$\{EAS_CLI_VERSION\}" build [^\n]*\n\s+--local /,
+  );
+  for (const actionUse of distribution.matchAll(/^\s*uses:\s*([^\s#]+)/gm)) {
+    assert.match(actionUse[1], /@[0-9a-f]{40}$/, `unpinned: ${actionUse[1]}`);
+  }
+
+  const tracks = [...fastfile.matchAll(/track(?:_promote_to)?: "([^"]+)"/g)];
+  assert.ok(tracks.length > 0, "the Fastfile must name its Play tracks");
+  for (const [, track] of tracks) {
+    assert.ok(["internal", "alpha"].includes(track), `track ${track}`);
+  }
 });
 
 test("the boundaries upgrade keeps a modern explicit policy", () => {

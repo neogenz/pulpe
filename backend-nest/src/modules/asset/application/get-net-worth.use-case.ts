@@ -41,9 +41,12 @@ export class GetNetWorthUseCase {
     const baseCurrency = settings.currency;
 
     const since = movementsSince(assets);
-    const movements = since
-      ? await this.repo.findMovementsSince(since)
-      : NO_MOVEMENTS;
+    const [movements, transfers] = since
+      ? await Promise.all([
+          this.repo.findMovementsSince(since),
+          this.repo.findTransfers({ since }),
+        ])
+      : [NO_MOVEMENTS, []];
 
     const foreignCurrencies = [
       ...new Set(assets.map((asset) => asset.currency)),
@@ -77,6 +80,7 @@ export class GetNetWorthUseCase {
       assets,
       rates,
       movements,
+      transfers,
     });
   }
 }

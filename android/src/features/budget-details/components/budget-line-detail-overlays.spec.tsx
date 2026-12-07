@@ -8,6 +8,10 @@ import {
   type BudgetLineDetailOverlaysHandle,
 } from "./budget-line-detail-overlays";
 
+const mockRefetchStaleNetWorth = jest.fn();
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
+}));
 const mockDeleteLine = jest.fn();
 const mockDeletePair = jest.fn();
 const mockPostpone = jest.fn();
@@ -30,6 +34,15 @@ const mockRemoval = {
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+}));
+jest.mock("@/features/net-worth/use-effect-context", () => ({
+  useEffectContext: () => ({
+    accounts: [],
+    rates: {},
+    baseCurrency: "CHF",
+    separatedIds: new Set(),
+    accountNames: new Map(),
+  }),
 }));
 jest.mock("../budget-line-mutations", () => ({
   useDeleteBudgetLine: () => ({ mutate: mockDeleteLine, ...mockMutationState }),
@@ -146,6 +159,14 @@ it("owns add, edit, activity removal and undo transitions", async () => {
     expect.any(Function),
   );
   expect(mockUndo).toHaveBeenCalledTimes(1);
+});
+
+it("rereads a net worth a pointing left stale when the delete announcement opens", async () => {
+  const { ref } = await renderOverlays();
+  mockRefetchStaleNetWorth.mockClear();
+
+  await act(() => ref.current?.confirmDelete());
+  expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
 });
 
 it("says what a deletion does to the disponible before it happens", async () => {

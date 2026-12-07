@@ -92,6 +92,14 @@ export const rekeyAssetSnapshotsRpcPayloadSchema = z.array(
   rekeyAssetSnapshotRpcPayloadSchema,
 );
 
+export const rekeyAssetTransferRpcPayloadSchema = z
+  .object({ id: uuid, amount: ciphertext })
+  .strict();
+
+export const rekeyAssetTransfersRpcPayloadSchema = z.array(
+  rekeyAssetTransferRpcPayloadSchema,
+);
+
 export type RekeyBudgetLineRpcPayload = z.infer<
   typeof rekeyBudgetLineRpcPayloadSchema
 >;
@@ -112,4 +120,7 @@ export type RekeyPlanWithdrawalRpcPayload = z.infer<
 >;
 export type RekeyAssetSnapshotRpcPayload = z.infer<
   typeof rekeyAssetSnapshotRpcPayloadSchema
+>;
+export type RekeyAssetTransferRpcPayload = z.infer<
+  typeof rekeyAssetTransferRpcPayloadSchema
 >;

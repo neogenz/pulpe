@@ -223,3 +223,16 @@ export interface BulkTemplateLineOperationsResult {
   createdLines: TemplateLine[];
   propagation: TemplateLinesPropagationSummary;
 }
+
+/** The template lines of one separated account (PUL-388). */
+export interface SeparatedTemplateLines {
+  accountId: string;
+  accountName: string;
+  lines: TemplateLine[];
+}
+
+/** A template's lines by side: the budget's, then one entry per separated account. */
+export interface TemplateLinesBySide {
+  lines: TemplateLine[];
+  separatedAccounts: SeparatedTemplateLines[];
+}

@@ -18,7 +18,7 @@ import { useAccountChoices } from "@/features/net-worth/use-account-selection";
 export default function DefaultAccountScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { choices, defaultId } = useAccountChoices();
+  const { defaultChoices, defaultId } = useAccountChoices();
   const update = useUpdateUserSettings();
   const [hasFailed, setFailed] = useState(false);
 
@@ -41,7 +41,7 @@ export default function DefaultAccountScreen() {
           {t("netWorth.account.defaultHint")}
         </Text>
         <AccountChoiceList
-          choices={choices}
+          choices={defaultChoices}
           value={defaultId}
           onChange={(defaultAccountId) =>
             update.mutate(

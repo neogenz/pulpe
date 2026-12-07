@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  assetBudgetImpactQuerySchema,
+  assetBudgetImpactResponseSchema,
   assetCategoryCreateSchema,
   assetCreateSchema,
   assetSchema,
@@ -8,6 +10,10 @@ import {
   netWorthResponseSchema,
   budgetLineSchema,
   templateLineSchema,
+  assetRecordSchema,
+  budgetDetailsResponseSchema,
+  budgetWithDetailsSchema,
+  templateLinesResponseSchema,
 } from '../schemas.js';
 
 const CATEGORY_ID = '550e8400-e29b-41d4-a716-446655440001';
@@ -219,5 +225,239 @@ describe('net worth read contract (PUL-377)', () => {
 
     expect(asset.latestValue).toBe(10_500);
     expect(asset.suggestion).toBeNull();
+  });
+});
+
+describe('separated accounts read contract (PUL-389)', () => {
+  // What a v0.67.0 server sends: no flag, no rates, no sections.
+  const olderPayload = {
+    success: true,
+    data: {
+      totals: {
+        baseCurrency: 'CHF',
+        gross: 0,
+        debts: 0,
+        net: 0,
+        incomplete: false,
+      },
+      categories: [],
+      assets: [
+        {
+          id: ASSET_ID,
+          categoryId: CATEGORY_ID,
+          name: 'Chantier Dupont',
+          currency: 'CHF',
+          direction: 'own',
+          inPulpe: false,
+          archivedAt: null,
+          latestValue: 20_000,
+          recordedValue: 20_000,
+          latestRecordedAt: '2026-11-01T08:00:00.000Z',
+          convertedValue: 20_000,
+          suggestion: null,
+        },
+      ],
+    },
+  };
+
+  it('should read an older payload as on the budget side, without rates', () => {
+    const { data } = netWorthResponseSchema.parse(olderPayload);
+
+    expect(data.assets[0].separatedFromBudget).toBe(false);
+    expect(data.rates).toEqual({});
+  });
+
+  it('should read the rates and refuse a rate that is not positive', () => {
+    const withRates = (rates: unknown) =>
+      netWorthResponseSchema.safeParse({
+        ...olderPayload,
+        data: { ...olderPayload.data, rates },
+      });
+
+    expect(withRates({ EUR: 0.95 }).data?.data.rates).toEqual({ EUR: 0.95 });
+    expect(withRates({ EUR: 0 }).success).toBe(false);
+    expect(withRates({ USD: 1.1 }).success).toBe(false);
+  });
+
+  it('should read details, export and template lines without sections as none', () => {
+    const detailsSections =
+      budgetDetailsResponseSchema.shape.data.shape.separatedAccounts;
+
+    expect(detailsSections.parse(undefined)).toEqual([]);
+    expect(
+      budgetWithDetailsSchema.shape.separatedAccounts.parse(undefined),
+    ).toEqual([]);
+    expect(
+      templateLinesResponseSchema.parse({ success: true, data: [] })
+        .separatedAccounts,
+    ).toEqual([]);
+  });
+
+  it('should default the flag on create and leave it out of a patch', () => {
+    expect(assetCreateSchema.parse(validCreate).separatedFromBudget).toBe(
+      false,
+    );
+    expect(assetUpdateSchema.parse({ name: 'Chantier' })).toEqual({
+      name: 'Chantier',
+    });
+    expect(assetUpdateSchema.parse({ separatedFromBudget: true })).toEqual({
+      separatedFromBudget: true,
+    });
+  });
+});
+
+describe('asset budget impact contract (PUL-390)', () => {
+  const october = { month: 10, year: 2026 };
+  const november = { month: 11, year: 2026 };
+  const ca1 = {
+    success: true,
+    data: {
+      movementCount: 3,
+      firstMonth: october,
+      lastMonth: november,
+      currentMonth: november,
+      available: { before: 11000, after: 6000 },
+    },
+  };
+
+  it('should read the CA1 payload as is', () => {
+    expect(assetBudgetImpactResponseSchema.parse(ca1)).toEqual(ca1);
+  });
+
+  it('should read a payload without a budget for the current month', () => {
+    const noBudget = { ...ca1, data: { ...ca1.data, available: null } };
+
+    expect(assetBudgetImpactResponseSchema.parse(noBudget).data.available).toBe(
+      null,
+    );
+  });
+
+  it('should read the CA8 payload of an account without movement', () => {
+    const ca8 = {
+      success: true,
+      data: {
+        movementCount: 0,
+        firstMonth: null,
+        lastMonth: null,
+        currentMonth: november,
+        available: null,
+      },
+    };
+
+    expect(assetBudgetImpactResponseSchema.parse(ca8)).toEqual(ca8);
+  });
+
+  it('should refuse a negative count and a month out of range', () => {
+    const withData = (patch: object) =>
+      assetBudgetImpactResponseSchema.safeParse({
+        ...ca1,
+        data: { ...ca1.data, ...patch },
+      }).success;
+
+    expect(withData({ movementCount: -1 })).toBe(false);
+    expect(withData({ firstMonth: { month: 13, year: 2026 } })).toBe(false);
+  });
+
+  it('should accept only true or false as the requested setting', () => {
+    expect(
+      assetBudgetImpactQuerySchema.parse({ separatedFromBudget: 'true' }),
+    ).toEqual({ separatedFromBudget: 'true' });
+    expect(
+      assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'false' })
+        .success,
+    ).toBe(true);
+    expect(assetBudgetImpactQuerySchema.safeParse({}).success).toBe(false);
+    expect(
+      assetBudgetImpactQuerySchema.safeParse({ separatedFromBudget: 'oui' })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('creation with « Son argent est sur » and the budget answer (PUL-388)', () => {
+  const separated = {
+    ...validCreate,
+    name: 'Chantier Dupont',
+    value: 20_000,
+    separatedFromBudget: true,
+  };
+
+  it('should accept a creation with a holding account', () => {
+    expect(
+      assetCreateSchema.safeParse({
+        ...separated,
+        holdingAccountId: OTHER_ASSET_ID,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([false, true])(
+    'should accept a funded creation answered fundedFromBudget %s',
+    (fundedFromBudget) => {
+      expect(
+        assetCreateSchema.safeParse({
+          ...separated,
+          value: 3_000,
+          fundedFromAssetId: OTHER_ASSET_ID,
+          fundedFromBudget,
+          holdingAccountId: OTHER_ASSET_ID,
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it('should accept a creation without either field (installed apps)', () => {
+    expect(assetCreateSchema.safeParse(separated).success).toBe(true);
+  });
+
+  it('should refuse a holding account that is not a uuid and an answer that is not a boolean', () => {
+    expect(
+      assetCreateSchema.safeParse({ ...separated, holdingAccountId: 'abc' })
+        .success,
+    ).toBe(false);
+    expect(
+      assetCreateSchema.safeParse({ ...separated, fundedFromBudget: 'oui' })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('holdingAccountId (« Son argent est sur »)', () => {
+  const record = {
+    id: ASSET_ID,
+    categoryId: CATEGORY_ID,
+    name: 'Chantier Dupont',
+    currency: 'CHF',
+    direction: 'own',
+    inPulpe: false,
+    archivedAt: null,
+  };
+
+  it('should read a uuid, null and an older payload without the key', () => {
+    expect(
+      assetRecordSchema.parse({ ...record, holdingAccountId: OTHER_ASSET_ID })
+        .holdingAccountId,
+    ).toBe(OTHER_ASSET_ID);
+    expect(
+      assetRecordSchema.parse({ ...record, holdingAccountId: null })
+        .holdingAccountId,
+    ).toBeNull();
+    expect(assetRecordSchema.parse(record).holdingAccountId).toBeUndefined();
+  });
+
+  it('should refuse a holding account that is not a uuid', () => {
+    expect(
+      assetRecordSchema.safeParse({ ...record, holdingAccountId: 'abc' })
+        .success,
+    ).toBe(false);
+    expect(
+      assetUpdateSchema.safeParse({ holdingAccountId: 'abc' }).success,
+    ).toBe(false);
+  });
+
+  it('should let a patch clear the link', () => {
+    expect(assetUpdateSchema.parse({ holdingAccountId: null })).toEqual({
+      holdingAccountId: null,
+    });
   });
 });

@@ -53,24 +53,28 @@ const rent: TransactionImportBudgetLine = {
   name: 'Loyer',
   kind: 'expense',
   amount: 1500,
+  separatedAccountName: null,
 };
 const salary: TransactionImportBudgetLine = {
   id: SALARY_ID,
   name: 'Salaire',
   kind: 'income',
   amount: 6000,
+  separatedAccountName: null,
 };
 const savings: TransactionImportBudgetLine = {
   id: SAVINGS_ID,
   name: '3e pilier',
   kind: 'saving',
   amount: 588,
+  separatedAccountName: null,
 };
 const groceries: TransactionImportBudgetLine = {
   id: GROCERIES_ID,
   name: 'Courses',
   kind: 'expense',
   amount: 600,
+  separatedAccountName: null,
 };
 const budgetLines = [rent, salary, savings, groceries];
 
@@ -313,6 +317,33 @@ describe('transaction import view model', () => {
         ).toEqual([
           ['expense', [RENT_ID, GROCERIES_ID]],
           ['saving', [SAVINGS_ID]],
+        ]);
+      });
+
+      it('should group the Prévisions of a separated account after the others, under its name', () => {
+        const carreleur: TransactionImportBudgetLine = {
+          id: 'carreleur',
+          name: 'Carreleur',
+          kind: 'expense',
+          amount: 3000,
+          separatedAccountName: 'Chantier Dupont',
+        };
+
+        const groups = buildAttachmentOptions({ kind: 'expense' }, [
+          carreleur,
+          ...budgetLines,
+        ]);
+
+        expect(
+          groups.map((group) => [
+            group.accountName,
+            group.kind,
+            group.lines.map((l) => l.id),
+          ]),
+        ).toEqual([
+          [null, 'expense', [RENT_ID, GROCERIES_ID]],
+          [null, 'saving', [SAVINGS_ID]],
+          ['Chantier Dupont', 'expense', ['carreleur']],
         ]);
       });
 

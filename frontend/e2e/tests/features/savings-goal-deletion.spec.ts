@@ -95,6 +95,7 @@ test('deletes a savings goal from its impact preview', async ({
             amount: 200,
             recurrence: 'fixed',
             checkedAt: UPDATED_AT,
+            separated: false,
             updatedAt: UPDATED_AT,
             transactions: [
               {

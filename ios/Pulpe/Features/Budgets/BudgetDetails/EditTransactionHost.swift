@@ -16,6 +16,7 @@ struct EditTransactionHost: View {
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
+    @Environment(AssetStore.self) private var assetStore
     @Environment(TagStore.self) private var tagStore
     @State private var coordinator: BudgetDetailsCoordinator
     @State private var projector: BudgetDetailsProjector
@@ -77,7 +78,8 @@ struct EditTransactionHost: View {
                 budgetListStore: budgetListStore,
                 dashboardStore: dashboardStore,
                 currentMonthStore: currentMonthStore,
-                savingsGoalStore: savingsGoalStore
+                savingsGoalStore: savingsGoalStore,
+                assetStore: assetStore
             )
             await coordinator.dispatch(.loadDetails(force: false))
             // The goal behind an income's origin and the tags on the form.

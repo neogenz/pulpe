@@ -14,6 +14,7 @@ import {
   getDeGuide,
 } from "./guides.de";
 import { GUIDES, guideMetadata, type Guide } from "./guides";
+import { IT_GUIDES } from "./guides.it";
 import { SourcedFigures } from "./SourcedFigures";
 import sitemap from "../../app/sitemap";
 
@@ -42,6 +43,8 @@ const {
   generateStaticParams: generateDeGuideStaticParams,
   generateMetadata: generateDeGuideMetadata,
 } = await import("../../app/[lang]/budget-ratgeber/[slug]/page");
+const { default: ItGuidePage } =
+  await import("../../app/[lang]/guida-budget/[slug]/page");
 
 const sources = {
   articleLayout: readFileSync(
@@ -303,8 +306,33 @@ describe("guide article layout contract", async () => {
     }
   });
 
+  it("renders an article for every German and Italian registry entry", async () => {
+    const pages = [
+      ...DE_GUIDES.map((entry) => ({
+        page: DeComparisonPage,
+        lang: "de",
+        slug: entry.slug,
+      })),
+      ...IT_GUIDES.map((entry) => ({
+        page: ItGuidePage,
+        lang: "it",
+        slug: entry.slug,
+      })),
+    ];
+    for (const { page, lang, slug } of pages) {
+      const html = renderToStaticMarkup(
+        await page({ params: Promise.resolve({ lang, slug }) }),
+      );
+      assert.match(
+        html,
+        /<article/,
+        `${lang}/${slug} has no article: the hub card and sitemap would point to a 404`,
+      );
+    }
+  });
+
   it("keeps the German registry out of GUIDES and fails on unknown slugs", () => {
-    assert.equal(DE_GUIDES.length, 2);
+    assert.ok(DE_GUIDES.length > 0);
     const frenchSlugs = new Set(GUIDES.map((entry) => entry.slug));
     const germanSlugs = new Set<string>();
     for (const entry of DE_GUIDES) {
@@ -386,7 +414,7 @@ describe("German budget comparison page", async () => {
     );
   });
 
-  it("keeps a de-CH canonical without four-language alternates", async () => {
+  it("keeps a de-CH canonical and lists only the real translations", async () => {
     const metadata = await generateDeGuideMetadata({
       params: Promise.resolve({
         lang: "de",
@@ -397,17 +425,22 @@ describe("German budget comparison page", async () => {
       metadata.alternates?.canonical,
       "/de/budget-ratgeber/beste-budget-app-schweiz",
     );
-    assert.equal(metadata.alternates?.languages, undefined);
+    assert.deepEqual(metadata.alternates?.languages, {
+      fr: "/conseils-budget/meilleure-app-budget-suisse",
+      de: "/de/budget-ratgeber/beste-budget-app-schweiz",
+      it: "/it/guida-budget/migliore-app-budget-svizzera",
+      "x-default": "/conseils-budget/meilleure-app-budget-suisse",
+    });
   });
 
-  it("answers with Budget-App Schweiz, a Deutsch column, and a Pulpe limit", () => {
+  it("answers with Budget-App Schweiz, a Sprachen column, and a Pulpe limit", () => {
     assert.equal(pageHtml.match(/<h1[\s>]/g)?.length, 1);
     assert.match(
       pageHtml,
       /<h1[^>]*>[\s\S]*Budget-App[\s\S]*Schweiz[\s\S]*<\/h1>/,
     );
     assert.ok(articleHtml, "the page must render an <article>");
-    assert.match(articleHtml, /<th[^>]*>Deutsch<\/th>/);
+    assert.match(articleHtml, /<th[^>]*>Sprachen<\/th>/);
     assert.doesNotMatch(articleHtml, /Français/);
     assert.ok(articleHtml.includes("Pulpe"));
     assert.ok(articleHtml.includes("BudgetCH") || articleHtml.includes("YNAB"));
@@ -608,15 +641,73 @@ describe("sourced figures block", () => {
 });
 
 describe("German advice discovery", () => {
-  it("lists both German URLs in the sitemap without alternates", () => {
+  it("lists the German hub and guides, with alternates only for translations", () => {
     const entries = sitemap();
-    for (const slug of [DE_COMPARISON_SLUG, DE_PREMIUMS_SLUG]) {
-      const entry = entries.find(
-        (candidate) =>
-          candidate.url === `https://pulpe.app/de/budget-ratgeber/${slug}`,
+    const find = (path: string) =>
+      entries.find((candidate) => candidate.url === `https://pulpe.app${path}`);
+    assert.ok(find("/de/budget-ratgeber"));
+    const premiums = find(`/de/budget-ratgeber/${DE_PREMIUMS_SLUG}`);
+    assert.ok(premiums);
+    assert.equal(premiums.alternates, undefined);
+    const comparison = find(`/de/budget-ratgeber/${DE_COMPARISON_SLUG}`);
+    assert.equal(
+      comparison?.alternates?.languages?.fr,
+      "https://pulpe.app/conseils-budget/meilleure-app-budget-suisse",
+    );
+  });
+});
+
+describe("Budget app comparison", () => {
+  it("sources every app on an https page and fills each language", async () => {
+    const { BUDGET_APPS, NO_BANK_APPS } = await import("./budgetApps");
+    assert.equal(BUDGET_APPS.length, 10);
+    // The no-bank pages say « six apps » in their copy.
+    assert.equal(NO_BANK_APPS.length, 6);
+    for (const app of BUDGET_APPS) {
+      assert.match(app.source, /^https:\/\//, app.name);
+      for (const field of [
+        app.price,
+        app.languages,
+        app.chf,
+        app.bank,
+        app.bestFor,
+        app.limit,
+      ]) {
+        for (const locale of ["fr", "de", "it"] as const) {
+          assert.ok(field[locale].trim().length > 0, `${app.name} ${locale}`);
+        }
+      }
+    }
+  });
+
+  it("publishes the Italian version with its hub in the sitemap", () => {
+    const urls = sitemap().map((entry) => entry.url);
+    assert.ok(urls.some((url) => url === "https://pulpe.app/it/guida-budget"));
+    const italian = sitemap().find(
+      (entry) =>
+        entry.url ===
+        "https://pulpe.app/it/guida-budget/migliore-app-budget-svizzera",
+    );
+    assert.equal(
+      italian?.alternates?.languages?.fr,
+      "https://pulpe.app/conseils-budget/meilleure-app-budget-suisse",
+    );
+  });
+});
+
+describe("Budget template pages", () => {
+  it("link a download that exists in public/ for each language", async () => {
+    const { TemplateArticle } = await import("./TemplateArticle");
+    for (const locale of ["fr", "de", "it"] as const) {
+      const html = renderToStaticMarkup(<TemplateArticle locale={locale} />);
+      const href = html.match(
+        /href="(\/downloads\/[^"]+\.xlsx)"[^>]*download/,
+      )?.[1];
+      assert.ok(href, locale);
+      assert.ok(
+        existsSync(new URL(`../../public${href}`, import.meta.url)),
+        href,
       );
-      assert.ok(entry, slug);
-      assert.equal(entry.alternates, undefined);
     }
   });
 });

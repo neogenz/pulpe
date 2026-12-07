@@ -21,6 +21,7 @@ const account: Asset = {
   currency: 'CHF',
   direction: 'own',
   inPulpe: true,
+  separatedFromBudget: false,
   archivedAt: null,
 };
 const leasing: Asset = {

@@ -2,7 +2,10 @@ import { fireEvent, render, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
-import { contractAssets } from "@/core/testing/net-worth-accounts";
+import {
+  contractAssets,
+  transferAccounts,
+} from "@/core/testing/net-worth-accounts";
 
 import { AssetGroupCard, AssetRows } from "./asset-group-card";
 
@@ -16,6 +19,40 @@ jest.mock("@/core/i18n/locale-store", () => ({
   }),
 }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
+// Paper's Menu mounts its items through a Portal and an animation loop that finish at the
+// mercy of what ran before in the same process: this spec reads the items, not the animation.
+jest.mock("@/core/ui/menu", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  const Menu = ({
+    visible,
+    anchor,
+    children,
+  }: {
+    visible: boolean;
+    anchor: React.ReactNode;
+    children: React.ReactNode;
+  }) => (
+    <View>
+      {anchor}
+      {visible && children}
+    </View>
+  );
+  function MenuItem({
+    title,
+    onPress,
+  }: {
+    title: string;
+    onPress: () => void;
+  }) {
+    return (
+      <Pressable onPress={onPress}>
+        <Text>{title}</Text>
+      </Pressable>
+    );
+  }
+  Menu.Item = MenuItem;
+  return { Menu };
+});
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
@@ -38,6 +75,7 @@ const actions = {
   toggleArchive: jest.fn(),
   remove: jest.fn(),
   toggleDefault: jest.fn(),
+  transfer: jest.fn(),
 };
 
 function card(overrides: Parameters<typeof contractAssets>[0] = []) {
@@ -53,6 +91,7 @@ function card(overrides: Parameters<typeof contractAssets>[0] = []) {
           isType: true,
         }}
         baseCurrency="CHF"
+        accounts={assets}
         actions={actions}
         defaultAccountId={null}
       />
@@ -128,6 +167,7 @@ describe("a row opens the element's detail (PUL-379)", () => {
         <AssetRows
           assets={[{ ...livret, archivedAt: "2026-11-20T10:00:00.000Z" }]}
           baseCurrency="CHF"
+          accounts={[livret]}
           actions={actions}
           defaultAccountId={null}
         />
@@ -137,6 +177,89 @@ describe("a row opens the element's detail (PUL-379)", () => {
     expect(view.getByLabelText(/^Livret, /)).toBeTruthy();
     expect(view.queryByRole("button", { name: /^Livret, / })).toBeNull();
   });
+});
+
+describe("a separated account (PUL-389 CA3, CA5)", () => {
+  const separated = [{}, { separatedFromBudget: true }];
+
+  it("CA3 wears « Séparé du budget », said to TalkBack too", async () => {
+    const view = await card(separated);
+
+    expect(view.getAllByText("Séparé du budget")).toHaveLength(1);
+    expect(
+      view.getByRole("button", { name: /^Revolut, .*Séparé du budget/ }),
+    ).toBeTruthy();
+    expect(view.queryAllByText("Séparé du budget")).toHaveLength(1);
+  });
+
+  it("CA5 offers « Utiliser par défaut dans le budget » to every account but it", async () => {
+    const view = await card(separated);
+
+    await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
+    expect(view.queryByText("Utiliser par défaut dans le budget")).toBeNull();
+
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+    expect(view.getByText("Utiliser par défaut dans le budget")).toBeTruthy();
+  });
+});
+
+describe("« Noter un virement » in the menu (PUL-393 CA1)", () => {
+  const accounts = transferAccounts();
+  const menuOf = async (name: string, all: typeof accounts = accounts) => {
+    const view = await render(
+      <PaperProvider>
+        <AssetRows
+          assets={all}
+          baseCurrency="CHF"
+          accounts={all}
+          actions={actions}
+          defaultAccountId={null}
+        />
+      </PaperProvider>,
+    );
+    await fireEvent.press(view.getByLabelText(`Actions pour ${name}`));
+    return view;
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it("comes right after « Modifier »", async () => {
+    const view = await menuOf("Compte courant");
+
+    expect(
+      view
+        .getAllByText(/^(Modifier|Noter un virement|Archiver|Supprimer)$/)
+        .map((item) => item.props.children),
+    ).toEqual(["Modifier", "Noter un virement", "Archiver", "Supprimer"]);
+  });
+
+  it("opens the transfer of that account", async () => {
+    const view = await menuOf("Revolut");
+
+    await fireEvent.press(view.getByText("Noter un virement"));
+
+    expect(actions.transfer).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Revolut" }),
+    );
+  });
+
+  it.each(["Chantier Dupont", "Chantier Martin"])(
+    "is offered on %s",
+    async (name) => {
+      const view = await menuOf(name);
+
+      expect(view.getByText("Noter un virement")).toBeTruthy();
+    },
+  );
+
+  it.each(["Crédit auto", "Chantier Lyon", "Ancien"])(
+    "is absent on %s",
+    async (name) => {
+      const view = await menuOf(name);
+
+      expect(view.queryByText("Noter un virement")).toBeNull();
+    },
+  );
 });
 
 describe("a row at large text", () => {

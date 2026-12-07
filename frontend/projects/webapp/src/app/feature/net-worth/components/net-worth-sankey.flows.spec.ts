@@ -11,6 +11,7 @@ function asset(overrides: Partial<Asset> & Pick<Asset, 'id' | 'name'>): Asset {
     currency: 'CHF',
     direction: 'own',
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
     recordedValue: 0,
     latestValue: 0,
@@ -32,6 +33,7 @@ function netWorth(
     totals: { baseCurrency: 'CHF', incomplete: false, ...totals },
     categories,
     assets,
+    rates: {},
   };
 }
 

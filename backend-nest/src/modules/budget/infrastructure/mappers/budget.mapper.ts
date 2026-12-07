@@ -7,6 +7,7 @@ import {
   type BudgetDetailsResponse,
   type BudgetWithDetails as BudgetWithDetailsApi,
   type BudgetExportResponse,
+  type EarlierSeparatedMovementsResponse,
   BudgetFormulas,
 } from 'pulpe-shared';
 import {
@@ -29,6 +30,8 @@ import type {
   BudgetWithRemaining,
   BudgetWithDetails,
   BudgetForExport,
+  EarlierSeparatedMonth,
+  SeparatedAccountSection,
   SparseBudgetItem,
 } from '../../domain/budget.entity';
 
@@ -119,10 +122,36 @@ export class BudgetMapper {
         },
         transactions: this.toTransactionApiList(composite.transactions),
         budgetLines: this.toBudgetLineApiList(composite.budgetLines),
+        separatedAccounts: this.toSeparatedAccountsApi(
+          composite.separatedAccounts,
+        ),
         history: composite.history ?? null,
         checkingDays: composite.checkingDays ?? {},
       },
     };
+  }
+
+  toEarlierSeparatedMovementsResponse(
+    months: EarlierSeparatedMonth[],
+  ): EarlierSeparatedMovementsResponse {
+    return {
+      success: true as const,
+      data: months.map((month) => ({
+        budgetId: month.budgetId,
+        month: month.month,
+        year: month.year,
+        separatedAccounts: this.toSeparatedAccountsApi(month.separatedAccounts),
+      })),
+    };
+  }
+
+  private toSeparatedAccountsApi(sections: SeparatedAccountSection[]) {
+    return sections.map((section) => ({
+      accountId: section.accountId,
+      accountName: section.accountName,
+      transactions: this.toTransactionApiList(section.transactions),
+      budgetLines: this.toBudgetLineApiList(section.budgetLines),
+    }));
   }
 
   toExportItem(composite: BudgetForExport): BudgetWithDetailsApi {
@@ -133,6 +162,9 @@ export class BudgetMapper {
       remaining: composite.remaining,
       transactions: this.toTransactionApiList(composite.transactions),
       budgetLines: this.toBudgetLineApiList(composite.budgetLines),
+      separatedAccounts: this.toSeparatedAccountsApi(
+        composite.separatedAccounts,
+      ),
     };
   }
 

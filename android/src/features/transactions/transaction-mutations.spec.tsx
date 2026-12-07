@@ -16,6 +16,7 @@ import type React from "react";
 import { ApiError, CLIENT_ERROR_CODES } from "@/core/api/api-error";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 import { budgetKeys } from "@/features/budgets/budget-queries";
+import { netWorthKeys } from "@/features/net-worth/net-worth-keys";
 
 import {
   createTransaction,
@@ -23,6 +24,7 @@ import {
   postponeTransaction,
 } from "./transaction-api";
 import {
+  addToBudgetDetails,
   isUnsavedCreate,
   useCreateTransaction,
   usePostponeTransaction,
@@ -424,6 +426,7 @@ describe("the created entry in its month's cache", () => {
       budget: { id: "budget-1", rollover: 0 },
       budgetLines: [salary],
       transactions: [],
+      separatedAccounts: [],
     } as unknown as BudgetDetails);
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -522,4 +525,84 @@ it("refreshes the budget views once a movement is postponed", async () => {
 
   expect(jest.mocked(postponeTransaction).mock.calls[0][0]).toBe(PAYLOAD.id);
   expect(client.invalidateQueries).toHaveBeenCalled();
+});
+
+describe("a created movement of a separated account (PUL-389)", () => {
+  const dupontLine = {
+    id: "carreleur",
+    name: "Carreleur",
+    kind: "expense",
+    amount: 3000,
+    accountId: "dupont",
+  } as BudgetLine;
+  const created = {
+    id: "tx-dupont",
+    budgetId: "budget-1",
+    budgetLineId: "carreleur",
+    name: "Acompte",
+    amount: 500,
+    kind: "expense",
+    transactionDate: "2026-11-01T08:00:00.000Z",
+    checkedAt: null,
+  } as Transaction;
+
+  it("goes to its account's section, never to the budget's list", () => {
+    const client = new QueryClient();
+    client.setQueryData(budgetKeys.detail("budget-1"), {
+      budget: { id: "budget-1", rollover: 0 },
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [
+        {
+          accountId: "dupont",
+          accountName: "Chantier Dupont",
+          budgetLines: [dupontLine],
+          transactions: [],
+        },
+      ],
+    } as unknown as BudgetDetails);
+
+    addToBudgetDetails(client, created);
+
+    const cached = client.getQueryData<BudgetDetails>(
+      budgetKeys.detail("budget-1"),
+    );
+    expect(cached?.transactions).toEqual([]);
+    expect(cached?.separatedAccounts[0]?.transactions).toEqual([created]);
+    client.clear();
+  });
+
+  it("opens the account's section when it has none yet", () => {
+    const client = new QueryClient();
+    client.setQueryData(budgetKeys.detail("budget-1"), {
+      budget: { id: "budget-1", rollover: 0 },
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [],
+    } as unknown as BudgetDetails);
+    client.setQueryData(netWorthKeys.all, {
+      assets: [
+        { id: "dupont", name: "Chantier Dupont", separatedFromBudget: true },
+      ],
+    });
+
+    addToBudgetDetails(client, {
+      ...created,
+      budgetLineId: null,
+      accountId: "dupont",
+    } as Transaction);
+
+    const cached = client.getQueryData<BudgetDetails>(
+      budgetKeys.detail("budget-1"),
+    );
+    expect(cached?.transactions).toEqual([]);
+    expect(cached?.separatedAccounts).toMatchObject([
+      {
+        accountId: "dupont",
+        accountName: "Chantier Dupont",
+        transactions: [{ id: "tx-dupont" }],
+      },
+    ]);
+    client.clear();
+  });
 });

@@ -5,6 +5,12 @@ import {
 } from "pulpe-shared";
 
 import {
+  COMPTE_COMMUN,
+  DUPONT,
+  LIVRET,
+} from "@/core/testing/net-worth-accounts";
+
+import {
   budgetLineDraftFrom,
   budgetLineDraftHint,
   buildBudgetLineCreate,
@@ -42,11 +48,28 @@ describe("buildBudgetLineCreate", () => {
         amount: 600,
         kind: "expense",
         recurrence: "fixed",
+        assetId: null,
       },
       BUDGET_ID,
     );
 
     expect(payload.name).toBe("Courses");
+    expect(budgetLineCreateSchema.safeParse(payload).success).toBe(true);
+    expect(payload).not.toHaveProperty("assetId");
+  });
+
+  it("CA13 carries the counterpart once chosen", () => {
+    const payload = buildBudgetLineCreate(
+      {
+        ...emptyBudgetLineDraft(),
+        name: "Ma part",
+        amount: 1500,
+        assetId: COMPTE_COMMUN,
+      },
+      BUDGET_ID,
+    );
+
+    expect(payload.assetId).toBe(COMPTE_COMMUN);
     expect(budgetLineCreateSchema.safeParse(payload).success).toBe(true);
   });
 
@@ -114,6 +137,62 @@ describe("buildBudgetLineUpdate", () => {
     );
 
     expect(budgetLineUpdateSchema.parse(payload).isManuallyAdjusted).toBe(true);
+  });
+});
+
+describe("buildBudgetLineUpdate counterpart (CA9, CA13, CA14)", () => {
+  const paid = line({ assetId: COMPTE_COMMUN });
+
+  it("CA14 sends no counterpart for an amount alone", () => {
+    const payload = buildBudgetLineUpdate(
+      { ...budgetLineDraftFrom(paid), amount: 1700 },
+      paid,
+    );
+
+    expect(payload).toEqual({ id: paid.id, amount: 1700 });
+  });
+
+  it("CA9 states the kept counterpart when the nature changes", () => {
+    const payload = buildBudgetLineUpdate(
+      { ...budgetLineDraftFrom(paid), kind: "saving" },
+      paid,
+    );
+
+    expect(payload).toEqual({
+      id: paid.id,
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+    expect(budgetLineUpdateSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("CA9 states the clearing when the nature changes and the link goes", () => {
+    const saving = line({ kind: "saving", assetId: LIVRET });
+    const payload = buildBudgetLineUpdate(
+      { ...budgetLineDraftFrom(saving), kind: "income", assetId: null },
+      saving,
+    );
+
+    expect(payload).toEqual({ id: saving.id, kind: "income", assetId: null });
+  });
+
+  it("sends a counterpart moved by hand", () => {
+    const payload = buildBudgetLineUpdate(
+      { ...budgetLineDraftFrom(paid), assetId: null },
+      paid,
+    );
+
+    expect(payload).toEqual({ id: paid.id, assetId: null });
+  });
+
+  it("CA13 never sends the origin of a Revenu that stays one", () => {
+    const income = line({ kind: "income", assetId: DUPONT });
+    const payload = buildBudgetLineUpdate(
+      { ...budgetLineDraftFrom(income), amount: 100, assetId: null },
+      income,
+    );
+
+    expect(payload).toEqual({ id: income.id, amount: 100 });
   });
 });
 

@@ -15,13 +15,15 @@ extension BudgetDetailsCoordinator {
         budgetListStore: BudgetListStore,
         dashboardStore: DashboardStore,
         currentMonthStore: CurrentMonthStore,
-        savingsGoalStore: SavingsGoalStore
+        savingsGoalStore: SavingsGoalStore,
+        assetStore: AssetStore
     ) {
         // A value, not `dataStore`: the closure is stored on the store itself.
         let budgetId = dataStore.budgetId
         dataStore.onMutation = {
             budgetListStore.invalidateCache()
             dashboardStore.invalidateCache()
+            assetStore.invalidateCache()
             // `syncCache()` has just written the month this mutation touched. The
             // accueil's month: the accueil takes that snapshot instead of refetching,
             // so a soft-deleted row stays gone during its undo window and comes back
@@ -58,17 +60,19 @@ extension BudgetDetailsCoordinator {
             transactions: dataStore.ledgerTransactions, budgetLines: dataStore.budgetLines,
             syncingTransactionIds: syncStore.syncingTransactionIds,
             syncingBudgetLineIds: syncStore.syncingBudgetLineIds,
+            separatedSections: dataStore.separatedSections,
             toggle: { [self] item in
                 guard dataStore.budgetId == budgetId else { return false }
                 switch item {
                 case .transaction(let tx, _):
-                    guard let stored = dataStore.transactions.first(where: { $0.id == tx.id }) else { return false }
+                    guard let stored = dataStore.storedTransactions.first(where: { $0.id == tx.id })
+                    else { return false }
                     await dispatch(.toggleTransaction(stored))
-                    return dataStore.transactions.first { $0.id == tx.id }?.isChecked == !stored.isChecked
+                    return dataStore.storedTransactions.first { $0.id == tx.id }?.isChecked == !stored.isChecked
                 case .budgetLine(let line, _):
-                    guard dataStore.budgetLines.contains(where: { $0.id == line.id }) else { return false }
+                    guard dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) else { return false }
                     await dispatch(.confirmCheckAll(line: line, checkAll: false, context, amountsHidden: amountsHidden))
-                    return dataStore.budgetLines.first { $0.id == line.id }?.isChecked == !line.isChecked
+                    return dataStore.storedBudgetLines.first { $0.id == line.id }?.isChecked == !line.isChecked
                 }
             }
         )
@@ -94,7 +98,7 @@ extension BudgetDetailsCoordinator {
 
     func updateBudgetLine(_ line: BudgetLine) async {
         guard !(line.isRollover ?? false) else { return }
-        if dataStore.budgetLines.contains(where: { $0.id == line.id }) {
+        if dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) {
             dataStore.updateBudgetLine(line)
             dataStore.recomputeMetrics()
             dataStore.syncCache()
@@ -106,7 +110,7 @@ extension BudgetDetailsCoordinator {
     func deleteBudgetLine(_ line: BudgetLine) async {
         guard !(line.isRollover ?? false) else { return }
 
-        let originalLines = dataStore.budgetLines
+        let originalLines = dataStore.storedBudgetLines
         dataStore.removeBudgetLine(id: line.id)
         dataStore.recomputeMetrics()
         dataStore.syncCache()
@@ -123,7 +127,7 @@ extension BudgetDetailsCoordinator {
     }
 
     func deleteTransaction(_ tx: Transaction) async {
-        let originalTransactions = dataStore.transactions
+        let originalTransactions = dataStore.storedTransactions
         dataStore.removeTransaction(id: tx.id)
         dataStore.recomputeMetrics()
         dataStore.syncCache()
@@ -162,7 +166,7 @@ extension BudgetDetailsCoordinator {
         data: TransactionUpdate
     ) async throws -> Transaction {
         let updated = try await transactionService.updateTransaction(id: id, data: data)
-        if dataStore.transactions.contains(where: { $0.id == updated.id }) {
+        if dataStore.storedTransactions.contains(where: { $0.id == updated.id }) {
             dataStore.updateTransaction(updated)
             dataStore.recomputeMetrics()
             dataStore.syncCache()

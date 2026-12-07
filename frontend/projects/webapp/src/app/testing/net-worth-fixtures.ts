@@ -2,6 +2,7 @@ import type {
   Asset,
   AssetHistory,
   AssetHistoryEntry,
+  AssetHistoryTransfer,
   NetWorth,
 } from 'pulpe-shared';
 
@@ -16,6 +17,7 @@ export const buildAsset = (overrides: Partial<Asset>): Asset => ({
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
   recordedValue: 10_000,
   latestValue: 10_000,
@@ -57,6 +59,98 @@ export const OLD_ACCOUNT = buildAsset({
   archivedAt: '2026-10-01T08:00:00.000Z',
 });
 
+/** PUL-389 jeu d'essai: accounts set apart from the budget. */
+export const CHANTIER_DUPONT = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d01',
+  name: 'Chantier Dupont',
+  separatedFromBudget: true,
+  recordedValue: 20_000,
+  latestValue: 20_000,
+  convertedValue: 20_000,
+});
+export const CARTE_PRO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d02',
+  categoryId: DEBTS_CATEGORY_ID,
+  name: 'Carte pro',
+  direction: 'owe',
+  separatedFromBudget: true,
+  recordedValue: 0,
+  latestValue: 0,
+  convertedValue: 0,
+});
+export const CHANTIER_LYON = buildAsset({
+  id: '00000000-0000-4000-8000-000000000d03',
+  name: 'Chantier Lyon',
+  currency: 'EUR',
+  separatedFromBudget: true,
+  recordedValue: 1_000,
+  latestValue: 1_000,
+  convertedValue: 952.38,
+});
+
+/** PUL-388 jeu d'essai: Compte pro (5 000) carries Chantier Dupont (20 000) at the bank. */
+export const COMPTE_PRO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000b06',
+  name: 'Compte pro',
+  recordedValue: 5_000,
+  latestValue: 5_000,
+  convertedValue: 5_000,
+});
+export const CHANTIER_PORTE = buildAsset({
+  ...CHANTIER_DUPONT,
+  holdingAccountId: COMPTE_PRO.id,
+});
+
+/** PUL-392 jeu d'essai: the accounts a Dépense can be paid into. */
+export const CREDIT_AUTO = buildAsset({
+  id: '00000000-0000-4000-8000-000000000e01',
+  categoryId: DEBTS_CATEGORY_ID,
+  name: 'Crédit auto',
+  direction: 'owe',
+  recordedValue: 12_000,
+  latestValue: 12_000,
+  convertedValue: 12_000,
+});
+export const COMPTE_COMMUN = buildAsset({
+  id: '00000000-0000-4000-8000-000000000e02',
+  name: 'Compte commun',
+  separatedFromBudget: true,
+  recordedValue: 4_000,
+  latestValue: 4_000,
+  convertedValue: 4_000,
+});
+
+/** PUL-393 jeu d'essai: the accounts of the transfer ticket (« maintenant » is 12 November 2026). */
+export const REVOLUT_TRANSFER = buildAsset({
+  ...REVOLUT,
+  recordedValue: 200,
+  latestValue: 200,
+  convertedValue: 200,
+  latestRecordedAt: '2026-11-11T08:00:00.000Z',
+});
+export const CHANTIER_MARTIN = buildAsset({
+  id: '00000000-0000-4000-8000-000000000f01',
+  name: 'Chantier Martin',
+  separatedFromBudget: true,
+  recordedValue: 3_000,
+  latestValue: 3_000,
+  convertedValue: 3_000,
+  latestRecordedAt: '2026-11-12T08:30:00.000Z',
+});
+export const CHANTIER_LYON_TRANSFER = {
+  ...CHANTIER_LYON,
+  latestRecordedAt: '2026-11-05T08:00:00.000Z',
+};
+export const TRANSFER_ASSETS: Asset[] = [
+  COMPTE_COURANT,
+  REVOLUT_TRANSFER,
+  CHANTIER_DUPONT,
+  CHANTIER_MARTIN,
+  CHANTIER_LYON_TRANSFER,
+  CREDIT_AUTO,
+  OLD_ACCOUNT,
+];
+
 /** The ticket's net worth: gross 15 400, debts 8 000, net 7 400. */
 export const TICKET_ASSETS: Asset[] = [
   COMPTE_COURANT,
@@ -82,6 +176,7 @@ export const netWorthResponse = (
       { id: DEBTS_CATEGORY_ID, name: 'Dettes', total: 8_000 },
     ],
     assets,
+    rates: {},
   },
 });
 
@@ -144,5 +239,30 @@ export const historyResponse = (
     entries: HISTORY_ENTRIES,
     nextCursor: null,
     ...history,
+  },
+});
+
+/** A history line of a transfer, as the server names it for the account whose history it is. */
+export const transferEntry = (
+  n: number,
+  at: string,
+  transfer: Pick<AssetHistoryTransfer, 'fromAssetId' | 'toAssetId'> &
+    Partial<Pick<AssetHistoryTransfer, 'amount' | 'isCreation' | 'label'>>,
+  effect: number | null = -600,
+  supersededAt: string | null = null,
+): AssetHistoryEntry => ({
+  type: 'movement',
+  id: historyId(n),
+  at,
+  name: 'Virement',
+  effect,
+  supersededAt,
+  transfer: {
+    id: historyId(n),
+    amount: 600,
+    transferredAt: at,
+    isCreation: false,
+    label: { kind: 'to', name: 'Revolut', nameStartsWithVowel: false },
+    ...transfer,
   },
 });

@@ -1,9 +1,4 @@
-import {
-  type Asset,
-  type AssetSnapshotsCreate,
-  type BudgetLine,
-  parseAccountAmount,
-} from "pulpe-shared";
+import { type Asset, type BudgetLine, parseAccountAmount } from "pulpe-shared";
 
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 import type { FreeAccount } from "./reconcile-free-accounts";
@@ -27,10 +22,8 @@ export interface AccountLinkPlan {
   links: string[];
   /** Followed accounts that no row holds any more. */
   unlinks: string[];
-  snapshots: AssetSnapshotsCreate["items"];
 }
 
-const CENTS_PER_UNIT = 100;
 // The API refuses a longer name; a free row is only ever remembered by name.
 export const ACCOUNT_NAME_MAX_LENGTH = 100;
 
@@ -99,6 +92,14 @@ export function freeAccountsToRemember(rows: AccountRow[]): FreeAccount[] {
   });
 }
 
+/** The « J'ai » rows whose amount reads: the balances the comparison counts. */
+export function comparedBalances(rows: AccountRow[]): AccountRow[] {
+  return rows.filter(
+    ({ amountText, side }) =>
+      side === "own" && parseAccountAmount(amountText).status === "valid",
+  );
+}
+
 export interface RowsSummary {
   /** What I have minus what I owe; `null` until every typed amount reads. */
   totalCents: number | null;
@@ -136,23 +137,17 @@ export function summarizeRows(rows: AccountRow[]): RowsSummary {
 
 /**
  * What finishing writes to « Mon patrimoine »: the accounts I finish with are
- * the ones followed. A free row never reaches it, and Mon patrimoine values a
- * debt by its remaining balance, a positive figure.
+ * the ones followed, with no balance. A free row never reaches it.
  */
 export function planAccountLinks(
   rows: AccountRow[],
   accounts: Asset[],
 ): AccountLinkPlan {
   const picked: string[] = [];
-  const snapshots: AccountLinkPlan["snapshots"] = [];
-
-  for (const { account, amountText, side } of rows) {
-    if (account.kind !== "asset" || picked.includes(account.id)) continue;
-    picked.push(account.id);
-    const amount = parseAccountAmount(amountText);
-    if (amount.status !== "valid") continue;
-    const cents = side === "owe" ? Math.abs(amount.cents) : amount.cents;
-    snapshots.push({ assetId: account.id, value: cents / CENTS_PER_UNIT });
+  for (const { account } of rows) {
+    if (account.kind === "asset" && !picked.includes(account.id)) {
+      picked.push(account.id);
+    }
   }
 
   const followed = accounts
@@ -161,12 +156,11 @@ export function planAccountLinks(
   return {
     links: picked.filter((id) => !followed.includes(id)),
     unlinks: followed.filter((id) => !picked.includes(id)),
-    snapshots,
   };
 }
 
 export function isEmptyPlan(plan: AccountLinkPlan): boolean {
-  return plan.links.length + plan.unlinks.length + plan.snapshots.length === 0;
+  return plan.links.length + plan.unlinks.length === 0;
 }
 
 export interface AddableGroup {

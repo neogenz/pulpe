@@ -147,6 +147,8 @@ export function buildJsonLd(
         sameAs: [GITHUB_URL, IOS_APP_URL],
         downloadUrl: IOS_APP_URL,
         featureList: [...featureList],
+        isAccessibleForFree: true,
+        license: "https://www.gnu.org/licenses/agpl-3.0.html",
         author: { "@id": ORGANIZATION_ID },
         offers: {
           "@type": "Offer",

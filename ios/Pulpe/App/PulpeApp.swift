@@ -56,7 +56,7 @@ struct PulpeApp: App {
             featureFlagsStore: featureFlagsStore
         )
 
-        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore)
+        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore, assetStore)
         Self.wireCurrencyPersistence(appState, userSettingsStore)
 
         _appState = State(initialValue: appState)
@@ -435,6 +435,7 @@ struct RootView: View {
                     appState.send(.biometricUnlockSucceeded)
                 }
             } : nil,
+            autoTriggersBiometric: !appState.biometricAskedBeforePinEntry,
             onForgotPin: { appState.send(.recoveryInitiated) },
             onLogout: { await appState.logout() }
         )

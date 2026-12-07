@@ -19,6 +19,7 @@ import type {
 } from '../domain/budget.entity';
 import { driftHistory } from '../domain/drift-history';
 import { checkingDays } from '../domain/checking-days';
+import { separatedSections } from '../domain/separated-sections';
 
 @Injectable()
 export class FindBudgetWithDetailsUseCase {
@@ -55,8 +56,13 @@ export class FindBudgetWithDetailsUseCase {
     withHistory = true,
   ): Promise<BudgetWithDetails> {
     const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
-    const { budget, budgetLines, transactions } =
-      await this.repo.fetchBudgetData(budgetId);
+    const data = await this.repo.fetchBudgetData(budgetId);
+    const { budget } = data;
+    const { budgetLines, transactions, separatedAccounts } = separatedSections(
+      data.budgetLines,
+      data.transactions,
+      data.accounts,
+    );
 
     let historyMs = 0;
     const timedHistory = async () => {
@@ -91,6 +97,7 @@ export class FindBudgetWithDetailsUseCase {
       budget,
       budgetLines,
       transactions,
+      separatedAccounts,
       rollover: rolloverData.rollover,
       previousBudgetId: rolloverData.previousBudgetId,
       ...history,

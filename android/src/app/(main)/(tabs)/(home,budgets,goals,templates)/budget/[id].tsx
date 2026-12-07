@@ -58,6 +58,8 @@ import {
   freeTransactions,
   pointedAllocatedTransactions,
   type PointedAllocatedItem,
+  separatedSections,
+  type SeparatedSectionView,
   kindCounts,
   type LineItem,
 } from "@/features/budget-details/budget-details-selectors";
@@ -69,7 +71,9 @@ import {
   BudgetDetailOverlays,
   type BudgetDetailOverlaysHandle,
 } from "@/features/budget-details/components/budget-detail-overlays";
+import { monthOf } from "@/features/budget-details/month-impact";
 import { BudgetLineRow } from "@/features/budget-details/components/budget-line-row";
+import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
 import { DetailsFilterBar } from "@/features/budget-details/components/details-filter-bar";
 import {
@@ -126,6 +130,7 @@ function offerUndo(context: UndoContext, target: ToggleTarget, name: string) {
  */
 type DetailRow =
   | { key: string; kind: "header"; titleKey: string; count: number }
+  | { key: string; kind: "separatedHeader"; view: SeparatedSectionView }
   | ({ key: string; kind: "line"; item: LineItem } & SegmentPosition)
   | ({
       key: string;
@@ -149,6 +154,7 @@ function detailRows(
   sections: ReturnType<typeof detailsSections>,
   pointedAllocated: PointedAllocatedItem[],
   free: Transaction[],
+  separated: SeparatedSectionView[],
 ): DetailRow[] {
   const rows: DetailRow[] = sections.flatMap((section) => [
     {
@@ -198,6 +204,44 @@ function detailRows(
         ...position(index, free.length),
       });
     });
+  }
+
+  // Under the budget's own rows, in the server's order, flag or not.
+  for (const view of separated) {
+    rows.push({
+      key: `separated-${view.accountId}`,
+      kind: "separatedHeader",
+      view,
+    });
+    const lines = view.sections.flatMap((section) => section.items);
+    const loose = [
+      ...view.pointedAllocated.map(({ transaction, envelopeName }) => ({
+        transaction,
+        envelopeName,
+      })),
+      ...view.free.map((transaction) => ({
+        transaction,
+        envelopeName: undefined,
+      })),
+    ];
+    const total = lines.length + loose.length;
+    lines.forEach((item, index) =>
+      rows.push({
+        key: item.line.id,
+        kind: "line",
+        item,
+        ...position(index, total),
+      }),
+    );
+    loose.forEach(({ transaction, envelopeName }, index) =>
+      rows.push({
+        key: transaction.id,
+        kind: "transaction",
+        transaction,
+        envelopeName,
+        ...position(lines.length + index, total),
+      }),
+    );
   }
 
   return rows;
@@ -350,26 +394,40 @@ export default function BudgetDetailScreen() {
           ),
     [details.data, filters],
   );
-  const counts = useMemo(
+  const separated = useMemo(
     () =>
       details.data === undefined
+        ? []
+        : separatedSections(details.data.separatedAccounts, filters),
+    [details.data, filters],
+  );
+  const bothSides = useMemo(
+    () => (details.data === undefined ? null : monthOf(details.data)),
+    [details.data],
+  );
+  const counts = useMemo(
+    () =>
+      bothSides === null
         ? { all: 0, income: 0, saving: 0, expense: 0 }
-        : kindCounts(
-            details.data.budgetLines,
-            details.data.transactions,
-            filters.checked,
-          ),
-    [details.data, filters.checked],
+        : kindCounts(bothSides.lines, bothSides.transactions, filters.checked),
+    [bothSides, filters.checked],
   );
   const stateCounts = useMemo(
     () =>
-      details.data === undefined
+      bothSides === null
         ? { unchecked: 0, all: 0, over: 0 }
-        : checkedCounts(
-            details.data.budgetLines,
-            details.data.transactions,
-            filters.kind,
-          ),
+        : checkedCounts(bothSides.lines, bothSides.transactions, filters.kind),
+    [bothSides, filters.kind],
+  );
+  // The catch-up plan ignores separated accounts: an overrun there leaves that account, not the disponible.
+  const canCatchUp = useMemo(
+    () =>
+      details.data !== undefined &&
+      checkedCounts(
+        details.data.budgetLines,
+        details.data.transactions,
+        filters.kind,
+      ).over > 0,
     [details.data, filters.kind],
   );
   // The dashboard's own view model, reused whole: the realized sheet asks the
@@ -450,7 +508,7 @@ export default function BudgetDetailScreen() {
     details.data.transactions,
     budget.rollover ?? 0,
   );
-  const rows = detailRows(sections, pointedAllocated, free);
+  const rows = detailRows(sections, pointedAllocated, free, separated);
   const isTight = shouldOfferWithdrawal({
     available: metrics.remaining,
     viewedPeriod: { year: budget.year, month: budget.month },
@@ -577,6 +635,18 @@ export default function BudgetDetailScreen() {
             return (
               <View style={styles.sectionHeader}>
                 <SectionHeader title={t(row.titleKey)} count={row.count} />
+              </View>
+            );
+          }
+          if (row.kind === "separatedHeader") {
+            return (
+              <View style={styles.sectionHeader}>
+                <SeparatedAccountHeader
+                  accountName={row.view.accountName}
+                  income={row.view.income}
+                  expenses={row.view.expenses}
+                  currency={currency}
+                />
               </View>
             );
           }
@@ -738,7 +808,7 @@ export default function BudgetDetailScreen() {
                 onChange={setFilters}
               />
 
-              {filters.checked === "over" && stateCounts.over > 0 && (
+              {filters.checked === "over" && canCatchUp && (
                 <View style={styles.gutter}>
                   <Button
                     mode="outlined"
@@ -776,6 +846,7 @@ export default function BudgetDetailScreen() {
           transactions: details.data.transactions,
           rollover: budget.rollover ?? 0,
         }}
+        separatedAccounts={details.data.separatedAccounts}
         monthName={monthName}
       />
     </View>

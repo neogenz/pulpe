@@ -47,6 +47,15 @@ actor BudgetService: BudgetServicing {
         return response.data
     }
 
+    /// What is left to point on the separated accounts before this budget's month (PUL-388).
+    func fetchEarlierSeparatedMovements(budgetId: String) async throws -> [EarlierSeparatedMonth] {
+        let response: EarlierSeparatedMovementsResponse = try await apiClient.request(
+            .earlierSeparatedMovements(budgetId: budgetId),
+            method: .get
+        )
+        return response.data
+    }
+
     /// Create a new budget from a template
     func createBudget(_ data: BudgetCreate) async throws -> Budget {
         try await apiClient.request(.budgets, body: data, method: .post)

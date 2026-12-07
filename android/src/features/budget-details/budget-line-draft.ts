@@ -6,11 +6,15 @@ import type {
   TransactionRecurrence,
 } from "pulpe-shared";
 
+import { assetChange } from "@/features/net-worth/account-link";
+
 export interface BudgetLineDraft {
   name: string;
   amount: number | null;
   kind: TransactionKind;
   recurrence: TransactionRecurrence;
+  /** The account « d'en face »: paid into, repaid, or drawn from. */
+  assetId: string | null;
 }
 
 export function emptyBudgetLineDraft(): BudgetLineDraft {
@@ -21,6 +25,7 @@ export function emptyBudgetLineDraft(): BudgetLineDraft {
     // Most of what a budget plans comes back every month; the one-off is the
     // exception the user reaches for.
     recurrence: "fixed",
+    assetId: null,
   };
 }
 
@@ -30,6 +35,7 @@ export function budgetLineDraftFrom(line: BudgetLine): BudgetLineDraft {
     amount: line.amount,
     kind: line.kind,
     recurrence: line.recurrence,
+    assetId: line.assetId ?? null,
   };
 }
 
@@ -62,6 +68,8 @@ export function buildBudgetLineCreate(
     amount: draft.amount,
     kind: draft.kind,
     recurrence: draft.recurrence,
+    // Stated only when set, so an app with the flag off sends today's body.
+    ...(draft.assetId !== null ? { assetId: draft.assetId } : {}),
     // The server owns this flag for lines it generates from a template; one
     // typed by hand has no template to have been adjusted away from.
     isManuallyAdjusted: false,
@@ -91,6 +99,7 @@ export function buildBudgetLineUpdate(
     ...(draft.recurrence !== line.recurrence
       ? { recurrence: draft.recurrence }
       : {}),
+    ...assetChange({ kind: line.kind, assetId: line.assetId ?? null }, draft),
     // An amount typed over a template's own is precisely what this flag means.
     // A line already adjusted says so again whatever changed: the shared
     // update schema reads a missing flag as `false`, so a rename alone lifted

@@ -53,9 +53,96 @@ struct AssetCodableTests {
     }
 
     @Test
+    func asset_readsSeparatedFromBudget_falseWhenAbsent() throws {
+        let fields = """
+        "categoryId": "c1", "name": "UBS", "currency": "CHF", "direction": "own", "inPulpe": false,
+        "archivedAt": null, "latestValue": 1, "recordedValue": 1, "latestRecordedAt": "2026-11-03T10:00:00Z",
+        "convertedValue": 1
+        """
+        let json = """
+        [{"id": "before-pul-389", \(fields)}, {"id": "separated", \(fields), "separatedFromBudget": true}]
+        """
+
+        let assets = try decoder().decode([Asset].self, from: Data(json.utf8))
+
+        #expect(assets.map(\.separatedFromBudget) == [false, true])
+    }
+
+    @Test
+    func asset_readsHoldingAccountId_nilWhenAbsentOrNull() throws {
+        let fields = """
+        "categoryId": "c1", "name": "UBS", "currency": "CHF", "direction": "own", "inPulpe": false,
+        "archivedAt": null, "latestValue": 1, "recordedValue": 1, "latestRecordedAt": "2026-11-03T10:00:00Z",
+        "convertedValue": 1
+        """
+        let json = """
+        [{"id": "v0-67", \(fields)}, {"id": "none", \(fields), "holdingAccountId": null},
+         {"id": "held", \(fields), "holdingAccountId": "compte-pro"}]
+        """
+
+        let assets = try decoder().decode([Asset].self, from: Data(json.utf8))
+
+        #expect(assets.map(\.holdingAccountId) == [nil, nil, "compte-pro"])
+    }
+
+    @Test
+    func budgetImpact_decodesThePayloadOfCA1_andAnAbsentAvailable() throws {
+        let ca1 = """
+        {"movementCount": 3, "firstMonth": {"month": 10, "year": 2026}, "lastMonth": {"month": 11, "year": 2026},
+         "currentMonth": {"month": 11, "year": 2026}, "available": {"before": 11000, "after": 6000}}
+        """
+        let none = """
+        {"movementCount": 0, "firstMonth": null, "lastMonth": null,
+         "currentMonth": {"month": 11, "year": 2026}, "available": null}
+        """
+
+        let impact = try decoder().decode(AssetBudgetImpact.self, from: Data(ca1.utf8))
+        let empty = try decoder().decode(AssetBudgetImpact.self, from: Data(none.utf8))
+
+        #expect(impact.movementCount == 3)
+        #expect(impact.firstMonth == BudgetPeriod(month: 10, year: 2026))
+        #expect(impact.available == .init(before: 11000, after: 6000))
+        #expect(impact.announces)
+        #expect(empty.firstMonth == nil && empty.available == nil)
+        #expect(!empty.announces)
+    }
+
+    @Test
     func assetUpdate_withOnlyArchived_encodesOneKey() throws {
         let data = try JSONEncoder().encode(AssetUpdate(archived: true))
 
         #expect(String(data: data, encoding: .utf8) == #"{"archived":true}"#)
+    }
+
+    @Test
+    func assetUpdate_holdingAccount_isTriState() throws {
+        var link = AssetUpdate()
+        link.holdingAccountId = .some("pro")
+        var cleared = AssetUpdate()
+        cleared.holdingAccountId = .some(nil)
+
+        #expect(String(data: try JSONEncoder().encode(link), encoding: .utf8) == #"{"holdingAccountId":"pro"}"#)
+        #expect(String(data: try JSONEncoder().encode(cleared), encoding: .utf8) == #"{"holdingAccountId":null}"#)
+        #expect(String(data: try JSONEncoder().encode(AssetUpdate(archived: true)), encoding: .utf8)
+            == #"{"archived":true}"#)
+    }
+
+    @Test
+    func assetCreate_holdingAccountAndBudgetAnswer_areSentOnlyWhenSet() throws {
+        let plain = AssetCreate(name: "A", categoryId: "c", currency: .chf, direction: .own, inPulpe: false, value: 1)
+        var linked = plain
+        linked.holdingAccountId = "pro"
+        var answered = linked
+        answered.fundedFromBudget = false
+
+        let keys = { (create: AssetCreate) throws -> Set<String> in
+            let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(create))
+            return Set((json as? [String: Any] ?? [:]).keys)
+        }
+        #expect(try keys(plain).isDisjoint(with: ["holdingAccountId", "fundedFromBudget"]))
+        #expect(try keys(linked).contains("holdingAccountId") && !keys(linked).contains("fundedFromBudget"))
+        #expect(try keys(answered).contains("fundedFromBudget"))
+        let body = String(data: try JSONEncoder().encode(answered), encoding: .utf8) ?? ""
+        #expect(body.contains(#""fundedFromBudget":false"#))
     }
 }

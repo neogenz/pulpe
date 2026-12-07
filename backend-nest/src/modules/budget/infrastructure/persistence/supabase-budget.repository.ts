@@ -7,6 +7,10 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
+import {
+  fetchSideAccounts,
+  type NamedSideAccount,
+} from '@common/utils/side-accounts';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -15,8 +19,10 @@ import {
 import {
   BudgetFormulas,
   getBudgetPeriodForDate,
+  movementSide,
   parseIsoDateLocal,
   periodIndex,
+  separatedAccountIds,
   type BudgetPeriod,
   type TransactionKind,
 } from 'pulpe-shared';
@@ -339,50 +345,55 @@ export class SupabaseBudgetRepository
     );
   }
 
-  async fetchBudgetData(budgetId: string): Promise<BudgetWithRelations> {
+  async fetchBudgetData(
+    budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<BudgetWithRelations> {
     const supabase = this.supabaseProvider.client;
-    const [budgetResult, budgetLines, transactions] = await Promise.all([
-      supabase.from('monthly_budget').select('*').eq('id', budgetId).single(),
-      this.readPagedRows(
-        [budgetId],
-        (ids, from, to) =>
-          supabase
-            .from('budget_line')
-            .select('*, budget_line_tag(tag_id)')
-            .in('budget_id', ids)
-            // `created_at` alone does not order these. Instantiating a budget
-            // from a template inserts every line in one statement, so they share
-            // a timestamp to the microsecond and Postgres falls back to physical
-            // heap order — which an UPDATE moves. Checking a line therefore
-            // reshuffled the list around it, and undoing the check did not put
-            // the line back where it was. `id` is arbitrary; being stable is the
-            // whole job — and paging needs that total order to not skip a row.
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-          operation: 'fetchBudgetLines',
-          entityType: 'budgetLines',
-        },
-      ),
-      this.readPagedRows(
-        [budgetId],
-        (ids, from, to) =>
-          supabase
-            .from('transaction')
-            .select('*, transaction_tag(tag_id)')
-            .in('budget_id', ids)
-            .order('transaction_date', { ascending: false })
-            .order('id', { ascending: true })
-            .range(from, to),
-        {
-          errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-          operation: 'fetchTransactions',
-          entityType: 'transactions',
-        },
-      ),
-    ]);
+    const [budgetResult, budgetLines, transactions, accounts] =
+      await Promise.all([
+        supabase.from('monthly_budget').select('*').eq('id', budgetId).single(),
+        this.readPagedRows(
+          [budgetId],
+          (ids, from, to) =>
+            supabase
+              .from('budget_line')
+              .select('*, budget_line_tag(tag_id)')
+              .in('budget_id', ids)
+              // `created_at` alone does not order these. Instantiating a budget
+              // from a template inserts every line in one statement, so they share
+              // a timestamp to the microsecond and Postgres falls back to physical
+              // heap order — which an UPDATE moves. Checking a line therefore
+              // reshuffled the list around it, and undoing the check did not put
+              // the line back where it was. `id` is arbitrary; being stable is the
+              // whole job — and paging needs that total order to not skip a row.
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to),
+          {
+            errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+            operation: 'fetchBudgetLines',
+            entityType: 'budgetLines',
+          },
+        ),
+        this.readPagedRows(
+          [budgetId],
+          (ids, from, to) =>
+            supabase
+              .from('transaction')
+              .select('*, transaction_tag(tag_id)')
+              .in('budget_id', ids)
+              .order('transaction_date', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to),
+          {
+            errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
+            operation: 'fetchTransactions',
+            entityType: 'transactions',
+          },
+        ),
+        sideAccounts ?? this.fetchSideAccounts('fetchBudgetData'),
+      ]);
 
     if (budgetResult.error || !budgetResult.data) {
       throw this.budgetReadError(budgetResult.error, budgetId, {
@@ -401,23 +412,96 @@ export class SupabaseBudgetRepository
       transactions: transactions.map((row) =>
         this.toTransactionDecrypted(row, dek),
       ),
+      accounts,
+    };
+  }
+
+  async fetchSeparatedMovements(
+    budgetIds: string[],
+    separatedIds: string[],
+  ): Promise<{
+    budgetLines: BudgetLineDecrypted[];
+    transactions: TransactionDecrypted[];
+  }> {
+    const supabase = this.supabaseProvider.client;
+    const lineContext = {
+      errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+      operation: 'fetchSeparatedMovements',
+      entityType: 'budgetLines',
+    };
+    const movementContext = {
+      ...lineContext,
+      errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
+      entityType: 'transactions',
+    };
+    const lines = await this.readPagedRows(
+      budgetIds,
+      (ids, from, to) =>
+        supabase
+          .from('budget_line')
+          .select('*, budget_line_tag(tag_id)')
+          .in('budget_id', ids)
+          .in('account_id', separatedIds)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      lineContext,
+    );
+    // A real follows its prévision's side, whatever account it stores.
+    const [reals, freeMovements] = await Promise.all([
+      this.readPagedRows(
+        lines.map((line) => line.id),
+        (ids, from, to) =>
+          supabase
+            .from('transaction')
+            .select('*, transaction_tag(tag_id)')
+            .in('budget_line_id', ids)
+            .order('transaction_date', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        movementContext,
+      ),
+      this.readPagedRows(
+        budgetIds,
+        (ids, from, to) =>
+          supabase
+            .from('transaction')
+            .select('*, transaction_tag(tag_id)')
+            .in('budget_id', ids)
+            .in('account_id', separatedIds)
+            .is('budget_line_id', null)
+            .is('checked_at', null)
+            .order('transaction_date', { ascending: false })
+            .order('id', { ascending: true })
+            .range(from, to),
+        movementContext,
+      ),
+    ]);
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return {
+      budgetLines: lines.map((row) => this.toBudgetLineDecrypted(row, dek)),
+      transactions: [...reals, ...freeMovements].map((row) =>
+        this.toTransactionDecrypted(row, dek),
+      ),
     };
   }
 
   async fetchBudgetDataForRecalc(
     budgetId: string,
+    sideAccounts?: readonly NamedSideAccount[],
   ): Promise<BudgetDataForRecalc> {
     const supabase = this.supabaseProvider.client;
     // Paged like every other read of these two tables: this one persists the
     // balance it computes, so a truncated page would not just display a wrong
     // total, it would write one.
-    const [budgetLines, transactions] = await Promise.all([
+    const [allLines, allTransactions, accounts] = await Promise.all([
       this.readPagedRows(
         [budgetId],
         (ids, from, to) =>
           supabase
             .from('budget_line')
-            .select('id, kind, amount')
+            .select('id, kind, amount, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -432,7 +516,7 @@ export class SupabaseBudgetRepository
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('kind, amount, budget_line_id')
+            .select('kind, amount, budget_line_id, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -442,7 +526,13 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
+      sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
     ]);
+    const { budgetLines, transactions } = this.#keepBudgetSide(
+      allLines,
+      allTransactions,
+      accounts,
+    );
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     // Strict on purpose: recalculation persists its result, so an
@@ -906,13 +996,13 @@ export class SupabaseBudgetRepository
     // so a single `.in()` over every budget used to hand back a truncated row set —
     // the budgets past the cap then aggregated to zero and the list showed a
     // `remaining` the detail screen contradicted.
-    const [budgetLines, transactions] = await Promise.all([
+    const [allLines, allTransactions, accounts] = await Promise.all([
       this.readPagedRows(
         budgetIds,
         (ids, from, to) =>
           supabase
             .from('budget_line')
-            .select('id, budget_id, kind, amount')
+            .select('id, budget_id, kind, amount, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -927,7 +1017,7 @@ export class SupabaseBudgetRepository
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('budget_id, kind, amount, budget_line_id')
+            .select('budget_id, kind, amount, budget_line_id, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -937,7 +1027,13 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
+      this.fetchSideAccounts('fetchBudgetAggregates'),
     ]);
+    const { budgetLines, transactions } = this.#keepBudgetSide(
+      allLines,
+      allTransactions,
+      accounts,
+    );
 
     const hasEncryptedData =
       budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
@@ -960,23 +1056,18 @@ export class SupabaseBudgetRepository
     return aggregatesMap;
   }
 
-  async fetchHistoryData(
-    budgets: { id: string; month: number; year: number }[],
-  ): Promise<HistoryMonth[]> {
-    if (budgets.length === 0) return [];
-    const budgetIds = budgets.map((b) => b.id);
-
+  async #fetchHistoryRows(budgetIds: string[]) {
     const supabase = this.supabaseProvider.client;
     // Paged for the same reason as `fetchBudgetAggregates`: the drift prior reads
     // every previous budget at once, so it crosses PostgREST's row cap first.
-    const [budgetLines, transactions] = await Promise.all([
+    const [allLines, allTransactions, accounts] = await Promise.all([
       this.readPagedRows(
         budgetIds,
         (ids, from, to) =>
           supabase
             .from('budget_line')
             .select(
-              'id, budget_id, kind, amount, checked_at, template_line_id, name, recurrence',
+              'id, budget_id, kind, amount, checked_at, template_line_id, name, recurrence, account_id',
             )
             .in('budget_id', ids)
             .order('id', { ascending: true })
@@ -992,7 +1083,9 @@ export class SupabaseBudgetRepository
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('budget_id, kind, amount, budget_line_id, transaction_date')
+            .select(
+              'budget_id, kind, amount, budget_line_id, transaction_date, account_id',
+            )
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -1002,7 +1095,25 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
+      this.fetchSideAccounts('fetchHistoryData'),
     ]);
+    // A separated prévision left unchecked must not keep a past month open.
+    const { budgetLines, transactions } = this.#keepBudgetSide(
+      allLines,
+      allTransactions,
+      accounts,
+    );
+    return { budgetLines, transactions };
+  }
+
+  async fetchHistoryData(
+    budgets: { id: string; month: number; year: number }[],
+  ): Promise<HistoryMonth[]> {
+    if (budgets.length === 0) return [];
+    const budgetIds = budgets.map((b) => b.id);
+
+    const { budgetLines, transactions } =
+      await this.#fetchHistoryRows(budgetIds);
 
     const hasEncryptedData =
       budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
@@ -1213,6 +1324,57 @@ export class SupabaseBudgetRepository
     if (patch.templateId !== undefined)
       updateData.template_id = patch.templateId;
     return updateData;
+  }
+
+  async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {
+    try {
+      return await fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
+      );
+    } catch (cause) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+        undefined,
+        { operation, entityType: 'asset' },
+        { cause },
+      );
+    }
+  }
+
+  /**
+   * Keeps what counts in the budget's totals: movements on a separated account
+   * (or reals attached to a prévision on one) only move that account.
+   */
+  #keepBudgetSide<
+    L extends { id: string; account_id: string | null },
+    T extends { budget_line_id: string | null; account_id: string | null },
+  >(
+    budgetLines: L[],
+    transactions: T[],
+    accounts: readonly NamedSideAccount[],
+  ): { budgetLines: L[]; transactions: T[] } {
+    const separatedIds = separatedAccountIds(accounts);
+    if (separatedIds.size === 0) return { budgetLines, transactions };
+    const lineAccountIds = new Map(
+      budgetLines.map((line) => [line.id, line.account_id]),
+    );
+    const onBudget = (movement: {
+      account_id: string | null;
+      budget_line_id?: string | null;
+    }) =>
+      movementSide(
+        {
+          accountId: movement.account_id,
+          budgetLineId: movement.budget_line_id,
+        },
+        separatedIds,
+        lineAccountIds,
+      ) === 'budget';
+    return {
+      budgetLines: budgetLines.filter(onBudget),
+      transactions: transactions.filter(onBudget),
+    };
   }
 
   /**

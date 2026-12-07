@@ -7,6 +7,10 @@ import { CurrencyService } from '@modules/currency/currency.service';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
 import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
+import {
   USER_REPOSITORY,
   type UserRepositoryPort,
 } from '@modules/user/domain/ports/user-repository.port';
@@ -46,6 +50,23 @@ export class CreateBudgetLineUseCase {
     BudgetLineInvariants.validateCreate(dto);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      withRate.accountId,
+      null,
+      { operation: 'budgetLine.create', userId: user.id },
+    );
+    const accountId = await accountIdForCreate(
+      withRate.accountId,
+      withRate.assetId,
+      () => this.userRepo.findDefaultAccountId(),
+    );
+    await assertCounterpartChoice(
+      () => this.userRepo.findSideAccounts(),
+      { kind: withRate.kind, accountId, assetId: withRate.assetId ?? null },
+      null,
+      { operation: 'budgetLine.create', userId: user.id },
+    );
     const input: BudgetLineCreateInput = {
       ...(withRate.id ? { id: withRate.id } : {}),
       budgetId: withRate.budgetId!,
@@ -55,11 +76,7 @@ export class CreateBudgetLineUseCase {
         withRate.savingsGoalId,
       ),
       assetId: withRate.assetId ?? null,
-      accountId: await accountIdForCreate(
-        withRate.accountId,
-        withRate.assetId,
-        () => this.userRepo.findDefaultAccountId(),
-      ),
+      accountId,
       sourceSavingsGoalId: withRate.sourceSavingsGoalId ?? null,
       name: withRate.name,
       amount: withRate.amount,

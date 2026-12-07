@@ -167,6 +167,20 @@ interface AnimatingForecast {
         @if (displayedForecasts().length > 0) {
           <div class="flex flex-col gap-1">
             @for (forecast of displayedForecasts(); track forecast.id) {
+              @let accountName = accountNameOf(forecast.id);
+              @if (
+                accountName &&
+                accountName !==
+                  accountNameOf(displayedForecasts()[$index - 1]?.id)
+              ) {
+                <p
+                  class="ph-no-capture px-3 pt-3 text-label-large font-semibold text-on-surface-variant"
+                  data-testid="dashboard-forecasts-account"
+                >
+                  {{ accountName }} ·
+                  {{ 'budget.separatedAccount.badge' | transloco }}
+                </p>
+              }
               @let displayAmount = remainingToExpect(forecast);
               <!-- Compared as the row prints them, not as they are held. The
                    two figures sit at different precisions on purpose — an
@@ -416,6 +430,11 @@ export class DashboardUncheckedForecasts {
   // month for the rest of the account's life.
   readonly showPointerHint = input(true);
   readonly consumptions = input(new Map<string, BudgetLineConsumption>());
+  // The separated forecasts come last in `forecasts`; their account's name
+  // titles each run.
+  readonly separatedAccountNameByLineId = input<ReadonlyMap<string, string>>(
+    new Map(),
+  );
 
   // The definition and the count share one slot, so three places have to agree
   // on which is showing: the count, the definition, and the gap under the
@@ -522,6 +541,13 @@ export class DashboardUncheckedForecasts {
   // What the row's leading figure shows: an aggregation, so no centimes.
   protected roundToDisplay(amount: number): number {
     return Math.round(amount);
+  }
+
+  protected accountNameOf(forecastId: string | undefined): string | null {
+    return (
+      (forecastId && this.separatedAccountNameByLineId().get(forecastId)) ||
+      null
+    );
   }
 
   protected isExitAnimating(forecastId: string): boolean {

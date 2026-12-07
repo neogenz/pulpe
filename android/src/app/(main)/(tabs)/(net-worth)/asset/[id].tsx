@@ -1,5 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { type Asset, CURRENCY_METADATA } from "pulpe-shared";
+import {
+  type Asset,
+  type AssetHistoryTransfer,
+  CURRENCY_METADATA,
+  offersTransfer,
+} from "pulpe-shared";
 import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Text, useTheme } from "react-native-paper";
@@ -26,6 +31,7 @@ import { SPACING } from "@/core/ui/theme";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
 import { AssetHistoryRow } from "@/features/net-worth/components/asset-history-row";
+import { TransferSheet } from "@/features/net-worth/components/transfer-sheet";
 import { DeleteAssetDialog } from "@/features/net-worth/components/delete-asset-dialog";
 import {
   refetchStaleNetWorth,
@@ -58,6 +64,10 @@ export default function AssetDetailScreen() {
   const deleteAsset = useDeleteAsset();
   const pull = usePullToRefresh(() => history.refetch());
   const [isEditing, setEditing] = useState(false);
+  // `null`: closed; `true`: a new transfer from this account; else the line opened.
+  const [transfer, setTransfer] = useState<AssetHistoryTransfer | true | null>(
+    null,
+  );
   const [pendingDelete, setPendingDelete] = useState<Asset | null>(null);
   const [hasWriteFailed, setWriteFailed] = useState(false);
   // A pointing in a budget only marks this read stale (CA8): coming back here
@@ -108,6 +118,16 @@ export default function AssetDetailScreen() {
           accessibilityLabel={t("common.edit")}
         />
       )}
+      {asset !== undefined &&
+        !isNotFound &&
+        netWorth.data !== undefined &&
+        offersTransfer(netWorth.data.assets, asset.id) && (
+          <HeroAppBarAction
+            icon="swap-horizontal"
+            onPress={() => setTransfer(true)}
+            accessibilityLabel={t("netWorth.transfer.action")}
+          />
+        )}
     </HeroAppBar>
   );
 
@@ -229,7 +249,11 @@ export default function AssetDetailScreen() {
             isFirst={index === 0}
             isLast={index === entries.length - 1}
           >
-            <AssetHistoryRow entry={item} currency={asset.currency} />
+            <AssetHistoryRow
+              entry={item}
+              currency={asset.currency}
+              onOpenTransfer={setTransfer}
+            />
           </LedgerSegment>
         )}
         ListHeaderComponent={header}
@@ -275,10 +299,27 @@ export default function AssetDetailScreen() {
           }}
         />
       )}
+      {transfer !== null &&
+        asset !== undefined &&
+        netWorth.data !== undefined && (
+          <TransferSheet
+            netWorth={netWorth.data}
+            fromId={asset.id}
+            transfer={transfer === true ? undefined : transfer}
+            onDismiss={() => setTransfer(null)}
+          />
+        )}
       <DeleteAssetDialog
         asset={pendingDelete}
+        baseCurrency={netWorth.data?.totals.baseCurrency ?? "CHF"}
         onDismiss={() => setPendingDelete(null)}
         onConfirm={(removed) => deleteAsset.mutate(removed.id, afterRemoval)}
+        onArchive={(archived) =>
+          updateAsset.mutate(
+            { assetId: archived.id, changes: { archived: true } },
+            afterRemoval,
+          )
+        }
       />
       <Notice
         visible={hasWriteFailed}

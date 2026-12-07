@@ -61,7 +61,7 @@ Full contributor workflow: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 ```bash
 cd backend-nest
 supabase link --project-ref [PROJECT_REF]
-supabase db push
+supabase db push --remote
 supabase unlink
 ```
 
@@ -158,7 +158,7 @@ rollback procedure in [VERSIONING.md](./VERSIONING.md) if the gate was raised ea
 
 ```bash
 supabase link --project-ref [PROJECT_REF]
-supabase db dump --linked -f supabase/[timestamp]_data.sql --data-only --use-copy
+supabase db dump -f supabase/[timestamp]_data.sql --data-only --use-copy --remote
 supabase unlink
 ```
 

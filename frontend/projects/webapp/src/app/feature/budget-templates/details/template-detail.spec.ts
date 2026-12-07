@@ -52,6 +52,7 @@ registerLocaleData(localeDeCH, 'de-CH');
 })
 class StubTemplateLinesGrid {
   readonly lines = input.required<readonly TemplateLine[]>();
+  readonly separatedAccounts = input<unknown[]>([]);
   readonly currency = input<SupportedCurrency>('CHF');
   readonly savingsGoalNameById = input<ReadonlyMap<string, string>>(new Map());
   readonly edit = output<TemplateLine>();
@@ -158,6 +159,8 @@ const mockStore = {
   hasValue: computed(() => !!storeTemplateDetails()),
   template: computed(() => storeTemplateDetails()?.template ?? null),
   templateLines: storeTemplateLines,
+  separatedAccounts: signal([]),
+  allLines: storeTemplateLines,
   savingsGoalNameById: storeSavingsGoalNameById,
   totals: storeTotals,
   netBalance: storeNetBalance,

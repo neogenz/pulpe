@@ -3,6 +3,7 @@ import {
   BudgetFormulas,
   type Consumption,
   moneyDifference,
+  type SeparatedAccountMovements,
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
@@ -113,6 +114,49 @@ export function freeTransactions(
         amountMatches(transaction.amount, needle),
     )
     .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
+}
+
+export interface SeparatedSectionView {
+  accountId: string;
+  accountName: string;
+  /** Totals of the whole section: the filters never change them. */
+  income: number;
+  expenses: number;
+  sections: DetailsSection[];
+  pointedAllocated: PointedAllocatedItem[];
+  free: Transaction[];
+}
+
+/**
+ * One section per separated account, under the budget's, in the server's order.
+ * The same filters and search apply; a section with nothing left to show goes.
+ */
+export function separatedSections(
+  accounts: SeparatedAccountMovements[],
+  filters: DetailsFilters,
+): SeparatedSectionView[] {
+  return accounts
+    .map(({ accountId, accountName, budgetLines, transactions }) => ({
+      accountId,
+      accountName,
+      income: BudgetFormulas.calculateTotalIncome(budgetLines, transactions),
+      expenses: BudgetFormulas.calculateTotalExpenses(
+        budgetLines,
+        transactions,
+      ),
+      sections: detailsSections(budgetLines, transactions, filters),
+      pointedAllocated: pointedAllocatedTransactions(
+        budgetLines,
+        transactions,
+        filters,
+      ),
+      free: freeTransactions(transactions, filters),
+    }))
+    .filter(
+      (view) =>
+        view.sections.length + view.pointedAllocated.length + view.free.length >
+        0,
+    );
 }
 
 export interface PointedAllocatedItem {

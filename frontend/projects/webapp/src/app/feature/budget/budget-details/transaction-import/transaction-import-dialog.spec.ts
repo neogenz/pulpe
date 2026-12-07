@@ -29,12 +29,14 @@ const rent: TransactionImportBudgetLine = {
   name: 'Loyer',
   kind: 'expense',
   amount: 1500,
+  separatedAccountName: null,
 };
 const groceries: TransactionImportBudgetLine = {
   id: GROCERIES_ID,
   name: 'Courses',
   kind: 'expense',
   amount: 600,
+  separatedAccountName: null,
 };
 
 function newOperation(

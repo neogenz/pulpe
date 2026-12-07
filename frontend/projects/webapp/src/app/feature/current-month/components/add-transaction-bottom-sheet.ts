@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, merge } from 'rxjs';
 
 import { BlurOnVisibilityResumeDirective } from '@ui/blur-on-visibility-resume/blur-on-visibility-resume.directive';
+import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import {
   AddTransactionForm,
@@ -70,7 +71,11 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
         </button>
       </div>
 
-      <pulpe-add-transaction-form #form (created)="onCreated($event)" />
+      <pulpe-add-transaction-form
+        #form
+        [effectMonth]="effectMonth()"
+        (created)="onCreated($event)"
+      />
 
       <!-- Pinned, because the sheet is taller than a phone: the submit button's
            top edge measured one pixel below the fold on a 812px viewport, and
@@ -116,6 +121,7 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
             type="button"
             [loading]="form.isSubmitting() || isPersisting()"
             [disabled]="!form.canSubmit() || isPersisting()"
+            [describedBy]="effectBlockId"
             [loadingText]="'common.loading' | transloco"
             (click)="form.submit()"
             testId="transaction-submit-button"
@@ -142,6 +148,8 @@ export class AddTransactionBottomSheet {
   // The sheet holds the only copy of what was typed, so it stays up until the
   // write is accepted. `isSubmitting` on the form ends at the built payload,
   // which is why the button stopped spinning while the request was still out.
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  protected readonly effectMonth = () => this.#data.effectMonth();
   protected readonly isPersisting = signal(false);
   protected readonly refusal = signal('');
 

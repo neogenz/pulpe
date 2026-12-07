@@ -43,12 +43,10 @@ import {
 } from './utils/budget-details-snackbar.utils';
 import {
   type BudgetDeletionImpact,
-  FEATURE_FLAGS,
   formatBudgetPeriod,
   transactionCreateSchema,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { CURRENCY_CONFIG } from '@core/currency';
 
@@ -150,9 +148,6 @@ export default class BudgetDetailsPage {
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpoints = inject(BreakpointObserver);
   readonly #dialog = inject(MatDialog);
-  readonly #isAccountEnabled = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  );
   private readonly itemsList = viewChild(BudgetItemsContainer);
   // Read once: the page is built while the navigation that opens it is current.
   #revealItemsToCheck =
@@ -259,6 +254,7 @@ export default class BudgetDetailsPage {
             ? {
                 budgetLines: details.budgetLines,
                 transactions: details.transactions,
+                separatedAccounts: details.separatedAccounts,
               }
             : null;
         }),
@@ -276,6 +272,8 @@ export default class BudgetDetailsPage {
           }
         },
         currency: this.userSettingsStore.currency,
+        budgetId: budget.id,
+        period: { month: budget.month, year: budget.year },
         recordAdjustment: async (adjustment) => {
           if (!matches()) return false;
           const now = new Date();
@@ -286,9 +284,6 @@ export default class BudgetDetailsPage {
               budgetId: budget.id,
               transactionDate: formatLocalDate(now),
               checkedAt: now.toISOString(),
-              // Not a movement of one account: with the flag on, an explicit `null` stops the
-              // server applying the default; off, the key is omitted (pre-feature body).
-              ...(this.#isAccountEnabled ? { accountId: null } : {}),
             }),
           );
           this.#snackBar.open(

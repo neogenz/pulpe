@@ -16,6 +16,8 @@ import { formatMonthName } from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
 import { Notice } from "@/core/ui/notice";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
 
@@ -23,7 +25,7 @@ import {
   useDeleteBudgetLine,
   usePostponeBudgetLine,
 } from "../budget-line-mutations";
-import { type MonthLedger, impactOfRemoving } from "../month-impact";
+import { effectOf, lineItem, type MonthLedger } from "../month-impact";
 import { postponeTargetPeriod } from "../postpone-gate";
 import { repaymentPeriod } from "../savings-withdrawal/withdrawal-gate";
 import { useDeleteSavingsWithdrawal } from "../savings-withdrawal/withdrawal-mutations";
@@ -31,11 +33,7 @@ import { SpreadExistingSheet } from "../spread/components/spread-existing-sheet"
 import { SpreadOccurrencesSheet } from "../spread/components/spread-occurrences-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
 import { CatchUpSheet } from "./catch-up-sheet";
-import {
-  impactBlockFor,
-  ImpactConfirmSheet,
-  impactTitle,
-} from "./impact-confirm-sheet";
+import { effectBlockFor, ImpactConfirmSheet } from "./impact-confirm-sheet";
 
 export interface BudgetLineDetailOverlaysHandle {
   editLine: () => void;
@@ -112,7 +110,10 @@ export const BudgetLineDetailOverlays = forwardRef<
     showOccurrences: () => setOccurrencesVisible(true),
     postpone: () => setPostponeVisible(true),
     catchUp: () => setCatchUpVisible(true),
-    confirmDelete: () => setDeleteVisible(true),
+    confirmDelete: () => {
+      void refetchStaleNetWorth();
+      setDeleteVisible(true);
+    },
     showToggleFailure: () => setToggleFailed(true),
   }));
 
@@ -129,7 +130,13 @@ export const BudgetLineDetailOverlays = forwardRef<
     locale,
   );
   const currentMonthName = formatMonthName(period.month, period.year, locale);
-  const removalImpact = impactOfRemoving(ledger, line.id);
+  const effectContext = useEffectContext();
+  // Taking the prévision out: its movements stay, Hors prévision, and keep its account.
+  const removalImpact = effectOf(ledger, effectContext, lineItem(line), null);
+  const removalBlock =
+    removalImpact === null
+      ? undefined
+      : effectBlockFor(t, removalImpact, currency, line.kind);
   const deleteMessage = [
     transactions.length > 0
       ? t("budgets.actions.line.deleteMovements", {
@@ -140,7 +147,7 @@ export const BudgetLineDetailOverlays = forwardRef<
           ),
         })
       : null,
-    removalImpact.tone === "neutral"
+    removalImpact?.tone === "neutral" && removalImpact.accounts.length === 0
       ? t("budgets.actions.line.deleteNoMove")
       : null,
   ]
@@ -249,6 +256,7 @@ export const BudgetLineDetailOverlays = forwardRef<
         line={line}
         anchor={period}
         currency={currency}
+        month={ledger}
         onSpread={onLeave}
       />
 
@@ -278,10 +286,7 @@ export const BudgetLineDetailOverlays = forwardRef<
           current: currentMonthName,
           next: nextMonthName,
         })}
-        impact={impactBlockFor(
-          removalImpact,
-          impactTitle(t, removalImpact, currency),
-        )}
+        impact={removalBlock}
         currency={currency}
         confirmLabel={t("budgets.postpone.confirm")}
         isBusy={postpone.isPending}
@@ -319,12 +324,10 @@ export const BudgetLineDetailOverlays = forwardRef<
           title={t("budgets.actions.line.deleteTitle", { name: line.name })}
           message={deleteParagraphs}
           impact={
-            removalImpact.tone === "neutral"
+            removalImpact?.tone === "neutral" &&
+            removalImpact.accounts.length === 0
               ? undefined
-              : impactBlockFor(
-                  removalImpact,
-                  impactTitle(t, removalImpact, currency),
-                )
+              : removalBlock
           }
           currency={currency}
           isDestructive

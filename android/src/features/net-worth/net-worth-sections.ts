@@ -131,13 +131,14 @@ export function buildNetWorthSections(
   };
 }
 
-export type NetWorthBadge = "overdraft" | "excluded";
+export type NetWorthBadge = "overdraft" | "excluded" | "separated";
 
 /** What a row warns about. A followed account is not one: its caption says it. */
 export function assetBadges(asset: Asset): NetWorthBadge[] {
   const badges: NetWorthBadge[] = [];
   if (isOverdrawn(asset)) badges.push("overdraft");
   if (isActive(asset) && asset.convertedValue === null) badges.push("excluded");
+  if (asset.separatedFromBudget) badges.push("separated");
   return badges;
 }
 

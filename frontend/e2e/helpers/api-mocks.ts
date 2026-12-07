@@ -68,6 +68,7 @@ export function createBudgetDetailsMock(
       transactions: overrides?.transactions || [],
       budgetLines: overrides?.budgetLines || [],
       history: null,
+      separatedAccounts: [],
     },
   };
 }
