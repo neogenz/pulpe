@@ -42,7 +42,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
       >
         <Hero
           dict={home.hero}
-          dashboardDict={home.dashboard}
+          yearBoardDict={home.yearBoard}
           androidBetaDict={dict.androidBeta.banner}
           appStoreLabel={dict.common.appStoreCta}
           locale={locale}
@@ -54,7 +54,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
         <Assistants dict={dict.assistant} locale={locale} />
         <Platforms dict={home.platforms} locale={locale} />
         <WhyFree dict={home.whyFree} />
-        <FAQ dict={home.faq} />
+        <FAQ dict={home.faq} locale={locale} />
         <FinalCTA
           dict={home.finalCta}
           appStoreLabel={dict.common.appStoreCta}

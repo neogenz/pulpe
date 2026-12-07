@@ -21,9 +21,6 @@ export function Solution({
             {dict.headingHighlight}
           </mark>
         </h2>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-text-secondary sm:text-xl">
-          {dict.intro}
-        </p>
       </div>
 
       <HowItWorks dict={howItWorksDict} />
