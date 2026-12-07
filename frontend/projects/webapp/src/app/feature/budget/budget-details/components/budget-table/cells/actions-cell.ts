@@ -200,9 +200,9 @@ import type {
           mat-menu-item
           (click)="delete.emit(line().data.id)"
           [attr.data-testid]="'delete-' + line().data.id"
-          class="text-error"
+          class="warn-theme"
         >
-          <mat-icon matMenuItemIcon class="text-error">delete</mat-icon>
+          <mat-icon matMenuItemIcon>delete</mat-icon>
           <span>{{ 'common.delete' | transloco }}</span>
         </button>
       </mat-menu>

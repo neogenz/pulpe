@@ -69,7 +69,7 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
             [diameter]="20"
             [attr.aria-label]="'auth.oauthLoading' | transloco"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-small mr-2"
+            class="pulpe-loading-indicator mr-2"
           ></mat-progress-spinner>
           <span aria-live="polite">{{ 'auth.oauthLoading' | transloco }}</span>
         </div>

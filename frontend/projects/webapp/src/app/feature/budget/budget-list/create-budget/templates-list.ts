@@ -58,7 +58,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
             [diameter]="24"
             [attr.aria-label]="'template.loadingAriaLabel' | transloco"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-medium"
+            class="pulpe-loading-indicator"
           ></mat-progress-spinner>
         </div>
       } @else if (hasError()) {
