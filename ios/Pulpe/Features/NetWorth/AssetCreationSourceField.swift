@@ -10,6 +10,7 @@ struct AssetCreationSourceField: View {
     let isEditing: Bool
 
     @Environment(AssetStore.self) private var store
+    @Environment(\.amountsHidden) private var amountsHidden
 
     var body: some View {
         if draft.showsCreationSource(isEditing: isEditing, accounts: store.netWorth?.assets ?? []) {
@@ -28,6 +29,7 @@ struct AssetCreationSourceField: View {
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, DesignTokens.Spacing.xs)
+                        .sensitiveAmount()
                 }
                 if draft.showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency) { budgetQuestion }
             }
@@ -57,6 +59,8 @@ struct AssetCreationSourceField: View {
 
     private func answerRow(title: String, isOn: Bool, effect: String?) -> some View {
         let isChosen = countsInBudgetAnswer == isOn
+        // The row reads as one element: « Oui »'s hidden amount must leave its spoken label too.
+        let spokenEffect = isOn && amountsHidden ? nil : effect
         return Button {
             countsInBudgetAnswer = isOn
         } label: {
@@ -72,6 +76,7 @@ struct AssetCreationSourceField: View {
                         Text(effect)
                             .font(PulpeTypography.captionRegular)
                             .foregroundStyle(Color.textSecondary)
+                            .sensitiveAmount(isOn)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +86,7 @@ struct AssetCreationSourceField: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(effect.map { AppLocale.string("\(title). \($0)") } ?? title)
+        .accessibilityLabel(spokenEffect.map { AppLocale.string("\(title). \($0)") } ?? title)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier(isOn ? "assetBudgetFundingYes" : "assetBudgetFundingNo")
     }
