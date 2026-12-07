@@ -68,6 +68,18 @@ struct AssetFormDraftFundingTests {
             .contains(Decimal(3500).asAmount(for: .chf)) == true)
     }
 
+    @Test("Amounts hidden: « Oui » still says what it does, without the figure")
+    func effect_hidesOnlyTheFigure() throws {
+        var draft = separated()
+        draft.fundedFromAssetId = "compte-courant"
+
+        let effect = try #require(draft.budgetFundingEffect(accounts: book, baseCurrency: .chf, amountsHidden: true))
+
+        #expect(effect.contains("Dépense"))
+        #expect(effect.contains("Montant masqué"))
+        #expect(!effect.contains(Decimal(3000).asAmount(for: .chf)))
+    }
+
     @Test("« Oui » and « Non » are sent as asked, and nothing without the question")
     func answer_isSentOnlyWhenAsked() throws {
         var draft = separated()

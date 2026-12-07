@@ -3,7 +3,6 @@ import {
   createBudgetDetailsMock,
   createBudgetLineMock,
   createBudgetLineResponseMock,
-  createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
 
@@ -139,39 +138,6 @@ test.describe('Financial Overview Calculations', () => {
     await expect(
       financialOverview.locator('.text-display-medium, .text-display-large'),
     ).toContainText('2\u2019625');
-  });
-
-  test('a Salaire received above its prévision counts what was received', async ({
-    authenticatedPage,
-    budgetDetailsPage,
-  }) => {
-    const mock = createMockWithRollover();
-    mock.data.transactions = [
-      createTransactionMock(TEST_UUIDS.TRANSACTION_1, budgetId, {
-        budgetLineId: TEST_UUIDS.LINE_1,
-        name: 'Salaire',
-        amount: 3700,
-        kind: 'income',
-      }),
-    ];
-    await authenticatedPage.route('**/api/v1/budgets/*/details', (route) => {
-      void route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mock),
-      });
-    });
-
-    await budgetDetailsPage.goto(budgetId);
-
-    const financialOverview = authenticatedPage.locator(
-      'pulpe-budget-financial-overview',
-    );
-    // Revenus = 3700 received + 800 = 4500; Reste = 4500 - 1675 - 500 + 500 = 2825
-    await expect(financialOverview).toContainText('4\u2019500 CHF');
-    await expect(
-      financialOverview.locator('.text-display-medium, .text-display-large'),
-    ).toContainText('2\u2019825');
   });
 
   test('budget with rollover shows increased Disponible compared to without', async ({

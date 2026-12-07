@@ -1,6 +1,10 @@
 import { describe, beforeEach, it, expect } from 'vitest';
 import { BudgetCalculator } from './budget-calculator';
-import { type Transaction, type BudgetLine } from 'pulpe-shared';
+import {
+  type Transaction,
+  type BudgetLine,
+  BudgetFormulas,
+} from 'pulpe-shared';
 
 describe('BudgetCalculator', () => {
   let calculator: BudgetCalculator;
@@ -49,49 +53,6 @@ describe('BudgetCalculator', () => {
     checkedAt: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-  });
-
-  describe('calculatePlannedIncome', () => {
-    it('should calculate planned income correctly', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        createBudgetLine(8000, 'Monthly Income', 'income'),
-        createBudgetLine(200, 'Freelance', 'income'),
-        createBudgetLine(2200, 'Housing Costs', 'expense'), // Should be ignored
-        createBudgetLine(500, 'Emergency Fund', 'saving'), // Should be ignored
-      ];
-
-      // Act
-      const plannedIncome = calculator.calculatePlannedIncome(budgetLines);
-
-      // Assert
-      expect(plannedIncome).toBe(8200); // 8000 + 200
-    });
-
-    it('should return 0 for empty budget lines', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [];
-
-      // Act
-      const plannedIncome = calculator.calculatePlannedIncome(budgetLines);
-
-      // Assert
-      expect(plannedIncome).toBe(0);
-    });
-
-    it('should return 0 when no income lines exist', () => {
-      // Arrange
-      const budgetLines: BudgetLine[] = [
-        createBudgetLine(2200, 'Housing Costs', 'expense'),
-        createBudgetLine(500, 'Emergency Fund', 'saving'),
-      ];
-
-      // Act
-      const plannedIncome = calculator.calculatePlannedIncome(budgetLines);
-
-      // Assert
-      expect(plannedIncome).toBe(0);
-    });
   });
 
   describe('calculateTotalAvailable', () => {
@@ -323,7 +284,7 @@ describe('BudgetCalculator', () => {
         ];
 
         // Act - Simule exactement le calcul de budget-financial-overview.ts
-        const income = calculator.calculatePlannedIncome(budgetLines);
+        const income = BudgetFormulas.calculateTotalIncome(budgetLines);
         let expenses = 0;
         let savings = 0;
         budgetLines.forEach((line) => {

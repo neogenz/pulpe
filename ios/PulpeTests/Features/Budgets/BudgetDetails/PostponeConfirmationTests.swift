@@ -10,7 +10,7 @@ struct PostponeConfirmationTests {
     @Test("A budget-side prévision arrives with the report")
     func budgetSideLineArrivesWithTheReport() throws {
         let note = try #require(PostponeConfirmation.note(
-            line: cadeau, isBudgetSide: true, nextMonth: "décembre", nextMonthRemaining: 1200, currency: .chf
+            line: cadeau, budgetLines: [cadeau], nextMonth: "décembre", nextMonthRemaining: 1200, currency: .chf
         ))
 
         #expect(note.contains("Décembre"))
@@ -21,7 +21,7 @@ struct PostponeConfirmationTests {
     @Test("A separated account's prévision gets no note: it never enters the report")
     func separatedLineGetsNoNote() {
         let note = PostponeConfirmation.note(
-            line: cadeau, isBudgetSide: false, nextMonth: "décembre", nextMonthRemaining: 1200, currency: .chf
+            line: cadeau, budgetLines: [], nextMonth: "décembre", nextMonthRemaining: 1200, currency: .chf
         )
 
         #expect(note == nil)
