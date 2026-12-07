@@ -9,6 +9,27 @@ extension Decimal {
         "\(asAmount(for: currency)) \(currency.symbol)"
     }
 
+    /// `asCurrency` for an amount set inside a sentence: a non-breaking space keeps the symbol on the
+    /// number's line when the sentence wraps.
+    func asInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(asAmount(for: currency))\u{00A0}\(currency.symbol)"
+    }
+
+    /// "+60.00 CHF" / "−60.00 CHF": signed by its own value with a true minus, like the web's `signed()`.
+    func asSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "+")\(absoluteValue.asInlineCurrency(currency))"
+    }
+
+    /// "5'000.00 CHF" / "−15'000.00 CHF": `asCurrency` with a true minus, as the formatter's own sign is a hyphen.
+    func asMinusSignedCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
+    }
+
+    /// `asMinusSignedCurrency` for an amount set inside a sentence (see `asInlineCurrency`).
+    func asMinusSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(self < 0 ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"
+    }
+
     /// Format as CHF currency using Swiss locale
     var asCHF: String { asCurrency(.chf) }
 

@@ -140,6 +140,17 @@ export const ANALYTICS_EVENTS = {
    * Never carries an amount, an account name or a label.
    */
   ACCOUNT_RECONCILIATION_COMPLETED: 'account_reconciliation_completed',
+  /**
+   * Fires when the "Comparer avec mes comptes" guide opens. Properties:
+   * `source` (`'auto' | 'help'`): first opening by itself, or replayed from
+   * the « ? » button. Never carries an amount or a label.
+   */
+  ACCOUNT_RECONCILIATION_GUIDE_VIEWED: 'account_reconciliation_guide_viewed',
+  /** Fires on « Comparer maintenant », the guide's last action. Properties: `source`. */
+  ACCOUNT_RECONCILIATION_GUIDE_COMPLETED:
+    'account_reconciliation_guide_completed',
+  /** Fires on any other exit of the guide (« Passer », close, back). Properties: `source`. */
+  ACCOUNT_RECONCILIATION_GUIDE_SKIPPED: 'account_reconciliation_guide_skipped',
   /** Fires when the active tab changes. Properties: `tab`. */
   TAB_SWITCHED: 'tab_switched',
   /** Fires when the notification pre-permission prompt appears. Properties: none. */
@@ -199,6 +210,17 @@ export const ANALYTICS_EVENTS = {
   NET_WORTH_INTRO_VIEWED: 'net_worth_intro_viewed',
   NET_WORTH_INTRO_COMPLETED: 'net_worth_intro_completed',
   NET_WORTH_INTRO_SKIPPED: 'net_worth_intro_skipped',
+  /**
+   * Separated-account guide, web, iOS and Android. `viewed` fires when the
+   * guide opens, then exactly one of `completed` (« Compris » on the last
+   * scene) or `skipped` (« Passer », close, back, swipe, Escape). Properties:
+   * `source` (`'auto' | 'help'`) on all three: opened by itself when the user
+   * turns « Compter dans mon budget du mois » off, or from « Comment ça
+   * marche ? ». Never carries an amount or an account name.
+   */
+  SEPARATED_ACCOUNT_GUIDE_VIEWED: 'separated_account_guide_viewed',
+  SEPARATED_ACCOUNT_GUIDE_COMPLETED: 'separated_account_guide_completed',
+  SEPARATED_ACCOUNT_GUIDE_SKIPPED: 'separated_account_guide_skipped',
   /**
    * Feedback form, web and iOS. `viewed` fires on open, then exactly one of
    * `submitted` or `cancelled`. Properties on all three: `source`

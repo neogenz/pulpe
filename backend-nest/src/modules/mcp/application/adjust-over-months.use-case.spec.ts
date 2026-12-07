@@ -44,8 +44,15 @@ const movement = (
 const month = (
   budgetLines: BudgetLineDecrypted[],
   transactions: TransactionDecrypted[] = [],
+  separated: { budgetLines: BudgetLineDecrypted[] } = { budgetLines: [] },
 ): BudgetWithDetails =>
-  ({ budgetLines, transactions }) as unknown as BudgetWithDetails;
+  ({
+    budgetLines,
+    transactions,
+    separatedAccounts: [
+      { accountId: 'chantier', transactions: [], ...separated },
+    ],
+  }) as unknown as BudgetWithDetails;
 
 /** Months are read in order from March 2027; `null` = no budget that month. */
 function setup(months: (BudgetWithDetails | null)[]) {
@@ -117,6 +124,29 @@ describe('AdjustOverMonthsUseCase', () => {
       targetCurrency: 'CHF',
     });
     expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  // CA22: the occurrences of a separated prévision live in its section.
+  it('finds a separated forecast and its equivalents in the other months', async () => {
+    const { useCase, updateLine } = setup([
+      month([], [], {
+        budgetLines: [line('a', { templateLineId: TEMPLATE_LINE })],
+      }),
+      month([], [], {
+        budgetLines: [line('b', { templateLineId: TEMPLATE_LINE })],
+      }),
+    ]);
+
+    const result = await useCase.execute({
+      target: 'forecast',
+      id: 'a',
+      from,
+      count: 2,
+      amount: 1650,
+    });
+
+    expect(result).toMatchObject({ status: 'done', updated: periods(3, 4) });
+    expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'a']);
   });
 
   it('falls back to name and kind in a month built from another template', async () => {

@@ -24,6 +24,8 @@ struct AddBudgetLineSheet: View {
     @State var kind: TransactionKind = .expense
     @State var savingsGoalId: String?
     @State var assetId: String?
+    @State var accountId: String?
+    @State var didPrefillAccount = false
     @State var isLoading = false
     @State var error: Error?
     @FocusState var focusedField: AmountDescriptionField?
@@ -154,9 +156,17 @@ struct AddBudgetLineSheet: View {
 
             whenSection
 
-            impactBlock
-
             detailsCard
+
+            if !isSavingsWithdrawalMode {
+                AccountPickerField(
+                    selection: $accountId,
+                    link: linkedAssetId,
+                    didPrefill: $didPrefillAccount
+                )
+            }
+
+            impactBlock
 
             if let error {
                 ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
@@ -168,12 +178,16 @@ struct AddBudgetLineSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onAppear { inputCurrency = userSettingsStore.currency }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Income can't be spread; only savings carry a goal; origin is income-only.
             if newKind == .income, mode == .spread { mode = .once }
             if newKind != .saving { savingsGoalId = nil }
-            assetId = nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
             if newKind != .income { incomeOrigin = .regular }
+            resetIncompatibleOriginState()
+        }
+        .onChange(of: accountId) { _, _ in
+            assetId = keptAssetId(from: kind, to: kind)
             resetIncompatibleOriginState()
         }
         .onChange(of: incomeOrigin) { _, _ in resetIncompatibleOriginState() }

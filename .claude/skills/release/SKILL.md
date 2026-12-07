@@ -70,6 +70,7 @@ Run this before modifying release files. A failed check stops the workflow witho
    gh workflow view production.yml --repo neogenz/pulpe >/dev/null
    gh workflow view production-finalize.yml --repo neogenz/pulpe >/dev/null
    gh workflow view ios-distribute.yml --repo neogenz/pulpe >/dev/null
+   gh workflow view android-distribute.yml --repo neogenz/pulpe >/dev/null
    SECRET_NAMES=$(gh secret list --repo neogenz/pulpe --json name --jq '.[].name')
    grep -qx PULPE_RELEASE_APP_ID <<< "$SECRET_NAMES"
    grep -qx PULPE_RELEASE_APP_PRIVATE_KEY <<< "$SECRET_NAMES"
@@ -82,6 +83,8 @@ Run this before modifying release files. A failed check stops the workflow witho
    The environment still scopes production database credentials, but it must not contain a reviewer gate: Step 5 approval is the release authorization. A reviewer rule here would reintroduce a second manual action and must be removed during the one-time automation cutover, never during an active release.
 
    Missing workflow or secret names stops preparation before any release file changes.
+
+3. Read the pending floors in `docs/VERSIONING.md` § « Planchers en attente ». For each one that this release delivers, propose the `MIN_*` raise in the Step 5 proposal with its platform order (iOS may be armed in advance, Android only once the version is available on Play). NEVER change a `MIN_*` without the user's explicit confirmation of that raise.
 
 ### Step 1: Determine base reference
 
@@ -645,6 +648,31 @@ The Step 5 approval already authorized this handoff. Do not ask again.
 4. Follow the single `main`-push Actions run named `✅ Staging Ready (shadow)`: staging → production → GitHub publication → optional iOS App Review with `AFTER_APPROVAL`. Other runs on the same merge commit (CodeQL `Push on main`, Dependabot updates) say nothing about the release. Merge nothing else into `main` while the release PR is open: a moved base breaks the one-commit topology and stops the release. There is no routine dispatch or second approval. Exact SHA/notes checks remain at mutation boundaries. See [deployment operations](../../../../docs/DEPLOYMENT.md#release-process) for setup, concurrency and failure handling.
 
 5. Read back production SHA, provider identities, annotated tag, exact GitHub notes and—when included—the iOS build and App Review state. Any ambiguity stops automatic mutation; do not rerun upload/submission or invent a replacement build. A failed run is not a completed release.
+
+6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track; the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
+
+   ```bash
+   set -euo pipefail
+   ANDROID_SECRETS=$(gh secret list --repo neogenz/pulpe --env android-distribution --json name --jq '.[].name')
+   for secret in EXPO_TOKEN PLAY_SERVICE_ACCOUNT_JSON POSTHOG_CLI_API_KEY; do
+     grep -qx "$secret" <<< "$ANDROID_SECRETS"
+   done
+
+   publish_android() {
+     local before run_id tries=0
+     before=$(gh run list --repo neogenz/pulpe --workflow android-distribute.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+     gh workflow run android-distribute.yml --repo neogenz/pulpe --ref production -f action="$1"
+     until run_id=$(gh run list --repo neogenz/pulpe --workflow android-distribute.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0') && [ "$run_id" != "$before" ]; do
+       tries=$((tries + 1)); [ "$tries" -le 60 ] || { echo "no android-distribute run appeared" >&2; return 1; }
+       sleep 5
+     done
+     gh run watch "$run_id" --repo neogenz/pulpe --exit-status
+   }
+   publish_android internal
+   publish_android promote-alpha
+   ```
+
+   The build takes about 35 minutes on the runner and consumes one EAS `versionCode` per attempt, even a failed one. A failed `internal` run may be dispatched again. Before dispatching a failed `promote-alpha` again, check in the Play Console whether the release already reached Alpha. Google reviews the Alpha release before testers get it (up to 7 days). Never publish to the production or beta tracks from this skill. Setup and secrets: `android/docs-android/RELEASE.md#workflows`.
 
 ## Maintenance: Re-align an already published GitHub Release
 

@@ -6,21 +6,25 @@ const { readFileSync } = jest.requireActual<{
 
 describe("settings security access localization", () => {
   it.each([
-    ["fr", "Sécurité", "Empreinte digitale"],
-    ["en", "Security", "Fingerprint"],
-    ["de", "Sicherheit", "Fingerabdruck"],
-    ["it", "Sicurezza", "Impronta digitale"],
+    ["fr", "Sécurité", "Déverrouillage biométrique"],
+    ["en", "Security", "Biometric unlock"],
+    ["de", "Sicherheit", "Biometrische Entsperrung"],
+    ["it", "Sicurezza", "Sblocco biometrico"],
   ])("serves access and biometric copy in %s", (locale, title, biometric) => {
     i18n.locale = locale;
     expect(translate("settings.security.title")).toBe(title);
-    expect(translate("settings.security.biometric.fingerprint")).toBe(
-      biometric,
-    );
+    expect(translate("settings.security.biometric")).toBe(biometric);
   });
 
   it("classifies failures by stable codes and locks pending dialogs", () => {
-    const pin = readFileSync("src/app/(main)/settings/change-pin.tsx", "utf8");
-    const screen = readFileSync("src/app/(main)/settings/security.tsx", "utf8");
+    const pin = readFileSync(
+      "src/app/(main)/(tabs)/(home)/settings/change-pin.tsx",
+      "utf8",
+    );
+    const screen = readFileSync(
+      "src/app/(main)/(tabs)/(home)/settings/security.tsx",
+      "utf8",
+    );
     const password = readFileSync(
       "src/features/account/components/change-password-sheet.tsx",
       "utf8",

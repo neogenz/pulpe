@@ -2,7 +2,7 @@ import { Tabs, useRouter, useSegments } from "expo-router";
 import { useEffect, useRef } from "react";
 import { useTheme } from "react-native-paper";
 
-import { AmountMaskBoundary } from "@/core/ui/amount-mask-boundary";
+import { currentTab } from "@/core/navigation/tab-route";
 import { NavigationBar } from "@/core/ui/navigation-bar";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
@@ -15,10 +15,11 @@ import { FEATURE_FLAGS } from "pulpe-shared";
 
 /**
  * The top-level destinations (a fifth, « Patrimoine », only behind the
- * `net_worth` flag), and nothing else. Every other screen is a
- * push on the stack one level up: a screen that cannot be reached from the bar
- * has no business being a tab, and registering it here — even hidden behind
- * `href: null` — is what left the bar with no active item on a detail screen.
+ * `net_worth` flag), and nothing else. Each is a group holding the tab's own
+ * stack, so a detail screen opens under the bar with its tab still active. A
+ * screen that cannot be reached from the bar has no business being a tab, and
+ * registering it here — even hidden behind `href: null` — is what left the
+ * bar with no active item.
  *
  * Icons are the bar's own (`NavigationBar`); the options keep what the bar
  * reads back — the title and the accessibility label.
@@ -30,17 +31,20 @@ export default function TabsLayout() {
   const segments = useSegments();
   const isNetWorthEnabled = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
 
+  // The tab name, never a label, and never a detail screen pushed inside it.
+  const tab = currentTab(segments);
+
   useEffect(() => {
-    if (shouldLeaveNetWorthTab(isNetWorthEnabled, segments)) {
+    if (shouldLeaveNetWorthTab(isNetWorthEnabled, tab)) {
       router.replace("/home");
     }
-  }, [isNetWorthEnabled, segments, router]);
+  }, [isNetWorthEnabled, tab, router]);
 
-  // The route name, never a label. The tab the app opens on is not a switch.
-  const tab = segments[segments.length - 1];
+  // The tab the app opens on is not a switch, and neither is a screen pushed
+  // over the bar: the tab under it has not changed.
   const previousTab = useRef(tab);
   useEffect(() => {
-    if (previousTab.current === tab) return;
+    if (tab === undefined || previousTab.current === tab) return;
     previousTab.current = tab;
     captureTabSwitched(tab);
   }, [tab]);
@@ -55,44 +59,41 @@ export default function TabsLayout() {
           }
         />
       )}
-      screenLayout={({ children }) => (
-        <AmountMaskBoundary>{children}</AmountMaskBoundary>
-      )}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Tabs.Screen
-        name="home"
+        name="(home)"
         options={{
           title: t("main.tabs.home.short"),
           tabBarAccessibilityLabel: t("main.tabs.home.accessibility"),
         }}
       />
       <Tabs.Screen
-        name="budgets"
+        name="(budgets)"
         options={{
           title: t("main.tabs.budgets.short"),
           tabBarAccessibilityLabel: t("main.tabs.budgets.accessibility"),
         }}
       />
       <Tabs.Screen
-        name="goals"
+        name="(goals)"
         options={{
           title: t("main.tabs.goals.short"),
           tabBarAccessibilityLabel: t("main.tabs.goals.accessibility"),
         }}
       />
       <Tabs.Screen
-        name="net-worth"
+        name="(net-worth)"
         options={{
           title: t("main.tabs.netWorth.short"),
           tabBarAccessibilityLabel: t("main.tabs.netWorth.accessibility"),
         }}
       />
       <Tabs.Screen
-        name="templates"
+        name="(templates)"
         options={{
           title: t("main.tabs.templates.short"),
           tabBarAccessibilityLabel: t("main.tabs.templates.accessibility"),

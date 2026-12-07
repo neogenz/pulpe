@@ -1,10 +1,15 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { BudgetSparse } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import BudgetsScreen from "@/app/(main)/(tabs)/budgets";
+import BudgetsScreen from "@/app/(main)/(tabs)/(budgets)/budgets";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { pulpeLightTheme } from "@/core/ui/theme";
 
@@ -218,7 +223,9 @@ it("reads the month in progress first, then the ones ahead, and opens a month", 
   expect(view.getByText(/^budgets\.list\.upcoming/)).toBeTruthy();
   // The year closes on its last month's remaining.
   expect(
-    view.getByLabelText(/budgets\.list\.yearBalance:\{"year":2026\} \+300/),
+    view.getByLabelText(
+      /budgets\.list\.yearBalance:\{"year":2026\} 300\.00 CHF$/,
+    ),
   ).toBeTruthy();
   // The count is the verdict's to say; the only bar left is the current month's.
   expect(
@@ -228,11 +235,32 @@ it("reads the month in progress first, then the ones ahead, and opens a month", 
   ).toBeTruthy();
   expect(view.queryByText("3 / 12")).toBeNull();
   // The month in progress carries the budget page's consumption: 500 of 1000.
-  expect(view.getByText("50 %")).toBeTruthy();
+  expect(
+    view.getByText(`budgets.list.usage:${JSON.stringify({ percent: 50 })}`),
+  ).toBeTruthy();
 
   await fireEvent.press(view.getByTestId("budget-row-budget-2026-10"));
   expect(router.push).toHaveBeenCalledWith("/budget/budget-2026-10");
 });
+
+it.each([200, -200, 0, undefined])(
+  "labels the current remaining amount %s and the upcoming amount",
+  async (remaining) => {
+    mockBudgets.data = [{ ...budget(2026, 10), remaining }, budget(2026, 11)];
+    const view = await renderScreen();
+    const current = within(view.getByTestId("budget-row-budget-2026-10"));
+    const upcoming = within(view.getByTestId("budget-row-budget-2026-11"));
+
+    expect(
+      current
+        .queryAllByText(/^budgets\.list\.available/)
+        .map((node) => node.props.children),
+    ).toEqual(remaining === undefined ? [] : ["budgets.list.available"]);
+    expect(
+      upcoming.getByText("budgets.list.availablePlanned"),
+    ).toBeOnTheScreen();
+  },
+);
 
 it("folds the closed months of the year being lived in until asked", async () => {
   mockBudgets.data = [budget(2026, 1, 50), budget(2026, 10)];
@@ -245,6 +273,8 @@ it("folds the closed months of the year being lived in until asked", async () =>
     view.getByLabelText("budgets.list.showClosedAccessibility"),
   );
   expect(view.getByText("Janvier")).toBeTruthy();
+  const closed = within(view.getByTestId("budget-row-budget-2026-1"));
+  expect(closed.queryByText(/^budgets\.list\.available/)).toBeNull();
 
   await fireEvent.press(
     view.getByLabelText("budgets.list.hideClosedAccessibility"),

@@ -332,4 +332,11 @@ struct EditTemplateLineSheetTests {
         #expect(EditTemplateLineSheet.assetChange(line: income, kind: .income, assetId: "a1") == nil)
         #expect(EditTemplateLineSheet.assetChange(line: income, kind: .expense, assetId: nil) == .some(nil))
     }
+
+    @Test("A Dépense turned into an Épargne that keeps Compte commun sends it; an amount change sends nothing")
+    func assetChange_keptLinkAndAmountOnly() {
+        let expense = Self.makeLine(kind: .expense, assetId: "commun")
+        #expect(EditTemplateLineSheet.assetChange(line: expense, kind: .saving, assetId: "commun") == .some("commun"))
+        #expect(EditTemplateLineSheet.assetChange(line: expense, kind: .expense, assetId: "commun") == nil)
+    }
 }

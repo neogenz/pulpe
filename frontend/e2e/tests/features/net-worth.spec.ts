@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import { enableFeatureFlags } from '../../utils/feature-flags';
+import { themeColor } from '../../utils/theme-color';
 
 const CHECKING_ID = '11111111-1111-4111-8111-111111111111';
 const LOANS_ID = '22222222-2222-4222-8222-222222222222';
@@ -31,6 +32,7 @@ const asset = (
   direction,
   inPulpe: false,
   archivedAt: null,
+  recordedValue: value,
   latestValue: value,
   latestRecordedAt: new Date().toISOString(),
   convertedValue: value,
@@ -127,8 +129,90 @@ test.describe('Mon patrimoine', () => {
       'Compte à découvert',
     ]);
     await expect(page.getByTestId('asset-overdraft-chip')).toBeVisible();
+  });
 
-    await page.getByTestId('asset-row-edit-button').first().click();
+  test('paints only the delete action of a row menu in the error color', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.route('**/api/v1/assets', (route) =>
+      route.fulfill({ json: { success: true, data: populatedNetWorth } }),
+    );
+
+    await page.goto('/net-worth');
+    await page.getByTestId('asset-row-menu-button').first().click();
+
+    const error = await themeColor(page, '--mat-sys-error');
+    const deleteAction = page.getByTestId('asset-delete-action');
+    await expect(deleteAction).toHaveCSS('color', error);
+    await expect(deleteAction.locator('mat-icon')).toHaveCSS('color', error);
+    const archiveAction = page.getByTestId('asset-archive-action');
+    await expect(archiveAction).not.toHaveCSS('color', error);
+    await expect(archiveAction.locator('mat-icon')).not.toHaveCSS(
+      'color',
+      error,
+    );
+  });
+
+  test('opens the detail of a row at its own address, then edits from there', async ({
+    authenticatedPage: page,
+  }) => {
+    const [ubs] = populatedNetWorth.assets;
+    await page.route('**/api/v1/assets', (route) =>
+      route.fulfill({ json: { success: true, data: populatedNetWorth } }),
+    );
+    await page.route(`**/api/v1/assets/${ubs.id}/history*`, (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            asset: ubs,
+            monthEndProjection: { month: 11, year: 2026, value: 8000 },
+            entries: [
+              {
+                type: 'movement',
+                id: '88888888-8888-4888-8888-888888888888',
+                at: '2026-11-03T09:00:00.000Z',
+                name: 'Loyer',
+                effect: -1500,
+                supersededAt: null,
+              },
+              {
+                type: 'snapshot',
+                id: '99999999-9999-4999-8999-999999999999',
+                at: '2026-11-01T09:00:00.000Z',
+                value: 9500,
+              },
+            ],
+            nextCursor: null,
+          },
+        },
+      }),
+    );
+
+    await page.goto('/net-worth');
+    await page.getByTestId('asset-row-open-button').first().click();
+
+    await expect(page).toHaveURL(new RegExp(`/net-worth/${ubs.id}$`));
+    await expect(page.getByTestId('asset-history-label')).toHaveText([
+      'Loyer',
+      'Valeur enregistrée',
+    ]);
+    await expect(page.getByTestId('asset-detail-month-end')).toContainText(
+      'Fin novembre : 8’000.00 CHF',
+    );
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/net-worth$/);
+    await expect(page.getByTestId('net-worth-hero')).toBeVisible();
+
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`/net-worth/${ubs.id}$`));
+    await expect(page.getByTestId('page-title')).toHaveText('UBS');
+
+    await page.reload();
+    await expect(page.getByTestId('page-title')).toHaveText('UBS');
+
+    await page.getByTestId('asset-detail-edit-button').click();
     await expect(page.getByTestId('asset-form-dialog')).toBeVisible();
   });
 });

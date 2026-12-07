@@ -68,10 +68,12 @@ DECLARE
   v_category_id uuid := gen_random_uuid();
   v_livret_id uuid := gen_random_uuid();   -- own
   v_compte_id uuid := gen_random_uuid();   -- own
+  v_commun_id uuid := gen_random_uuid();   -- own, separated from the budget
   v_leasing_id uuid := gen_random_uuid();  -- owe
   v_goal_id uuid := gen_random_uuid();
   v_template_id uuid := gen_random_uuid();
   v_guard_template_id uuid := gen_random_uuid();
+  v_copy_template_id uuid := gen_random_uuid();
   v_line_saving uuid := gen_random_uuid();
   v_line_expense uuid := gen_random_uuid();
   v_line_income uuid := gen_random_uuid();
@@ -109,11 +111,12 @@ BEGIN
     (v_template_id, v_owner_id, 'Owner Template', '', false),
     (v_guard_template_id, v_owner_id, 'Guard Template', '', false);
 
-  -- saving and income link to an own asset, expense to a debt.
+  -- Any kind links to an own asset, only an expense to a debt.
   INSERT INTO public.template_line (template_id, name, amount, kind, recurrence, asset_id)
   VALUES
     (v_guard_template_id, 'Saving', 'c', 'saving', 'fixed', v_livret_id),
     (v_guard_template_id, 'Income', 'c', 'income', 'fixed', v_livret_id),
+    (v_guard_template_id, 'Paid into', 'c', 'expense', 'fixed', v_livret_id),
     (v_guard_template_id, 'Expense', 'c', 'expense', 'fixed', v_leasing_id);
 
   PERFORM public.test_expect_refusal(format(
@@ -124,10 +127,6 @@ BEGIN
     $f$INSERT INTO public.template_line (template_id, name, amount, kind, recurrence, asset_id)
        VALUES (%L, 'x', 'c', 'income', 'fixed', %L)$f$,
     v_guard_template_id, v_leasing_id), 'Asset direction does not match the line kind');
-  PERFORM public.test_expect_refusal(format(
-    $f$INSERT INTO public.template_line (template_id, name, amount, kind, recurrence, asset_id)
-       VALUES (%L, 'x', 'c', 'expense', 'fixed', %L)$f$,
-    v_guard_template_id, v_livret_id), 'Asset direction does not match the line kind');
   -- Another user's asset is refused even with a matching direction.
   PERFORM public.test_expect_refusal(format(
     $f$INSERT INTO public.template_line (template_id, name, amount, kind, recurrence, asset_id)
@@ -140,17 +139,26 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.template_line
   WHERE template_id = v_guard_template_id;
-  IF v_count <> 3 THEN
+  IF v_count <> 4 THEN
     RAISE EXCEPTION 'FAIL: refused template lines must not be written, found % lines', v_count;
   END IF;
 
-  -- A kind change that leaves the link mismatched is refused; clearing it passes.
+  -- A kind change keeps an own asset; leaving a debt on a saving is refused,
+  -- clearing it passes.
   SELECT id INTO v_guard_line FROM public.template_line
   WHERE template_id = v_guard_template_id AND name = 'Saving';
+  UPDATE public.template_line SET kind = 'expense' WHERE id = v_guard_line;
+  IF (SELECT asset_id FROM public.template_line WHERE id = v_guard_line)
+    IS DISTINCT FROM v_livret_id
+  THEN
+    RAISE EXCEPTION 'FAIL: a saving turned into an expense must keep its own asset';
+  END IF;
+  SELECT id INTO v_guard_line FROM public.template_line
+  WHERE template_id = v_guard_template_id AND name = 'Expense';
   PERFORM public.test_expect_refusal(format(
-    $f$UPDATE public.template_line SET kind = 'expense' WHERE id = %L$f$, v_guard_line),
+    $f$UPDATE public.template_line SET kind = 'saving' WHERE id = %L$f$, v_guard_line),
     'Asset direction does not match the line kind');
-  UPDATE public.template_line SET kind = 'expense', asset_id = NULL WHERE id = v_guard_line;
+  UPDATE public.template_line SET kind = 'saving', asset_id = NULL WHERE id = v_guard_line;
 
   -- ---------- 2. The template to copy, and the two links side by side ----------
   INSERT INTO public.template_line (
@@ -177,7 +185,9 @@ BEGIN
   VALUES (v_budget_id, 'Saving', 'c', 'saving', 'fixed', v_livret_id)
   RETURNING id INTO v_budget_line_id;
   INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, asset_id)
-  VALUES (v_budget_id, 'Expense', 'c', 'expense', 'fixed', v_leasing_id);
+  VALUES
+    (v_budget_id, 'Expense', 'c', 'expense', 'fixed', v_leasing_id),
+    (v_budget_id, 'Paid into', 'c', 'expense', 'fixed', v_livret_id);
 
   PERFORM public.test_expect_refusal(format(
     $f$INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, asset_id)
@@ -185,18 +195,17 @@ BEGIN
     v_budget_id, v_leasing_id), 'Asset direction does not match the line kind');
   PERFORM public.test_expect_refusal(format(
     $f$INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, asset_id)
-       VALUES (%L, 'x', 'c', 'expense', 'fixed', %L)$f$,
-    v_budget_id, v_livret_id), 'Asset direction does not match the line kind');
-  PERFORM public.test_expect_refusal(format(
-    $f$INSERT INTO public.budget_line (budget_id, name, amount, kind, recurrence, asset_id)
        VALUES (%L, 'x', 'c', 'saving', 'fixed', %L)$f$,
     v_budget_id, v_other_asset_id), 'Asset access denied');
   PERFORM public.test_expect_refusal(format(
     $f$UPDATE public.budget_line SET asset_id = %L WHERE id = %L$f$,
     v_other_asset_id, v_budget_line_id), 'Asset access denied');
-  PERFORM public.test_expect_refusal(format(
-    $f$UPDATE public.budget_line SET kind = 'expense' WHERE id = %L$f$,
-    v_budget_line_id), 'Asset direction does not match the line kind');
+  UPDATE public.budget_line SET kind = 'expense' WHERE id = v_budget_line_id;
+  IF (SELECT asset_id FROM public.budget_line WHERE id = v_budget_line_id)
+    IS DISTINCT FROM v_livret_id
+  THEN
+    RAISE EXCEPTION 'FAIL: a saving prévision turned into an expense must keep its own asset';
+  END IF;
 
   INSERT INTO public.budget_line (
     budget_id, name, amount, kind, recurrence, savings_goal_id, asset_id
@@ -231,6 +240,26 @@ BEGIN
   WHERE budget_id = v_budget_id AND savings_goal_id = v_goal_id AND asset_id = v_livret_id;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'FAIL: the copy must keep both links on the goal-and-asset line';
+  END IF;
+
+  -- An expense « Versée sur » a separated account keeps it and its account in
+  -- the copy, on a template and a month of its own so the other counts hold.
+  INSERT INTO public.asset (
+    id, user_id, category_id, name, currency, direction, separated_from_budget
+  ) VALUES (v_commun_id, v_owner_id, v_category_id, 'Commun', 'CHF', 'own', true);
+  INSERT INTO public.template (id, user_id, name, description, is_default)
+  VALUES (v_copy_template_id, v_owner_id, 'Copy Template', '', false);
+  INSERT INTO public.template_line (
+    template_id, name, amount, kind, recurrence, account_id, asset_id
+  ) VALUES (v_copy_template_id, 'Paid into', 'c', 'expense', 'fixed', v_compte_id, v_commun_id);
+  v_result := public.create_budget_from_template(
+    v_owner_id, v_copy_template_id, 6, 2029, 'Paid into'
+  );
+  SELECT count(*) INTO v_count FROM public.budget_line
+  WHERE budget_id = (v_result -> 'budget' ->> 'id')::uuid
+    AND kind = 'expense' AND account_id = v_compte_id AND asset_id = v_commun_id;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: the copied expense must keep its account and its separated asset, found %', v_count;
   END IF;
 
   -- ---------- 5. generate_budgets_from_template carries it over several months ----------
@@ -421,19 +450,23 @@ BEGIN
     $f$SELECT public.update_budget_line_with_tags(%L, %L::jsonb, ARRAY[]::uuid[])$f$,
     v_budget_line_id, jsonb_build_object('asset_id', v_leasing_id)),
     'Asset direction does not match the line kind');
-  -- A kind change with a new asset passes, without one it is refused.
+  -- A kind change keeps an own asset; leaving a debt on a saving is refused.
+  v_row := public.update_budget_line_with_tags(
+    v_budget_line_id, jsonb_build_object('kind', 'expense'), ARRAY[]::uuid[]
+  );
+  IF v_row.asset_id IS DISTINCT FROM v_compte_id OR v_row.kind <> 'expense' THEN
+    RAISE EXCEPTION 'FAIL: a kind change to expense must keep the own asset';
+  END IF;
+  v_row := public.update_budget_line_with_tags(
+    v_budget_line_id, jsonb_build_object('asset_id', v_leasing_id), ARRAY[]::uuid[]
+  );
+  IF v_row.asset_id IS DISTINCT FROM v_leasing_id THEN
+    RAISE EXCEPTION 'FAIL: an expense linked to a debt must be stored';
+  END IF;
   PERFORM public.test_expect_refusal(format(
     $f$SELECT public.update_budget_line_with_tags(%L, %L::jsonb, ARRAY[]::uuid[])$f$,
-    v_budget_line_id, jsonb_build_object('kind', 'expense')),
+    v_budget_line_id, jsonb_build_object('kind', 'saving')),
     'Asset direction does not match the line kind');
-  v_row := public.update_budget_line_with_tags(
-    v_budget_line_id,
-    jsonb_build_object('kind', 'expense', 'savings_goal_id', NULL, 'asset_id', v_leasing_id),
-    ARRAY[]::uuid[]
-  );
-  IF v_row.asset_id IS DISTINCT FROM v_leasing_id OR v_row.kind <> 'expense' THEN
-    RAISE EXCEPTION 'FAIL: a kind change with a matching new asset must be stored';
-  END IF;
   v_row := public.update_budget_line_with_tags(
     v_budget_line_id, jsonb_build_object('asset_id', NULL), ARRAY[]::uuid[]
   );

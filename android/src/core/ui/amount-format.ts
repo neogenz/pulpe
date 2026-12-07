@@ -30,6 +30,8 @@ const FOREIGN_GROUPING_SEPARATORS = /['\u0020\u00A0\u202F\u2009]/g;
 const FULL_DIGITS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const WHOLE_DIGITS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 
+const HALF_CENTIME = 0.005;
+
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** `1’234.56 CHF` — the full amount, decimals included. */
@@ -42,8 +44,8 @@ export function formatCurrency(
 }
 
 /**
- * `1’235 CHF` — rounded to the unit. What the hero and the cards print: the
- * centimes belong to the budget detail, where a line is being edited.
+ * `1’235 CHF` — rounded to the unit. What the scrub eyebrow, the rhythm sentence
+ * and the cards print: the hero figure and the budget detail keep the centimes.
  */
 export function formatCompactCurrency(
   value: number,
@@ -78,6 +80,28 @@ export function formatCompactAmount(
 }
 
 /**
+ * `1’960` / `1’960.50` — no centimes on a whole amount, both once it carries
+ * some, never one. For a balance that carries a verdict, where rounding would
+ * hide the very centimes the verdict rests on; `asAdaptiveCurrency` on iOS.
+ */
+export function formatAdaptiveAmount(
+  value: number,
+  currency: SupportedCurrency,
+): string {
+  if (areAmountsHidden()) return MASK;
+  return format(value, currency, hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS);
+}
+
+/** `formatAdaptiveAmount` with its symbol: `1’960.50 CHF`. */
+export function formatAdaptiveCurrency(
+  value: number,
+  currency: SupportedCurrency,
+): string {
+  if (areAmountsHidden()) return MASK;
+  return withSymbol(formatAdaptiveAmount(value, currency), currency);
+}
+
+/**
  * Carries a `+` only when the value is positive — a negative one already reads
  * as one, and a `+` on money you simply have would read as a variation.
  */
@@ -87,8 +111,7 @@ export function formatSignedCompactCurrency(
 ): string {
   // No sign while masked: `+•••` still says the month went up.
   if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatCompactCurrency(value, currency)}`;
+  return withSign(value, formatCompactCurrency(value, currency));
 }
 
 /**
@@ -101,9 +124,7 @@ export function formatSignedAdaptiveCurrency(
   currency: SupportedCurrency,
 ): string {
   if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  const digits = hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS;
-  return `${sign}${withSymbol(format(value, currency, digits), currency)}`;
+  return withSign(value, formatAdaptiveCurrency(value, currency));
 }
 
 /**
@@ -116,8 +137,7 @@ export function formatSignedCurrency(
   currency: SupportedCurrency,
 ): string {
   if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatCurrency(value, currency)}`;
+  return withSign(value, formatCurrency(value, currency));
 }
 
 function format(
@@ -125,10 +145,19 @@ function format(
   currency: SupportedCurrency,
   digits: Intl.NumberFormatOptions,
 ): string {
-  const formatted = formatterFor(currency, digits).format(value);
+  // Float sums leave residues such as 0.3 - 0.1 - 0.2 = -2.8e-17, which Intl
+  // prints "-0"; iOS's Decimal reads 0. Only what is zero to the centime: a
+  // real -0.40 deficit keeps its sign, even rounded to the unit.
+  const shown = Math.abs(value) < HALF_CENTIME ? 0 : value;
+  const formatted = formatterFor(currency, digits).format(shown);
   return currency === "CHF"
     ? formatted.replace(FOREIGN_GROUPING_SEPARATORS, SWISS_GROUPING_SEPARATOR)
     : formatted;
+}
+
+/** A `+` before what grew, never before an amount that prints as zero. */
+function withSign(value: number, formatted: string): string {
+  return value > 0 && /[1-9]/.test(formatted) ? `+${formatted}` : formatted;
 }
 
 function withSymbol(amount: string, currency: SupportedCurrency): string {

@@ -44,6 +44,7 @@ export const PAGE_TITLES = {
   SAVINGS_GOALS: 'pageTitle.savingsGoals',
   SAVINGS_GOAL_DETAILS: 'pageTitle.savingsGoalDetails',
   NET_WORTH: 'pageTitle.netWorth',
+  NET_WORTH_ASSET_DETAILS: 'pageTitle.netWorthAssetDetails',
   WELCOME: 'pageTitle.welcome',
   DASHBOARD_MONTH: 'pageTitle.dashboard',
   BUDGET_TEMPLATES_LIST: 'pageTitle.budgetTemplatesList',
@@ -59,3 +60,9 @@ export const PAGE_TITLES = {
   DESIGN_SYSTEM: 'pageTitle.designSystem',
   MAINTENANCE: 'pageTitle.maintenance',
 } as const;
+
+/**
+ * Navigation `info` that opens a budget on its items still to check, the list
+ * in view and focused: « Voir les autres à cocher » of the account comparison.
+ */
+export const REVEAL_ITEMS_TO_CHECK = 'reveal-items-to-check';

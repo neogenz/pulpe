@@ -165,6 +165,10 @@
       "row": {
         "remaining": "%{amount} left",
         "overrun": "%{amount} over plan"
+      },
+      "separated": {
+        "totals": "Income %{income} · Spending %{expenses}",
+        "note": "Doesn't count in Available to spend"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "Its %{count} movements become unplanned: %{total} in total."
         },
         "deleteNoMove": "Your available amount doesn't move.",
-        "deleteTemplate": "Only %{month} is affected: your template keeps %{name}."
+        "deleteTemplate": "Only %{month} is affected: your template keeps %{name}.",
+        "overrunSeparated": "These %{amount} come out of %{account}."
       },
       "spread": {
         "complete": "Target reached",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "It was planned in %{name}: %{after} left instead of %{before}.",
             "overLine": "%{name} is over: the excess comes out of your available amount.",
-            "uncovered": "No forecast covers it."
+            "uncovered": "No forecast covers it.",
+            "overLineSeparated": "%{name} is over: the excess comes out of %{account}."
           }
         },
         "leftChip": "%{amount} left",
@@ -301,6 +307,7 @@
         "picker": {
           "left": "left",
           "margin": "With room left",
+          "noMatch": "No planned item found",
           "otherExpense": "Other expenses",
           "otherIncome": "Other income",
           "over": "over",
@@ -308,8 +315,11 @@
           "planned": "%{amount} planned",
           "plannedCaption": "planned",
           "pointedRecurrence": "%{recurrence} · checked off",
+          "search": "Search forecasts",
           "title": "Which forecast?",
-          "unplannedHint": "No forecast: your available amount drops"
+          "unplannedHint": "No forecast: your available amount drops",
+          "separatedSection": "%{name} · Separate from budget",
+          "unplannedVerdict": "No forecast: %{verdict}"
         },
         "placeholders": {
           "expense": "Restaurant, fuel…",
@@ -377,7 +387,8 @@
       }
     },
     "list": {
-      "adjustment": "Adjustment",
+      "available": "available",
+      "availablePlanned": "planned available",
       "create": "Create my budget",
       "createAccessibility": "Create a budget",
       "emptyHint": "Create your first month from one of your templates.",
@@ -385,8 +396,8 @@
       "loadErrorHint": "Check your connection, then try again.",
       "loadErrorTitle": "We couldn't load your budgets",
       "planAccessibility": "Plan multiple budgets",
-      "potential": "Potential",
       "title": "Budgets",
+      "usage": "%{percent}% committed",
       "yearBalance": "Year-end balance %{year}",
       "yearReview": "Summary %{year}",
       "verdict": {
@@ -478,7 +489,12 @@
       "over": "Your available amount drops by %{amount}",
       "ok": "Your available amount rises by %{amount}",
       "availableOf": "Your available amount for %{month}",
-      "availableOfElided": "Your available amount for %{month}"
+      "availableOfElided": "Your available amount for %{month}",
+      "onceCheckedFeminine": "Once checked:",
+      "onceCheckedMasculine": "Once checked:",
+      "owedOn": "Still owed on %{name}",
+      "accountReading": "%{name}, before %{before}, after %{after}.",
+      "included": "%{name}: already in your entry of %{date}"
     },
     "postpone": {
       "title": "Move to %{month}?",
@@ -509,11 +525,12 @@
     "currencyNameCHF": "Swiss franc",
     "currencyNameEUR": "Euro",
     "and": "and",
-    "back": "Back",
+    "back": "Go back",
     "backToSignIn": "Back to sign in",
     "cancel": "Cancel",
     "choose": "Choose",
     "clear": "Clear",
+    "clearText": "Clear text",
     "close": "Close",
     "contactSupport": "Contact support",
     "continue": "Continue",
@@ -529,7 +546,6 @@
     "password": "Password",
     "retry": "Try again",
     "signOut": "Sign out",
-    "quickAmountAccessibility": "Set the amount to %{amount}",
     "screenError": {
       "title": "This screen ran into a problem",
       "hint": "Your data is untouched. Try again; if it happens again, close and reopen Pulpe."
@@ -847,18 +863,26 @@
       "undoFailure": "The check could not be undone. Try again from the budget."
     },
     "hero": {
-      "chartAccessibility": "Estimated balance over the month compared with the plan",
       "verdict": {
         "gain": "You have more left than planned.",
-        "gainDated": "Above your plan since %{date}.",
-        "onPlan": "You are right on plan.",
+        "gainDated": "Since %{date}, you have more left than planned.",
+        "onPlan": "You're right on plan.",
         "overrun": "You have less left than planned.",
-        "overrunDated": "Below your plan since %{date}."
+        "overrunDated": "Since %{date}, you have less left than planned."
       },
       "chart": {
-        "today": "today"
+        "today": "Today",
+        "accessibility": {
+          "plannedAvailable": "Planned available %{amount}.",
+          "plannedEnd": "Planned at period end %{amount}.",
+          "realToday": "Actual today %{amount}.",
+          "trend": "If you keep going, %{amount}.",
+          "hidden": "Landing trajectory for the period, amounts hidden."
+        }
       },
       "scrub": {
+        "real": "Actual on %{date}",
+        "realWithPlan": "Actual on %{date} · Planned %{amount}",
         "estimated": "Estimated on %{date}",
         "estimatedWithPlan": "Estimated on %{date} · Planned %{amount}"
       },
@@ -890,6 +914,7 @@
       "income": "Income",
       "report": "Carry-over from %{month}",
       "reportElided": "Carry-over from %{month}",
+      "reportUnknown": "Carried over from last month",
       "expenses": "Expenses",
       "savings": "Savings paid in",
       "finalBalance": "Final balance",
@@ -958,62 +983,151 @@
     },
     "reconcile": {
       "accounts": {
-        "accountNumbered": "Account %{index}",
-        "addToNetWorth": "Add to My net worth",
-        "addToNetWorthHint": "I keep this account and update its balance each time you match your accounts.",
-        "balanceMissing": "Enter its balance to add it",
-        "lastBalance": "Last balance: %{amount}, %{when}",
-        "linkedFootnote": "I update the balance of your accounts in My net worth. The other rows are not saved.",
-        "nameMissing": "Name this account to add it",
-        "newAccountName": "Account name",
-        "otherAccount": "Other account…",
-        "stopFollowing": "Stop following this account",
-        "accountName": "Account name (optional)",
-        "addAccount": "Add an account",
+        "stepLabel": "Step 1 of 2",
+        "heading": "How much do you have today?",
+        "hint": "Type what your bank shows today, account by account.",
+        "accountName": "Account name",
         "amount": "Balance",
-        "firstAmount": "Your account balance",
-        "heading": "How much is in your accounts?",
-        "hint": "Enter the balance your bank shows today. An overdraft goes in as a negative amount.",
+        "amountOf": "Balance of %{name}",
         "invalidAmount": "Enter an amount like 1250.40 or -80",
-        "negative": "Negative balance (overdraft)",
-        "removeNamed": "Remove the account “%{name}”",
-        "removeNumbered": "Remove account %{index}",
-        "total": "Total of your accounts"
+        "accountNumbered": "Account %{index}",
+        "addAccount": "Add an account",
+        "total": "In total",
+        "side": "%{name}: what I have or what I owe",
+        "own": "I have",
+        "owe": "I owe",
+        "remove": "Remove %{name} from the list",
+        "cardCaption": "Everything you owe, recent purchases included. Not your limit.",
+        "cardHelp": "Do you also pay by credit card, PayPal or Klarna?",
+        "addOwe": "Add what I owe",
+        "breakdown": "%{own} − %{owe} that you owe",
+        "compare": "Compare",
+        "add": {
+          "title": "Add an account",
+          "intro": "Only the accounts for your spending. Not savings.",
+          "newTitle": "New account",
+          "newHint": "Just to compare",
+          "oweTitle": "An amount I owe",
+          "oweHint": "PayPal, Klarna, scheduled bill",
+          "fromNetWorth": "From My net worth"
+        },
+        "separatedQuestion": "Is part of this money in a separate account?",
+        "separatedChoose": "Choose"
       },
-      "back": "Back",
-      "continue": "Continue",
-      "followFailed": "Matching done, but I couldn't save your balances in My net worth.",
-      "realized": {
-        "balance": "Checked balance",
-        "checkedIncome": "Checked income",
-        "checkedOutflows": "Checked expenses and savings",
-        "heading": "Your checked balance",
-        "hint": "Only what you've checked counts. Something missing? Check it first, then come back.",
-        "period": "From %{start} to %{end}",
-        "rollover": "Carried over from last month",
-        "viewItemsToCheck": "See what's left to check"
-      },
-      "recorded": "Adjustment recorded",
-      "stepOf": "Step %{step} of 3",
-      "title": "Match my accounts",
-      "verdict": {
-        "candidateRemaining": "%{amount} will remain",
-        "candidateSameAmount": "same amount",
-        "candidatesTitle": "Check these off first, if they've reached your account",
-        "countsTwice": "An adjustment now would count twice what you check off afterwards.",
-        "defaultLabel": "Adjustment",
+      "compare": {
+        "stepLabel": "Step 2 of 2",
+        "less": "Your accounts hold %{amount} less than Pulpe",
+        "more": "Your accounts hold %{amount} more than Pulpe",
+        "matched": "Same on both sides",
+        "onAccounts": "On your accounts",
+        "inPulpe": "In Pulpe, already checked",
+        "instead": "instead of %{amount}",
+        "found": "%{amount} found",
+        "leadExpense": "Check the expenses you see in your banking app.",
+        "leadExpenseSaving": "Check the expenses and savings you see in your banking app.",
+        "leadCard": "Check the purchases made with your card.",
+        "leadIncome": "Check the income you see in your banking app.",
+        "plannedThisMonth": "Planned this month",
+        "othersOne": "See %{count} more to check",
+        "othersMany": "See the %{count} others to check",
+        "oweQuestion": "Do you check your card purchases when the bill comes?",
+        "removeOwe": "Remove \"I owe %{amount}\"",
+        "noExpenseMatches": "No expense matches",
+        "noIncomeMatches": "No income matches",
+        "nothingMatches": "Nothing matches",
+        "leaveAsIs": "Leave it as is",
+        "noLeaveAsIs": "No, leave it as is",
+        "smallGapQuestion": "Rounding or a fee from your bank?",
+        "smallGapSample": "Coffee · paid %{paid} · noted %{noted}",
+        "largeGapQuestion": "Do you see %{amount} in your banking app, but not in Pulpe?",
+        "noteExpense": "Note an expense of %{amount}",
+        "noteIncome": "Note an income of %{amount}",
+        "yesNoteExpense": "Yes, note an expense of %{amount}",
+        "yesNoteIncome": "Yes, note an income of %{amount}",
+        "availableNote": "Available: %{before} → %{after}",
+        "stillPlanned": "Still planned",
+        "stillToReceive": "Still to receive",
+        "toSpend": "To spend this month",
         "finish": "Done",
-        "label": "Label",
-        "labelRequired": "Give this adjustment a label",
-        "lessMessage": "We'll record an adjustment expense of %{amount}, already checked: your checked balance will match the total of your accounts.",
-        "lessTitle": "Your accounts are %{amount} short",
-        "moreMessage": "We'll record an adjustment income of %{amount}, already checked: your checked balance will match the total of your accounts.",
-        "moreTitle": "Your accounts hold %{amount} more",
-        "point": "Check off",
-        "pointNamed": "Check off %{name}",
-        "record": "Record the adjustment",
-        "upToDateMessage": "Your accounts match your checked balance.",
-        "upToDateTitle": "Everything is up to date"
+        "entryName": "Gap with my accounts",
+        "salaryQuestion": "Did your salary come in early?",
+        "salaryComeBack": "Compare again on the %{day}, your pay day.",
+        "seeOtherReasons": "See other reasons",
+        "cardQuestion": "Did you pay by credit card, PayPal or Klarna?",
+        "atBank": "At the bank",
+        "deduction": "Of which %{name}",
+        "forBudget": "For your budget",
+        "separatedStale": "I couldn't update the chosen accounts' values.",
+        "separatedRetry": "Try again",
+        "gapMatchesOne": "%{name} is worth %{amount}: is its money on this account?",
+        "gapMatchesMany": "%{name} is worth %{amount}: is its money on one of these accounts?",
+        "gapMatchesTake": "Yes, take it out",
+        "earlierRow": "%{name}, %{month}"
+      },
+      "followFailed": "Comparison done, but I couldn't keep your accounts.",
+      "valuesNotice": {
+        "withDefault": "I no longer copy your balances into My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
+        "withoutDefault": "I no longer copy your balances into My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets.",
+        "done": "Got it"
+      },
+      "guide": {
+        "help": "Show the guide again",
+        "next": "Next",
+        "sample": {
+          "bank": "My bank",
+          "checking": "Checking account",
+          "pulpe": "Pulpe",
+          "checked": "Already checked",
+          "onAccounts": "On your accounts",
+          "compare": "Compare",
+          "difference": "%{amount} difference",
+          "question": "Do you see this expense in your bank's app?",
+          "expense": "Gas · yesterday",
+          "matched": "Same on both sides",
+          "pulpeChecked": "In Pulpe, already checked"
+        },
+        "scenes": {
+          "compare": {
+            "title": "Check that Pulpe and your bank say the same thing",
+            "body": "You avoid bad surprises: if an amount is missing, Pulpe shows it to you."
+          },
+          "type": {
+            "title": "Type what your bank shows",
+            "body": "Open your bank's app and copy the amount of your account."
+          },
+          "check": {
+            "title": "Pulpe shows you what's missing",
+            "body": "Check the 60 for gas: Pulpe is up to date with your bank."
+          }
+        },
+        "skip": "Skip",
+        "start": "Compare now",
+        "stepOf": "Step %{current} of %{total}"
+      },
+      "recorded": "Gap noted",
+      "title": "Compare with my accounts",
+      "reasons": {
+        "label": "Other reasons",
+        "title": "Where does this %{amount} come from?",
+        "cardSample": "Clothes",
+        "bank": "Your bank",
+        "notYetThere": "Not there yet",
+        "partlySpentQuestion": "A checked planned item isn't all spent?",
+        "spent": "%{amount} spent",
+        "left": "%{amount} still there",
+        "nothingToDo": "Normal, nothing to do",
+        "incomeQuestion": "Did you receive money?",
+        "incomeSample": "Bonus · %{date}",
+        "notInPulpe": "Not in Pulpe",
+        "savingsQuestion": "Is your savings account in the list?",
+        "savingsSample": "Savings account",
+        "toRemove": "To remove",
+        "reviewAccounts": "Review my accounts"
+      },
+      "separated": {
+        "title": "Separate accounts",
+        "hint": "Tick the ones whose money sits in an account you're comparing.",
+        "done": "OK"
       }
     },
     "reminderPrime": {
@@ -1085,7 +1199,7 @@
       "title": "To check",
       "subtitle": "Check off what already went through on your account.",
       "balance": "Your checked balance",
-      "compare": "Compare",
+      "compare": "Compare with my accounts",
       "balanceHint": "It moves with every check. Your available to spend doesn't change.",
       "remaining": "%{count} to check",
       "forecasts": "This month's forecasts",
@@ -1104,6 +1218,28 @@
       "savings": "Planned savings",
       "available": "Available to spend",
       "otherTemplate": "Start from another template"
+    },
+    "calculation": {
+      "available": "Available to spend in %{month}",
+      "total": "Available to spend",
+      "incomeUnplanned": "Income not in a forecast",
+      "expenses": "Planned expenses",
+      "expensesCaption": "The higher of planned and spent",
+      "expenseUnplanned": "Not in a forecast",
+      "savings": "Planned savings",
+      "plan": "Compared with your plan",
+      "gap": "Gap to plan",
+      "plannedAtStart": "Planned at the start: %{amount}",
+      "checkedBalance": "Your checked balance: %{amount}, what your checked movements add up to.",
+      "compare": "Compare with my accounts",
+      "list": {
+        "two": "%{first} and %{second}",
+        "three": "%{first}, %{second} and %{third}",
+        "more": {
+          "one": "%{first}, %{second} and %{count} other",
+          "other": "%{first}, %{second} and %{count} others"
+        }
+      }
     }
   },
   "main": {
@@ -1172,9 +1308,30 @@
     "actionsFor": "Actions for %{name}",
     "archive": "Archive",
     "unarchive": "Unarchive",
-    "editAccessibility": "Edit %{name}",
+    "openAccessibility": "Opens the details of %{name}",
     "deleteTitle": "Delete %{name}?",
     "deleteMessage": "Its whole history of values is deleted too. Archive it instead to take it out of the totals and keep the history.",
+    "archiveInstead": "Archive instead",
+    "budgetImpact": {
+      "separateTitle": "Set %{name} apart from the budget?",
+      "returnTitle": "Put %{name} back in the budget?",
+      "leaving": {
+        "one": "%{count} movement%{where} leaves your budget.",
+        "other": "%{count} movements%{where} leave your budget."
+      },
+      "returning": {
+        "one": "%{count} movement%{where} comes back into your budget.",
+        "other": "%{count} movements%{where} come back into your budget."
+      },
+      "from": "from %{month}",
+      "fromElided": "from %{month}",
+      "span": "%{from} to %{to}",
+      "moves": "%{title} goes from %{before} to %{after}.",
+      "unchanged": "%{title} does not change.",
+      "confirm": "Confirm",
+      "only": "in %{month}",
+      "onlyElided": "in %{month}"
+    },
     "hideArchived": "Hide archived",
     "showArchived": "Show archived (%{count})",
     "updated": "Updated %{when}",
@@ -1193,22 +1350,16 @@
       "one": "%{count} year ago",
       "other": "%{count} years ago"
     },
-    "whenMatching": "%{line} · when matching",
+    "whenMatching": "%{line} · when comparing",
+    "sinceEntry": "%{amount} since your entry on %{date}",
+    "sinceEntryDebt": "%{category} · %{amount} since your entry on %{date}",
     "badgeOverdraft": "Overdrawn",
     "badgeExcluded": "Not in total",
-    "suggestion": {
-      "propose": "I suggest %{amount}",
-      "dismiss": "Dismiss",
-      "apply": "Apply",
-      "saved": "%{amount} of checked savings since the last value",
-      "drawn": "%{amount} of income drawn since the last value",
-      "repaid": "%{amount} of checked repayment since the last value"
-    },
     "form": {
       "addTitle": "Add to my net worth",
       "currency": "Currency",
       "editTitle": "Edit %{name}",
-      "lastValue": "Last value: %{amount}, on %{date}",
+      "lastValue": "Your last entry: %{amount}, on %{date}",
       "value": "Current value",
       "overdraft": "Negative balance (overdraft)",
       "namePlaceholder": "UBS account, Leasing…",
@@ -1219,7 +1370,21 @@
       "type": "Type",
       "otherType": "Other type…",
       "save": "Save",
-      "create": "Add"
+      "create": "Add",
+      "countsInBudget": "Count in my monthly budget",
+      "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
+      "separatedDefaultWarning": "%{name} will no longer be your default account",
+      "impactError": "Couldn't work out the effect on your budget. Try again.",
+      "fundedFrom": "Is this money on one of your accounts?",
+      "fundedNone": "No",
+      "fundedSentence": "%{name} will go from %{before} to %{after}",
+      "holdingAccount": "Its money is on",
+      "holdingAccountHint": "The budget account where this money sits at the bank.",
+      "fundedFromBudget": "Does this money already count in your budget?",
+      "fundedFromBudgetYes": "Yes",
+      "fundedFromBudgetNo": "No",
+      "fundedFromBudgetYesEffect": "I record it as an expense this month: your available amount drops by %{amount}.",
+      "fundingNeedsBudget": "This month has no budget yet: create it first, or answer \"No\"."
     },
     "starter": {
       "accounts": "Accounts",
@@ -1255,7 +1420,7 @@
         },
         "update": {
           "title": "Keep it up to date in one tap",
-          "body": "A value changes? You update it. And when you set money aside in your budget, I suggest adding it here.",
+          "body": "A value changes? You update it. And when you check money set aside in your budget, I add it here.",
           "scene": "Example: savings go from %{before} to %{after}, net worth rises to %{netAfter}."
         }
       },
@@ -1269,7 +1434,101 @@
       },
       "updatedLongAgo": "Updated 2 months ago",
       "updatedToday": "Updated today",
-      "budgetHint": "%{amount} set aside in your budget → I suggest +%{amount} here."
+      "budgetHint": "%{amount} set aside and checked in your budget → +%{amount} here."
+    },
+    "link": {
+      "ownLabel": "Paid into",
+      "oweLabel": "Debt repaid",
+      "drawnLabel": "Drawn from",
+      "drawnFrom": "Taken from",
+      "expenseSuggestion": "If this %{amount} pays rent or groceries, it's an Expense.",
+      "makeExpense": "Make it an Expense"
+    },
+    "account": {
+      "label": "Account",
+      "none": "None",
+      "defaultLabel": "Default account",
+      "defaultBadge": "Default",
+      "defaultSection": "My budget",
+      "defaultHint": "Each new entry starts on this account. You can change it each time.",
+      "setDefault": "Use as default in my budget",
+      "unsetDefault": "Stop using as default",
+      "separatedGroup": "Separate from budget",
+      "separatedBadge": "Separate from budget"
+    },
+    "separatedGuide": {
+      "help": "How does it work?",
+      "next": "Next",
+      "skip": "Skip",
+      "done": "Got it",
+      "stepOf": "Step %{current} of %{total}",
+      "sample": {
+        "account": "Joint account",
+        "rent": "Rent",
+        "share": "Your share"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Money to track, not to spend",
+          "body": "A joint account, the money for a renovation: I track it here, but it doesn't count in your available to spend.",
+          "example": "Example: available to spend %{available}, joint account %{account}, separate from budget."
+        },
+        "spend": {
+          "title": "Its expenses only touch it",
+          "body": "Pick the joint account for your %{rent} rent: it goes down, your available to spend doesn't move.",
+          "example": "Example: the %{rent} rent takes the joint account from %{from} to %{to}, your available to spend doesn't move."
+        },
+        "share": {
+          "title": "Your share comes out of your budget",
+          "body": "Your %{share} share is an expense in your budget, paid into the joint account: your available to spend drops once, the joint account goes up.",
+          "example": "Example: your %{share} share takes your available to spend from %{availableFrom} to %{availableTo} and the joint account from %{accountFrom} to %{accountTo}."
+        }
+      }
+    },
+    "detail": {
+      "back": "Back to My assets",
+      "history": "History",
+      "recorded": "Recorded value",
+      "superseded": "Already included in your entry on %{date}",
+      "nothingSince": "You haven't checked anything since your entry on %{date}.",
+      "loadError": "Couldn't load this history, try again",
+      "loadMoreError": "Couldn't load more, try again",
+      "notFound": "This item is no longer available",
+      "monthEnd": "End of %{month}: %{amount}",
+      "monthEndAccessibility": "End of %{month}: %{amount}, if everything goes as planned this month"
+    },
+    "transfer": {
+      "action": "Record a transfer",
+      "editTitle": "Edit transfer",
+      "subtitle": "Record a transfer already made at your bank. I don't send any money.",
+      "amount": "Amount",
+      "date": "Date",
+      "from": "From",
+      "to": "To",
+      "submit": "Record transfer",
+      "noAccount": "No account available",
+      "deletedAccount": "Deleted account",
+      "hint": {
+        "separatedNotOffered": "Accounts separated from the budget aren't offered. To put money into one of them, add an expense or a saving paid into that account in your budget.",
+        "budgetNotOffered": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %{name}.",
+        "budgetNotOfferedElided": "Your budget accounts aren't offered. To bring this money back into your budget, add an income drawn from %{name}.",
+        "noOtherInCurrency": "No other account in %{currency}."
+      },
+      "delete": "Delete transfer",
+      "deleteTitle": "Delete this transfer?",
+      "deleteLine": "Delete line",
+      "deleteLineTitle": "Delete this line?",
+      "icon": "Transfer",
+      "label": {
+        "to": "Transfer to %{name}",
+        "from": "Transfer from %{name}",
+        "fromElided": "Transfer from %{name}",
+        "creation": "Opening of %{name}",
+        "creationElided": "Opening of %{name}",
+        "toDeleted": "Transfer to a deleted account",
+        "fromDeleted": "Transfer from a deleted account",
+        "creationDeleted": "Opening of a deleted account"
+      }
     }
   },
   "onboarding": {
@@ -1449,6 +1708,7 @@
         },
         "preferences": {
           "description": "Currency, language, pay day, reminders",
+          "descriptionWithDefaultAccount": "Currency, language, pay day, default account, reminders",
           "title": "Preferences"
         },
         "privacy": {
@@ -1456,7 +1716,7 @@
           "title": "Privacy notice"
         },
         "security": {
-          "description": "PIN code, password, %{biometric}",
+          "description": "PIN code, password, biometrics",
           "title": "Security"
         },
         "tags": {
@@ -1556,19 +1816,15 @@
     },
     "security": {
       "accessSection": "Access",
-      "biometric": {
-        "face": "Face recognition",
-        "fingerprint": "Fingerprint",
-        "generic": "Biometric unlock"
-      },
+      "biometric": "Biometric unlock",
       "biometricDescription": "Unlock Pulpe without entering your PIN.",
       "biometricDisableAction": "Disable",
       "biometricDisableDescription": "You will need to enter your PIN each time you unlock.",
       "biometricDisableError": "Biometric unlock could not be disabled. Try again.",
-      "biometricDisableTitle": "Disable %{label}?",
-      "biometricDisabled": "%{label} disabled",
+      "biometricDisableTitle": "Disable biometric unlock?",
+      "biometricDisabled": "Biometric unlock disabled",
       "biometricEnableError": "Biometric unlock could not be enabled. Try again.",
-      "biometricEnabled": "%{label} enabled",
+      "biometricEnabled": "Biometric unlock enabled",
       "biometricPrompt": "Unlock Pulpe",
       "biometricSection": "Biometrics",
       "confirmPasswordAction": "Confirm",
@@ -1817,8 +2073,6 @@
         "one": "This template is used by %{count} budget. Current and future budgets can follow your change. A forecast you changed by hand in a month never moves.",
         "other": "This template is used by %{count} budgets. Current and future budgets can follow your change. A forecast you changed by hand in a month never moves."
       },
-      "availableImpact": "Available: %{before} → %{after}",
-      "availableUnchanged": "Available unchanged.",
       "propagationTitle": "And your months already created?",
       "save": "Save",
       "templateOnly": "Template only",
@@ -1832,7 +2086,12 @@
         "one": "Planned item updated — %{count} budget updated",
         "other": "Planned item updated — %{count} budgets updated"
       },
-      "updatedTemplateOnly": "Planned item updated"
+      "updatedTemplateOnly": "Planned item updated",
+      "start": {
+        "neutral": "The template's starting available amount doesn't change",
+        "over": "The template's starting available amount drops by %{amount}",
+        "ok": "The template's starting available amount rises by %{amount}"
+      }
     },
     "detail": {
       "addLine": "Add a forecast",
@@ -1915,7 +2174,7 @@
     "unlock": {
       "biometric": "Unlock with biometrics",
       "forgot": "Forgot your code?",
-      "subtitle": "It unlocks your amounts",
+      "subtitle": "Enter your code to open your budget.",
       "greeting": "Hello, %{name}",
       "greetingAnonymous": "Hello"
     },

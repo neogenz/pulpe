@@ -21,8 +21,8 @@ final class BudgetDataStore {
     // MARK: - Source state
 
     private(set) var budget: Budget?
-    private(set) var budgetLines: [BudgetLine] = []
-    private(set) var transactions: [Transaction] = []
+    /// The month as stored, both sides of the budget (PUL-389). Writes find their row here.
+    private(set) var month = MonthMovements()
     private(set) var allBudgets: [BudgetSparse] = []
     private(set) var previousBudgetId: String?
     private(set) var nextBudgetId: String?
@@ -54,8 +54,7 @@ final class BudgetDataStore {
         // Pre-populate from cache to avoid skeleton on revisit.
         if let cached = cache.get(budgetId: budgetId) {
             self.budget = cached.budget
-            self.budgetLines = cached.budgetLines
-            self.transactions = cached.transactions
+            self.month = Self.month(of: cached)
             recomputeMetrics()
         }
         if let cachedBudgets = cache.getAllBudgets() {
@@ -137,16 +136,40 @@ final class BudgetDataStore {
     /// optimistic mutation (PUL-257).
     private func applyDetails(_ details: BudgetDetails) {
         budget = details.budget
-        budgetLines = details.budgetLines
-        transactions = details.transactions
+        month = MonthMovements(
+            budgetLines: details.budgetLines,
+            transactions: details.transactions,
+            separated: details.separatedAccounts,
+            knownAccounts: month.accountNames
+        )
         recomputeMetrics()
         updateAdjacentBudgets()
         cache.store(
             budgetId: budgetId,
             budget: details.budget,
             budgetLines: details.budgetLines,
-            transactions: details.transactions
+            transactions: details.transactions,
+            separatedAccounts: details.separatedAccounts
         )
+    }
+
+    private static func month(
+        of cached: BudgetDetailCache.CachedEntry, knownAccounts: [String: String] = [:]
+    ) -> MonthMovements {
+        MonthMovements(
+            budgetLines: cached.budgetLines,
+            transactions: cached.transactions,
+            separated: cached.separatedAccounts,
+            knownAccounts: knownAccounts
+        )
+    }
+
+    /// A movement filed on a separated account loaded in « Mon patrimoine » leaves the budget side.
+    func registerSeparatedAccounts(_ assets: [Asset]) {
+        let known = month.knowing(assets)
+        guard known != month else { return }
+        month = known
+        recomputeMetrics()
     }
 
     /// Apply a server snapshot only if no optimistic local mutation has landed
@@ -175,14 +198,12 @@ final class BudgetDataStore {
         budgetId = id
         if let cached = cache.get(budgetId: id) {
             budget = cached.budget
-            budgetLines = cached.budgetLines
-            transactions = cached.transactions
+            month = Self.month(of: cached, knownAccounts: month.accountNames)
             recomputeMetrics()
             updateAdjacentBudgets()
         } else {
             budget = nil
-            budgetLines = []
-            transactions = []
+            month = MonthMovements(accountNames: month.accountNames)
             cachedMetrics = nil
             cachedRealizedMetrics = nil
         }
@@ -192,48 +213,39 @@ final class BudgetDataStore {
     }
 
     // Budget line collection mutations
+    // These take and give rows "as stored" (`storedBudgetLines`): a row lands on its side by its account.
     func appendBudgetLine(_ line: BudgetLine) {
-        budgetLines.append(line)
-        bumpGeneration()
+        setBudgetLines(month.storedLines + [line])
     }
 
     func updateBudgetLine(_ line: BudgetLine) {
-        if let index = budgetLines.firstIndex(where: { $0.id == line.id }) {
-            budgetLines[index] = line
-        }
-        bumpGeneration()
+        setBudgetLines(month.storedLines.map { $0.id == line.id ? line : $0 })
     }
 
     func removeBudgetLine(id: String) {
-        budgetLines.removeAll { $0.id == id }
-        bumpGeneration()
+        setBudgetLines(month.storedLines.filter { $0.id != id })
     }
 
     func setBudgetLines(_ lines: [BudgetLine]) {
-        budgetLines = lines
+        month = month.replacing(lines: lines)
         bumpGeneration()
     }
 
     // Transaction collection mutations
     func appendTransaction(_ tx: Transaction) {
-        transactions.append(tx)
-        bumpGeneration()
+        setTransactions(month.storedTransactions + [tx])
     }
 
     func updateTransaction(_ tx: Transaction) {
-        if let index = transactions.firstIndex(where: { $0.id == tx.id }) {
-            transactions[index] = tx
-        }
-        bumpGeneration()
+        setTransactions(month.storedTransactions.map { $0.id == tx.id ? tx : $0 })
     }
 
     func removeTransaction(id: String) {
-        transactions.removeAll { $0.id == id }
-        bumpGeneration()
+        setTransactions(month.storedTransactions.filter { $0.id != id })
     }
 
     func setTransactions(_ txs: [Transaction]) {
-        transactions = txs
+        month = month.replacing(transactions: txs)
         bumpGeneration()
     }
 
@@ -272,7 +284,10 @@ final class BudgetDataStore {
     /// re-entering doesn't flash stale data after an optimistic mutation.
     func syncCache() {
         guard let budget else { return }
-        cache.store(budgetId: budgetId, budget: budget, budgetLines: budgetLines, transactions: transactions)
+        cache.store(
+            budgetId: budgetId, budget: budget, budgetLines: budgetLines, transactions: transactions,
+            separatedAccounts: separatedSections
+        )
         onMutation?()
     }
 

@@ -36,7 +36,7 @@ struct AccountReconciliationTests {
 
     @Test("a partial, malformed or out-of-range amount is refused, never read as zero", arguments: [
         "12.", ".5", "12,345", "1,234.5", "1'234", "1 234", "abc", "1e3", "12.3.4",
-        "--5", "+5", "-", "1234567890", "NaN", "inf", "\u{0661}\u{0662}",
+        "--5", "+5", "-", "1234567890", "NaN", "inf", "Infinity", "\u{0661}\u{0662}",
     ])
     func parseAmount_invalid_isRefused(text: String) {
         #expect(AccountReconciliation.parseAmount(text) == .invalid)
@@ -46,16 +46,16 @@ struct AccountReconciliationTests {
 
     @Test("the negative switch makes a typed balance negative, and keeps a pasted minus negative")
     func account_negative_isAlwaysNegative() {
-        #expect(account("40", isNegative: true).amount == .valid(cents: -4_000))
-        #expect(account("-40", isNegative: true).amount == .valid(cents: -4_000))
+        #expect(account("40", isOwed: true).amount == .valid(cents: -4_000))
+        #expect(account("-40", isOwed: true).amount == .valid(cents: -4_000))
         #expect(account("-40").amount == .valid(cents: -4_000))
         #expect(account("40").amount == .valid(cents: 4_000))
     }
 
     @Test("the negative switch never turns a blank or refused amount into a number")
     func account_negative_keepsBlankAndInvalid() {
-        #expect(account("", isNegative: true).amount == .blank)
-        #expect(account("12.", isNegative: true).amount == .invalid)
+        #expect(account("", isOwed: true).amount == .blank)
+        #expect(account("12.", isOwed: true).amount == .invalid)
     }
 
     // MARK: - Total
@@ -67,7 +67,7 @@ struct AccountReconciliationTests {
 
     @Test("a negative account is subtracted from the total")
     func totalCents_subtractsNegativeAccount() {
-        let accounts = [account("1500.25"), account("200,50", isNegative: true), account("0.01")]
+        let accounts = [account("1500.25"), account("200,50", isOwed: true), account("0.01")]
         #expect(AccountReconciliation.totalCents(of: accounts) == 129_976)
     }
 
@@ -100,7 +100,7 @@ struct AccountReconciliationTests {
     @Test("accounts equal to the checked balance to the cent are up to date")
     func verdict_sameCents_isUpToDate() throws {
         let realized = try #require(Decimal(string: "0.3"))
-        #expect(AccountReconciliation.difference(totalCents: 30, realizedBalance: realized) == 0)
+        #expect(AccountReconciliation.bankBreakdown(totalCents: 30, realizedBalance: realized, chosen: []).gap == 0)
         #expect(AccountReconciliation.verdict(totalCents: 30, realizedBalance: realized) == .upToDate)
     }
 
@@ -114,7 +114,8 @@ struct AccountReconciliationTests {
     func verdict_oneCentMore_isIncome() throws {
         let realized = try #require(Decimal(string: "1250.40"))
         let cent = try #require(Decimal(string: "0.01"))
-        #expect(AccountReconciliation.difference(totalCents: 125_041, realizedBalance: realized) == cent)
+        let gap = AccountReconciliation.bankBreakdown(totalCents: 125_041, realizedBalance: realized, chosen: []).gap
+        #expect(gap == cent)
         #expect(
             AccountReconciliation.verdict(totalCents: 125_041, realizedBalance: realized)
                 == .adjustment(kind: .income, amount: cent)
@@ -125,7 +126,8 @@ struct AccountReconciliationTests {
     func verdict_oneCentLess_isExpense() throws {
         let realized = try #require(Decimal(string: "1250.40"))
         let cent = try #require(Decimal(string: "0.01"))
-        #expect(AccountReconciliation.difference(totalCents: 125_039, realizedBalance: realized) == -cent)
+        let gap = AccountReconciliation.bankBreakdown(totalCents: 125_039, realizedBalance: realized, chosen: []).gap
+        #expect(gap == -cent)
         #expect(
             AccountReconciliation.verdict(totalCents: 125_039, realizedBalance: realized)
                 == .adjustment(kind: .expense, amount: cent)
@@ -191,6 +193,7 @@ struct AccountReconciliationTests {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]
 
         #expect(body?["budgetLineId"] == nil)
+        #expect(body?.keys.contains("accountId") == false)
         #expect(body?["checkedAt"] != nil)
         #expect(body?["kind"] as? String == "income")
     }
@@ -210,70 +213,262 @@ struct AccountReconciliationTests {
 
     private static let now = Date(timeIntervalSince1970: 1_790_000_000)
 
-    // MARK: - Pointing candidates (same fixtures as account-reconciliation.spec.ts)
+    // MARK: - Ranked candidates over the movements of the month (same fixtures as account-reconciliation.spec.ts)
 
-    @Test("an income not pointed yet that explains most of the gap is named, with what would remain")
-    func pointingCandidates_partialIncome() throws {
+    private func candidate(_ id: String, _ remainingGap: Decimal) -> AccountReconciliation.RankedPointingCandidate {
+        .init(source: .transaction, id: id, remainingGap: remainingGap)
+    }
+
+    @Test("an income not checked yet that explains most of the gap is named, with what would remain")
+    func rankedPointingCandidates_partialIncome() throws {
         let gap = try #require(Decimal(string: "814.93"))
         let bonus = TestDataFactory.createTransaction(id: "bonus", amount: 800, kind: .income)
         let dinner = TestDataFactory.createTransaction(id: "dinner", amount: 50, kind: .expense)
 
-        let candidates = AccountReconciliation.pointingCandidates(gap: gap, lines: [], transactions: [bonus, dinner])
+        let candidates = AccountReconciliation.rankedPointingCandidates(
+            gap: gap, lines: [], transactions: [bonus, dinner]
+        )
 
-        #expect(candidates == [.init(transaction: bonus, remainingGap: try #require(Decimal(string: "14.93")))])
+        #expect(candidates == [candidate("bonus", try #require(Decimal(string: "14.93")))])
     }
 
-    @Test("a movement that would go past the gap, or already pointed, is left out")
-    func pointingCandidates_overshootAndPointed_areLeftOut() throws {
+    @Test("a movement past the gap that leaves it nearer zero is kept; one leaving it farther, or checked, is not")
+    func rankedPointingCandidates_overshootAndChecked() throws {
         let gap = try #require(Decimal(string: "814.93"))
         let big = TestDataFactory.createTransaction(id: "big", amount: 900, kind: .income)
+        let huge = TestDataFactory.createTransaction(id: "huge", amount: 1_700, kind: .income)
         let pointed = TestDataFactory.createTransaction(id: "pointed", amount: 100, kind: .income, isChecked: true)
         let any = TestDataFactory.createTransaction(id: "any", amount: 1, kind: .income)
 
-        #expect(AccountReconciliation.pointingCandidates(gap: gap, lines: [], transactions: [big, pointed]).isEmpty)
-        #expect(AccountReconciliation.pointingCandidates(gap: 0, lines: [], transactions: [any]).isEmpty)
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: gap, lines: [], transactions: [big, huge, pointed]
+        ) == [candidate("big", try #require(Decimal(string: "-85.07")))])
+        #expect(AccountReconciliation.rankedPointingCandidates(gap: 0, lines: [], transactions: [any]).isEmpty)
     }
 
     @Test("the movement that settles the gap comes first")
-    func pointingCandidates_settlingFirst() throws {
+    func rankedPointingCandidates_settlingFirst() throws {
         let size = try #require(Decimal(string: "84.30"))
         let coffee = TestDataFactory.createTransaction(id: "coffee", amount: 20, kind: .expense)
         let migros = TestDataFactory.createTransaction(id: "migros", amount: size, kind: .expense)
 
-        let candidates = AccountReconciliation.pointingCandidates(
+        let candidates = AccountReconciliation.rankedPointingCandidates(
             gap: -size, lines: [], transactions: [coffee, migros]
         )
 
-        #expect(candidates == [
-            .init(transaction: migros, remainingGap: 0),
-            .init(transaction: coffee, remainingGap: try #require(Decimal(string: "-64.30"))),
-        ])
+        #expect(candidates == [candidate("migros", 0), candidate("coffee", try #require(Decimal(string: "-64.30")))])
     }
 
-    @Test("under a pointée prévision, what pointing moves counts, not the amount")
-    func pointingCandidates_underPointedPrevision() {
+    @Test("under a checked prévision, what checking moves counts, not the amount")
+    func rankedPointingCandidates_underCheckedPrevision() {
         let groceries = TestDataFactory.createBudgetLine(id: "groceries", amount: 100, isChecked: true)
         let small = TestDataFactory.createTransaction(id: "small", budgetLineId: "groceries", amount: 50)
         let big = TestDataFactory.createTransaction(id: "big", budgetLineId: "groceries", amount: 150)
 
-        let candidates = AccountReconciliation.pointingCandidates(
+        let candidates = AccountReconciliation.rankedPointingCandidates(
             gap: -150, lines: [groceries], transactions: [small, big]
         )
 
-        #expect(candidates == [.init(transaction: big, remainingGap: -100)])
+        #expect(candidates == [candidate("big", -100)])
     }
 
     @Test("three candidates at most")
-    func pointingCandidates_keepsThree() {
+    func rankedPointingCandidates_keepsThree() {
         let four = ["a", "b", "c", "d"].map { TestDataFactory.createTransaction(id: $0, amount: 10, kind: .expense) }
 
-        let ids = AccountReconciliation.pointingCandidates(gap: -100, lines: [], transactions: four)
-            .map(\.transaction.id)
+        let ids = AccountReconciliation.rankedPointingCandidates(gap: -100, lines: [], transactions: four).map(\.id)
 
         #expect(ids == ["a", "b", "c"])
     }
 
-    private func account(_ amountText: String, isNegative: Bool = false) -> AccountReconciliation.Account {
-        AccountReconciliation.Account(amountText: amountText, isNegative: isNegative)
+    private func account(_ amountText: String, isOwed: Bool = false) -> AccountReconciliation.Account {
+        AccountReconciliation.Account(amountText: amountText, isOwed: isOwed)
+    }
+}
+
+extension AccountReconciliationTests {
+    // MARK: - Comparison (same fixtures as account-reconciliation.spec.ts)
+
+    @Test("suggestions win over the early salary")
+    func comparisonScreen_suggestionsBeatSalary() {
+        #expect(AccountReconciliation.comparisonScreen(
+            gap: 6_000, candidateCount: 1, dismissed: false, salaryMaybeEarly: true
+        ) == .suggestions)
+    }
+
+    @Test("budget lines, then movements of the month, are ranked by what remains")
+    func rankedPointingCandidates_ranksTwoSources() {
+        let assurance = TestDataFactory.createBudgetLine(id: "assurance", amount: 100)
+        let essence = TestDataFactory.createTransaction(id: "essence", amount: 60, kind: .expense)
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -100, lines: [assurance], transactions: [essence]
+        ) == [
+            .init(source: .budgetLine, id: "assurance", remainingGap: 0),
+            .init(source: .transaction, id: "essence", remainingGap: -40),
+        ])
+    }
+
+    @Test("a planned savings withdrawal, which the API refuses to check, is left out")
+    func rankedPointingCandidates_leavesOutPlannedWithdrawal() {
+        var retrait = TestDataFactory.createBudgetLine(id: "retrait", amount: 100)
+        retrait.sourceSavingsGoalId = "goal"
+
+        #expect(AccountReconciliation.rankedPointingCandidates(gap: -100, lines: [retrait], transactions: []).isEmpty)
+    }
+
+    @Test("an effect near a cent boundary is measured from the two rounded balances")
+    func rankedPointingCandidates_centBoundary() throws {
+        let checked = TestDataFactory.createBudgetLine(
+            id: "a", amount: try #require(Decimal(string: "100.004")), kind: .income, isChecked: true
+        )
+        let open = TestDataFactory.createBudgetLine(
+            id: "b", amount: try #require(Decimal(string: "0.004")), kind: .income
+        )
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: try #require(Decimal(string: "0.01")), lines: [checked, open], transactions: []
+        ) == [.init(source: .budgetLine, id: "b", remainingGap: 0)])
+    }
+
+    @Test("an item of the month that explains most of the gap is offered, even past it")
+    func rankedPointingCandidates_pastTheGap() throws {
+        let salaire = TestDataFactory.createTransaction(id: "salaire", amount: 4_600, kind: .income)
+        let remaining = try #require(Decimal(string: "-29.52"))
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: try #require(Decimal(string: "4570.48")), lines: [], transactions: [salaire]
+        ) == [.init(source: .transaction, id: "salaire", remainingGap: remaining)])
+    }
+
+    @Test("a checked line, a movement leaving the gap farther, and a zero gap name nothing")
+    func rankedPointingCandidates_leavesOut() {
+        let checked = TestDataFactory.createBudgetLine(id: "assurance", amount: 100, isChecked: true)
+        let loyer = TestDataFactory.createTransaction(id: "loyer", amount: 250, kind: .expense)
+        let open = TestDataFactory.createBudgetLine(id: "assurance", amount: 100)
+
+        #expect(AccountReconciliation.rankedPointingCandidates(
+            gap: -100, lines: [checked], transactions: [loyer]
+        ).isEmpty)
+        #expect(AccountReconciliation.rankedPointingCandidates(gap: 0, lines: [open], transactions: []).isEmpty)
+    }
+
+    private struct ScreenCase {
+        let gap: Decimal
+        var candidates = 0
+        var dismissed = false
+        var salaryEarly = false
+        let expected: AccountReconciliation.Screen
+    }
+
+    @Test("the screen follows the first matching row of the table", arguments: [
+        ScreenCase(gap: 0, candidates: 2, expected: .matched),
+        ScreenCase(gap: -100, candidates: 1, expected: .suggestions),
+        ScreenCase(gap: 6_000, salaryEarly: true, expected: .salaryEarly),
+        ScreenCase(gap: Decimal(sign: .minus, exponent: -2, significand: 240), expected: .smallGap),
+        ScreenCase(gap: 3, expected: .smallGap),
+        ScreenCase(gap: -10, expected: .largeGap),
+        ScreenCase(gap: 6_000, expected: .moreOnAccounts),
+        ScreenCase(gap: -6_000, salaryEarly: true, expected: .largeGap),
+        ScreenCase(gap: -100, candidates: 1, dismissed: true, expected: .largeGap),
+        ScreenCase(gap: 3, salaryEarly: true, expected: .salaryEarly),
+    ])
+    private func comparisonScreen_followsTheTable(_ row: ScreenCase) {
+        #expect(AccountReconciliation.comparisonScreen(
+            gap: row.gap, candidateCount: row.candidates, dismissed: row.dismissed,
+            salaryMaybeEarly: row.salaryEarly
+        ) == row.expected)
+    }
+
+    @Test("money that came in is maybe an early salary from five days before a pay day other than 1", arguments: [
+        (Decimal(6_000), 25 as Int?, 3, true),
+        (Decimal(6_000), 25, 5, true),
+        (Decimal(6_000), 25, 6, false),
+        (Decimal(6_000), 1, 3, false),
+        (Decimal(6_000), nil, 3, false),
+        (Decimal(-6_000), 25, 3, false),
+    ])
+    func isSalaryMaybeEarly_followsPayDay(gap: Decimal, payDay: Int?, days: Int, expected: Bool) {
+        #expect(AccountReconciliation.isSalaryMaybeEarly(
+            gap: gap, payDayOfMonth: payDay, daysUntilNextPeriod: days
+        ) == expected)
+    }
+
+    @Test("the gap closed by checks is how much nearer zero it came, never below zero", arguments: [
+        (Decimal(1_000), Decimal(950), Decimal(1_100), Decimal(0)),
+        (Decimal(1_000), Decimal(950), Decimal(980), Decimal(30)),
+        (Decimal(950), Decimal(1_050), Decimal(1_100), Decimal(0)),
+        (Decimal(950), Decimal(1_050), Decimal(1_000), Decimal(50)),
+        (Decimal(1_000), Decimal(950), Decimal(1_000), Decimal(50)),
+    ])
+    func gapClosedByChecks_isTheReductionOfTheAbsoluteGap(
+        onAccounts: Decimal, comparedBefore: Decimal, compared: Decimal, closed: Decimal
+    ) {
+        #expect(AccountReconciliation.gapClosedByChecks(
+            onAccounts: onAccounts, comparedBefore: comparedBefore, compared: compared
+        ) == closed)
+    }
+
+    @Test("the « Solde pointé » alone is compared: -1 832.48 against -1 862 on the accounts")
+    func comparisonScreen_comparesTheRealizedBalanceAlone() throws {
+        let gap = AccountReconciliation.bankBreakdown(
+            totalCents: -186_200, realizedBalance: try #require(Decimal(string: "-1832.48")), chosen: []
+        ).gap
+
+        #expect(gap == (try #require(Decimal(string: "-29.52"))))
+        #expect(AccountReconciliation.comparisonScreen(
+            gap: gap, candidateCount: 0, dismissed: false, salaryMaybeEarly: false
+        ) == .largeGap)
+    }
+
+    @Test("the available amount before and after noting the gap")
+    func availableAfterNote_beforeAndAfter() throws {
+        #expect(AccountReconciliation.availableAfterNote(
+            available: try #require(Decimal(string: "1250.4")), gap: -100
+        ) == .init(before: try #require(Decimal(string: "1250.4")), after: try #require(Decimal(string: "1150.4"))))
+        #expect(AccountReconciliation.availableAfterNote(
+            available: try #require(Decimal(string: "100.004")), gap: try #require(Decimal(string: "0.004"))
+        ).after == (try #require(Decimal(string: "100.01"))))
+        #expect(AccountReconciliation.availableAfterNote(
+            available: try #require(Decimal(string: "10.1")), gap: try #require(Decimal(string: "0.2"))
+        ) == .init(before: try #require(Decimal(string: "10.1")), after: try #require(Decimal(string: "10.3"))))
+    }
+
+    @Test("every allocated movement, checked or not, counts as the line consumption does")
+    func partlySpentBudgetLines_keepsOnlyPartlySpent() {
+        let partly = TestDataFactory.createBudgetLine(id: "partly", amount: 600, isChecked: true)
+        let untouched = TestDataFactory.createBudgetLine(id: "untouched", amount: 1_200, isChecked: true)
+        let spentAll = TestDataFactory.createBudgetLine(id: "spentAll", amount: 300, isChecked: true)
+        let unchecked = TestDataFactory.createBudgetLine(id: "unchecked", amount: 600, isChecked: true)
+        let open = TestDataFactory.createBudgetLine(id: "open", amount: 600)
+        let transactions = [
+            TestDataFactory.createTransaction(id: "t5", budgetLineId: "unchecked", amount: 200),
+            TestDataFactory.createTransaction(id: "t1", budgetLineId: "partly", amount: 200, isChecked: true),
+            TestDataFactory.createTransaction(id: "t2", budgetLineId: "partly", amount: 50),
+            TestDataFactory.createTransaction(id: "t3", budgetLineId: "open", amount: 100, isChecked: true),
+            TestDataFactory.createTransaction(id: "t4", budgetLineId: "spentAll", amount: 300, isChecked: true),
+        ]
+
+        #expect(AccountReconciliation.partlySpentBudgetLines(
+            lines: [partly, untouched, spentAll, open, unchecked], transactions: transactions
+        ) == [
+            .init(id: "partly", spent: 250, left: 350),
+            .init(id: "unchecked", spent: 200, left: 400),
+        ])
+    }
+
+    @Test("the matched card splits what Pulpe still plans from what is left to spend")
+    func matchedBreakdown_splitsTheFigures() throws {
+        #expect(AccountReconciliation.matchedBreakdown(available: 900, compared: 950)
+            == .init(stillPlanned: -50, remaining: 900))
+        #expect(AccountReconciliation.matchedBreakdown(
+            available: try #require(Decimal(string: "100.004")), compared: try #require(Decimal(string: "0.004"))
+        ).stillPlanned == 100)
+        #expect(AccountReconciliation.matchedBreakdown(
+            available: try #require(Decimal(string: "100.006")), compared: try #require(Decimal(string: "100.004"))
+        ).stillPlanned == 0)
+        #expect(AccountReconciliation.matchedBreakdown(available: 900, compared: 900)
+            == .init(stillPlanned: 0, remaining: 900))
+        #expect(AccountReconciliation.matchedBreakdown(available: 1_000, compared: 950).stillPlanned == 50)
     }
 }

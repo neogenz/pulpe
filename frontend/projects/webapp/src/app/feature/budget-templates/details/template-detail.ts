@@ -201,6 +201,7 @@ import { TemplateLineStore } from './services/template-line-store';
 
             <pulpe-template-lines-grid
               [lines]="templateDetailsStore.templateLines()"
+              [separatedAccounts]="templateDetailsStore.separatedAccounts()"
               [currency]="currency()"
               [savingsGoalNameById]="templateDetailsStore.savingsGoalNameById()"
               (edit)="handleEditLine($event)"
@@ -441,7 +442,7 @@ export default class TemplateDetail implements OnInit {
     if (!templateId) return;
 
     const line = this.templateDetailsStore
-      .templateLines()
+      .allLines()
       .find((l) => l.id === lineId);
     if (!line) return;
 

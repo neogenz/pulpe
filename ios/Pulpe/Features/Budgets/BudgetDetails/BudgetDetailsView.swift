@@ -11,6 +11,7 @@ struct BudgetDetailsView: View {
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(TagStore.self) var tagStore
+    @Environment(AssetStore.self) private var assetStore
     // Internal so the routing extension can read it when it dispatches a toggle.
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +46,7 @@ struct BudgetDetailsView: View {
     /// `SavingsGoalStore` directly, keeping the projection layer independent of the
     /// goals cache. Re-evaluates via Observation when goals load, surfacing the
     /// "Objectif" chip on the saving rows once resolved.
-    private var savingsGoalNamesById: [String: String] {
+    var savingsGoalNamesById: [String: String] {
         var names: [String: String] = [:]
         for goal in savingsGoalStore.goals {
             names[goal.id] = goal.name
@@ -100,7 +101,8 @@ struct BudgetDetailsView: View {
                 budgetListStore: budgetListStore,
                 dashboardStore: dashboardStore,
                 currentMonthStore: currentMonthStore,
-                savingsGoalStore: savingsGoalStore
+                savingsGoalStore: savingsGoalStore,
+                assetStore: assetStore
             )
             // The budget first: until its load is dispatched the screen has neither a
             // skeleton nor content, and the two lookups below cost a round trip each.
@@ -112,6 +114,10 @@ struct BudgetDetailsView: View {
             // Resolve "Objectif" names for saving rows / the line detail chip.
             await savingsGoalStore.loadIfNeeded()
             await tagStore.loadIfNeeded()
+        }
+        // A movement filed on a separated account leaves the budget before the next reload.
+        .onChange(of: assetStore.netWorth, initial: true) { _, netWorth in
+            coordinator.dataStore.registerSeparatedAccounts(netWorth?.assets ?? [])
         }
         .task(id: screenState.referencedTagIds) { await tagStore.loadIfNeeded(for: screenState.referencedTagIds) }
         .sheet(item: $router.sheet) { destination in
@@ -150,9 +156,9 @@ struct BudgetDetailsView: View {
         let screenState = projector.screenState
         guard screenState.checkedFilter == .all,
               let rollover = screenState.rollover, rollover.amount.rounded(2) != 0,
-              let month = screenState.hero.month else { return nil }
+              let month = screenState.hero.month, let year = screenState.hero.year else { return nil }
         return SectionRollover(
-            previousMonth: month == 1 ? 12 : month - 1,
+            sourceMonth: ReportWording.sourceMonth(before: month, year: year, among: budgetListStore.budgets),
             amount: rollover.amount,
             onTap: rollover.previousBudgetId.map { id in
                 { router.present(.previousBudget(PreviousBudgetItem(id: id))) }
@@ -202,7 +208,7 @@ struct BudgetDetailsView: View {
                         .padding(.top, DesignTokens.Spacing.xl)
                 }
 
-                if screenState.checkedFilter == .over, screenState.checkedCounts.over > 0 {
+                if screenState.checkedFilter == .over, screenState.canCatchUp {
                     Button("Rattraper le dépassement") { router.present(.catchUp(focusLineId: nil)) }
                         .secondaryButtonStyle(size: .small)
                         .padding(.horizontal, DesignTokens.Spacing.lg)

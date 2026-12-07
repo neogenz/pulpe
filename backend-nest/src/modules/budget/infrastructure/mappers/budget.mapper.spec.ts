@@ -13,6 +13,7 @@ const baseLine: BudgetLineDecrypted = {
   templateLineId: null,
   savingsGoalId: null,
   assetId: null,
+  accountId: null,
   spreadGroupId: null,
   savingsWithdrawalGroupId: null,
   sourceSavingsGoalId: null,
@@ -36,6 +37,7 @@ const baseTransaction: TransactionDecrypted = {
   id: 'tx-1',
   budgetId: 'budget-1',
   budgetLineId: null,
+  accountId: null,
   name: 'Salaire',
   amount: 3000,
   originalAmount: null,
@@ -92,6 +94,36 @@ describe('BudgetMapper spreadGroupId', () => {
   });
 
   describe('toBudgetDetailsResponse', () => {
+    it('serves a separated account in its own section with its name', () => {
+      const response = mapper.toBudgetDetailsResponse({
+        budget: baseBudget,
+        budgetLines: [],
+        transactions: [],
+        separatedAccounts: [
+          {
+            accountId: 'chantier',
+            accountName: 'Chantier Dupont',
+            budgetLines: [
+              { ...baseLine, id: 'carreleur', accountId: 'chantier' },
+            ],
+            transactions: [],
+          },
+        ],
+        rollover: 0,
+        previousBudgetId: null,
+      });
+
+      expect(response.data.budgetLines).toEqual([]);
+      expect(response.data.separatedAccounts).toHaveLength(1);
+      expect(response.data.separatedAccounts[0]).toMatchObject({
+        accountId: 'chantier',
+        accountName: 'Chantier Dupont',
+      });
+      expect(response.data.separatedAccounts[0].budgetLines[0].id).toBe(
+        'carreleur',
+      );
+    });
+
     it('carries spreadGroupId through the details-response budget lines', () => {
       const composite: BudgetWithDetails = {
         budget: baseBudget,
@@ -105,6 +137,7 @@ describe('BudgetMapper spreadGroupId', () => {
           { ...baseLine, id: 'plain-line', spreadGroupId: null },
         ],
         transactions: [],
+        separatedAccounts: [],
         rollover: 0,
         previousBudgetId: null,
       };
@@ -168,6 +201,7 @@ describe('BudgetMapper sourceSavingsGoal (PUL-329)', () => {
           },
           { ...baseTransaction, id: 'plain-tx' },
         ],
+        separatedAccounts: [],
         rollover: 0,
         previousBudgetId: null,
       };
@@ -238,6 +272,7 @@ describe('BudgetMapper sourceSavingsGoal (PUL-329)', () => {
           { ...baseLine, id: 'plain-line' },
         ],
         transactions: [],
+        separatedAccounts: [],
         rollover: 0,
         previousBudgetId: null,
       };

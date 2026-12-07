@@ -14,6 +14,7 @@ struct PinEntryView: View {
     let firstName: String
     let onSuccess: () -> Void
     var onBiometric: (() -> Void)?
+    var autoTriggersBiometric = true
     let onForgotPin: () -> Void
     let onLogout: () async -> Void
 
@@ -129,7 +130,7 @@ struct PinEntryView: View {
     }
 
     private func triggerAutoBiometricIfNeeded() {
-        guard !hasTriggeredAutoBiometric else { return }
+        guard autoTriggersBiometric, !hasTriggeredAutoBiometric else { return }
         guard onBiometric != nil else { return }
 
         hasTriggeredAutoBiometric = true

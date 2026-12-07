@@ -1,4 +1,11 @@
-import type { Budget, BudgetLine, Transaction } from "pulpe-shared";
+import {
+  type Budget,
+  type BudgetLine,
+  type Transaction,
+  trendBalance,
+} from "pulpe-shared";
+
+import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import {
   buildCurrentMonthViewModel,
@@ -62,9 +69,16 @@ function viewModelOf(
   transactions: Transaction[] = [],
   overrides: Partial<Budget> = {},
   payDayOfMonth: number | null = null,
+  history: BudgetDetails["history"] = null,
 ) {
   return buildCurrentMonthViewModel(
-    { budget: budget(overrides), budgetLines, transactions, history: null },
+    {
+      budget: budget(overrides),
+      budgetLines,
+      transactions,
+      history,
+      separatedAccounts: [],
+    },
     { now: AUGUST_11, payDayOfMonth },
   );
 }
@@ -121,6 +135,8 @@ describe("metrics", () => {
     expect(model.metrics.available).toBe(5200);
     expect(model.metrics.totalExpenses).toBe(1500);
     expect(model.metrics.remaining).toBe(3700);
+    // The plan alone: the 300 spent leaves it where it was set.
+    expect(model.plannedRemaining).toBe(4000);
   });
 });
 
@@ -196,6 +212,7 @@ describe("unchecked", () => {
       budget: budget(),
       transactions: [transaction()],
       history: null,
+      separatedAccounts: [],
       budgetLines: [
         line({ id: "salary", kind: "income" }),
         line({ id: "unknown", kind: "saving" }),
@@ -328,6 +345,46 @@ describe("trajectory", () => {
 
     expect(model.trajectory?.estimatedBalance).toBe(model.metrics.remaining);
   });
+
+  describe("trend", () => {
+    // Day 11 with 800 spent against a 500 envelope: off the plan, so the
+    // history-less trend and the history one differ.
+    const lines = [
+      line({ id: "salary", kind: "income", amount: 5000 }),
+      line({ id: "food", amount: 500 }),
+    ];
+    const spent = [
+      transaction({
+        budgetLineId: "food",
+        amount: 800,
+        transactionDate: "2026-08-05T12:00:00.000Z",
+      }),
+    ];
+    const history: NonNullable<BudgetDetails["history"]> = {
+      usualOutflowDrift: 0.4,
+      closedMonths: 6,
+      priorStrength: 10,
+      driftMad: 400,
+      driftProfile: [0.25, 0.25, 0.25, 0.25],
+    };
+
+    it("reads the drift history the server sends", () => {
+      const model = viewModelOf(lines, spent, {}, null, history);
+      const { trend: _trend, ...trajectory } = model.trajectory!;
+
+      expect(model.trajectory?.trend).toBe(
+        trendBalance(trajectory, 7, history),
+      );
+      expect(model.trajectory?.trend).not.toBe(trendBalance(trajectory, 7));
+    });
+
+    it("falls back on the plan as prior without a history", () => {
+      const model = viewModelOf(lines, spent);
+      const { trend: _trend, ...trajectory } = model.trajectory!;
+
+      expect(model.trajectory?.trend).toBe(trendBalance(trajectory, 7));
+    });
+  });
 });
 
 describe("savings", () => {
@@ -416,5 +473,47 @@ describe("realized", () => {
     // Rent, the free transaction, and the always-checked carry-over row.
     expect(model.realized.totalItemsCount).toBe(3);
     expect(model.realized.checkedItemsCount).toBe(2);
+  });
+});
+
+describe("separated accounts to point (PUL-389 CA30)", () => {
+  const details = (separatedAccounts: BudgetDetails["separatedAccounts"]) =>
+    ({
+      budget: budget(),
+      budgetLines: [line()],
+      transactions: [],
+      history: null,
+      separatedAccounts,
+    }) as BudgetDetails;
+
+  it("groups what is left to point per account and counts it with the rest", () => {
+    const model = buildCurrentMonthViewModel(
+      details([
+        {
+          accountId: "dupont",
+          accountName: "Chantier Dupont",
+          budgetLines: [line({ id: "carreleur", name: "Carreleur" })],
+          transactions: [transaction({ id: "tx-dupont" })],
+        },
+        {
+          accountId: "done",
+          accountName: "Rien à pointer",
+          budgetLines: [
+            line({ id: "x", checkedAt: "2026-08-02T00:00:00.000Z" }),
+          ],
+          transactions: [],
+        },
+      ]),
+      { now: AUGUST_11, payDayOfMonth: null },
+    );
+
+    expect(model.separatedToPoint).toHaveLength(1);
+    expect(model.separatedToPoint[0]?.accountName).toBe("Chantier Dupont");
+    expect(model.separatedToPoint[0]?.items.map((item) => item.name)).toEqual(
+      expect.arrayContaining(["Carreleur", "Courses"]),
+    );
+    expect(model.uncheckedItems.map((item) => item.name)).toEqual(["Loyer"]);
+    expect(model.uncheckedCount).toBe(3);
+    expect(model.uncheckedMovementCount).toBe(1);
   });
 });

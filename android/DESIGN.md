@@ -91,11 +91,12 @@ state shows, optionally ending in a named link). The status bar follows the sche
 
 Every list is one `LedgerCard`: rows separated by hairlines that start under the text column, each
 row opening on a 36dp disc (`IconDisc`) in the colour of its nature. A virtualized list draws the
-same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — Manrope
+same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — MD3 `titleLarge`
 title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
 
-On a budget, the disc is the pointing control (`PointCircle`): to point, the row's own disc ringed
-in dashes of its colour; pointed, filled with a check, and the name struck through. The disc is 36,
+On a budget, the pointing control (`PointCircle`) takes the disc's place, the same circle as iOS:
+to point, an empty `pointRing` circle, never tinted by the row's nature, so it reads as a box to
+tick; pointed, a filled primary disc with a check, and the name struck through. The circle is 28,
 the target Material's 48.
 
 Dragging a row to the right is the second path to the same toggle (`SwipeToPoint`): past its
@@ -114,7 +115,9 @@ extended form — icon and label — is spent only where the act is what the scr
 model happens rarely and each empty state already names it, so those lists carry a plain
 plus. A budget's two ways to grow — a forecast or a loose operation — sit behind one
 `FAB.Group`. `fab-clearance.spec.ts` holds both rules: a screen with a FAB leaves
-`FAB_CLEARANCE` under its content, and only those two screens label theirs.
+`FAB_CLEARANCE` under its content, and only those two screens label theirs. On the four
+tabs the FAB steps aside while the list goes down and returns as soon as it goes up
+(`useFabOnScroll`), so it never sits on a section's link.
 
 One notice slot per screen: the most pressing news wins, so a failure never hides under an undo.
 On a screen with a FAB the notice rises above it (`clearsFab`), where M3 puts a snackbar.
@@ -164,9 +167,8 @@ close button. While a write is pending, that button, the scrim and the Android
 back action all refuse dismissal so partially applied changes cannot disappear.
 
 A form that adds an operation or a forecast leads with what it asks for: the amount, in the same
-outlined Material field with its figure set large in Manrope (`AmountField isProminent`), then
-four suggestion chips (`QuickAmountChips`, the same 10 / 15 / 20 / 30 iOS offers) through the
-chip atom. The order below it is the platform-neutral one — what it is, then the details.
+outlined Material field with its figure set large in Manrope (`AmountField isProminent`).
+The order below it is the platform-neutral one: what it is, then the details.
 
 It looks like a bottom sheet and is deliberately not one: no drag handle, no
 swipe dismissal, no `@gorhom/bottom-sheet`. A form with a pinned submit button

@@ -12,6 +12,7 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
+import { throwIfAccountLinkRefused } from '@common/utils/asset-link';
 import {
   fetchTagIds,
   replaceTagLinks as replaceTagLinksWithRpc,
@@ -56,6 +57,8 @@ const SEARCH_TRANSACTION_FIELDS = `
   kind,
   transaction_date,
   budget_id,
+  account_id,
+  line:budget_line_id (account_id),
   budget:budget_id (
     description,
     month,
@@ -140,6 +143,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       budgetId: decrypted.budget_id,
       userId: row.monthly_budget.user_id,
       budgetLineId: decrypted.budget_line_id,
+      accountId: decrypted.account_id,
       month: row.monthly_budget.month,
       year: row.monthly_budget.year,
       name: decrypted.name,
@@ -260,6 +264,8 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         );
       }
 
+      throwIfAccountLinkRefused(error, loggingContext);
+
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
         undefined,
@@ -347,6 +353,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       };
 
       throwIfRetryableConflict(error, 'transaction', loggingContext);
+      throwIfAccountLinkRefused(error, loggingContext);
 
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
@@ -510,7 +517,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const { data, error } = await supabase
       .from('transaction')
       .select(
-        'budget_id, budget_line_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
+        'budget_id, budget_line_id, account_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', id)
       .single();
@@ -537,6 +544,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     return {
       budgetId: data.budget_id,
       budgetLineId: data.budget_line_id,
+      accountId: data.account_id,
       kind: data.kind,
       amount: this.decryptMutationAmount(data, dek, id),
       sourceSavingsGoalId: data.source_savings_goal_id,
@@ -605,6 +613,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         ...(insertRow.id ? { id: insertRow.id } : {}),
         budget_id: insertRow.budget_id,
         budget_line_id: insertRow.budget_line_id ?? null,
+        account_id: insertRow.account_id ?? null,
         name: insertRow.name,
         amount: insertRow.amount,
         original_amount: insertRow.original_amount ?? null,
@@ -748,6 +757,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     fallbackErrorDef: (typeof ERROR_DEFINITIONS)[keyof typeof ERROR_DEFINITIONS],
     transactionId?: string,
   ): BusinessException {
+    throwIfAccountLinkRefused(error, { operation, entityId: transactionId });
     return mapWithdrawalRpcError({
       error,
       operation,
@@ -1079,6 +1089,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1129,6 +1140,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         kind,
         recurrence,
         budget_id,
+        account_id,
         budget:budget_id (
           description,
           month,
@@ -1170,6 +1182,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       id: decrypted.id,
       budgetId: decrypted.budget_id,
       budgetLineId: decrypted.budget_line_id,
+      accountId: decrypted.account_id,
       name: decrypted.name,
       amount: decrypted.amount,
       originalAmount: decrypted.original_amount,
@@ -1200,6 +1213,8 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       transactionDate: row.transaction_date,
       budgetId: row.budget_id,
+      // An allocated movement follows its forecast's account, as in the month view.
+      accountId: row.line ? row.line.account_id : row.account_id,
       budget: row.budget as TransactionSearchTransactionRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1218,6 +1233,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       kind: row.kind,
       recurrence: row.recurrence,
       budgetId: row.budget_id,
+      accountId: row.account_id,
       budget: row.budget as TransactionSearchBudgetLineRow['budget'],
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
     };
@@ -1243,6 +1259,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
       budget_line_id: input.budgetLineId ?? null,
+      account_id: input.accountId ?? null,
       name: input.name,
       amount: encryptedAmount,
       original_amount: encryptedOriginalAmount,
@@ -1304,6 +1321,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
   private buildScalarUpdates(patch: TransactionUpdatePatch): TransactionUpdate {
     const updateData: TransactionUpdate = {};
     if (patch.name !== undefined) updateData.name = patch.name;
+    if (patch.accountId !== undefined) updateData.account_id = patch.accountId;
     if (patch.kind !== undefined)
       updateData.kind = patch.kind as TransactionKind;
     if (patch.transactionDate !== undefined)
@@ -1320,6 +1338,8 @@ interface RawSearchTransactionRow {
   kind: string;
   transaction_date: string;
   budget_id: string;
+  account_id: string | null;
+  line: { account_id: string | null } | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }
@@ -1331,6 +1351,7 @@ interface RawSearchBudgetLineRow {
   kind: string;
   recurrence: 'fixed' | 'one_off';
   budget_id: string;
+  account_id: string | null;
   budget: unknown;
   all_tags?: { tag_id: string }[];
 }

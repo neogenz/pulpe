@@ -1,10 +1,12 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Text } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { DeviceEventEmitter, Dimensions, ScrollView, Text } from "react-native";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 
+import { SHEET_HEIGHT_RATIO } from "./keyboard-inset";
 import { FormModal } from "./sheet";
+import { TOUCH_TARGET } from "./theme";
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -78,6 +80,7 @@ describe("sheets", () => {
     ]) {
       expect(view.getByText(text)).toBeTruthy();
     }
+    expect(view.queryByLabelText("common.back")).toBeNull();
     expect(view.getByTestId("form-modal").props.animationType).toBe("slide");
     expect(
       view.getByTestId("form-modal-backdrop", { includeHiddenElements: true })
@@ -111,13 +114,106 @@ describe("sheets", () => {
     expect(plainSheet).toHaveStyle({ minHeight: 0 });
   });
 
+  it("forgets the held height once it stops holding", async () => {
+    const layout = {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 500 } },
+    };
+    const modal = (holds: boolean) => (
+      <PaperProvider>
+        <FormModal
+          isVisible
+          holdsHeight={holds}
+          title="S"
+          onDismiss={jest.fn()}
+        >
+          <Text>Step</Text>
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(modal(true));
+    const sheet = () =>
+      view.getByTestId("form-modal-sheet", { includeHiddenElements: true });
+    await act(() => fireEvent(sheet(), "layout", layout));
+    expect(sheet()).toHaveStyle({ minHeight: 500 });
+
+    await view.rerender(modal(false));
+
+    expect(sheet()).toHaveStyle({ minHeight: 0 });
+  });
+
+  it("takes all the height the screen leaves it when asked to, and follows its content otherwise", async () => {
+    const sheet = (view: Awaited<ReturnType<typeof render>>) =>
+      view.getByTestId("form-modal-sheet", { includeHiddenElements: true });
+    const filled = await render(
+      <PaperProvider>
+        <FormModal isVisible fillsHeight title="Steps" onDismiss={jest.fn()}>
+          <Text>Step</Text>
+        </FormModal>
+      </PaperProvider>,
+    );
+    const { height } = Dimensions.get("window");
+    expect(sheet(filled)).toHaveStyle({
+      minHeight: height * SHEET_HEIGHT_RATIO,
+    });
+
+    const { view: plain } = await renderModal(false);
+    expect(sheet(plain)).toHaveStyle({ minHeight: 0 });
+  });
+
+  it("drops its title and close button for a page that brings its own", async () => {
+    const view = await render(
+      <PaperProvider>
+        <FormModal
+          isVisible
+          showsCloseButton={false}
+          onDismiss={jest.fn()}
+          headerAction={<Text>Passer</Text>}
+        >
+          <Text>Guide</Text>
+        </FormModal>
+      </PaperProvider>,
+    );
+
+    expect(view.queryByRole("header")).toBeNull();
+    expect(view.queryByLabelText("common.close")).toBeNull();
+    expect(view.getByText("Passer")).toBeTruthy();
+  });
+
+  it("names the sheet in a smaller title when its body opens on a heading", async () => {
+    const view = await render(
+      <PaperProvider>
+        <FormModal isVisible hasBodyHeading title="Name" onDismiss={jest.fn()}>
+          <Text>Question</Text>
+        </FormModal>
+      </PaperProvider>,
+    );
+    const large = await renderModal(false);
+
+    expect(view.getByRole("header", { name: "Name" })).toHaveStyle({
+      fontSize: MD3LightTheme.fonts.titleMedium.fontSize,
+    });
+    expect(large.view.getByRole("header", { name: "Form title" })).toHaveStyle({
+      fontSize: MD3LightTheme.fonts.titleLarge.fontSize,
+    });
+  });
+
   it("dismisses from its visible close, backdrop and Android back action", async () => {
     const { onDismiss, view } = await renderModal(false);
+    const close = view.getByRole("button", { name: "common.close" });
+    const backdrop = view.getByTestId("form-modal-backdrop", {
+      includeHiddenElements: true,
+    });
+    expect(
+      view.getAllByLabelText("common.close", { includeHiddenElements: true }),
+    ).toEqual([close]);
+    expect(backdrop).toHaveProp("importantForAccessibility", "no");
+    expect(view.getByTestId("form-modal-close-container")).toHaveStyle({
+      width: TOUCH_TARGET,
+      height: TOUCH_TARGET,
+    });
 
-    await fireEvent.press(view.getByLabelText("common.close"));
-    await fireEvent.press(
-      view.getByTestId("form-modal-backdrop", { includeHiddenElements: true }),
-    );
+    await fireEvent.press(close);
+    await fireEvent.press(backdrop);
     await act(() => fireEvent(view.getByTestId("form-modal"), "requestClose"));
 
     expect(onDismiss).toHaveBeenCalledTimes(3);
@@ -156,6 +252,7 @@ describe("sheets", () => {
       </PaperProvider>,
     );
 
+    expect(view.queryByLabelText("common.back")).toBeNull();
     await act(() => fireEvent(view.getByTestId("form-modal"), "requestClose"));
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onDismiss).not.toHaveBeenCalled();
@@ -168,6 +265,68 @@ describe("sheets", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a 48dp header back button when asked", async () => {
+    const onBack = jest.fn();
+    const view = await render(
+      <PaperProvider>
+        <FormModal
+          isVisible
+          title="Steps"
+          onDismiss={jest.fn()}
+          onBack={onBack}
+          showsBackButton
+        />
+      </PaperProvider>,
+    );
+    const back = view.getByRole("button", { name: "common.back" });
+    expect(view.getByTestId("form-modal-back-container")).toHaveStyle({
+      width: TOUCH_TARGET,
+      height: TOUCH_TARGET,
+    });
+    expect(view.getByRole("header", { name: "Steps" })).toBeOnTheScreen();
+
+    await fireEvent.press(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the form back where it was, its top included, after a step", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo");
+    jest
+      .spyOn(globalThis, "requestAnimationFrame")
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0);
+        return 0;
+      });
+    const sheet = (showsBackButton: boolean) => (
+      <PaperProvider>
+        <FormModal
+          isVisible
+          title="Steps"
+          onDismiss={jest.fn()}
+          onBack={jest.fn()}
+          showsBackButton={showsBackButton}
+        >
+          <Text>Body</Text>
+        </FormModal>
+      </PaperProvider>
+    );
+    const scrollBy = (y: number) =>
+      fireEvent.scroll(view.getByTestId("form-modal-body"), {
+        nativeEvent: { contentOffset: { x: 0, y } },
+      });
+    const view = await render(sheet(false));
+
+    await scrollBy(0);
+    await view.rerender(sheet(true));
+    await scrollBy(40);
+    scrollTo.mockClear();
+    await view.rerender(sheet(false));
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    scrollTo.mockRestore();
+    jest.restoreAllMocks();
+  });
+
   it("refuses the form's own back too while a write is pending", async () => {
     const onBack = jest.fn();
     const view = await render(
@@ -178,12 +337,16 @@ describe("sheets", () => {
           title="Steps"
           onDismiss={jest.fn()}
           onBack={onBack}
+          showsBackButton
         >
           <Text>Step body</Text>
         </FormModal>
       </PaperProvider>,
     );
 
+    const back = view.getByRole("button", { name: "common.back" });
+    expect(back).toBeDisabled();
+    await fireEvent.press(back);
     await act(() => fireEvent(view.getByTestId("form-modal"), "requestClose"));
 
     expect(onBack).not.toHaveBeenCalled();
@@ -233,14 +396,36 @@ describe("sheets", () => {
   });
 
   it("never measures the window without also asking for the keyboard", () => {
+    // Reading only the font scale sizes nothing the keyboard covers.
     const blind = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return (
-        source.includes("useWindowDimensions") &&
+        /useWindowDimensions\(\)(?!\.fontScale)/.test(source) &&
         !source.includes("useKeyboardHeight")
       );
     });
 
     expect(blind).toEqual([]);
+  });
+
+  it("makes room for the keyboard while keeping the footer available", async () => {
+    const { view } = await renderModal(false);
+    const sheet = view.getByTestId("form-modal-sheet");
+    const { height } = Dimensions.get("window");
+    const keyboardHeight = 240;
+
+    await act(() => {
+      DeviceEventEmitter.emit("keyboardDidShow", {
+        endCoordinates: { height: keyboardHeight },
+      });
+    });
+    expect(sheet).toHaveStyle({
+      marginBottom: keyboardHeight,
+      maxHeight: (height - keyboardHeight) * SHEET_HEIGHT_RATIO,
+    });
+    expect(view.getByText("Form footer")).toBeOnTheScreen();
+
+    await act(() => DeviceEventEmitter.emit("keyboardDidHide"));
+    expect(sheet).toHaveStyle({ marginBottom: 0 });
   });
 });

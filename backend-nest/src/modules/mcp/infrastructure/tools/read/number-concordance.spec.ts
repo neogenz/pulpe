@@ -30,6 +30,7 @@ function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
     templateLineId: null,
     savingsGoalId: null,
     assetId: null,
+    accountId: null,
     spreadGroupId: null,
     savingsWithdrawalGroupId: null,
     sourceSavingsGoalId: null,
@@ -56,6 +57,7 @@ function movement(over: Partial<TransactionDecrypted>): TransactionDecrypted {
     id: 'movement',
     budgetId: 'budget-1',
     budgetLineId: null,
+    accountId: null,
     name: 'Mouvement',
     amount: 0,
     originalAmount: null,
@@ -118,6 +120,7 @@ const MONTH: BudgetWithDetails = {
     movement({ id: 't-2', name: 'Coop', amount: 98.15, budgetLineId: 'l-4' }),
     movement({ id: 't-3', name: 'Restaurant', amount: 61.9 }),
   ],
+  separatedAccounts: [],
   rollover: 143.27,
   previousBudgetId: 'budget-0',
 };
@@ -139,6 +142,50 @@ describe('read tools · number concordance', () => {
         year: 'numeric',
       }).format(new Date(transactionDate)),
     ).toBe('06.09.2026');
+  });
+
+  // CA20: the assistant quotes a separated account apart, outside its totals.
+  it('lists a separated account after the totals without adding it up', () => {
+    const chantier = {
+      accountId: 'chantier',
+      accountName: 'Chantier Dupont',
+      budgetLines: [line({ id: 'carreleur', name: 'Carreleur', amount: 3000 })],
+      transactions: [
+        movement({
+          id: 'menuisier',
+          name: 'Menuisier',
+          amount: 5000,
+          checkedAt: '2026-03-05T00:00:00.000Z',
+        }),
+        movement({
+          id: 'acompte',
+          name: 'Acompte Dupont',
+          kind: 'income',
+          amount: 10000,
+          checkedAt: '2026-03-05T00:00:00.000Z',
+        }),
+      ],
+    };
+
+    const text = renderMonth({ ...MONTH, separatedAccounts: [chantier] });
+
+    const expected = BudgetFormulas.calculateAllMetrics(
+      MONTH.budgetLines,
+      MONTH.transactions,
+      MONTH.rollover,
+    );
+    expect(text).toContain(
+      `Disponible à dépenser ${round(expected.remaining)}`,
+    );
+    expect(text).toContain('Séparés du budget (hors des totaux ci-dessus)');
+    expect(text).toContain(
+      'Chantier Dupont (id chantier) · Entrées 10000 · Sorties 8000',
+    );
+    expect(text).toContain('[carreleur] Dépense · Carreleur · 3000');
+    expect(text.indexOf('Séparés du budget')).toBeGreaterThan(
+      text.indexOf('Mouvements ('),
+    );
+    expect(renderMonth(MONTH)).not.toContain('Séparés du budget');
   });
 
   it('shows a planned withdrawal as Pointé once its allocated Réel covers it', () => {
@@ -184,6 +231,7 @@ describe('read tools · number concordance', () => {
   it('prints the month totals the shared budget formulas produce', async () => {
     const budgets = {
       readMonth: async () => MONTH,
+      readBudget: async () => null,
       listMonths: async () => [],
     } satisfies BudgetMonthReadPort;
 

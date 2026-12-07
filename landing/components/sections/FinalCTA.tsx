@@ -1,5 +1,6 @@
-import { ArrowNote, Container, SignupCta } from "@/components/ui";
+import { ArrowNote, Button, Container, SignupCta } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
+import { angularUrl } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
 export function FinalCTA({
@@ -14,8 +15,8 @@ export function FinalCTA({
   return (
     <section id="final-cta" className="py-24 sm:py-28 lg:py-36">
       <Container>
-        <div className="mx-auto max-w-5xl text-center">
-          <h2 className="text-[clamp(2.75rem,7vw,6rem)] font-bold leading-[1.12] tracking-[-0.04em] text-text">
+        <div className="final-cta-card mx-auto max-w-6xl rounded-[32px] px-5 py-16 text-center outline outline-1 -outline-offset-1 outline-black/[0.08] sm:px-12 sm:py-24">
+          <h2 className="text-[clamp(2.4rem,5.5vw,4.5rem)] font-bold leading-[1.12] tracking-[-0.04em] text-text">
             {dict.heading}
           </h2>
           {/* La promesse de sécurité était la seule des trois à rester une
@@ -42,6 +43,17 @@ export function FinalCTA({
               label={dict.cta}
               appStoreLabel={appStoreLabel}
             />
+          </div>
+          <div className="mt-4">
+            <Button
+              variant="ghost"
+              href={angularUrl("/welcome", "final_cta_demo", locale)}
+              data-cta-name="essayer_demo"
+              data-cta-location="final_cta"
+              data-cta-destination="/welcome"
+            >
+              {dict.demoCta}
+            </Button>
           </div>
         </div>
       </Container>

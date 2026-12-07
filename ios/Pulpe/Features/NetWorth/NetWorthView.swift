@@ -4,11 +4,16 @@ import SwiftUI
 /// the archives. Totals come from `GET /v1/assets`; only a debt Type's total is summed here.
 struct NetWorthView: View {
     @Environment(AssetStore.self) private var store
+    @Environment(AppState.self) private var appState
     @Environment(ToastManager.self) private var toastManager
+    @Environment(UserSettingsStore.self) private var userSettingsStore
+    @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showsArchived = false
     @AppStorage(NetWorthSections.collapsedStorageKey) private var collapsedGroupIds = ""
     @State private var form: FormTarget?
-    @State private var pendingDelete: Asset?
+    @State private var deletionRequest: Asset?
+    @State private var transferTarget: TransferTarget?
     @State private var renameTarget: NetWorthSections.Group?
     @AppStorage(NetWorthIntroGate.storageKey) private var hasSeenIntro = false
     @State private var introSource: NetWorthIntroSource?
@@ -78,10 +83,13 @@ struct NetWorthView: View {
         .sheet(item: $form) { target in
             switch target {
             case .create: AssetFormSheet(asset: nil, currency: baseCurrency)
-            case .edit(let asset): AssetFormSheet(asset: asset, currency: baseCurrency)
+            case .edit(let asset):
+                AssetFormSheet(asset: asset, currency: baseCurrency, assets: store.netWorth?.assets ?? [])
             }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }
+        .sheet(item: $transferTarget) { TransferFormSheet(target: $0, accounts: store.netWorth?.assets ?? []) }
+        .modifier(AccountDeletionConfirmation(request: $deletionRequest))
         .sheet(item: $introSource, onDismiss: introDismissed) { source in
             NetWorthIntroSheet(
                 source: source,
@@ -96,19 +104,6 @@ struct NetWorthView: View {
             if introSource == nil, NetWorthIntroGate.shouldPresentIntro(hasSeen: hasSeenIntro, isLoaded: isLoaded) {
                 introSource = .auto
             }
-        }
-        .confirmationDialog(
-            pendingDelete.map { AppLocale.string("Supprimer \($0.name) ?") } ?? "",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { asset in
-            Button(AppLocale.string("Supprimer"), role: .destructive) {
-                run { try await store.delete(id: asset.id) }
-            }
-        } message: { _ in
-            // swiftlint:disable:next line_length
-            Text("Tout son historique de valeurs est supprimé aussi. Archive-le plutôt pour le sortir des totaux en gardant l'historique.")
         }
         .task { await store.forceRefresh() }
         .trackScreen(AnalyticsScreen.netWorth)
@@ -199,15 +194,7 @@ struct NetWorthView: View {
                         .foregroundStyle(Color.textSecondary)
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .accessibilityHidden(true)
-                    Text(group.name)
-                        .font(PulpeTypography.labelLarge)
-                        .foregroundStyle(Color.textPrimary)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    Text(group.total.asCurrency(currency))
-                        .font(PulpeTypography.labelLarge)
-                        .foregroundStyle(Color.textSecondary)
-                        .monospacedDigit()
-                        .sensitiveAmount()
+                    groupTitle(group, currency: currency)
                 }
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
                 .contentShape(Rectangle())
@@ -231,6 +218,30 @@ struct NetWorthView: View {
         }
     }
 
+    /// At accessibility sizes the total goes under the name: beside it, both broke mid-word.
+    @ViewBuilder
+    private func groupTitle(_ group: NetWorthSections.Group, currency: SupportedCurrency) -> some View {
+        let name = Text(group.name)
+            .font(PulpeTypography.labelLarge)
+            .foregroundStyle(Color.textPrimary)
+        let total = Text(group.total.asCurrency(currency))
+            .font(PulpeTypography.labelLarge)
+            .foregroundStyle(Color.textSecondary)
+            .monospacedDigit()
+            .sensitiveAmount()
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                name
+                total.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
+            }
+            Spacer(minLength: DesignTokens.Spacing.none)
+        } else {
+            name
+            Spacer(minLength: DesignTokens.Spacing.sm)
+            total
+        }
+    }
+
     private func rows(_ assets: [Asset], sections: NetWorthSections, showsCategory: Bool) -> some View {
         VStack(spacing: DesignTokens.Spacing.none) {
             ForEach(Array(assets.enumerated()), id: \.element.id) { index, asset in
@@ -243,33 +254,27 @@ struct NetWorthView: View {
     }
 
     private func assetRow(_ asset: Asset, sections: NetWorthSections, showsCategory: Bool) -> some View {
-        VStack(spacing: DesignTokens.Spacing.none) {
-            NetWorthAssetRow(
-                asset: asset,
-                baseCurrency: sections.baseCurrency,
-                categoryName: showsCategory ? sections.categoryName(of: asset) : nil,
-                actions: NetWorthAssetActions(
-                    edit: { form = .edit(asset) },
-                    toggleArchive: {
-                        run { try await store.setArchived(id: asset.id, asset.archivedAt == nil) }
-                    },
-                    delete: { pendingDelete = asset }
-                )
-            )
-            if let suggestion = asset.visibleSuggestion {
-                NetWorthSuggestionRow(
-                    asset: asset,
-                    suggestion: suggestion,
-                    apply: {
-                        run {
-                            let item = AssetSnapshotItem(assetId: asset.id, value: suggestion.proposedValue)
-                            try await store.recordSnapshots(AssetSnapshotsCreate(items: [item]))
-                        }
-                    },
-                    dismiss: { run { try await store.dismissSuggestion(id: asset.id) } }
-                )
-            }
-        }
+        NetWorthAssetRow(
+            asset: asset,
+            baseCurrency: sections.baseCurrency,
+            categoryName: showsCategory ? sections.categoryName(of: asset) : nil,
+            actions: NetWorthAssetActions(
+                open: { appState.pushOnActiveStack(NetWorthDestination.asset(id: asset.id)) },
+                edit: { form = .edit(asset) },
+                toggleArchive: {
+                    run {
+                        try await store.setArchived(id: asset.id, asset.archivedAt == nil)
+                        await userSettingsStore.forceRefresh()
+                    }
+                },
+                delete: { deletionRequest = asset },
+                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil,
+                transfer: AccountSides.offersTransfer(store.netWorth?.assets ?? [], accountId: asset.id)
+                    ? { transferTarget = .new(fromId: asset.id) }
+                    : nil
+            ),
+            isDefault: NetWorthDefaultAccount.isDefault(asset, defaultId: userSettingsStore.defaultAccountId)
+        )
     }
 
     private func archived(_ sections: NetWorthSections) -> some View {
@@ -280,6 +285,23 @@ struct NetWorthView: View {
             isExpanded: $showsArchived
         ) {
             rows(sections.archived, sections: sections, showsCategory: false)
+        }
+    }
+
+    private func offersDefault(_ asset: Asset) -> Bool {
+        NetWorthDefaultAccount.offersMenuEntry(
+            for: asset, in: store.netWorth?.assets ?? [], flagEnabled: featureFlags.isNetWorthEnabled
+        )
+    }
+
+    private func toggleDefault(_ asset: Asset) {
+        Task {
+            await userSettingsStore.setDefaultAccount(
+                NetWorthDefaultAccount.settingAfterToggle(of: asset, current: userSettingsStore.defaultAccountId)
+            )
+            if let error = userSettingsStore.error {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+            }
         }
     }
 

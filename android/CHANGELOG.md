@@ -1,5 +1,41 @@
 # pulpe-android
 
+## 0.67.0
+
+### Patch Changes
+
+- pulpe-shared@0.67.0
+
+## 0.66.2
+
+### Patch Changes
+
+- pulpe-shared@0.66.2
+
+## 0.66.1
+
+### Patch Changes
+
+- pulpe-shared@0.66.1
+
+## 0.66.0
+
+### Patch Changes
+
+- pulpe-shared@0.66.0
+
+## 0.65.0
+
+### Patch Changes
+
+- pulpe-shared@0.65.0
+
+## 0.64.1
+
+### Patch Changes
+
+- pulpe-shared@0.64.1
+
 ## 0.64.0
 
 ### Patch Changes

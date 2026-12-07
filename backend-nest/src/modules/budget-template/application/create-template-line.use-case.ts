@@ -6,6 +6,10 @@ import {
   templateLineCreateWithoutTemplateIdSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -34,6 +38,24 @@ export class CreateTemplateLineUseCase {
     let validated = templateLineCreateWithoutTemplateIdSchema.parse(createDto);
     validated = await this.currencyService.overrideExchangeRate(validated);
 
+    await assertAccountChoice(
+      () => this.repo.findSideAccounts(),
+      validated.accountId,
+      null,
+      { operation: 'createTemplateLine', userId: user.id },
+    );
+
+    await assertCounterpartChoice(
+      () => this.repo.findSideAccounts(),
+      {
+        kind: validated.kind,
+        accountId: validated.accountId ?? null,
+        assetId: validated.assetId ?? null,
+      },
+      null,
+      { operation: 'createTemplateLine', userId: user.id },
+    );
+
     const line = await this.repo.insertLine({
       templateId,
       savingsGoalId: savingsGoalIdForKind(
@@ -41,6 +63,7 @@ export class CreateTemplateLineUseCase {
         validated.savingsGoalId,
       ),
       assetId: validated.assetId,
+      accountId: validated.accountId,
       name: validated.name,
       amount: validated.amount,
       originalAmount: validated.originalAmount,

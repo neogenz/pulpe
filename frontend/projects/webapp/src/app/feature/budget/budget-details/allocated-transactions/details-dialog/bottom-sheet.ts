@@ -229,9 +229,9 @@ import type {
                     [attr.aria-label]="
                       'budget.deleteTransactionAriaLabel' | transloco
                     "
-                    class="text-error"
+                    class="warn-theme"
                   >
-                    <mat-icon class="text-error">delete</mat-icon>
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </div>
                 <div class="flex items-center justify-between gap-2">
@@ -352,7 +352,7 @@ export class AllocatedTransactionsBottomSheet {
   // (budget-items-container) sets the spreadGroupId on open so the resource loads.
   protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
   protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   protected readonly consumptionPercentage = computed(() =>
     this.data.budgetLine.amount > 0

@@ -45,8 +45,19 @@ import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import { assetDirectionForKind } from '@core/asset/net-worth';
-import { AssetPickerField } from '@pattern/asset-picker/asset-picker-field';
+import { injectKeptCounterpart } from '@core/asset/net-worth';
+import {
+  AccountPickerField,
+  injectInitialAccountId,
+} from '@pattern/account-picker/account-picker-field';
+import {
+  injectBaseAmount,
+  injectTemplateLineEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@pattern/movement-effect/movement-effect-block';
+import { ExpenseSuggestion } from '@pattern/account-picker/expense-suggestion';
+import { TemplateDetailsStore } from '../services/template-details-store';
 import { SavingsGoalPickerField } from '@pattern/savings-goal-picker/savings-goal-picker-field';
 
 const TRANSACTION_KINDS: readonly TransactionKind[] = [
@@ -67,6 +78,7 @@ interface EditTemplateLineModel {
   tagIds: string[];
   savingsGoalId: string | null;
   assetId: string | null;
+  accountId: string | null;
 }
 
 @Component({
@@ -87,7 +99,9 @@ interface EditTemplateLineModel {
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
-    AssetPickerField,
+    ExpenseSuggestion,
+    AccountPickerField,
+    MovementEffectBlock,
   ],
   template: `
     <h2 mat-dialog-title class="text-headline-small">
@@ -138,7 +152,7 @@ interface EditTemplateLineModel {
             <mat-label>{{ 'budget.forecastTypeLabel' | transloco }}</mat-label>
             <mat-select
               [formField]="addForm.kind"
-              (selectionChange)="onKindChange()"
+              (selectionChange)="onKindChange($event.value)"
               data-testid="edit-template-line-kind"
             >
               @for (kind of kinds; track kind) {
@@ -157,7 +171,6 @@ interface EditTemplateLineModel {
             }
           </mat-form-field>
 
-          <pulpe-tag-picker [control]="addForm.tagIds" />
           @if (model().kind === 'saving') {
             <pulpe-savings-goal-picker-field
               [value]="model().savingsGoalId"
@@ -166,13 +179,30 @@ interface EditTemplateLineModel {
               "
             />
           }
-          @if (assetDirection(); as direction) {
-            <pulpe-asset-picker-field
-              [direction]="direction"
+          @if (model().kind !== 'income') {
+            <pulpe-account-picker-field
+              list="counterpart"
+              [kind]="model().kind"
+              [accountId]="model().accountId"
               [value]="model().assetId"
+              testId="counterpart-picker"
               (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
             />
+            <pulpe-expense-suggestion
+              [kind]="model().kind"
+              [savingsGoalId]="model().savingsGoalId"
+              [amount]="baseAmount()"
+              [counterpartId]="model().assetId"
+              (convert)="setKind('expense')"
+            />
           }
+          <pulpe-account-picker-field
+            [value]="model().accountId"
+            [linkedId]="model().assetId"
+            (valueChanged)="setAccount($event)"
+          />
+          <pulpe-movement-effect-block [templateEffect]="effect()" />
+          <pulpe-tag-picker [control]="addForm.tagIds" />
         </div>
       </div>
     </mat-dialog-content>
@@ -195,6 +225,7 @@ interface EditTemplateLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="save-edit-template-line"
       >
         <mat-icon>{{ submitIcon() }}</mat-icon>
@@ -213,6 +244,7 @@ export class EditTemplateLineDialog {
   readonly #converter = inject(CurrencyConverterService);
   readonly #logger = inject(Logger);
   readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
@@ -233,6 +265,34 @@ export class EditTemplateLineDialog {
     tagIds: this.#data.line?.tagIds ?? [],
     savingsGoalId: this.#data.line?.savingsGoalId ?? null,
     assetId: this.#data.line?.assetId ?? null,
+    // A new line starts on the default account; an existing one on its own.
+    accountId: this.#data.line
+      ? (this.#data.line.accountId ?? null)
+      : this.#initialAccountId(),
+  });
+
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #template = inject(TemplateDetailsStore, { optional: true });
+  protected readonly baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectTemplateLineEffect(() => {
+    const store = this.#template;
+    const amount = this.baseAmount();
+    if (!store || amount === null) return null;
+    const stored = this.#data.line;
+    const { kind, accountId } = this.model();
+    return {
+      lines: store.allLines(),
+      sectionAccountIds: store.separatedAccounts().map((s) => s.accountId),
+      before: stored
+        ? {
+            id: stored.id,
+            kind: stored.kind,
+            amount: stored.amount,
+            accountId: stored.accountId ?? null,
+          }
+        : null,
+      after: { kind, amount, accountId },
+    };
   });
 
   protected readonly addForm = form(this.model, (path) => {
@@ -258,15 +318,48 @@ export class EditTemplateLineDialog {
     () => this.addForm().valid() && !this.isSubmitting(),
   );
 
-  // Which assets the kind can be linked to; null hides the field (flag off, or
-  // a Revenu: a template carries no asset origin).
-  protected readonly assetDirection = computed(() =>
-    this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
-  );
+  readonly #keptCounterpart = injectKeptCounterpart();
+  #previousKind = this.#data.line?.kind ?? 'expense';
 
-  // Épargne and Dépense list different assets: a pick never survives the switch.
-  protected onKindChange(): void {
-    this.model.update((model) => ({ ...model, assetId: null }));
+  protected onKindChange(kind: TransactionKind): void {
+    const from = this.#previousKind;
+    this.#previousKind = kind;
+    this.model.update((model) => ({
+      ...model,
+      assetId: this.#keptCounterpart({
+        from: { kind: from, counterpartId: model.assetId },
+        to: { kind, accountId: model.accountId },
+        stored: this.#stored(),
+      }),
+    }));
+  }
+
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((model) => ({ ...model, kind }));
+    this.onKindChange(kind);
+  }
+
+  protected setAccount(accountId: string | null): void {
+    this.model.update((model) => ({
+      ...model,
+      accountId,
+      assetId: this.#keptCounterpart({
+        from: { kind: model.kind, counterpartId: model.assetId },
+        to: { kind: model.kind, accountId },
+        stored: this.#stored(),
+      }),
+    }));
+  }
+
+  #stored() {
+    const line = this.#data.line;
+    return line
+      ? {
+          kind: line.kind,
+          accountId: line.accountId ?? null,
+          counterpartId: line.assetId,
+        }
+      : null;
   }
 
   protected readonly submitIcon = computed(() =>
@@ -313,6 +406,7 @@ export class EditTemplateLineDialog {
               tagIds: m.tagIds,
               savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
               assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
+              accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
               conversion: metadata,
             }),
         };

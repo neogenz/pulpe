@@ -2,16 +2,20 @@ import {
   type BudgetPeriod,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
 } from "pulpe-shared";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { router } from "expo-router";
 import { BackHandler, StyleSheet } from "react-native";
-import { FAB, Menu, useTheme } from "react-native-paper";
+import { FAB, useTheme } from "react-native-paper";
 
+import { Menu } from "@/core/ui/menu";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
 import { Notice } from "@/core/ui/notice";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { useCurrentMonth } from "@/features/current-month/current-month-queries";
 import type { CurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
 import { ReconcileAccountsSheet } from "@/features/current-month/components/reconcile-accounts-sheet";
 import { RealizedBalanceSheet } from "@/features/current-month/components/realized-balance-sheet";
@@ -46,6 +50,8 @@ interface BudgetDetailOverlaysProps {
   viewModel: CurrentMonthViewModel | null;
   /** The whole month, for « Rattraper ». */
   ledger: MonthLedger;
+  /** The month's movements of each separated account, for « Comparer avec mes comptes ». */
+  separatedAccounts: SeparatedAccountMovements[];
   /** The month in a sentence: « novembre ». */
   monthName: string;
 }
@@ -63,12 +69,15 @@ export const BudgetDetailOverlays = forwardRef<
     missingAmount,
     viewModel,
     ledger,
+    separatedAccounts,
     monthName,
   },
   ref,
 ) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // Held against the bank today: a past or a future month offers no comparison.
+  const isCurrentMonth = useCurrentMonth().budgetId === budgetId;
   const [isLineSheetVisible, setLineSheetVisible] = useState(false);
   const [isTransactionSheetVisible, setTransactionSheetVisible] =
     useState(false);
@@ -154,13 +163,17 @@ export const BudgetDetailOverlays = forwardRef<
           {
             icon: "calendar-check",
             label: t("budgets.mutations.forecastAction"),
-            onPress: () => setLineSheetVisible(true),
+            onPress: () => {
+              setLineSheetVisible(true);
+            },
             testID: "budget-add-forecast",
           },
           {
             icon: "cash",
             label: t("budgets.mutations.activityAction"),
-            onPress: () => setTransactionSheetVisible(true),
+            onPress: () => {
+              setTransactionSheetVisible(true);
+            },
             testID: "budget-add-activity",
           },
         ]}
@@ -337,16 +350,21 @@ export const BudgetDetailOverlays = forwardRef<
         onRecordFailed={() =>
           setReconcileNotice("budgets.mutations.activity.error")
         }
-        onViewItemsToCheck={() => setReconcileBudgetId(null)}
+        onViewItemsToCheck={() => {
+          setReconcileBudgetId(null);
+          // Only offered on the current month, which is the one « À pointer » lists.
+          router.push("/to-point");
+        }}
         budgetId={reconcileBudgetId ?? ""}
         month={
-          viewModel !== null && budgetId === reconcileBudgetId
+          viewModel !== null && isCurrentMonth && budgetId === reconcileBudgetId
             ? {
                 realized: viewModel.realized,
-                rollover: viewModel.metrics.rollover,
-                period: periodDates,
+                available: viewModel.metrics.remaining,
                 budgetLines: ledger.lines,
                 transactions: ledger.transactions,
+                separatedAccounts,
+                period,
               }
             : null
         }
@@ -356,10 +374,14 @@ export const BudgetDetailOverlays = forwardRef<
         <RealizedBalanceSheet
           isVisible={isRealizedVisible}
           onDismiss={() => setRealizedVisible(false)}
-          onReconcile={() => {
-            setRealizedVisible(false);
-            setReconcileBudgetId(budgetId);
-          }}
+          onReconcile={
+            isCurrentMonth
+              ? () => {
+                  setRealizedVisible(false);
+                  setReconcileBudgetId(budgetId);
+                }
+              : undefined
+          }
           metrics={viewModel.metrics}
           realized={viewModel.realized}
           currency={currency}

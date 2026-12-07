@@ -25,9 +25,10 @@ enum TestDataFactory {
         recurrence: TransactionRecurrence = .fixed,
         isChecked: Bool = false,
         checkedAt: Date? = nil,
-        isRollover: Bool = false
+        isRollover: Bool = false,
+        accountId: String? = nil
     ) -> BudgetLine {
-        BudgetLine(
+        var line = BudgetLine(
             id: id,
             budgetId: budgetId,
             templateLineId: nil,
@@ -43,6 +44,8 @@ enum TestDataFactory {
             isRollover: isRollover,
             rolloverSourceBudgetId: nil
         )
+        line.accountId = accountId
+        return line
     }
 
     // MARK: - Transaction Factory
@@ -56,9 +59,10 @@ enum TestDataFactory {
         kind: TransactionKind = .expense,
         isChecked: Bool = false,
         sourceSavingsGoalId: String? = nil,
-        sourceSavingsGoalName: String? = nil
+        sourceSavingsGoalName: String? = nil,
+        accountId: String? = nil
     ) -> Transaction {
-        Transaction(
+        var transaction = Transaction(
             id: id,
             budgetId: budgetId,
             budgetLineId: budgetLineId,
@@ -73,6 +77,8 @@ enum TestDataFactory {
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName
         )
+        transaction.accountId = accountId
+        return transaction
     }
 
     // MARK: - BudgetSparse Factory
@@ -208,12 +214,17 @@ enum TestDataFactory {
         inPulpe: Bool = false,
         archivedAt: Date? = nil,
         latestValue: Decimal = 1000,
-        suggestion: AssetSuggestion? = nil
+        recordedValue: Decimal? = nil,
+        latestRecordedAt: Date = fixedDate,
+        separatedFromBudget: Bool = false,
+        holdingAccountId: String? = nil
     ) -> Asset {
         Asset(
             id: id, categoryId: categoryId, name: name, currency: currency, direction: direction,
             inPulpe: inPulpe, archivedAt: archivedAt, latestValue: latestValue,
-            latestRecordedAt: fixedDate, convertedValue: latestValue, suggestion: suggestion
+            recordedValue: recordedValue ?? latestValue, latestRecordedAt: latestRecordedAt,
+            convertedValue: latestValue, separatedFromBudget: separatedFromBudget,
+            holdingAccountId: holdingAccountId
         )
     }
 

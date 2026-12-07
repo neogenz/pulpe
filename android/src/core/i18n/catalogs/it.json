@@ -165,6 +165,10 @@
       "row": {
         "remaining": "Restano %{amount}",
         "overrun": "%{amount} oltre il previsto"
+      },
+      "separated": {
+        "totals": "Entrate %{income} · Uscite %{expenses}",
+        "note": "Non conta in Disponibile da spendere"
       }
     },
     "actions": {
@@ -200,7 +204,8 @@
           "other": "I suoi %{count} movimenti diventano imprevisti: %{total} in tutto."
         },
         "deleteNoMove": "Il tuo disponibile non cambia.",
-        "deleteTemplate": "Riguarda solo %{month}: il tuo modello mantiene %{name}."
+        "deleteTemplate": "Riguarda solo %{month}: il tuo modello mantiene %{name}.",
+        "overrunSeparated": "Questi %{amount} escono da %{account}."
       },
       "spread": {
         "complete": "Obiettivo raggiunto",
@@ -289,7 +294,8 @@
           "note": {
             "covered": "Era previsto in %{name}: restano %{after} invece di %{before}.",
             "overLine": "%{name} è superata: l'eccedenza esce dal tuo disponibile.",
-            "uncovered": "Nessuna previsione la copre."
+            "uncovered": "Nessuna previsione la copre.",
+            "overLineSeparated": "%{name} è superata: l'eccedenza esce da %{account}."
           }
         },
         "leftChip": "resta %{amount}",
@@ -301,6 +307,7 @@
         "picker": {
           "left": "rimanenti",
           "margin": "Con margine",
+          "noMatch": "Nessuna previsione trovata",
           "otherExpense": "Altre spese",
           "otherIncome": "Altre entrate",
           "over": "oltre",
@@ -308,8 +315,11 @@
           "planned": "%{amount} previsti",
           "plannedCaption": "previsti",
           "pointedRecurrence": "%{recurrence} · spuntato",
+          "search": "Cerca una previsione",
           "title": "In quale previsione?",
-          "unplannedHint": "Nessuna previsione: il tuo disponibile scende"
+          "unplannedHint": "Nessuna previsione: il tuo disponibile scende",
+          "separatedSection": "%{name} · Separato dal budget",
+          "unplannedVerdict": "Nessuna previsione: %{verdict}"
         },
         "placeholders": {
           "expense": "Ristorante, benzina…",
@@ -377,7 +387,8 @@
       }
     },
     "list": {
-      "adjustment": "Aggiustamento",
+      "available": "disponibile",
+      "availablePlanned": "disponibile previsto",
       "create": "Crea il mio budget",
       "createAccessibility": "Crea un budget",
       "emptyHint": "Crea il tuo primo mese da uno dei tuoi modelli.",
@@ -385,8 +396,8 @@
       "loadErrorHint": "Controlla la connessione, poi riprova.",
       "loadErrorTitle": "Non è stato possibile caricare i tuoi budget",
       "planAccessibility": "Pianifica più budget",
-      "potential": "Potenziale",
       "title": "Budget",
+      "usage": "%{percent}% impegnato",
       "yearBalance": "Saldo di fine anno %{year}",
       "yearReview": "Bilancio %{year}",
       "verdict": {
@@ -478,7 +489,12 @@
       "over": "Il tuo disponibile scende di %{amount}",
       "ok": "Il tuo disponibile sale di %{amount}",
       "availableOf": "Il tuo disponibile di %{month}",
-      "availableOfElided": "Il tuo disponibile di %{month}"
+      "availableOfElided": "Il tuo disponibile di %{month}",
+      "onceCheckedFeminine": "Una volta spuntata:",
+      "onceCheckedMasculine": "Una volta spuntato:",
+      "owedOn": "Resta da pagare su %{name}",
+      "accountReading": "%{name}, prima %{before}, dopo %{after}.",
+      "included": "%{name}: già compreso nel tuo inserimento del %{date}"
     },
     "postpone": {
       "title": "Rinviare a %{month}?",
@@ -514,6 +530,7 @@
     "cancel": "Annulla",
     "choose": "Scegli",
     "clear": "Cancella",
+    "clearText": "Cancella testo",
     "close": "Chiudi",
     "contactSupport": "Contatta l'assistenza",
     "continue": "Continua",
@@ -529,7 +546,6 @@
     "password": "Password",
     "retry": "Riprova",
     "signOut": "Esci",
-    "quickAmountAccessibility": "Imposta l'importo a %{amount}",
     "screenError": {
       "title": "Questa schermata ha avuto un problema",
       "hint": "I tuoi dati non sono stati toccati. Riprova; se succede di nuovo, chiudi e riapri Pulpe."
@@ -847,18 +863,26 @@
       "undoFailure": "Non è stato possibile annullare il segno. Riprova dal budget."
     },
     "hero": {
-      "chartAccessibility": "Andamento del saldo stimato nel mese rispetto al piano",
       "verdict": {
         "gain": "Ti resta più del previsto.",
-        "gainDated": "Sopra il tuo piano dal %{date}.",
-        "onPlan": "Sei esattamente in linea con il piano.",
+        "gainDated": "Dal %{date} ti resta più del previsto.",
+        "onPlan": "Sei perfettamente in linea col piano.",
         "overrun": "Ti resta meno del previsto.",
-        "overrunDated": "Sotto il tuo piano dal %{date}."
+        "overrunDated": "Dal %{date} ti resta meno del previsto."
       },
       "chart": {
-        "today": "oggi"
+        "today": "Oggi",
+        "accessibility": {
+          "plannedAvailable": "Disponibile previsto %{amount}.",
+          "plannedEnd": "Previsto a fine periodo %{amount}.",
+          "realToday": "Reale oggi %{amount}.",
+          "trend": "Se continui così, %{amount}.",
+          "hidden": "Andamento del periodo fino a fine mese, importi nascosti."
+        }
       },
       "scrub": {
+        "real": "Reale il %{date}",
+        "realWithPlan": "Reale il %{date} · Previsto %{amount}",
         "estimated": "Stimato il %{date}",
         "estimatedWithPlan": "Stimato il %{date} · Previsto %{amount}"
       },
@@ -890,6 +914,7 @@
       "income": "Entrate",
       "report": "Riporto di %{month}",
       "reportElided": "Riporto di %{month}",
+      "reportUnknown": "Riporto dal mese precedente",
       "expenses": "Spese",
       "savings": "Risparmio versato",
       "finalBalance": "Saldo finale",
@@ -958,62 +983,151 @@
     },
     "reconcile": {
       "accounts": {
-        "accountNumbered": "Conto %{index}",
-        "addToNetWorth": "Aggiungi a Il mio patrimonio",
-        "addToNetWorthHint": "Conservo questo conto e ne aggiorno il saldo a ogni allineamento.",
-        "balanceMissing": "Inserisci il saldo per aggiungerlo",
-        "lastBalance": "Ultimo saldo: %{amount}, %{when}",
-        "linkedFootnote": "Aggiorno il saldo dei tuoi conti in Il mio patrimonio. Le altre righe non vengono salvate.",
-        "nameMissing": "Dai un nome a questo conto per aggiungerlo",
-        "newAccountName": "Nome del conto",
-        "otherAccount": "Altro conto…",
-        "stopFollowing": "Non seguire più questo conto",
-        "accountName": "Nome del conto (facoltativo)",
-        "addAccount": "Aggiungi un conto",
+        "stepLabel": "Passo 1 di 2",
+        "heading": "Quanto hai oggi?",
+        "hint": "Digita ciò che mostra la tua banca oggi, conto per conto.",
+        "accountName": "Nome del conto",
         "amount": "Saldo",
-        "firstAmount": "Saldo del tuo conto",
-        "heading": "Quanto hai sui tuoi conti?",
-        "hint": "Inserisci il saldo che la tua banca mostra oggi. Uno scoperto si inserisce in negativo.",
+        "amountOf": "Saldo di %{name}",
         "invalidAmount": "Inserisci un importo come 1250.40 o -80",
-        "negative": "Saldo negativo (scoperto)",
-        "removeNamed": "Rimuovi il conto «%{name}»",
-        "removeNumbered": "Rimuovi il conto %{index}",
-        "total": "Totale dei tuoi conti"
+        "accountNumbered": "Conto %{index}",
+        "addAccount": "Aggiungi un conto",
+        "total": "In tutto",
+        "side": "%{name}: ciò che ho o ciò che devo",
+        "own": "Ho",
+        "owe": "Devo",
+        "remove": "Rimuovi %{name} dall'elenco",
+        "cardCaption": "Tutto ciò che devi, acquisti recenti compresi. Non il tuo limite.",
+        "cardHelp": "Paghi anche con carta di credito, PayPal o Klarna?",
+        "addOwe": "Aggiungi ciò che devo",
+        "breakdown": "%{own} − %{owe} che devi",
+        "compare": "Confronta",
+        "add": {
+          "title": "Aggiungi un conto",
+          "intro": "Solo i conti delle tue spese. Non il risparmio.",
+          "newTitle": "Nuovo conto",
+          "newHint": "Solo per confrontare",
+          "oweTitle": "Una somma che devo",
+          "oweHint": "PayPal, Klarna, fattura programmata",
+          "fromNetWorth": "Da Il mio patrimonio"
+        },
+        "separatedQuestion": "Una parte di questi soldi è su un conto separato?",
+        "separatedChoose": "Scegli"
       },
-      "back": "Indietro",
-      "continue": "Continua",
-      "followFailed": "Allineamento fatto, ma non ho potuto salvare i tuoi saldi in Il mio patrimonio.",
-      "realized": {
-        "balance": "Saldo spuntato",
-        "checkedIncome": "Entrate spuntate",
-        "checkedOutflows": "Spese e risparmio spuntati",
-        "heading": "Il tuo saldo spuntato",
-        "hint": "Conta solo ciò che hai spuntato. Manca qualcosa? Spuntalo prima, poi torna qui.",
-        "period": "Dal %{start} al %{end}",
-        "rollover": "Riporto dal mese precedente",
-        "viewItemsToCheck": "Vedi cosa resta da spuntare"
-      },
-      "recorded": "Allineamento registrato",
-      "stepOf": "Passo %{step} di 3",
-      "title": "Allinea i miei conti",
-      "verdict": {
-        "candidateRemaining": "resteranno %{amount}",
-        "candidateSameAmount": "stesso importo",
-        "candidatesTitle": "Spunta prima questi, se sono già passati sul tuo conto",
-        "countsTwice": "Un allineamento adesso conterebbe due volte ciò che spunterai dopo.",
-        "defaultLabel": "Allineamento",
+      "compare": {
+        "stepLabel": "Passo 2 di 2",
+        "less": "I tuoi conti hanno %{amount} in meno di Pulpe",
+        "more": "I tuoi conti hanno %{amount} in più di Pulpe",
+        "matched": "Uguale da entrambe le parti",
+        "onAccounts": "Sui tuoi conti",
+        "inPulpe": "In Pulpe, già spuntata",
+        "instead": "invece di %{amount}",
+        "found": "%{amount} trovati",
+        "leadExpense": "Spunta le spese che vedi nell'app della tua banca.",
+        "leadExpenseSaving": "Spunta le spese e il risparmio che vedi nell'app della tua banca.",
+        "leadCard": "Spunta gli acquisti fatti con la tua carta.",
+        "leadIncome": "Spunta le entrate che vedi nell'app della tua banca.",
+        "plannedThisMonth": "Prevista questo mese",
+        "othersOne": "Vedi %{count} altra da spuntare",
+        "othersMany": "Vedi le altre %{count} da spuntare",
+        "oweQuestion": "Spunti gli acquisti con la carta quando arriva la fattura?",
+        "removeOwe": "Togli «Devo %{amount}»",
+        "noExpenseMatches": "Nessuna spesa corrisponde",
+        "noIncomeMatches": "Nessuna entrata corrisponde",
+        "nothingMatches": "Niente corrisponde",
+        "leaveAsIs": "Lascia così",
+        "noLeaveAsIs": "No, lascia così",
+        "smallGapQuestion": "Un arrotondamento o delle commissioni della tua banca?",
+        "smallGapSample": "Caffè · pagato %{paid} · annotato %{noted}",
+        "largeGapQuestion": "Vedi %{amount} nell'app della tua banca, ma non in Pulpe?",
+        "noteExpense": "Annota una spesa di %{amount}",
+        "noteIncome": "Annota un’entrata di %{amount}",
+        "yesNoteExpense": "Sì, annota una spesa di %{amount}",
+        "yesNoteIncome": "Sì, annota un’entrata di %{amount}",
+        "availableNote": "Disponibile: %{before} → %{after}",
+        "stillPlanned": "Ancora previsto",
+        "stillToReceive": "Ancora da ricevere",
+        "toSpend": "Da spendere questo mese",
         "finish": "Fatto",
-        "label": "Descrizione",
-        "labelRequired": "Dai una descrizione a questo allineamento",
-        "lessMessage": "Registriamo una spesa di allineamento di %{amount}, già spuntata: il tuo saldo spuntato corrisponderà al totale dei tuoi conti.",
-        "lessTitle": "Sui tuoi conti mancano %{amount}",
-        "moreMessage": "Registriamo un'entrata di allineamento di %{amount}, già spuntata: il tuo saldo spuntato corrisponderà al totale dei tuoi conti.",
-        "moreTitle": "Sui tuoi conti ci sono %{amount} in più",
-        "point": "Spunta",
-        "pointNamed": "Spunta %{name}",
-        "record": "Registra l'allineamento",
-        "upToDateMessage": "I tuoi conti corrispondono al tuo saldo spuntato.",
-        "upToDateTitle": "Tutto è aggiornato"
+        "entryName": "Scarto con i miei conti",
+        "salaryQuestion": "Il tuo stipendio è arrivato in anticipo?",
+        "salaryComeBack": "Torna a confrontare il %{day}, giorno di paga.",
+        "seeOtherReasons": "Vedi le altre ragioni",
+        "cardQuestion": "Hai pagato con carta di credito, PayPal o Klarna?",
+        "atBank": "In banca",
+        "deduction": "Di cui %{name}",
+        "forBudget": "Per il tuo budget",
+        "separatedStale": "Non sono riuscito ad aggiornare i valori dei conti scelti.",
+        "separatedRetry": "Riprova",
+        "gapMatchesOne": "%{name} vale %{amount}: i suoi soldi sono su questo conto?",
+        "gapMatchesMany": "%{name} vale %{amount}: i suoi soldi sono su uno di questi conti?",
+        "gapMatchesTake": "Sì, toglilo",
+        "earlierRow": "%{name}, %{month}"
+      },
+      "followFailed": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
+      "valuesNotice": {
+        "withDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "withoutDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
+        "done": "Capito"
+      },
+      "guide": {
+        "help": "Rivedi la guida",
+        "next": "Avanti",
+        "sample": {
+          "bank": "La mia banca",
+          "checking": "Conto corrente",
+          "pulpe": "Pulpe",
+          "checked": "Già spuntato",
+          "onAccounts": "Sui tuoi conti",
+          "compare": "Confronta",
+          "difference": "%{amount} di differenza",
+          "question": "Vedi questa spesa nell'app della tua banca?",
+          "expense": "Benzina · ieri",
+          "matched": "Uguale da entrambe le parti",
+          "pulpeChecked": "In Pulpe, già spuntato"
+        },
+        "scenes": {
+          "compare": {
+            "title": "Verifica che Pulpe e la tua banca dicano la stessa cosa",
+            "body": "Eviti brutte sorprese: se manca un importo, Pulpe te lo mostra."
+          },
+          "type": {
+            "title": "Digita ciò che mostra la tua banca",
+            "body": "Apri l'app della tua banca e copia l'importo del tuo conto."
+          },
+          "check": {
+            "title": "Pulpe ti mostra cosa manca",
+            "body": "Spunta la benzina da 60: Pulpe è allineata alla tua banca."
+          }
+        },
+        "skip": "Salta",
+        "start": "Confronta ora",
+        "stepOf": "Passo %{current} di %{total}"
+      },
+      "recorded": "Scarto annotato",
+      "title": "Confronta con i miei conti",
+      "reasons": {
+        "label": "Altre ragioni",
+        "title": "Da dove vengono questi %{amount}?",
+        "cardSample": "Vestiti",
+        "bank": "La tua banca",
+        "notYetThere": "Non ancora lì",
+        "partlySpentQuestion": "Una previsione spuntata non è tutta spesa?",
+        "spent": "%{amount} spesi",
+        "left": "%{amount} ancora lì",
+        "nothingToDo": "Normale, niente da fare",
+        "incomeQuestion": "Hai ricevuto dei soldi?",
+        "incomeSample": "Premio · %{date}",
+        "notInPulpe": "Non in Pulpe",
+        "savingsQuestion": "Il tuo conto risparmio è nella lista?",
+        "savingsSample": "Conto risparmio",
+        "toRemove": "Da togliere",
+        "reviewAccounts": "Rivedi i miei conti"
+      },
+      "separated": {
+        "title": "Conti separati",
+        "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
+        "done": "OK"
       }
     },
     "reminderPrime": {
@@ -1085,7 +1199,7 @@
       "title": "Da spuntare",
       "subtitle": "Spunta ciò che è già passato sul tuo conto.",
       "balance": "Il tuo saldo spuntato",
-      "compare": "Confronta",
+      "compare": "Confronta con i miei conti",
       "balanceHint": "Si muove a ogni spunta. Il tuo disponibile da spendere, invece, non cambia.",
       "remaining": "%{count} da spuntare",
       "forecasts": "Previsioni del mese",
@@ -1104,6 +1218,28 @@
       "savings": "Risparmio previsto",
       "available": "Disponibile da spendere",
       "otherTemplate": "Parti da un altro modello"
+    },
+    "calculation": {
+      "available": "Disponibile da spendere a %{month}",
+      "total": "Disponibile da spendere",
+      "incomeUnplanned": "Entrate senza previsione",
+      "expenses": "Spese previste",
+      "expensesCaption": "Il più alto tra previsto e speso",
+      "expenseUnplanned": "Senza previsione",
+      "savings": "Risparmio previsto",
+      "plan": "Rispetto al tuo piano",
+      "gap": "Scarto dal piano",
+      "plannedAtStart": "Previsto all'inizio: %{amount}",
+      "checkedBalance": "Il tuo saldo spuntato: %{amount}, ciò che danno i tuoi movimenti spuntati.",
+      "compare": "Confronta con i miei conti",
+      "list": {
+        "two": "%{first} e %{second}",
+        "three": "%{first}, %{second} e %{third}",
+        "more": {
+          "one": "%{first}, %{second} e altro %{count}",
+          "other": "%{first}, %{second} e altri %{count}"
+        }
+      }
     }
   },
   "main": {
@@ -1172,9 +1308,30 @@
     "actionsFor": "Azioni per %{name}",
     "archive": "Archivia",
     "unarchive": "Ripristina",
-    "editAccessibility": "Modifica %{name}",
+    "openAccessibility": "Apre il dettaglio di %{name}",
     "deleteTitle": "Eliminare %{name}?",
     "deleteMessage": "Viene eliminata anche tutta la cronologia dei valori. Archivialo invece per toglierlo dai totali e conservare la cronologia.",
+    "archiveInstead": "Archivia invece",
+    "budgetImpact": {
+      "separateTitle": "Separare %{name} dal budget?",
+      "returnTitle": "Rimettere %{name} nel budget?",
+      "leaving": {
+        "one": "%{count} movimento%{where} esce dal tuo budget.",
+        "other": "%{count} movimenti%{where} escono dal tuo budget."
+      },
+      "returning": {
+        "one": "%{count} movimento%{where} torna nel tuo budget.",
+        "other": "%{count} movimenti%{where} tornano nel tuo budget."
+      },
+      "from": "da %{month}",
+      "fromElided": "da %{month}",
+      "span": "%{from} a %{to}",
+      "moves": "%{title} passa da %{before} a %{after}.",
+      "unchanged": "%{title} non cambia.",
+      "confirm": "Conferma",
+      "only": "di %{month}",
+      "onlyElided": "di %{month}"
+    },
     "hideArchived": "Nascondi gli archiviati",
     "showArchived": "Mostra gli archiviati (%{count})",
     "updated": "Aggiornato %{when}",
@@ -1193,22 +1350,16 @@
       "one": "%{count} anno fa",
       "other": "%{count} anni fa"
     },
-    "whenMatching": "%{line} · all'allineamento",
+    "whenMatching": "%{line} · al confronto",
+    "sinceEntry": "%{amount} dal tuo inserimento del %{date}",
+    "sinceEntryDebt": "%{category} · %{amount} dal tuo inserimento del %{date}",
     "badgeOverdraft": "Scoperto",
     "badgeExcluded": "Fuori dal totale",
-    "suggestion": {
-      "propose": "Propongo %{amount}",
-      "dismiss": "Scarta",
-      "apply": "Applica",
-      "saved": "%{amount} di risparmio spuntato dall'ultimo valore",
-      "drawn": "%{amount} di entrata prelevata dall'ultimo valore",
-      "repaid": "%{amount} di rimborso spuntato dall'ultimo valore"
-    },
     "form": {
       "addTitle": "Aggiungi al mio patrimonio",
       "currency": "Valuta",
       "editTitle": "Modifica %{name}",
-      "lastValue": "Ultimo valore: %{amount}, il %{date}",
+      "lastValue": "Il tuo ultimo inserimento: %{amount}, il %{date}",
       "value": "Valore attuale",
       "overdraft": "Saldo negativo (scoperto)",
       "namePlaceholder": "Conto UBS, Leasing…",
@@ -1219,7 +1370,21 @@
       "type": "Tipo",
       "otherType": "Altro tipo…",
       "save": "Salva",
-      "create": "Aggiungi"
+      "create": "Aggiungi",
+      "countsInBudget": "Conta nel mio budget del mese",
+      "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
+      "separatedDefaultWarning": "%{name} non sarà più il tuo conto predefinito",
+      "impactError": "Impossibile calcolare l'effetto sul tuo budget. Riprova.",
+      "fundedFrom": "Questi soldi sono su uno dei tuoi conti?",
+      "fundedNone": "No",
+      "fundedSentence": "%{name} passerà da %{before} a %{after}",
+      "holdingAccount": "I suoi soldi sono su",
+      "holdingAccountHint": "Il conto del budget dove si trovano questi soldi in banca.",
+      "fundedFromBudget": "Questi soldi contano già nel tuo budget?",
+      "fundedFromBudgetYes": "Sì",
+      "fundedFromBudgetNo": "No",
+      "fundedFromBudgetYesEffect": "Lo registro come spesa questo mese: il tuo disponibile scende di %{amount}.",
+      "fundingNeedsBudget": "Questo mese non ha ancora un budget: crealo prima, oppure rispondi «No»."
     },
     "starter": {
       "accounts": "Conti",
@@ -1255,7 +1420,7 @@
         },
         "update": {
           "title": "Tienilo aggiornato con un tocco",
-          "body": "Un valore cambia? Lo aggiorni. E quando metti da parte dei soldi nel tuo budget, ti propongo di aggiungerli qui.",
+          "body": "Un valore cambia? Lo aggiorni. E quando spunti dei soldi messi da parte nel tuo budget, li aggiungo qui.",
           "scene": "Esempio: i risparmi passano da %{before} a %{after}, il patrimonio netto sale a %{netAfter}."
         }
       },
@@ -1269,7 +1434,101 @@
       },
       "updatedLongAgo": "Aggiornato 2 mesi fa",
       "updatedToday": "Aggiornato oggi",
-      "budgetHint": "%{amount} messi da parte nel tuo budget → ti propongo +%{amount} qui."
+      "budgetHint": "%{amount} messi da parte e spuntati nel tuo budget → +%{amount} qui."
+    },
+    "link": {
+      "ownLabel": "Versato su",
+      "oweLabel": "Debito rimborsato",
+      "drawnLabel": "Prelevata da",
+      "drawnFrom": "Presa da",
+      "expenseSuggestion": "Se questi %{amount} pagano l'affitto o la spesa, è una Spesa.",
+      "makeExpense": "Trasformala in Spesa"
+    },
+    "account": {
+      "label": "Account",
+      "none": "Nessuno",
+      "defaultLabel": "Conto predefinito",
+      "defaultBadge": "Predefinito",
+      "defaultSection": "Il mio budget",
+      "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
+      "setDefault": "Usa come predefinito nel budget",
+      "unsetDefault": "Non usare più come predefinito",
+      "separatedGroup": "Separati dal budget",
+      "separatedBadge": "Separato dal budget"
+    },
+    "separatedGuide": {
+      "help": "Come funziona?",
+      "next": "Avanti",
+      "skip": "Salta",
+      "done": "Capito",
+      "stepOf": "Passo %{current} di %{total}",
+      "sample": {
+        "account": "Conto cointestato",
+        "rent": "Affitto",
+        "share": "La tua quota"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Soldi da seguire, non da spendere",
+          "body": "Un conto cointestato, i soldi di un cantiere: lo seguo qui, ma non conta nel tuo disponibile.",
+          "example": "Esempio: disponibile da spendere %{available}, conto cointestato %{account}, separato dal budget."
+        },
+        "spend": {
+          "title": "Le sue spese toccano solo questo conto",
+          "body": "Scegli il conto cointestato per il tuo affitto di %{rent}: scende, il tuo disponibile non si muove.",
+          "example": "Esempio: l'affitto di %{rent} porta il conto cointestato da %{from} a %{to}, il tuo disponibile non si muove."
+        },
+        "share": {
+          "title": "La tua quota esce dal tuo budget",
+          "body": "La tua quota di %{share} è una spesa del tuo budget, versata sul conto cointestato: il tuo disponibile scende una volta, il conto cointestato sale.",
+          "example": "Esempio: la tua quota di %{share} porta il tuo disponibile da %{availableFrom} a %{availableTo} e il conto cointestato da %{accountFrom} a %{accountTo}."
+        }
+      }
+    },
+    "detail": {
+      "back": "Torna a Il mio patrimonio",
+      "history": "Cronologia",
+      "recorded": "Valore registrato",
+      "superseded": "Già compreso nel tuo inserimento del %{date}",
+      "nothingSince": "Non hai spuntato niente dal tuo inserimento del %{date}.",
+      "loadError": "Impossibile caricare questa cronologia, riprova",
+      "loadMoreError": "Impossibile caricare il resto, riprova",
+      "notFound": "Questo elemento non è più disponibile",
+      "monthEnd": "Fine %{month}: %{amount}",
+      "monthEndAccessibility": "Fine %{month}: %{amount}, se questo mese tutto va come previsto"
+    },
+    "transfer": {
+      "action": "Registra un bonifico",
+      "editTitle": "Modifica bonifico",
+      "subtitle": "Registra un bonifico già fatto in banca. Non invio denaro.",
+      "amount": "Importo",
+      "date": "Data",
+      "from": "Da",
+      "to": "A",
+      "submit": "Registra bonifico",
+      "noAccount": "Nessun conto disponibile",
+      "deletedAccount": "Conto eliminato",
+      "hint": {
+        "separatedNotOffered": "I conti separati dal budget non vengono proposti. Per mettere denaro su uno di essi, aggiungi nel tuo budget una spesa o un risparmio versato su quel conto.",
+        "budgetNotOffered": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da %{name}.",
+        "budgetNotOfferedElided": "I conti del tuo budget non vengono proposti. Per riportare questo denaro nel tuo budget, aggiungi un'entrata prelevata da %{name}.",
+        "noOtherInCurrency": "Nessun altro conto in %{currency}."
+      },
+      "delete": "Elimina bonifico",
+      "deleteTitle": "Eliminare questo bonifico?",
+      "deleteLine": "Elimina riga",
+      "deleteLineTitle": "Eliminare questa riga?",
+      "icon": "Bonifico",
+      "label": {
+        "to": "Bonifico verso %{name}",
+        "from": "Bonifico da %{name}",
+        "fromElided": "Bonifico da %{name}",
+        "creation": "Apertura di %{name}",
+        "creationElided": "Apertura di %{name}",
+        "toDeleted": "Bonifico verso un conto eliminato",
+        "fromDeleted": "Bonifico da un conto eliminato",
+        "creationDeleted": "Apertura di un conto eliminato"
+      }
     }
   },
   "onboarding": {
@@ -1449,6 +1708,7 @@
         },
         "preferences": {
           "description": "Valuta, lingua, giorno di paga, promemoria",
+          "descriptionWithDefaultAccount": "Valuta, lingua, giorno di paga, conto predefinito, promemoria",
           "title": "Preferenze"
         },
         "privacy": {
@@ -1456,7 +1716,7 @@
           "title": "Informativa sulla privacy"
         },
         "security": {
-          "description": "Codice PIN, password, %{biometric}",
+          "description": "Codice PIN, password, biometria",
           "title": "Sicurezza"
         },
         "tags": {
@@ -1556,19 +1816,15 @@
     },
     "security": {
       "accessSection": "Accesso",
-      "biometric": {
-        "face": "Riconoscimento facciale",
-        "fingerprint": "Impronta digitale",
-        "generic": "Sblocco biometrico"
-      },
+      "biometric": "Sblocco biometrico",
       "biometricDescription": "Sblocca Pulpe senza inserire il codice PIN.",
       "biometricDisableAction": "Disattiva",
       "biometricDisableDescription": "Dovrai inserire il codice PIN a ogni sblocco.",
       "biometricDisableError": "Non è stato possibile disattivare lo sblocco biometrico. Riprova.",
-      "biometricDisableTitle": "Disattivare %{label}?",
-      "biometricDisabled": "%{label} disattivato",
+      "biometricDisableTitle": "Disattivare lo sblocco biometrico?",
+      "biometricDisabled": "Sblocco biometrico disattivato",
       "biometricEnableError": "Non è stato possibile attivare lo sblocco biometrico. Riprova.",
-      "biometricEnabled": "%{label} attivato",
+      "biometricEnabled": "Sblocco biometrico attivato",
       "biometricPrompt": "Sblocca Pulpe",
       "biometricSection": "Biometria",
       "confirmPasswordAction": "Conferma",
@@ -1817,8 +2073,6 @@
         "one": "Questo modello è usato da %{count} budget. I budget attuali e futuri possono seguire la tua modifica. Una previsione che hai cambiato a mano in un mese non si muove mai.",
         "other": "Questo modello è usato da %{count} budget. I budget attuali e futuri possono seguire la tua modifica. Una previsione che hai cambiato a mano in un mese non si muove mai."
       },
-      "availableImpact": "Disponibile: %{before} → %{after}",
-      "availableUnchanged": "Disponibile invariato.",
       "propagationTitle": "E i tuoi mesi già creati?",
       "save": "Salva",
       "templateOnly": "Solo modello",
@@ -1832,7 +2086,12 @@
         "one": "Previsione modificata — %{count} budget aggiornato",
         "other": "Previsione modificata — %{count} budget aggiornati"
       },
-      "updatedTemplateOnly": "Previsione modificata"
+      "updatedTemplateOnly": "Previsione modificata",
+      "start": {
+        "neutral": "Il disponibile iniziale del modello non cambia",
+        "over": "Il disponibile iniziale del modello scende di %{amount}",
+        "ok": "Il disponibile iniziale del modello sale di %{amount}"
+      }
     },
     "detail": {
       "addLine": "Aggiungi una previsione",
@@ -1915,7 +2174,7 @@
     "unlock": {
       "biometric": "Sblocca con la biometria",
       "forgot": "Codice dimenticato?",
-      "subtitle": "Sblocca i tuoi importi",
+      "subtitle": "Inserisci il tuo codice per aprire il tuo budget.",
       "greeting": "Ciao, %{name}",
       "greetingAnonymous": "Ciao"
     },

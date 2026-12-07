@@ -1,7 +1,42 @@
 import type { BudgetLine } from "pulpe-shared";
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
+
+import {
+  COMPTE_COMMUN,
+  COMPTE_COURANT,
+  contractAssets,
+  counterpartAccounts,
+  CREDIT_AUTO,
+  DUPONT,
+  LIVRET,
+  REVOLUT,
+} from "@/core/testing/net-worth-accounts";
 
 import { BudgetLineSheet } from "./budget-line-sheet";
+
+const mockRefetchStaleNetWorth = jest.fn();
+let mockAccounts: {
+  isFlagOn: boolean;
+  defaultAccountId: string | null;
+  assets: ReturnType<typeof contractAssets>;
+} = { isFlagOn: false, defaultAccountId: null, assets: contractAssets() };
+jest.mock("@/core/observability/feature-flags", () => ({
+  useFeatureFlag: () => mockAccounts.isFlagOn,
+}));
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  useNetWorth: () => ({ data: { assets: mockAccounts.assets } }),
+  refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
+}));
+jest.mock("@/core/user-settings/user-settings-queries", () => ({
+  useUserSettings: () => ({
+    data: { defaultAccountId: mockAccounts.defaultAccountId },
+  }),
+}));
+
+let mockDetails: unknown;
+jest.mock("@/features/budgets/budget-queries", () => ({
+  useBudgetDetails: () => ({ data: mockDetails }),
+}));
 
 const mockCreate = {
   mutate: jest.fn(),
@@ -32,146 +67,28 @@ jest.mock("../spread/spread-queries", () => ({
 jest.mock("react-native-quick-crypto", () => ({
   randomUUID: () => "spread-1",
 }));
+// Keys by default; the French text of the effect block and the counterpart
+// field, where a spec reads them.
+let mockIsFrench = false;
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    locale: "fr",
+    t: (key: string, options?: Record<string, unknown>) =>
+      mockIsFrench && /^(budgets\.impact|netWorth\.link)/.test(key)
+        ? jest
+            .requireActual("@/core/i18n/i18n")
+            .translateForLocale("fr", key, options)
+        : key,
+  }),
 }));
-jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/ui/theme", () => ({
-  SPACING: { md: 16, sm: 8, xxs: 2 },
+jest.mock("@/core/ui/haptics", () => ({
+  hapticSelection: jest.fn(),
+  hapticSuccess: jest.fn(),
 }));
-jest.mock("react-native-paper", () => {
-  const { Pressable, Text, TextInput } = jest.requireActual("react-native");
-  return {
-    Button: ({
-      children,
-      onPress,
-      disabled,
-      accessibilityLabel,
-    }: {
-      children: React.ReactNode;
-      onPress?: () => void;
-      disabled?: boolean;
-      accessibilityLabel?: string;
-    }) => (
-      <Pressable
-        onPress={onPress}
-        disabled={disabled}
-        accessibilityLabel={accessibilityLabel}
-      >
-        <Text>{children}</Text>
-      </Pressable>
-    ),
-    HelperText: ({ children }: { children: React.ReactNode }) => (
-      <Text>{children}</Text>
-    ),
-    Text,
-    TextInput: ({
-      label,
-      value,
-      onChangeText,
-    }: {
-      label: string;
-      value: string;
-      onChangeText: (value: string) => void;
-    }) => (
-      <TextInput
-        accessibilityLabel={label}
-        value={value}
-        onChangeText={onChangeText}
-      />
-    ),
-    useTheme: () => ({ colors: { onSurfaceVariant: "gray" } }),
-  };
-});
-jest.mock("@/core/ui/segmented-picker", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  return {
-    SegmentedPicker: ({
-      buttons,
-      onValueChange,
-    }: {
-      buttons: { label: string; value: string; disabled?: boolean }[];
-      onValueChange: (value: string) => void;
-    }) => (
-      <View>
-        {buttons.map((button) => (
-          <Pressable
-            key={button.value}
-            disabled={button.disabled}
-            accessibilityState={{ disabled: button.disabled === true }}
-            onPress={() => onValueChange(button.value)}
-          >
-            <Text>{button.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-    ),
-  };
-});
-jest.mock("@/core/ui/quick-amount-chips", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
-  return {
-    QuickAmountChips: ({
-      onSelect,
-    }: {
-      onSelect: (amount: number) => void;
-    }) => (
-      <Pressable accessibilityLabel="quick-15" onPress={() => onSelect(15)}>
-        <Text>15</Text>
-      </Pressable>
-    ),
-  };
-});
-jest.mock("@/core/ui/amount-field", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  return {
-    AmountField: ({ onChange }: { onChange: (amount: number) => void }) => (
-      <View>
-        {[120, 500].map((amount) => (
-          <Pressable
-            key={amount}
-            accessibilityLabel={`set-amount-${amount}`}
-            onPress={() => onChange(amount)}
-          >
-            <Text>{amount}</Text>
-          </Pressable>
-        ))}
-      </View>
-    ),
-  };
-});
-jest.mock("@/core/ui/sheet", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  return {
-    FormModal: ({
-      title,
-      children,
-      footer,
-      onDismiss,
-      isBusy,
-    }: {
-      title: string;
-      children: React.ReactNode;
-      footer: React.ReactNode;
-      onDismiss: () => void;
-      isBusy: boolean;
-    }) => (
-      <View>
-        <Text>{title}</Text>
-        <Text>{`busy:${isBusy}`}</Text>
-        {children}
-        {footer}
-        <Pressable
-          accessibilityLabel="dismiss-form"
-          disabled={isBusy}
-          onPress={onDismiss}
-        >
-          <Text>dismiss</Text>
-        </Pressable>
-      </View>
-    ),
-  };
-});
+jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual("react-native-safe-area-context"),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 jest.mock("../spread/components/spread-form-section", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
@@ -216,11 +133,19 @@ const baseProps = {
   currency: "CHF" as const,
   onSaved: jest.fn(),
 };
+const AMOUNT_LABEL = "common.amountInCurrency";
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockDetails = undefined;
+  mockIsFrench = false;
   for (const mutation of [mockCreate, mockUpdate, mockSpread])
     Object.assign(mutation, { isPending: false, isError: false });
+  mockAccounts = {
+    isFlagOn: false,
+    defaultAccountId: null,
+    assets: contractAssets(),
+  };
 });
 
 async function fill(
@@ -228,14 +153,23 @@ async function fill(
   amount = 120,
   name = "Loyer",
 ) {
-  await fireEvent.press(view.getByLabelText(`set-amount-${amount}`));
+  await fireEvent.changeText(view.getByLabelText(AMOUNT_LABEL), String(amount));
   await fireEvent.changeText(
     view.getByLabelText("budgets.mutations.name"),
     name,
   );
 }
 
-it("creates a forecast from the visible fields", async () => {
+it("rereads the stale accounts each time the sheet opens, so the impact is not computed from an old net worth", async () => {
+  const view = await render(
+    <BudgetLineSheet {...baseProps} isVisible={false} />,
+  );
+  expect(mockRefetchStaleNetWorth).not.toHaveBeenCalled();
+  await view.rerender(<BudgetLineSheet {...baseProps} isVisible />);
+  expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
+});
+
+it("creates a forecast and clears its amount for the next one", async () => {
   const view = await render(<BudgetLineSheet {...baseProps} />);
   await fill(view);
   await fireEvent.press(view.getByText("vocabulary.kind.saving"));
@@ -251,6 +185,15 @@ it("creates a forecast from the visible fields", async () => {
       recurrence: "one_off",
       isManuallyAdjusted: false,
     },
+    expect.any(Object),
+  );
+
+  await act(() => mockCreate.mutate.mock.calls[0][1].onSuccess());
+  expect(view.getByLabelText(AMOUNT_LABEL)).toHaveDisplayValue("");
+  await fill(view, 15);
+  await fireEvent.press(view.getByText("budgets.mutations.add"));
+  expect(mockCreate.mutate).toHaveBeenLastCalledWith(
+    expect.objectContaining({ amount: 15 }),
     expect.any(Object),
   );
 });
@@ -380,16 +323,419 @@ it("offers no spread to an income", async () => {
 });
 
 it("blocks dismissal while pending and keeps a rejected form editable", async () => {
-  Object.assign(mockCreate, { isPending: true, isError: true });
+  mockCreate.isPending = true;
   const view = await render(<BudgetLineSheet {...baseProps} />);
   await fill(view, 120, "Retry me");
-  await fireEvent.press(view.getByLabelText("dismiss-form"));
+  const close = view.getByRole("button", { name: "common.close" });
+  expect(close).toBeDisabled();
+  await fireEvent.press(close);
+  expect(baseProps.onDismiss).not.toHaveBeenCalled();
 
-  expect(view.getByText("busy:true")).toBeTruthy();
-  expect(view.getByText("budgets.mutations.forecast.error")).toBeTruthy();
-  expect(view.getByLabelText("budgets.mutations.name").props.value).toBe(
+  Object.assign(mockCreate, { isPending: false, isError: true });
+  await view.rerender(<BudgetLineSheet {...baseProps} />);
+  expect(view.getByText("budgets.mutations.forecast.error")).toBeOnTheScreen();
+  expect(close).toBeEnabled();
+  expect(view.getByLabelText("budgets.mutations.name")).toHaveDisplayValue(
     "Retry me",
   );
-  expect(baseProps.onDismiss).not.toHaveBeenCalled();
-  expect(mockCreate.mutate).not.toHaveBeenCalled();
+});
+
+describe("« Compte » (PUL-378)", () => {
+  const forecast = {
+    id: "line-1",
+    budgetId: "budget-1",
+    name: "Courses",
+    amount: 400,
+    kind: "expense",
+    recurrence: "one_off",
+    templateLineId: null,
+    savingsGoalId: null,
+    assetId: null,
+    accountId: COMPTE_COURANT,
+    sourceSavingsGoalId: null,
+    isManuallyAdjusted: false,
+  } as BudgetLine;
+
+  /** « Compte » is one field; its list opens in a sheet over the form. */
+  const openAccounts = (view: Awaited<ReturnType<typeof render>>) =>
+    fireEvent.press(view.getByTestId("account-field"));
+
+  beforeEach(() => {
+    mockAccounts = {
+      isFlagOn: true,
+      defaultAccountId: null,
+      assets: contractAssets(),
+    };
+  });
+
+  it("CA1 lists the elements, and CA2 hides them with the flag off", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await openAccounts(view);
+    for (const name of ["Compte courant", "Revolut", "Livret", "Leasing"]) {
+      expect(view.getByText(name)).toBeTruthy();
+    }
+
+    mockAccounts = { ...mockAccounts, isFlagOn: false };
+    const off = await render(<BudgetLineSheet {...baseProps} />);
+    expect(off.queryByTestId("account-field")).toBeNull();
+  });
+
+  it("CA2 sends no account with the flag off", async () => {
+    mockAccounts = { ...mockAccounts, isFlagOn: false };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("accountId");
+  });
+
+  it("CA3 creates on « Aucun » by default, and sends null", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: null,
+    });
+  });
+
+  it("CA29 prefills the default account, and CA23 gives the spread the same one", async () => {
+    mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    expect(
+      view.getByRole("button", {
+        name: "netWorth.account.label, Compte courant",
+      }),
+    ).toBeTruthy();
+    await fill(view);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: COMPTE_COURANT,
+    });
+
+    await fireEvent.press(view.getByText("budgets.detail.spread"));
+    await fireEvent.press(view.getByText("budgets.mutations.spread"));
+    expect(mockSpread.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: COMPTE_COURANT,
+    });
+  });
+
+  it("CA26 leaves the account out of an edit that does not touch it", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    await fill(view, 450, "Courses");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+
+    expect(mockUpdate.mutate.mock.calls[0][0]).not.toHaveProperty("accountId");
+  });
+
+  it("sends the account the edit moved to, « Aucun » as null", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    await openAccounts(view);
+    await fireEvent.press(view.getByText("Revolut"));
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: REVOLUT,
+    });
+
+    await openAccounts(view);
+    await fireEvent.press(view.getByTestId("account-none"));
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[1][0]).toMatchObject({
+      accountId: null,
+    });
+  });
+
+  it("PUL-392 CA2 the « Compte » list does not offer the element the line already feeds", async () => {
+    const savings = {
+      ...forecast,
+      kind: "saving",
+      assetId: LIVRET,
+      accountId: null,
+    } as BudgetLine;
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={savings} />,
+    );
+    await openAccounts(view);
+
+    expect(view.queryByTestId(`account-${LIVRET}`)).toBeNull();
+    expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
+  });
+
+  it("CA24 an archived element is no longer offered, a debt still is", async () => {
+    mockAccounts = {
+      ...mockAccounts,
+      assets: contractAssets([{}, { archivedAt: "2026-11-02T00:00:00.000Z" }]),
+    };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await openAccounts(view);
+
+    expect(view.queryByText("Revolut")).toBeNull();
+    expect(view.getByText("Leasing")).toBeTruthy();
+  });
+});
+
+describe("Compte d'en face (PUL-392)", () => {
+  const FIELD = "counterpart-field";
+  const OWN = "netWorth.link.ownLabel";
+  const NONE = "netWorth.account.none";
+  const forecast = {
+    id: "line-1",
+    budgetId: "budget-1",
+    name: "Ma part",
+    amount: 1500,
+    kind: "expense",
+    recurrence: "fixed",
+    templateLineId: null,
+    savingsGoalId: null,
+    assetId: COMPTE_COMMUN,
+    accountId: COMPTE_COURANT,
+    sourceSavingsGoalId: null,
+    isManuallyAdjusted: false,
+  } as BudgetLine;
+  type View = Awaited<ReturnType<typeof render>>;
+  const press = (view: View, id: string) =>
+    fireEvent.press(view.getByTestId(id));
+  const pickAccount = async (view: View, id: string | null) => {
+    await press(view, "account-field");
+    await press(view, `account-${id ?? "none"}`);
+  };
+  const pickCounterpart = async (view: View, id: string | null) => {
+    await press(view, FIELD);
+    await press(view, `account-${id ?? "none"}`);
+  };
+  const kind = (view: View, value: string) =>
+    fireEvent.press(view.getByText(`vocabulary.kind.${value}`));
+
+  beforeEach(() => {
+    mockAccounts = {
+      isFlagOn: true,
+      defaultAccountId: null,
+      assets: counterpartAccounts(),
+    };
+  });
+
+  it("CA1 offers « Aucun », the debts, then the separated accounts, never Livret", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, COMPTE_COURANT);
+    await press(view, FIELD);
+
+    expect(view.getByRole("button", { name: `${OWN}, ${NONE}` })).toBeTruthy();
+    expect(view.getByTestId("account-none")).toBeTruthy();
+    for (const name of ["Crédit auto", "Chantier Dupont", "Compte commun"]) {
+      expect(view.getByText(name)).toBeTruthy();
+    }
+    expect(view.getByText("netWorth.account.separatedGroup")).toBeTruthy();
+    expect(view.getAllByText("netWorth.account.separatedBadge")).toHaveLength(
+      2,
+    );
+    expect(view.queryByText("Livret")).toBeNull();
+  });
+
+  it("CA2 an Épargne is paid into, a Revenu is drawn from, and the body carries assetId", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await kind(view, "saving");
+    await fill(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    expect(
+      view.getByRole("button", { name: `${OWN}, Compte commun` }),
+    ).toBeTruthy();
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+
+    await kind(view, "income");
+    expect(
+      view.getByRole("button", { name: /^netWorth\.link\.drawnLabel, / }),
+    ).toBeTruthy();
+    await pickCounterpart(view, DUPONT);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[1][0]).toMatchObject({
+      kind: "income",
+      assetId: DUPONT,
+    });
+  });
+
+  it("CA2 the flag off hides the field and keeps today's body", async () => {
+    mockAccounts = { ...mockAccounts, isFlagOn: false };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    expect(view.queryByTestId(FIELD)).toBeNull();
+    await fill(view);
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+  });
+
+  it("CA3 a separated « Compte » turns a Dépense into « Dette remboursée » and clears the counterpart", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await pickCounterpart(view, COMPTE_COMMUN);
+    await pickAccount(view, DUPONT);
+
+    expect(
+      view.getByRole("button", {
+        name: "netWorth.link.oweLabel, netWorth.account.none",
+      }),
+    ).toBeTruthy();
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      accountId: DUPONT,
+    });
+    expect(mockCreate.mutate.mock.calls[0][0]).not.toHaveProperty("assetId");
+  });
+
+  it("CA3 a separated « Compte » removes the field from an Épargne and a Revenu", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, DUPONT);
+    for (const value of ["saving", "income"]) {
+      await kind(view, value);
+      expect(view.queryByTestId(FIELD)).toBeNull();
+    }
+  });
+
+  it("CA4 CA11 shows the disponible, then each account in the way the money goes", async () => {
+    mockIsFrench = true;
+    mockDetails = {
+      budget: { rollover: 0 },
+      budgetLines: [
+        {
+          id: "salary",
+          budgetId: "budget-1",
+          name: "Salaire",
+          amount: 6000,
+          kind: "income",
+          recurrence: "fixed",
+          accountId: COMPTE_COURANT,
+          assetId: null,
+          checkedAt: null,
+        },
+      ],
+      transactions: [],
+      separatedAccounts: [],
+    };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await pickAccount(view, COMPTE_COURANT);
+    await fill(view, 1500, "Ma part");
+    await pickCounterpart(view, COMPTE_COMMUN);
+
+    const block = view.getByLabelText(/avant 5’000.00, après 3’500.00/);
+    const reading = block.props.accessibilityLabel as string;
+    expect(reading).toMatch(/6’000.00, 4’500.00/);
+    expect(reading.indexOf("Compte courant")).toBeLessThan(
+      reading.indexOf("Compte commun, avant 4’000.00, après 5’500.00"),
+    );
+  });
+
+  it("CA9 a change of nature keeps the counterpart from Dépense to Épargne, then clears it for a Revenu", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    await kind(view, "saving");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      kind: "saving",
+      assetId: COMPTE_COMMUN,
+    });
+
+    await kind(view, "income");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[1][0]).toEqual({
+      id: "line-1",
+      kind: "income",
+      assetId: null,
+    });
+  });
+
+  it("CA14 an edit of the amount alone keeps the field and sends no assetId", async () => {
+    const view = await render(
+      <BudgetLineSheet {...baseProps} line={forecast} />,
+    );
+    expect(
+      view.getByRole("button", { name: `${OWN}, Compte commun` }),
+    ).toBeTruthy();
+    await fill(view, 1600, "Ma part");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      amount: 1600,
+    });
+  });
+
+  it("CA13 a saved Revenu shows its origin read-only and sends no assetId", async () => {
+    const income = {
+      ...forecast,
+      kind: "income",
+      assetId: DUPONT,
+    } as BudgetLine;
+    const view = await render(<BudgetLineSheet {...baseProps} line={income} />);
+    expect(
+      view.getByText("netWorth.link.drawnFrom · Chantier Dupont"),
+    ).toBeTruthy();
+    expect(view.queryByTestId(FIELD)).toBeNull();
+
+    await press(view, "account-field");
+    expect(view.queryByText("Chantier Dupont")).toBeNull();
+    await press(view, `account-${COMPTE_COURANT}`);
+
+    await fill(view, 1600, "Ma part");
+    await fireEvent.press(view.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "line-1",
+      amount: 1600,
+    });
+  });
+
+  it("PUL-392 CA2 the counterpart list never offers the « Compte », and the « Compte » list never offers the counterpart", async () => {
+    mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await kind(view, "saving");
+    await press(view, FIELD);
+    expect(view.queryByTestId(`account-${COMPTE_COURANT}`)).toBeNull();
+    expect(view.getByTestId(`account-${LIVRET}`)).toBeTruthy();
+    await press(view, `account-${LIVRET}`);
+
+    await press(view, "account-field");
+    expect(view.queryByTestId(`account-${LIVRET}`)).toBeNull();
+    expect(view.getByTestId(`account-${COMPTE_COURANT}`)).toBeTruthy();
+  });
+
+  it("CA10 offers to make a separated Épargne an Expense, and keeps the amount, « Compte » and link", async () => {
+    mockIsFrench = true;
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fireEvent.press(view.getByText("vocabulary.kind.saving"));
+    await pickAccount(view, COMPTE_COURANT);
+    await fill(view, 1500, "Ma part");
+    await pickCounterpart(view, COMPTE_COMMUN);
+    expect(
+      view.getByText(
+        "Si ces 1’500.00 paient un loyer ou des courses, c'est une Dépense.",
+      ),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("En faire une Dépense"));
+    await fireEvent.press(view.getByText("budgets.mutations.add"));
+    expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
+      kind: "expense",
+      amount: 1500,
+      accountId: COMPTE_COURANT,
+      assetId: COMPTE_COMMUN,
+    });
+  });
+
+  it("CA16 a spread carries the counterpart", async () => {
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view);
+    await pickCounterpart(view, CREDIT_AUTO);
+    await fireEvent.press(view.getByText("budgets.detail.spread"));
+    await fireEvent.press(view.getByText("budgets.mutations.spread"));
+
+    expect(mockSpread.mutate.mock.calls[0][0]).toMatchObject({
+      assetId: CREDIT_AUTO,
+    });
+  });
 });

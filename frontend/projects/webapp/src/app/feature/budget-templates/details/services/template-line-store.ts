@@ -3,7 +3,12 @@ import { cachedMutation } from 'ngx-ziflux';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
+import { PostHogService } from '@core/analytics/posthog';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
+  FEATURE_FLAGS,
+  movementSide,
+  separatedAccountIds,
   type TemplateLine,
   type TemplateLineCreateWithoutTemplateId,
   type TemplateLineUpdateWithId,
@@ -30,6 +35,8 @@ export interface TemplateLineFormInput {
   savingsGoalId?: string | null;
   /** Absent with the `net_worth` flag off: the payload then carries no `assetId`. */
   assetId?: string | null;
+  /** Absent with the `net_worth` flag off on an edit: the line keeps its account. */
+  accountId?: string | null;
   originalAmount?: number;
   originalCurrency?: SupportedCurrency;
   targetCurrency?: SupportedCurrency;
@@ -44,6 +51,12 @@ export class TemplateLineStore {
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
   readonly #templateDetailsStore = inject(TemplateDetailsStore);
   readonly #logger = inject(Logger);
+  // Nothing to fetch with the flag off: only the sections tell which accounts are separated.
+  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
 
   readonly #createMutation = cachedMutation<
     {
@@ -65,19 +78,12 @@ export class TemplateLineStore {
         propagateToBudgets,
       }),
     onMutate: ({ tempId, payload }) => {
-      const optimisticLine = this.#buildOptimisticLine(tempId, payload);
-      this.#patchLines([
-        ...this.#templateDetailsStore.templateLines(),
-        optimisticLine,
-      ]);
+      this.#place(null, this.#buildOptimisticLine(tempId, payload));
     },
     onSuccess: (response, { tempId }) => {
       const created = response.data.created[0];
       if (!created) return;
-      const lines = this.#templateDetailsStore
-        .templateLines()
-        .map((line) => (line.id === tempId ? created : line));
-      this.#patchLines(lines);
+      this.#place(tempId, created);
       this.#invalidateBudgetsIfPropagated(response.data.propagation);
     },
     onError: (err) => {
@@ -105,26 +111,20 @@ export class TemplateLineStore {
         propagateToBudgets,
       }),
     onMutate: ({ payload }) => {
-      const patched = this.#templateDetailsStore.templateLines().map((line) =>
-        line.id === payload.id
-          ? {
-              ...line,
-              ...payload,
-              updatedAt: new Date().toISOString(),
-            }
-          : line,
-      );
-      this.#patchLines(patched);
+      const existing = this.#allLines().find((line) => line.id === payload.id);
+      if (!existing) return;
+      this.#place(payload.id, {
+        ...existing,
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      });
     },
     onSuccess: (response, { payload }) => {
       const updated = response.data.updated.find(
         (line) => line.id === payload.id,
       );
       if (!updated) return;
-      const lines = this.#templateDetailsStore
-        .templateLines()
-        .map((line) => (line.id === updated.id ? updated : line));
-      this.#patchLines(lines);
+      this.#place(updated.id, updated);
       this.#invalidateBudgetsIfPropagated(response.data.propagation);
     },
     onError: (err) => {
@@ -152,11 +152,7 @@ export class TemplateLineStore {
         propagateToBudgets,
       }),
     onMutate: ({ lineId }) => {
-      this.#patchLines(
-        this.#templateDetailsStore
-          .templateLines()
-          .filter((line) => line.id !== lineId),
-      );
+      this.#place(lineId, null);
     },
     onSuccess: (response) => {
       this.#invalidateBudgetsIfPropagated(response.data.propagation);
@@ -194,6 +190,7 @@ export class TemplateLineStore {
       tagIds: input.tagIds ?? [],
       savingsGoalId: input.savingsGoalId ?? null,
       ...(input.assetId !== undefined ? { assetId: input.assetId } : {}),
+      ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
       ...this.#extractCurrencyFields(input),
     };
 
@@ -224,12 +221,78 @@ export class TemplateLineStore {
     }
   }
 
-  #patchLines(lines: TemplateLine[]): void {
+  #allLines(): TemplateLine[] {
+    const current = this.#templateDetailsStore.rawDetails();
+    return [
+      ...(current?.transactions ?? []),
+      ...(current?.separatedAccounts?.flatMap((section) => section.lines) ??
+        []),
+    ];
+  }
+
+  /**
+   * Replaces the line `removeId` by `line`, in the section its account puts it
+   * in: a separated line must not count in the template totals before the
+   * reload.
+   */
+  #place(removeId: string | null, line: TemplateLine | null): void {
     const current = this.#templateDetailsStore.rawDetails();
     if (!current) return;
+    const keep = (lines: TemplateLine[]) =>
+      lines.filter((candidate) => candidate.id !== removeId);
+    // A line that stays on its side keeps its position until the reload.
+    const put = (
+      lines: TemplateLine[],
+      original: TemplateLine[],
+      placed: TemplateLine,
+    ) => {
+      const index = original.findIndex(
+        (candidate) => candidate.id === removeId,
+      );
+      lines.splice(index < 0 ? lines.length : index, 0, placed);
+    };
+    const assets = this.#netWorth?.value()?.assets ?? [];
+    const sections = (current.separatedAccounts ?? []).map((section) => ({
+      ...section,
+      lines: keep(section.lines),
+    }));
+    const budgetLines = keep(current.transactions);
+
+    if (line) {
+      const separatedIds = new Set([
+        ...separatedAccountIds(assets),
+        ...sections.map((section) => section.accountId),
+      ]);
+      if (movementSide(line, separatedIds, new Map()) === 'budget') {
+        put(budgetLines, current.transactions, line);
+      } else {
+        const accountId = line.accountId as string;
+        const section = sections.find((s) => s.accountId === accountId);
+        if (section) {
+          put(
+            section.lines,
+            current.separatedAccounts?.find((s) => s.accountId === accountId)
+              ?.lines ?? [],
+            line,
+          );
+        } else {
+          sections.push({
+            accountId,
+            accountName:
+              assets.find((asset) => asset.id === accountId)?.name ?? '',
+            lines: [line],
+          });
+          sections.sort((a, b) =>
+            a.accountName.localeCompare(b.accountName, 'fr'),
+          );
+        }
+      }
+    }
+
     this.#templateDetailsStore.setDetails({
       ...current,
-      transactions: lines,
+      transactions: budgetLines,
+      separatedAccounts: sections.filter((section) => section.lines.length > 0),
     });
   }
 
@@ -244,6 +307,7 @@ export class TemplateLineStore {
       templateId: template?.id ?? '',
       savingsGoalId: payload.savingsGoalId ?? null,
       assetId: payload.assetId ?? null,
+      accountId: payload.accountId ?? null,
       name: payload.name,
       amount: payload.amount,
       kind: payload.kind,
@@ -267,6 +331,7 @@ export class TemplateLineStore {
       kind: input.kind,
       savingsGoalId: input.savingsGoalId ?? null,
       ...(input.assetId !== undefined ? { assetId: input.assetId } : {}),
+      ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
       recurrence: 'fixed',
       description: '',
       tagIds: input.tagIds ?? [],

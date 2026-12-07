@@ -887,6 +887,8 @@ export const savingsGoalDeletionBudgetLineSchema = z.object({
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   updatedAt: z.iso.datetime({ offset: true }),
   transactions: z.array(z.lazy(() => transactionSchema)),
+  /** Sur un compte séparé du budget : supprimée, elle ne libère aucun disponible (PUL-389). */
+  separated: z.boolean().default(false),
 });
 export type SavingsGoalDeletionBudgetLine = z.infer<
   typeof savingsGoalDeletionBudgetLineSchema
@@ -970,11 +972,14 @@ export const budgetLineSchema = z.object({
   templateLineId: z.uuid().nullable(),
   // Lien optionnel vers un objectif, autorisé uniquement pour kind=saving.
   savingsGoalId: z.uuid().nullable(),
-  // Lien optionnel vers un avoir (own pour épargne et revenu) ou une dette (owe
-  // pour dépense), indépendant du lien objectif. Absent d'un PATCH = lien gardé.
+  // Lien optionnel vers un avoir (own pour épargne, revenu et dépense) ou une
+  // dette (owe pour dépense), indépendant du lien objectif. Absent d'un PATCH = lien gardé.
   // Absent d'une réponse = aucun lien : un backend plus ancien ne l'envoie pas
   // pendant le déploiement.
   assetId: z.uuid().nullable().default(null),
+  // Compte d'où part ou où arrive le mouvement (PUL-378), avoir ou dette,
+  // distinct de `assetId`. Absent d'une réponse = aucun compte (backend ancien).
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
@@ -1035,6 +1040,8 @@ const budgetLineCreateBaseSchema = z.strictObject({
   templateLineId: z.uuid().nullable().optional(),
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
+  // Absent en mise à jour = compte gardé (PUL-378) ; `null` = aucun compte.
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
@@ -1176,6 +1183,7 @@ export const budgetLineSpreadCreateSchema = z
     kind: transactionKindSchema.exclude(['income']),
     savingsGoalId: z.uuid().nullable().optional(),
     assetId: z.uuid().nullable().optional(),
+    accountId: z.uuid().nullable().optional(),
     mode: z.enum(['perMonth', 'total']),
     months: z
       .array(spreadFromExistingPeriodSchema)
@@ -1539,6 +1547,9 @@ export const transactionSchema = z.object({
   id: z.uuid(),
   budgetId: z.uuid(),
   budgetLineId: z.uuid().nullable(),
+  // Compte du mouvement (PUL-378), toujours nul sur un mouvement rattaché à une
+  // prévision : il suit le compte de sa prévision. Absent = aucun compte.
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
@@ -1574,6 +1585,8 @@ export const transactionCreateSchema = z
     id: z.uuid().optional(),
     budgetId: z.uuid(),
     budgetLineId: z.uuid().nullable().optional(),
+    // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
+    accountId: z.uuid().nullable().optional(),
     name: z.string().min(1).max(100).trim(),
     amount: z.number().positive(),
     kind: transactionKindSchema,
@@ -1637,6 +1650,8 @@ export const transactionCreateSchema = z
 export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 
 export const transactionUpdateSchema = z.strictObject({
+  // absent = compte gardé ; `null` = aucun ; ignoré sur un mouvement rattaché
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim().optional(),
   amount: z.number().positive().optional(),
   kind: transactionKindSchema.optional(),
@@ -1855,6 +1870,8 @@ export const transactionImportBudgetLineSchema = z.object({
   name: z.string(),
   kind: transactionKindSchema,
   amount: z.number().nonnegative(),
+  /** Le compte séparé du budget de la prévision, `null` côté budget (PUL-389). */
+  separatedAccountName: z.string().nullable().default(null),
 });
 export type TransactionImportBudgetLine = z.infer<
   typeof transactionImportBudgetLineSchema
@@ -2006,6 +2023,9 @@ export const templateLineSchema = z.object({
   // budget lines like the goal link. Missing from a response means no link: an
   // older backend omits it while it deploys.
   assetId: z.uuid().nullable().default(null),
+  // Account the movement leaves or reaches (PUL-378), copied onto the budget
+  // lines like `assetId`. Missing from a response means no account.
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
@@ -2027,6 +2047,7 @@ export const templateLineCreateSchema = z.strictObject({
   templateId: z.uuid(),
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
@@ -2050,6 +2071,7 @@ export type TemplateLineCreate = z.infer<typeof templateLineCreateSchema>;
 export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
@@ -2102,6 +2124,7 @@ export type BudgetTemplateUpdate = z.infer<typeof budgetTemplateUpdateSchema>;
 export const templateLineUpdateSchema = z.strictObject({
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
+  accountId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim().optional(),
   amount: z.number().positive().optional(),
   kind: transactionKindSchema.optional(),
@@ -2249,12 +2272,57 @@ export const driftHistorySchema = z.object({
 });
 export type DriftHistory = z.infer<typeof driftHistorySchema>;
 
+/**
+ * Les mouvements d'un compte séparé du budget pour un mois (PUL-389). Ils
+ * sortent de `budgetLines` et `transactions`, que les apps déjà installées
+ * additionnent : leur disponible reste juste. Un réel rattaché à une prévision
+ * suit le compte de sa prévision.
+ */
+export const separatedAccountMovementsSchema = z.object({
+  accountId: z.uuid(),
+  accountName: z.string(),
+  budgetLines: z.array(budgetLineSchema),
+  transactions: z.array(transactionSchema),
+});
+export type SeparatedAccountMovements = z.infer<
+  typeof separatedAccountMovementsSchema
+>;
+
+/**
+ * Les mouvements encore à pointer des comptes séparés pour un mois avant le
+ * mois demandé : du plus récent au plus ancien, seulement ce qui reste à
+ * pointer.
+ */
+export const earlierSeparatedMonthSchema = z.object({
+  budgetId: z.uuid(),
+  month: z.number().int().min(1).max(12),
+  year: z.number().int(),
+  separatedAccounts: z.array(separatedAccountMovementsSchema),
+});
+export type EarlierSeparatedMonth = z.infer<typeof earlierSeparatedMonthSchema>;
+
+export const earlierSeparatedMovementsResponseSchema = createSuccessResponse(
+  z.array(earlierSeparatedMonthSchema),
+);
+export type EarlierSeparatedMovementsResponse = z.infer<
+  typeof earlierSeparatedMovementsResponseSchema
+>;
+
+/**
+ * Une section par compte séparé ayant un mouvement ce mois (archivé compris),
+ * triée par nom. Absent d'un serveur plus ancien = aucune.
+ */
+const separatedAccountsSchema = z
+  .array(separatedAccountMovementsSchema)
+  .default([]);
+
 // Budget details response schema - aggregates budget with its transactions and budget lines
 export const budgetDetailsResponseSchema = createSuccessResponse(
   z.object({
     budget: budgetSchema,
     transactions: z.array(transactionSchema),
     budgetLines: z.array(budgetLineSchema),
+    separatedAccounts: separatedAccountsSchema,
     history: driftHistorySchema.nullable(),
     /** Learned 1-based budget-period checking day per current monthly forecast; absent on older servers. */
     checkingDays: z
@@ -2271,6 +2339,7 @@ export const budgetWithDetailsSchema = budgetSchema.extend({
   previousBudgetId: z.string().uuid().nullable(),
   transactions: z.array(transactionSchema),
   budgetLines: z.array(budgetLineSchema),
+  separatedAccounts: separatedAccountsSchema,
 });
 export type BudgetWithDetails = z.infer<typeof budgetWithDetailsSchema>;
 
@@ -2474,6 +2543,27 @@ export type TemplateLineListResponse = z.infer<
   typeof templateLineListResponseSchema
 >;
 
+/** Les lignes d'un modèle dont le compte est séparé du budget (PUL-389). */
+export const separatedTemplateLinesSchema = z.object({
+  accountId: z.uuid(),
+  accountName: z.string(),
+  lines: z.array(templateLineSchema),
+});
+export type SeparatedTemplateLines = z.infer<
+  typeof separatedTemplateLinesSchema
+>;
+
+/**
+ * GET /v1/budget-templates/:id/lines : `data` ne garde que les lignes du
+ * budget, que les apps déjà installées additionnent ; les autres passent dans
+ * `separatedAccounts`, une entrée par compte, triée par nom.
+ */
+export const templateLinesResponseSchema =
+  templateLineListResponseSchema.extend({
+    separatedAccounts: z.array(separatedTemplateLinesSchema).default([]),
+  });
+export type TemplateLinesResponse = z.infer<typeof templateLinesResponseSchema>;
+
 export const templateLineDeleteResponseSchema = deleteResponseSchema;
 export type TemplateLineDeleteResponse = z.infer<
   typeof templateLineDeleteResponseSchema
@@ -2537,6 +2627,8 @@ export const updateUserSettingsSchema = z
     currency: supportedCurrencySchema.optional(),
     showCurrencySelector: z.boolean().optional(),
     locale: supportedLocaleSchema.optional(),
+    // Absent = compte par défaut gardé (PUL-378) ; `null` le retire.
+    defaultAccountId: z.uuid().nullable().optional(),
   })
   .refine(
     ({ locale, payDayOfMonth, currency, showCurrencySelector }) =>
@@ -2553,6 +2645,9 @@ export const userSettingsSchema = z.object({
   currency: supportedCurrencySchema.default('CHF'),
   showCurrencySelector: z.boolean().default(false),
   locale: supportedLocaleSchema.optional(),
+  // Compte rattaché aux mouvements créés sans compte (PUL-378). Absent d'une
+  // réponse = aucun (backend ancien).
+  defaultAccountId: z.uuid().nullable().optional(),
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 
@@ -3098,13 +3193,23 @@ export const assetRecordSchema = z.object({
   direction: assetDirectionSchema,
   inPulpe: z.boolean(),
   archivedAt: z.iso.datetime({ offset: true }).nullable(),
+  /**
+   * « Séparé du budget » (PUL-389) : ses mouvements ne font bouger que sa
+   * valeur, jamais un total du budget. Absent d'un serveur plus ancien = non.
+   */
+  separatedFromBudget: z.boolean().default(false),
+  /**
+   * « Son argent est sur » : le compte du budget où cet argent se trouve à la
+   * banque ; absent d'un serveur plus ancien = aucun.
+   */
+  holdingAccountId: z.uuid().nullable().optional(),
 });
 export type AssetRecord = z.infer<typeof assetRecordSchema>;
 
 /**
- * Valeur que proposent les Prévisions pointées depuis la dernière photo de
- * l'avoir (ou depuis le dernier « Écarter »). Les deux montants sont dans la
- * devise de l'avoir ; `delta` est signé (une dette qui se rembourse baisse).
+ * @deprecated Toujours `null` depuis PUL-377 : la valeur suit ce qui est pointé,
+ * il n'y a plus rien à appliquer. Gardé parce que iOS 1.14.x et Android lisent
+ * la clé ; à retirer quand plus aucune version installée ne la lit.
  */
 export const assetSuggestionSchema = z.object({
   delta: z.number(),
@@ -3113,15 +3218,20 @@ export const assetSuggestionSchema = z.object({
 export type AssetSuggestion = z.infer<typeof assetSuggestionSchema>;
 
 /**
- * Avoir tel que lu sur la page. `latestValue` est dans la devise de l'avoir ;
- * `convertedValue` est en devise de base au taux du jour, `null` quand aucun
- * taux n'est disponible (l'avoir est alors hors des totaux). `suggestion` est
- * `null` quand rien ne la justifie (avoir archivé, aucun taux, rien de pointé).
+ * Avoir tel que lu sur la page, montants dans la devise de l'avoir.
+ * `latestValue` est la valeur à jour : la dernière saisie (`recordedValue`,
+ * datée `latestRecordedAt`) plus ce qui a été pointé depuis. Le nom reste
+ * celui de la dernière saisie parce que iOS 1.14.x et Android l'affichent.
+ * Archivé ou sans taux, la valeur à jour est la dernière saisie.
+ * `convertedValue` est la valeur à jour en devise de base au taux du jour,
+ * `null` quand aucun taux n'est disponible (l'avoir est alors hors des totaux).
  */
 export const assetSchema = assetRecordSchema.extend({
   latestValue: z.number(),
+  recordedValue: z.number(),
   latestRecordedAt: z.iso.datetime({ offset: true }),
   convertedValue: z.number().nullable(),
+  /** @deprecated Toujours `null`, voir `assetSuggestionSchema`. */
   suggestion: assetSuggestionSchema.nullable(),
 });
 export type Asset = z.infer<typeof assetSchema>;
@@ -3144,6 +3254,14 @@ export const netWorthSchema = z.object({
   totals: netWorthTotalsSchema,
   categories: z.array(assetCategorySchema),
   assets: z.array(assetSchema),
+  /**
+   * Taux du jour par devise étrangère : combien d'unités de la devise de base
+   * vaut une unité. La devise de base est absente (taux 1), une devise sans
+   * taux aussi. C'est le taux de `convertedValue`.
+   */
+  rates: z
+    .partialRecord(supportedCurrencySchema, z.number().positive())
+    .default({}),
 });
 export type NetWorth = z.infer<typeof netWorthSchema>;
 
@@ -3155,6 +3273,17 @@ export const assetCreateSchema = z.strictObject({
   inPulpe: z.boolean().default(false),
   /** Première photo de l'avoir. */
   value: assetValueSchema,
+  separatedFromBudget: z.boolean().default(false),
+  /** Compte du budget dont l'argent ouvre ce compte séparé (CA11). */
+  fundedFromAssetId: z.uuid().optional(),
+  /** « Son argent est sur » : compte séparé `own` seulement, contrôlé par l'API. */
+  holdingAccountId: z.uuid().optional(),
+  /**
+   * Réponse à « Cet argent compte-t-il déjà dans ton budget ? » : oui note une
+   * Dépense pointée ce mois-ci au lieu de la ligne de création ; l'API
+   * l'exige quand `offersBudgetFunding` est vrai et le refuse sinon.
+   */
+  fundedFromBudget: z.boolean().optional(),
 });
 export type AssetCreate = z.infer<typeof assetCreateSchema>;
 
@@ -3165,6 +3294,8 @@ export const assetUpdateSchema = z
     categoryId: z.uuid().optional(),
     inPulpe: z.boolean().optional(),
     archived: z.boolean().optional(),
+    separatedFromBudget: z.boolean().optional(),
+    holdingAccountId: z.uuid().nullable().optional(),
   })
   // Un patch vide ne touche aucune ligne : l'API répondrait « avoir introuvable ».
   .refine((patch) => Object.keys(patch).length > 0, {
@@ -3185,6 +3316,61 @@ export const assetSnapshotsCreateSchema = z.strictObject({
     ),
 });
 export type AssetSnapshotsCreate = z.infer<typeof assetSnapshotsCreateSchema>;
+
+/**
+ * Un virement relie deux comptes « ce que j'ai » de même côté et de même
+ * devise ; `amount` est dans cette devise. Un compte supprimé laisse `null`.
+ * `isCreation` : la ligne « Création de … » d'un compte séparé financé.
+ */
+export const assetTransferSchema = z.object({
+  id: z.uuid(),
+  fromAssetId: z.uuid().nullable(),
+  toAssetId: z.uuid().nullable(),
+  amount: z.number().positive(),
+  transferredAt: z.iso.datetime({ offset: true }),
+  isCreation: z.boolean(),
+});
+export type AssetTransfer = z.infer<typeof assetTransferSchema>;
+
+export const assetTransferCreateSchema = z.strictObject({
+  fromAssetId: z.uuid(),
+  toAssetId: z.uuid(),
+  amount: z.number().positive(),
+  /** Absent : maintenant. */
+  transferredAt: z.iso.datetime({ offset: true }).optional(),
+});
+export type AssetTransferCreate = z.infer<typeof assetTransferCreateSchema>;
+
+export const assetTransferUpdateSchema = z
+  .strictObject({
+    fromAssetId: z.uuid().optional(),
+    toAssetId: z.uuid().optional(),
+    amount: z.number().positive().optional(),
+    /** `null` : maintenant. */
+    transferredAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  })
+  .refine((patch) => Object.keys(patch).length > 0, {
+    error: 'Au moins un champ à modifier est requis.',
+  });
+export type AssetTransferUpdate = z.infer<typeof assetTransferUpdateSchema>;
+
+export const assetTransferResponseSchema =
+  createSuccessResponse(assetTransferSchema);
+export type AssetTransferResponse = z.infer<typeof assetTransferResponseSchema>;
+
+/**
+ * Ce qu'une ligne d'historique doit pour se nommer dans chaque app, pour le
+ * compte dont c'est l'historique. `name` est `null` quand le compte nommé est
+ * supprimé ; `nameStartsWithVowel` porte l'élision française (« d'Épargne »).
+ */
+export const assetHistoryTransferSchema = assetTransferSchema.extend({
+  label: z.object({
+    kind: z.enum(['to', 'from', 'creation']),
+    name: z.string().nullable(),
+    nameStartsWithVowel: z.boolean(),
+  }),
+});
+export type AssetHistoryTransfer = z.infer<typeof assetHistoryTransferSchema>;
 
 export const assetCategoryCreateSchema = z.strictObject({
   name: assetCategoryNameSchema,
@@ -3211,6 +3397,126 @@ export type AssetSnapshotsResponse = z.infer<
   typeof assetSnapshotsResponseSchema
 >;
 
+/**
+ * GET /v1/assets/:id/history : une page de l'historique, du plus récent au
+ * plus ancien. `cursor` est le `nextCursor` de la page précédente, opaque pour
+ * les clients (`<epochMs>.<0 saisie | 1 mouvement>.<id>`).
+ */
+export const assetHistoryQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  cursor: z
+    .string()
+    .regex(
+      /^\d{1,15}\.[01]\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    )
+    .optional(),
+});
+export type AssetHistoryQuery = z.infer<typeof assetHistoryQuerySchema>;
+
+/**
+ * GET /v1/assets/:id/budget-impact : calcul à blanc, avant d'enregistrer, de ce
+ * que change le réglage « Compter dans mon budget du mois » (ou la suppression
+ * du compte, demandée avec `false`). Énumération simple, comme `confirmLinks`.
+ */
+export const assetBudgetImpactQuerySchema = z.object({
+  separatedFromBudget: z.enum(['true', 'false']),
+});
+export type AssetBudgetImpactQuery = z.infer<
+  typeof assetBudgetImpactQuerySchema
+>;
+
+/**
+ * `movementCount` compte les prévisions et les mouvements libres du compte,
+ * tous mois confondus ; un réel rattaché à une prévision et une ligne de
+ * modèle ne comptent pas. Il vaut 0 quand le réglage demandé est déjà le
+ * réglage enregistré ou que le compte n'a aucun mouvement ; les mois et
+ * `available` sont alors `null`. `available` est « Disponible à dépenser » de
+ * `currentMonth` avant et après le changement, `null` sans budget ce mois-là.
+ */
+export const assetBudgetImpactSchema = z.object({
+  movementCount: z.number().int().nonnegative(),
+  firstMonth: budgetPeriodSchema.nullable(),
+  lastMonth: budgetPeriodSchema.nullable(),
+  currentMonth: budgetPeriodSchema,
+  available: z.object({ before: z.number(), after: z.number() }).nullable(),
+});
+export type AssetBudgetImpact = z.infer<typeof assetBudgetImpactSchema>;
+
+export const assetBudgetImpactResponseSchema = createSuccessResponse(
+  assetBudgetImpactSchema,
+);
+export type AssetBudgetImpactResponse = z.infer<
+  typeof assetBudgetImpactResponseSchema
+>;
+
+/**
+ * Une entrée de l'historique, montants dans la devise de l'élément.
+ * `snapshot` : une valeur saisie (« Modifier » ou rapprochement).
+ * `movement` : une prévision ou un mouvement libre pointé, une fois par
+ * période entre deux saisies, daté de son dernier pointage dans la période ;
+ * `id` est celui de la prévision ou du mouvement, répété d'une période à
+ * l'autre. `effect` est ce qu'il a fait bouger la valeur (borné par le zéro
+ * d'une dette), `null` sans taux de change. `supersededAt` est la date de la
+ * saisie qui le suit et fait foi, `null` s'il compte encore dans la valeur.
+ * Un virement y est une entrée `movement` : `name` en français pour les apps
+ * installées, `transfer.label` pour le libellé traduit des nouvelles apps.
+ */
+export const assetHistoryEntrySchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('snapshot'),
+    id: z.uuid(),
+    at: z.iso.datetime({ offset: true }),
+    value: z.number(),
+  }),
+  z.object({
+    type: z.literal('movement'),
+    id: z.uuid(),
+    at: z.iso.datetime({ offset: true }),
+    name: z.string(),
+    effect: z.number().nullable(),
+    supersededAt: z.iso.datetime({ offset: true }).nullable(),
+    transfer: assetHistoryTransferSchema.optional(),
+  }),
+]);
+export type AssetHistoryEntry = z.infer<typeof assetHistoryEntrySchema>;
+
+/**
+ * Ce que vaudra l'élément une fois pointé tout ce que le budget en cours
+ * (`month`/`year`, selon le jour de paie) prévoit ou porte pour lui, dans sa
+ * devise. Calculée par le serveur avec la valeur, jamais additionnée dans
+ * `latestValue`, les totaux ou l'historique.
+ */
+export const assetMonthEndProjectionSchema = z.object({
+  month: z.number().int().min(1).max(12),
+  year: z.number().int(),
+  value: z.number(),
+});
+export type AssetMonthEndProjection = z.infer<
+  typeof assetMonthEndProjectionSchema
+>;
+
+/**
+ * L'élément calculé (comme dans `GET /v1/assets`) et une page de son
+ * historique. Les `effect` dont `supersededAt` est `null` ont pour somme
+ * `asset.latestValue - asset.recordedValue`. `nextCursor` est `null` sur la
+ * dernière page.
+ *
+ * `monthEndProjection` est la même sur chaque page, `null` quand rien n'est à
+ * venir ce mois, sans budget ce mois-là ou sans taux de change. Facultative :
+ * un client déployé avant le serveur la lit absente, comme `null`.
+ */
+export const assetHistorySchema = z.object({
+  asset: assetSchema,
+  monthEndProjection: assetMonthEndProjectionSchema.nullable().optional(),
+  entries: z.array(assetHistoryEntrySchema),
+  nextCursor: z.string().nullable(),
+});
+export type AssetHistory = z.infer<typeof assetHistorySchema>;
+
+export const assetHistoryResponseSchema =
+  createSuccessResponse(assetHistorySchema);
+export type AssetHistoryResponse = z.infer<typeof assetHistoryResponseSchema>;
+
 export const assetCategoryResponseSchema = createSuccessResponse(
   assetCategoryRecordSchema,
 );
@@ -3219,4 +3525,66 @@ export type AssetCategoryResponse = z.infer<typeof assetCategoryResponseSchema>;
 export const assetCategoryDeleteResponseSchema = deleteResponseSchema;
 export type AssetCategoryDeleteResponse = z.infer<
   typeof assetCategoryDeleteResponseSchema
+>;
+
+// « Comparer avec mes comptes »
+
+export const reconciliationStateSchema = z.object({
+  /**
+   * @deprecated Always `0`: money from before Pulpe is no longer asked nor
+   * counted; a gap is noted like any other. Still sent because iOS 1.14.2
+   * requires the key; drop it once no build older than 1.14.3 is in use.
+   */
+  startingAmount: z.literal(0),
+  /** @deprecated Read by no current client; kept for iOS 1.14.2. */
+  hasCompletedComparison: z.boolean(),
+});
+export type ReconciliationState = z.infer<typeof reconciliationStateSchema>;
+
+export const reconciliationContextSchema = reconciliationStateSchema.extend({
+  /**
+   * @deprecated Always `0` and `[]`: what a previous month left unchecked no
+   * longer counts in the comparison. Still sent because iOS 1.14.2 requires
+   * both keys; drop them once no build older than 1.14.3 is in use.
+   */
+  priorCorrection: z.literal(0),
+  /**
+   * @deprecated See `priorCorrection`. Always `[]`; an array capped at zero
+   * rather than an empty tuple, which OpenAPI 3.0 cannot describe.
+   */
+  priorItems: z.array(z.unknown()).max(0),
+});
+export type ReconciliationContext = z.infer<typeof reconciliationContextSchema>;
+
+export const reconciliationContextResponseSchema = createSuccessResponse(
+  reconciliationContextSchema,
+);
+export type ReconciliationContextResponse = z.infer<
+  typeof reconciliationContextResponseSchema
+>;
+
+const MAX_RECONCILIATION_AMOUNT = 999_999_999.99;
+
+export const updateReconciliationStateSchema = z
+  .strictObject({
+    /** @deprecated Accepted from iOS 1.14.2 and ignored. */
+    startingAmount: z
+      .number()
+      .min(-MAX_RECONCILIATION_AMOUNT)
+      .max(MAX_RECONCILIATION_AMOUNT)
+      .optional(),
+    completed: z.literal(true).optional(),
+  })
+  .refine((patch) => Object.keys(patch).length > 0, {
+    error: 'Au moins un champ à modifier est requis.',
+  });
+export type UpdateReconciliationState = z.infer<
+  typeof updateReconciliationStateSchema
+>;
+
+export const reconciliationStateResponseSchema = createSuccessResponse(
+  reconciliationStateSchema,
+);
+export type ReconciliationStateResponse = z.infer<
+  typeof reconciliationStateResponseSchema
 >;

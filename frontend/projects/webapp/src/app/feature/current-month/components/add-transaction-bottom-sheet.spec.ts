@@ -54,7 +54,10 @@ async function configureBottomSheet() {
       provideAnimationsAsync(),
       ...provideTranslocoForTest(),
       { provide: MatBottomSheetRef, useValue: bottomSheetRef },
-      { provide: MAT_BOTTOM_SHEET_DATA, useValue: { persist, confirmDiscard } },
+      {
+        provide: MAT_BOTTOM_SHEET_DATA,
+        useValue: { persist, effectMonth: () => null, confirmDiscard },
+      },
       { provide: UserSettingsStore, useValue: settings },
       { provide: CurrencyConverterService, useValue: converter },
       { provide: TagStore, useValue: createMockTagStore() },
@@ -104,7 +107,11 @@ async function openThroughMaterial() {
   });
 
   TestBed.inject(MatBottomSheet).open(AddTransactionBottomSheet, {
-    data: { persist: vi.fn(), confirmDiscard: vi.fn() },
+    data: {
+      persist: vi.fn(),
+      effectMonth: () => null,
+      confirmDiscard: vi.fn(),
+    },
   });
   await TestBed.inject(ApplicationRef).whenStable();
   TestBed.tick();

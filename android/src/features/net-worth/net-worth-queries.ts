@@ -1,32 +1,49 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-import type { NetWorth } from "pulpe-shared";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { queryClient } from "@/core/query/query-client";
+import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
+import { budgetKeys } from "@/features/budgets/budget-queries";
+import { templateKeys } from "@/features/templates/template-queries";
 
-import { followAccounts, type FollowAccountsInput } from "./follow-accounts";
+import { followAccounts } from "./follow-accounts";
 import {
   createAsset,
   createAssetCategory,
+  createTransfer,
   deleteAsset,
-  dismissAssetSuggestion,
+  deleteTransfer,
+  fetchAssetBudgetImpact,
+  fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
   renameAssetCategory,
   updateAsset,
+  updateTransfer,
 } from "./net-worth-api";
 import { netWorthKeys } from "./net-worth-keys";
 
 export { netWorthKeys };
 
-/** Silent when nothing went stale: a budget write only marks this read stale. */
+/**
+ * Silent when nothing went stale: a budget write only marks this read stale.
+ * A read already under way is joined, not restarted: a screen opening fetches
+ * and asks again on focus in the same breath.
+ */
 export function refetchStaleNetWorth(): Promise<void> {
-  return queryClient.refetchQueries({
-    queryKey: netWorthKeys.all,
-    stale: true,
-    type: "active",
-  });
+  return queryClient.refetchQueries(
+    {
+      queryKey: netWorthKeys.all,
+      stale: true,
+      type: "active",
+    },
+    { cancelRefetch: false },
+  );
 }
 
 /** Values are decrypted server-side: no read before the vault is open. */
@@ -37,6 +54,39 @@ export function useNetWorth(isWanted = true) {
     queryKey: netWorthKeys.all,
     queryFn: fetchNetWorth,
     enabled: isUnlocked && isWanted,
+  });
+}
+
+/**
+ * An element and its history, page by page. The element comes with every page;
+ * the first one is the freshest, since a refetch reloads the pages in order.
+ */
+export function useAssetHistory(assetId: string) {
+  const isUnlocked = useVaultStore((state) => state.status === "unlocked");
+
+  return useInfiniteQuery({
+    queryKey: netWorthKeys.history(assetId),
+    queryFn: ({ pageParam }) => fetchAssetHistory(assetId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: isUnlocked,
+  });
+}
+
+/**
+ * What a side change or a deletion moves, read fresh each time: a stale read
+ * could announce figures the budget no longer has.
+ */
+export function useAssetBudgetImpact(
+  assetId: string | null,
+  separatedFromBudget: boolean,
+) {
+  return useQuery({
+    queryKey: netWorthKeys.budgetImpact(assetId ?? "", separatedFromBudget),
+    queryFn: () => fetchAssetBudgetImpact(assetId ?? "", separatedFromBudget),
+    enabled: assetId !== null,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 
@@ -53,24 +103,72 @@ function useNetWorthMutation<TInput, TResult>(
   });
 }
 
+/** « Oui » to « compte-t-il déjà dans ton budget ? » writes a Dépense in the month: the budget is read again. */
 export function useCreateAsset() {
-  return useNetWorthMutation(createAsset);
+  return useNetWorthMutation(
+    async (payload: Parameters<typeof createAsset>[0]) => {
+      const record = await createAsset(payload);
+      if (payload.fundedFromBudget === true) await invalidateBudgetReads();
+      return record;
+    },
+  );
 }
 
+/**
+ * The server moves the account's movements to the other side and recomputes
+ * every month they touch: the months and the templates read it again.
+ */
+function invalidateBudgetReads() {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    queryClient.invalidateQueries({ queryKey: templateKeys.all }),
+  ]);
+}
+
+/** Separating an account clears the default account on the server: read the settings again. */
 export function useUpdateAsset() {
-  return useNetWorthMutation(updateAsset);
+  return useNetWorthMutation(
+    async (input: Parameters<typeof updateAsset>[0]) => {
+      const record = await updateAsset(input);
+      // A rename also changes the title of the account's section in the months.
+      if (
+        input.changes.separatedFromBudget !== undefined ||
+        input.changes.name !== undefined
+      ) {
+        await invalidateBudgetReads();
+      }
+      if (input.changes.separatedFromBudget === true) {
+        await invalidateUserSettings();
+      }
+      return record;
+    },
+  );
 }
 
+/** A deleted account's movements lose it, so the months move whichever side it was on. */
 export function useDeleteAsset() {
-  return useNetWorthMutation(deleteAsset);
+  return useNetWorthMutation(async (assetId: string) => {
+    const result = await deleteAsset(assetId);
+    await invalidateBudgetReads();
+    return result;
+  });
 }
 
 export function useRecordAssetSnapshots() {
   return useNetWorthMutation(recordAssetSnapshots);
 }
 
-export function useDismissAssetSuggestion() {
-  return useNetWorthMutation(dismissAssetSuggestion);
+/** A transfer moves no budget figure: only the accounts and their histories are read again. */
+export function useCreateTransfer() {
+  return useNetWorthMutation(createTransfer);
+}
+
+export function useUpdateTransfer() {
+  return useNetWorthMutation(updateTransfer);
+}
+
+export function useDeleteTransfer() {
+  return useNetWorthMutation(deleteTransfer);
 }
 
 export function useCreateAssetCategory() {
@@ -81,12 +179,6 @@ export function useRenameAssetCategory() {
   return useNetWorthMutation(renameAssetCategory);
 }
 
-/** New accounts land in a Type read from the cache: a reconciliation loads it first. */
 export function useFollowAccounts() {
-  return useNetWorthMutation((input: FollowAccountsInput) =>
-    followAccounts(
-      input,
-      queryClient.getQueryData<NetWorth>(netWorthKeys.all)?.categories ?? [],
-    ),
-  );
+  return useNetWorthMutation(followAccounts);
 }

@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PostgrestError } from '@supabase/supabase-js';
-import type { SupportedCurrency } from 'pulpe-shared';
+import type {
+  AssetTransferCreate,
+  AssetTransferUpdate,
+  SupportedCurrency,
+} from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   ERROR_DEFINITIONS,
@@ -21,11 +25,28 @@ import type {
   AssetCreateInput,
   AssetRow,
   AssetSnapshotInput,
+  AssetMovements,
+  AssetSnapshot,
+  AssetTransfer,
   AssetUpdatePatch,
   AssetWithValue,
-  CheckedLinesCutoff,
-  CheckedLinkedLine,
+  CheckedReal,
+  FreeMovement,
+  MonthFreeMovement,
+  MonthLine,
+  MonthMovements,
+  MovementBudget,
+  MovementLine,
 } from '../../domain/asset.entity';
+import type { Database } from '../../../../types/database.types';
+
+type AssetTransferRow = Database['public']['Tables']['asset_transfer']['Row'];
+type ListedMovement =
+  Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
+/** The generated type says every column is set; a row only fills those of its `movement`. */
+type AssetMovementRow = {
+  [K in keyof ListedMovement]: ListedMovement[K] | null;
+};
 
 const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -175,61 +196,229 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       }
       return {
         ...this.toAsset(row),
-        latestValue: this.encryption.decryptAmount(latest.value, dek),
+        recordedValue: this.encryption.decryptAmount(latest.value, dek),
         latestRecordedAt: latest.recorded_at,
-        suggestionDismissedAt: row.suggestion_dismissed_at,
       };
     });
   }
 
-  async findCheckedLinkedLines(
-    cutoffs: CheckedLinesCutoff[],
-  ): Promise<CheckedLinkedLine[]> {
-    if (cutoffs.length === 0) return [];
+  async findMovementsSince(
+    since: string,
+    assetId?: string,
+  ): Promise<AssetMovements> {
     const supabase = this.supabaseProvider.client;
-
-    // `budget_line` has no user column: the asset ids come from the user's own
-    // assets, and the link trigger keeps a line on an asset of its owner.
-    // One read from the earliest cutoff, then each line is held to its own
-    // asset's cutoff. `gt` also drops the lines that are not checked.
-    const sinceByAssetId = new Map(
-      cutoffs.map(({ assetId, since }) => [assetId, Date.parse(since)]),
-    );
-    const earliestSince = new Date(
-      Math.min(...sinceByAssetId.values()),
-    ).toISOString();
-    const rows = await fetchAllPages((from, to) =>
+    const rows = await fetchAllPages<AssetMovementRow>((from, to) =>
       supabase
-        .from('budget_line')
-        .select('id, asset_id, kind, amount, checked_at')
-        .in('asset_id', [...sinceByAssetId.keys()])
-        .gt('checked_at', earliestSince)
+        .rpc('list_asset_movements_for', {
+          p_since: since,
+          p_asset_id: assetId,
+        })
         .order('id', { ascending: true })
         .range(from, to),
     ).catch((error: unknown) => {
-      throw this.fetchFailed('listCheckedLinkedLines', error);
+      throw this.fetchFailed('listAssetMovements', error);
     });
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows.flatMap(
-      ({ asset_id: assetId, kind, amount, checked_at: checkedAt }) => {
-        const since = assetId ? sinceByAssetId.get(assetId) : undefined;
-        if (!assetId || since === undefined || !checkedAt || !amount) return [];
-        if (Date.parse(checkedAt) <= since) return [];
-        return {
-          assetId,
-          kind,
-          // Strict: a value Pulpe proposes and the user can apply must never
-          // come from an amount that failed to decrypt.
-          amount: this.encryption.decryptAmount(amount, dek),
-        };
-      },
+    // Strict: the value of an asset must never move by an amount that failed
+    // to decrypt. A row without an amount moves nothing.
+    const decrypt = (amount: string) =>
+      this.encryption.decryptAmount(amount, dek);
+
+    const realsByLineId = new Map<string, CheckedReal[]>();
+    for (const row of rows) {
+      if (row.movement !== 'real' || !row.budget_line_id) continue;
+      if (!row.amount || !row.checked_at) continue;
+      const reals = realsByLineId.get(row.budget_line_id) ?? [];
+      reals.push({ amount: decrypt(row.amount), checkedAt: row.checked_at });
+      realsByLineId.set(row.budget_line_id, reals);
+    }
+
+    const lines = rows.flatMap((row): MovementLine[] => {
+      if (row.movement !== 'line' || !row.id || !row.kind || !row.amount) {
+        return [];
+      }
+      return [
+        {
+          id: row.id,
+          name: row.name ?? '',
+          kind: row.kind,
+          amount: decrypt(row.amount),
+          checkedAt: row.checked_at,
+          accountId: row.account_id,
+          assetId: row.asset_id,
+          checkedReals: realsByLineId.get(row.id) ?? [],
+        },
+      ];
+    });
+    const freeMovements = rows.flatMap((row): FreeMovement[] => {
+      if (row.movement !== 'free' || !row.id || !row.kind) return [];
+      if (!row.amount || !row.account_id || !row.checked_at) return [];
+      return [
+        {
+          id: row.id,
+          name: row.name ?? '',
+          accountId: row.account_id,
+          kind: row.kind,
+          amount: decrypt(row.amount),
+          checkedAt: row.checked_at,
+        },
+      ];
+    });
+    return { lines, freeMovements };
+  }
+
+  async findMonthMovements(
+    assetId: string,
+    month: number,
+    year: number,
+  ): Promise<MonthMovements> {
+    const supabase = this.supabaseProvider.client;
+    const userId = this.supabaseProvider.user.id;
+    const failed = (error: unknown) => {
+      throw this.fetchFailed('listAssetMonthMovements', error, {
+        entityId: assetId,
+      });
+    };
+    // The budget is joined rather than read first: no budget, no rows.
+    const [lineRows, freeRows] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from('budget_line')
+          .select(
+            'id, kind, amount, checked_at, account_id, asset_id, transaction(amount, checked_at), monthly_budget!inner(month, year, user_id)',
+          )
+          .eq('monthly_budget.month', month)
+          .eq('monthly_budget.year', year)
+          .eq('monthly_budget.user_id', userId)
+          .or(`account_id.eq.${assetId},asset_id.eq.${assetId}`)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('transaction')
+          .select(
+            'id, kind, amount, checked_at, monthly_budget!inner(month, year, user_id)',
+          )
+          .eq('monthly_budget.month', month)
+          .eq('monthly_budget.year', year)
+          .eq('monthly_budget.user_id', userId)
+          .is('budget_line_id', null)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+    ]);
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    // Strict, like `findMovementsSince`: a projection never moves by an amount
+    // that failed to decrypt. A row without an amount moves nothing.
+    const decrypt = (amount: string) =>
+      this.encryption.decryptAmount(amount, dek);
+
+    const lines = lineRows.flatMap((row): MonthLine[] => {
+      if (!row.amount) return [];
+      return [
+        {
+          kind: row.kind,
+          amount: decrypt(row.amount),
+          checkedAt: row.checked_at,
+          accountId: row.account_id,
+          assetId: row.asset_id,
+          reals: row.transaction.flatMap((real) =>
+            real.amount
+              ? [{ amount: decrypt(real.amount), checkedAt: real.checked_at }]
+              : [],
+          ),
+        },
+      ];
+    });
+    const freeMovements = freeRows.flatMap((row): MonthFreeMovement[] =>
+      row.amount
+        ? [
+            {
+              kind: row.kind,
+              amount: decrypt(row.amount),
+              accountId: assetId,
+              checkedAt: row.checked_at,
+            },
+          ]
+        : [],
     );
+    return { lines, freeMovements };
+  }
+
+  async findMovementBudgets(assetId: string): Promise<MovementBudget[]> {
+    const supabase = this.supabaseProvider.client;
+    const userId = this.supabaseProvider.user.id;
+    const failed = (error: unknown) => {
+      throw this.fetchFailed('listAssetMovementBudgets', error, {
+        entityId: assetId,
+      });
+    };
+    // `!inner` so that the user filter drops rows instead of emptying the embed.
+    const [lineRows, freeRows] = await Promise.all([
+      fetchAllPages((from, to) =>
+        supabase
+          .from('budget_line')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('transaction')
+          .select('id, monthly_budget!inner(id, month, year, user_id)')
+          .eq('monthly_budget.user_id', userId)
+          .is('budget_line_id', null)
+          .eq('account_id', assetId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ).catch(failed),
+    ]);
+
+    return [...lineRows, ...freeRows].map(({ monthly_budget: budget }) => ({
+      budgetId: budget.id,
+      month: budget.month,
+      year: budget.year,
+    }));
+  }
+
+  async findSnapshots(assetId: string): Promise<AssetSnapshot[]> {
+    const supabase = this.supabaseProvider.client;
+    const rows = await fetchAllPages((from, to) =>
+      supabase
+        .from('asset_snapshot')
+        .select('id, value, recorded_at')
+        .eq('asset_id', assetId)
+        .eq('user_id', this.supabaseProvider.user.id)
+        // Same tie-break as `asset_latest_snapshot`: the last row is the latest.
+        .order('recorded_at', { ascending: true })
+        .order('id', { ascending: false })
+        .range(from, to),
+    ).catch((error: unknown) => {
+      throw this.fetchFailed('listAssetSnapshotHistory', error, {
+        entityId: assetId,
+      });
+    });
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    // Strict: an entry that fails to decrypt fails the read, never shows as 0.
+    return rows.map((row) => ({
+      id: row.id,
+      value: this.encryption.decryptAmount(row.value, dek),
+      recordedAt: row.recorded_at,
+    }));
   }
 
   async insertAsset(input: AssetCreateInput): Promise<Asset> {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    // One transaction: an asset never exists without its first value.
+    const { funding } = input;
+    // One transaction: an asset never exists without its first value, nor a
+    // funded one without its creation line.
     const { data, error } = await this.supabaseProvider.client
       .rpc('create_asset_with_first_snapshot', {
         p_category_id: input.categoryId,
@@ -237,7 +426,15 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         p_currency: input.currency,
         p_direction: input.direction,
         p_in_pulpe: input.inPulpe,
-        p_value: this.encryption.encryptAmount(input.value, dek),
+        p_separated_from_budget: input.separatedFromBudget,
+        // A funded account opens at 0: its creation line brings the money.
+        p_value: this.encryption.encryptAmount(funding ? 0 : input.value, dek),
+        p_funded_from_asset_id: funding?.fromAssetId,
+        // The creation line's amount, or the Dépense's with `budgetId`.
+        p_funded_amount:
+          funding && this.encryption.encryptAmount(input.value, dek),
+        p_funding_budget_id: funding?.budgetId,
+        p_holding_account_id: input.holdingAccountId,
       })
       .single();
 
@@ -260,6 +457,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toAsset(data);
   }
 
+  async findBudgetId(month: number, year: number): Promise<string | null> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('monthly_budget')
+      .select('id')
+      .eq('user_id', this.supabaseProvider.user.id)
+      .eq('month', month)
+      .eq('year', year)
+      .maybeSingle();
+
+    if (error) throw this.fetchFailed('findFundingBudget', error);
+    return data?.id ?? null;
+  }
+
   async update(id: string, patch: AssetUpdatePatch): Promise<Asset> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
@@ -267,8 +477,9 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         name: patch.name,
         category_id: patch.categoryId,
         in_pulpe: patch.inPulpe,
+        separated_from_budget: patch.separatedFromBudget,
+        holding_account_id: patch.holdingAccountId,
         archived_at: patch.archivedAt,
-        suggestion_dismissed_at: patch.suggestionDismissedAt,
       })
       .eq('id', id)
       .eq('user_id', this.supabaseProvider.user.id)
@@ -320,6 +531,156 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }
     if (data.length === 0) {
       throw this.notFound(ERROR_DEFINITIONS.ASSET_NOT_FOUND, 'deleteAsset', id);
+    }
+
+    // The delete emptied its side of each transfer; one with no account left
+    // shows nowhere. Not fatal: the next account deletion removes it.
+    const { error: cleanupError } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .delete()
+      .eq('user_id', this.supabaseProvider.user.id)
+      .is('from_asset_id', null)
+      .is('to_asset_id', null);
+    if (cleanupError) {
+      this.logger.warn(
+        { ...this.logContext('deleteAsset', id), err: cleanupError },
+        'Transfers without any account left behind',
+      );
+    }
+  }
+
+  async findTransfers(filter: {
+    since?: string;
+    assetId?: string;
+  }): Promise<AssetTransfer[]> {
+    const supabase = this.supabaseProvider.client;
+    const rows = await fetchAllPages((from, to) => {
+      let query = supabase
+        .from('asset_transfer')
+        .select('*')
+        .eq('user_id', this.supabaseProvider.user.id);
+      if (filter.since) query = query.gte('transferred_at', filter.since);
+      if (filter.assetId) {
+        query = query.or(
+          `from_asset_id.eq.${filter.assetId},to_asset_id.eq.${filter.assetId}`,
+        );
+      }
+      return query.order('id', { ascending: true }).range(from, to);
+    }).catch((error: unknown) => {
+      throw this.fetchFailed('listAssetTransfers', error);
+    });
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return rows.map((row) => this.toTransfer(row, dek));
+  }
+
+  async findTransfer(id: string): Promise<AssetTransfer | null> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .maybeSingle();
+
+    if (error) {
+      throw this.fetchFailed('getAssetTransfer', error, { entityId: id });
+    }
+    if (!data) return null;
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return this.toTransfer(data, dek);
+  }
+
+  async insertTransfer(input: AssetTransferCreate): Promise<AssetTransfer> {
+    const user = this.supabaseProvider.user;
+    const dek = await this.encryption.getDekFor(user);
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .insert({
+        user_id: user.id,
+        from_asset_id: input.fromAssetId,
+        to_asset_id: input.toAssetId,
+        amount: this.encryption.encryptAmount(input.amount, dek),
+        transferred_at: input.transferredAt,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
+        'createAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    return this.toTransfer(data, dek);
+  }
+
+  async updateTransfer(
+    id: string,
+    patch: AssetTransferUpdate,
+  ): Promise<AssetTransfer> {
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .update({
+        from_asset_id: patch.fromAssetId,
+        to_asset_id: patch.toAssetId,
+        amount:
+          patch.amount === undefined
+            ? undefined
+            : this.encryption.encryptAmount(patch.amount, dek),
+        transferred_at:
+          patch.transferredAt === null
+            ? new Date().toISOString()
+            : patch.transferredAt,
+      })
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .select('*')
+      .single();
+
+    if (error?.code === POSTGREST_NO_ROWS) {
+      throw this.notFound(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        'updateAssetTransfer',
+        id,
+        error,
+      );
+    }
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
+        'updateAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    return this.toTransfer(data, dek);
+  }
+
+  async deleteTransfer(id: string): Promise<void> {
+    const { data, error } = await this.supabaseProvider.client
+      .from('asset_transfer')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .select('id');
+
+    if (error) {
+      throw this.writeFailed(
+        ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
+        'deleteAssetTransfer',
+        'asset transfer',
+        error,
+      );
+    }
+    if (data.length === 0) {
+      throw this.notFound(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        'deleteAssetTransfer',
+        id,
+      );
     }
   }
 
@@ -439,6 +800,18 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { id: row.id, name: row.name };
   }
 
+  /** Strict: a value never moves by an amount that failed to decrypt. */
+  private toTransfer(row: AssetTransferRow, dek: Buffer): AssetTransfer {
+    return {
+      id: row.id,
+      fromAssetId: row.from_asset_id,
+      toAssetId: row.to_asset_id,
+      amount: this.encryption.decryptAmount(row.amount, dek),
+      transferredAt: row.transferred_at,
+      isCreation: row.is_creation,
+    };
+  }
+
   private toAsset(row: AssetRow): Asset {
     return {
       id: row.id,
@@ -449,6 +822,8 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
       direction: row.direction as Asset['direction'],
       inPulpe: row.in_pulpe,
       archivedAt: row.archived_at,
+      separatedFromBudget: row.separated_from_budget,
+      holdingAccountId: row.holding_account_id,
     };
   }
 }

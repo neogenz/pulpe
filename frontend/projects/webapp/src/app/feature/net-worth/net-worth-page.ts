@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   LOCALE_ID,
@@ -12,12 +13,15 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { AssetCategory } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TitleDisplay } from '@core/routing';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { type AssetRowEvent } from './components/net-worth-asset-row';
@@ -30,7 +34,10 @@ import { NetWorthFxNotes } from './components/net-worth-fx-notes';
 import { type IntroSource } from './components/net-worth-intro.model';
 import { NetWorthSankey } from './components/net-worth-sankey';
 import { NetWorthSection } from './components/net-worth-section';
-import { NetWorthDialogService } from './services/net-worth-dialog.service';
+import {
+  type DeletionChoice,
+  NetWorthDialogService,
+} from './services/net-worth-dialog.service';
 import { NetWorthStore } from './services/net-worth-store';
 import { injectWriteAttempt } from './services/write-attempt';
 
@@ -88,7 +95,7 @@ import { injectWriteAttempt } from './services/write-attempt';
         }
       </header>
 
-      @switch (store.netWorth.status()) {
+      @switch (loadState()) {
         @case ('loading') {
           <pulpe-base-loading
             [message]="'common.loading' | transloco"
@@ -227,9 +234,16 @@ import { injectWriteAttempt } from './services/write-attempt';
                   <pulpe-net-worth-section
                     [title]="group.category.name"
                     [total]="group.total"
+                    [ownedShare]="
+                      ownGroups().length > 1 && totals.gross > 0
+                        ? group.total / totals.gross
+                        : null
+                    "
                     [assets]="group.assets"
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
+                    [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [renamable]="true"
                     [collapsed]="collapsedTypeIds().has(group.category.id)"
                     (toggleCollapsed)="toggleType(group.category.id)"
@@ -260,6 +274,8 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [assets]="group.assets"
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
+                      [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [renamable]="true"
                       [collapsed]="collapsedTypeIds().has(category.id)"
@@ -274,6 +290,8 @@ import { injectWriteAttempt } from './services/write-attempt';
                       [assets]="group.assets"
                       [baseCurrency]="totals.baseCurrency"
                       [busy]="store.isSaving()"
+                      [defaultAccountId]="defaultAccountId()"
+                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [showCategory]="true"
                       [categoryNames]="categoryNames()"
@@ -311,6 +329,8 @@ import { injectWriteAttempt } from './services/write-attempt';
                     [assets]="store.archivedAssets()"
                     [baseCurrency]="totals.baseCurrency"
                     [busy]="store.isSaving()"
+                    [defaultAccountId]="defaultAccountId()"
+                    [accounts]="store.assets()"
                     [showCategory]="true"
                     [categoryNames]="categoryNames()"
                     (action)="onAction($event)"
@@ -366,6 +386,10 @@ export default class NetWorthPage {
   protected readonly title = inject(TitleDisplay);
   readonly #dialogs = inject(NetWorthDialogService);
   readonly #matDialog = inject(MatDialog);
+  readonly #router = inject(Router);
+  readonly #route = inject(ActivatedRoute);
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly defaultAccountId = this.#settings.defaultAccountId;
   readonly #attempt = injectWriteAttempt();
   readonly #listFormat = new Intl.ListFormat(inject(LOCALE_ID), {
     style: 'long',
@@ -377,6 +401,7 @@ export default class NetWorthPage {
 
   protected readonly OVERDRAFTS_KEY = 'overdrafts';
   readonly #storage = inject(StorageService);
+  readonly #loadingIndicator = inject(LoadingIndicator);
   // Per device: a folded Type stays folded on the next visit.
   protected readonly collapsedTypeIds = signal<ReadonlySet<string>>(
     new Set(
@@ -391,18 +416,28 @@ export default class NetWorthPage {
     this.#storage.set(STORAGE_KEYS.NET_WORTH_COLLAPSED_TYPES, [...next]);
   }
 
-  /** The page shows its empty state or its figures: not loading, not failed. */
-  protected readonly isSettled = computed(() => {
-    const status = this.store.netWorth.status();
-    return (
-      status !== 'loading' &&
-      status !== 'error' &&
-      this.store.netWorth.value() !== undefined
-    );
+  /** A refetch after a write keeps the figures on screen: only a cold cache shows the spinner. */
+  protected readonly loadState = computed(() => {
+    if (this.store.netWorth.isInitialLoading()) return 'loading';
+    return this.store.netWorth.status() === 'error' ? 'error' : 'ready';
   });
+
+  /** The page shows its empty state or its figures: not loading, not failed. */
+  protected readonly isSettled = computed(
+    () =>
+      this.loadState() === 'ready' && this.store.netWorth.value() !== undefined,
+  );
   #isIntroOpen = false;
 
   constructor() {
+    // The figures stay on screen while a write refetches them: the app's top bar says so.
+    effect(() =>
+      this.#loadingIndicator.setLoading(this.store.netWorth.isStale()),
+    );
+    inject(DestroyRef).onDestroy(() =>
+      this.#loadingIndicator.setLoading(false),
+    );
+
     // Opens the explainer by itself the first time the page settles on this device.
     effect(() => {
       if (!this.isSettled()) return;
@@ -468,50 +503,71 @@ export default class NetWorthPage {
   }
 
   protected async onAdd(): Promise<void> {
-    const request = await this.#dialogs.openCreate(
+    await this.#dialogs.openCreate(
       this.store.categories(),
       this.store.assets(),
+      (request) => this.#attempt(() => this.store.addAsset(request)),
     );
-    if (request) await this.#attempt(() => this.store.addAsset(request));
   }
 
   protected async onAction({ asset, action }: AssetRowEvent): Promise<void> {
     switch (action) {
+      case 'open':
+        await this.#router.navigate([asset.id], { relativeTo: this.#route });
+        return;
       case 'edit': {
-        const request = await this.#dialogs.openEdit(
+        await this.#dialogs.openEdit(
           asset,
           this.store.categories(),
           this.store.assets(),
+          async (request) => {
+            const isSaved = await this.#attempt(() =>
+              this.store.saveAsset(asset.id, request),
+            );
+            // The server clears the default account when it is set apart (CA6).
+            if (isSaved && request.updates?.separatedFromBudget)
+              this.#settings.reload();
+            return isSaved;
+          },
         );
-        if (request) {
-          await this.#attempt(() => this.store.saveAsset(asset.id, request));
-        }
         return;
       }
-      case 'applySuggestion': {
-        const { suggestion } = asset;
-        if (suggestion) {
-          await this.#attempt(() =>
-            this.store.saveAsset(asset.id, {
-              value: suggestion.proposedValue,
-            }),
-          );
-        }
+      case 'transfer': {
+        await this.#dialogs.openTransfer({ fromId: asset.id }, (write) =>
+          this.#attempt(() => this.store.saveTransfer(write)),
+        );
         return;
       }
-      case 'dismissSuggestion':
-        await this.#attempt(() => this.store.dismissSuggestion(asset.id));
-        return;
       case 'archive':
       case 'unarchive':
         await this.#attempt(() =>
           this.store.setArchived(asset.id, action === 'archive'),
         );
+        // The server clears the default account when it goes away (CA35).
+        this.#settings.reload();
         return;
-      case 'delete':
-        if (await this.#dialogs.confirmDelete(asset)) {
-          await this.#attempt(() => this.store.deleteAsset(asset.id));
-        }
+      case 'delete': {
+        // A cast: TS does not see the assignment made inside the callback.
+        let choice = null as DeletionChoice | null;
+        const asked = await this.#attempt(async () => {
+          choice = await this.#dialogs.confirmDelete(asset);
+        });
+        if (!asked || choice === null) return;
+        await this.#attempt(() =>
+          choice === 'archive'
+            ? this.store.setArchived(asset.id, true)
+            : this.store.deleteAsset(asset.id),
+        );
+        this.#settings.reload();
+        return;
+      }
+      case 'setDefault':
+      case 'unsetDefault':
+        await this.#attempt(async () => {
+          await this.#settings.setDefaultAccount(
+            action === 'setDefault' ? asset.id : null,
+          );
+        });
         return;
     }
   }

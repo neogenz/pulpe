@@ -10,6 +10,8 @@ final class BudgetDetailCache {
         let budget: Budget
         let budgetLines: [BudgetLine]
         let transactions: [Transaction]
+        /// The separated accounts' rows, kept apart from the lists every budget total reads.
+        let separatedAccounts: [SeparatedAccountMovements]
         let fetchedAt: Date
     }
 
@@ -45,11 +47,18 @@ final class BudgetDetailCache {
 
     // MARK: - Write
 
-    func store(budgetId: String, budget: Budget, budgetLines: [BudgetLine], transactions: [Transaction]) {
+    func store(
+        budgetId: String,
+        budget: Budget,
+        budgetLines: [BudgetLine],
+        transactions: [Transaction],
+        separatedAccounts: [SeparatedAccountMovements] = []
+    ) {
         entries[budgetId] = CachedEntry(
             budget: budget,
             budgetLines: budgetLines,
             transactions: transactions,
+            separatedAccounts: separatedAccounts,
             fetchedAt: Date()
         )
 

@@ -2,7 +2,9 @@ name: ✅ Staging Ready (shadow)
 
 # Une preuve par push de main : le run attend les trois déploiements staging
 # exacts du SHA poussé (Railway backend, Vercel frontend et landing), sans
-# runs sautés par des événements providers intermédiaires.
+# runs sautés par des événements providers intermédiaires. Un projet Vercel dont
+# l'Ignored Build Step a sauté le build garde son dernier build de main, accepté
+# seulement si ce build vient du même arbre de projet que le SHA poussé.
 on:
   push:
     branches: [main]
@@ -16,6 +18,7 @@ permissions:
   contents: read
   deployments: read
   pull-requests: read
+  statuses: read
 
 jobs:
   staging-ready:
@@ -210,11 +213,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          deployment_field() {
+          deployment_id() {
             local environment="$1"
             local creator="$2"
-            local field="$3"
-            gh api -X GET "repos/$GITHUB_REPOSITORY/deployments" -f environment="$environment" -f sha="$GITHUB_SHA" -f per_page=100 | jq -r --arg creator "$creator" --arg field "$field" '[.[] | select(.creator.login == $creator)] | max_by(.id) | .[$field] // empty'
+            local sha="$3"
+            gh api -X GET "repos/$GITHUB_REPOSITORY/deployments" -f environment="$environment" -f sha="$sha" -f per_page=100 | jq -r --arg creator "$creator" --arg sha "$sha" '[.[] | select(.creator.login == $creator and .sha == $sha)] | max_by(.id) | .id // empty'
           }
 
           deployment_state() {
@@ -229,15 +232,89 @@ jobs:
             fi
           }
 
+          # Vercel's Ignored Build Step creates no deployment for an unchanged
+          # project: only its commit status records that the exact SHA was skipped.
+          vercel_state() {
+            local project="$1"
+            local id="$2"
+            if [ -n "$id" ]; then
+              deployment_state "$id"
+            else
+              gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" | jq -r --arg context "Vercel – $project" '[.[] | select(.context == $context and .creator.login == "vercel[bot]")] | max_by(.id) | if .state == "success" and .description == "Canceled by Ignored Build Step" then "skipped" elif .state == "error" or .state == "failure" then .state else empty end'
+            fi
+          }
+
+          # A skipped project keeps serving its last successful build of main.
+          # Only main's first parents are main pushes: the same Preview
+          # environment also holds every PR branch build.
+          resolve_live_build() {
+            local project="$1"
+            local root="$2"
+            local ignore_command sha id state
+            ignore_command=$(jq -er .ignoreCommand "$root/vercel.json")
+            for sha in $(git rev-list --first-parent --max-count=100 "$GITHUB_SHA^"); do
+              id=$(deployment_id "Preview – $project" "vercel[bot]" "$sha")
+              [ -n "$id" ] || continue
+              state=$(deployment_state "$id")
+              [ "$state" = success ] || continue
+              # Each ignoreCommand watches its own vercel.json, so a changed one
+              # forces a build: a skip with it means the command itself broke.
+              if ! git diff --quiet "$sha" "$GITHUB_SHA" -- "$root/vercel.json"; then
+                echo "::error::$project vercel.json changed since its last successful main build $sha"
+                return 1
+              fi
+              # Replays the project's own Ignored Build Step against that build:
+              # it exits 0 only when the project tree is the exact SHA's tree.
+              if ! (cd "$root" && VERCEL_GIT_PREVIOUS_SHA="$sha" bash -c "$ignore_command"); then
+                echo "::error::$project changed since its last successful main build $sha"
+                return 1
+              fi
+              live_id=$id
+              live_sha=$sha
+              return 0
+            done
+            echo "::error::no successful main build of $project in the last 100 main pushes"
+            return 1
+          }
+
           frontend_id=
           landing_id=
           railway_id=
-          frontend_sha=
-          landing_sha=
-          railway_sha=
           frontend_state=
           landing_state=
           railway_state=
+          frontend_build_sha=$GITHUB_SHA
+          landing_build_sha=$GITHUB_SHA
+
+          report_deployment() {
+            local service="$1" state="$2" sha="$3" id="$4"
+            local api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+            local details="$api/commits/$sha/statuses"
+            if [ -n "$id" ]; then
+              details="$api/deployments/$id/statuses"
+            fi
+            printf '%s: state=%s sha=%s deployment=%s %s\n' \
+              "$service" "${state:-not reported}" "$sha" "${id:-none}" "$details"
+          }
+
+          report_failed_wait() {
+            local status=$?
+            if [ "$status" -ne 0 ]; then
+              {
+                printf 'Last observed staging states (candidate %s):\n' "$GITHUB_SHA"
+                report_deployment 'Vercel frontend' "$frontend_state" "$frontend_build_sha" "$frontend_id"
+                report_deployment 'Vercel landing' "$landing_state" "$landing_build_sha" "$landing_id"
+                report_deployment 'Railway backend' "$railway_state" "$GITHUB_SHA" "$railway_id"
+              } >&2
+            fi
+          }
+          trap report_failed_wait EXIT
+
+          deployments_ready() {
+            [[ "$frontend_state" =~ ^(success|skipped)$ ]] &&
+              [[ "$landing_state" =~ ^(success|skipped)$ ]] &&
+              [ "$railway_state" = success ]
+          }
 
           for _ in {1..120}; do
             current_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
@@ -246,40 +323,43 @@ jobs:
               exit 1
             fi
 
-            frontend_id=$(deployment_field "Preview – pulpe-frontend" "vercel[bot]" id)
-            landing_id=$(deployment_field "Preview – pulpe-landing" "vercel[bot]" id)
-            railway_id=$(deployment_field "pulpe-backend / preview" "railway-app[bot]" id)
-            frontend_sha=$(deployment_field "Preview – pulpe-frontend" "vercel[bot]" sha)
-            landing_sha=$(deployment_field "Preview – pulpe-landing" "vercel[bot]" sha)
-            railway_sha=$(deployment_field "pulpe-backend / preview" "railway-app[bot]" sha)
-
-            if [ "$frontend_sha" = "$GITHUB_SHA" ] &&
-               [ "$landing_sha" = "$GITHUB_SHA" ] &&
-               [ "$railway_sha" = "$GITHUB_SHA" ]; then
-              frontend_state=$(deployment_state "$frontend_id")
-              landing_state=$(deployment_state "$landing_id")
+            frontend_id=$(deployment_id "Preview – pulpe-frontend" "vercel[bot]" "$GITHUB_SHA")
+            landing_id=$(deployment_id "Preview – pulpe-landing" "vercel[bot]" "$GITHUB_SHA")
+            railway_id=$(deployment_id "pulpe-backend / preview" "railway-app[bot]" "$GITHUB_SHA")
+            frontend_state=$(vercel_state pulpe-frontend "$frontend_id")
+            landing_state=$(vercel_state pulpe-landing "$landing_id")
+            railway_state=
+            if [ -n "$railway_id" ]; then
               railway_state=$(deployment_state "$railway_id")
-              case "$frontend_state $landing_state $railway_state" in
-                *error*|*failure*)
-                  echo "::error::provider deployment failed: $frontend_state/$landing_state/$railway_state"
-                  exit 1
-                  ;;
-              esac
-              if [ "$frontend_state" = success ] &&
-                 [ "$landing_state" = success ] &&
-                 [ "$railway_state" = success ]; then
-                break
-              fi
+            fi
+
+            case "$frontend_state $landing_state $railway_state" in
+              *error*|*failure*)
+                echo "::error::provider deployment failed: $frontend_state/$landing_state/$railway_state"
+                exit 1
+                ;;
+            esac
+            if deployments_ready; then
+              break
             fi
             sleep 10
           done
 
-          test "$frontend_sha" = "$GITHUB_SHA"
-          test "$landing_sha" = "$GITHUB_SHA"
-          test "$railway_sha" = "$GITHUB_SHA"
-          test "$frontend_state" = success
-          test "$landing_state" = success
-          test "$railway_state" = success
+          if ! deployments_ready; then
+            echo "::error::Timed out waiting for staging deployments of $GITHUB_SHA"
+            exit 1
+          fi
+
+          if [ "$frontend_state" = skipped ]; then
+            resolve_live_build pulpe-frontend .
+            frontend_id=$live_id
+            frontend_build_sha=$live_sha
+          fi
+          if [ "$landing_state" = skipped ]; then
+            resolve_live_build pulpe-landing landing
+            landing_id=$live_id
+            landing_build_sha=$live_sha
+          fi
 
           frontend_url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$frontend_id/statuses" --jq 'max_by(.id) | .environment_url')
           landing_url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$landing_id/statuses" --jq 'max_by(.id) | .environment_url')
@@ -287,6 +367,8 @@ jobs:
             echo "frontend_id=$frontend_id"
             echo "landing_id=$landing_id"
             echo "railway_id=$railway_id"
+            echo "frontend_build_sha=$frontend_build_sha"
+            echo "landing_build_sha=$landing_build_sha"
             echo "frontend_url=$frontend_url"
             echo "landing_url=$landing_url"
           } >> "$GITHUB_OUTPUT"
@@ -313,6 +395,8 @@ jobs:
           FRONTEND_DEPLOYMENT_ID: ${{ steps.deployments.outputs.frontend_id }}
           LANDING_DEPLOYMENT_ID: ${{ steps.deployments.outputs.landing_id }}
           RAILWAY_DEPLOYMENT_ID: ${{ steps.deployments.outputs.railway_id }}
+          FRONTEND_BUILD_SHA: ${{ steps.deployments.outputs.frontend_build_sha }}
+          LANDING_BUILD_SHA: ${{ steps.deployments.outputs.landing_build_sha }}
         run: |
           python3 - <<'PY'
           import json
@@ -332,6 +416,12 @@ jobs:
                   "frontend": int(os.environ["FRONTEND_DEPLOYMENT_ID"]),
                   "landing": int(os.environ["LANDING_DEPLOYMENT_ID"]),
                   "railway": int(os.environ["RAILWAY_DEPLOYMENT_ID"]),
+              },
+              # A Vercel project skipped by its Ignored Build Step serves an earlier main build of the same tree.
+              "deployment_shas": {
+                  "frontend": os.environ["FRONTEND_BUILD_SHA"],
+                  "landing": os.environ["LANDING_BUILD_SHA"],
+                  "railway": os.environ["GITHUB_SHA"],
               },
               "created_at": datetime.now(timezone.utc).isoformat(),
           }

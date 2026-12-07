@@ -10,6 +10,7 @@ import type {
 } from '../../domain/encryption.entity';
 import type {
   RekeyAssetSnapshotRpcPayload,
+  RekeyAssetTransferRpcPayload,
   RekeyBudgetLineRpcPayload,
   RekeyMonthlyBudgetRpcPayload,
   RekeyPlanWithdrawalRpcPayload,
@@ -26,6 +27,8 @@ export interface RekeyRpcPayloads {
   monthlyBudgets: RekeyMonthlyBudgetRpcPayload[];
   planWithdrawals: RekeyPlanWithdrawalRpcPayload[];
   assetSnapshots: RekeyAssetSnapshotRpcPayload[];
+  assetTransfers: RekeyAssetTransferRpcPayload[];
+  startingAmount: string | null;
 }
 
 @Injectable()
@@ -278,9 +281,11 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
   ): Promise<void> {
     const supabase = this.#supabaseService.getServiceRoleClient();
     const { error } = await supabase.rpc(
-      'rekey_user_encrypted_data_with_asset_snapshots',
+      'rekey_user_encrypted_data_with_asset_transfers',
       {
         p_user_id: userId,
+        p_asset_transfers: payloads.assetTransfers,
+        p_starting_amount: payloads.startingAmount ?? undefined,
         p_asset_snapshots: payloads.assetSnapshots,
         p_plan_withdrawals: payloads.planWithdrawals,
         p_budget_lines: payloads.budgetLines,

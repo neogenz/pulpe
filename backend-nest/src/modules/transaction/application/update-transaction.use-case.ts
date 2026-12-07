@@ -18,12 +18,26 @@ import {
   TRANSACTION_REPOSITORY,
   type TransactionRepositoryPort,
 } from '../domain/ports/transaction-repository.port';
+import { assertAccountChoice } from '@common/utils/side-accounts';
+import {
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from '@modules/user/domain/ports/user-repository.port';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   Transaction,
   TransactionMutationContext,
   TransactionUpdatePatch,
 } from '../domain/transaction.entity';
+
+/** Absent keeps the account (CA26); an allocated movement stores none (CA4). */
+function accountPatch(
+  accountId: string | null | undefined,
+  context: TransactionMutationContext | null,
+): Pick<TransactionUpdatePatch, 'accountId'> {
+  if (accountId === undefined || context?.budgetLineId) return {};
+  return { accountId };
+}
 
 @Injectable()
 export class UpdateTransactionUseCase {
@@ -36,9 +50,27 @@ export class UpdateTransactionUseCase {
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
     private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepo: UserRepositoryPort,
     @InjectInfoLogger(UpdateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
+
+  /** An allocated movement follows its prévision's account: nothing to check. */
+  async #assertAccountChoice(
+    id: string,
+    requested: string | null | undefined,
+    context: TransactionMutationContext | null,
+    userId: string,
+  ): Promise<void> {
+    if (!context || context.budgetLineId) return;
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      requested,
+      context.accountId,
+      { operation: 'transaction.update', userId, entityId: id },
+    );
+  }
 
   async execute(
     id: string,
@@ -54,9 +86,12 @@ export class UpdateTransactionUseCase {
 
     await this.#assertKindKeepsForecast(dto, context, user.id);
 
+    await this.#assertAccountChoice(id, dto.accountId, context, user.id);
+
     const withRate = await this.currencyService.overrideExchangeRate(dto);
 
     const patch: TransactionUpdatePatch = {
+      ...accountPatch(withRate.accountId, context),
       ...(withRate.amount !== undefined && { amount: withRate.amount }),
       ...(withRate.name !== undefined && { name: withRate.name }),
       ...(withRate.kind !== undefined && { kind: withRate.kind }),

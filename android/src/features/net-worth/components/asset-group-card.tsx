@@ -1,51 +1,71 @@
-import type { Asset, SupportedCurrency } from "pulpe-shared";
+import {
+  type Asset,
+  isAccountOffered,
+  offersTransfer,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Button, IconButton, Menu, Text, useTheme } from "react-native-paper";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
 import { LedgerCard } from "@/core/ui/ledger";
+import { Menu } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
-import { SPACING } from "@/core/ui/theme";
+import { ACCESSIBLE_FONT_SCALE, SPACING } from "@/core/ui/theme";
 
+import { isDefaultAccount } from "../account-link";
 import {
-  assetAgeLabel,
   assetBadges,
+  entryCaption,
   type NetWorthGroup,
   showsConversion,
-  suggestionDetail,
-  visibleSuggestion,
 } from "../net-worth-sections";
 
+const BADGE_KEYS = {
+  overdraft: "netWorth.badgeOverdraft",
+  excluded: "netWorth.badgeExcluded",
+  separated: "netWorth.account.separatedBadge",
+} as const;
+
 export interface AssetActions {
+  /** The element's detail and history; the menu still edits in place. */
+  open: (asset: Asset) => void;
   edit: (asset: Asset) => void;
   toggleArchive: (asset: Asset) => void;
   remove: (asset: Asset) => void;
-  applySuggestion: (asset: Asset) => void;
-  dismissSuggestion: (asset: Asset) => void;
+  /** « Utiliser par défaut dans le budget », on an active element (CA47). */
+  toggleDefault: (asset: Asset) => void;
+  transfer: (asset: Asset) => void;
 }
 
 interface AssetGroupCardProps {
   group: NetWorthGroup;
   baseCurrency: SupportedCurrency;
+  /** Every account, not only this group's: whether a transfer is offered depends on the others. */
+  accounts: readonly Asset[];
   /** Absent for « Découverts », which is not a Type and cannot be renamed. */
   onRenameType?: (group: NetWorthGroup) => void;
   /** Names a row's Type where the card is not one (« Découverts »). */
   categoryNames?: Record<string, string>;
   actions: AssetActions;
+  /** The element new movements start on. */
+  defaultAccountId: string | null;
 }
 
 /** One Type: its name and total, then one row per asset. */
 export function AssetGroupCard({
   group,
   baseCurrency,
+  accounts,
   onRenameType,
   categoryNames,
   actions,
+  defaultAccountId,
 }: AssetGroupCardProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -93,8 +113,10 @@ export function AssetGroupCard({
       <AssetRows
         assets={group.assets}
         baseCurrency={baseCurrency}
+        accounts={accounts}
         categoryNames={group.isType ? undefined : categoryNames}
         actions={actions}
+        defaultAccountId={defaultAccountId}
       />
     </View>
   );
@@ -103,15 +125,19 @@ export function AssetGroupCard({
 interface AssetRowsProps {
   assets: Asset[];
   baseCurrency: SupportedCurrency;
+  accounts: readonly Asset[];
   categoryNames?: Record<string, string>;
   actions: AssetActions;
+  defaultAccountId: string | null;
 }
 
 export function AssetRows({
   assets,
   baseCurrency,
+  accounts,
   categoryNames,
   actions,
+  defaultAccountId,
 }: AssetRowsProps) {
   return (
     <LedgerCard dividerInset={0}>
@@ -120,8 +146,10 @@ export function AssetRows({
           key={asset.id}
           asset={asset}
           baseCurrency={baseCurrency}
+          canTransfer={offersTransfer(accounts, asset.id)}
           categoryName={categoryNames?.[asset.categoryId]}
           actions={actions}
+          isDefault={isDefaultAccount(asset, defaultAccountId)}
         />
       ))}
     </LedgerCard>
@@ -131,26 +159,28 @@ export function AssetRows({
 function AssetRow({
   asset,
   baseCurrency,
+  canTransfer,
   categoryName,
   actions,
+  isDefault,
 }: {
   asset: Asset;
   baseCurrency: SupportedCurrency;
+  canTransfer: boolean;
   categoryName?: string;
   actions: AssetActions;
+  isDefault: boolean;
 }) {
   const theme = useTheme();
   const financial = useFinancialColors();
   const ripple = useRipple();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const [isMenuVisible, setMenuVisible] = useState(false);
   const isArchived = asset.archivedAt !== null;
+  // Side by side, a large text leaves the name a few letters and cuts the value.
+  const stacksValue = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
-  const when = assetAgeLabel(asset.latestRecordedAt, new Date(), t);
-  const updated =
-    categoryName === undefined
-      ? t("netWorth.updated", { when })
-      : t("netWorth.updatedIn", { category: categoryName, when });
+  const updated = entryCaption(asset, locale, t, categoryName);
   // A followed account says where its balance comes from, in the same breath.
   const caption = asset.inPulpe
     ? t("netWorth.whenMatching", { line: updated })
@@ -160,19 +190,36 @@ function AssetRow({
     ? `≈ ${formatCurrency(asset.convertedValue ?? 0, baseCurrency)}`
     : null;
   const badges = assetBadges(asset);
-  const suggestion = visibleSuggestion(asset);
+  const calm = theme.colors.primary;
+  const chips = [
+    ...(isDefault
+      ? [{ label: t("netWorth.account.defaultBadge"), tint: calm }]
+      : []),
+    ...badges.map((badge) => ({
+      label: t(BADGE_KEYS[badge]),
+      tint: badge === "separated" ? calm : financial.overBudget,
+    })),
+  ];
+  const badgeLabels = chips.map((chip) => chip.label);
+  // The row's own label hides its children from TalkBack: the badges go in it too.
+  const rowLabel = [asset.name, value, converted, caption, ...badgeLabels]
+    .filter(Boolean)
+    .join(", ");
 
   const body = (
     <View style={styles.content}>
-      <View style={styles.line}>
+      <View style={stacksValue ? styles.stacked : styles.line}>
         <Text
           variant="titleMedium"
-          numberOfLines={2}
-          style={[styles.name, { color: theme.colors.onSurface }]}
+          numberOfLines={stacksValue ? undefined : 2}
+          style={[
+            !stacksValue && styles.name,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {asset.name}
         </Text>
-        <View style={styles.values}>
+        <View style={!stacksValue && styles.values}>
           <Amount size="row" numberOfLines={1}>
             {value}
           </Amount>
@@ -189,15 +236,11 @@ function AssetRow({
       >
         {caption}
       </Text>
-      {badges.length > 0 && (
+      {chips.length > 0 && (
         <View style={styles.badges}>
-          {badges.map((badge) => (
-            <StateChip key={badge} tint={financial.overBudget}>
-              {t(
-                badge === "overdraft"
-                  ? "netWorth.badgeOverdraft"
-                  : "netWorth.badgeExcluded",
-              )}
+          {chips.map(({ label, tint }) => (
+            <StateChip key={label} tint={tint}>
+              {label}
             </StateChip>
           ))}
         </View>
@@ -209,24 +252,16 @@ function AssetRow({
     <View>
       <View style={styles.row}>
         {isArchived ? (
-          <View
-            accessible
-            accessibilityLabel={[asset.name, value, converted, caption]
-              .filter(Boolean)
-              .join(", ")}
-            style={styles.main}
-          >
+          <View accessible accessibilityLabel={rowLabel} style={styles.main}>
             {body}
           </View>
         ) : (
           <Pressable
-            onPress={() => actions.edit(asset)}
+            onPress={() => actions.open(asset)}
             android_ripple={ripple}
             accessibilityRole="button"
-            accessibilityLabel={[asset.name, value, converted, caption]
-              .filter(Boolean)
-              .join(", ")}
-            accessibilityHint={t("netWorth.editAccessibility", {
+            accessibilityLabel={rowLabel}
+            accessibilityHint={t("netWorth.openAccessibility", {
               name: asset.name,
             })}
             style={styles.main}
@@ -257,6 +292,38 @@ function AssetRow({
               }}
             />
           )}
+          {canTransfer && (
+            <Menu.Item
+              leadingIcon="swap-horizontal"
+              title={t("netWorth.transfer.action")}
+              onPress={() => {
+                setMenuVisible(false);
+                actions.transfer(asset);
+              }}
+            />
+          )}
+          {!isArchived &&
+            (isDefault ||
+              isAccountOffered(
+                [asset],
+                { list: "defaultAccount" },
+                asset.id,
+              )) && (
+              <Menu.Item
+                leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
+                style={styles.wideMenuItem}
+                contentStyle={styles.wideMenuItem}
+                title={t(
+                  isDefault
+                    ? "netWorth.account.unsetDefault"
+                    : "netWorth.account.setDefault",
+                )}
+                onPress={() => {
+                  setMenuVisible(false);
+                  actions.toggleDefault(asset);
+                }}
+              />
+            )}
           <Menu.Item
             leadingIcon={
               isArchived ? "archive-arrow-up-outline" : "archive-outline"
@@ -277,45 +344,13 @@ function AssetRow({
           />
         </Menu>
       </View>
-      {suggestion !== null && (
-        <View style={styles.suggestion}>
-          <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
-            {t("netWorth.suggestion.propose", {
-              amount: formatCurrency(suggestion.proposedValue, asset.currency),
-            })}
-          </Text>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t(`netWorth.suggestion.${suggestionDetail(asset)}`, {
-              amount: formatCurrency(
-                Math.abs(suggestion.delta),
-                asset.currency,
-              ),
-            })}
-          </Text>
-          <View style={styles.suggestionActions}>
-            <Button
-              mode="text"
-              onPress={() => actions.dismissSuggestion(asset)}
-            >
-              {t("netWorth.suggestion.dismiss")}
-            </Button>
-            <Button
-              mode="contained-tonal"
-              onPress={() => actions.applySuggestion(asset)}
-            >
-              {t("netWorth.suggestion.apply")}
-            </Button>
-          </View>
-        </View>
-      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Paper caps a menu entry at 280dp; « Utiliser par défaut dans le budget » needs more.
+  wideMenuItem: { maxWidth: 400 },
   groupHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -327,18 +362,9 @@ const styles = StyleSheet.create({
   main: { flex: 1, paddingLeft: SPACING.md, paddingVertical: SPACING.md },
   content: { gap: SPACING.xs },
   line: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.md },
+  stacked: { gap: SPACING.xxs },
   name: { flex: 1 },
   // The name wraps on two lines; a five-figure value must stay whole.
   values: { alignItems: "flex-end", flexShrink: 0, maxWidth: "70%" },
-  badges: { flexDirection: "row", gap: SPACING.xs },
-  suggestion: {
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.md,
-    paddingBottom: SPACING.md,
-  },
-  suggestionActions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: SPACING.sm,
-  },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs },
 });

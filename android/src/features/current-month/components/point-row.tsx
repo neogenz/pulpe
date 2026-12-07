@@ -1,4 +1,3 @@
-import type { TransactionKind } from "pulpe-shared";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
@@ -6,14 +5,7 @@ import { Amount } from "@/core/ui/amount";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { ROW, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
-import { KIND_ICONS } from "@/core/ui/vocabulary";
 import { PointCircle } from "@/features/budget-details/components/point-circle";
-
-const KIND_ACCENTS = {
-  income: "income",
-  expense: "expense",
-  saving: "savings",
-} as const;
 
 interface PointRowProps {
   title: string;
@@ -22,7 +14,8 @@ interface PointRowProps {
   isOverrun?: boolean;
   /** Already formatted. */
   amount: string;
-  kind: TransactionKind;
+  /** An income keeps its `+`: the empty circle no longer tells it from an outflow. */
+  isIncome?: boolean;
   isPointed: boolean;
   isSyncing: boolean;
   onToggle: () => void;
@@ -39,7 +32,7 @@ export function PointRow({
   subtitle,
   isOverrun = false,
   amount,
-  kind,
+  isIncome = false,
   isPointed,
   isSyncing,
   onToggle,
@@ -53,8 +46,6 @@ export function PointRow({
     <View style={styles.row}>
       <PointCircle
         isChecked={isPointed}
-        color={financial[KIND_ACCENTS[kind]]}
-        icon={KIND_ICONS[kind]}
         isSyncing={isSyncing}
         label={title}
         onToggle={onToggle}
@@ -95,14 +86,17 @@ export function PointRow({
           )}
         </View>
         <Amount size="row" numberOfLines={1}>
-          {amount}
+          {isIncome ? `+${amount}` : amount}
         </Amount>
       </Pressable>
     </View>
   );
 }
 
-/** Lines the disc up with the 16dp rail a `LedgerRow` keeps: (48 − 36) / 2. */
+/**
+ * Centres the point circle on the 36dp disc column a `LedgerRow` keeps, so the
+ * text and the dividers stay on its rail: (48 − 36) / 2, whatever the circle's size.
+ */
 const TARGET_INSET = (TOUCH_TARGET - ROW.disc) / 2;
 
 const styles = StyleSheet.create({

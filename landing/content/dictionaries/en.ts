@@ -7,19 +7,21 @@ const appStoreCta = "Download on the App Store";
 
 const en: Dictionary = {
   site: {
-    titleDefault:
-      "Pulpe: budget app | Plan your year, see what you’ll have left",
+    titleDefault: "Pulpe: free budget app | Plan your year, see what’s left",
     titleTemplate: "%s | Pulpe",
     description:
-      "A budget app to plan your income, expenses and savings. Pulpe shows you what you’ll have left each month, with no bank connection.",
+      "Free budget app with no subscription and no ads. Plan your income, expenses and savings: Pulpe shows what you’ll have left each month, with no bank connection.",
     socialImageAlt:
       "Pulpe projects your budget across the year and shows what you’ll have left",
     graphDescription:
-      "Pulpe is a budget app for planning your year, with no bank connection.",
+      "Pulpe is a yearly budget app built in Switzerland: free, with no subscription, no ads and no bank connection. It is open source under the AGPL-3.0 licence.",
     featureList: [
       "Year-ahead planning",
       "Available to spend each month",
       "No bank connection",
+      "Free, no subscription, no ads",
+      "Swiss francs and euros",
+      "Open source (AGPL-3.0 licence)",
     ],
     socialCard: {
       subhead: "Plan your year. See what you have left every month.",
@@ -73,20 +75,18 @@ const en: Dictionary = {
       subheadLead: "Plan your budget ",
       subheadEmphasis: "across the year",
       subheadTail:
-        ". You see what you’ll have left each month, so you can prepare your plans with a clearer head.",
+        ". Taxes, holidays, big purchases: each one already sits in its month.",
       cta: "Create my budget for free",
       reassurance: "Free · Encrypted amounts · No bank connection",
+      demoCta: "Try the demo",
     },
 
     dashboard: {
-      caption: "Preview of the Pulpe dashboard",
       title: "Dashboard",
       scope: "Year view",
-      currentMonth: "Current month",
       available: "Available this month",
       spent: "Spent",
       outOf: "of",
-      note: "Your big expenses are already built into the months ahead.",
       previsionsTitle: "Planned this month",
       previsions: {
         rent: "Rent",
@@ -95,29 +95,57 @@ const en: Dictionary = {
       },
       projectionTitle: "Balance projection",
       projectionHint: "You see it coming",
-      projectionAriaLabel: "Balance projection rising across the year",
+    },
+
+    yearBoard: {
+      caption:
+        "Preview of your year in Pulpe, with what you’ll have left each month",
+      title: "Your year",
+      monthsLabel: "Available per month, pick a month",
+      income: "Income",
+      recurring: "Monthly",
+      saving: "Savings",
+      usual: "Usual available",
+      legendLeft: "What you’ll have left",
+      legendOneOff: "Planned one-off expense",
+      upcoming: "upcoming",
+      left: "You’ll have left",
+      oneOffs: {
+        tax: "Taxes",
+        holidays: "Holidays",
+        purchase: "Big purchase",
+      },
+      notes: {
+        tax: "Your taxes are already counted in the month they land.",
+        holidays: "Your holidays are already planned in this month.",
+        purchase: "Your big purchase is already placed in this month.",
+        usual: "An ordinary month: your available amount stays the same.",
+      },
     },
 
     painPoints: {
       heading:
-        "Taxes land in July. You already know what you’ll have left in August.",
-      intro:
-        "A big expense lands in one month, but you feel it well beyond. With a spreadsheet, you have to recalculate what follows. A tracking app only shows it once it’s paid.",
+        "Taxes land in July. From January, your budget already counts them.",
       spreadsheet: {
-        title: "With a spreadsheet, you have to keep everything up to date.",
-        text: "At the slightest change you edit the rows, the months and sometimes the formulas. If your file is out of date, so is your projection.",
+        tag: "Spreadsheet",
+        title: "You have to keep it all up to date.",
+        text: "One change, and you redo the rows, the months and the formulas.",
       },
       tracking: {
+        tag: "Tracking app",
         title: "Tracking starts once the money is spent.",
-        text: "A tracking app explains where your money went. It helps you less to know whether an expense planned for September still fits your budget.",
+        text: "It won’t tell you whether September’s planned expense still fits your budget.",
+      },
+      pulpe: {
+        tag: "Pulpe",
+        title: "You know beforehand.",
+        text: "Every expense sits in its month, and the rest recalculates when your plans change.",
       },
     },
 
     solution: {
       headingLead: "Start from a typical month. ",
       headingHighlight: "Pulpe projects the rest.",
-      intro:
-        "You start from an ordinary month. Pulpe uses it to prepare the ones that follow. Then you drop taxes, holidays and big purchases into the months they belong to.",
     },
 
     howItWorks: {
@@ -139,7 +167,7 @@ const en: Dictionary = {
             " available, except July at 500 for taxes, August at 700 for holidays and December at 200 for a big purchase",
         },
         month: {
-          title: "See what you’ll have left",
+          title: "Check any month ahead",
           description:
             "Open a month ahead to see what’s available, then adjust your budget if you need to.",
           captionLead: "July: out of 3,500 ",
@@ -235,6 +263,8 @@ const en: Dictionary = {
         text: "A native app with notifications, widgets and Face ID, built to check and update your budget anywhere.",
         storeAriaLabel: "Download Pulpe on the App Store",
         storeBadgeAlt: "Download on the App Store",
+        screenAlt:
+          "Pulpe’s home screen on iPhone, with this month’s available amount and the expenses to check off.",
       },
       web: {
         title: "In your browser",
@@ -277,6 +307,8 @@ const en: Dictionary = {
 
     faq: {
       heading: "Frequently asked questions.",
+      moreLead: "Your question isn’t here? ",
+      moreLink: "Every answer is in the help pages.",
       items: [
         {
           question: "Is Pulpe a budget app?",
@@ -317,9 +349,11 @@ const en: Dictionary = {
     },
 
     finalCta: {
-      heading: "Prepare your year. See what you’ll have left each month.",
+      heading:
+        "One ordinary month is enough. Pulpe plans the rest of the year.",
       body: "Start for free, without connecting your bank accounts. Your amounts are encrypted in the database, and are never sold.",
       cta: "Create my budget for free",
+      demoCta: "Try the demo",
       arrowNote: "Ready to breathe?",
     },
 

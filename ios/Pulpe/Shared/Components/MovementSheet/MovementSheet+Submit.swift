@@ -84,7 +84,8 @@ extension MovementSheet {
                 targetCurrency: conversion?.targetCurrency,
                 exchangeRate: conversion?.exchangeRate,
                 tagIds: TagPickerField.createdTagIds(from: selectedTagIds),
-                sourceSavingsGoalId: savingsOriginRule.sourceSavingsGoalId
+                sourceSavingsGoalId: savingsOriginRule.sourceSavingsGoalId,
+                accountId: createdAccountId
             )
 
             let transaction = try await dependencies.createTransaction(data)
@@ -105,6 +106,11 @@ extension MovementSheet {
         }
     }
 
+    /// What the creation states as account: nothing until the field has shown (CA2).
+    private var createdAccountId: String?? {
+        AccountLink.onCreate(lineId: selectedLineId, account: accountId, didPrefill: didPrefillAccount)
+    }
+
     private func save(_ tx: Transaction, amount: Decimal) async {
         guard let editActions else { return }
         isLoading = true
@@ -123,7 +129,7 @@ extension MovementSheet {
                     to: userSettingsStore.currency
                 )
                 : nil
-            let data = EditTransactionLogic.buildUpdate(
+            var data = EditTransactionLogic.buildUpdate(
                 name: name.trimmingCharacters(in: .whitespaces),
                 amount: amount,
                 kind: kind,
@@ -131,6 +137,7 @@ extension MovementSheet {
                 conversion: conversion,
                 tagIds: TagPickerField.updatedTagIds(initial: initialTagIds, current: selectedTagIds)
             )
+            data.accountId = AccountLink.onUpdate(lineId: tx.budgetLineId, initial: tx.accountId, account: accountId)
             try await editActions.save(tx.id, data)
             submitSuccessTrigger.toggle()
             toastManager.show(AppLocale.string("Modifié"))

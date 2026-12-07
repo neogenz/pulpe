@@ -151,3 +151,25 @@ describe("catchUpPlan", () => {
     ).toEqual([]);
   });
 });
+
+describe("catchUpPlan with a separated prévision (PUL-389)", () => {
+  it("ignores an overrun on a separated account: nothing to take back", () => {
+    const plan = catchUpPlan(
+      {
+        ...ledger(
+          [
+            expense("loisirs", 150),
+            expense("carreleur", 100, { accountId: "dupont" }),
+          ],
+          [spent("carreleur", 130)],
+        ),
+        separatedIds: new Set(["dupont"]),
+      },
+      null,
+      "CHF",
+    );
+
+    expect(plan.total).toBe(0);
+    expect(plan.overruns).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 import type {
   BudgetTemplate,
+  SeparatedTemplateLines,
   TemplateLine,
   TemplateUsageBudget,
 } from '../budget-template.entity';
@@ -9,7 +10,9 @@ export const BUDGET_TEMPLATE_READ_PORT = Symbol('BUDGET_TEMPLATE_READ_PORT');
 /** A template, its lines (tags included) and every month built from it. */
 export interface TemplateDetails {
   template: BudgetTemplate;
+  /** The budget side only; a separated account's lines are in `separatedAccounts`. */
   lines: TemplateLine[];
+  separatedAccounts: SeparatedTemplateLines[];
   months: TemplateUsageBudget[];
 }
 

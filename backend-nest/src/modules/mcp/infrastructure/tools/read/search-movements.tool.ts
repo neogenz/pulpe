@@ -80,13 +80,26 @@ export class SearchMovementsTool implements McpTool<Args> {
       return { text: `Aucun résultat${subject}.` };
     }
     const names = tagNames(tags);
+    const row = (r: (typeof results)[number]) =>
+      `- [${r.id}] ${r.itemType === 'transaction' ? 'Mouvement' : 'Prévision'} · ${KIND_LABEL[r.kind]} · ${r.name} · ${round(r.amount)} · ${r.month}/${r.year} (budget ${r.budgetId})${tagSuffix(r.tagIds ?? [], names)}`;
+    const budgetSide = results.filter((r) => !r.separatedAccount);
+    // Cited apart, under their account, so a sum of the results above stays the budget's.
+    const separated = results.flatMap((r) =>
+      r.separatedAccount
+        ? [`${row(r)} · Compte séparé : ${r.separatedAccount.name}`]
+        : [],
+    );
     return {
       text: [
-        `Résultats${subject} (${results.length})`,
-        ...results.map(
-          (r) =>
-            `- [${r.id}] ${r.itemType === 'transaction' ? 'Mouvement' : 'Prévision'} · ${KIND_LABEL[r.kind]} · ${r.name} · ${round(r.amount)} · ${r.month}/${r.year} (budget ${r.budgetId})${tagSuffix(r.tagIds ?? [], names)}`,
-        ),
+        `Résultats${subject} (${budgetSide.length})`,
+        ...budgetSide.map(row),
+        ...(separated.length > 0
+          ? [
+              '',
+              `Séparés du budget (hors du décompte et des totaux ci-dessus) (${separated.length})`,
+              ...separated,
+            ]
+          : []),
       ].join('\n'),
     };
   }

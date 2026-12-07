@@ -7,6 +7,10 @@ import {
   budgetTemplateCreateSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -39,8 +43,31 @@ export class CreateTemplateUseCase {
     const count = await this.repo.countForUser(user.id);
     BudgetTemplateInvariants.validateTemplateLimit(count);
 
-    if (validated.isDefault) {
-      await this.repo.resetDefaultTemplates(user.id, null);
+    if (
+      validated.lines.some(
+        (line) => line.accountId != null || line.assetId != null,
+      )
+    ) {
+      const accounts = await this.repo.findSideAccounts();
+      const context = { operation: 'create', userId: user.id };
+      for (const line of validated.lines) {
+        await assertAccountChoice(
+          async () => accounts,
+          line.accountId,
+          null,
+          context,
+        );
+        await assertCounterpartChoice(
+          async () => accounts,
+          {
+            kind: line.kind,
+            accountId: line.accountId ?? null,
+            assetId: line.assetId ?? null,
+          },
+          null,
+          context,
+        );
+      }
     }
 
     const overriddenLines = await Promise.all(
@@ -48,6 +75,11 @@ export class CreateTemplateUseCase {
         this.currencyService.overrideExchangeRate(line),
       ),
     );
+
+    // After every check and rate fetch: a refused template must not unset the current default.
+    if (validated.isDefault) {
+      await this.repo.resetDefaultTemplates(user.id, null);
+    }
 
     const template = await this.repo.createTemplateWithLines({
       userId: user.id,
@@ -78,6 +110,7 @@ export class CreateTemplateUseCase {
     return {
       savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
       assetId: line.assetId,
+      accountId: line.accountId,
       tagIds: line.tagIds ?? [],
       name: line.name,
       amount: line.amount,

@@ -8,11 +8,21 @@ import {
   type AssetCreate,
   assetCreateSchema,
   assetDeleteResponseSchema,
+  type AssetBudgetImpact,
+  assetBudgetImpactResponseSchema,
+  type AssetHistory,
+  assetHistoryResponseSchema,
   type AssetRecord,
   assetResponseSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
   assetSnapshotsResponseSchema,
+  type AssetTransfer,
+  type AssetTransferCreate,
+  assetTransferCreateSchema,
+  assetTransferResponseSchema,
+  type AssetTransferUpdate,
+  assetTransferUpdateSchema,
   type AssetUpdate,
   assetUpdateSchema,
   type NetWorth,
@@ -25,6 +35,32 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 export function fetchNetWorth(): Promise<NetWorth> {
   return api
     .get(ENDPOINTS.assets, netWorthResponseSchema)
+    .then((response) => response.data);
+}
+
+/** One page of an element's history, newest first; `cursor` is the previous page's `nextCursor`. */
+export function fetchAssetHistory(
+  assetId: string,
+  cursor: string | null,
+): Promise<AssetHistory> {
+  return api
+    .get(ENDPOINTS.assetHistory(assetId), assetHistoryResponseSchema, {
+      cursor: cursor ?? undefined,
+    })
+    .then((response) => response.data);
+}
+
+/** What saving `separatedFromBudget` would move, read before anything is written. */
+export function fetchAssetBudgetImpact(
+  assetId: string,
+  separatedFromBudget: boolean,
+): Promise<AssetBudgetImpact> {
+  return api
+    .get(
+      ENDPOINTS.assetBudgetImpact(assetId),
+      assetBudgetImpactResponseSchema,
+      { separatedFromBudget: String(separatedFromBudget) },
+    )
     .then((response) => response.data);
 }
 
@@ -64,14 +100,31 @@ export function recordAssetSnapshots(
   );
 }
 
-export function dismissAssetSuggestion(assetId: string): Promise<AssetRecord> {
+export function createTransfer(
+  payload: AssetTransferCreate,
+): Promise<AssetTransfer> {
   return api
-    .post(
-      ENDPOINTS.assetDismissSuggestion(assetId),
-      undefined,
-      assetResponseSchema,
-    )
+    .post<
+      { data: AssetTransfer },
+      AssetTransferCreate
+    >(ENDPOINTS.assetTransfers, payload, assetTransferResponseSchema, assetTransferCreateSchema)
     .then((response) => response.data);
+}
+
+export function updateTransfer(input: {
+  id: string;
+  changes: AssetTransferUpdate;
+}): Promise<AssetTransfer> {
+  return api
+    .patch<
+      { data: AssetTransfer },
+      AssetTransferUpdate
+    >(ENDPOINTS.assetTransfer(input.id), input.changes, assetTransferResponseSchema, assetTransferUpdateSchema)
+    .then((response) => response.data);
+}
+
+export function deleteTransfer(id: string): Promise<unknown> {
+  return api.delete(ENDPOINTS.assetTransfer(id), assetDeleteResponseSchema);
 }
 
 export function createAssetCategory(

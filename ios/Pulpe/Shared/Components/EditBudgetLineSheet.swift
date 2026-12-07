@@ -15,11 +15,13 @@ struct EditBudgetLineSheet: View {
     @Environment(ToastManager.self) private var toastManager
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
+    @Environment(AssetStore.self) private var assetStore
     @State private var name: String
     @State private var amount: Decimal?
     @State private var kind: TransactionKind
     @State private var savingsGoalId: String?
     @State private var assetId: String?
+    @State private var accountId: String?
     @State private var selectedTagIds: Set<String>
     @State private var isLoading = false
     @State private var error: Error?
@@ -55,6 +57,7 @@ struct EditBudgetLineSheet: View {
         _kind = State(initialValue: budgetLine.kind)
         _savingsGoalId = State(initialValue: budgetLine.savingsGoalId)
         _assetId = State(initialValue: budgetLine.assetId)
+        _accountId = State(initialValue: budgetLine.accountId)
         let tagIds = Set(budgetLine.tagIds ?? [])
         _selectedTagIds = State(initialValue: tagIds)
         initialTagIds = tagIds
@@ -74,6 +77,11 @@ struct EditBudgetLineSheet: View {
     private var canSubmit: Bool {
         guard let amount, amount > 0 else { return false }
         return !name.trimmingCharacters(in: .whitespaces).isEmpty && !isLoading
+    }
+
+    /// The element the line feeds, repays or is drawn from, as the form stands.
+    private var linkedAssetId: String? {
+        Self.linkedAssetId(line: budgetLine, kind: kind, assetId: assetId)
     }
 
     var body: some View {
@@ -119,27 +127,28 @@ struct EditBudgetLineSheet: View {
                         .sensitiveAmount()
                 }
             }
-            if let impact = availableImpact, let month = budgetPeriod?.month {
-                ImpactBlock(
-                    title: ReportWording.availableTitle(of: month),
-                    before: impact.figures.before,
-                    after: impact.figures.after,
-                    currency: userSettingsStore.currency,
-                    note: impact.note(currency: userSettingsStore.currency),
-                    showsFigures: impact.figures.tone != .neutral
-                )
-                .sensitiveAmount()
-            }
-
             if kind == .saving {
                 FormCard {
                     SavingsGoalPickerField(selection: $savingsGoalId, budgetPeriod: budgetPeriod, style: .row)
                 }
             }
-            if AssetPickerField.isShown(kind: kind, flagEnabled: featureFlags.isNetWorthEnabled) {
+            if showsAssetPicker {
                 FormCard {
-                    AssetPickerField(selection: $assetId, kind: kind)
+                    AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+                    ExpenseSuggestion(
+                        kind: kind, savingsGoalId: savingsGoalId, amount: amount, counterpartId: assetId,
+                        currency: inputCurrency, onConvert: { kind = .expense }
+                    )
                 }
+            }
+            AccountPickerField(selection: $accountId, link: linkedAssetId, counterpartId: frozenOriginId)
+            if let impact = availableImpact {
+                ImpactBlock(
+                    title: impact.title(currency: userSettingsStore.currency),
+                    impact: impact.figures,
+                    currency: userSettingsStore.currency,
+                    note: impact.note(currency: userSettingsStore.currency)
+                )
             }
             // PUL-329 v2 — the goal an income was announced to be drawn from is
             // read-only: the origin is fixed at creation, and a second picker
@@ -165,11 +174,12 @@ struct EditBudgetLineSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task { await loadTemplateAmount() }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.
             if newKind != .saving { savingsGoalId = nil }
-            assetId = newKind == budgetLine.kind ? budgetLine.assetId : nil
+            assetId = keptAssetId(from: oldKind, to: newKind)
         }
+        .onChange(of: accountId) { _, _ in assetId = keptAssetId(from: kind, to: kind) }
     }
 
     // MARK: - Month context
@@ -188,25 +198,6 @@ struct EditBudgetLineSheet: View {
         return AppLocale.string("prévus en \(monthName) · avant \(before)")
     }
 
-    /// The frequency belongs to the model: shown, locked.
-    private var frequencyRow: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text("Fréquence")
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
-            Text(budgetLine.recurrence.label)
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textSecondary)
-            Image(systemName: "lock")
-                .font(PulpeTypography.metricMini)
-                .foregroundStyle(Color.textSecondary)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
-        .accessibilityElement(children: .combine)
-    }
-
     /// « Seul novembre change. Ton modèle garde 600.00 et la fréquence se règle là-bas. »
     private var scopeNote: String? {
         guard let monthName else { return nil }
@@ -218,12 +209,17 @@ struct EditBudgetLineSheet: View {
         return AppLocale.string("Seul \(monthName) change. Ton modèle garde \(kept) et la fréquence se règle là-bas.")
     }
 
-    /// Shown once the amount or the nature moves. ponytail: a line typed in another currency
+    /// Shown once the amount, the nature or the account moves. ponytail: a line typed in another currency
     /// skips it; judging it would need a conversion per keystroke.
     private var availableImpact: BudgetLineEditImpact? {
+        let place = (accountId: accountId, assetId: linkedAssetId)
         guard let ledger, !isAlternateCurrency, let amount, amount > 0,
-              amount != budgetLine.amount || kind != budgetLine.kind else { return nil }
-        return BudgetLineEditImpact.compute(ledger: ledger, line: budgetLine, amount: amount, kind: kind)
+              BudgetLineEditImpact.isChange(of: budgetLine, amount: amount, kind: kind, place: place)
+        else { return nil }
+        return BudgetLineEditImpact.compute(
+            ledger: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled),
+            line: budgetLine, amount: amount, kind: kind, place: place
+        )
     }
 
     /// One cheap read of the model's lines; without it the note drops the amount.
@@ -295,6 +291,7 @@ struct EditBudgetLineSheet: View {
             // tagged or untagged; the kind-guard clears it for non-saving kinds.
             data.savingsGoalId = .some(kind.savingsGoalLink(savingsGoalId))
             data.assetId = Self.assetChange(line: budgetLine, kind: kind, assetId: assetId)
+            data.accountId = Self.accountChange(line: budgetLine, accountId: accountId)
 
             let updatedLine = try await dependencies.updateBudgetLine(budgetLine.id, data)
             submitSuccessTrigger.toggle()
@@ -362,10 +359,32 @@ struct EditBudgetLineSheet: View {
     }
 }
 
+extension EditBudgetLineSheet {
+    /// The frequency belongs to the model: shown, locked.
+    private var frequencyRow: some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Text("Fréquence")
+                .font(PulpeTypography.body)
+                .foregroundStyle(Color.textPrimary)
+            Spacer()
+            Text(budgetLine.recurrence.label)
+                .font(PulpeTypography.body)
+                .foregroundStyle(Color.textSecondary)
+            Image(systemName: "lock")
+                .font(PulpeTypography.metricMini)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: DesignTokens.ListRow.minHeight)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct EditBudgetLineDependencies: Sendable {
     var updateBudgetLine: @Sendable (String, BudgetLineUpdate) async throws -> BudgetLine
     var templateLines: @Sendable (String) async throws -> [TemplateLine] = { templateId in
-        try await TemplateService.shared.getTemplateLines(templateId: templateId)
+        let response = try await TemplateService.shared.getTemplateLinesBySide(templateId: templateId)
+        return response.data + response.separatedAccounts.flatMap(\.lines)
     }
 
     static let live = EditBudgetLineDependencies(
@@ -377,9 +396,19 @@ struct EditBudgetLineDependencies: Sendable {
 
 extension EditBudgetLineSheet {
     /// Unlike the goal link, only emitted when it moved: an untouched edit must not clear it.
+    /// Only emitted when it moved, so an untouched edit keeps the account (CA26).
+    static func accountChange(line: BudgetLine, accountId: String?) -> String?? {
+        assetLinkChange(initial: line.accountId, current: accountId)
+    }
+
     /// An income's origin is fixed at creation, so it is never touched while it stays an income.
     static func assetChange(line: BudgetLine, kind: TransactionKind, assetId: String?) -> String?? {
         lineAssetChange(initialKind: line.kind, kind: kind, initialAssetId: line.assetId, assetId: assetId)
+    }
+
+    /// An income's origin is fixed at creation: it only counts while the line stays an income.
+    static func linkedAssetId(line: BudgetLine, kind: TransactionKind, assetId: String?) -> String? {
+        kind == .income ? (line.kind == .income ? line.assetId : nil) : kind.assetLink(assetId)
     }
 }
 
@@ -434,4 +463,31 @@ private struct DrawnFromAssetCard: View {
     .environment(AssetStore())
     .environment(FeatureFlagsStore())
     .environment(TagStore())
+}
+
+extension EditBudgetLineSheet {
+    /// A Revenu keeps the origin it was created with: only its « Compte » may give way (CA3).
+    fileprivate var frozenOriginId: String? {
+        kind == .income && budgetLine.kind == .income ? budgetLine.assetId : nil
+    }
+
+    fileprivate var showsAssetPicker: Bool {
+        kind != .income && AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    /// The account « d'en face » that survives a change of nature or « Compte »: back on the stored
+    /// nature and « Compte », the stored one returns.
+    fileprivate func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        AccountSides.keptCounterpart(
+            assetStore.netWorth?.assets ?? [],
+            from: (kind: oldKind, counterpartId: assetId),
+            to: (kind: newKind, accountId: accountId),
+            stored: StoredCounterpart(
+                kind: budgetLine.kind, accountId: budgetLine.accountId, counterpartId: budgetLine.assetId
+            )
+        )
+    }
 }

@@ -3,12 +3,14 @@ import type {
   Asset as AssetApi,
   AssetCategory as AssetCategoryApi,
   AssetCategoryRecord,
+  AssetHistory as AssetHistoryApi,
   AssetRecord,
   NetWorth as NetWorthApi,
 } from 'pulpe-shared';
 import type {
   Asset,
   AssetCategory,
+  AssetHistoryPage,
   NetWorth,
   NetWorthAsset,
   NetWorthCategory,
@@ -25,6 +27,8 @@ export class AssetMapper {
       direction: entity.direction,
       inPulpe: entity.inPulpe,
       archivedAt: entity.archivedAt,
+      separatedFromBudget: entity.separatedFromBudget,
+      holdingAccountId: entity.holdingAccountId ?? null,
     };
   }
 
@@ -39,6 +43,16 @@ export class AssetMapper {
         this.toNetWorthCategoryApi(category),
       ),
       assets: netWorth.assets.map((asset) => this.toNetWorthAssetApi(asset)),
+      rates: netWorth.rates,
+    };
+  }
+
+  toAssetHistoryApi(page: AssetHistoryPage): AssetHistoryApi {
+    return {
+      asset: this.toNetWorthAssetApi(page.asset),
+      monthEndProjection: page.monthEndProjection,
+      entries: page.entries,
+      nextCursor: page.nextCursor,
     };
   }
 
@@ -49,10 +63,13 @@ export class AssetMapper {
   private toNetWorthAssetApi(entity: NetWorthAsset): AssetApi {
     return {
       ...this.toApi(entity),
-      latestValue: entity.latestValue,
+      // Installed apps (iOS 1.14.x, Android) show `latestValue`: it carries the
+      // up-to-date value, and `suggestion` stays for them, always null.
+      latestValue: entity.value,
+      recordedValue: entity.recordedValue,
       latestRecordedAt: entity.latestRecordedAt,
       convertedValue: entity.convertedValue,
-      suggestion: entity.suggestion,
+      suggestion: null,
     };
   }
 }

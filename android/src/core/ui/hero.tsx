@@ -36,11 +36,18 @@ interface HeroAppBarProps {
   title: string;
   /** Present on a pushed screen; a tab has nowhere to go back to. */
   onBack?: () => void;
+  /** Names where back leads, when « Retour » alone would not say it. */
+  backLabel?: string;
   /** `HeroAppBarAction`s, trailing. */
   children?: ReactNode;
 }
 
-export function HeroAppBar({ title, onBack, children }: HeroAppBarProps) {
+export function HeroAppBar({
+  title,
+  onBack,
+  backLabel,
+  children,
+}: HeroAppBarProps) {
   const hero = useHeroColors();
   const { t } = useTranslation();
 
@@ -54,7 +61,7 @@ export function HeroAppBar({ title, onBack, children }: HeroAppBarProps) {
         <Appbar.BackAction
           color={hero.ink}
           onPress={onBack}
-          accessibilityLabel={t("common.back")}
+          accessibilityLabel={backLabel ?? t("common.back")}
         />
       )}
       <Appbar.Content title={title} color={hero.ink} />
@@ -118,6 +125,8 @@ interface HeroFigureProps {
   currency?: string;
   /** What the figure is measured against — `sur 10’000 CHF`. */
   suffix?: string;
+  /** The figure's ink — the over-budget accent when the figure is a deficit. */
+  tint?: string;
   accessibilityLabel?: string;
 }
 
@@ -130,6 +139,7 @@ export function HeroFigure({
   amount,
   currency,
   suffix,
+  tint,
   accessibilityLabel,
 }: HeroFigureProps) {
   const hero = useHeroColors();
@@ -150,7 +160,11 @@ export function HeroFigure({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}
-        style={[BRAND_TYPE.heroFigure, TABULAR_DIGITS, { color: hero.ink }]}
+        style={[
+          BRAND_TYPE.heroFigure,
+          TABULAR_DIGITS,
+          { color: tint ?? hero.ink },
+        ]}
       >
         {amount}
         {currency !== undefined && (
@@ -263,6 +277,13 @@ export function HeroTileRow({ children }: { children: ReactNode }) {
 
 interface HeroVerdictProps {
   sentence: string;
+  /**
+   * Set bold: the verdict, as against a plain sentence. 700 rather than the 600
+   * iOS uses: the system face has no semibold, and 600 draws as regular.
+   */
+  strong?: boolean;
+  /** A quieter run after the sentence, in the support ink. */
+  tail?: string;
   /** The accent the sentence is read in; plain ink when on plan. */
   tint?: string;
   /** A named way into the detail — `Voir le budget`. */
@@ -274,13 +295,31 @@ interface HeroVerdictProps {
  * go, a Material text button in the hero's ink — its own target and ripple
  * rather than a link run into the sentence.
  */
-export function HeroVerdict({ sentence, tint, link }: HeroVerdictProps) {
+export function HeroVerdict({
+  sentence,
+  strong = false,
+  tail,
+  tint,
+  link,
+}: HeroVerdictProps) {
   const hero = useHeroColors();
 
   return (
     <View style={styles.verdict}>
-      <Text variant="bodyLarge" style={{ color: tint ?? hero.ink }}>
+      <Text
+        variant="bodyLarge"
+        style={{
+          color: tint ?? hero.ink,
+          ...(strong && { fontWeight: "700" }),
+        }}
+      >
         {sentence}
+        {tail !== undefined && (
+          <Text
+            variant="bodyLarge"
+            style={{ color: hero.support, fontWeight: "400" }}
+          >{` ${tail}`}</Text>
+        )}
       </Text>
       {link !== undefined && (
         <Button

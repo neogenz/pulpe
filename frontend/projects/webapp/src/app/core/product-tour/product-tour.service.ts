@@ -1,5 +1,7 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import { inject, InjectionToken, Service } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStore } from '@core/auth/auth-store';
 import { StorageService, type StorageKey } from '@core/storage';
 import { TranslocoService } from '@jsverse/transloco';
@@ -69,6 +71,15 @@ export class ProductTourService {
   } | null = null;
 
   readonly #scrollPositions = new Map<HTMLElement, number>();
+
+  constructor() {
+    // driver.js sets `pointer-events: none` on everything but its popover and the
+    // highlighted element, so a dialog opened from that element (MatDialog and
+    // MatBottomSheet open through `Dialog` too) took no click while the tour ran.
+    inject(Dialog)
+      .afterOpened.pipe(takeUntilDestroyed())
+      .subscribe(() => this.cancelActiveTour());
+  }
 
   isAuthenticated(): boolean {
     return !!this.#authStore.user()?.id;

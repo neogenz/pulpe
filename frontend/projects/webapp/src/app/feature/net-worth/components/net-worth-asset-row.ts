@@ -15,16 +15,24 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
-import type { Asset, SupportedCurrency } from 'pulpe-shared';
+import {
+  isAccountOffered,
+  offersTransfer,
+  type Asset,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =
+  | 'open'
   | 'edit'
+  | 'transfer'
   | 'archive'
   | 'unarchive'
   | 'delete'
-  | 'applySuggestion'
-  | 'dismissSuggestion';
+  | 'setDefault'
+  | 'unsetDefault';
 
 export interface AssetRowEvent {
   asset: Asset;
@@ -50,6 +58,7 @@ const DAYS_PER_YEAR = 365;
     TranslocoPipe,
     AppCurrencyPipe,
   ],
+  providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- The row and its menu are siblings: a button never holds a button. -->
@@ -63,19 +72,30 @@ const DAYS_PER_YEAR = 365;
         class="summary summary-action"
         matRipple
         [disabled]="busy()"
-        (click)="emit('edit')"
-        data-testid="asset-row-edit-button"
+        (click)="emit('open')"
+        data-testid="asset-row-open-button"
       >
         <ng-container [ngTemplateOutlet]="summary" />
       </button>
     }
     <ng-template #summary>
-      <span class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+      <!-- Never narrower than a few letters: with large text the amount wraps below instead. -->
+      <span class="flex flex-wrap items-center gap-2 min-w-[8ch] flex-1">
         <span
           class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
           data-testid="asset-row-name"
           >{{ asset().name }}</span
         >
+        @if (isDefault()) {
+          <span class="chip chip-default" data-testid="asset-default-chip">{{
+            'netWorth.account.defaultBadge' | transloco
+          }}</span>
+        }
+        @if (asset().separatedFromBudget) {
+          <span class="chip chip-default" data-testid="asset-separated-chip">{{
+            'budget.separatedAccount.badge' | transloco
+          }}</span>
+        }
         @if (isOverdraft()) {
           <span class="chip chip-amber" data-testid="asset-overdraft-chip">{{
             'netWorth.overdraft' | transloco
@@ -112,7 +132,17 @@ const DAYS_PER_YEAR = 365;
         class="ph-no-capture block w-full text-body-small text-on-surface-variant"
         data-testid="asset-row-meta"
       >
-        @if (categoryName(); as category) {
+        @if (sinceEntry(); as since) {
+          @if (categoryName(); as category) {
+            {{
+              'netWorth.sinceEntryDebt'
+                | transloco
+                  : { category, amount: since.amount, date: since.date }
+            }}
+          } @else {
+            {{ 'netWorth.sinceEntry' | transloco: since }}
+          }
+        } @else if (categoryName(); as category) {
           {{
             'netWorth.updatedDebt'
               | transloco: { category, when: updatedWhen() }
@@ -140,56 +170,6 @@ const DAYS_PER_YEAR = 365;
     >
       <mat-icon>more_vert</mat-icon>
     </button>
-    @if (visibleSuggestion(); as suggestion) {
-      <div
-        class="mb-3 ml-5 mr-3 flex w-full flex-wrap items-center gap-3 rounded-xl bg-surface-container-high py-3 pl-3.5 pr-3"
-        data-testid="asset-suggestion"
-      >
-        <mat-icon class="text-primary" aria-hidden="true"
-          >auto_awesome</mat-icon
-        >
-        <div class="ph-no-capture min-w-0 flex-[1_1_14rem] tabular-nums">
-          <p class="m-0 text-body-medium">
-            {{ 'netWorth.suggestion.proposes' | transloco }}
-            <strong data-testid="asset-suggestion-value">{{
-              suggestion.proposedValue | appCurrency: asset().currency : '1.2-2'
-            }}</strong>
-          </p>
-          <p
-            class="m-0 text-body-small text-on-surface-variant"
-            data-testid="asset-suggestion-detail"
-          >
-            {{
-              suggestionDetailKey()
-                | transloco
-                  : {
-                      amount:
-                        suggestionAmount()
-                        | appCurrency: asset().currency : '1.2-2',
-                    }
-            }}
-          </p>
-        </div>
-        <div class="ml-auto flex gap-1">
-          <button
-            matButton
-            [disabled]="busy()"
-            (click)="emit('dismissSuggestion')"
-            data-testid="asset-suggestion-dismiss-button"
-          >
-            {{ 'netWorth.suggestion.dismiss' | transloco }}
-          </button>
-          <button
-            matButton="tonal"
-            [disabled]="busy()"
-            (click)="emit('applySuggestion')"
-            data-testid="asset-suggestion-apply-button"
-          >
-            {{ 'netWorth.suggestion.apply' | transloco }}
-          </button>
-        </div>
-      </div>
-    }
     <mat-menu #menu="matMenu">
       @if (asset().archivedAt) {
         <button
@@ -209,6 +189,32 @@ const DAYS_PER_YEAR = 365;
           <mat-icon>edit</mat-icon>
           <span>{{ 'netWorth.menu.edit' | transloco }}</span>
         </button>
+        @if (offersTransfer()) {
+          <button
+            mat-menu-item
+            (click)="emit('transfer')"
+            data-testid="asset-transfer-action"
+          >
+            <mat-icon>swap_horiz</mat-icon>
+            <span>{{ 'netWorth.transfer.action' | transloco }}</span>
+          </button>
+        }
+        <!-- The default account of the budget: one at a time, set from here or from Réglages. -->
+        @if (isDefault() || canBeDefault()) {
+          <button
+            mat-menu-item
+            (click)="emit(isDefault() ? 'unsetDefault' : 'setDefault')"
+            data-testid="asset-default-action"
+          >
+            <mat-icon>{{ isDefault() ? 'star' : 'star_border' }}</mat-icon>
+            <span>{{
+              (isDefault()
+                ? 'netWorth.menu.unsetDefault'
+                : 'netWorth.menu.setDefault'
+              ) | transloco
+            }}</span>
+          </button>
+        }
         <button
           mat-menu-item
           (click)="emit('archive')"
@@ -221,11 +227,11 @@ const DAYS_PER_YEAR = 365;
       <mat-divider />
       <button
         mat-menu-item
-        class="text-error"
+        class="warn-theme"
         (click)="emit('delete')"
         data-testid="asset-delete-action"
       >
-        <mat-icon class="text-error">delete</mat-icon>
+        <mat-icon>delete</mat-icon>
         <span>{{ 'netWorth.menu.delete' | transloco }}</span>
       </button>
     </mat-menu>
@@ -246,18 +252,31 @@ const DAYS_PER_YEAR = 365;
       position: relative;
       cursor: pointer;
     }
-    .summary-action:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    @media (hover: hover) {
+      :host:hover:has(.summary-action:enabled) {
+        background: color-mix(
+          in srgb,
+          var(--mat-sys-on-surface) 8%,
+          transparent
+        );
+      }
     }
-    .summary-action:focus-visible {
+    :host:has(.summary-action:focus-visible) {
       outline: 2px solid var(--mat-sys-primary);
       outline-offset: -2px;
+    }
+    .summary-action:focus-visible {
+      outline: none;
     }
     .chip {
       border-radius: 9999px;
       padding: 0.125rem 0.5rem;
       font-size: 0.6875rem;
       font-weight: 600;
+    }
+    .chip-default {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
     .chip-amber {
       background: var(--pulpe-amber-container);
@@ -270,6 +289,7 @@ const DAYS_PER_YEAR = 365;
 })
 export class NetWorthAssetRow {
   readonly #locale = inject(LOCALE_ID);
+  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #relativeTime = new Intl.RelativeTimeFormat(this.#locale, {
     numeric: 'auto',
   });
@@ -278,8 +298,24 @@ export class NetWorthAssetRow {
   readonly baseCurrency = input.required<SupportedCurrency>();
   /** Set on rows of the debts section, which name the category in their meta line. */
   readonly categoryName = input<string | null>(null);
+  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
+  readonly isDefault = input(false);
+  /** Every account of « Mon patrimoine »: « Noter un virement » needs another one in the same currency. */
+  readonly accounts = input<readonly Asset[]>([]);
   readonly busy = input(false);
   readonly action = output<AssetRowEvent>();
+
+  protected readonly offersTransfer = computed(() =>
+    offersTransfer(this.accounts(), this.asset().id),
+  );
+
+  protected readonly canBeDefault = computed(() =>
+    isAccountOffered(
+      [this.asset()],
+      { list: 'defaultAccount' },
+      this.asset().id,
+    ),
+  );
 
   // An overdrawn `own` account is counted on the debts side by the API.
   protected readonly isOverdraft = computed(
@@ -289,21 +325,20 @@ export class NetWorthAssetRow {
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
-  // An archived asset never offers one, whatever the payload carries.
-  protected readonly visibleSuggestion = computed(() =>
-    this.asset().archivedAt ? null : this.asset().suggestion,
-  );
-  // The wording carries the direction (« pointée », « tiré »), so no sign.
-  protected readonly suggestionAmount = computed(() =>
-    Math.abs(this.visibleSuggestion()?.delta ?? 0),
-  );
-  protected readonly suggestionDetailKey = computed(() => {
-    if (this.asset().direction === 'owe') {
-      return 'netWorth.suggestion.detailRepaid';
-    }
-    return (this.visibleSuggestion()?.delta ?? 0) < 0
-      ? 'netWorth.suggestion.detailDrawn'
-      : 'netWorth.suggestion.detailSaved';
+  /** What was checked since my last entry, e.g. « +500.00 CHF depuis ta saisie du 3 novembre ». */
+  protected readonly sinceEntry = computed(() => {
+    const { latestValue, recordedValue, latestRecordedAt, currency } =
+      this.asset();
+    const deltaCents =
+      Math.round(latestValue * 100) - Math.round(recordedValue * 100);
+    if (deltaCents === 0) return null;
+    const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
+      Math.abs(deltaCents) / 100,
+      currency,
+      '1.2-2',
+    )}`;
+    const date = formatEntryDate(latestRecordedAt, this.#locale);
+    return { amount, date };
   });
 
   protected readonly updatedWhen = computed(() => {

@@ -33,6 +33,21 @@ const perMonthFormValue: BudgetLineSpreadCreateFormValue = {
 };
 
 describe('budgetLineSpreadCreateFromFormSchema', () => {
+  it.each([totalFormValue, perMonthFormValue])(
+    'CA2: omits accountId when absent, keeps an explicit null ($mode)',
+    (formValue) => {
+      expect(
+        budgetLineSpreadCreateFromFormSchema.parse(formValue),
+      ).not.toHaveProperty('accountId');
+      expect(
+        budgetLineSpreadCreateFromFormSchema.parse({
+          ...formValue,
+          accountId: null,
+        }),
+      ).toHaveProperty('accountId', null);
+    },
+  );
+
   describe('transform — total mode', () => {
     it('should emit totalAmount and months without expanding tranches', () => {
       const result = budgetLineSpreadCreateFromFormSchema.parse(totalFormValue);

@@ -804,7 +804,12 @@
       "error": "Die Entnahme hat nicht geklappt — nichts hat sich geändert, du kannst es nochmal versuchen."
     },
     "viewModeLabel": "Anzeigemodus",
-    "transactionActions": "Aktionen"
+    "transactionActions": "Aktionen",
+    "separatedAccount": {
+      "badge": "Vom Budget getrennt",
+      "notCounted": "Zählt nicht in „Verfügbar zum Ausgeben“",
+      "totals": "Einnahmen {{income}} · Ausgaben {{expenses}}"
+    }
   },
   "budgetLine": {
     "checkLabel": "{{ name }} abhaken",
@@ -1137,75 +1142,156 @@
     "addTransactionDiscardCancel": "Weiter eingeben",
     "addTransactionNoBudget": "Deine Eingabe konnte nicht gespeichert werden: das Monatsbudget wurde gerade neu geladen. Versuch es gleich nochmal.",
     "reconcile": {
-      "title": "Konten abgleichen",
-      "stepOf": "Schritt {{ step }} von 3",
-      "close": "Kontenabgleich schliessen",
+      "title": "Mit meinen Konten vergleichen",
+      "guide": {
+        "help": "Anleitung ansehen",
+        "skip": "Überspringen",
+        "next": "Weiter",
+        "start": "Jetzt vergleichen",
+        "stepOf": "Schritt {{ step }} von 3",
+        "scenes": {
+          "compare": {
+            "title": "Prüfe, ob Pulpe und deine Bank dasselbe sagen",
+            "body": "So vermeidest du böse Überraschungen: Fehlt ein Betrag, zeigt Pulpe ihn dir."
+          },
+          "type": {
+            "title": "Gib ein, was deine Bank anzeigt",
+            "body": "Öffne die App deiner Bank und übernimm den Betrag deines Kontos."
+          },
+          "check": {
+            "title": "Pulpe zeigt dir, was fehlt",
+            "body": "Hake die Benzinausgabe von 60 ab: Pulpe ist wieder auf dem Stand deiner Bank."
+          }
+        },
+        "sample": {
+          "bank": "Meine Bank",
+          "checking": "Kontokorrent",
+          "pulpe": "Pulpe",
+          "checked": "Schon abgehakt",
+          "gap": "{{ amount }} Unterschied",
+          "onAccounts": "Auf deinen Konten",
+          "compareButton": "Vergleichen",
+          "question": "Siehst du diese Ausgabe in der App deiner Bank?",
+          "expense": "Benzin · gestern",
+          "pulpeChecked": "In Pulpe, schon abgehakt",
+          "matched": "Auf beiden Seiten gleich"
+        }
+      },
+      "close": "Vergleich schliessen",
       "back": "Zurück",
-      "continue": "Weiter",
       "accounts": {
-        "heading": "Wie viel ist auf deinen Konten?",
-        "hint": "Übertrage für jedes Konto den Saldo, den deine Bank heute anzeigt.",
-        "accountName": "Kontoname (optional)",
+        "stepLabel": "Schritt 1 von 2",
+        "heading": "Wie viel hast du heute?",
+        "hint": "Gib ein, was deine Bank heute anzeigt, Konto für Konto.",
+        "name": "Kontoname",
         "amount": "Saldo",
+        "amountOf": "Saldo von {{ name }}",
         "invalidAmount": "Gib einen Betrag wie 1250.40 oder -80 ein",
-        "negative": "Negativer Saldo (Überziehung)",
-        "addAccount": "Konto hinzufügen",
-        "removeNumbered": "Konto {{ index }} entfernen",
-        "stopFollowingNumbered": "Konto {{ index }} nicht mehr folgen",
-        "total": "Summe deiner Konten",
         "numbered": "Konto {{ index }}",
-        "privateHint": "Die eingegebenen Konten werden nicht gespeichert.",
-        "lastBalance": "Letzter Saldo: {{ amount }}, {{ when }}",
-        "linkedHint": "Ich aktualisiere den Saldo deiner Konten in Mein Vermögen. Die übrigen Zeilen werden nicht gespeichert.",
-        "account": "Konto",
-        "otherAccount": "Anderes Konto…",
-        "addToNetWorth": "Zu Mein Vermögen hinzufügen",
-        "accountNameLabel": "Kontoname",
-        "nameRequired": "Gib dem Konto einen Namen, um es hinzuzufügen",
-        "balanceRequired": "Gib den Saldo ein, um es hinzuzufügen",
-        "addToNetWorthHint": "Ich behalte dieses Konto und aktualisiere seinen Saldo bei jedem Abgleich."
+        "addAccount": "Konto hinzufügen",
+        "total": "Summe deiner Konten",
+        "side": "{{ name }}: was ich habe oder was ich schulde",
+        "own": "Ich habe",
+        "owe": "Ich schulde",
+        "remove": "{{ name }} aus der Liste entfernen",
+        "cardCaption": "Alles, was du schuldest, auch die letzten Einkäufe. Nicht dein Limit.",
+        "cardHelp": "Zahlst du auch mit Kreditkarte, PayPal oder Klarna?",
+        "addOwe": "Hinzufügen, was ich schulde",
+        "sum": "Insgesamt",
+        "breakdown": "{{ own }} − {{ owe }}, die du schuldest",
+        "compare": "Vergleichen",
+        "add": {
+          "title": "Konto hinzufügen",
+          "close": "Schliessen",
+          "intro": "Nur die Konten für deine Ausgaben. Nicht das Sparen.",
+          "newTitle": "Neues Konto",
+          "newHint": "Nur zum Vergleichen",
+          "oweTitle": "Ein Betrag, den ich schulde",
+          "oweHint": "PayPal, Klarna, geplante Rechnung",
+          "fromNetWorth": "Aus Mein Vermögen"
+        },
+        "separated": {
+          "question": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
+          "choose": "Auswählen",
+          "title": "Getrennte Konten",
+          "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
+          "ok": "OK"
+        }
       },
-      "realized": {
-        "heading": "Dein abgehakter Saldo",
-        "period": "Vom {{ start }} bis {{ end }}",
-        "checkedIncome": "Abgehakte Einnahmen",
-        "checkedOutflows": "Abgehakte Ausgaben und Sparen",
-        "rollover": "Übertrag aus dem Vormonat",
-        "balance": "Abgehakter Saldo",
-        "hint": "Fehlt etwas? Hake es vor dem Vergleich ab.",
-        "viewItemsToCheck": "Offene Posten ansehen",
-        "intro": "Das berechnet Pulpe aus deinen abgehakten Posten."
-      },
-      "verdict": {
-        "upToDateTitle": "Alles ist aktuell",
-        "upToDateMessage": "Deine Konten stimmen mit deinem abgehakten Saldo überein.",
-        "moreMessage": "Wir erfassen eine Ausgleichseinnahme von {{ amount }}, bereits abgehakt.",
-        "lessMessage": "Wir erfassen eine Ausgleichsausgabe von {{ amount }}, bereits abgehakt.",
-        "label": "Bezeichnung",
-        "labelRequired": "Gib diesem Ausgleich eine Bezeichnung",
-        "defaultLabel": "Ausgleich",
-        "record": "Ausgleich bestätigen",
+      "balancesNotSaved": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
+      "compare": {
+        "stepLabel": "Schritt 2 von 2",
+        "less": "Deine Konten haben {{ amount }} weniger als Pulpe",
+        "more": "Deine Konten haben {{ amount }} mehr als Pulpe",
+        "matched": "Auf beiden Seiten gleich",
+        "onAccounts": "Auf deinen Konten",
+        "inPulpe": "In Pulpe, schon abgehakt",
+        "instead": "statt {{ amount }}",
+        "found": "{{ amount }} gefunden",
+        "leadExpense": "Hake die Ausgaben ab, die du in deiner Bank-App siehst.",
+        "leadExpenseSaving": "Hake die Ausgaben und das Sparen ab, die du in deiner Bank-App siehst.",
+        "leadCard": "Hake die Einkäufe ab, die du mit deiner Karte gemacht hast.",
+        "leadIncome": "Hake die Einnahmen ab, die du in deiner Bank-App siehst.",
+        "plannedThisMonth": "Diesen Monat geplant",
+        "othersOne": "{{ count }} weiteren zum Abhaken ansehen",
+        "othersMany": "Die {{ count }} anderen zum Abhaken ansehen",
+        "oweQuestion": "Hakst du deine Karteneinkäufe erst bei der Rechnung ab?",
+        "removeOwe": "„Ich schulde {{ amount }}“ entfernen",
+        "noExpenseMatches": "Keine Ausgabe passt",
+        "noIncomeMatches": "Keine Einnahme passt",
+        "nothingMatches": "Nichts passt",
+        "leaveAsIs": "So lassen",
+        "noLeaveAsIs": "Nein, so lassen",
+        "smallGapQuestion": "Eine Rundung oder Gebühren deiner Bank?",
+        "smallGapSample": "Kaffee · bezahlt {{ paid }} · notiert {{ noted }}",
+        "largeGapQuestion": "Siehst du {{ amount }} in deiner Bank-App, aber nicht in Pulpe?",
+        "noteExpense": "Ausgabe von {{ amount }} notieren",
+        "noteIncome": "Einnahme von {{ amount }} notieren",
+        "yesNoteExpense": "Ja, Ausgabe von {{ amount }} notieren",
+        "yesNoteIncome": "Ja, Einnahme von {{ amount }} notieren",
+        "availableNote": "Verfügbar: {{ before }} → {{ after }}",
         "recording": "Wird gespeichert...",
+        "stillPlanned": "Noch geplant",
+        "stillToReceive": "Noch zu erhalten",
+        "salaryQuestion": "Ist dein Lohn früher gekommen?",
+        "salaryComeBack": "Vergleich am {{ day }}. nochmal, an deinem Zahltag.",
+        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?",
+        "toSpend": "Diesen Monat auszugeben",
         "finish": "Fertig",
-        "moreTitle": "Mehr auf deinen Konten",
-        "lessTitle": "Fehlt auf deinen Konten",
-        "adjustmentTitle": "Vorgeschlagener Ausgleich",
-        "income": "Einnahme",
-        "expense": "Ausgabe",
-        "candidatesTitle": "Zuerst abhaken, wenn sie auf deinem Konto eingegangen sind",
-        "unplanned": "Ungeplant",
-        "sameAmount": "gleicher Betrag",
-        "remaining": "es bleiben {{ amount }}",
-        "countedTwice": "Ein Ausgleich jetzt würde doppelt zählen, was du danach abhakst.",
-        "pointNamed": "{{ name }} abhaken"
+        "entryName": "Abweichung zu meinen Konten",
+        "seeOtherReasons": "Andere Gründe ansehen",
+        "atBank": "Bei der Bank",
+        "separatedLine": "Davon {{ name }}",
+        "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
+        "separatedRetry": "Nochmal versuchen",
+        "forBudget": "Für dein Budget",
+        "gapMatchesOne": "{{name}} ist {{amount}} wert: liegt sein Geld auf diesem Konto?",
+        "gapMatchesMany": "{{name}} ist {{amount}} wert: liegt sein Geld auf einem dieser Konten?",
+        "gapMatchesTake": "Ja, abziehen",
+        "earlierRow": "{{name}}, {{month}}"
       },
-      "cancel": "Abbrechen",
-      "compare": "Differenz ansehen",
-      "balancesNotSaved": "Abgleich erledigt, aber ich konnte deine Salden nicht in Mein Vermögen speichern.",
-      "steps": {
-        "accounts": "Konten",
-        "realized": "Abgehakt",
-        "verdict": "Differenz"
+      "reasons": {
+        "label": "Andere Gründe",
+        "title": "Woher kommen diese {{ amount }}?",
+        "cardSample": "Kleider",
+        "bank": "Deine Bank",
+        "notYetThere": "Noch nicht da",
+        "partlySpentQuestion": "Ein abgehakter Planposten ist nicht ganz ausgegeben?",
+        "spent": "{{ amount }} ausgegeben",
+        "left": "{{ amount }} noch da",
+        "nothingToDo": "Normal, nichts zu tun",
+        "incomeQuestion": "Hast du Geld bekommen?",
+        "incomeSample": "Prämie · {{ date }}",
+        "notInPulpe": "Nicht in Pulpe",
+        "savingsQuestion": "Ist dein Sparkonto in der Liste?",
+        "savingsSample": "Sparkonto",
+        "toRemove": "Entfernen",
+        "reviewAccounts": "Meine Konten prüfen"
+      },
+      "valuesNotice": {
+        "withDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "withoutDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
+        "done": "Verstanden"
       }
     }
   },
@@ -1478,10 +1564,12 @@
     "negativeNote": "Was ich schulde, übersteigt heute, was ich habe. Jede abgehakte Rückzahlung bringt diese Zahl näher an null.",
     "incompleteNotice": "Mir fehlt der heutige {{currency}}-Kurs: Die Summe enthält {{assets}} nicht. Das ändert sich, sobald der Kurs verfügbar ist.",
     "excluded": "Nicht in der Summe",
-    "linkedSuffix": "· beim Abgleich",
+    "linkedSuffix": "· beim Vergleich",
     "overdraft": "Überzogen",
     "updated": "Aktualisiert {{when}}",
     "updatedDebt": "{{category}} · aktualisiert {{when}}",
+    "sinceEntry": "{{amount}} seit deiner Eingabe vom {{date}}",
+    "sinceEntryDebt": "{{category}} · {{amount}} seit deiner Eingabe vom {{date}}",
     "showArchived": "Archiv anzeigen ({{count}})",
     "hideArchived": "Archiv ausblenden",
     "archivedTitle": "Archiviert",
@@ -1500,10 +1588,13 @@
       "edit": "Bearbeiten",
       "archive": "Archivieren",
       "unarchive": "Wiederherstellen",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "setDefault": "Im Budget als Standard verwenden",
+      "unsetDefault": "Nicht mehr als Standard verwenden"
     },
     "type": {
       "menu": "Aktionen für den Typ {{name}}",
+      "shareOfOwned": "{{percent}} von dem, was ich habe",
       "rename": "Typ umbenennen",
       "nameLabel": "Name des Typs"
     },
@@ -1521,28 +1612,33 @@
       "typeName": "Name des Typs",
       "value": "Aktueller Wert",
       "nameRequired": "Gib einen Namen ein",
-      "add": "Hinzufügen"
+      "add": "Hinzufügen",
+      "countedInBudget": "In mein Monatsbudget einrechnen",
+      "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder „Verfügbar zum Ausgeben“ noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
+      "defaultLost": "{{name}} ist nicht mehr dein Standardkonto",
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
+      "fundedFromLabel": "Liegt dieses Geld auf einem deiner Konten?",
+      "fundedFromNone": "Nein",
+      "fundedFromEffect": "{{name}} sinkt von {{before}} auf {{after}}",
+      "holdingAccount": "Sein Geld liegt auf",
+      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt.",
+      "fundedFromBudget": "Zählt dieses Geld schon in deinem Budget?",
+      "fundedFromBudgetYes": "Ja",
+      "fundedFromBudgetNo": "Nein",
+      "fundedFromBudgetYesEffect": "Ich trage es diesen Monat als Ausgabe ein: dein Verfügbares sinkt um {{amount}}."
     },
     "value": {
-      "lastValue": "Letzter Wert: {{amount}}, am {{date}}",
+      "lastValue": "Deine letzte Eingabe: {{amount}}, am {{date}}",
       "overdraft": "Negativer Saldo (überzogen)"
     },
     "link": {
       "none": "Keine",
       "ownLabel": "Eingezahlt auf",
       "oweLabel": "Getilgte Schuld",
-      "oweHint": "Sobald er abgehakt ist, schlage ich dir vor, den noch offenen Betrag bei {{debt}} zu senken.",
       "drawnLabel": "Entnommen aus",
-      "drawnHint": "Sobald sie abgehakt ist, schlage ich dir vor, den Wert von {{asset}} zu senken.",
-      "drawnFrom": "Geholt von"
-    },
-    "suggestion": {
-      "proposes": "Ich schlage vor:",
-      "detailSaved": "{{amount}} Sparen abgehakt seit dem letzten Wert",
-      "detailDrawn": "{{amount}} Einnahme entnommen seit dem letzten Wert",
-      "detailRepaid": "{{amount}} Rückzahlung abgehakt seit dem letzten Wert",
-      "dismiss": "Verwerfen",
-      "apply": "Übernehmen"
+      "drawnFrom": "Geholt von",
+      "expenseSuggestion": "Wenn diese {{amount}} Miete oder Einkäufe bezahlen, ist es eine Ausgabe.",
+      "makeExpense": "Als Ausgabe erfassen"
     },
     "starter": {
       "accounts": "Konten",
@@ -1580,7 +1676,7 @@
         },
         "update": {
           "title": "Mit einem Tipp aktuell halten",
-          "body": "Ein Wert ändert sich? Du aktualisierst ihn. Und wenn du in deinem Budget Geld zur Seite legst, schlage ich dir vor, es hier hinzuzufügen.",
+          "body": "Ein Wert ändert sich? Du aktualisierst ihn. Und wenn du in deinem Budget zur Seite gelegtes Geld abhakst, füge ich es hier hinzu.",
           "scene": "Beispiel: Die Ersparnisse steigen von {{before}} auf {{after}}, das Nettovermögen auf {{netAfter}}."
         }
       },
@@ -1594,7 +1690,109 @@
       },
       "updatedLongAgo": "Vor 2 Monaten aktualisiert",
       "updatedToday": "Heute aktualisiert",
-      "budgetHint": "{{amount}} in deinem Budget zur Seite gelegt → ich schlage dir hier +{{amount}} vor."
+      "budgetHint": "{{amount}} in deinem Budget zur Seite gelegt und abgehakt → hier +{{amount}}."
+    },
+    "account": {
+      "label": "Konto",
+      "groupOwn": "Was ich habe",
+      "groupOwe": "Was ich schulde",
+      "defaultLabel": "Standardkonto",
+      "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
+      "defaultBadge": "Standard",
+      "groupSeparated": "Vom Budget getrennt"
+    },
+    "detail": {
+      "back": "Zurück zu Mein Vermögen",
+      "history": "Verlauf",
+      "recorded": "Erfasster Wert",
+      "superseded": "Bereits in deiner Eingabe vom {{date}} enthalten",
+      "nothingSince": "Du hast seit deiner Eingabe vom {{date}} nichts abgehakt.",
+      "loadError": "Dieser Verlauf konnte nicht geladen werden, versuche es nochmal",
+      "loadMoreError": "Weitere Einträge konnten nicht geladen werden, versuche es nochmal",
+      "notFound": "Dieses Element ist nicht mehr verfügbar",
+      "monthEnd": "Ende {{month}}: {{amount}}",
+      "monthEndAccessibility": "Ende {{month}}: {{amount}}, wenn diesen Monat alles wie geplant läuft"
+    },
+    "impact": {
+      "leaving": "{{count}} Bewegungen{{months}} verlassen dein Budget.",
+      "leavingOne": "{{count}} Bewegung{{months}} verlässt dein Budget.",
+      "returning": "{{count}} Bewegungen{{months}} kommen zurück in dein Budget.",
+      "returningOne": "{{count}} Bewegung{{months}} kommt zurück in dein Budget.",
+      "from": "von {{month}}",
+      "fromElided": "von {{month}}",
+      "only": "von {{month}}",
+      "onlyElided": "von {{month}}",
+      "range": "{{from}} bis {{to}}",
+      "moves": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich von {{before}} auf {{after}}.",
+      "movesElided": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich von {{before}} auf {{after}}.",
+      "same": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich nicht.",
+      "sameElided": "Dein Verfügbar zum Ausgeben im {{month}} ändert sich nicht."
+    },
+    "separateTitle": "{{name}} vom Budget trennen?",
+    "returnTitle": "{{name}} wieder ins Budget aufnehmen?",
+    "archiveInstead": "Stattdessen archivieren",
+    "transfer": {
+      "action": "Überweisung erfassen",
+      "title": "Überweisung erfassen",
+      "editTitle": "Überweisung bearbeiten",
+      "amount": "Betrag",
+      "date": "Datum",
+      "from": "Von",
+      "to": "An",
+      "submit": "Überweisung erfassen",
+      "empty": "Kein Konto möglich",
+      "hint": {
+        "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
+        "budgetNotOffered": "Konten deines Budgets werden nicht angeboten. Um dieses Geld zurück in dein Budget zu holen, füge eine Einnahme aus {{name}} hinzu.",
+        "budgetNotOfferedElided": "Konten deines Budgets werden nicht angeboten. Um dieses Geld zurück in dein Budget zu holen, füge eine Einnahme aus {{name}} hinzu.",
+        "noOtherInCurrency": "Kein anderes Konto in {{currency}}."
+      },
+      "delete": "Überweisung löschen",
+      "deleteTitle": "Diese Überweisung löschen?",
+      "deleteLine": "Zeile löschen",
+      "deleteLineTitle": "Diese Zeile löschen?",
+      "icon": "Überweisung",
+      "deletedAccount": "Gelöschtes Konto",
+      "label": {
+        "to": "Überweisung an {{name}}",
+        "from": "Überweisung von {{name}}",
+        "fromElided": "Überweisung von {{name}}",
+        "creation": "Eröffnung von {{name}}",
+        "creationElided": "Eröffnung von {{name}}",
+        "toDeleted": "Überweisung an ein gelöschtes Konto",
+        "fromDeleted": "Überweisung von einem gelöschten Konto",
+        "creationDeleted": "Eröffnung eines gelöschten Kontos"
+      },
+      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld."
+    },
+    "separatedGuide": {
+      "next": "Weiter",
+      "skip": "Überspringen",
+      "done": "Verstanden",
+      "stepOf": "Schritt {{ step }} von 3",
+      "help": "Wie funktioniert das?",
+      "sample": {
+        "account": "Gemeinschaftskonto",
+        "rent": "Miete",
+        "share": "Dein Anteil"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Geld zum Verfolgen, nicht zum Ausgeben",
+          "body": "Ein Gemeinschaftskonto, das Geld für eine Baustelle: Ich verfolge es hier, aber es zählt nicht zu deinem Verfügbaren.",
+          "example": "Beispiel: verfügbar zum Ausgeben {{ available }}, Gemeinschaftskonto {{ account }}, vom Budget getrennt."
+        },
+        "spend": {
+          "title": "Seine Ausgaben betreffen nur dieses Konto",
+          "body": "Wähle das Gemeinschaftskonto für deine Miete von {{ rent }}: Es sinkt, dein Verfügbares bleibt gleich.",
+          "example": "Beispiel: Die Miete von {{ rent }} senkt das Gemeinschaftskonto von {{ from }} auf {{ to }}, dein Verfügbares bleibt gleich."
+        },
+        "share": {
+          "title": "Dein Anteil kommt aus deinem Budget",
+          "body": "Dein Anteil von {{ share }} ist eine Ausgabe deines Budgets, eingezahlt auf das Gemeinschaftskonto: Dein Verfügbares sinkt einmal, das Gemeinschaftskonto steigt.",
+          "example": "Beispiel: Dein Anteil von {{ share }} senkt dein Verfügbares von {{ availableFrom }} auf {{ availableTo }} und hebt das Gemeinschaftskonto von {{ accountFrom }} auf {{ accountTo }}."
+        }
+      }
     }
   },
   "completeProfile": {
@@ -1991,7 +2189,7 @@
     "savingsSummary": "{{ count }} von {{ total }} zurückgelegt",
     "savingsSummarySingular": "{{ count }} von 1 zurückgelegt",
     "monthBudgetHeadingSuffix": "Budget des Monats",
-    "reconcileAccounts": "Konten abgleichen"
+    "reconcileAccounts": "Mit meinen Konten vergleichen"
   },
   "form": {
     "emailRequired": "Deine E-Mail wird gebraucht, um weiterzumachen",
@@ -2086,7 +2284,8 @@
     "maintenance": "Wartung",
     "mcpConsent": "KI-Assistenten verbinden",
     "settingsConnections": "Verbindungen",
-    "netWorth": "Mein Vermögen"
+    "netWorth": "Mein Vermögen",
+    "netWorthAssetDetails": "Elementdetails"
   },
   "authError": {
     "generic": "Etwas hat nicht funktioniert — versuch es nochmal",
@@ -2193,7 +2392,8 @@
     "assetFetchFailed": "Dein Vermögen konnte nicht geladen werden — versuche es nochmal",
     "assetCreateFailed": "Hinzufügen fehlgeschlagen — versuche es nochmal",
     "assetUpdateFailed": "Änderung fehlgeschlagen — versuche es nochmal",
-    "assetDeleteFailed": "Löschen fehlgeschlagen — versuche es nochmal"
+    "assetDeleteFailed": "Löschen fehlgeschlagen — versuche es nochmal",
+    "assetFundingNeedsBudget": "Für diesen Monat gibt es noch kein Budget: Lege es zuerst an oder antworte mit „Nein“."
   },
   "logout": {
     "inProgress": "Abmeldung...",
@@ -2396,5 +2596,29 @@
     "joinGroup": "1. Beitreten",
     "install": "2. Installieren",
     "dismiss": "Einladung ausblenden"
+  },
+  "movementEffect": {
+    "available": {
+      "down": "Dein Verfügbares sinkt um {{amount}}",
+      "up": "Dein Verfügbares steigt um {{amount}}",
+      "same": "Dein Verfügbares ändert sich nicht"
+    },
+    "templateAvailable": {
+      "down": "Das Start-Verfügbare der Vorlage sinkt um {{amount}}",
+      "up": "Das Start-Verfügbare der Vorlage steigt um {{amount}}",
+      "same": "Das Start-Verfügbare der Vorlage ändert sich nicht"
+    },
+    "oncePointed": "Sobald abgehakt:",
+    "onceIncome": "Sobald abgehakt:",
+    "account": "{{name}}: {{before}} → {{after}}",
+    "debt": "Noch geschuldet auf {{name}}: {{before}} → {{after}}",
+    "figures": "{{before}} → {{after}}",
+    "aria": {
+      "verdict": "{{verdict}}.",
+      "verdictFigures": "{{verdict}}, von {{before}} auf {{after}}.",
+      "account": "{{name}}, vorher {{before}}, nachher {{after}}.",
+      "debt": "Noch geschuldet auf {{name}}, vorher {{before}}, nachher {{after}}."
+    },
+    "included": "{{name}}: bereits in deiner Eingabe vom {{date}} enthalten"
   }
 }

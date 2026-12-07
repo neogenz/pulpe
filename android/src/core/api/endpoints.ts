@@ -21,6 +21,8 @@ export const ENDPOINTS = {
   budgetsGenerate: "/budgets/generate",
   budget: (id: string) => `/budgets/${id}`,
   budgetDetails: (id: string) => `/budgets/${id}/details`,
+  budgetEarlierSeparated: (id: string) =>
+    `/budgets/${id}/earlier-separated-movements`,
   budgetDeletionImpact: (id: string) => `/budgets/${id}/deletion-impact`,
   budgetsExport: "/budgets/export",
 
@@ -74,8 +76,11 @@ export const ENDPOINTS = {
 
   assets: "/assets",
   asset: (id: string) => `/assets/${id}`,
+  assetHistory: (id: string) => `/assets/${id}/history`,
+  assetBudgetImpact: (id: string) => `/assets/${id}/budget-impact`,
   assetSnapshots: "/assets/snapshots",
-  assetDismissSuggestion: (id: string) => `/assets/${id}/dismiss-suggestion`,
+  assetTransfers: "/assets/transfers",
+  assetTransfer: (id: string) => `/assets/transfers/${id}`,
   assetCategories: "/asset-categories",
   assetCategory: (id: string) => `/asset-categories/${id}`,
 

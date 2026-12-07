@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import PreferencesScreen from "@/app/(main)/settings/preferences";
+import PreferencesScreen from "@/app/(main)/(tabs)/(home)/settings/preferences";
 import { captureEvent } from "@/core/observability/analytics-client";
 
 const mockRequestPermission = jest.fn();
@@ -50,6 +50,13 @@ jest.mock("@/core/notifications/reminder-flags", () => ({
   readWeeklyRecapEnabled: () => false,
   writeRemindersEnabled: jest.fn(),
   writeWeeklyRecapEnabled: (isEnabled: boolean) => mockWriteEnabled(isEnabled),
+}));
+
+jest.mock("@/core/observability/feature-flags", () => ({
+  useFeatureFlag: () => false,
+}));
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  useNetWorth: () => ({ data: undefined }),
 }));
 
 beforeEach(() => jest.clearAllMocks());

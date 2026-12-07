@@ -7,7 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -20,15 +20,16 @@ import {
 import { of, Subject } from 'rxjs';
 import Dashboard, { UNDO_WINDOW_MS } from './current-month';
 import { type TransactionFormData } from './components/add-transaction-form.schema';
-import {
-  ReconcileAccountsDialog,
-  type ReconcileAccountsDialogData,
-} from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
+import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
+import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
 import { DashboardStore } from './services/dashboard-store';
 import type { MonthRecap } from './services/dashboard-state';
 import { MonthRecapDialog } from './components/month-recap-dialog';
+import { PostHogService } from '@core/analytics/posthog';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
+import { REVEAL_ITEMS_TO_CHECK } from '@core/routing/routes-constants';
 import { FirstTransactionTracker } from '@core/transaction';
 
 // Test data factories
@@ -511,9 +512,20 @@ describe('Dashboard (TestBed)', () => {
       ]),
       checkBudgetLine: vi.fn().mockResolvedValue(null),
       uncheckBudgetLine: vi.fn().mockResolvedValue(null),
+      checkTransaction: vi.fn().mockResolvedValue(null),
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
+      budgetLines: signal([]),
+      transactions: signal([]),
+      separatedAccounts: signal([
+        {
+          accountId: '22222222-2222-4222-8222-222222222222',
+          accountName: 'Chantier Dupont',
+          budgetLines: [],
+          transactions: [],
+        },
+      ]),
       realizedBalance: signal(1499.99),
       realizedIncome: signal(5000),
       realizedExpenses: signal(3380.01),
@@ -565,6 +577,7 @@ describe('Dashboard (TestBed)', () => {
   async function setup(
     budgetId: string,
     dialogResult: TransactionFormData | undefined,
+    isNetWorthEnabled = false,
   ) {
     const mockStore = createMockStore(budgetId);
     // The real shell stays open and calls `persist` with what was typed,
@@ -598,12 +611,15 @@ describe('Dashboard (TestBed)', () => {
     const undoAction = { next: () => latestAction.next() };
     const mockDialog = {
       open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
+      afterAllClosed: new Subject<void>(),
     };
     const mockBreakpoints = {
       isMatched: vi.fn().mockReturnValue(false),
       observe: vi.fn().mockReturnValue(of({ matches: false, breakpoints: {} })),
     };
     const mockFirstTransactionTracker = { recordCreated: vi.fn() };
+    // Its frame and lazy loading are the service's own spec.
+    const mockReconcileDialog = { open: vi.fn().mockResolvedValue(undefined) };
 
     await TestBed.resetTestingModule()
       .configureTestingModule({
@@ -612,6 +628,13 @@ describe('Dashboard (TestBed)', () => {
           provideZonelessChangeDetection(),
           provideAnimationsAsync(),
           ...provideTranslocoForTest(),
+          {
+            provide: PostHogService,
+            useValue: {
+              ...createMockPostHogService(),
+              isFeatureEnabled: vi.fn().mockReturnValue(isNetWorthEnabled),
+            },
+          },
           { provide: DashboardStore, useValue: mockStore },
           {
             provide: AddTransactionDialogService,
@@ -624,6 +647,10 @@ describe('Dashboard (TestBed)', () => {
           {
             provide: FirstTransactionTracker,
             useValue: mockFirstTransactionTracker,
+          },
+          {
+            provide: ReconcileAccountsDialogService,
+            useValue: mockReconcileDialog,
           },
         ],
       })
@@ -640,6 +667,7 @@ describe('Dashboard (TestBed)', () => {
       mockBreakpoints,
       mockRouter,
       mockFirstTransactionTracker,
+      mockReconcileDialog,
       undoAction,
       readPersistRefusal: () => persistRefusal,
     };
@@ -799,42 +827,54 @@ describe('Dashboard (TestBed)', () => {
   });
 
   describe('reconciling the accounts', () => {
-    function openedWith(mockDialog: { open: Mock }) {
-      const [component, config] = mockDialog.open.mock.calls[0] as [
-        unknown,
-        MatDialogConfig<ReconcileAccountsDialogData>,
+    function openedWith(mockReconcileDialog: { open: Mock }) {
+      const [data, isHandset] = mockReconcileDialog.open.mock.calls[0] as [
+        ReconcileAccountsDialogData,
+        boolean,
       ];
-      if (!config.data) throw new Error('dialog opened without data');
-      return { component, config, data: config.data };
+      return { data, isHandset };
     }
 
-    it('should open a centred dialog on desktop that reads the realized position live', async () => {
-      const { component, mockDialog, mockStore } = await setup(
+    it('should open the dialog framed for desktop, reading the realized position live', async () => {
+      const { component, mockReconcileDialog, mockStore } = await setup(
         budgetId,
         undefined,
       );
 
       component['openReconcileAccounts']();
 
-      const { component: opened, config, data } = openedWith(mockDialog);
-      expect(opened).toBe(ReconcileAccountsDialog);
-      expect(config.panelClass).toBeUndefined();
-      expect(config.width).toBe('560px');
-      expect(config.disableClose).toBe(true);
-      expect(data.realized()).toEqual({
-        balance: 1499.99,
-        checkedIncome: 5000,
-        checkedOutflows: 3380.01,
-        rollover: -120,
-      });
-      expect(data.periodDates()).toBe(mockStore.periodDates());
+      const { data, isHandset } = openedWith(mockReconcileDialog);
+      expect(isHandset).toBe(false);
+      expect(data.realized()).toEqual({ balance: 1499.99, available: 3491 });
+      expect(data.ledger()?.separatedAccounts).toEqual(
+        mockStore.separatedAccounts(),
+      );
 
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
     });
 
-    it('should open full-height on a phone', async () => {
-      const { component, mockDialog, mockBreakpoints } = await setup(
+    it('should check a movement or a prévision of the month and toast a refusal', async () => {
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
+      component['openReconcileAccounts']();
+      const { data } = openedWith(mockReconcileDialog);
+
+      await data.checkItem({ source: 'transaction', id: 'tx-1' });
+      mockStore.checkBudgetLine.mockResolvedValueOnce('Refusé');
+      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+
+      expect(mockStore.checkTransaction).toHaveBeenCalledWith('tx-1');
+      expect(mockStore.checkBudgetLine).toHaveBeenCalledWith('line-1');
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        'Refusé',
+        expect.any(String),
+        expect.objectContaining({ verticalPosition: 'top' }),
+      );
+    });
+
+    it('should open the dialog framed for a phone', async () => {
+      const { component, mockReconcileDialog, mockBreakpoints } = await setup(
         budgetId,
         undefined,
       );
@@ -842,19 +882,14 @@ describe('Dashboard (TestBed)', () => {
 
       component['openReconcileAccounts']();
 
-      const { config } = openedWith(mockDialog);
-      expect(config.panelClass).toBe('full-screen-dialog');
-      expect(config.height).toBe('100dvh');
-      expect(config.maxWidth).toBe('100dvw');
+      expect(openedWith(mockReconcileDialog).isHandset).toBe(true);
     });
 
     it('should record the adjustment as one checked entry of the active budget', async () => {
-      const { component, mockDialog, mockStore, mockSnackBar } = await setup(
-        budgetId,
-        undefined,
-      );
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockDialog);
+      const { data } = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -884,16 +919,34 @@ describe('Dashboard (TestBed)', () => {
       );
     });
 
+    it('CA10: the adjustment carries no accountId, flag on or off, so the server applies the default account', async () => {
+      const record = async (isNetWorthEnabled: boolean) => {
+        const { component, mockReconcileDialog, mockStore } = await setup(
+          budgetId,
+          undefined,
+          isNetWorthEnabled,
+        );
+        component['openReconcileAccounts']();
+        await openedWith(mockReconcileDialog).data.recordAdjustment({
+          name: 'Ajustement',
+          kind: 'income',
+          amount: 12.34,
+        });
+        return mockStore.addTransaction.mock.calls[0][0];
+      };
+
+      expect(await record(false)).not.toHaveProperty('accountId');
+      expect(await record(true)).not.toHaveProperty('accountId');
+    });
+
     it('should toast a refusal and report it to the dialog, which keeps the entry', async () => {
-      const { component, mockDialog, mockStore, mockSnackBar } = await setup(
-        budgetId,
-        undefined,
-      );
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
       mockStore.addTransaction.mockResolvedValue({
         reason: 'Le serveur a refusé',
       });
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockDialog);
+      const { data } = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -911,12 +964,10 @@ describe('Dashboard (TestBed)', () => {
     });
 
     it('should hold the dialog to the month it opened on, and never write to another', async () => {
-      const { component, mockDialog, mockStore, mockSnackBar } = await setup(
-        budgetId,
-        undefined,
-      );
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockDialog);
+      const { data } = openedWith(mockReconcileDialog);
 
       // A refresh of the same month only moves the figures.
       mockStore.realizedBalance.set(1500);
@@ -951,17 +1002,20 @@ describe('Dashboard (TestBed)', () => {
       expect(mockStore.addTransaction).not.toHaveBeenCalled();
     });
 
-    it('should open the active budget to show what is left to check', async () => {
-      const { component, mockDialog, mockRouter } = await setup(
-        budgetId,
-        undefined,
-      );
+    it('should open the active budget to show what is left to check, once the dialog has closed', async () => {
+      const { component, mockDialog, mockReconcileDialog, mockRouter } =
+        await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockDialog);
+      const { data } = openedWith(mockReconcileDialog);
 
       data.viewItemsToCheck();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
 
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/budget', budgetId]);
+      mockDialog.afterAllClosed.next();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/budget', budgetId], {
+        info: REVEAL_ITEMS_TO_CHECK,
+        scroll: 'manual',
+      });
     });
   });
 

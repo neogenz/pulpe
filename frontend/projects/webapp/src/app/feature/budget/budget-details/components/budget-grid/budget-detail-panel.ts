@@ -218,7 +218,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 
             <button
               matIconButton
-              class="shrink-0 text-financial-critical"
+              class="shrink-0 warn-theme"
               (click)="onDeleteBudgetLine(envelope.data.id)"
               [matTooltip]="'common.delete' | transloco"
               [attr.aria-label]="
@@ -227,7 +227,7 @@ const DETAIL_SEGMENT_COUNT = 12;
               "
               [attr.data-testid]="'delete-' + envelope.data.id"
             >
-              <mat-icon class="text-financial-critical">delete</mat-icon>
+              <mat-icon>delete</mat-icon>
             </button>
 
             @if (hasMoreBudgetLineActions()) {
@@ -523,8 +523,9 @@ const DETAIL_SEGMENT_COUNT = 12;
                         'budgetLine.deleteAriaLabel'
                           | transloco: { name: tx.name }
                       "
+                      class="warn-theme"
                     >
-                      <mat-icon class="text-error">delete</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </div>
                 </div>
@@ -706,7 +707,7 @@ export class BudgetDetailPanel {
   // template can read them while #store stays private.
   protected readonly spreadOccurrences = this.#store.spreadOccurrenceViewModels;
   protected readonly spreadTracker = this.#store.spreadTracker;
-  protected readonly isCurrentPeriod = this.#store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.#store.isViewingCurrentPeriod;
   protected readonly isSpreadLoading = this.#store.isSpreadOccurrencesLoading;
   protected readonly spreadError = this.#store.spreadOccurrencesError;
 

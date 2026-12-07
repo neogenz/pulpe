@@ -159,6 +159,10 @@ describe("creationContribution", () => {
 });
 
 describe("buildSavingsGoalCreate", () => {
+  // The shared schema refuses a past target date by reading the real clock, not NOW.
+  beforeEach(() => jest.useFakeTimers({ now: NOW }));
+  afterEach(() => jest.useRealTimers());
+
   it("produces a payload the shared schema accepts", () => {
     const payload = buildSavingsGoalCreate(
       draft({
@@ -238,6 +242,8 @@ describe("isSavingsGoalDraftSubmittable", () => {
 });
 
 describe("targetDateBounds", () => {
+  afterEach(() => jest.useRealTimers());
+
   const OCTOBER_FIRST = new Date(2026, 9, 1, 10);
 
   it("runs from today to the last day of the 120th month, this one included", () => {
@@ -258,7 +264,9 @@ describe("targetDateBounds", () => {
 
   /** The picker's range is only worth anything if it is the schema's. */
   it("matches what the create schema accepts, edge days included", () => {
-    const now = new Date();
+    // The schema reads the UTC date: midday local has the same calendar date in UTC for offsets from UTC-11 to UTC+12, the only ones this test covers.
+    const now = new Date(2026, 9, 1, 12);
+    jest.useFakeTimers({ now });
     const { earliest, latest } = targetDateBounds(null, now);
     const accepts = (targetDate: string) =>
       savingsGoalCreateSchema.safeParse({ name: "Voyage", targetDate }).success;

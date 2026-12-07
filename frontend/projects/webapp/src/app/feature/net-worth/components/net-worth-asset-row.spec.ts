@@ -1,11 +1,20 @@
 import {
   Component,
+  LOCALE_ID,
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Asset } from 'pulpe-shared';
+import {
+  CHANTIER_LYON_TRANSFER,
+  COMPTE_COURANT,
+  CHANTIER_DUPONT,
+  CREDIT_AUTO,
+  OLD_ACCOUNT,
+  TRANSFER_ASSETS,
+} from '@app/testing/net-worth-fixtures';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
@@ -16,7 +25,9 @@ const asset: Asset = {
   currency: 'CHF',
   direction: 'own',
   inPulpe: false,
+  separatedFromBudget: false,
   archivedAt: null,
+  recordedValue: 1234.5,
   latestValue: 1234.5,
   latestRecordedAt: new Date().toISOString(),
   convertedValue: 1234.5,
@@ -33,6 +44,8 @@ const asset: Asset = {
           baseCurrency="CHF"
           [categoryName]="categoryName()"
           [busy]="busy()"
+          [isDefault]="isDefault()"
+          [accounts]="accounts()"
           (action)="events.push($event)"
         />
       </li>
@@ -43,6 +56,8 @@ class HostComponent {
   readonly asset = signal<Asset>(asset);
   readonly categoryName = signal<string | null>(null);
   readonly busy = signal(false);
+  readonly isDefault = signal(false);
+  readonly accounts = signal<readonly Asset[]>([]);
   readonly events: AssetRowEvent[] = [];
 }
 
@@ -67,6 +82,7 @@ describe('NetWorthAssetRow', () => {
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
       ],
     });
     fixture = TestBed.createComponent(HostComponent);
@@ -97,29 +113,29 @@ describe('NetWorthAssetRow', () => {
   it('tells which account the reconciliation follows', () => {
     render({ inPulpe: true });
 
-    expect(text('asset-linked-note')).toBe('· au rapprochement');
+    expect(text('asset-linked-note')).toBe('· à la comparaison');
   });
 
-  it('opens the edit sheet from a tap on the row, beside the menu and never around it', () => {
+  it('CA1: opens the detail from a tap on the row, beside the menu and never around it', () => {
     render();
     const row = fixture.nativeElement.querySelector(
-      '[data-testid="asset-row-edit-button"]',
+      '[data-testid="asset-row-open-button"]',
     ) as HTMLButtonElement;
 
     expect(row.querySelector('button')).toBeNull();
     row.click();
 
     expect(fixture.componentInstance.events).toEqual([
-      { asset, action: 'edit' },
+      { asset, action: 'open' },
     ]);
   });
 
-  it('leaves an archived row untappable', () => {
+  it('CA15: leaves an archived row untappable', () => {
     render({ archivedAt: '2026-10-01T00:00:00.000Z' });
 
     expect(
       fixture.nativeElement.querySelector(
-        '[data-testid="asset-row-edit-button"]',
+        '[data-testid="asset-row-open-button"]',
       ),
     ).toBeNull();
   });
@@ -148,62 +164,84 @@ describe('NetWorthAssetRow', () => {
     expect(text('asset-row-meta')).toContain('Prêts');
   });
 
-  describe('suggestion', () => {
-    const suggestion = { delta: 500, proposedValue: 3500 };
-    const click = (id: string) =>
-      fixture.nativeElement.querySelector(`[data-testid="${id}"]`).click();
+  describe('what moved since my last entry', () => {
+    const livret = {
+      name: 'Livret',
+      recordedValue: 10_000,
+      latestValue: 10_500,
+      latestRecordedAt: `${new Date().getFullYear()}-11-03T10:00:00.000Z`,
+    };
 
-    it('proposes the new value in the asset currency with its detail', () => {
-      render({ suggestion });
+    it('replaces « Mis à jour » with the signed amount and the date of my entry', () => {
+      render(livret);
 
-      expect(text('asset-suggestion')).toContain('Je propose');
-      expect(text('asset-suggestion-value')).toBe('3’500.00 CHF');
-      expect(text('asset-suggestion-detail')).toBe(
-        "500.00 CHF d'épargne pointée depuis la dernière valeur",
+      expect(text('asset-row-value')).toContain('10’500.00');
+      expect(text('asset-row-meta')).toBe(
+        '+500.00 CHF depuis ta saisie du 3 novembre',
       );
+      // The date never wraps between the day and the month on a phone.
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="asset-row-meta"]')
+          .textContent,
+      ).toContain('3 novembre');
     });
 
-    it('words a negative delta as income drawn from an own asset', () => {
-      render({ suggestion: { delta: -200, proposedValue: 3000 } });
-
-      expect(text('asset-suggestion-detail')).toBe(
-        '200.00 CHF de revenu tiré depuis la dernière valeur',
-      );
-    });
-
-    it('words a debt delta as a checked repayment', () => {
+    it('should write an entry of the first of the month as « 1er » in French', () => {
       render({
-        direction: 'owe',
-        suggestion: { delta: -400, proposedValue: 7600 },
+        ...livret,
+        latestRecordedAt: `${new Date().getFullYear()}-11-01T10:00:00.000Z`,
       });
 
-      expect(text('asset-suggestion-detail')).toBe(
-        '400.00 CHF de remboursement pointé depuis la dernière valeur',
+      expect(text('asset-row-meta')).toBe(
+        '+500.00 CHF depuis ta saisie du 1er novembre',
       );
     });
 
-    it('shows nothing without a suggestion', () => {
-      render();
+    it('keeps the category of a debt and signs what was repaid', () => {
+      render(
+        {
+          direction: 'owe',
+          recordedValue: 8000,
+          latestValue: 7700,
+          latestRecordedAt: livret.latestRecordedAt,
+        },
+        'Leasing',
+      );
 
-      expect(text('asset-suggestion')).toBeNull();
+      expect(text('asset-row-meta')).toBe(
+        'Leasing · −300.00 CHF depuis ta saisie du 3 novembre',
+      );
     });
 
-    it('never shows a suggestion on an archived asset', () => {
-      render({ suggestion, archivedAt: '2026-10-01T00:00:00.000Z' });
+    it('names the year of an entry made in an earlier year', () => {
+      render({ ...livret, latestRecordedAt: '2020-11-03T10:00:00.000Z' });
 
-      expect(text('asset-suggestion')).toBeNull();
+      expect(text('asset-row-meta')).toBe(
+        '+500.00 CHF depuis ta saisie du 3 novembre 2020',
+      );
     });
 
-    it('emits apply and dismiss with the asset', () => {
-      render({ suggestion });
+    it('keeps the comparison suffix of a followed account', () => {
+      render({ ...livret, inPulpe: true });
 
-      click('asset-suggestion-apply-button');
-      click('asset-suggestion-dismiss-button');
+      expect(text('asset-row-meta')).toBe(
+        '+500.00 CHF depuis ta saisie du 3 novembre · à la comparaison',
+      );
+    });
 
-      expect(fixture.componentInstance.events).toEqual([
-        { asset: { ...asset, suggestion }, action: 'applySuggestion' },
-        { asset: { ...asset, suggestion }, action: 'dismissSuggestion' },
-      ]);
+    it('says only when it was updated once nothing moved', () => {
+      render({ recordedValue: 10_000, latestValue: 10_000 });
+
+      expect(text('asset-row-meta')).toMatch(/^Mis à jour aujourd.hui$/);
+    });
+
+    it('never offers a proposal, even from a payload that still carries one', () => {
+      render({ ...livret, suggestion: { delta: 500, proposedValue: 10_500 } });
+
+      const row = fixture.nativeElement.textContent;
+      expect(row).not.toContain('Je propose');
+      expect(row).not.toContain('Appliquer');
+      expect(row).not.toContain('Écarter');
     });
   });
 
@@ -248,5 +286,141 @@ describe('NetWorthAssetRow', () => {
     expect(
       document.querySelector('[data-testid="asset-edit-action"]'),
     ).toBeNull();
+  });
+  // Large text (200 %) left one letter of the name beside the amount.
+  it('keeps a few letters of the name, the amount wrapping below instead', () => {
+    render();
+
+    const name = fixture.nativeElement.querySelector(
+      '[data-testid="asset-row-name"]',
+    ) as HTMLElement;
+    expect(name.parentElement?.classList).toContain('min-w-[8ch]');
+  });
+
+  describe('default account (PUL-378)', () => {
+    const openMenu = () => {
+      fixture.nativeElement
+        .querySelector('[data-testid="asset-row-menu-button"]')
+        .click();
+      fixture.detectChanges();
+    };
+    const defaultEntry = () =>
+      document.querySelector<HTMLElement>(
+        '[data-testid="asset-default-action"]',
+      );
+
+    it('CA47: the default account carries the badge, the others do not', () => {
+      render({ name: 'Compte courant' });
+      expect(text('asset-default-chip')).toBeNull();
+
+      fixture.componentInstance.isDefault.set(true);
+      fixture.detectChanges();
+
+      expect(text('asset-default-chip')).toBe('Par défaut');
+    });
+
+    it('CA47: offers « Utiliser par défaut dans le budget » and emits setDefault', () => {
+      render({ name: 'Revolut' });
+
+      openMenu();
+
+      expect(defaultEntry()!.textContent).toContain(
+        'Utiliser par défaut dans le budget',
+      );
+      defaultEntry()!.click();
+      expect(fixture.componentInstance.events.at(-1)).toEqual({
+        asset: { ...asset, name: 'Revolut' },
+        action: 'setDefault',
+      });
+    });
+
+    it('CA34, CA47: on the default account the entry becomes « Ne plus utiliser par défaut »', () => {
+      fixture.componentInstance.isDefault.set(true);
+      render({ name: 'Compte courant' });
+
+      openMenu();
+
+      expect(defaultEntry()!.textContent).toContain(
+        'Ne plus utiliser par défaut',
+      );
+      defaultEntry()!.click();
+      expect(fixture.componentInstance.events.at(-1)?.action).toBe(
+        'unsetDefault',
+      );
+    });
+
+    it('CA3: an account set apart carries the badge « Séparé du budget »', () => {
+      render({ separatedFromBudget: true });
+      expect(text('asset-separated-chip')).toBe('Séparé du budget');
+      render({ separatedFromBudget: false });
+      expect(text('asset-separated-chip')).toBeNull();
+    });
+
+    it('CA5: an account set apart is never offered as the default account', () => {
+      render({ separatedFromBudget: true });
+
+      openMenu();
+
+      expect(defaultEntry()).toBeNull();
+    });
+
+    it('offers no default entry on an archived item', () => {
+      render({ archivedAt: '2026-10-01T08:00:00.000Z' });
+
+      openMenu();
+
+      expect(defaultEntry()).toBeNull();
+    });
+  });
+
+  describe('« Noter un virement » (PUL-393)', () => {
+    const menuEntries = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[mat-menu-item]')).map(
+        (entry) => entry.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    const openFor = (
+      row: Asset,
+      accounts: readonly Asset[] = TRANSFER_ASSETS,
+    ) => {
+      fixture.componentInstance.accounts.set(accounts);
+      render(row);
+      fixture.nativeElement
+        .querySelector('[data-testid="asset-row-menu-button"]')
+        .click();
+      fixture.detectChanges();
+    };
+
+    it('CA1: comes right after « Modifier » and emits transfer', () => {
+      openFor(COMPTE_COURANT);
+
+      const entries = menuEntries();
+      const edit = entries.findIndex((entry) => entry?.includes('Modifier'));
+      expect(entries[edit + 1]).toContain('Noter un virement');
+      document
+        .querySelector<HTMLElement>('[data-testid="asset-transfer-action"]')!
+        .click();
+      expect(fixture.componentInstance.events.at(-1)?.action).toBe('transfer');
+    });
+
+    it.each([
+      ['a debt', CREDIT_AUTO],
+      ['an archived account', OLD_ACCOUNT],
+      ['an account with no other in its currency', CHANTIER_LYON_TRANSFER],
+    ])('CA1: is absent on %s', (_label, row) => {
+      openFor(row);
+
+      expect(
+        document.querySelector('[data-testid="asset-transfer-action"]'),
+      ).toBeNull();
+    });
+
+    it('CA5: stays on a separated account while another one shares its currency', () => {
+      openFor(CHANTIER_DUPONT, [COMPTE_COURANT, CHANTIER_DUPONT]);
+
+      expect(
+        document.querySelector('[data-testid="asset-transfer-action"]'),
+      ).not.toBeNull();
+    });
   });
 });

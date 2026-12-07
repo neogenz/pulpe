@@ -21,6 +21,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  accountChoices,
   FEATURE_FLAGS,
   splitTotalPreserving,
   type BudgetPeriod,
@@ -34,7 +35,6 @@ import {
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
-  injectLiveConversionPreview,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -46,10 +46,14 @@ import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
-  assetDirectionForKind,
+  injectKeptCounterpart,
   injectNetWorthResource,
 } from '@core/asset/net-worth';
-import { AssetPickerField } from '@app/pattern/asset-picker/asset-picker-field';
+import {
+  AccountPickerField,
+  injectInitialAccountId,
+} from '@app/pattern/account-picker/account-picker-field';
+import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import {
   TransactionIconPipe,
@@ -57,6 +61,13 @@ import {
 } from '@ui/transaction-display';
 import { formatDate } from 'date-fns';
 
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@app/pattern/movement-effect/movement-effect-block';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { budgetLineCreateFromFormSchema } from './dialog.schema';
 import { budgetLineSpreadCreateFromFormSchema } from './spread.schema';
 import {
@@ -98,6 +109,7 @@ interface AddBudgetLineModel {
   savingsGoalId: string | null;
   sourceSavingsGoalId: string | null;
   assetId: string | null;
+  accountId: string | null;
   money: AmountFormSlice;
 }
 
@@ -120,7 +132,9 @@ interface AddBudgetLineModel {
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
-    AssetPickerField,
+    ExpenseSuggestion,
+    AccountPickerField,
+    MovementEffectBlock,
   ],
   host: { 'data-testid': 'add-budget-line-dialog' },
   template: `
@@ -265,11 +279,21 @@ interface AddBudgetLineModel {
             />
           }
 
-          @if (assetDirection(); as direction) {
-            <pulpe-asset-picker-field
-              [direction]="direction"
+          @if (model().kind !== 'income') {
+            <pulpe-account-picker-field
+              list="counterpart"
+              [kind]="model().kind"
+              [accountId]="model().accountId"
               [value]="model().assetId"
+              testId="counterpart-picker"
               (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
+            />
+            <pulpe-expense-suggestion
+              [kind]="model().kind"
+              [savingsGoalId]="model().savingsGoalId"
+              [amount]="plannedWithdrawalAmount()"
+              [counterpartId]="model().assetId"
+              (convert)="setKind('expense')"
             />
           }
 
@@ -317,15 +341,31 @@ interface AddBudgetLineModel {
             }
 
             @if (incomeOrigin() === 'asset') {
-              <pulpe-asset-picker-field
+              <pulpe-account-picker-field
+                list="counterpart"
                 kind="income"
-                direction="own"
+                [accountId]="model().accountId"
                 [value]="model().assetId"
-                (valueChanged)="
-                  model.update((m) => ({ ...m, assetId: $event }))
-                "
+                testId="counterpart-picker"
+                (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
               />
             }
+          }
+
+          <!-- « Remettre le mois prochain » writes the withdrawal pair, which
+               carries no account: iOS hides the field there too. -->
+          @if (
+            !(model().kind === 'income' && incomeOrigin() === 'repayNextMonth')
+          ) {
+            <pulpe-account-picker-field
+              [value]="model().accountId"
+              [linkedId]="model().assetId"
+              (valueChanged)="setAccount($event)"
+            />
+            <pulpe-movement-effect-block
+              [effect]="effect()"
+              [isIncome]="model().kind === 'income'"
+            />
           }
 
           @if (mode() === 'spread') {
@@ -468,7 +508,7 @@ interface AddBudgetLineModel {
                 }}</span>
                 <mat-slide-toggle
                   [formField]="addForm.isChecked"
-                  [attr.aria-label]="'budget.forecastCheckedToggle' | transloco"
+                  [aria-label]="'budget.forecastCheckedToggle' | transloco"
                 />
               </div>
             }
@@ -491,6 +531,7 @@ interface AddBudgetLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="add-new-line"
       >
         <mat-icon>add</mat-icon>
@@ -545,11 +586,14 @@ export class AddBudgetLineDialog {
   readonly #converter = inject(CurrencyConverterService);
   readonly #logger = inject(Logger);
   readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
 
   protected readonly currency = this.#settings.currency;
+
+  #previousKind: TransactionKind = 'expense';
 
   protected readonly model = signal<AddBudgetLineModel>({
     name: '',
@@ -560,6 +604,7 @@ export class AddBudgetLineDialog {
     savingsGoalId: null,
     sourceSavingsGoalId: null,
     assetId: null,
+    accountId: this.#initialAccountId(),
     money: createAmountSlice({ initialCurrency: this.#settings.currency() }),
   });
 
@@ -570,24 +615,44 @@ export class AddBudgetLineDialog {
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });
 
-  // Which assets the kind can be linked to; null hides the field (flag off, or
-  // a Revenu, which only gets the picker through its « Tiré de mon patrimoine »
-  // origin).
-  protected readonly assetDirection = computed(() =>
-    this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
-  );
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #month = inject(BudgetDetailsStore, { optional: true });
+  // A spread fans out over several months: no single effect to announce.
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.#month?.movementEffectMonth();
+    const amount = this.plannedWithdrawalAmount();
+    if (!month || amount === null || this.mode() === 'spread') return null;
+    const { kind, assetId, accountId, isChecked } = this.model();
+    return {
+      ...month,
+      before: null,
+      after: {
+        type: 'budgetLine',
+        kind,
+        amount,
+        accountId,
+        assetId,
+        checkedAt: isChecked ? new Date().toISOString() : null,
+      },
+    };
+  });
 
   // Same cached read as the picker: nothing to fetch with the flag off.
   readonly #netWorth = this.#isAssetLinkEnabled
     ? injectNetWorthResource()
     : null;
-  protected readonly isAssetOriginOffered = computed(
-    () =>
-      this.#netWorth
-        ?.value()
-        ?.assets.some(
-          (asset) => asset.direction === 'own' && asset.archivedAt === null,
-        ) ?? false,
+  readonly #keptCounterpart = injectKeptCounterpart();
+
+  #isIncomeOriginOffered(accountId: string | null): boolean {
+    const { own, owe, separated } = accountChoices(
+      this.#netWorth?.value()?.assets ?? [],
+      { list: 'counterpart', kind: 'income', accountId },
+    );
+    return own.length + owe.length + separated.length > 0;
+  }
+
+  protected readonly isAssetOriginOffered = computed(() =>
+    this.#isIncomeOriginOffered(this.model().accountId),
   );
 
   protected readonly nameErrors = touchedFieldErrors(
@@ -632,21 +697,9 @@ export class AddBudgetLineDialog {
 
   // Le contrôle porte sur le montant converti dans la devise du compte
   // (RG-009), jamais sur la saisie étrangère — même règle que le retrait réel.
-  readonly #conversionPreview = injectLiveConversionPreview(
-    computed(() => this.model().money.amount),
-    computed(() => this.model().money.inputCurrency),
-    this.#settings.currency,
+  protected readonly plannedWithdrawalAmount = injectBaseAmount(
+    () => this.model().money,
   );
-
-  protected readonly plannedWithdrawalAmount = computed<number | null>(() => {
-    const { amount, inputCurrency } = this.model().money;
-    if (amount === null || amount <= 0) return null;
-    if (inputCurrency === this.#settings.currency()) return amount;
-    const preview = this.#conversionPreview();
-    if (preview.status !== 'ready' && preview.status !== 'fallback')
-      return null;
-    return preview.convertedAmount ?? null;
-  });
 
   readonly #start = signal<SpreadMonth>({
     year: this.#data.budgetYear,
@@ -766,12 +819,41 @@ export class AddBudgetLineDialog {
   }
 
   protected onKindChange(kind: TransactionKind): void {
+    const from = this.#previousKind;
+    this.#previousKind = kind;
     if (kind !== 'saving') {
       this.model.update((model) => ({ ...model, savingsGoalId: null }));
     }
-    // Épargne and Dépense list different assets: a pick never survives the switch.
-    this.model.update((model) => ({ ...model, assetId: null }));
+    const counterpartId = this.#keptCounterpart({
+      from: { kind: from, counterpartId: this.model().assetId },
+      to: { kind, accountId: this.model().accountId },
+      stored: null,
+    });
     if (kind !== 'income') this.setIncomeOrigin('regular');
+    this.model.update((model) => ({ ...model, assetId: counterpartId }));
+  }
+
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((model) => ({ ...model, kind }));
+    this.onKindChange(kind);
+  }
+
+  protected setAccount(accountId: string | null): void {
+    this.model.update((model) => ({
+      ...model,
+      accountId,
+      assetId: this.#keptCounterpart({
+        from: { kind: model.kind, counterpartId: model.assetId },
+        to: { kind: model.kind, accountId },
+        stored: null,
+      }),
+    }));
+    if (
+      this.#incomeOrigin() === 'asset' &&
+      !this.#isIncomeOriginOffered(accountId)
+    ) {
+      this.setIncomeOrigin('regular');
+    }
   }
 
   /** Une origine efface l'état des autres : elles s'excluent. */
@@ -900,6 +982,9 @@ export class AddBudgetLineDialog {
                 ? lineDraft.sourceSavingsGoalId
                 : null,
               assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
+              accountId: this.#isAssetLinkEnabled
+                ? lineDraft.accountId
+                : undefined,
               conversion: metadata,
             }),
         };
@@ -934,6 +1019,9 @@ export class AddBudgetLineDialog {
               savingsGoalId:
                 lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
               assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
+              accountId: this.#isAssetLinkEnabled
+                ? lineDraft.accountId
+                : undefined,
               spreadGroupId: this.#spreadGroupId,
             }),
         };

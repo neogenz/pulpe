@@ -5,6 +5,8 @@ import type {
   Asset,
   AssetCategory,
   AssetCreate,
+  AssetTransferCreate,
+  AssetTransferUpdate,
   AssetUpdate,
   NetWorthTotals,
 } from 'pulpe-shared';
@@ -22,10 +24,19 @@ export interface AssetCreateRequest {
 
 /** Only what changed; `value` is the new signed value of today. */
 export interface AssetEditRequest {
-  updates?: Pick<AssetUpdate, 'name'>;
+  updates?: Pick<
+    AssetUpdate,
+    'name' | 'separatedFromBudget' | 'holdingAccountId'
+  >;
   category?: CategoryChoice;
   value?: number;
 }
+
+/** What the transfer dialog asks the store to write. */
+export type TransferWrite =
+  | { kind: 'create'; transfer: AssetTransferCreate }
+  | { kind: 'update'; id: string; updates: AssetTransferUpdate }
+  | { kind: 'delete'; id: string };
 
 /**
  * « Mon patrimoine » state. Every figure is read from the API response; the
@@ -66,7 +77,7 @@ export class NetWorthStore {
     onError: () => this.#api.cache.invalidate(['assets']),
   });
 
-  /** True while a write is in flight; a second one is dropped meanwhile. */
+  /** True while a write is in flight; a second one is not written meanwhile. */
   readonly isSaving = this.#write.isPending;
 
   refresh(): void {
@@ -77,7 +88,7 @@ export class NetWorthStore {
     return this.#run(async () => {
       const categoryId = await this.#resolveCategory(category);
       await firstValueFrom(this.#api.create$({ ...asset, categoryId }));
-    });
+    }, true);
   }
 
   /** Patches the name and the Type, then records the value: each only when present. */
@@ -100,15 +111,40 @@ export class NetWorthStore {
           this.#api.recordSnapshots$({ items: [{ assetId: id, value }] }),
         );
       }
-    });
-  }
-
-  dismissSuggestion(id: string): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.dismissSuggestion$(id)));
+    }, true);
   }
 
   setArchived(id: string, archived: boolean): Promise<void> {
     return this.#run(() => firstValueFrom(this.#api.update$(id, { archived })));
+  }
+
+  saveTransfer(write: TransferWrite): Promise<void> {
+    switch (write.kind) {
+      case 'create':
+        return this.addTransfer(write.transfer);
+      case 'update':
+        return this.updateTransfer(write.id, write.updates);
+      case 'delete':
+        return this.removeTransfer(write.id);
+    }
+  }
+
+  addTransfer(transfer: AssetTransferCreate): Promise<void> {
+    return this.#run(
+      () => firstValueFrom(this.#api.createTransfer$(transfer)),
+      true,
+    );
+  }
+
+  updateTransfer(id: string, updates: AssetTransferUpdate): Promise<void> {
+    return this.#run(
+      () => firstValueFrom(this.#api.updateTransfer$(id, updates)),
+      true,
+    );
+  }
+
+  removeTransfer(id: string): Promise<void> {
+    return this.#run(() => firstValueFrom(this.#api.deleteTransfer$(id)), true);
   }
 
   deleteAsset(id: string): Promise<void> {
@@ -124,10 +160,17 @@ export class NetWorthStore {
   /**
    * Resolves once the write is done and the asset cache invalidated; the
    * refetch lands after. Throws on failure. Ignored while another write is in
-   * flight, so a double click never records twice.
+   * flight, so a double click never records twice. With `isRefusedWhenBusy`
+   * the skipped write throws instead: a form must not close as saved.
    */
-  async #run(run: () => Promise<unknown>): Promise<void> {
-    if (this.isSaving()) return;
+  async #run(
+    run: () => Promise<unknown>,
+    isRefusedWhenBusy = false,
+  ): Promise<void> {
+    if (this.isSaving()) {
+      if (isRefusedWhenBusy) throw new Error('Another write is in flight');
+      return;
+    }
     const done = await this.#write.mutate(run);
     if (!done) {
       throw this.#write.error() ?? new Error('Net worth write failed');

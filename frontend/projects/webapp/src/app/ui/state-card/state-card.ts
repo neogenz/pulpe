@@ -27,7 +27,7 @@ export type StateCardVariant = 'error' | 'empty' | 'loading';
           [diameter]="32"
         />
       } @else if (variant() === 'error') {
-        <mat-icon class="text-error mb-4" aria-hidden="true"
+        <mat-icon class="warn-theme mb-4" aria-hidden="true"
           >error_outline</mat-icon
         >
       }

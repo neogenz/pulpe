@@ -13,7 +13,7 @@ import type {
   Transaction,
 } from "pulpe-shared";
 
-import BudgetDetailScreen from "@/app/(main)/budget/[id]";
+import BudgetDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]";
 
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
@@ -200,7 +200,8 @@ jest.mock("@/core/ui/date-format", () => ({
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
   SCREEN_PADDING: 16,
-  SPACING: { sm: 8, md: 16, lg: 24, xl: 32 },
+  SPACING: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+  RADIUS: { sm: 8, card: 16, full: 999 },
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),
@@ -367,6 +368,9 @@ jest.mock("./components/transaction-row", () => {
     ),
   };
 });
+jest.mock("./components/separated-account-section", () => ({
+  SeparatedAccountHeader: () => null,
+}));
 jest.mock("./components/details-filter-bar", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
@@ -553,6 +557,7 @@ function readyDetails(): BudgetDetailsResponse["data"] {
     ],
     transactions: [transaction()],
     history: null,
+    separatedAccounts: [],
   };
 }
 
@@ -619,6 +624,24 @@ it("filters, searches and navigates between rendered budget months", async () =>
   await fireEvent.press(view.getByText("month:budget-2"));
   expect(router.replace).toHaveBeenCalledWith("/budget/budget-2");
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2026);
+});
+
+it("counts the separated forecasts its filtered list shows", async () => {
+  const details = readyDetails();
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 150 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("rail:shown:over=1")).toBeTruthy();
 });
 
 it("loads the previous-year neighbor when January opens directly", async () => {
@@ -780,4 +803,49 @@ it("offers to catch up from the over filter, and says when nothing is over", asy
   await view.rerender(<BudgetDetailScreen />);
   await fireEvent.press(view.getByText("budgets.catchUp.fromMonth"));
   expect(view.getByText("catch-up")).toBeTruthy();
+});
+
+it("does not offer to catch up an overrun that only a separated account has", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
+  const details = readyDetails();
+  details.budget.month = 10;
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 3000 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 3500 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  await fireEvent.press(view.getByText("show-over"));
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.noOver")).toBeNull();
+  expect(view.queryByText("budgets.catchUp.fromMonth")).toBeNull();
+});
+
+it("never says everything is pointed while a separated forecast is still listed", async () => {
+  const details = readyDetails();
+  details.budgetLines = details.budgetLines.map((l) => ({
+    ...l,
+    checkedAt: "2026-08-02T00:00:00.000Z",
+  }));
+  details.transactions = [];
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
 });

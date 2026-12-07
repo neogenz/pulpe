@@ -8,18 +8,22 @@ const appStoreCta = "Laden im App Store";
 
 const de: Dictionary = {
   site: {
-    titleDefault: "Pulpe: Budget-App | Plane dein Jahr, sieh, was dir bleibt",
+    titleDefault:
+      "Pulpe: kostenlose Budget-App | Plane dein Jahr, sieh, was dir bleibt",
     titleTemplate: "%s | Pulpe",
     description:
-      "Eine Budget-App, um Einnahmen, Ausgaben und Sparen zu planen. Pulpe zeigt dir, was dir jeden Monat bleibt, ohne Bankverbindung.",
+      "Kostenlose Budget-App in CHF, ohne Abo und ohne Werbung. Plane Einnahmen, Ausgaben und Sparen: Pulpe zeigt dir, was dir jeden Monat bleibt, ohne Bankverbindung.",
     socialImageAlt:
       "Pulpe projiziert dein Budget über das Jahr und zeigt, was dir bleibt",
     graphDescription:
-      "Pulpe ist eine Budget-App, um dein Jahr zu planen, ohne Bankverbindung.",
+      "Pulpe ist eine in der Schweiz entwickelte Budget-App für die Jahresplanung: kostenlos, ohne Abo, ohne Werbung und ohne Bankverbindung. Pulpe ist Open Source unter der Lizenz AGPL-3.0.",
     featureList: [
       "Jahresplanung",
       "Verfügbar zum Ausgeben jeden Monat",
       "Ohne Bankverbindung",
+      "Kostenlos, ohne Abo und ohne Werbung",
+      "Schweizer Franken und Euro",
+      "Open Source (Lizenz AGPL-3.0)",
     ],
     socialCard: {
       subhead: "Plane dein Jahr. Sieh jeden Monat, was dir bleibt.",
@@ -73,20 +77,18 @@ const de: Dictionary = {
       subheadLead: "Plane dein Budget ",
       subheadEmphasis: "übers ganze Jahr",
       subheadTail:
-        ". Du siehst, was dir jeden Monat bleibt, und bereitest deine Vorhaben gelassener vor.",
+        ". Steuern, Ferien, grosse Käufe: Jede Ausgabe steht schon in ihrem Monat.",
       cta: "Budget gratis erstellen",
       reassurance: "Gratis · Verschlüsselte Beträge · Keine Bankverbindung",
+      demoCta: "Demo ausprobieren",
     },
 
     dashboard: {
-      caption: "Vorschau auf das Pulpe-Dashboard",
       title: "Dashboard",
       scope: "Jahresansicht",
-      currentMonth: "Aktueller Monat",
       available: "Verfügbar diesen Monat",
       spent: "Ausgegeben",
       outOf: "von",
-      note: "Deine grossen Ausgaben stecken schon in den kommenden Monaten.",
       previsionsTitle: "Planung des Monats",
       previsions: {
         rent: "Miete",
@@ -95,29 +97,57 @@ const de: Dictionary = {
       },
       projectionTitle: "Saldo-Prognose",
       projectionHint: "Du siehst es kommen",
-      projectionAriaLabel: "Saldo-Prognose steigt über das Jahr",
+    },
+
+    yearBoard: {
+      caption:
+        "Vorschau deines Jahres in Pulpe, mit dem, was dir jeden Monat bleibt",
+      title: "Dein Jahr",
+      monthsLabel: "Verfügbar pro Monat, wähle einen Monat",
+      income: "Einnahmen",
+      recurring: "Monatlich",
+      saving: "Sparen",
+      usual: "Üblich verfügbar",
+      legendLeft: "Was dir bleibt",
+      legendOneOff: "Geplante einmalige Ausgabe",
+      upcoming: "demnächst",
+      left: "Dir bleiben",
+      oneOffs: {
+        tax: "Steuern",
+        holidays: "Ferien",
+        purchase: "Grosser Kauf",
+      },
+      notes: {
+        tax: "Deine Steuern sind schon im Monat eingerechnet, in dem sie fällig werden.",
+        holidays: "Deine Ferien sind in diesem Monat schon eingeplant.",
+        purchase: "Dein grosser Kauf ist in diesem Monat schon eingeplant.",
+        usual: "Ein gewöhnlicher Monat: dein verfügbarer Betrag bleibt gleich.",
+      },
     },
 
     painPoints: {
       heading:
-        "Die Steuern kommen im Juli. Du weisst jetzt schon, was dir im August bleibt.",
-      intro:
-        "Eine grosse Ausgabe fällt in einem Monat an, wirkt aber weit darüber hinaus. Mit einer Tabelle rechnest du den Rest selbst nach. Eine Tracking-App zeigt sie erst, wenn sie bezahlt ist.",
+        "Die Steuern kommen im Juli. Ab Januar rechnet dein Budget schon damit.",
       spreadsheet: {
-        title: "Mit einer Tabelle musst du alles aktuell halten.",
-        text: "Bei jeder Änderung passt du Zeilen, Monate und manchmal Formeln an. Ist deine Datei nicht mehr aktuell, ist es deine Prognose auch nicht.",
+        tag: "Tabelle",
+        title: "Du musst alles aktuell halten.",
+        text: "Eine Änderung, und du passt Zeilen, Monate und Formeln an.",
       },
       tracking: {
+        tag: "Tracking-App",
         title: "Tracking beginnt, wenn das Geld ausgegeben ist.",
-        text: "Eine Tracking-App erklärt dir, wohin dein Geld geflossen ist. Weniger hilft sie dir bei der Frage, ob eine für September geplante Ausgabe noch in dein Budget passt.",
+        text: "Ob die für September geplante Ausgabe noch in dein Budget passt, sagt sie dir nicht.",
+      },
+      pulpe: {
+        tag: "Pulpe",
+        title: "Du weisst es vorher.",
+        text: "Jede Ausgabe liegt in ihrem Monat, und der Rest rechnet sich neu, wenn sich deine Pläne ändern.",
       },
     },
 
     solution: {
       headingLead: "Starte mit einem typischen Monat. ",
       headingHighlight: "Pulpe rechnet den Rest hoch.",
-      intro:
-        "Du startest mit einem gewöhnlichen Monat. Pulpe bereitet damit die folgenden vor. Danach setzt du Steuern, Ferien und grosse Anschaffungen in die Monate, in die sie gehören.",
     },
 
     howItWorks: {
@@ -139,7 +169,7 @@ const de: Dictionary = {
             " verfügbar, ausser Juli mit 500 für die Steuern, August mit 700 für die Ferien und Dezember mit 200 für eine grosse Anschaffung",
         },
         month: {
-          title: "Sieh, was dir bleibt",
+          title: "Prüf jeden Monat im Voraus",
           description:
             "Öffne einen kommenden Monat, um dein Verfügbares zu sehen, und passe dein Budget bei Bedarf an.",
           captionLead: "Juli: von 3’500 ",
@@ -236,6 +266,8 @@ const de: Dictionary = {
         text: "Eine native App mit Mitteilungen, Widgets und Face ID, gebaut, um dein Budget überall anzusehen und zu aktualisieren.",
         storeAriaLabel: "Pulpe im App Store laden",
         storeBadgeAlt: "Laden im App Store",
+        screenAlt:
+          "Die Startseite von Pulpe auf dem iPhone, mit dem Verfügbaren des Monats und den abzuhakenden Ausgaben.",
       },
       web: {
         title: "In deinem Browser",
@@ -278,6 +310,8 @@ const de: Dictionary = {
 
     faq: {
       heading: "Häufige Fragen.",
+      moreLead: "Deine Frage fehlt? ",
+      moreLink: "Alle Antworten findest du in der Hilfe.",
       items: [
         {
           question: "Ist Pulpe eine Budget-App?",
@@ -318,9 +352,11 @@ const de: Dictionary = {
     },
 
     finalCta: {
-      heading: "Bereite dein Jahr vor. Sieh, was dir jeden Monat bleibt.",
+      heading:
+        "Ein gewöhnlicher Monat reicht. Pulpe plant den Rest des Jahres.",
       body: "Starte gratis, ohne deine Bankkonten zu verbinden. Deine Beträge sind in der Datenbank verschlüsselt und werden nie verkauft.",
       cta: "Budget gratis erstellen",
+      demoCta: "Demo ausprobieren",
       arrowNote: "Bereit durchzuatmen?",
     },
 

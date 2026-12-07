@@ -103,9 +103,9 @@
           mat-menu-item
           (click)="deleteMonth()"
           data-testid="delete-month-button"
-          class="text-error"
+          class="warn-theme"
         >
-          <mat-icon matMenuItemIcon class="text-error">delete</mat-icon>
+          <mat-icon matMenuItemIcon>delete</mat-icon>
           <span>{{ 'budget.deleteMonth' | transloco }}</span>
         </button>
       </mat-menu>
@@ -126,6 +126,7 @@
     data-tour="financial-overview"
   />
 
+  @if (store.isViewingCurrentPeriod()) {
   <button
     matButton
     (click)="openReconcileAccounts()"
@@ -134,6 +135,7 @@
     <mat-icon aria-hidden="true">account_balance</mat-icon>
     {{ 'currentMonth.reconcile.title' | transloco }}
   </button>
+  }
 
   <!-- Budget Items -->
   <pulpe-budget-items data-tour="budget-table" />

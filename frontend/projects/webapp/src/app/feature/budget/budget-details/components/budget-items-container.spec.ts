@@ -1,7 +1,11 @@
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  computed,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { SIGNAL } from '@angular/core/primitives/signals';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -64,6 +68,8 @@ interface MockStore {
   budgetDetails: ReturnType<typeof signal<unknown>>;
   filteredBudgetLines: ReturnType<typeof signal<BudgetLine[]>>;
   filteredTransactions: ReturnType<typeof signal<Transaction[]>>;
+  separatedSections: ReturnType<typeof signal<unknown[]>>;
+  ledger: ReturnType<typeof computed<unknown>>;
   isShowingOnlyUnchecked: ReturnType<typeof signal<boolean>>;
   searchText: ReturnType<typeof signal<string>>;
   checkedItemsCount: ReturnType<typeof signal<number>>;
@@ -97,10 +103,13 @@ interface MockStore {
 }
 
 function createMockStore(): MockStore {
+  const budgetDetails = signal<unknown>(null);
   return {
-    budgetDetails: signal<unknown>(null),
+    budgetDetails,
     filteredBudgetLines: signal<BudgetLine[]>([]),
     filteredTransactions: signal<Transaction[]>([]),
+    separatedSections: signal<unknown[]>([]),
+    ledger: computed(() => budgetDetails()),
     isShowingOnlyUnchecked: signal(false),
     searchText: signal(''),
     checkedItemsCount: signal(0),
@@ -203,6 +212,150 @@ function setupComponent(
   return TestBed.createComponent(BudgetItemsContainer);
 }
 
+describe('BudgetItemsContainer — separated account sections', () => {
+  it('renders each section with its movements', () => {
+    const mockStore = createMockStore();
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Chantier Dupont',
+        income: 0,
+        expenses: 5000,
+        budgetLines: [],
+        transactions: [
+          createMockTransaction({
+            id: 'sep-tx-1',
+            name: 'Menuisier',
+            amount: 5000,
+          }),
+        ],
+      },
+    ]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Chantier Dupont');
+    expect(text).toContain('Menuisier');
+  });
+
+  const chantier = (tagIds: string[]) => ({
+    accountId: 'acc-1',
+    accountName: 'Chantier Dupont',
+    income: 0,
+    expenses: 5000,
+    budgetLines: [],
+    transactions: [
+      createMockTransaction({ id: 'sep-tx-1', name: 'Menuisier', tagIds }),
+    ],
+  });
+
+  it('does not say « Aucune prévision trouvée » when the search only matches a section', () => {
+    const mockStore = createMockStore();
+    mockStore.searchText.set('Menuisier');
+    mockStore.separatedSections.set([chantier([])]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Menuisier');
+    expect(text).not.toContain('Aucune prévision trouvée');
+    expect(text).not.toContain('Pas encore de prévision');
+  });
+
+  it('offers a tag used only on a separated movement, and hides the section a tag filter empties', () => {
+    const tagId = privacyTestTag.id;
+    const mockStore = createMockStore();
+    mockStore.budgetDetails.set({
+      id: 'budget-1',
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [chantier([tagId])],
+    });
+    mockStore.separatedSections.set([chantier([tagId])]);
+    const fixture = setupComponent(
+      mockStore,
+      createMockDialogService(),
+      { open: vi.fn() },
+      createMockTagStore([
+        {
+          ...privacyTestTag,
+          userId: 'user-1',
+          createdAt: '2026-07-01T00:00:00.000Z',
+          updatedAt: '2026-07-01T00:00:00.000Z',
+        },
+      ]),
+    );
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.availableTags().map(({ id }) => id),
+    ).toEqual([tagId]);
+
+    fixture.componentInstance.selectedTagIds.set([tagId]);
+    fixture.detectChanges();
+
+    const matching: string = fixture.nativeElement.textContent;
+    expect(matching).toContain('Menuisier');
+    expect(matching).not.toContain('Pas encore de prévision');
+    expect(matching).not.toContain('Aucune prévision trouvée');
+
+    fixture.componentInstance.selectedTagIds.set(['other-tag']);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Chantier Dupont');
+  });
+});
+
+describe('BudgetItemsContainer — deleting and postponing in a separated section', () => {
+  const MENUISIER = '77777777-7777-4777-8777-777777777777';
+  const CARRELEUR = '88888888-8888-4888-8888-888888888888';
+
+  function setup() {
+    const mockStore = createMockStore();
+    // The ledger holds both sides; the budget side alone does not know the ids.
+    mockStore.ledger = computed(() => ({
+      budgetLines: [createMockBudgetLine({ id: CARRELEUR })],
+      transactions: [createMockTransaction({ id: MENUISIER })],
+    }));
+    mockStore.budgetDetails.set({ budgetLines: [], transactions: [] });
+    mockStore.deleteTransaction.mockResolvedValue(null);
+    mockStore.postponeTransaction.mockResolvedValue(null);
+    const dialog = createMockDialogService();
+    dialog.confirmDelete.mockResolvedValue(true);
+    dialog.confirmPostpone.mockResolvedValue(true);
+    const fixture = setupComponent(mockStore, dialog, { open: vi.fn() });
+    fixture.detectChanges();
+    return { mockStore, component: fixture.componentInstance };
+  }
+
+  it('CA11: deletes a movement of a section like any other', async () => {
+    const { mockStore, component } = setup();
+
+    await component['handleDeleteItem'](MENUISIER);
+    expect(mockStore.deleteTransaction).toHaveBeenCalledWith(MENUISIER);
+
+    await component['handleDeleteItem'](CARRELEUR);
+    expect(mockStore.deleteBudgetLine).toHaveBeenCalledWith(CARRELEUR);
+  });
+
+  it('CA11: postpones a movement of a section like any other', async () => {
+    const { mockStore, component } = setup();
+
+    await component['handlePostponeItem'](MENUISIER);
+    expect(mockStore.postponeTransaction).toHaveBeenCalledWith(MENUISIER);
+
+    await component['handlePostponeItem'](CARRELEUR);
+    expect(mockStore.postponeBudgetLine).toHaveBeenCalledWith(CARRELEUR);
+  });
+});
+
 describe('BudgetItemsContainer — contextual empty states', () => {
   let mockStore: MockStore;
   let fixture: ComponentFixture<BudgetItemsContainer>;
@@ -224,6 +377,31 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     const nativeEl: HTMLElement = fixture.nativeElement;
     expect(nativeEl.textContent).toContain('Tout est pointé');
     expect(nativeEl.querySelector('[data-testid="add-first-line"]')).toBeNull();
+  });
+
+  it('does not say everything is checked while a separated section still lists a movement', () => {
+    mockStore.isShowingOnlyUnchecked.set(true);
+    mockStore.totalItemsCount.set(4);
+    mockStore.totalBudgetLinesCount.set(3);
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Chantier Dupont',
+        income: 0,
+        expenses: 5000,
+        budgetLines: [],
+        transactions: [
+          createMockTransaction({ id: 'sep-tx-1', name: 'Menuisier' }),
+        ],
+      },
+    ]);
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Menuisier');
+    expect(text).not.toContain('Tout est pointé');
+    expect(text).not.toContain('Pas encore de prévision');
   });
 
   it('does not show contextual filter empty state when budget has no envelopes', () => {
@@ -270,6 +448,27 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     const nativeEl: HTMLElement = fixture.nativeElement;
     expect(nativeEl.textContent).toContain('Aucune prévision trouvée');
     expect(nativeEl.textContent).not.toContain('Tout est pointé');
+  });
+});
+
+// « Voir les autres à cocher » of the comparison announces items a search or a
+// tag could hide: the list shows them all, title in view and focused.
+describe('BudgetItemsContainer — revealing the items still to check', () => {
+  it('turns on « À pointer », clears the search and the tags, and focuses the title', () => {
+    const mockStore = createMockStore();
+    mockStore.searchText.set('Loyer');
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+    fixture.componentInstance.selectedTagIds.set(['tag-1']);
+    fixture.detectChanges();
+
+    fixture.componentInstance.revealItemsToCheck();
+
+    expect(mockStore.setIsShowingOnlyUnchecked).toHaveBeenCalledWith(true);
+    expect(mockStore.setSearchText).toHaveBeenCalledWith('');
+    expect(fixture.componentInstance.selectedTagIds()).toEqual([]);
+    expect(document.activeElement?.id).toBe('budget-items-title');
   });
 });
 

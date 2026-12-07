@@ -5,7 +5,7 @@ import { of, Subject, throwError } from 'rxjs';
 import type { Asset, NetWorth } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockDataCache } from '@core/testing';
-import { NetWorthStore } from './net-worth-store';
+import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
 const ASSET_ID = '22222222-2222-4222-8222-222222222222';
@@ -19,7 +19,9 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
     currency: 'CHF',
     direction: 'own',
     inPulpe: true,
+    separatedFromBudget: false,
     archivedAt: null,
+    recordedValue: 1000,
     latestValue: 1000,
     latestRecordedAt: '2026-11-03T10:00:00.000Z',
     convertedValue: 1000,
@@ -45,6 +47,7 @@ const netWorth: NetWorth = {
       archivedAt: '2026-10-01T00:00:00.000Z',
     }),
   ],
+  rates: {},
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -70,9 +73,6 @@ describe('NetWorthStore', () => {
         .fn()
         .mockReturnValue(of({ success: true, data: makeAsset() })),
       delete$: vi.fn().mockReturnValue(of({ success: true, message: 'ok' })),
-      dismissSuggestion$: vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: makeAsset() })),
       recordSnapshots$: vi.fn().mockReturnValue(
         of({
           success: true,
@@ -86,6 +86,11 @@ describe('NetWorthStore', () => {
         }),
       ),
       updateCategory$: vi.fn(),
+      createTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      updateTransfer$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
+      deleteTransfer$: vi
+        .fn()
+        .mockReturnValue(of({ success: true, message: 'ok' })),
     };
 
     TestBed.configureTestingModule({
@@ -129,6 +134,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 150,
       },
       category: { id: CHECKING },
@@ -148,6 +154,7 @@ describe('NetWorthStore', () => {
         currency: 'CHF',
         direction: 'own',
         inPulpe: false,
+        separatedFromBudget: false,
         value: 500,
       },
       category: { name: 'Placements' },
@@ -172,6 +179,7 @@ describe('NetWorthStore', () => {
           currency: 'CHF',
           direction: 'own',
           inPulpe: false,
+          separatedFromBudget: false,
           value: 500,
         },
         category: { name: 'Placements' },
@@ -223,7 +231,7 @@ describe('NetWorthStore', () => {
     });
   });
 
-  it('drops a second write while the first is in flight', async () => {
+  it('drops a second write while the first is in flight, and refuses a form save instead of reporting it saved', async () => {
     const pending = new Subject<{
       success: true;
       data: { recordedAt: string };
@@ -232,7 +240,10 @@ describe('NetWorthStore', () => {
 
     const first = store.saveAsset(ASSET_ID, { value: 100 });
     expect(store.isSaving()).toBe(true);
-    await store.saveAsset(ASSET_ID, { value: 100 });
+    await expect(store.saveAsset(ASSET_ID, { value: 100 })).rejects.toThrow(
+      'in flight',
+    );
+    await store.setArchived(ASSET_ID, true);
     pending.next({
       success: true,
       data: { recordedAt: '2026-11-03T10:00:00.000Z' },
@@ -242,13 +253,6 @@ describe('NetWorthStore', () => {
 
     expect(api['recordSnapshots$']).toHaveBeenCalledOnce();
     expect(store.isSaving()).toBe(false);
-  });
-
-  it('dismisses a suggestion through the API and refreshes the assets', async () => {
-    await store.dismissSuggestion(ASSET_ID);
-
-    expect(api['dismissSuggestion$']).toHaveBeenCalledWith(ASSET_ID);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 
   it('archives, unarchives and deletes through the API', async () => {
@@ -272,5 +276,63 @@ describe('NetWorthStore', () => {
     await expect(store.renameCategory(CHECKING, 'Épargne')).rejects.toBe(
       refusal,
     );
+  });
+
+  it('writes a transfer, edits it and removes it through the API', async () => {
+    const transfer = {
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    };
+    await store.addTransfer(transfer);
+    await store.updateTransfer(ASSET_ID, { amount: 700 });
+    await store.removeTransfer(ASSET_ID);
+
+    expect(api['createTransfer$']).toHaveBeenCalledWith(transfer);
+    expect(api['updateTransfer$']).toHaveBeenCalledWith(ASSET_ID, {
+      amount: 700,
+    });
+    expect(api['deleteTransfer$']).toHaveBeenCalledWith(ASSET_ID);
+  });
+
+  it('refuses a transfer write while another write is in flight instead of reporting it saved', async () => {
+    const pending = new Subject<{
+      success: true;
+      data: { recordedAt: string };
+    }>();
+    api['recordSnapshots$'].mockReturnValueOnce(pending);
+    const first = store.saveAsset(ASSET_ID, { value: 100 });
+    const writes: TransferWrite[] = [
+      {
+        kind: 'create',
+        transfer: { fromAssetId: ASSET_ID, toAssetId: CHECKING, amount: 600 },
+      },
+      { kind: 'update', id: ASSET_ID, updates: { amount: 700 } },
+      { kind: 'delete', id: ASSET_ID },
+    ];
+
+    for (const write of writes) {
+      await expect(store.saveTransfer(write)).rejects.toThrow('in flight');
+    }
+    pending.next({
+      success: true,
+      data: { recordedAt: '2026-11-03T10:00:00.000Z' },
+    });
+    pending.complete();
+    await first;
+
+    expect(api['createTransfer$']).not.toHaveBeenCalled();
+    expect(api['updateTransfer$']).not.toHaveBeenCalled();
+    expect(api['deleteTransfer$']).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {
+    await store.addTransfer({
+      fromAssetId: ASSET_ID,
+      toAssetId: CHECKING,
+      amount: 600,
+    });
+
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 });

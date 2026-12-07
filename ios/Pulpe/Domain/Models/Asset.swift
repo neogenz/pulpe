@@ -19,15 +19,10 @@ struct AssetCategoryRecord: Codable, Identifiable, Hashable, Sendable {
     let name: String
 }
 
-/// Value proposed by the checked prévisions since the last snapshot. Both amounts are in
-/// the asset's own currency; `delta` is signed.
-struct AssetSuggestion: Codable, Hashable, Sendable {
-    let delta: Decimal
-    let proposedValue: Decimal
-}
-
-/// An asset as read on the page. `convertedValue` is in the base currency and `nil` when
-/// no rate is available; `suggestion` is `nil` when nothing justifies one.
+/// An asset as read on the page. `latestValue` is the last entry plus what was checked since,
+/// `recordedValue` the last entry itself (dated `latestRecordedAt`), both in the asset's own
+/// currency. `convertedValue` is `latestValue` in the base currency, `nil` when no rate is
+/// available. The deprecated `suggestion` key is ignored.
 struct Asset: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let categoryId: String
@@ -37,9 +32,36 @@ struct Asset: Codable, Identifiable, Hashable, Sendable {
     let inPulpe: Bool
     let archivedAt: Date?
     let latestValue: Decimal
+    let recordedValue: Decimal
     let latestRecordedAt: Date
     let convertedValue: Decimal?
-    let suggestion: AssetSuggestion?
+    /// Its movements stay out of « Disponible à dépenser » (PUL-389). `var` so the memberwise
+    /// initializer keeps it optional.
+    var separatedFromBudget = false
+    /// « Son argent est sur » (PUL-388): the budget account where this separated account's money sits at
+    /// the bank. `nil` for none, and for a server that does not send it.
+    var holdingAccountId: String?
+}
+
+extension Asset {
+    /// Hand-written so a payload served before PUL-389 reads `separatedFromBudget` as `false`.
+    /// Declared in an extension to keep the memberwise initializer.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        categoryId = try container.decode(String.self, forKey: .categoryId)
+        name = try container.decode(String.self, forKey: .name)
+        currency = try container.decode(SupportedCurrency.self, forKey: .currency)
+        direction = try container.decode(AssetDirection.self, forKey: .direction)
+        inPulpe = try container.decode(Bool.self, forKey: .inPulpe)
+        archivedAt = try container.decodeIfPresent(Date.self, forKey: .archivedAt)
+        latestValue = try container.decode(Decimal.self, forKey: .latestValue)
+        recordedValue = try container.decode(Decimal.self, forKey: .recordedValue)
+        latestRecordedAt = try container.decode(Date.self, forKey: .latestRecordedAt)
+        convertedValue = try container.decodeIfPresent(Decimal.self, forKey: .convertedValue)
+        separatedFromBudget = try container.decodeIfPresent(Bool.self, forKey: .separatedFromBudget) ?? false
+        holdingAccountId = try container.decodeIfPresent(String.self, forKey: .holdingAccountId)
+    }
 }
 
 /// An asset as returned by writes: no amounts.
@@ -63,10 +85,31 @@ struct NetWorthTotals: Codable, Hashable, Sendable {
     let incomplete: Bool
 }
 
-struct NetWorth: Codable, Hashable, Sendable {
+struct NetWorth: Decodable, Hashable, Sendable {
     let totals: NetWorthTotals
     let categories: [AssetCategory]
     let assets: [Asset]
+    /// Today's rate per foreign currency: base-currency units for one foreign unit. The base
+    /// currency and a currency without a rate are absent. It is the rate of `convertedValue`.
+    var rates: [SupportedCurrency: Decimal] = [:]
+}
+
+extension NetWorth {
+    private enum CodingKeys: String, CodingKey {
+        case totals, categories, assets, rates
+    }
+
+    /// A payload served before PUL-389 has no `rates`; a currency this app does not know is skipped.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totals = try container.decode(NetWorthTotals.self, forKey: .totals)
+        categories = try container.decode([AssetCategory].self, forKey: .categories)
+        assets = try container.decode([Asset].self, forKey: .assets)
+        let raw = try container.decodeIfPresent([String: Decimal].self, forKey: .rates) ?? [:]
+        rates = raw.reduce(into: [:]) { result, entry in
+            if let currency = SupportedCurrency(rawValue: entry.key) { result[currency] = entry.value }
+        }
+    }
 }
 
 // MARK: - Create/Update DTOs
@@ -79,6 +122,14 @@ struct AssetCreate: Codable, Hashable, Sendable {
     let inPulpe: Bool
     /// First snapshot of the asset.
     let value: Decimal
+    /// `true`: its movements stay out of « Disponible à dépenser » (PUL-389).
+    var separatedFromBudget = false
+    /// The account whose money opens this one (PUL-393): sent only while `creationSource` offers it.
+    var fundedFromAssetId: String?
+    /// « Son argent est sur » (PUL-388): the budget account where a separated account's money sits.
+    var holdingAccountId: String?
+    /// « Cet argent compte-t-il déjà dans ton budget ? » (PUL-393): sent only when the question was asked.
+    var fundedFromBudget: Bool?
 }
 
 /// Currency and direction are frozen at creation. `nil` keys are omitted from the body.
@@ -87,6 +138,10 @@ struct AssetUpdate: Codable, Hashable, Sendable {
     var categoryId: String?
     var inPulpe: Bool?
     var archived: Bool?
+    var separatedFromBudget: Bool?
+    /// Tri-state « Son argent est sur » (PUL-388), same contract as `BudgetLineUpdate.assetId`:
+    /// `.some(nil)` sends an explicit `null`, `nil` omits the key.
+    var holdingAccountId: String??
 }
 
 struct AssetSnapshotItem: Codable, Hashable, Sendable {
@@ -111,19 +166,9 @@ struct AssetCategoryWrite: Codable, Hashable, Sendable {
 // MARK: - Link from a prévision (PUL-366)
 
 extension TransactionKind {
-    /// Which assets a prévision of this kind can be linked to: an Épargne feeds one
-    /// the user owns, a Dépense repays a debt. A Revenu links to nothing.
-    var assetDirection: AssetDirection? {
-        switch self {
-        case .saving: .own
-        case .expense: .owe
-        case .income: nil
-        }
-    }
-
-    /// The link to write for this kind: a kind without a direction carries none.
+    /// The link to write for this kind: a Revenu carries none here (its origin is its own thing).
     func assetLink(_ assetId: String?) -> String? {
-        assetDirection == nil ? nil : assetId
+        self == .income ? nil : assetId
     }
 }
 
@@ -134,11 +179,13 @@ func assetLinkChange(initial: String?, current: String?) -> String?? {
 }
 
 /// `assetLinkChange` for a line that may be an income: an income's origin is fixed at
-/// creation, so while it stays an income the link is never touched (and never cleared,
-/// since `TransactionKind.assetLink` is `nil` for it).
+/// creation, so while it stays an income the link is never touched. A change of nature always
+/// states the link it keeps (`null` included): the server clears a link the PATCH does not mention
+/// when the nature changes.
 func lineAssetChange(
     initialKind: TransactionKind, kind: TransactionKind, initialAssetId: String?, assetId: String?
 ) -> String?? {
     if kind == .income, initialKind == .income { return nil }
+    if kind != initialKind { return .some(kind.assetLink(assetId)) }
     return assetLinkChange(initial: initialAssetId, current: kind.assetLink(assetId))
 }

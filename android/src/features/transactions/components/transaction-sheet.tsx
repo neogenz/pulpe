@@ -18,7 +18,6 @@ import { useBudgetDetails } from "@/features/budgets/budget-queries";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { kindOptions } from "@/core/ui/vocabulary";
 import { TagPicker } from "@/features/tags/tag-picker";
-import { QuickAmountChips } from "@/core/ui/quick-amount-chips";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatRelativeDay } from "@/core/ui/date-format";
@@ -28,6 +27,20 @@ import { FieldError } from "@/core/ui/field-error";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 import { useSavingsGoalWithdrawalOptions } from "@/features/savings-goals/goals-queries";
+import { AccountField } from "@/features/net-worth/components/account-field";
+import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
+import {
+  effectOf,
+  monthOf,
+  transactionItem,
+} from "@/features/budget-details/month-impact";
+import {
+  accountFigure,
+  effectBlockFor,
+  ImpactBlock,
+} from "@/features/budget-details/components/impact-confirm-sheet";
 
 import {
   computeMovementImpact,
@@ -38,7 +51,6 @@ import {
   lineSections,
   suggestedLine,
 } from "../movement-line-choices";
-import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
 import {
   loadFirstMovementState,
   type FirstMovementSource,
@@ -76,6 +88,28 @@ import {
 } from "../transaction-mutations";
 
 const NAME_MAX_LENGTH = 100;
+
+/** « Aucune prévision : ton disponible baisse de 80 · Chantier Dupont : 20 000 → 19 920 », from the block's own verdict. */
+function unplannedHintOf(
+  t: ReturnType<typeof useTranslation>["t"],
+  effect: NonNullable<ReturnType<typeof effectOf>>,
+  currency: SupportedCurrency,
+): string {
+  const { title, accounts = [] } = effectBlockFor(
+    t,
+    effect,
+    currency,
+    "expense",
+  );
+  const verdict = `${title.charAt(0).toLocaleLowerCase()}${title.slice(1)}`;
+  return [
+    t("budgets.mutations.activity.picker.unplannedVerdict", { verdict }),
+    ...accounts.map(
+      (account) =>
+        `${account.label} : ${accountFigure(account.before, account.currency, currency)} → ${accountFigure(account.after, account.currency, currency)}`,
+    ),
+  ].join(" · ");
+}
 
 /** The gutter `core/ui/sheet` keeps, and so the one the rail has to give back. */
 const SHEET_PADDING = SPACING.lg;
@@ -144,6 +178,7 @@ export function TransactionSheet({
   const prefilledGoalId =
     isEditing || envelope !== undefined ? undefined : withdrawFromGoalId;
   const { locale, t } = useTranslation();
+  const descriptionLabel = t("budgets.mutations.description");
   const details = useBudgetDetails(budgetId);
   const create = useCreateTransaction(source);
   const update = useUpdateTransaction();
@@ -183,6 +218,10 @@ export function TransactionSheet({
   // one is refused: from then on the submitted values stay as they are.
   const hasUncertainAttempt = useRef(false);
   const draft: TransactionDraft = { ...form, budgetId };
+  const account = useAccountSelection(
+    transaction?.accountId ?? null,
+    !isEditing,
+  );
   const settings = useUserSettings();
   // Entered in the other currency, converted on the way out: an edit keeps the
   // currency the row was typed in, and cannot change it.
@@ -225,6 +264,10 @@ export function TransactionSheet({
   useEffect(() => {
     if (isVisible && !isEditing) void loadFirstMovementState();
   }, [isVisible, isEditing]);
+  // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
+  useEffect(() => {
+    if (isVisible) void refetchStaleNetWorth();
+  }, [isVisible]);
   const mutation = isEditing ? update : create;
   // An allocated operation must keep its envelope's kind: the server refuses
   // the mismatch, and the envelope is the reason the user opened this form.
@@ -252,10 +295,14 @@ export function TransactionSheet({
     remainingAfterWithdrawal,
   });
 
-  const lines = details.data?.budgetLines ?? [];
-  const transactions = details.data?.transactions ?? [];
+  // Both sides: a prévision of a separated account can be chosen too.
+  const month = details.data === undefined ? null : monthOf(details.data);
+  const lines = month?.lines ?? [];
+  const transactions = month?.transactions ?? [];
+  const effectContext = useEffectContext(details.data?.separatedAccounts);
   // Savings drawn from a goal are free by backend rule: they carry no prévision.
-  const isQuestionLocked = isEditing || (isOriginOffered && isFromSavingsGoal);
+  const isQuestionLockedByGoal = isOriginOffered && isFromSavingsGoal;
+  const isQuestionLocked = isEditing || isQuestionLockedByGoal;
   const selectedLineId = isEditing
     ? (transaction.budgetLineId ?? null)
     : envelope !== undefined
@@ -264,6 +311,10 @@ export function TransactionSheet({
         ? null
         : pickedLineId;
   const selectedLine = lines.find((line) => line.id === selectedLineId);
+  // A movement allocated to a prévision follows its account (CA4). An income
+  // drawn from a goal is still a free movement: iOS and the web keep the field.
+  const isFreeMovement = selectedLineId === null;
+  const showsAccount = account.isOffered && isFreeMovement;
   const hasEligibleLines = eligibleLines(lines, draft.kind).length > 0;
   const showsQuestion =
     envelope === undefined && (hasEligibleLines || isEditing);
@@ -273,33 +324,61 @@ export function TransactionSheet({
     ? selectedLine
     : (lines.find((line) => line.id === pickedLineId) ??
       suggestedLine({
-        lines,
-        transactions,
+        lines: details.data?.budgetLines ?? [],
+        transactions: details.data?.transactions ?? [],
         kind: draft.kind,
         name: draft.name,
       }) ??
       undefined);
+  const accountChanged = showsAccount && "accountId" in account.change;
   const isUnchangedEdit =
     transaction !== undefined &&
     (foreign?.amount ?? transaction.amount) === draft.amount &&
-    transaction.kind === draft.kind;
+    transaction.kind === draft.kind &&
+    !accountChanged;
   const impact =
-    details.data === undefined ||
+    month === null ||
     bookedAmount === null ||
     bookedAmount <= 0 ||
     isUnchangedEdit
       ? null
       : computeMovementImpact({
-          lines,
-          transactions,
-          rollover: details.data.budget.rollover ?? 0,
+          ...month,
+          context: effectContext,
           replacingId: transaction?.id,
           draft: {
             kind: draft.kind,
             amount: bookedAmount,
             lineId: selectedLineId,
+            accountId: showsAccount
+              ? account.account
+              : (transaction?.accountId ?? null),
+            isChecked: draft.isChecked,
           },
         });
+  // What leaving the movement unplanned would do, said under « Imprévu » in the picker.
+  const unplannedEffect =
+    month === null || bookedAmount === null || bookedAmount <= 0
+      ? null
+      : effectOf(
+          month,
+          effectContext,
+          transaction === undefined ? null : transactionItem(transaction),
+          {
+            type: "transaction",
+            id: transaction?.id,
+            kind: draft.kind,
+            amount: bookedAmount,
+            accountId: account.isOffered ? account.account : null,
+            budgetLineId: null,
+            checkedAt: draft.isChecked ? new Date().toISOString() : null,
+          },
+        );
+  const separatedName =
+    selectedLine?.accountId != null &&
+    effectContext.separatedIds.has(selectedLine.accountId)
+      ? effectContext.accountNames.get(selectedLine.accountId)
+      : undefined;
 
   function change(changes: Partial<FormState>) {
     setForm((current) => ({ ...current, ...changes }));
@@ -322,6 +401,7 @@ export function TransactionSheet({
     setFromSavingsGoal(prefilledGoalId !== undefined);
     setPickedLineId(null);
     setPickingLine(false);
+    account.reset();
     setGeneration((current) => current + 1);
     setCreateId(randomUUID());
     setSubmittedCreate(null);
@@ -361,7 +441,11 @@ export function TransactionSheet({
           conversion,
         ),
         id: createId,
-        ...(selectedLineId === null ? {} : { budgetLineId: selectedLineId }),
+        ...(selectedLineId === null
+          ? isFreeMovement
+            ? account.create
+            : {}
+          : { budgetLineId: selectedLineId }),
       };
       createAttempt.current = payload;
       setSubmittedCreate(payload);
@@ -386,11 +470,14 @@ export function TransactionSheet({
     update.mutate(
       {
         id: transaction.id,
-        changes: buildTransactionUpdate(
-          draft,
-          transaction,
-          foreign === null ? null : { leg: foreign, conversion },
-        ),
+        changes: {
+          ...buildTransactionUpdate(
+            draft,
+            transaction,
+            foreign === null ? null : { leg: foreign, conversion },
+          ),
+          ...(showsAccount ? account.change : {}),
+        },
       },
       { onSuccess },
     );
@@ -405,6 +492,7 @@ export function TransactionSheet({
         isVisible={isVisible}
         onDismiss={dismiss}
         onBack={isPickingLine ? () => setPickingLine(false) : undefined}
+        showsBackButton={isPickingLine}
         isBusy={mutation.isPending || isDeleting}
         title={
           isPickingLine
@@ -470,6 +558,16 @@ export function TransactionSheet({
                   transaction={transaction}
                   period={details.data.budget}
                   currency={currency}
+                  effect={
+                    month === null
+                      ? null
+                      : effectOf(
+                          month,
+                          effectContext,
+                          transactionItem(transaction),
+                          null,
+                        )
+                  }
                   onPostponed={dismiss}
                 />
               )}
@@ -500,10 +598,19 @@ export function TransactionSheet({
           )
         }
       >
-        {isPickingLine ? (
+        {isPickingLine && (
           <MovementLinePicker
-            sections={lineSections(lines, transactions, draft.kind)}
-            transactions={transactions}
+            sections={lineSections(
+              details.data?.budgetLines ?? [],
+              transactions,
+              draft.kind,
+              details.data?.separatedAccounts,
+            )}
+            unplannedHint={
+              unplannedEffect === null
+                ? undefined
+                : unplannedHintOf(t, unplannedEffect, currency)
+            }
             kind={draft.kind}
             currency={currency}
             selectedLineId={selectedLineId}
@@ -512,7 +619,8 @@ export function TransactionSheet({
               setPickingLine(false);
             }}
           />
-        ) : submittedCreate !== null ? (
+        )}
+        {submittedCreate !== null ? (
           <View style={styles.submitted}>
             {create.isError && (
               <Text variant="bodyMedium">
@@ -535,7 +643,10 @@ export function TransactionSheet({
             </Text>
           </View>
         ) : (
-          <>
+          <View
+            // The amount field keeps its pending decimal separator in local state.
+            style={isPickingLine ? styles.hiddenForm : styles.form}
+          >
             {!isKindLocked && (
               <SegmentedPicker
                 value={draft.kind}
@@ -562,27 +673,12 @@ export function TransactionSheet({
               currency={inputCurrency}
               onChange={(amount) => change({ amount })}
             />
-            <QuickAmountChips
-              amount={draft.amount}
-              currency={inputCurrency}
-              onSelect={(amount) => {
-                change({ amount });
-                // The field holds its own text; only a remount shows the new one.
-                setGeneration((current) => current + 1);
-              }}
-            />
-
-            {impact !== null && (
-              <ImpactBlock
-                {...movementImpactContent(t, impact, selectedLine, currency)}
-                currency={currency}
-              />
-            )}
 
             <TextInput
               testID="transaction-description"
               mode="outlined"
-              label={t("budgets.mutations.description")}
+              label={descriptionLabel}
+              accessibilityLabel={descriptionLabel}
               placeholder={t(
                 `budgets.mutations.activity.placeholders.${draft.kind}`,
               )}
@@ -601,7 +697,32 @@ export function TransactionSheet({
                 transactions={transactions}
                 currency={currency}
                 onPick={setPickedLineId}
-                onPickOther={() => setPickingLine(true)}
+                onPickOther={() => {
+                  Keyboard.dismiss();
+                  setPickingLine(true);
+                }}
+              />
+            )}
+
+            {showsAccount && (
+              <AccountField
+                choices={account.choices}
+                value={account.account}
+                onChange={account.setAccount}
+              />
+            )}
+
+            {impact !== null && (
+              <ImpactBlock
+                {...movementImpactContent(
+                  t,
+                  impact,
+                  selectedLine,
+                  currency,
+                  draft.kind,
+                  separatedName,
+                )}
+                currency={currency}
               />
             )}
 
@@ -609,7 +730,8 @@ export function TransactionSheet({
               mode="outlined"
               icon="calendar"
               onPress={() => setDatePickerVisible(true)}
-              accessibilityLabel={t("budgets.mutations.activity.date")}
+              // The label replaces the button's text for TalkBack: it names the day too.
+              accessibilityLabel={`${t("budgets.mutations.activity.date")}, ${formatRelativeDay(draft.day, new Date(), locale)}`}
             >
               {formatRelativeDay(draft.day, new Date(), locale)}
             </Button>
@@ -657,7 +779,7 @@ export function TransactionSheet({
               selectedIds={draft.tagIds}
               onChange={(tagIds) => change({ tagIds })}
             />
-          </>
+          </View>
         )}
       </FormModal>
 
@@ -681,6 +803,8 @@ export function TransactionSheet({
 }
 
 const styles = StyleSheet.create({
+  form: { gap: SPACING.md },
+  hiddenForm: { display: "none" },
   checkedRow: {
     flexDirection: "row",
     alignItems: "center",

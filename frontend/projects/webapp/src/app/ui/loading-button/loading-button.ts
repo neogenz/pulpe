@@ -19,6 +19,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
       [type]="type()"
       [class]="buttonClass()"
       [attr.data-testid]="testId()"
+      [attr.aria-describedby]="describedBy()"
       [disabled]="loading() || disabled()"
     >
       @if (loading()) {
@@ -28,7 +29,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
             [diameter]="20"
             [attr.aria-label]="loadingText()"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-small mr-2 shrink-0"
+            class="pulpe-loading-indicator mr-2 shrink-0"
           />
           <span aria-live="polite">{{ loadingText() }}</span>
         </div>
@@ -52,6 +53,8 @@ export class LoadingButton {
   readonly loadingText = input.required<string>();
   readonly icon = input<string>();
   readonly testId = input<string>();
+  /** Id of the element that describes the button, read after its name. */
+  readonly describedBy = input<string | null>(null);
   readonly fullWidth = input(true);
 
   protected readonly buttonClass = computed(() =>

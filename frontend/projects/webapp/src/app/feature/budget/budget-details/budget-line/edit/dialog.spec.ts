@@ -5,6 +5,16 @@ import {
   type Provider,
 } from '@angular/core';
 import { of, Subject } from 'rxjs';
+import {
+  CHANTIER_DUPONT,
+  COMPTE_COMMUN,
+  COMPTE_COURANT,
+  CREDIT_AUTO,
+  LIVRET,
+  REVOLUT,
+  TICKET_ASSETS,
+  netWorthResponse,
+} from '@app/testing/net-worth-fixtures';
 import { TestBed } from '@angular/core/testing';
 import {
   MatDialogRef,
@@ -16,6 +26,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockBudgetLine } from '@app/testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
@@ -309,7 +320,7 @@ describe('EditBudgetLineDialog — asset link', () => {
     const { fixture, patch } = await submit(line, false);
 
     expect(
-      fixture.nativeElement.querySelector('pulpe-asset-picker-field'),
+      fixture.nativeElement.querySelector('[list="counterpart"] mat-select'),
     ).toBeNull();
     expect(patch).not.toHaveProperty('assetId');
   });
@@ -336,8 +347,7 @@ describe('EditBudgetLineDialog — asset link', () => {
     const line = createMockBudgetLine({ kind: 'saving', assetId: ASSET_ID });
 
     const { patch } = await submit(line, true, (component) => {
-      component['model'].update((m) => ({ ...m, kind: 'expense' }));
-      component['onKindChange']();
+      component['setKind']('expense');
     });
 
     expect(patch.assetId).toBeNull();
@@ -348,26 +358,11 @@ describe('EditBudgetLineDialog — asset link', () => {
 
     const { patch } = await submit(line, true, (component) => {
       for (const kind of ['saving', 'income'] as const) {
-        component['model'].update((m) => ({ ...m, kind }));
-        component['onKindChange']();
+        component['setKind'](kind);
       }
     });
 
     expect(patch.assetId).toBe(ASSET_ID);
-  });
-
-  it('should offer own assets to a saving, debts to an expense, nothing to an income', () => {
-    const { component } = configureDialog(
-      createMockBudgetLine({ kind: 'saving' }),
-      { userCurrency: 'CHF', providers: withNetWorthFlag(true) },
-    );
-    const direction = () => component['assetDirection']();
-
-    expect(direction()).toBe('own');
-    component['model'].update((m) => ({ ...m, kind: 'expense' }));
-    expect(direction()).toBe('owe');
-    component['model'].update((m) => ({ ...m, kind: 'income' }));
-    expect(direction()).toBeNull();
   });
 });
 
@@ -383,7 +378,9 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
     currency: 'CHF',
     direction: 'own',
     inPulpe: false,
+    separatedFromBudget: false,
     archivedAt: null,
+    recordedValue: 3_000,
     latestValue: 3_000,
     latestRecordedAt: '2026-11-01T08:00:00.000Z',
     convertedValue: 3_000,
@@ -446,7 +443,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
       'account_balance_wallet',
     );
     expect(
-      fixture.nativeElement.querySelector('pulpe-asset-picker-field'),
+      fixture.nativeElement.querySelector('[list="counterpart"]'),
     ).toBeNull();
   });
 
@@ -471,7 +468,7 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
 
     expect(originLine(fixture)).toBeNull();
     expect(
-      fixture.nativeElement.querySelector('pulpe-asset-picker-field'),
+      fixture.nativeElement.querySelector('[list="counterpart"]'),
     ).not.toBeNull();
   });
 
@@ -490,11 +487,317 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
       createMockBudgetLine({ kind: 'income', assetId: ASSET_ID }),
     );
 
-    component['model'].update((m) => ({ ...m, kind: 'expense' }));
-    component['onKindChange']();
+    component['setKind']('expense');
     fixture.detectChanges();
 
     expect(originLine(fixture)).toBeNull();
     expect(component['model']().assetId).toBeNull();
+  });
+});
+
+describe('EditBudgetLineDialog — account field (PUL-378)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const withTicketAssets = (isEnabled: boolean): Provider[] => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(isEnabled);
+    return [
+      { provide: PostHogService, useValue: postHog },
+      {
+        provide: AssetApi,
+        useValue: {
+          cache: createMockDataCache(),
+          getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
+        },
+      },
+    ];
+  };
+  const open = async (line: BudgetLine, isEnabled = true) => {
+    const context = configureDialog(line, {
+      userCurrency: 'CHF',
+      providers: withTicketAssets(isEnabled),
+    });
+    context.converter.convertWithMetadata.mockResolvedValue({
+      convertedAmount: line.amount,
+      metadata: null,
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const sent = (dialogRef: { close: ReturnType<typeof vi.fn> }) =>
+    dialogRef.close.mock.calls[0][0];
+
+  it('CA1: shows « Compte » on the account the prévision carries', async () => {
+    const { fixture, component } = await open(
+      createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
+    );
+
+    expect(
+      fixture.nativeElement.querySelector(
+        'pulpe-account-picker-field mat-select',
+      ),
+    ).not.toBeNull();
+    expect(component['model']().accountId).toBe(COMPTE_COURANT.id);
+  });
+
+  it('sends the new account, and null for « Aucun »', async () => {
+    const line = createMockBudgetLine({ accountId: COMPTE_COURANT.id });
+    const moved = await open(line);
+    moved.component['model'].update((m) => ({ ...m, accountId: REVOLUT.id }));
+    await moved.component.handleSubmit();
+    TestBed.resetTestingModule();
+    const cleared = await open(line);
+    cleared.component['model'].update((m) => ({ ...m, accountId: null }));
+    await cleared.component.handleSubmit();
+
+    expect(sent(moved.dialogRef).accountId).toBe(REVOLUT.id);
+    expect(sent(cleared.dialogRef).accountId).toBeNull();
+  });
+
+  it('CA26: sends no accountId with the flag off, so the account is kept', async () => {
+    const { component, dialogRef } = await open(
+      createMockBudgetLine({ accountId: COMPTE_COURANT.id }),
+      false,
+    );
+
+    await component.handleSubmit();
+
+    expect(sent(dialogRef)).not.toHaveProperty('accountId');
+  });
+});
+
+describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const open = async (line: BudgetLine, assets: Asset[]) => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const context = configureDialog(line, {
+      userCurrency: 'CHF',
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () => of(netWorthResponse(assets)),
+          },
+        },
+      ],
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const everything = [
+    COMPTE_COURANT,
+    LIVRET,
+    CREDIT_AUTO,
+    CHANTIER_DUPONT,
+    COMPTE_COMMUN,
+  ];
+  const stored = (overrides: Partial<BudgetLine>) =>
+    createMockBudgetLine({ accountId: COMPTE_COURANT.id, ...overrides });
+
+  it('CA14: shows a counterpart the list no longer offers, and does not bring it back once changed', async () => {
+    const { fixture, component } = await open(
+      stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
+      [
+        COMPTE_COURANT,
+        CREDIT_AUTO,
+        { ...COMPTE_COMMUN, separatedFromBudget: false },
+      ],
+    );
+
+    expect(
+      fixture.nativeElement
+        .querySelector('[list="counterpart"] .mat-mdc-select-trigger')
+        .textContent.trim(),
+    ).toBe('Compte commun');
+
+    component['model'].update((m) => ({ ...m, assetId: CREDIT_AUTO.id }));
+    fixture.detectChanges();
+    fixture.nativeElement
+      .querySelector('[list="counterpart"] .mat-mdc-select-trigger')
+      .dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(
+      document.querySelector(
+        '[data-testid="counterpart-picker-option-' + COMPTE_COMMUN.id + '"]',
+      ),
+    ).toBeNull();
+  });
+
+  it('CA9: a Dépense kept as an Épargne keeps its account, and back to the stored nature restores it', async () => {
+    const { component } = await open(
+      stored({ kind: 'expense', assetId: COMPTE_COMMUN.id }),
+      everything,
+    );
+
+    component['setKind']('saving');
+    expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
+
+    component['setKind']('income');
+    expect(component['model']().assetId).toBeNull();
+    component['setKind']('expense');
+    expect(component['model']().assetId).toBe(COMPTE_COMMUN.id);
+  });
+
+  it('CA9: a Dépense on Crédit auto turned Épargne goes back to « Aucun »', async () => {
+    const { component } = await open(
+      stored({ kind: 'expense', assetId: CREDIT_AUTO.id }),
+      everything,
+    );
+
+    component['setKind']('saving');
+
+    expect(component['model']().assetId).toBeNull();
+  });
+
+  it('CA3: a stored Revenu « Tiré de » keeps its origin line, and its « Compte » offers no separated account', async () => {
+    const { fixture } = await open(
+      stored({ kind: 'income', assetId: LIVRET.id }),
+      everything,
+    );
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="asset-origin-line"]')
+        .textContent,
+    ).toContain('Livret');
+    const account = fixture.nativeElement.querySelector(
+      'pulpe-account-picker-field:not([list])',
+    );
+    account
+      .querySelector('.mat-mdc-select-trigger')
+      .dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const options = Array.from(
+      document.querySelectorAll('.cdk-overlay-container mat-option'),
+    ).map((option) => (option.textContent ?? '').trim());
+    expect(options.join('|')).not.toMatch(/Chantier Dupont|Compte commun/);
+  });
+
+  it('keeps a frozen Revenu origin on an archived account when the « Compte » changes', async () => {
+    const archived = { ...LIVRET, archivedAt: '2026-11-30T08:00:00.000Z' };
+    const { component, dialogRef, converter } = await open(
+      stored({
+        kind: 'income',
+        assetId: archived.id,
+        accountId: CHANTIER_DUPONT.id,
+      }),
+      [COMPTE_COURANT, archived, CHANTIER_DUPONT],
+    );
+    converter.convertWithMetadata.mockResolvedValue({
+      convertedAmount: 100,
+      metadata: null,
+    });
+
+    component['setAccount'](COMPTE_COURANT.id);
+    await component.handleSubmit();
+
+    expect(dialogRef.close.mock.calls[0][0].assetId).toBe(archived.id);
+  });
+
+  it('CA3: moving « Compte » to a separated account clears the counterpart it no longer offers', async () => {
+    const { component } = await open(
+      stored({ kind: 'saving', assetId: LIVRET.id }),
+      everything,
+    );
+
+    component['setAccount'](CHANTIER_DUPONT.id);
+
+    expect(component['model']().assetId).toBeNull();
+  });
+});
+
+describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
+  beforeEach(() => TestBed.resetTestingModule());
+
+  const CHECKED_AT = '2026-11-02T08:00:00.000Z';
+  const salaire = createMockBudgetLine({
+    id: '00000000-0000-4000-8000-0000000000a1',
+    kind: 'income',
+    amount: 6000,
+    accountId: COMPTE_COURANT.id,
+    checkedAt: CHECKED_AT,
+  });
+  const menuisier = createMockBudgetLine({
+    id: '00000000-0000-4000-8000-0000000000a2',
+    kind: 'expense',
+    amount: 5000,
+    accountId: CHANTIER_DUPONT.id,
+    checkedAt: CHECKED_AT,
+  });
+
+  const open = async () => {
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockReturnValue(true);
+    const context = configureDialog(menuisier, {
+      userCurrency: 'CHF',
+      providers: [
+        { provide: PostHogService, useValue: postHog },
+        {
+          provide: AssetApi,
+          useValue: {
+            cache: createMockDataCache(),
+            getNetWorth$: () =>
+              of(
+                netWorthResponse([
+                  COMPTE_COURANT,
+                  {
+                    ...CHANTIER_DUPONT,
+                    latestValue: 15_000,
+                    convertedValue: 15_000,
+                  },
+                ]),
+              ),
+          },
+        },
+        {
+          provide: BudgetDetailsStore,
+          useValue: {
+            movementEffectMonth: () => ({
+              ledger: {
+                budgetLines: [salaire, menuisier],
+                transactions: [],
+                rollover: 0,
+              },
+              sectionAccountIds: [CHANTIER_DUPONT.id],
+            }),
+          },
+        },
+      ],
+    });
+    context.fixture.detectChanges();
+    await context.fixture.whenStable();
+    context.fixture.detectChanges();
+    return context;
+  };
+  const lines = (fixture: { nativeElement: HTMLElement }, testId: string) =>
+    Array.from(
+      fixture.nativeElement.querySelectorAll(`[data-testid="${testId}"]`),
+    ).map((node) =>
+      (node.textContent ?? '').replace(/[\u202f\u00a0\s]+/g, ' ').trim(),
+    );
+
+  it('CA27: shows nothing until the account changes, then only that change', async () => {
+    const { fixture, component } = await open();
+    expect(lines(fixture, 'movement-effect-verdict')).toEqual([]);
+
+    component['setAccount'](COMPTE_COURANT.id);
+    fixture.detectChanges();
+
+    expect(lines(fixture, 'movement-effect-verdict')).toEqual([
+      'Ton disponible baisse de 5’000',
+    ]);
+    expect(lines(fixture, 'movement-effect-account')).toEqual([
+      'Compte courant : 5’000 → 0',
+      'Chantier Dupont : 15’000 → 20’000',
+    ]);
   });
 });

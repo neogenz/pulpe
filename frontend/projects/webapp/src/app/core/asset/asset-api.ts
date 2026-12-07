@@ -1,6 +1,8 @@
 import { effect, inject, Service, untracked } from '@angular/core';
 import { type Observable, tap } from 'rxjs';
 import {
+  type AssetBudgetImpactResponse,
+  assetBudgetImpactResponseSchema,
   type AssetCategoryCreate,
   assetCategoryCreateSchema,
   type AssetCategoryResponse,
@@ -11,8 +13,16 @@ import {
   assetCreateSchema,
   type AssetDeleteResponse,
   assetDeleteResponseSchema,
+  type AssetHistoryResponse,
+  assetHistoryResponseSchema,
   type AssetResponse,
   assetResponseSchema,
+  type AssetTransferCreate,
+  assetTransferCreateSchema,
+  type AssetTransferResponse,
+  assetTransferResponseSchema,
+  type AssetTransferUpdate,
+  assetTransferUpdateSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
   type AssetSnapshotsResponse,
@@ -47,14 +57,28 @@ export class AssetApi {
     expireTime: 300_000,
   });
 
+  #seenBudgetVersion = 0;
+
   constructor() {
-    // Value suggestions are computed server-side from the checked prévisions
-    // linked to an asset: any budget-domain mutation (checking one, linking
-    // one…) makes them stale, so returning to the page shows them unreloaded.
+    // An asset's value includes the checked prévisions linked to it, computed
+    // server-side: any budget-domain mutation (checking one, linking one…)
+    // makes it stale, so returning to the page shows it unreloaded.
     effect(() => {
-      if (this.#budgetApi.cache.version() === 0) return;
-      untracked(() => this.cache.invalidate(['assets']));
+      this.#budgetApi.cache.version();
+      untracked(() => this.syncWithBudget());
     });
+  }
+
+  /**
+   * Invalidates now rather than at the next change detection: a later
+   * invalidation would make the page drop a read started right after a
+   * pointing and send `GET /assets` a second time.
+   */
+  syncWithBudget(): void {
+    const version = this.#budgetApi.cache.version();
+    if (version === this.#seenBudgetVersion) return;
+    this.#seenBudgetVersion = version;
+    this.cache.invalidate(['assets']);
   }
 
   clearCache(): void {
@@ -65,22 +89,59 @@ export class AssetApi {
     return this.#api.get$('/assets', netWorthResponseSchema);
   }
 
+  /**
+   * One page of an asset's history, newest first; without `cursor`, the first.
+   * Cache it under `['assets', …]`: every write that moves a value already
+   * invalidates that prefix.
+   */
+  getHistory$(id: string, cursor?: string): Observable<AssetHistoryResponse> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return this.#api.get$(
+      `/assets/${id}/history${query}`,
+      assetHistoryResponseSchema,
+    );
+  }
+
   create$(asset: AssetCreate): Observable<AssetResponse> {
-    return this.#api.post$(
-      '/assets',
-      asset,
-      assetResponseSchema,
-      assetCreateSchema,
+    return this.#api
+      .post$('/assets', asset, assetResponseSchema, assetCreateSchema)
+      .pipe(
+        tap(() => {
+          // « Oui » writes a pointed Dépense in the current month.
+          if (asset.fundedFromBudget === true) {
+            this.#budgetApi.cache.invalidate(['budget']);
+          }
+        }),
+      );
+  }
+
+  /** The figures to announce before the setting is saved; never cached. */
+  budgetImpact$(
+    id: string,
+    separatedFromBudget: boolean,
+  ): Observable<AssetBudgetImpactResponse> {
+    return this.#api.get$(
+      `/assets/${id}/budget-impact?separatedFromBudget=${separatedFromBudget}`,
+      assetBudgetImpactResponseSchema,
     );
   }
 
   update$(id: string, updates: AssetUpdate): Observable<AssetResponse> {
-    return this.#api.patch$(
-      `/assets/${id}`,
-      updates,
-      assetResponseSchema,
-      assetUpdateSchema,
-    );
+    return this.#api
+      .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
+      .pipe(
+        tap(() => {
+          // A side change moves movements and carry-overs of cached months;
+          // a rename retitles the account's section in them.
+          if (
+            updates.separatedFromBudget === undefined &&
+            updates.name === undefined
+          )
+            return;
+          this.#budgetApi.cache.invalidate(['budget']);
+          this.#templatesApi.cache.invalidate(['templates']);
+        }),
+      );
   }
 
   delete$(id: string): Observable<AssetDeleteResponse> {
@@ -94,6 +155,37 @@ export class AssetApi {
     );
   }
 
+  /** A transfer moves no budget figure: only the asset cache is stale, which the store invalidates. */
+  createTransfer$(
+    transfer: AssetTransferCreate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.post$(
+      '/assets/transfers',
+      transfer,
+      assetTransferResponseSchema,
+      assetTransferCreateSchema,
+    );
+  }
+
+  updateTransfer$(
+    id: string,
+    updates: AssetTransferUpdate,
+  ): Observable<AssetTransferResponse> {
+    return this.#api.patch$(
+      `/assets/transfers/${id}`,
+      updates,
+      assetTransferResponseSchema,
+      assetTransferUpdateSchema,
+    );
+  }
+
+  deleteTransfer$(id: string): Observable<AssetDeleteResponse> {
+    return this.#api.delete$(
+      `/assets/transfers/${id}`,
+      assetDeleteResponseSchema,
+    );
+  }
+
   recordSnapshots$(
     snapshots: AssetSnapshotsCreate,
   ): Observable<AssetSnapshotsResponse> {
@@ -102,14 +194,6 @@ export class AssetApi {
       snapshots,
       assetSnapshotsResponseSchema,
       assetSnapshotsCreateSchema,
-    );
-  }
-
-  dismissSuggestion$(id: string): Observable<AssetResponse> {
-    return this.#api.post$(
-      `/assets/${id}/dismiss-suggestion`,
-      {},
-      assetResponseSchema,
     );
   }
 

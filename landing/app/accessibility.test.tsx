@@ -25,6 +25,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Testimonials } from "../components/sections/Testimonials";
 import { Assistants } from "../components/sections/Assistants";
 import { TESTIMONIAL_SIGNATURES } from "../components/sections/testimonialSignatures";
+import {
+  FULL_MONTH,
+  INCOME,
+  MONTH_AVAILABLE,
+  ONE_OFFS,
+  RECURRING,
+  SAVING,
+} from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
 import { SignupCta } from "../components/ui/SignupCta";
 import { AndroidBetaBanner } from "../components/android/AndroidBetaBanner";
@@ -89,6 +97,7 @@ const nextImageMock = {
 };
 mock.module("next/image", nextImageMock);
 const { Footer } = await import("../components/sections/Footer");
+const { YearBoard } = await import("../components/ui/YearBoard");
 
 const globalsCss = readFileSync(
   new URL("./globals.css", import.meta.url),
@@ -125,7 +134,7 @@ const componentSources = {
     "utf8",
   ),
   guidesIndex: readFileSync(
-    new URL("./(fr)/conseils-budget/page.tsx", import.meta.url),
+    new URL("../components/guides/GuideIndex.tsx", import.meta.url),
     "utf8",
   ),
   guideArticle: readFileSync(
@@ -171,8 +180,8 @@ const componentSources = {
     new URL("../components/ui/FadeIn.tsx", import.meta.url),
     "utf8",
   ),
-  heroDashboard: readFileSync(
-    new URL("../components/ui/HeroDashboard.tsx", import.meta.url),
+  yearBoard: readFileSync(
+    new URL("../components/ui/YearBoard.tsx", import.meta.url),
     "utf8",
   ),
   money: readFileSync(
@@ -249,29 +258,22 @@ const rootDocuments = {
   ),
 };
 
-// La source des trois visuels de planification, son `FULL_MONTH` résolu. Deux
-// tests ont besoin de cette valeur pour additionner ; ils la lisent de la
-// source plutôt que d'en garder une copie, qui ne suivrait pas la constante.
-const fullMonthDeclaration = componentSources.howItWorksVisuals.match(
-  /const FULL_MONTH = (\d+)/,
+// La source des trois visuels de planification, ses constantes remplacées par
+// leur valeur. Le hero et les visuels lisent la même année dans `lib/yearPlan` ;
+// les tests additionnent les nombres que chaque visuel dessine, donc ils
+// résolvent les noms plutôt que d'en garder une copie qui ne suivrait pas.
+assert.match(
+  componentSources.howItWorksVisuals,
+  /from "@\/lib\/yearPlan"/,
+  "HowItWorksVisuals ne lit plus l'année de lib/yearPlan",
 );
-assert.ok(fullMonthDeclaration, "HowItWorksVisuals ne déclare plus FULL_MONTH");
-const fullMonth = fullMonthDeclaration[1];
-const planningVisuals = componentSources.howItWorksVisuals.replace(
-  /FULL_MONTH/g,
-  fullMonth,
-);
-
-// Les douze disponibles du graphe annuel, `FULL_MONTH` déjà résolu. Les mois
-// eux-mêmes n'ont plus d'initiale ici : elle vient du catalogue, parce que
-// l'année italienne commence par `G`.
-function monthAvailable(): number[] {
-  const block = planningVisuals.match(
-    /const MONTH_AVAILABLE = \[([\s\S]*?)\];/,
-  );
-  assert.ok(block, "HowItWorksVisuals ne déclare plus MONTH_AVAILABLE");
-  return [...block[1].matchAll(/\d+/g)].map(([amount]) => Number(amount));
-}
+const fullMonth = String(FULL_MONTH);
+const planningVisuals = componentSources.howItWorksVisuals
+  .replace(/\bJULY_TAX\b/g, String(ONE_OFFS[6]?.amount ?? 0))
+  .replace(/\bJULY_AVAILABLE\b/g, String(MONTH_AVAILABLE[6]))
+  .replace(/\bFULL_MONTH\b/g, fullMonth)
+  .replace(/\bRECURRING\b/g, String(RECURRING))
+  .replace(/\bSAVING\b/g, String(SAVING));
 
 function getDeclarations(selector: string): string {
   const ruleStart = globalsCss.indexOf(`${selector} {`);
@@ -378,7 +380,38 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.painPoints, /pain-points-mesh/);
   });
 
-  it("keeps the hero focused on one CTA without competing proof", () => {
+  it("lets the year board pick one month like a radio group", () => {
+    const html = renderToStaticMarkup(
+      <YearBoard dict={frDict.home.yearBoard} locale="fr" />,
+    );
+    assert.match(html, /role="radiogroup"/);
+    const months = [...html.matchAll(/<button[^>]*role="radio"[^>]*>/g)].map(
+      ([tag]) => tag,
+    );
+    assert.equal(months.length, 12);
+    const checked = months.filter((tag) => /aria-checked="true"/.test(tag));
+    assert.equal(checked.length, 1);
+    assert.match(checked[0], /aria-label="Juillet, 500 CHF"/);
+    assert.match(checked[0], /tabindex="0"/);
+    assert.equal(months.filter((tag) => /tabindex="-1"/.test(tag)).length, 11);
+    assert.match(html, /aria-live="polite" aria-atomic="true"/);
+  });
+
+  it("tracks the demo CTA in the hero and the final CTA", () => {
+    for (const [source, location] of [
+      [componentSources.hero, "hero"],
+      [componentSources.finalCta, "final_cta"],
+    ] as const) {
+      assert.match(
+        source,
+        new RegExp(
+          `data-cta-name="essayer_demo"[\\s\\S]*?data-cta-location="${location}"[\\s\\S]*?data-cta-destination="/welcome"`,
+        ),
+      );
+    }
+  });
+
+  it("keeps the hero to one dominant CTA without competing proof", () => {
     assert.match(componentSources.hero, /\bpb-12\b/);
     assert.match(componentSources.hero, /\bmd:pb-28\b/);
     // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
@@ -411,10 +444,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(frDict.home.hero.subheadLead, /^Planifie ton budget /);
     assert.equal(frDict.home.hero.subheadEmphasis, "sur l’année");
-    assert.match(
-      frDict.home.hero.subheadTail,
-      /préparer tes projets plus sereinement/,
-    );
+    assert.match(frDict.home.hero.subheadTail, /Impôts, vacances, gros achats/);
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
   });
 
@@ -448,6 +478,13 @@ describe("landing accessibility contracts", () => {
     assert.doesNotMatch(componentSources.header, /SCROLL_SENTINEL_ID/);
     assert.match(componentSources.layout, /toggleAttribute\('data-scrolled'/);
     assert.doesNotMatch(componentSources.header, /IntersectionObserver/);
+  });
+
+  it("opens a new page at its top despite the CSS smooth scroll", () => {
+    // Without the attribute Next.js keeps the smooth scroll during navigation,
+    // and Samsung Internet lands on the footer of the new page.
+    assert.match(globalsCss, /scroll-behavior: smooth;/);
+    assert.match(componentSources.layout, /data-scroll-behavior="smooth"/);
   });
 
   it("sends iPhone visitors to the App Store from the sign-up buttons", () => {
@@ -575,9 +612,10 @@ describe("landing accessibility contracts", () => {
   });
 
   it("frames the problem and current alternatives before the solution", () => {
+    assert.equal(frDict.home.painPoints.spreadsheet.tag, "Tableur");
     assert.equal(
       frDict.home.painPoints.spreadsheet.title,
-      "Avec un tableur, tu dois tout tenir à jour.",
+      "Tu dois tout tenir à jour.",
     );
     assert.equal(
       frDict.home.painPoints.tracking.title,
@@ -597,7 +635,7 @@ describe("landing accessibility contracts", () => {
   it("turns future planning into a concrete tax scenario", () => {
     assert.match(
       frDict.home.painPoints.heading,
-      /Les impôts tombent en juillet[\s\S]*combien il te restera en août/,
+      /Les impôts tombent en juillet[\s\S]*Dès janvier, ton budget en tient compte/,
     );
   });
 
@@ -643,7 +681,7 @@ describe("landing accessibility contracts", () => {
         (total, [, amount]) => total + Number(amount),
         0,
       );
-    assert.match(planningVisuals, /const INCOME = 3500/);
+    assert.equal(INCOME, 3500);
     assert.equal(segmentTotal(body("MonthTemplateVisual")), 3500);
     assert.equal(segmentTotal(body("MonthAvailableVisual")), 3500);
     assert.match(
@@ -655,10 +693,10 @@ describe("landing accessibility contracts", () => {
     // aux rangs de juillet, août et décembre, et la légende sous le graphe les
     // nomme toutes les trois.
     assert.deepEqual(
-      monthAvailable(),
+      MONTH_AVAILABLE,
       [1400, 1400, 1400, 1400, 1400, 1400, 500, 700, 1400, 1400, 1400, 200],
     );
-    const dips = monthAvailable().filter(
+    const dips = MONTH_AVAILABLE.filter(
       (amount) => amount !== Number(fullMonth),
     );
     assert.equal(dips.length, 3);
@@ -681,7 +719,7 @@ describe("landing accessibility contracts", () => {
       planningVisuals.match(
         new RegExp(`export function ${name}[\\s\\S]*?\\n}`),
       )?.[0] ?? "";
-    const income = amounts(planningVisuals, /const INCOME = (\d+)/g);
+    const income = [INCOME];
     const composition = (name: string) => [
       ...income,
       ...amounts(body(name), /amount: (\d+)/g),
@@ -689,7 +727,7 @@ describe("landing accessibility contracts", () => {
     ];
     const drawn = [
       composition("MonthTemplateVisual"),
-      monthAvailable(),
+      MONTH_AVAILABLE,
       composition("MonthAvailableVisual"),
     ];
 
@@ -895,9 +933,9 @@ describe("landing accessibility contracts", () => {
     ]) {
       assert.doesNotMatch(source, /use client/);
     }
-    // Ceux-là gardent React : maquette animée, montants du visiteur, observateur
+    // Ceux-là gardent React : tableau de l’année cliquable, montants du visiteur, observateur
     // de défilement.
-    assert.match(componentSources.heroDashboard, /use client/);
+    assert.match(componentSources.yearBoard, /use client/);
     assert.match(componentSources.money, /use client/);
     assert.match(componentSources.stickyCta, /use client/);
   });
@@ -1224,7 +1262,7 @@ describe("landing accessibility contracts", () => {
     // Le contrat survit à la disparition des captures : la surface qui tient
     // lieu de preuve produit ne flotte pas sans bord, qu'elle soit le tableau
     // de bord du hero ou les visuels de la section « comment ça marche ».
-    assert.match(componentSources.heroDashboard, /outline-black\/10/);
+    assert.match(componentSources.yearBoard, /outline-black\/10/);
     assert.match(componentSources.howItWorksVisuals, /outline-black\/5/);
   });
 
@@ -1263,10 +1301,7 @@ describe("landing accessibility contracts", () => {
       componentSources.fadeIn,
       /js-scroll-hidden|fade-in-view/,
     );
-    assert.doesNotMatch(
-      componentSources.heroDashboard,
-      /animate-fade-in-scale/,
-    );
+    assert.doesNotMatch(componentSources.yearBoard, /animate-fade-in-scale/);
     assert.doesNotMatch(
       globalsCss,
       /feTurbulence|cubic-bezier\(0\.34,\s*1\.56/,
@@ -1642,7 +1677,7 @@ describe("landing accessibility contracts", () => {
     }
     assert.match(
       joined(frDict.home.finalCta),
-      /Prépare ton année[\s\S]*Vois combien il te restera chaque mois/i,
+      /mois habituel[\s\S]*reste de l’année/i,
     );
   });
 
@@ -1657,9 +1692,21 @@ describe("landing accessibility contracts", () => {
       assert.doesNotMatch(joined(slice), /ce qu(?:’|')il te restera/i);
     }
 
+    // The headline owns the promise; repeating it in every section wore it out.
+    const promiseCount = [
+      frDict.home.hero,
+      frDict.home.painPoints,
+      frDict.home.howItWorks,
+      frDict.home.finalCta,
+    ]
+      .map(joined)
+      .join(" ")
+      .match(/combien il te restera/gi)?.length;
+    assert.equal(promiseCount, 1);
+
     assert.equal(
       frDict.home.howItWorks.steps.month.title,
-      "Vois combien il te restera",
+      "Vérifie chaque mois à l’avance",
     );
     assert.equal(frDict.home.faq.heading, "Questions fréquentes.");
   });
@@ -1797,12 +1844,15 @@ describe("landing accessibility contracts", () => {
     assert.match(frDict.support.guidesHeading, /Bien démarrer avec Pulpe/);
     assert.doesNotMatch(frDict.support.guidesHeading, /Guides pour utiliser/);
     assert.equal(frDict.footer.links.support, "FAQ et tutoriels");
-    // Les conseils budget n'existent qu'en français : leur libellé vit dans le
-    // code, et le lien se retire des trois autres langues.
+    // Chaque hub de conseils n'existe que dans sa langue : son lien se retire
+    // des autres footers. `[^}]*` reste dans l'objet du lien, sinon le
+    // `onlyIn` d'un lien voisin ferait passer le test.
     assert.match(
       componentSources.footer,
-      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[\s\S]*frenchOnly: true/,
+      /id: "guides",\s*href: ADVICE_INDEX_ROUTE,[^}]*onlyIn: "fr"/,
     );
+    assert.match(componentSources.footer, /id: "deGuides",[^}]*onlyIn: "de"/);
+    assert.match(componentSources.footer, /id: "itGuides",[^}]*onlyIn: "it"/);
     // Les deux tutoriels sont listés depuis leur constante de route : le
     // sitemap et les `hreflang` partent de la même table, donc une carte ne
     // peut plus pointer vers une URL que le site ne sert pas.
@@ -1857,10 +1907,25 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps guides copy free of em and en dashes", () => {
+    const copyFiles = [
+      "./(fr)/conseils-budget/meilleure-app-budget-suisse/page.tsx",
+      "./(fr)/conseils-budget/app-budget-sans-connexion-bancaire/page.tsx",
+      "./(fr)/conseils-budget/modele-budget-excel-suisse/page.tsx",
+      "./[lang]/budget-ratgeber/page.tsx",
+      "./[lang]/budget-ratgeber/[slug]/page.tsx",
+      "./[lang]/guida-budget/page.tsx",
+      "./[lang]/guida-budget/[slug]/page.tsx",
+      "./(fr)/conseils-budget/page.tsx",
+      "../components/guides/budgetApps.ts",
+      "../components/guides/TemplateArticle.tsx",
+      "../components/guides/de/NoBankArticle.tsx",
+      "../components/guides/de/BudgetHowToArticle.tsx",
+    ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
     for (const source of [
       componentSources.guidesIndex,
       componentSources.guideArticle,
       componentSources.articleLayout,
+      ...copyFiles,
     ]) {
       assert.doesNotMatch(source, /—|–/);
     }

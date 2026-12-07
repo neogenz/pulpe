@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
-import { GUIDES } from "@/components/guides/guides";
-import { DE_GUIDES } from "@/components/guides/guides.de";
+import { GUIDE_CHROMES, type GuideLocale } from "@/components/guides/chrome";
+import {
+  GUIDES_BY_LOCALE,
+  guideLanguages,
+  guidePath,
+} from "@/components/guides/guides";
 import { LOCALES } from "@/lib/i18n";
 import {
-  ADVICE_INDEX_ROUTE,
   CALCULATOR_ROUTE,
-  DE_ADVICE_SECTION_PATH,
   alternatesFor,
   localizedPath,
   ROUTES,
@@ -43,27 +45,46 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  // Budget advice exists only in French, so do not advertise nonexistent
-  // localized alternates.
-  const advice = [
-    { url: absolute(ADVICE_INDEX_ROUTE) },
-    ...GUIDES.map((guide) => ({
-      url: absolute(`${ADVICE_INDEX_ROUTE}/${guide.slug}`),
-      lastModified: guide.updatedAt,
-    })),
-    { url: absolute(CALCULATOR_ROUTE) },
-  ];
+  // Each guide lists only the translations that exist (see `guideLanguages`);
+  // an alternate pointing at a missing page would void the whole group.
+  const advice = (Object.keys(GUIDES_BY_LOCALE) as GuideLocale[]).flatMap(
+    (locale) => [
+      ...(GUIDES_BY_LOCALE[locale].length > 0
+        ? [
+            {
+              url: absolute(
+                localizedPath(locale, GUIDE_CHROMES[locale].sectionPath),
+              ),
+              lastModified: GUIDES_BY_LOCALE[locale]
+                .map((guide) => guide.updatedAt)
+                .reduce((latest, date) => (date > latest ? date : latest)),
+            },
+          ]
+        : []),
+      ...GUIDES_BY_LOCALE[locale].map((guide) => {
+        const languages = guideLanguages(guide);
+        return {
+          url: absolute(guidePath(locale, guide.slug)),
+          lastModified: guide.updatedAt,
+          ...(languages
+            ? {
+                alternates: {
+                  languages: Object.fromEntries(
+                    Object.entries(languages).map(([code, path]) => [
+                      code,
+                      absolute(path),
+                    ]),
+                  ),
+                },
+              }
+            : {}),
+        };
+      }),
+    ],
+  );
 
+  const tools = [{ url: absolute(CALCULATOR_ROUTE) }];
   const trust = TRUST_ROUTES.map((route) => ({ url: absolute(route) }));
 
-  // German advice exists only in German, so it has no alternates either. Its
-  // slugs are independent from the French ones.
-  const germanAdvice = DE_GUIDES.map((guide) => ({
-    url: absolute(
-      localizedPath("de", `${DE_ADVICE_SECTION_PATH}/${guide.slug}`),
-    ),
-    lastModified: guide.updatedAt,
-  }));
-
-  return [...localized, ...trust, ...advice, ...germanAdvice];
+  return [...localized, ...trust, ...advice, ...tools];
 }

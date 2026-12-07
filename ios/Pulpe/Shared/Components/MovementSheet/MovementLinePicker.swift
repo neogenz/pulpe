@@ -4,11 +4,22 @@ import SwiftUI
 /// card on top says what leaving the movement without a prévision costs, then the prévisions
 /// of the same kind in three sections.
 struct MovementLinePicker: View {
+    /// The prévisions of one separated account, listed under its name (CA12).
+    struct SeparatedGroup: Equatable, Identifiable {
+        /// The account's id: two accounts may carry the same name.
+        let id: String
+        let name: String
+        let lines: [BudgetLine]
+    }
+
     let sections: MovementLineChoices.Sections
+    let separated: [SeparatedGroup]
     let transactions: [Transaction]
     let kind: TransactionKind
     let currency: SupportedCurrency
     let selectedLineId: String?
+    /// « Aucune prévision : ton disponible baisse de … », decided by the shared effect.
+    let unplannedSubtitle: String
     let onPick: (MovementSheet.LinePick) -> Void
 
     @State private var query = ""
@@ -25,6 +36,18 @@ struct MovementLinePicker: View {
                 section(AppLocale.string("Avec de la marge"), lines: matching(sections.margin))
                 section(AppLocale.string("Déjà dépassées"), lines: matching(sections.over), isOver: true)
                 section(otherTitle, lines: matching(sections.others), isPlannedList: true)
+                ForEach(separated) { group in
+                    section(group.name, lines: matching(group.lines), isPlannedList: false, isSeparated: true)
+                }
+                if hasNoMatch {
+                    Text("Aucune prévision trouvée")
+                        .font(PulpeTypography.bodyLarge)
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, DesignTokens.Spacing.lg)
+                        .accessibilityIdentifier("movementPickerNoMatch")
+                }
             }
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.top, DesignTokens.Spacing.lg)
@@ -34,6 +57,13 @@ struct MovementLinePicker: View {
         .background(Color.sheetBackground)
         .navigationTitle("Dans quelle prévision ?")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// A search that hides every prévision says so, instead of leaving only the "imprévu" card.
+    private var hasNoMatch: Bool {
+        !query.trimmingCharacters(in: .whitespaces).isEmpty
+            && ([sections.margin, sections.over, sections.others] + separated.map(\.lines))
+            .allSatisfy { matching($0).isEmpty }
     }
 
     private func matching(_ lines: [BudgetLine]) -> [BudgetLine] {
@@ -46,7 +76,7 @@ struct MovementLinePicker: View {
         Button { onPick(.unplanned) } label: {
             PulpeListRow(
                 title: PendingWording.unplannedAnswer,
-                subtitle: AppLocale.string("Aucune prévision : ton disponible baisse"),
+                subtitle: unplannedSubtitle,
                 trailing: { EmptyView() }
             )
             .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -61,14 +91,18 @@ struct MovementLinePicker: View {
         _ title: String,
         lines: [BudgetLine],
         isOver: Bool = false,
-        isPlannedList: Bool = false
+        isPlannedList: Bool = false,
+        isSeparated: Bool = false
     ) -> some View {
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                Text(title)
-                    .font(PulpeTypography.metricLabel)
-                    .foregroundStyle(Color.textSecondary)
-                    .padding(.leading, DesignTokens.Spacing.xs)
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    Text(title)
+                        .font(PulpeTypography.metricLabel)
+                        .foregroundStyle(Color.textSecondary)
+                    if isSeparated { SeparatedBadge() }
+                }
+                .padding(.leading, DesignTokens.Spacing.xs)
                 VStack(spacing: DesignTokens.Spacing.none) {
                     ForEach(lines) { line in
                         if line.id != lines.first?.id { FormRowDivider() }

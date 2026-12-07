@@ -147,7 +147,7 @@ jobs:
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
         with:
-          version: "2.113.0"
+          version: "3.5.0"
 
       - name: 🔗 Link Supabase project
         working-directory: backend-nest
@@ -164,7 +164,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
         # Feature branches can merge migrations older than the remote tip.
         # Select every unapplied version, without replaying applied history.
-        run: supabase db push --dry-run --include-all
+        run: supabase db push --remote --dry-run --include-all
 
       - name: 🚀 Apply migrations
         working-directory: backend-nest
@@ -173,8 +173,8 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
         run: |
           set -euo pipefail
-          supabase db push --include-all
-          supabase migration list --linked
+          supabase db push --remote --include-all --yes
+          supabase migration list --remote
 
   # Avance le pointeur `production` sur le merge SHA autorisé, en fast-forward
   # strict (force=false) : c'est ce push qui déclenche les déploiements
@@ -198,7 +198,7 @@ jobs:
 
       - name: Create short-lived GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.PULPE_RELEASE_APP_ID }}
           private-key: ${{ secrets.PULPE_RELEASE_APP_PRIVATE_KEY }}

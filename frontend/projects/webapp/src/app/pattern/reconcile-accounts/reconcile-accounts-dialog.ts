@@ -1,77 +1,95 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
-  LOCALE_ID,
   signal,
+  untracked,
   viewChild,
-  viewChildren,
   type ElementRef,
   type Signal,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { MatSelect, MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
-import type { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { differenceInCalendarDays } from 'date-fns';
 import { cachedMutation } from 'ngx-ziflux';
 import {
+  accountChoices,
+  accountsHeldOn,
   ANALYTICS_EVENTS,
-  CURRENCY_METADATA,
   parseAccountAmount,
-  pointingCandidates,
-  reconciliationVerdict,
-  summarizeAccounts,
+  partlySpentBudgetLines,
   type Asset,
   type AssetCategory,
   type BudgetLine,
-  type BudgetPeriodDates,
+  type EarlierSeparatedMonth,
+  type NetWorth,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
 } from 'pulpe-shared';
 import { filter, firstValueFrom, merge } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
+import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
-import { resolveAssetCategory } from '@core/asset/asset-category';
-import { AppCurrencyPipe } from '@core/currency';
+import { readNetWorth } from '@core/asset/net-worth';
+import { BudgetApi } from '@core/budget/budget-api';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { UserSettingsStore } from '@core/user-settings';
 import { LoadingButton } from '@ui/loading-button';
-import { StepProgress } from '@ui/step-progress';
+import type { GuideSource } from './reconcile-guide.model';
+import { valuesNoticeOutcome } from './reconcile-values-notice';
+import { ReconcileGuide } from './reconcile-guide';
 import {
-  CENTS_PER_UNIT,
   isEmptyPlan,
   planAccountLinks,
   type AccountLinkPlan,
-  type RowAccount,
 } from './reconcile-account-links';
+import {
+  ReconcileAccountsStep,
+  summarizeRows,
+  type AccountRow,
+} from './reconcile-accounts-step';
+import {
+  AMOUNT_SLOT,
+  buildComparison,
+  money,
+  ReconcileCompareStep,
+  type SuggestionRow,
+} from './reconcile-compare-step';
+import { readFreeAccounts, saveFreeAccounts } from './reconcile-free-accounts';
+import {
+  ReconcileReasonsSheet,
+  type ReasonsSheetChoice,
+  type ReasonsSheetData,
+} from './reconcile-reasons-sheet';
+import {
+  ReconcileSeparatedSheet,
+  type SeparatedSheetData,
+} from './reconcile-separated-sheet';
+import { ReconcileSheet } from './reconcile-sheet';
 
-/** The pointed side of the viewed month, as the page already computes it. */
+/** The viewed month, as the page already computes it. */
 export interface RealizedPosition {
+  /** The checked balance, rollover included. */
   readonly balance: number;
-  readonly checkedIncome: number;
-  /** Expenses and savings together, the way the realized balance counts them. */
-  readonly checkedOutflows: number;
-  readonly rollover: number;
+  /** « Disponible à dépenser ». */
+  readonly available: number;
 }
 
 export interface ReconciliationAdjustment {
@@ -84,13 +102,36 @@ export interface ReconciliationAdjustment {
 export interface ReconcileLedger {
   readonly budgetLines: BudgetLine[];
   readonly transactions: Transaction[];
+  /** Each separated account's movements of the month: the chosen ones are offered for pointing. */
+  readonly separatedAccounts: SeparatedAccountMovements[];
 }
+
+/** A movement or a prévision of the month the dialog opened on. */
+export type CheckTarget = Pick<SuggestionRow, 'source' | 'id'>;
 
 /** What the reconciliation reads from « Mon patrimoine ». */
 export interface ReconcileNetWorth {
-  /** My active accounts in the budget's currency, followed or not. */
-  readonly accounts: readonly Asset[];
+  /** The budget side's active items, own and owe, in the budget's currency, followed or not. */
+  readonly items: readonly Asset[];
+  /** What « Choisir » offers: the separated own accounts, active, in the budget's currency. */
+  readonly separated: readonly Asset[];
   readonly categories: readonly AssetCategory[];
+}
+
+/** Both lists come from the shared function: no screen filters on its own. */
+export function toReconcileNetWorth(
+  netWorth: NetWorth,
+  currency: SupportedCurrency,
+): ReconcileNetWorth {
+  const { own, owe, separated } = accountChoices(netWorth.assets, {
+    list: 'reconcile',
+    currency,
+  });
+  return {
+    categories: netWorth.categories,
+    items: [...own, ...owe],
+    separated,
+  };
 }
 
 export interface ReconcileAccountsDialogData {
@@ -99,13 +140,15 @@ export interface ReconcileAccountsDialogData {
    * `null` once the page no longer holds the month the dialog opened on.
    */
   readonly realized: Signal<RealizedPosition | null>;
-  /** Read live like `realized`: a pointed movement leaves the candidates. */
+  /** Read live like `realized`: a checked item leaves the suggestions. */
   readonly ledger: Signal<ReconcileLedger | null>;
   /** Settles once the check is in or refused; on refusal the page says why. */
-  readonly pointTransaction: (transactionId: string) => Promise<void>;
+  readonly checkItem: (target: CheckTarget) => Promise<void>;
   readonly currency: Signal<SupportedCurrency>;
-  readonly periodDates: Signal<BudgetPeriodDates>;
-  /** `true` once the adjustment is written; on refusal the page says why. */
+  /** The compared month: its earlier separated movements are read from it. */
+  readonly budgetId: string;
+  readonly period: { readonly month: number; readonly year: number };
+  /** `true` once the entry is written; on refusal the page says why. */
   readonly recordAdjustment: (
     adjustment: ReconciliationAdjustment,
   ) => Promise<boolean>;
@@ -115,138 +158,108 @@ export interface ReconcileAccountsDialogData {
    * followed accounts, never re-read. `null` when the feature is off.
    */
   readonly netWorth: ReconcileNetWorth | null;
+  /** First open on this device: the guide comes before step 1. */
+  readonly showGuide: boolean;
 }
 
-interface AccountRow {
-  readonly id: number;
-  readonly label: string;
-  readonly amountText: string;
-  readonly account: RowAccount;
-}
+const FREE_ROW = { kind: 'free' } as const;
 
-const OTHER_ACCOUNT = 'other';
-const FREE_ROW: RowAccount = { kind: 'other', addToNetWorth: false };
-
-type Step = 1 | 2 | 3;
-
-const LEADING_MINUS = /^\s*[-−]/;
+type Step = 1 | 2;
 
 @Component({
   selector: 'pulpe-reconcile-accounts-dialog',
   imports: [
-    NgTemplateOutlet,
-    FormsModule,
     MatButtonModule,
-    MatCheckboxModule,
-    MatChipsModule,
     MatDialogModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
-    MatSelectModule,
-    MatSlideToggleModule,
-    MatTooltipModule,
+    MatProgressSpinnerModule,
     TranslocoPipe,
-    AppCurrencyPipe,
     LoadingButton,
-    StepProgress,
+    ReconcileAccountsStep,
+    ReconcileCompareStep,
+    ReconcileGuide,
   ],
   templateUrl: './reconcile-accounts-dialog.html',
   styleUrl: './reconcile-accounts-dialog.scss',
-  host: { class: 'pulpe-reconcile-dialog' },
+  host: {
+    class: 'pulpe-reconcile-dialog',
+    '[class.guide-open]': 'guideSource() !== null',
+    '[class.notice-open]': 'valuesNotice() !== null',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReconcileAccountsDialog {
   readonly #dialogRef = inject(MatDialogRef<ReconcileAccountsDialog>);
-  readonly #injector = inject(Injector);
   readonly #postHog = inject(PostHogService);
   readonly #assetApi = inject(AssetApi);
+  readonly #budgetApi = inject(BudgetApi);
+  readonly #storage = inject(StorageService);
   readonly #snackBar = inject(MatSnackBar);
+  readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
-  readonly #dayMonthFormatter = new Intl.DateTimeFormat(inject(LOCALE_ID), {
-    day: 'numeric',
-    month: 'short',
-  });
-  readonly #relativeTime = new Intl.RelativeTimeFormat(inject(LOCALE_ID), {
-    numeric: 'auto',
-  });
+  readonly #userSettings = inject(UserSettingsStore);
+  readonly #sheet = inject(ReconcileSheet);
+  readonly #injector = inject(Injector);
+  readonly #destroyRef = inject(DestroyRef);
   protected readonly data =
     inject<ReconcileAccountsDialogData>(MAT_DIALOG_DATA);
-  protected readonly centsPerUnit = CENTS_PER_UNIT;
-
-  private readonly accountSelects = viewChildren(MatSelect);
-  private readonly labelInputs =
-    viewChildren<ElementRef<HTMLInputElement>>('labelInput');
-  private readonly amountInputs =
-    viewChildren<ElementRef<HTMLInputElement>>('amountInput');
-  private readonly stepHeading =
-    viewChild<ElementRef<HTMLElement>>('stepHeading');
 
   private readonly scrollContent =
     viewChild<ElementRef<HTMLElement>>('scrollContent');
+  private readonly accountsStep = viewChild(ReconcileAccountsStep);
+  private readonly noticeText =
+    viewChild<ElementRef<HTMLElement>>('noticeText');
 
-  protected readonly steps = [
-    { labelKey: 'currentMonth.reconcile.steps.accounts' },
-    { labelKey: 'currentMonth.reconcile.steps.realized' },
-    { labelKey: 'currentMonth.reconcile.steps.verdict' },
-  ] as const;
   protected readonly step = signal<Step>(1);
-  protected readonly otherAccount = OTHER_ACCOUNT;
-  protected readonly hasOwnAccounts =
-    (this.data.netWorth?.accounts.length ?? 0) > 0;
-  readonly #ownAccounts = this.data.netWorth?.accounts ?? [];
-  readonly #followed = this.#ownAccounts.filter((asset) => asset.inPulpe);
+  // The guide is a view of this dialog, not another one: the steps below keep
+  // their rows and amounts while it shows, and « ? » can replay it from any step.
+  protected readonly guideSource = signal<GuideSource | null>(
+    this.data.showGuide ? 'auto' : null,
+  );
+  // Last page of the first comparison on this device, for who followed an account before it.
+  protected readonly valuesNotice = signal<
+    'withDefault' | 'withoutDefault' | null
+  >(null);
+  readonly #items = this.data.netWorth?.items ?? [];
+  readonly #followed = this.#items.filter((asset) => asset.inPulpe);
+  // Read again after each pointing or choice: a separated account's value moves with it.
+  readonly #separated = signal(this.data.netWorth?.separated ?? []);
+  // One-off: never stored. A balance starting to be compared (a row counts once
+  // its amount is valid) chooses the accounts held on it, one leaving drops
+  // them; « Choisir » and « Oui, le retirer » stick in between.
+  readonly #chosenIds = signal<readonly string[]>([]);
+  #knownRowAssetIds = new Set<string>();
+  // What is left to point on the chosen accounts in the months before; empty when the read fails.
+  readonly #earlier = signal<readonly EarlierSeparatedMonth[]>([]);
+  protected readonly chosen = computed(() =>
+    this.#separated().filter(({ id }) => this.#chosenIds().includes(id)),
+  );
+  protected readonly chosenNames = computed(() =>
+    this.chosen()
+      .map(({ name }) => name)
+      .join(', '),
+  );
+  protected readonly isSeparatedOffered = computed(
+    () => this.#separated().length > 0,
+  );
+  // Mon patrimoine's followed items, then the free names remembered on this
+  // device (amounts empty), else one blank row to type in.
   protected readonly accounts = signal<AccountRow[]>(
-    this.#followed.length === 0
-      ? [{ id: 0, label: '', amountText: '', account: FREE_ROW }]
-      : this.#followed.map((asset, id) => ({
-          id,
-          label: asset.name,
-          amountText: '',
-          account: { kind: 'asset', id: asset.id },
-        })),
+    this.#initialRows().map((row, id) => ({ ...row, id })),
   );
-  #nextAccountId = this.accounts().length;
-  protected readonly lastBalances = new Map(
-    this.#ownAccounts.map((asset) => [
-      asset.id,
-      {
-        amount: asset.latestValue,
-        when: this.#relativeTime.format(
-          -differenceInCalendarDays(
-            new Date(),
-            new Date(asset.latestRecordedAt),
-          ),
-          'day',
-        ),
-      },
-    ]),
-  );
-  readonly #writeLinks = cachedMutation<
-    { plan: AccountLinkPlan; currency: SupportedCurrency },
-    true
-  >({
+  // Saving targets of this month never offer themselves: a comparison is about spending.
+  protected readonly offers = computed(() => {
+    const saving = new Set(
+      (this.data.ledger()?.budgetLines ?? []).flatMap((line) =>
+        line.kind === 'saving' && line.assetId ? [line.assetId] : [],
+      ),
+    );
+    return this.#items.filter((asset) => !saving.has(asset.id));
+  });
+  readonly #writeLinks = cachedMutation<AccountLinkPlan, true>({
     cache: this.#assetApi.cache,
     invalidateKeys: () => [['assets']],
-    mutationFn: async ({ plan, currency }) => {
-      if (plan.creates.length > 0) {
-        const categoryId = await resolveAssetCategory(
-          this.#assetApi,
-          this.data.netWorth?.categories ?? [],
-          { name: this.#transloco.translate('netWorth.starter.accounts') },
-        );
-        for (const account of plan.creates) {
-          await firstValueFrom(
-            this.#assetApi.create$({
-              ...account,
-              categoryId,
-              currency,
-              direction: 'own',
-              inPulpe: true,
-            }),
-          );
-        }
-      }
+    mutationFn: async (plan) => {
       for (const [ids, inPulpe] of [
         [plan.links, true],
         [plan.unlinks, false],
@@ -255,364 +268,522 @@ export class ReconcileAccountsDialog {
           await firstValueFrom(this.#assetApi.update$(id, { inPulpe }));
         }
       }
-      if (plan.snapshots.length > 0) {
-        await firstValueFrom(
-          this.#assetApi.recordSnapshots$({ items: plan.snapshots }),
-        );
-      }
       return true as const;
     },
     // A write that stopped halfway still changed « Mon patrimoine ».
     onError: () => this.#assetApi.cache.invalidate(['assets']),
   });
 
-  // Flagged once the field is left, never mid-keystroke: "12." is on its way
-  // to "12.50". It never counts in the total either way.
-  protected readonly unreadableAmount: ErrorStateMatcher = {
-    isErrorState: (control) =>
-      !!control?.touched &&
-      parseAccountAmount(String(control.value ?? '')).status === 'invalid',
-  };
+  protected readonly summary = computed(() => summarizeRows(this.accounts()));
 
-  // Ticking « Ajouter à Mon patrimoine » asks for a name in plain ink; red is
-  // kept for a name typed then emptied.
-  protected readonly clearedName: ErrorStateMatcher = {
-    isErrorState: (control) => !!control?.invalid && !!control.dirty,
-  };
+  // Taken at this comparison's first check: « trouvés » measures from
+  // `compared`, and `realized` is struck once a check moves it. A figure that
+  // moves without a check drops `compared` only: the next check restarts it.
+  readonly #beforeChecks = signal<{
+    readonly compared: number | null;
+    readonly realized: number;
+  } | null>(null);
+  readonly #isDismissed = signal(false);
 
-  protected readonly summary = computed(() =>
-    summarizeAccounts(this.accounts().map((account) => account.amountText)),
-  );
-
-  // Against the live balance: what step 3 shows is what gets recorded.
-  protected readonly verdict = computed(() => {
+  protected readonly comparison = computed(() => {
     const totalCents = this.summary().totalCents;
     const realized = this.data.realized();
-    return totalCents === null || realized === null
-      ? null
-      : reconciliationVerdict(totalCents, realized.balance);
-  });
-
-  protected readonly adjustment = computed(() => {
-    const verdict = this.verdict();
-    return verdict === null || verdict.kind === 'upToDate' ? null : verdict;
-  });
-
-  // Movements the bank already shows but the balance does not: an adjustment
-  // written instead would count them twice once they are pointed.
-  protected readonly candidates = computed(() => {
-    const adjustment = this.adjustment();
     const ledger = this.data.ledger();
-    if (adjustment === null || ledger === null) return [];
-    const gap =
-      adjustment.kind === 'income' ? adjustment.amount : -adjustment.amount;
-    return pointingCandidates(gap, ledger.budgetLines, ledger.transactions).map(
-      ({ transaction, remainingGap }) => ({
-        transaction,
-        remainingGap,
-        remainingSign: remainingGap > 0 ? '+' : '−',
-        remainingAmount: Math.abs(remainingGap),
-        budgetLineName:
-          ledger.budgetLines.find(
-            (line) => line.id === transaction.budgetLineId,
-          )?.name ?? null,
-      }),
-    );
+    if (totalCents === null || !realized || !ledger) return null;
+    return buildComparison({
+      onAccountsCents: totalCents,
+      chosen: this.chosen(),
+      offered: this.#separated(),
+      separatedAccounts: ledger.separatedAccounts,
+      earlier: this.#earlier(),
+      period: this.data.period,
+      currency: this.data.currency(),
+      realizedBalance: realized.balance,
+      available: realized.available,
+      budgetLines: ledger.budgetLines,
+      transactions: ledger.transactions,
+      comparedBefore: this.#beforeChecks()?.compared ?? null,
+      realizedBefore: this.#beforeChecks()?.realized ?? null,
+      isDismissed: this.#isDismissed(),
+      payDayOfMonth: this.#userSettings.payDayOfMonth(),
+      today: new Date(),
+    });
   });
 
-  // One pointing at a time: the gap and the candidates move with each one.
-  protected readonly pointingId = signal<string | null>(null);
+  // Offered even when the card is the only account: removing it then goes back to step 1.
+  protected readonly oweTotal = computed(() => {
+    const { hasOwe, oweCents } = this.summary();
+    return hasOwe && (this.comparison()?.gap ?? 0) < 0 ? oweCents / 100 : null;
+  });
 
-  protected readonly adjustmentLabel = signal(
-    this.#transloco.translate('currentMonth.reconcile.verdict.defaultLabel'),
-  );
-  protected readonly blankLabel: ErrorStateMatcher = {
-    isErrorState: (control) =>
-      !!control?.touched && String(control.value ?? '').trim() === '',
-  };
-
+  // One check at a time: the gap and the suggestions move with each one.
+  protected readonly checkingId = signal<string | null>(null);
   // The write is out: every exit waits for it, so nothing the user typed can
   // disappear behind a write that lands anyway.
   protected readonly isRecording = signal(false);
-  protected readonly canRecord = computed(
-    () =>
-      this.adjustment() !== null &&
-      this.adjustmentLabel().trim() !== '' &&
-      !this.isRecording() &&
-      this.pointingId() === null,
+  // The last re-read of the separated accounts' values failed: the gap may be off.
+  readonly #isReadFailed = signal(false);
+  // A failure only matters while an account is chosen: un-choosing hides it,
+  // choosing again re-reads.
+  protected readonly isSeparatedStale = computed(
+    () => this.#isReadFailed() && this.chosen().length > 0,
   );
-  // A refresh can bring the balance level while the write is out. That write
-  // ends the flow, so Finish waits rather than completing a second time.
-  protected readonly canFinish = computed(
-    () =>
-      this.verdict()?.kind === 'upToDate' &&
-      !this.isRecording() &&
-      this.pointingId() === null,
+  // A re-read of the separated accounts is out: a second write or read would race it.
+  readonly #isReading = signal(false);
+  #lastReadId = 0;
+  protected readonly isBusy = computed(
+    () => this.isRecording() || this.checkingId() !== null || this.#isReading(),
   );
-  #isCompleted = false;
+  // A comparison was completed in this dialog: the accounts it ends with are
+  // followed once, as it ends, with the rows as they are then.
+  #isDone = false;
+  readonly #isHeadingToFocus = signal(false);
 
   constructor() {
     merge(
       this.#dialogRef.backdropClick(),
       this.#dialogRef
         .keydownEvents()
-        .pipe(filter((event) => event.key === 'Escape')),
+        // A held key repeats: only the first press leaves the replayed guide.
+        .pipe(filter((event) => event.key === 'Escape' && !event.repeat)),
     )
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.close());
+      // Replayed from « ? »: leaving is going back to the step, not abandoning the comparison.
+      .subscribe(() =>
+        this.guideSource() === 'help' ? this.leaveGuide() : this.close(),
+      );
+
+    // A balance row gained or lost an account: what that account holds is
+    // chosen or dropped with it.
+    effect(() => {
+      const next = new Set(
+        this.accounts().flatMap(({ account, amountText }) =>
+          account.kind === 'asset' &&
+          parseAccountAmount(amountText).status === 'valid'
+            ? [account.id]
+            : [],
+        ),
+      );
+      const previous = this.#knownRowAssetIds;
+      this.#knownRowAssetIds = next;
+      const added = [...next].filter((id) => !previous.has(id));
+      const removed = [...previous].filter((id) => !next.has(id));
+      untracked(() => {
+        const heldOn = (ids: string[]) =>
+          accountsHeldOn(this.#separated(), ids).map(({ id }) => id);
+        const chosenIds = this.#chosenIds();
+        const gained = heldOn(added).filter((id) => !chosenIds.includes(id));
+        const lost = heldOn(removed);
+        if (gained.length === 0 && lost.length === 0) return;
+        this.#chosenIds.update((ids) => [
+          ...ids.filter((id) => !lost.includes(id)),
+          ...gained,
+        ]);
+        // Un-choosing, or a balance holding an account already chosen, moves no value: only a newly chosen one is read.
+        if (gained.length > 0) void this.#readSeparated();
+      });
+    });
+
+    if (this.isSeparatedOffered()) void this.#readEarlier();
 
     // The page no longer holds the month this dialog opened on: nothing is left
     // to hold the accounts against, so it closes — once a write already out
     // has settled, on the month it was aimed at.
     effect(() => {
-      if (this.data.realized() === null && !this.#isCompleted) this.close();
+      if (this.data.realized() === null && !this.#isDone) this.close();
+    });
+
+    // The content is swapped under a button that stays put, so without this a
+    // screen reader hears nothing change. The step's heading takes the focus
+    // once it shows.
+    afterRenderEffect(() => {
+      if (!this.#isHeadingToFocus()) return;
+      const content = this.scrollContent()?.nativeElement;
+      const heading = content?.querySelector<HTMLElement>('.step-heading');
+      if (!content || !heading) return;
+      this.#isHeadingToFocus.set(false);
+      content.scrollTo?.({ top: 0 });
+      heading.focus({ preventScroll: true });
     });
   }
 
-  protected readonly currencySymbol = computed(
-    () => CURRENCY_METADATA[this.data.currency()].symbol,
-  );
-
-  // Same rule as the hero: a period on the calendar month is named by the
-  // month alone, and only a payday off the 1st needs its bounds spelled out.
-  protected readonly periodRange = computed(() => {
-    const { startDate, endDate } = this.data.periodDates();
-    if (startDate.getDate() === 1) return null;
-    return {
-      start: this.#dayMonthFormatter.format(startDate),
-      end: this.#dayMonthFormatter.format(endDate),
-    };
-  });
-
-  // An account sits on one row at most: a select never offers what another
-  // row already holds.
-  protected readonly accountViews = computed(() => {
-    const accounts = this.accounts();
-    const picked = new Set(
-      accounts.flatMap(({ account }) =>
-        account.kind === 'asset' ? [account.id] : [],
-      ),
-    );
-    return accounts.map((row) => {
-      const assetId = row.account.kind === 'asset' ? row.account.id : null;
-      const addToNetWorth =
-        row.account.kind === 'other' && row.account.addToNetWorth;
-      return {
-        ...row,
-        assetId,
-        addToNetWorth,
-        // Taking a followed account off the list stops following it: the button says so.
-        removeLabelKey: this.#followed.some((asset) => asset.id === assetId)
-          ? 'currentMonth.reconcile.accounts.stopFollowingNumbered'
-          : 'currentMonth.reconcile.accounts.removeNumbered',
-        isNameMissing: addToNetWorth && row.label.trim() === '',
-        // The plan creates nothing for a ticked row without a readable balance.
-        isAmountMissing:
-          addToNetWorth &&
-          parseAccountAmount(row.amountText).status !== 'valid',
-        choices: this.#ownAccounts.filter(
-          (asset) => asset.id === assetId || !picked.has(asset.id),
-        ),
-        isNegative: LEADING_MINUS.test(row.amountText),
-      };
-    });
-  });
-
-  protected readonly canContinue = computed(
+  // The typed balances: « sur ce compte » for one, « sur un de ces comptes » for several.
+  protected readonly balanceRows = computed(
     () =>
-      this.summary().canContinue &&
-      !this.accountViews().some(
-        (account) => account.isNameMissing || account.isAmountMissing,
-      ),
+      this.accounts().filter(
+        ({ side, amountText }) =>
+          side === 'own' && parseAccountAmount(amountText).status === 'valid',
+      ).length,
   );
 
-  protected selectAccount(id: number, choice: string): void {
-    const asset = this.#ownAccounts.find((account) => account.id === choice);
-    this.updateAccount(
-      id,
-      asset
-        ? { label: asset.name, account: { kind: 'asset', id: asset.id } }
-        : { label: '', account: FREE_ROW },
-    );
+  protected readonly canContinue = computed(() => this.summary().canContinue);
+
+  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
+
+  protected money(value: number): string {
+    return money(value, this.data.currency());
   }
 
-  // The name becomes mandatory with the tick, so the cursor goes to it.
-  protected setAddToNetWorth(id: number, addToNetWorth: boolean): void {
-    this.updateAccount(id, { account: { kind: 'other', addToNetWorth } });
-    const isNameMissing = this.accountViews().some(
-      (account) => account.id === id && account.isNameMissing,
-    );
-    if (!isNameMissing) return;
-    afterNextRender(() => this.#labelInputOf(id)?.focus(), {
-      injector: this.#injector,
-    });
+  protected abs(value: number): number {
+    return Math.abs(value);
   }
 
-  #labelInputOf(id: number): HTMLInputElement | undefined {
-    return this.labelInputs().find(
-      (input) => input.nativeElement.dataset['row'] === String(id),
-    )?.nativeElement;
+  protected openGuide(): void {
+    this.guideSource.set('help');
   }
 
-  protected updateAccount(
-    id: number,
-    changes: Partial<Omit<AccountRow, 'id'>>,
-  ): void {
-    this.accounts.update((accounts) =>
-      accounts.map((account) =>
-        account.id === id ? { ...account, ...changes } : account,
+  protected leaveGuide(): void {
+    this.guideSource.set(null);
+    this.#goTo(this.step());
+  }
+
+  // Each « Comparer » starts a comparison of its own.
+  protected next(): void {
+    if (!this.canContinue() || this.step() === 2) return;
+    saveFreeAccounts(
+      this.#storage,
+      this.accounts().flatMap((row) =>
+        row.account.kind === 'free'
+          ? [{ name: row.label, side: row.side }]
+          : [],
       ),
     );
+    this.#beforeChecks.set(null);
+    this.#isDismissed.set(false);
+    this.#goTo(2);
   }
 
-  // The keypad has no minus key on most phones, so the sign is a checkbox. It
-  // edits the typed text rather than a separate flag: what the field shows is
-  // what gets summed.
-  protected toggleNegative(id: number): void {
-    const account = this.accounts().find((row) => row.id === id);
-    if (!account) return;
-    const amountText = LEADING_MINUS.test(account.amountText)
-      ? account.amountText.replace(LEADING_MINUS, '')
-      : `-${account.amountText.trim()}`;
-    this.updateAccount(id, { amountText });
-  }
-
-  protected addAccount(): void {
-    this.accounts.update((accounts) => [
-      ...accounts,
-      {
-        id: this.#nextAccountId++,
-        label: '',
+  #initialRows(): Omit<AccountRow, 'id'>[] {
+    const rows: Omit<AccountRow, 'id'>[] = [
+      ...this.#followed.map((asset) => ({
+        label: asset.name,
         amountText: '',
+        side: asset.direction,
+        account: { kind: 'asset' as const, id: asset.id },
+      })),
+      ...readFreeAccounts(this.#storage).map(({ name, side }) => ({
+        label: name,
+        amountText: '',
+        side,
         account: FREE_ROW,
-      },
-    ]);
-    // The cursor lands on the first control of the new row: the account list
-    // when there are accounts to pick from, the name otherwise.
-    afterNextRender(
-      () =>
-        (
-          this.accountSelects().at(-1) ??
-          this.labelInputs().at(-1)?.nativeElement
-        )?.focus(),
-      { injector: this.#injector },
-    );
-  }
-
-  // Enter adds the next account rather than submitting anything: the step has
-  // no form to submit, and a reflex Enter must never move money.
-  protected addAccountFromKeyboard(event: Event): void {
-    event.preventDefault();
-    this.addAccount();
-  }
-
-  protected removeAccount(id: number): void {
-    const index = this.accounts().findIndex((account) => account.id === id);
-    if (index === -1 || this.accounts().length === 1) return;
-    this.accounts.update((accounts) =>
-      accounts.filter((account) => account.id !== id),
-    );
-    // Focus lands on the account above, rather than on the page body.
-    afterNextRender(
-      () => this.amountInputs()[Math.max(index - 1, 0)]?.nativeElement.focus(),
-      { injector: this.#injector },
-    );
-  }
-
-  protected next(): void {
-    const step = this.step();
-    if (!this.canContinue() || step === 3) return;
-    this.#goTo((step + 1) as Step);
+      })),
+    ];
+    return rows.length > 0
+      ? rows
+      : [{ label: '', amountText: '', side: 'own', account: FREE_ROW }];
   }
 
   protected back(): void {
-    if (this.isRecording()) return;
-    const step = this.step();
-    if (step === 1) {
-      this.close();
-      return;
-    }
-    this.#goTo((step - 1) as Step);
+    if (this.isBusy()) return;
+    this.#goTo(1);
   }
 
-  // The content is swapped under a button that stays put, so without this a
-  // screen reader hears nothing change. The step's heading takes the focus.
   #goTo(step: Step): void {
     this.step.set(step);
-    afterNextRender(
-      () => {
-        this.scrollContent()?.nativeElement.scrollTo?.({ top: 0 });
-        this.stepHeading()?.nativeElement.focus({ preventScroll: true });
-      },
-      { injector: this.#injector },
-    );
+    this.#isHeadingToFocus.set(true);
   }
 
-  // One write per completed flow. A refusal leaves the step and the label as
-  // they were — the page has already said why — so retrying is one press.
+  // One write per comparison. A refusal leaves the screen as it was (the page
+  // has already said why), so retrying is one press.
   protected async record(): Promise<void> {
-    const adjustment = this.adjustment();
-    const name = this.adjustmentLabel().trim();
-    if (!adjustment || !name || this.isRecording() || this.#isCompleted) return;
-
+    const view = this.comparison();
+    if (
+      !view ||
+      view.gap === 0 ||
+      this.isBusy() ||
+      this.isSeparatedStale() ||
+      this.#isDone
+    )
+      return;
+    const kind = view.gap > 0 ? 'income' : 'expense';
     this.isRecording.set(true);
     try {
       const isRecorded = await this.data.recordAdjustment({
-        name,
-        kind: adjustment.kind,
-        amount: adjustment.amount,
+        name: this.#transloco.translate(
+          'currentMonth.reconcile.compare.entryName',
+        ),
+        kind,
+        amount: Math.abs(view.gap),
       });
-      if (!isRecorded) return;
-      this.#isCompleted = true;
-      this.#postHog.captureEvent(
-        ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_COMPLETED,
-        { adjustment_kind: adjustment.kind },
-      );
-      void this.#saveBalances();
-      this.#dialogRef.close();
+      if (isRecorded) this.#complete(kind);
     } finally {
       this.isRecording.set(false);
     }
   }
 
-  protected async point(transactionId: string): Promise<void> {
-    if (this.pointingId() !== null || this.isRecording()) return;
-    this.pointingId.set(transactionId);
+  protected async check(row: SuggestionRow): Promise<void> {
+    const view = this.comparison();
+    if (!view || this.isBusy()) return;
+    this.checkingId.set(row.id);
+    this.#beforeChecks.update((before) => ({
+      compared: before?.compared ?? view.compared,
+      realized: before?.realized ?? view.realized,
+    }));
     try {
-      await this.data.pointTransaction(transactionId);
+      if (row.month === null) {
+        await this.data.checkItem(row);
+      } else {
+        if (!(await this.#checkEarlier(row))) return;
+      }
+      await this.#readSeparated();
     } finally {
-      this.pointingId.set(null);
+      this.checkingId.set(null);
     }
   }
 
-  protected finish(): void {
-    if (!this.canFinish() || this.#isCompleted) return;
-    this.#isCompleted = true;
+  // An earlier month's item is pointed by id, outside the page's month: it
+  // leaves the list at once, then the server's list is read again.
+  async #checkEarlier({ source, id }: SuggestionRow): Promise<boolean> {
+    try {
+      if (source === 'budgetLine') {
+        await firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id));
+      } else {
+        await firstValueFrom(this.#budgetApi.toggleTransactionCheck$(id));
+      }
+    } catch (error: unknown) {
+      this.#snackBar.open(
+        isApiError(error)
+          ? this.#apiErrorLocalizer.localizeApiError(error)
+          : this.#transloco.translate('apiError.generic'),
+        this.#transloco.translate('currentMonth.close'),
+        // Top, so the toast stays clear of the full-height dialog's actions.
+        { duration: 5000, verticalPosition: 'top' },
+      );
+      return false;
+    }
+    for (const key of [
+      ['budget', 'dashboard'],
+      ['budget', 'details'],
+    ]) {
+      this.#budgetApi.cache.invalidate(key);
+    }
+    this.#earlier.update((months) =>
+      months.map((month) => ({
+        ...month,
+        separatedAccounts: month.separatedAccounts.map((account) => ({
+          ...account,
+          budgetLines: account.budgetLines.filter((line) => line.id !== id),
+          transactions: account.transactions.filter(
+            (transaction) => transaction.id !== id,
+          ),
+        })),
+      })),
+    );
+    await this.#readEarlier();
+    return true;
+  }
+
+  // A failed read shows no earlier rows and blocks nothing.
+  async #readEarlier(): Promise<void> {
+    try {
+      this.#earlier.set(
+        await firstValueFrom(
+          this.#budgetApi.earlierSeparatedMovements$(this.data.budgetId),
+        ),
+      );
+    } catch {
+      // Silent on purpose: the earlier rows are an extra, never a blocker.
+    }
+  }
+
+  // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
+  protected async takeGapMatch(id: string): Promise<void> {
+    if (this.isBusy() || this.#chosenIds().includes(id)) return;
+    this.#chosenIds.update((ids) => [...ids, id]);
+    await this.#readSeparated();
+  }
+
+  // The separated accounts' values after a pointing or choosing: a pointing can move one, chosen or not,
+  // so the deduction and « Oui, le retirer » follow it. A failed read keeps the old values but blocks
+  // « Noter l'écart » once one is chosen: it would count the pointed movement a second time on the bank account.
+  async #readSeparated(): Promise<void> {
+    if (this.#separated().length === 0) return;
+    // Two reads can overlap: only the last one started may answer.
+    const read = ++this.#lastReadId;
+    const isLatest = () => read === this.#lastReadId;
+    this.#isReading.set(true);
+    try {
+      const separated = toReconcileNetWorth(
+        await readNetWorth(this.#assetApi),
+        this.data.currency(),
+      ).separated;
+      if (!isLatest()) return;
+      this.#separated.set(separated);
+      this.#isReadFailed.set(false);
+    } catch {
+      if (isLatest()) this.#isReadFailed.set(true);
+    } finally {
+      if (isLatest()) this.#isReading.set(false);
+    }
+  }
+
+  protected async retryReadSeparated(): Promise<void> {
+    if (this.isBusy()) return;
+    await this.#readSeparated();
+  }
+
+  protected async chooseSeparated(): Promise<void> {
+    if (this.isBusy()) return;
+    const ids = await this.#sheet.open<
+      ReconcileSeparatedSheet,
+      SeparatedSheetData,
+      readonly string[]
+    >(
+      ReconcileSeparatedSheet,
+      {
+        accounts: this.#separated(),
+        chosenIds: this.#chosenIds(),
+        currency: this.data.currency(),
+      },
+      this.#transloco.translate(
+        'currentMonth.reconcile.accounts.separated.title',
+      ),
+      this.#destroyRef,
+    );
+    if (!ids) return;
+    this.#chosenIds.set(ids);
+    // The gap deducts the chosen accounts as they stand now.
+    if (ids.length > 0) await this.#readSeparated();
+  }
+
+  // Both leave with the button that had the focus: the heading takes it.
+  protected dismiss(): void {
+    this.#isDismissed.set(true);
+    this.#isHeadingToFocus.set(true);
+  }
+
+  #forgetFound(): void {
+    this.#beforeChecks.update(
+      (before) => before && { compared: null, realized: before.realized },
+    );
+  }
+
+  protected removeOwe(): void {
+    this.accounts.update((rows) => rows.filter((row) => row.side !== 'owe'));
+    // The accounts total moved: what was found no longer measures against it.
+    this.#forgetFound();
+    // Nothing typed is left to compare: back to the balances, as on iOS.
+    if (this.summary().totalCents === null) this.#goTo(1);
+    else this.#isHeadingToFocus.set(true);
+  }
+
+  // [Terminer], « Laisser comme ça » and « Non, laisser comme ça ».
+  protected leave(): void {
+    if (this.comparison() && !this.isBusy()) this.#complete('none');
+  }
+
+  // « Voir les autres raisons »: the sheet only answers, the step does what
+  // that answer does here.
+  protected async showReasons(): Promise<void> {
+    const view = this.comparison();
+    const ledger = this.data.ledger();
+    if (!view || !ledger || this.isBusy()) return;
+    const [partly] = partlySpentBudgetLines(
+      ledger.budgetLines,
+      ledger.transactions,
+    );
+    const line = ledger.budgetLines.find(({ id }) => id === partly?.id);
+    const choice = await this.#sheet.open<
+      ReconcileReasonsSheet,
+      ReasonsSheetData,
+      ReasonsSheetChoice
+    >(
+      ReconcileReasonsSheet,
+      {
+        gap: view.gap,
+        currency: this.data.currency(),
+        hasOwe: this.summary().hasOwe,
+        partlySpent:
+          partly && line
+            ? { ...partly, name: line.name, amount: line.amount }
+            : null,
+        note: view.note,
+      },
+      // An amount never goes into an attribute: the title keeps it, masked.
+      this.#transloco.translate('currentMonth.reconcile.reasons.label'),
+      this.#destroyRef,
+    );
+    switch (choice) {
+      case 'addOwe':
+        return this.addOwe();
+      case 'reviewAccounts':
+        return this.back();
+      case 'leave':
+        return this.leave();
+      case 'noteIncome':
+        // Kept by the heading while the entry is written, and after a refusal.
+        this.#isHeadingToFocus.set(true);
+        // The figures moved while the sheet was open: the amount it offered is
+        // no longer the gap, or an item now explains it, so the person sees
+        // the new comparison instead.
+        if (
+          this.comparison()?.gap !== view.gap ||
+          this.comparison()?.screen !== view.screen
+        ) {
+          return;
+        }
+        return this.record();
+      default:
+        this.#isHeadingToFocus.set(true);
+    }
+  }
+
+  // [Ajouter ce que je dois]: back to the balances, where step 1 adds the row and focuses its name.
+  protected addOwe(): void {
+    // A second press before step 1 renders would add a second row.
+    if (this.step() !== 2 || this.isBusy()) return;
+    this.step.set(1);
+    afterNextRender(
+      () => this.accountsStep()?.addRow({ kind: 'free', side: 'owe' }),
+      { injector: this.#injector },
+    );
+  }
+
+  // Once per dialog: the event, then the dialog ends with the followed accounts saved.
+  #complete(kind: 'income' | 'expense' | 'none'): void {
+    if (this.#isDone) return;
+    this.#isDone = true;
     this.#postHog.captureEvent(
       ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_COMPLETED,
-      {
-        adjustment_kind: 'none',
-      },
+      { adjustment_kind: kind },
     );
-    void this.#saveBalances();
-    this.close();
+    // Once, behind #isDone: a second plan would read links the first one already changed.
+    void this.#saveLinks();
+    const outcome = valuesNoticeOutcome({
+      hasSeen:
+        this.#storage.get<boolean>(
+          STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN,
+        ) === true,
+      followedBefore:
+        this.data.netWorth === null ? null : this.#followed.length > 0,
+    });
+    if (outcome !== 'none') {
+      this.#storage.set(STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN, true);
+    }
+    if (outcome === 'show') {
+      afterNextRender(() => this.noticeText()?.nativeElement.focus(), {
+        injector: this.#injector,
+      });
+      this.valuesNotice.set(
+        this.#userSettings.defaultAccountId() === null
+          ? 'withoutDefault'
+          : 'withDefault',
+      );
+      return;
+    }
+    this.#dialogRef.close();
   }
 
   // The reconciliation is done by the time this runs, so a failure changes
   // nothing about how the dialog ends: the rows are read before the first
-  // await, and only a toast says the balances did not reach « Mon patrimoine ».
-  async #saveBalances(): Promise<void> {
+  // await, and only a toast says the followed accounts were not kept.
+  async #saveLinks(): Promise<void> {
     if (this.data.netWorth === null) return;
     const plan = planAccountLinks(
       this.accounts(),
       this.#followed.map((asset) => asset.id),
     );
-    const currency = this.data.currency();
-    if (
-      isEmptyPlan(plan) ||
-      (await this.#writeLinks.mutate({ plan, currency }))
-    )
-      return;
+    if (isEmptyPlan(plan) || (await this.#writeLinks.mutate(plan))) return;
     this.#snackBar.open(
       this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
       this.#transloco.translate('common.close'),

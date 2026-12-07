@@ -1,5 +1,443 @@
 [
   {
+    "version": "0.67.0",
+    "iosVersion": "1.14.2",
+    "date": "2026-11-26",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.67.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "Saisie lisible en très grand texte",
+          "description": "Sur iPhone, avec les plus grandes tailles de texte, la feuille « Nouvelle dépense » tient dans l’écran : la date passe sous son libellé au lieu de déborder."
+        },
+        {
+          "title": "Retour ferme d’abord le menu",
+          "description": "Sur Android, quand le menu ⋮ est ouvert, Retour le ferme sans quitter l’écran."
+        },
+        {
+          "title": "« Déjà pointé » lu par le lecteur d’écran",
+          "description": "Sur le web, le lecteur d’écran annonce le nom de l’interrupteur « Déjà pointé » quand tu ajoutes une prévision ou que tu notes une dépense."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Mon patrimoine avance",
+          "description": "Encore en alpha pour les testeurs : une dépense ou un revenu peut maintenant indiquer son compte, et chaque élément affiche son historique."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Readable entry with very large text",
+              "description": "On iPhone, at the largest text sizes, the “New expense” sheet fits on screen: the date moves below its label instead of spilling over the edges."
+            },
+            {
+              "title": "Back closes the menu first",
+              "description": "On Android, when the ⋮ menu is open, Back closes it without leaving the screen."
+            },
+            {
+              "title": "“Already checked” read by the screen reader",
+              "description": "On the web, the screen reader announces the name of the “Already checked” switch when you add a planned item or log an expense."
+            }
+          ],
+          "technical": [
+            {
+              "title": "My net worth moves forward",
+              "description": "Still in alpha for testers: an expense or an income can now name its account, and each item shows its history."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Erfassung mit sehr grosser Schrift lesbar",
+              "description": "Auf dem iPhone passt das Blatt «Neue Ausgabe» bei den grössten Schriftgrössen auf den Bildschirm: Das Datum rückt unter seine Beschriftung, statt über den Rand hinauszuragen."
+            },
+            {
+              "title": "Zurück schliesst zuerst das Menü",
+              "description": "Auf Android schliesst Zurück das geöffnete Menü ⋮, ohne den Bildschirm zu verlassen."
+            },
+            {
+              "title": "«Schon abgehakt» vom Screenreader vorgelesen",
+              "description": "Im Web nennt der Screenreader den Namen des Schalters «Schon abgehakt», wenn du einen Planposten hinzufügst oder eine Ausgabe erfasst."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Mein Vermögen geht voran",
+              "description": "Noch in der Alpha für Testerinnen und Tester: Eine Ausgabe oder ein Einkommen kann jetzt ihr Konto angeben, und jedes Element zeigt seinen Verlauf."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Inserimento leggibile con testo molto grande",
+              "description": "Su iPhone, con le dimensioni di testo più grandi, il foglio «Nuova spesa» sta nello schermo: la data passa sotto la sua etichetta invece di uscire dai bordi."
+            },
+            {
+              "title": "Indietro chiude prima il menu",
+              "description": "Su Android, quando il menu ⋮ è aperto, Indietro lo chiude senza lasciare la schermata."
+            },
+            {
+              "title": "«Già spuntato» letto dallo screen reader",
+              "description": "Sul web, lo screen reader annuncia il nome dell’interruttore «Già spuntato» quando aggiungi una previsione o registri una spesa."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Il mio patrimonio va avanti",
+              "description": "Ancora in alpha per i tester: una spesa o un’entrata ora può indicare il suo conto, e ogni elemento mostra la sua cronologia."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.66.0",
+    "iosVersion": "1.14.2",
+    "date": "2026-11-22",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.66.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "« Comparer avec mes comptes » refait",
+          "description": "Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois."
+        },
+        {
+          "title": "Écart expliqué",
+          "description": "Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier."
+        },
+        {
+          "title": "« Le calcul » depuis l’Accueil",
+          "description": "Touche le montant de l’Accueil pour voir comment Pulpe l’obtient."
+        },
+        {
+          "title": "Recherche de prévision",
+          "description": "En notant une dépense, tape quelques lettres pour retrouver la bonne prévision."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "« Le calcul » plus clair",
+          "description": "L’épargne apparaît par son nom, et le report indique le mois d’où il vient."
+        },
+        {
+          "title": "Phrase de l’Accueil",
+          "description": "Elle se base maintenant sur ce qu’il te reste à dépenser."
+        },
+        {
+          "title": "Grand texte",
+          "description": "Les boutons arrondis s’agrandissent avec le texte au lieu de couper leurs mots."
+        },
+        {
+          "title": "Recherche sans résultat",
+          "description": "Pulpe le dit clairement quand aucune prévision ne correspond."
+        },
+        {
+          "title": "Android plus fidèle à l’iPhone",
+          "description": "Un montant nul ne porte plus de signe, le solde de fin d’année s’affiche en entier et TalkBack lit les montants comme sur iPhone."
+        }
+      ],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "“Compare with my accounts” redesigned",
+              "description": "A three-screen guide explains the comparison, then you enter what you have and what you owe on each account."
+            },
+            {
+              "title": "Gap explained",
+              "description": "When your accounts and Pulpe don’t match, Pulpe suggests the movements that explain it, including last month’s."
+            },
+            {
+              "title": "“The calculation” from Home",
+              "description": "Tap the Home amount to see how Pulpe gets it."
+            },
+            {
+              "title": "Forecast search",
+              "description": "When noting an expense, type a few letters to find the right forecast."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Clearer “The calculation”",
+              "description": "Savings now appear by name, and the carry-over shows the month it comes from."
+            },
+            {
+              "title": "Home sentence",
+              "description": "It is now based on what you have left to spend."
+            },
+            {
+              "title": "Large text",
+              "description": "Rounded buttons grow with the text instead of cutting their words."
+            },
+            {
+              "title": "Empty search",
+              "description": "Pulpe clearly says when no forecast matches."
+            },
+            {
+              "title": "Android closer to iPhone",
+              "description": "A zero amount no longer carries a sign, the year-end balance shows in full, and TalkBack reads amounts like on iPhone."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "«Mit meinen Konten vergleichen» neu gestaltet",
+              "description": "Eine Anleitung in drei Bildschirmen erklärt den Vergleich, dann gibst du für jedes Konto an, was du hast und was du schuldest."
+            },
+            {
+              "title": "Differenz erklärt",
+              "description": "Stimmen deine Konten und Pulpe nicht überein, schlägt Pulpe die Bewegungen vor, die das erklären, auch die vom Vormonat."
+            },
+            {
+              "title": "«Die Rechnung» von der Startseite",
+              "description": "Tippe auf den Betrag der Startseite, um zu sehen, wie Pulpe ihn berechnet."
+            },
+            {
+              "title": "Planungssuche",
+              "description": "Beim Erfassen einer Ausgabe tippst du ein paar Buchstaben, um die richtige Planung zu finden."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Klarere «Rechnung»",
+              "description": "Das Sparen erscheint mit seinem Namen, und der Übertrag zeigt den Monat, aus dem er stammt."
+            },
+            {
+              "title": "Satz auf der Startseite",
+              "description": "Er basiert jetzt auf dem, was dir zum Ausgeben bleibt."
+            },
+            {
+              "title": "Grosse Schrift",
+              "description": "Abgerundete Schaltflächen wachsen mit dem Text, statt Wörter abzuschneiden."
+            },
+            {
+              "title": "Suche ohne Treffer",
+              "description": "Pulpe sagt klar, wenn keine Planung passt."
+            },
+            {
+              "title": "Android näher am iPhone",
+              "description": "Ein Nullbetrag trägt kein Vorzeichen mehr, der Jahresendsaldo wird vollständig angezeigt, und TalkBack liest Beträge wie auf dem iPhone."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "«Confronta con i miei conti» rifatto",
+              "description": "Una guida in tre schermate spiega il confronto, poi indichi per ogni conto quanto hai e quanto devi."
+            },
+            {
+              "title": "Differenza spiegata",
+              "description": "Quando i tuoi conti e Pulpe non coincidono, Pulpe ti propone i movimenti che la spiegano, anche quelli del mese scorso."
+            },
+            {
+              "title": "«Il calcolo» dalla Home",
+              "description": "Tocca l’importo della Home per vedere come Pulpe lo ottiene."
+            },
+            {
+              "title": "Ricerca della previsione",
+              "description": "Quando registri una spesa, digita qualche lettera per trovare la previsione giusta."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "«Il calcolo» più chiaro",
+              "description": "Il risparmio compare con il suo nome e il riporto indica il mese da cui proviene."
+            },
+            {
+              "title": "Frase della Home",
+              "description": "Ora si basa su quanto ti resta da spendere."
+            },
+            {
+              "title": "Testo grande",
+              "description": "I pulsanti arrotondati crescono con il testo invece di tagliare le parole."
+            },
+            {
+              "title": "Ricerca senza risultati",
+              "description": "Pulpe dice chiaramente quando nessuna previsione corrisponde."
+            },
+            {
+              "title": "Android più vicino all’iPhone",
+              "description": "Un importo nullo non ha più il segno, il saldo di fine anno appare per intero e TalkBack legge gli importi come su iPhone."
+            }
+          ],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
+    "version": "0.65.0",
+    "date": "2026-11-20",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.65.0",
+    "platforms": ["web", "android"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "La barre d’onglets reste visible sur Android",
+          "description": "Un mois, un objectif ou un modèle s’ouvre dans l’onglet où tu l’as touché, sans cacher la barre du bas."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Mon patrimoine",
+          "description": "Pour les early adopters, chaque type de « Ce que j’ai » affiche sa part en pourcentage. La page reste affichée pendant sa mise à jour."
+        },
+        {
+          "title": "Lien de téléchargement",
+          "description": "Le lien pulpe.app/telecharger ouvre l’App Store sur iPhone et le site pulpe.app sur les autres appareils."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "The tab bar stays visible on Android",
+              "description": "A month, a goal or a template opens in the tab you tapped it from, without hiding the bottom bar."
+            }
+          ],
+          "technical": [
+            {
+              "title": "My net worth",
+              "description": "For early adopters, each type under “What I have” shows its share as a percentage. The page stays on screen while it refreshes."
+            },
+            {
+              "title": "Download link",
+              "description": "The pulpe.app/telecharger link opens the App Store on iPhone and the pulpe.app website on other devices."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Die Tableiste bleibt auf Android sichtbar",
+              "description": "Monate, Ziele und Vorlagen öffnen sich im Tab, in dem du sie antippst, ohne die untere Leiste zu verdecken."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Mein Vermögen",
+              "description": "Für Early Adopters zeigt jeder Typ unter «Was ich habe» seinen Anteil in Prozent. Die Seite bleibt sichtbar, während sie sich aktualisiert."
+            },
+            {
+              "title": "Download-Link",
+              "description": "Der Link pulpe.app/telecharger öffnet auf dem iPhone den App Store und auf anderen Geräten die Website pulpe.app."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "La barra delle schede resta visibile su Android",
+              "description": "Un mese, un obiettivo o un modello si apre nella scheda in cui l’hai toccato, senza nascondere la barra in basso."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Il mio patrimonio",
+              "description": "Per gli early adopter, ogni tipo in «Ciò che ho» mostra la sua quota in percentuale. La pagina resta visibile mentre si aggiorna."
+            },
+            {
+              "title": "Link per il download",
+              "description": "Il link pulpe.app/telecharger apre l’App Store su iPhone e il sito pulpe.app sugli altri dispositivi."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.64.1",
+    "date": "2026-11-18",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.64.1",
+    "platforms": ["web"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "Les pages s’ouvrent en haut",
+          "description": "Après « Je teste » ou un autre lien de pulpe.app, la page suivante s’affiche depuis son début, et non plus tout en bas."
+        }
+      ],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Pages open at the top",
+              "description": "After “I’m in” or any other link on pulpe.app, the next page shows from its start, no longer at the very bottom."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Seiten öffnen sich oben",
+              "description": "Nach «Ich teste» oder einem anderen Link auf pulpe.app erscheint die nächste Seite von Anfang an und nicht mehr ganz unten."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Le pagine si aprono dall’inizio",
+              "description": "Dopo «Ci sto» o un altro link su pulpe.app, la pagina successiva si apre dall’inizio e non più in fondo."
+            }
+          ],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
     "version": "0.64.0",
     "date": "2026-11-18",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.64.0",

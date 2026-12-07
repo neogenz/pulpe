@@ -6,7 +6,9 @@ import {
   output,
   signal,
   viewChild,
+  input,
 } from '@angular/core';
+import { FEATURE_FLAGS } from 'pulpe-shared';
 import { FormField, form, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -17,6 +19,16 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
+import {
+  AccountPickerField,
+  injectInitialAccountId,
+} from '@app/pattern/account-picker/account-picker-field';
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MovementEffectBlock,
+  type MovementEffectMonth,
+} from '@app/pattern/movement-effect/movement-effect-block';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
@@ -24,11 +36,11 @@ import {
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
-  injectLiveConversionPreview,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
+import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionLabelPipe } from '@ui/transaction-display';
@@ -45,6 +57,7 @@ interface AddTransactionModel {
   kind: 'expense' | 'income' | 'saving';
   tagIds: string[];
   isChecked: boolean;
+  accountId: string | null;
 }
 
 @Component({
@@ -63,6 +76,8 @@ interface AddTransactionModel {
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
+    AccountPickerField,
+    MovementEffectBlock,
   ],
   template: `
     <form
@@ -154,6 +169,14 @@ interface AddTransactionModel {
             </mat-option>
           </mat-select>
         </mat-form-field>
+        <pulpe-account-picker-field
+          [value]="model().accountId"
+          (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
+        />
+        <pulpe-movement-effect-block
+          [effect]="effect()"
+          [isIncome]="model().kind === 'income'"
+        />
         <pulpe-tag-picker [control]="transactionForm.tagIds" />
         @if (model().kind === 'income') {
           <div class="flex flex-col gap-1">
@@ -256,8 +279,14 @@ export class AddTransactionForm {
   readonly #converter = inject(CurrencyConverterService);
   readonly #logger = inject(Logger);
   readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #isAccountEnabled = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  );
+  readonly #initialAccountId = injectInitialAccountId();
   readonly #isSubmittingState = signal(false);
 
+  /** The month the movement lands in; set by the shell that opens the form. */
+  readonly effectMonth = input<MovementEffectMonth | null>(null);
   readonly created = output<TransactionFormData>();
   readonly isSubmitting = this.#isSubmittingState.asReadonly();
 
@@ -276,6 +305,7 @@ export class AddTransactionForm {
     kind: 'expense',
     tagIds: [],
     isChecked: true,
+    accountId: this.#initialAccountId(),
   });
 
   // Lu par les deux coques pour terminer leur titre : « Noter une dépense »
@@ -295,21 +325,9 @@ export class AddTransactionForm {
 
   // Le contrôle de solde porte sur le montant réellement retiré, donc converti
   // dans la devise du compte (RG-009) — jamais sur le montant saisi.
-  readonly #conversionPreview = injectLiveConversionPreview(
-    computed(() => this.model().money.amount),
-    computed(() => this.model().money.inputCurrency),
-    this.currency,
+  protected readonly withdrawalAmount = injectBaseAmount(
+    () => this.model().money,
   );
-
-  protected readonly withdrawalAmount = computed<number | null>(() => {
-    const { amount, inputCurrency } = this.model().money;
-    if (amount === null || amount <= 0) return null;
-    if (inputCurrency === this.currency()) return amount;
-    const preview = this.#conversionPreview();
-    if (preview.status !== 'ready' && preview.status !== 'fallback')
-      return null;
-    return preview.convertedAmount ?? null;
-  });
 
   protected toggleSavingsGoalSource(isEnabled: boolean): void {
     this.isFromSavingsGoal.set(isEnabled);
@@ -319,6 +337,24 @@ export class AddTransactionForm {
   protected onKindChange(): void {
     this.toggleSavingsGoalSource(false);
   }
+
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.effectMonth();
+    const amount = this.withdrawalAmount();
+    if (!month || amount === null) return null;
+    const { kind, accountId, isChecked } = this.model();
+    return {
+      ...month,
+      before: null,
+      after: {
+        type: 'transaction',
+        kind,
+        amount,
+        accountId,
+        checkedAt: isChecked ? new Date().toISOString() : null,
+      },
+    };
+  });
 
   protected readonly transactionForm = form(this.model, (path) => {
     required(path.name, {
@@ -404,6 +440,7 @@ export class AddTransactionForm {
               sourceSavingsGoalId: this.isFromSavingsGoal()
                 ? this.sourceSavingsGoalId()
                 : null,
+              ...(this.#isAccountEnabled ? { accountId: m.accountId } : {}),
             }),
         };
       },

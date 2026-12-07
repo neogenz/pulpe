@@ -43,12 +43,20 @@ import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
-  assetDirectionForKind,
+  injectKeptCounterpart,
   injectNetWorthResource,
 } from '@core/asset/net-worth';
-import { AssetPickerField } from '@app/pattern/asset-picker/asset-picker-field';
+import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
+import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
+import {
+  injectBaseAmount,
+  injectMovementEffect,
+  MOVEMENT_EFFECT_BLOCK_ID,
+  MovementEffectBlock,
+} from '@app/pattern/movement-effect/movement-effect-block';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { budgetLineUpdateFromFormSchema } from './dialog.schema';
 
 export interface EditBudgetLineDialogData {
@@ -65,6 +73,7 @@ interface EditBudgetLineModel {
   tagIds: string[];
   savingsGoalId: string | null;
   assetId: string | null;
+  accountId: string | null;
 }
 
 @Component({
@@ -83,7 +92,9 @@ interface EditBudgetLineModel {
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
-    AssetPickerField,
+    ExpenseSuggestion,
+    AccountPickerField,
+    MovementEffectBlock,
     SavingsGoalSourceLine,
   ],
   host: { 'data-testid': 'edit-budget-line-dialog' },
@@ -132,7 +143,7 @@ interface EditBudgetLineModel {
             <mat-label>{{ 'budget.forecastTypeLabel' | transloco }}</mat-label>
             <mat-select
               [formField]="editForm.kind"
-              (selectionChange)="onKindChange()"
+              (selectionChange)="onKindChange($event.value)"
               data-testid="edit-line-kind"
             >
               <mat-option value="income">
@@ -161,7 +172,6 @@ interface EditBudgetLineModel {
             }
           </mat-form-field>
 
-          <pulpe-tag-picker [control]="editForm.tagIds" />
           @if (model().kind === 'saving') {
             <pulpe-savings-goal-picker-field
               [value]="model().savingsGoalId"
@@ -171,13 +181,34 @@ interface EditBudgetLineModel {
               "
             />
           }
-          @if (assetDirection(); as direction) {
-            <pulpe-asset-picker-field
-              [direction]="direction"
+          @if (model().kind !== 'income') {
+            <pulpe-account-picker-field
+              list="counterpart"
+              [kind]="model().kind"
+              [accountId]="model().accountId"
               [value]="model().assetId"
+              testId="counterpart-picker"
               (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
             />
+            <pulpe-expense-suggestion
+              [kind]="model().kind"
+              [savingsGoalId]="model().savingsGoalId"
+              [amount]="amount()"
+              [counterpartId]="model().assetId"
+              (convert)="setKind('expense')"
+            />
           }
+          <pulpe-account-picker-field
+            [value]="model().accountId"
+            [counterpartId]="model().kind === 'income' ? model().assetId : null"
+            [linkedId]="model().assetId"
+            (valueChanged)="setAccount($event)"
+          />
+          <pulpe-movement-effect-block
+            [effect]="effect()"
+            [isIncome]="model().kind === 'income'"
+          />
+          <pulpe-tag-picker [control]="editForm.tagIds" />
           <!--
             L'origine est en lecture seule : aucune API ne déplace un retrait
             d'un objectif à un autre. Un second sélecteur laisserait croire
@@ -228,6 +259,7 @@ interface EditBudgetLineModel {
         color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
+        [attr.aria-describedby]="effectBlockId"
         data-testid="save-edit-line"
       >
         <mat-icon>save</mat-icon>
@@ -273,6 +305,7 @@ export class EditBudgetLineDialog {
     tagIds: this.#data.budgetLine.tagIds ?? [],
     savingsGoalId: this.#data.budgetLine.savingsGoalId,
     assetId: this.#data.budgetLine.assetId,
+    accountId: this.#data.budgetLine.accountId ?? null,
   });
 
   protected readonly editForm = form(this.model, (path) => {
@@ -289,20 +322,42 @@ export class EditBudgetLineDialog {
     () => this.editForm().valid() && !this.isSubmitting(),
   );
 
-  // Which assets the kind can be linked to; null hides the field (flag off, or
-  // a Revenu: its asset origin is read-only here).
-  protected readonly assetDirection = computed(() =>
-    this.#isAssetLinkEnabled ? assetDirectionForKind(this.model().kind) : null,
-  );
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #month = inject(BudgetDetailsStore, { optional: true });
+  protected readonly amount = injectBaseAmount(() => this.model().money);
+  protected readonly effect = injectMovementEffect(() => {
+    const month = this.#month?.movementEffectMonth();
+    const amount = this.amount();
+    if (!month || amount === null) return null;
+    const stored = this.#data.budgetLine;
+    const { kind, assetId, accountId } = this.model();
+    return {
+      ...month,
+      before: {
+        type: 'budgetLine',
+        id: stored.id,
+        kind: stored.kind,
+        amount: stored.amount,
+        accountId: stored.accountId ?? null,
+        assetId: stored.assetId,
+        checkedAt: stored.checkedAt,
+      },
+      after: {
+        type: 'budgetLine',
+        id: stored.id,
+        kind,
+        amount,
+        accountId,
+        assetId,
+        checkedAt: stored.checkedAt,
+      },
+    };
+  });
 
-  // The origin line only names a link the Revenu already had on opening, so the
-  // net-worth read (same cached one as the picker) is made for that case alone.
-  readonly #netWorth =
-    this.#isAssetLinkEnabled &&
-    this.#data.budgetLine.kind === 'income' &&
-    this.#data.budgetLine.assetId
-      ? injectNetWorthResource()
-      : null;
+  readonly #netWorth = this.#isAssetLinkEnabled
+    ? injectNetWorthResource()
+    : null;
+  readonly #keptCounterpart = injectKeptCounterpart();
   protected readonly originAssetName = computed(() => {
     const { kind, assetId } = this.model();
     if (kind !== 'income') return null;
@@ -312,14 +367,41 @@ export class EditBudgetLineDialog {
     );
   });
 
-  // Épargne and Dépense list different assets: a pick never survives the switch,
-  // but coming back to the original kind gives the line its own link back.
-  protected onKindChange(): void {
-    const { kind, assetId } = this.#data.budgetLine;
+  #previousKind = this.#data.budgetLine.kind;
+
+  protected onKindChange(kind: TransactionKind): void {
+    const from = this.#previousKind;
+    this.#previousKind = kind;
     this.model.update((model) => ({
       ...model,
-      assetId: model.kind === kind ? assetId : null,
+      assetId: this.#keptCounterpart({
+        from: { kind: from, counterpartId: model.assetId },
+        to: { kind, accountId: model.accountId },
+        stored: this.#stored(),
+      }),
     }));
+  }
+
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((model) => ({ ...model, kind }));
+    this.onKindChange(kind);
+  }
+
+  protected setAccount(accountId: string | null): void {
+    this.model.update((model) => ({
+      ...model,
+      accountId,
+      assetId: this.#keptCounterpart({
+        from: { kind: model.kind, counterpartId: model.assetId },
+        to: { kind: model.kind, accountId },
+        stored: this.#stored(),
+      }),
+    }));
+  }
+
+  #stored() {
+    const { kind, accountId, assetId } = this.#data.budgetLine;
+    return { kind, accountId: accountId ?? null, counterpartId: assetId };
   }
 
   protected readonly nameErrors = touchedFieldErrors(
@@ -364,6 +446,7 @@ export class EditBudgetLineDialog {
               tagIds: m.tagIds,
               savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
               assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
+              accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
               conversion: metadata,
             });
             return {

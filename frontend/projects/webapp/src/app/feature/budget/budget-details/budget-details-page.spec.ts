@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   effect,
+  forwardRef,
   input,
   output,
   signal,
@@ -31,6 +32,11 @@ import { BudgetDetailsStore } from './store/budget-details-store';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { BudgetItemsContainer } from './components/budget-items-container';
 import { createMockBudget } from '../../../testing/mock-factories';
+import { REVEAL_ITEMS_TO_CHECK } from '@core/routing/routes-constants';
+import { By } from '@angular/platform-browser';
+import { PostHogService } from '@core/analytics/posthog';
+import { AssetApi } from '@core/asset/asset-api';
+import { createMockPostHogService } from '@app/testing/mock-posthog';
 
 /**
  * Tests the loading indicator ↔ isStale contract used by BudgetDetailsPage.
@@ -42,6 +48,13 @@ import { createMockBudget } from '../../../testing/mock-factories';
  * We test this contract in isolation because the component uses templateUrl
  * which is not resolved by the vitest setup (no Angular vite plugin).
  */
+const CHANTIER_SECTION = {
+  accountId: '22222222-2222-4222-8222-222222222222',
+  accountName: 'Chantier Dupont',
+  budgetLines: [],
+  transactions: [],
+};
+
 describe('BudgetDetailsPage — loading indicator contract', () => {
   let loadingIndicator: LoadingIndicator;
   let isStale: ReturnType<typeof signal<boolean>>;
@@ -116,7 +129,13 @@ describe('BudgetDetailsPage — localized budget period', () => {
               payDayOfMonth: signal(5),
             },
           },
-          { provide: Router, useValue: { navigate: () => undefined } },
+          {
+            provide: Router,
+            useValue: {
+              navigate: () => undefined,
+              currentNavigation: () => null,
+            },
+          },
           {
             provide: BreadcrumbState,
             useValue: {
@@ -157,8 +176,17 @@ describe('BudgetDetailsPage — localized budget period', () => {
   selector: 'pulpe-budget-items',
   template: '',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Found by the page's `viewChild(BudgetItemsContainer)`.
+  providers: [
+    {
+      provide: BudgetItemsContainer,
+      useExisting: forwardRef(() => BudgetItemsStub),
+    },
+  ],
 })
-class BudgetItemsStub {}
+class BudgetItemsStub {
+  readonly revealItemsToCheck = vi.fn();
+}
 
 @Component({
   selector: 'pulpe-budget-financial-overview',
@@ -204,13 +232,20 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
 
   let fixture: ComponentFixture<BudgetDetailsPage>;
   let isViewedMonthFuture: ReturnType<typeof signal<boolean>>;
+  let isViewingCurrentPeriod: ReturnType<typeof signal<boolean>>;
   let store: {
     deletionImpact: ReturnType<typeof vi.fn>;
     deleteMonth: ReturnType<typeof vi.fn>;
     createAllocatedTransaction: ReturnType<typeof vi.fn>;
+    toggleTransactionCheck: ReturnType<typeof vi.fn>;
+    toggleCheck: ReturnType<typeof vi.fn>;
+    setIsShowingOnlyUnchecked: ReturnType<typeof vi.fn>;
   };
   let dialogService: { confirmDelete: ReturnType<typeof vi.fn> };
-  let router: { navigate: ReturnType<typeof vi.fn> };
+  let router: {
+    navigate: ReturnType<typeof vi.fn>;
+    currentNavigation: () => unknown;
+  };
   let snackBar: { open: ReturnType<typeof vi.fn> };
 
   const settle = (): Promise<void> =>
@@ -219,10 +254,19 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
   const query = (testId: string): HTMLElement | null =>
     document.querySelector(`[data-testid="${testId}"]`);
 
-  const setup = async (month = 11, budgetId = 'budget-1'): Promise<void> => {
+  const setup = async (
+    month = 11,
+    budgetId = 'budget-1',
+    navigationInfo?: string,
+    isNetWorthEnabled = false,
+  ): Promise<void> => {
     isViewedMonthFuture = signal(true);
+    isViewingCurrentPeriod = signal(true);
     store = {
       createAllocatedTransaction: vi.fn().mockResolvedValue(null),
+      toggleTransactionCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
+      toggleCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
+      setIsShowingOnlyUnchecked: vi.fn(),
       deletionImpact: vi.fn().mockResolvedValue(NO_LINKS_IMPACT),
       // The real store hands the page over to `leave` before it reports success.
       deleteMonth: vi.fn(
@@ -237,13 +281,29 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       ),
     };
     dialogService = { confirmDelete: vi.fn().mockResolvedValue(true) };
-    router = { navigate: vi.fn().mockResolvedValue(true) };
+    router = {
+      navigate: vi.fn().mockResolvedValue(true),
+      currentNavigation: () =>
+        navigationInfo ? { extras: { info: navigationInfo } } : null,
+    };
     snackBar = { open: vi.fn() };
 
     await TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
+        {
+          provide: PostHogService,
+          useValue: {
+            ...createMockPostHogService(),
+            isFeatureEnabled: vi.fn().mockReturnValue(isNetWorthEnabled),
+          },
+        },
+        // Flag on, the reconciliation reads the net worth first: nothing to read here.
+        {
+          provide: AssetApi,
+          useValue: { cache: { get: () => ({ fresh: true, data: null }) } },
+        },
         { provide: Router, useValue: router },
         { provide: MatSnackBar, useValue: snackBar },
         {
@@ -285,10 +345,14 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                   }),
                   budgetLines: [],
                   transactions: [],
+                  separatedAccounts: [CHANTIER_SECTION],
                 }),
-                financialTotals: signal(null),
-                realizedIncome: signal(100),
-                realizedExpenses: signal(40),
+                financialTotals: signal({
+                  income: 100,
+                  expenses: 40,
+                  savings: 0,
+                  remaining: 900,
+                }),
                 realizedBalance: signal(60),
                 previousMonthRollover: signal(-20),
                 shouldShowSavingsWithdrawalAction: signal(false),
@@ -297,6 +361,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                 previousBudgetId: signal(null),
                 nextBudgetId: signal(null),
                 isViewedMonthFuture,
+                isViewingCurrentPeriod,
                 setBudgetId: () => undefined,
               },
             },
@@ -323,8 +388,21 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     await fixture.whenStable();
   };
 
+  it.each([true, false])(
+    'offers the comparison only on the current period (current: %s)',
+    async (isCurrent) => {
+      TestBed.resetTestingModule();
+      await setup(3, '11111111-1111-4111-8111-111111111111');
+      isViewingCurrentPeriod.set(isCurrent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(query('budget-reconcile-button') !== null).toBe(isCurrent);
+    },
+  );
+
   it.each([1, 10, 12])(
-    'reconciles month %s and refuses writes after navigation',
+    'reconciles the current period of month %s and refuses writes after navigation',
     async (month) => {
       TestBed.resetTestingModule();
       const budgetId = '11111111-1111-4111-8111-111111111111';
@@ -337,12 +415,13 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
         },
       );
       query('budget-reconcile-button')!.click();
-      expect(data.realized()).toEqual({
-        balance: 40,
-        checkedIncome: 100,
-        checkedOutflows: 40,
-        rollover: -20,
-      });
+      await vi.waitFor(() => expect(data).toBeDefined());
+      expect(data.realized()).toEqual({ balance: 40, available: 900 });
+      expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
+      await data.checkItem({ source: 'transaction', id: 'tx-1' });
+      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+      expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-1');
+      expect(store.toggleCheck).toHaveBeenCalledWith('line-1');
       const adjustment = { name: 'Écart', amount: 10, kind: 'income' as const };
       store.createAllocatedTransaction.mockResolvedValueOnce('Réessaie');
       expect(await data.recordAdjustment(adjustment)).toBe(false);
@@ -357,12 +436,70 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
           checkedAt: expect.any(String),
         }),
       );
+      // CA10: no accountId key, so the server applies the default account.
+      expect(
+        store.createAllocatedTransaction.mock.calls.at(-1)![0],
+      ).not.toHaveProperty('accountId');
       fixture.componentRef.setInput('id', 'another-month');
       expect(data.realized()).toBeNull();
       expect(await data.recordAdjustment(adjustment)).toBe(false);
       expect(store.createAllocatedTransaction).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('CA10: with the flag on the reconciliation adjustment sends no accountId either', async () => {
+    TestBed.resetTestingModule();
+    await setup(12, '11111111-1111-4111-8111-111111111111', undefined, true);
+    let data!: ReconcileAccountsDialogData;
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
+      (_component, config) => {
+        data = config!.data as ReconcileAccountsDialogData;
+        return {} as never;
+      },
+    );
+    query('budget-reconcile-button')!.click();
+    await vi.waitFor(() => expect(data).toBeDefined());
+
+    await data.recordAdjustment({ name: 'Écart', amount: 10, kind: 'income' });
+
+    expect(
+      store.createAllocatedTransaction.mock.calls[0][0],
+    ).not.toHaveProperty('accountId');
+  });
+
+  const itemsList = (): BudgetItemsStub =>
+    fixture.debugElement.query(By.directive(BudgetItemsStub)).componentInstance;
+
+  it('reveals the items still to check once the comparison has closed', async () => {
+    TestBed.resetTestingModule();
+    await setup(11, '11111111-1111-4111-8111-111111111111');
+    let data!: ReconcileAccountsDialogData;
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
+      (_component, config) => {
+        data = config!.data as ReconcileAccountsDialogData;
+        return {} as never;
+      },
+    );
+    query('budget-reconcile-button')!.click();
+    await vi.waitFor(() => expect(data).toBeDefined());
+    expect(itemsList().revealItemsToCheck).not.toHaveBeenCalled();
+
+    // No dialog is left open here, so « all closed » is immediate.
+    data.viewItemsToCheck();
+
+    expect(itemsList().revealItemsToCheck).toHaveBeenCalledOnce();
+  });
+
+  it('reveals the items still to check when the home comparison opened the budget', async () => {
+    TestBed.resetTestingModule();
+    await setup(11, 'budget-1', REVEAL_ITEMS_TO_CHECK);
+
+    expect(itemsList().revealItemsToCheck).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the list where it is on any other way in', () => {
+    expect(itemsList().revealItemsToCheck).not.toHaveBeenCalled();
+  });
 
   const openMenuAndDelete = async (): Promise<void> => {
     query('budget-month-menu')?.click();

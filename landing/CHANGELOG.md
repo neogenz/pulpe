@@ -1,5 +1,21 @@
 # pulpe-landing
 
+## 0.67.0
+
+## 0.66.2
+
+## 0.66.1
+
+## 0.66.0
+
+## 0.65.0
+
+## 0.64.1
+
+### Patch Changes
+
+- Les pages de pulpe.app s’ouvrent en haut après un lien, et non plus tout en bas.
+
 ## 0.64.0
 
 ## 0.63.0

@@ -2043,6 +2043,78 @@ describe('AesGcmCryptoService', () => {
       expect(initializeVaultIfEmpty).not.toHaveBeenCalled();
     });
 
+    it('should refuse bootstrap when only an asset transfer holds encrypted data', async () => {
+      const initializeVaultIfEmpty = mock(() => Promise.resolve(true));
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({
+          findByUserId: mock(() =>
+            Promise.resolve({
+              salt: randomBytes(16).toString('hex'),
+              kdf_iterations: 600000,
+              wrapped_dek: null,
+              key_check: null,
+            }),
+          ),
+          initializeVaultIfEmpty,
+        }) as any,
+      );
+
+      await expect(
+        service.createRecoveryKey(
+          TEST_USER_ID,
+          TEST_CLIENT_KEY,
+          createEncryptedDataClient({
+            asset_transfer: [
+              {
+                id: testUuid(9_004),
+                user_id: TEST_USER_ID,
+                amount: 'existing-ciphertext',
+              },
+            ],
+          }) as any,
+        ),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+      });
+      expect(initializeVaultIfEmpty).not.toHaveBeenCalled();
+    });
+
+    it('should refuse bootstrap when only a starting amount holds encrypted data', async () => {
+      const initializeVaultIfEmpty = mock(() => Promise.resolve(true));
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({
+          findByUserId: mock(() =>
+            Promise.resolve({
+              salt: randomBytes(16).toString('hex'),
+              kdf_iterations: 600000,
+              wrapped_dek: null,
+              key_check: null,
+            }),
+          ),
+          initializeVaultIfEmpty,
+        }) as any,
+      );
+
+      await expect(
+        service.createRecoveryKey(
+          TEST_USER_ID,
+          TEST_CLIENT_KEY,
+          createEncryptedDataClient({
+            user_reconciliation: [
+              { user_id: TEST_USER_ID, starting_amount: 'existing-ciphertext' },
+            ],
+          }) as any,
+        ),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+      });
+      expect(initializeVaultIfEmpty).not.toHaveBeenCalled();
+    });
+
     it('should refuse bootstrap when encrypted data exists after the first 1,000 rows', async () => {
       const findByUserId = mock(() =>
         Promise.resolve({
@@ -2215,6 +2287,94 @@ describe('AesGcmCryptoService', () => {
       ).toBe(-12_500.5);
     });
 
+    it('should include every asset transfer of the person, even one whose two accounts are deleted', async () => {
+      const oldDek = randomBytes(32);
+      const newDek = randomBytes(32);
+      const logger = { ...createMockLogger(), info: mock(() => {}) };
+      const rekeyUserData = mock(() => Promise.resolve());
+      service = new AesGcmCryptoService(
+        logger as any,
+        mockConfigService as any,
+        createMockRepository({ rekeyUserData }) as any,
+      );
+
+      await service.reEncryptAllUserData(
+        TEST_USER_ID,
+        oldDek,
+        newDek,
+        createEncryptedDataClient({
+          asset_transfer: [
+            {
+              id: testUuid(9_004),
+              user_id: TEST_USER_ID,
+              from_asset_id: testUuid(1),
+              to_asset_id: testUuid(2),
+              amount: service.encryptAmount(600, oldDek),
+            },
+            {
+              id: testUuid(9_005),
+              user_id: TEST_USER_ID,
+              from_asset_id: null,
+              to_asset_id: null,
+              amount: service.encryptAmount(3_000.5, oldDek),
+            },
+            {
+              id: testUuid(9_006),
+              user_id: 'another-user',
+              amount: service.encryptAmount(1, oldDek),
+            },
+          ],
+        }) as any,
+      );
+
+      const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
+        string,
+        { assetTransfers: Array<{ id: string; amount: string }> },
+      ];
+      expect(payloads.assetTransfers.map((row) => row.id)).toEqual([
+        testUuid(9_004),
+        testUuid(9_005),
+      ]);
+      expect(
+        payloads.assetTransfers.map((row) =>
+          service.decryptAmount(row.amount, newDek),
+        ),
+      ).toEqual([600, 3_000.5]);
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.objectContaining({
+          counts: expect.objectContaining({ asset_transfer: 2 }),
+        }),
+        'All user data re-encrypted',
+      );
+    });
+
+    it('should abort the rekey before any write when a transfer does not decrypt with the old key', async () => {
+      const rekeyUserData = mock(() => Promise.resolve());
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({ rekeyUserData }) as any,
+      );
+
+      await expect(
+        service.reEncryptAllUserData(
+          TEST_USER_ID,
+          randomBytes(32),
+          randomBytes(32),
+          createEncryptedDataClient({
+            asset_transfer: [
+              {
+                id: testUuid(9_004),
+                user_id: TEST_USER_ID,
+                amount: service.encryptAmount(100, randomBytes(32)),
+              },
+            ],
+          }) as any,
+        ),
+      ).rejects.toThrow();
+      expect(rekeyUserData).not.toHaveBeenCalled();
+    });
+
     it('should abort the rekey before any write when a snapshot does not decrypt with the old key', async () => {
       const rekeyUserData = mock(() => Promise.resolve());
       service = new AesGcmCryptoService(
@@ -2235,6 +2395,91 @@ describe('AesGcmCryptoService', () => {
                 id: testUuid(9_002),
                 user_id: TEST_USER_ID,
                 value: foreignCiphertext,
+              },
+            ],
+          }) as any,
+        ),
+      ).rejects.toThrow();
+      expect(rekeyUserData).not.toHaveBeenCalled();
+    });
+
+    it('should re-encrypt the starting amount so the new key reads the same number', async () => {
+      const oldDek = randomBytes(32);
+      const newDek = randomBytes(32);
+      const rekeyUserData = mock(() => Promise.resolve());
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({ rekeyUserData }) as any,
+      );
+      const ciphertext = service.encryptAmount(3_100.25, oldDek);
+
+      await service.reEncryptAllUserData(
+        TEST_USER_ID,
+        oldDek,
+        newDek,
+        createEncryptedDataClient({
+          user_reconciliation: [
+            { user_id: 'another-user', starting_amount: 'foreign-ciphertext' },
+            { user_id: TEST_USER_ID, starting_amount: ciphertext },
+          ],
+        }) as any,
+      );
+
+      const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
+        string,
+        { startingAmount: string },
+      ];
+      expect(payloads.startingAmount).not.toBe(ciphertext);
+      expect(service.decryptAmount(payloads.startingAmount, newDek)).toBe(
+        3_100.25,
+      );
+    });
+
+    it('should send no starting amount when the person has none', async () => {
+      const rekeyUserData = mock(() => Promise.resolve());
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({ rekeyUserData }) as any,
+      );
+
+      await service.reEncryptAllUserData(
+        TEST_USER_ID,
+        randomBytes(32),
+        randomBytes(32),
+        createEncryptedDataClient({
+          user_reconciliation: [
+            { user_id: TEST_USER_ID, starting_amount: null },
+          ],
+        }) as any,
+      );
+
+      const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
+        string,
+        { startingAmount: string | null },
+      ];
+      expect(payloads.startingAmount).toBeNull();
+    });
+
+    it('should abort the rekey before any write when the starting amount does not decrypt with the old key', async () => {
+      const rekeyUserData = mock(() => Promise.resolve());
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({ rekeyUserData }) as any,
+      );
+
+      await expect(
+        service.reEncryptAllUserData(
+          TEST_USER_ID,
+          randomBytes(32),
+          randomBytes(32),
+          createEncryptedDataClient({
+            user_reconciliation: [
+              {
+                user_id: TEST_USER_ID,
+                starting_amount: service.encryptAmount(100, randomBytes(32)),
               },
             ],
           }) as any,
