@@ -9,14 +9,6 @@ import {
 @Service()
 export class BudgetCalculator {
   /**
-   * Calcule le revenu planifié depuis les budget lines
-   * Délègue au shared BudgetFormulas
-   */
-  calculatePlannedIncome(budgetLines: BudgetLine[]): number {
-    return BudgetFormulas.calculateTotalIncome(budgetLines, []);
-  }
-
-  /**
    * Calcule l'impact des transactions réelles sur la balance
    *
    * Règle métier importante:

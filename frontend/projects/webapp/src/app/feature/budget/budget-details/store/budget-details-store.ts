@@ -541,7 +541,11 @@ export class BudgetDetailsStore {
     const rollover = this.previousMonthRollover();
     const consumptionMap = calculateAllConsumptions(lines, transactions);
 
-    const income = this.#budgetCalculator.calculatePlannedIncome(lines);
+    // Free movements already count in transactionImpact below.
+    const income = BudgetFormulas.calculateTotalIncome(
+      lines,
+      transactions.filter((tx) => tx.budgetLineId),
+    );
     const { expenses, savings } = this.#aggregatePlannedByKind(
       lines,
       consumptionMap,
