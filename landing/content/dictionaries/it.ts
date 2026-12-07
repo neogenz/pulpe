@@ -75,20 +75,18 @@ const it: Dictionary = {
       subheadLead: "Pianifica il tuo budget ",
       subheadEmphasis: "sull’anno intero",
       subheadTail:
-        ". Vedi quanto ti resterà ogni mese e prepari i tuoi progetti con più serenità.",
+        ". Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       cta: "Crea il mio budget gratis",
       reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
+      demoCta: "Prova la demo",
     },
 
     dashboard: {
-      caption: "Anteprima della dashboard di Pulpe",
       title: "Dashboard",
       scope: "Vista annuale",
-      currentMonth: "Mese in corso",
       available: "Disponibile questo mese",
       spent: "Speso",
       outOf: "su",
-      note: "Le tue spese grosse sono già inserite nei mesi che arrivano.",
       previsionsTitle: "Previsioni del mese",
       previsions: {
         rent: "Affitto",
@@ -97,29 +95,57 @@ const it: Dictionary = {
       },
       projectionTitle: "Proiezione del saldo",
       projectionHint: "Lo vedi arrivare",
-      projectionAriaLabel: "Proiezione del saldo in crescita sull’anno",
+    },
+
+    yearBoard: {
+      caption:
+        "Anteprima del tuo anno in Pulpe, con quanto ti resterà ogni mese",
+      title: "Il tuo anno",
+      monthsLabel: "Disponibile per mese, scegli un mese",
+      income: "Entrate",
+      recurring: "Mensile",
+      saving: "Risparmio",
+      usual: "Disponibile abituale",
+      legendLeft: "Quanto ti resterà",
+      legendOneOff: "Spesa una tantum prevista",
+      upcoming: "in arrivo",
+      left: "Ti resteranno",
+      oneOffs: {
+        tax: "Tasse",
+        holidays: "Vacanze",
+        purchase: "Grande acquisto",
+      },
+      notes: {
+        tax: "Le tue tasse sono già contate nel mese in cui arrivano.",
+        holidays: "Le tue vacanze sono già previste in questo mese.",
+        purchase: "Il tuo grande acquisto è già collocato in questo mese.",
+        usual: "Un mese normale: il tuo disponibile resta lo stesso.",
+      },
     },
 
     painPoints: {
       heading:
-        "Le tasse arrivano a luglio. Sai già quanto ti resterà ad agosto.",
-      intro:
-        "Una spesa grossa cade in un mese, ma il suo effetto si sente ben oltre. Con un foglio di calcolo devi ricalcolare il resto. Un’app di monitoraggio te la mostra solo una volta pagata.",
+        "Le tasse arrivano a luglio. Da gennaio, il tuo budget ne tiene già conto.",
       spreadsheet: {
-        title: "Con un foglio di calcolo devi tenere tutto aggiornato.",
-        text: "Al minimo cambiamento modifichi le righe, i mesi e a volte le formule. Se il tuo file non è più aggiornato, non lo è più nemmeno la tua proiezione.",
+        tag: "Foglio di calcolo",
+        title: "Devi tenere tutto aggiornato.",
+        text: "Un cambiamento, e rifai righe, mesi e formule.",
       },
       tracking: {
+        tag: "App di monitoraggio",
         title: "Il monitoraggio comincia a soldi già spesi.",
-        text: "Un’app di monitoraggio ti spiega dove sono finiti i tuoi soldi. Ti aiuta meno a sapere se una spesa prevista a settembre rientra ancora nel tuo budget.",
+        text: "Non ti dice se la spesa prevista a settembre rientra ancora nel tuo budget.",
+      },
+      pulpe: {
+        tag: "Pulpe",
+        title: "Lo sai prima.",
+        text: "Ogni spesa sta nel suo mese, e il resto si ricalcola quando i tuoi piani cambiano.",
       },
     },
 
     solution: {
       headingLead: "Parti da un mese tipo. ",
       headingHighlight: "Pulpe proietta il resto.",
-      intro:
-        "Parti da un mese abituale. Pulpe lo usa per preparare i successivi. Poi collochi le tasse, le vacanze e gli acquisti importanti nei mesi in cui cadono.",
     },
 
     howItWorks: {
@@ -141,7 +167,7 @@ const it: Dictionary = {
             " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per un acquisto importante",
         },
         month: {
-          title: "Vedi quanto ti resterà",
+          title: "Controlla ogni mese in anticipo",
           description:
             "Apri un mese futuro per vedere il tuo disponibile, poi correggi il budget se serve.",
           captionLead: "Luglio: su 3.500 ",
@@ -238,6 +264,8 @@ const it: Dictionary = {
         text: "Un’app nativa con notifiche, widget e Face ID, pensata per consultare e aggiornare il tuo budget ovunque.",
         storeAriaLabel: "Scarica Pulpe sull’App Store",
         storeBadgeAlt: "Scarica sull’App Store",
+        screenAlt:
+          "La home di Pulpe su iPhone, con il disponibile del mese e le spese da spuntare.",
       },
       web: {
         title: "Nel tuo browser",
@@ -280,6 +308,8 @@ const it: Dictionary = {
 
     faq: {
       heading: "Domande frequenti.",
+      moreLead: "La tua domanda non c’è? ",
+      moreLink: "Tutte le risposte sono nell’aiuto.",
       items: [
         {
           question: "Pulpe è un’app di budget?",
@@ -320,9 +350,10 @@ const it: Dictionary = {
     },
 
     finalCta: {
-      heading: "Prepara il tuo anno. Vedi quanto ti resterà ogni mese.",
+      heading: "Basta un mese abituale. Pulpe prepara il resto dell’anno.",
       body: "Comincia gratis, senza collegare i tuoi conti bancari. I tuoi importi sono cifrati nel database e non sono mai rivenduti.",
       cta: "Crea il mio budget gratis",
+      demoCta: "Prova la demo",
       arrowNote: "Pronto a respirare?",
     },
 

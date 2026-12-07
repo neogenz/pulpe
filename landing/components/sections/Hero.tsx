@@ -1,17 +1,18 @@
 import { AndroidBetaBanner } from "@/components/android/AndroidBetaBanner";
-import { HeroDashboard, SignupCta } from "@/components/ui";
+import { Button, SignupCta, YearBoard } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
+import { angularUrl } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
 export function Hero({
   dict,
-  dashboardDict,
+  yearBoardDict,
   androidBetaDict,
   appStoreLabel,
   locale,
 }: {
   dict: Dictionary["home"]["hero"];
-  dashboardDict: Dictionary["home"]["dashboard"];
+  yearBoardDict: Dictionary["home"]["yearBoard"];
   androidBetaDict: Dictionary["androidBeta"]["banner"];
   appStoreLabel: string;
   locale: Locale;
@@ -37,7 +38,7 @@ export function Hero({
             </strong>
             {dict.subheadTail}
           </p>
-          <div className="mt-9 flex justify-center">
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
             <SignupCta
               locale={locale}
               utmContent="hero_commencer"
@@ -47,17 +48,28 @@ export function Hero({
               label={dict.cta}
               appStoreLabel={appStoreLabel}
             />
+            {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
+                Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
+            <Button
+              variant="secondary"
+              href={angularUrl("/welcome", "hero_demo", locale)}
+              data-cta-name="essayer_demo"
+              data-cta-location="hero"
+              data-cta-destination="/welcome"
+            >
+              {dict.demoCta}
+            </Button>
           </div>
           <p className="mt-4 text-center text-sm text-text-secondary">
             {dict.reassurance}
           </p>
         </div>
 
-        {/* The dashboard is the proof: on a 900px-tall laptop its header and
-            available-this-month figure have to clear the fold, so lg trades
-            hero air for that. The h1 alone runs three 80px lines there. */}
-        <div className="mx-auto mt-14 max-w-5xl md:mt-18 lg:mt-8">
-          <HeroDashboard dict={dashboardDict} />
+        {/* The year board is the proof: on a 900px-tall laptop its summary
+            and the first months have to clear the fold, so lg trades hero air
+            for that. */}
+        <div className="mx-auto mt-14 max-w-5xl md:mt-18 lg:mt-10">
+          <YearBoard dict={yearBoardDict} locale={locale} />
         </div>
       </div>
     </section>

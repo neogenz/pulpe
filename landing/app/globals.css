@@ -578,42 +578,6 @@ h3,
   filter: blur(60px);
 }
 
-/* Hero dashboard: the balance-projection curve draws itself in, then the area fades under it */
-.hero-spark-line {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: spark-draw 1.6s 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-spark-area {
-  opacity: 0;
-  animation: spark-fade 0.9s 1.2s ease-out forwards;
-}
-
-@keyframes spark-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes spark-fade {
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-spark-line {
-    stroke-dashoffset: 0;
-    animation: none;
-  }
-
-  .hero-spark-area {
-    opacity: 1;
-    animation: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-fade-in-opacity,
@@ -837,4 +801,17 @@ h3,
   .tap-hint-pointer {
     animation: none;
   }
+}
+
+/* Two soft green glows on the closing card echo the hero's mesh, so the page
+   ends where it started instead of on a bare section. */
+.final-cta-card {
+  background:
+    radial-gradient(60% 80% at 50% 0%, rgb(205 236 196 / 0.9), transparent 70%),
+    radial-gradient(
+      50% 70% at 90% 100%,
+      rgb(196 232 214 / 0.8),
+      transparent 70%
+    ),
+    var(--color-surface);
 }

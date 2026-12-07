@@ -1,18 +1,21 @@
 import type { ReactNode } from "react";
 import { Amount } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
+import {
+  FULL_MONTH,
+  INCOME,
+  MONTH_AVAILABLE,
+  ONE_OFFS,
+  RECURRING,
+  SAVING,
+} from "@/lib/yearPlan";
 
 type VisualsDict = Dictionary["home"]["howItWorks"]["visuals"];
 
 // Three different reads for three different steps, instead of three tables of
 // numbers a visitor has to add up: a composition, a time series, then the same
-// composition once the year has been filled in. One arithmetic runs through all
-// three, on 3 500 of income: 1 600 of recurring expense and 500 set aside leave
-// 1 400 a month. July adds 900 of tax, which is why the chart dips there and why
-// the third visual keeps only 500. The chart dips three times, once per category
-// the step's copy announces: tax, holidays, a big purchase.
-const INCOME = 3500;
-const FULL_MONTH = 1400;
+// composition once the year has been filled in. The year itself lives in
+// `lib/yearPlan`, shared with the hero board.
 
 // Une rampe de neutres pour ce qui est déjà engagé, le vert pour ce qui reste.
 // Les impôts appartiennent à la première famille : c'est de l'argent pris, pas
@@ -114,8 +117,8 @@ export function MonthTemplateVisual({ dict }: { dict: VisualsDict }) {
       <CompositionBar
         incomeLabel={dict.income}
         segments={[
-          { role: "recurring", label: dict.recurring, amount: 1600 },
-          { role: "saving", label: dict.saving, amount: 500 },
+          { role: "recurring", label: dict.recurring, amount: RECURRING },
+          { role: "saving", label: dict.saving, amount: SAVING },
           { role: "available", label: dict.available, amount: FULL_MONTH },
         ]}
       />
@@ -126,20 +129,6 @@ export function MonthTemplateVisual({ dict }: { dict: VisualsDict }) {
 
 // Douze mois, dont trois décrochent. Le montant est structurel, l'initiale
 // arrive du catalogue : `G` ouvre l'année en italien, pas `J`.
-const MONTH_AVAILABLE = [
-  FULL_MONTH,
-  FULL_MONTH,
-  FULL_MONTH,
-  FULL_MONTH,
-  FULL_MONTH,
-  FULL_MONTH,
-  500,
-  700,
-  FULL_MONTH,
-  FULL_MONTH,
-  FULL_MONTH,
-  200,
-];
 
 export function YearSpreadVisual({ dict }: { dict: VisualsDict }) {
   const months = MONTH_AVAILABLE.map((available, index) => ({
@@ -199,19 +188,22 @@ export function YearSpreadVisual({ dict }: { dict: VisualsDict }) {
   );
 }
 
+const JULY_TAX = ONE_OFFS[6]?.amount ?? 0;
+const JULY_AVAILABLE = MONTH_AVAILABLE[6];
+
 export function MonthAvailableVisual({ dict }: { dict: VisualsDict }) {
   return (
     <StepFrame title={dict.monthTitle}>
       <CompositionBar
         incomeLabel={dict.income}
         segments={[
-          { role: "recurring", label: dict.recurring, amount: 1600 },
-          { role: "saving", label: dict.saving, amount: 500 },
-          { role: "tax", label: dict.tax, amount: 900 },
-          { role: "available", label: dict.available, amount: 500 },
+          { role: "recurring", label: dict.recurring, amount: RECURRING },
+          { role: "saving", label: dict.saving, amount: SAVING },
+          { role: "tax", label: dict.tax, amount: JULY_TAX },
+          { role: "available", label: dict.available, amount: JULY_AVAILABLE },
         ]}
       />
-      <Payoff value={500} label={dict.monthPayoff} />
+      <Payoff value={JULY_AVAILABLE} label={dict.monthPayoff} />
     </StepFrame>
   );
 }
