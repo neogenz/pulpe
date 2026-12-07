@@ -1,6 +1,5 @@
 export { Header } from "./Header";
 export { Hero } from "./Hero";
-export { PainPoints } from "./PainPoints";
 export { Solution } from "./Solution";
 export { Testimonials } from "./Testimonials";
 export { Features } from "./Features";

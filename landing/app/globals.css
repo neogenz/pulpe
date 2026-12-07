@@ -370,7 +370,7 @@ h3,
 
 /* Desktop shares one ambient field. Mobile scopes its halos to the opening sections. */
 .hero-mesh,
-.pain-points-mesh {
+.testimonials-mesh {
   background: transparent;
 }
 
@@ -384,13 +384,9 @@ h3,
   }
 
   .hero-mesh,
-  .pain-points-mesh {
+  .testimonials-mesh {
     isolation: isolate;
     overflow: visible;
-  }
-
-  .pain-points-mesh {
-    padding-top: 1.5rem;
   }
 
   /* Le fondu Borumi reposait sur une ellipse de 40vw floutée à 150px, soit un
@@ -411,8 +407,8 @@ h3,
      un maximum de 8/255. */
   .hero-mesh::before,
   .hero-mesh::after,
-  .pain-points-mesh::before,
-  .pain-points-mesh::after {
+  .testimonials-mesh::before,
+  .testimonials-mesh::after {
     position: absolute;
     z-index: -1;
     width: calc(40vw + 600px);
@@ -440,20 +436,20 @@ h3,
   }
 
   .hero-mesh::before,
-  .pain-points-mesh::before {
+  .testimonials-mesh::before {
     top: 90%;
     left: calc(-10% - 300px);
     --halo: var(--ambient-mobile-leaf);
   }
 
   .hero-mesh::after,
-  .pain-points-mesh::after {
+  .testimonials-mesh::after {
     top: 10%;
     right: calc(-10% - 300px);
     --halo: var(--ambient-mobile-mint);
   }
 
-  .pain-points-mesh::before {
+  .testimonials-mesh::before {
     --halo: var(--ambient-mobile-lime);
   }
 }

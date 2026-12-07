@@ -37,12 +37,12 @@ export function socialPreviewFile(locale: Locale): string {
 }
 
 // Le `?v=` force les caches sociaux à recharger la vignette après un changement
-// de visuel. Le français en est à sa deuxième version.
+// de visuel. Le français en est à sa troisième version.
 const SOCIAL_PREVIEW_VERSION: Record<Locale, number> = {
-  fr: 2,
-  en: 1,
-  de: 1,
-  it: 1,
+  fr: 3,
+  en: 2,
+  de: 2,
+  it: 2,
 };
 
 export function socialPreviewImage(locale: Locale): string {

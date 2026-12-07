@@ -10,20 +10,11 @@ import {
   FULL_MONTH,
   INCOME,
   MONTH_AVAILABLE,
+  monthNames as yearMonthNames,
   ONE_OFFS,
   RECURRING,
   SAVING,
 } from "@/lib/yearPlan";
-
-// Month names come from Intl rather than the catalogue: twelve words times four
-// languages that the platform already knows. The formatter is pinned to UTC so
-// the prerendered HTML and the browser name the same month.
-const INTL_LOCALE: Record<Locale, string> = {
-  fr: "fr-CH",
-  en: "en-GB",
-  de: "de-CH",
-  it: "it-CH",
-};
 
 // Arrow keys move the selection the way a radio group does; Home and End jump
 // to the first and last month.
@@ -65,16 +56,7 @@ export function YearBoard({
     monthRefs.current[next]?.focus();
   }
 
-  const monthNames = useMemo(() => {
-    const format = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-      month: "long",
-      timeZone: "UTC",
-    });
-    return Array.from({ length: 12 }, (_, month) => {
-      const name = format.format(new Date(Date.UTC(2027, month, 15)));
-      return name.charAt(0).toUpperCase() + name.slice(1);
-    });
-  }, [locale]);
+  const monthNames = useMemo(() => yearMonthNames(locale), [locale]);
 
   const oneOff = ONE_OFFS[selected];
   const left = MONTH_AVAILABLE[selected];

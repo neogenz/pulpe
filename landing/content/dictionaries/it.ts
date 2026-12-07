@@ -24,7 +24,8 @@ const it: Dictionary = {
       "Open source (licenza AGPL-3.0)",
     ],
     socialCard: {
-      subhead: "Pianifica il tuo anno. Vedi ogni mese quanto ti resta.",
+      subhead:
+        "Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       badge: "Gratis · Senza collegamento bancario",
     },
   },
@@ -42,7 +43,6 @@ const it: Dictionary = {
     cta: "Crea il mio budget",
     appStoreCta,
     nav: {
-      painPoints: "Perché Pulpe",
       howItWorks: "Come funziona",
       platforms: "App",
       support: "Aiuto",
@@ -81,22 +81,6 @@ const it: Dictionary = {
       demoCta: "Prova la demo",
     },
 
-    dashboard: {
-      title: "Dashboard",
-      scope: "Vista annuale",
-      available: "Disponibile questo mese",
-      spent: "Speso",
-      outOf: "su",
-      previsionsTitle: "Previsioni del mese",
-      previsions: {
-        rent: "Affitto",
-        insurance: "Assicurazione",
-        electricity: "Elettricità",
-      },
-      projectionTitle: "Proiezione del saldo",
-      projectionHint: "Lo vedi arrivare",
-    },
-
     yearBoard: {
       caption:
         "Anteprima del tuo anno in Pulpe, con quanto ti resterà ogni mese",
@@ -123,29 +107,21 @@ const it: Dictionary = {
       },
     },
 
-    painPoints: {
-      heading:
-        "Le tasse arrivano a luglio. Da gennaio, il tuo budget ne tiene già conto.",
+    solution: {
+      headingLead: "Le tasse arrivano a luglio. ",
+      headingHighlight: "Da gennaio, il tuo budget ne tiene già conto.",
       spreadsheet: {
         tag: "Foglio di calcolo",
         title: "Devi tenere tutto aggiornato.",
-        text: "Un cambiamento, e rifai righe, mesi e formule.",
       },
       tracking: {
         tag: "App di monitoraggio",
         title: "Il monitoraggio comincia a soldi già spesi.",
-        text: "Non ti dice se la spesa prevista a settembre rientra ancora nel tuo budget.",
       },
       pulpe: {
         tag: "Pulpe",
         title: "Lo sai prima.",
-        text: "Ogni spesa sta nel suo mese, e il resto si ricalcola quando i tuoi piani cambiano.",
       },
-    },
-
-    solution: {
-      headingLead: "Parti da un mese tipo. ",
-      headingHighlight: "Pulpe proietta il resto.",
     },
 
     howItWorks: {
@@ -206,7 +182,6 @@ const it: Dictionary = {
     },
 
     testimonials: {
-      eyebrow: "Testimonianze",
       heading: "Perché usano Pulpe.",
       items: [
         {
@@ -513,14 +488,6 @@ const it: Dictionary = {
       intro:
         "Con ChatGPT o Claude, fai una domanda sul tuo mese, ritrova una spesa o chiedi all’assistente di registrarla in Pulpe.",
       cta: "Scopri la connessione",
-      examplesTitle: "Esempi di domande",
-      examples: [
-        "Quanto posso ancora spendere questo mese?",
-        "Trova le mie spese alimentari.",
-        "Registra la spesa al ristorante di ieri.",
-      ],
-      availability:
-        "Dipende dalle funzioni del tuo assistente e dal tuo abbonamento. La guida indica le piattaforme disponibili.",
     },
     dataSharing:
       "Scegli cosa l’assistente può leggere o modificare. I dati utilizzati gli vengono inviati e trattati dal suo fornitore. Puoi interrompere l’accesso in qualsiasi momento.",

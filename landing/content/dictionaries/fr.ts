@@ -65,7 +65,8 @@ const fr = {
     // Les deux lignes propres à la carte sociale, plus courtes que celles de la
     // page : à 1200×630 une phrase de plus déborde du cadre.
     socialCard: {
-      subhead: "Planifie ton année. Vois combien il te restera chaque mois.",
+      subhead:
+        "Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       badge: "Gratuit · Sans connexion bancaire",
     },
   },
@@ -83,7 +84,6 @@ const fr = {
     cta: "Créer mon budget",
     appStoreCta,
     nav: {
-      painPoints: "Pourquoi Pulpe",
       howItWorks: "Comment ça marche",
       platforms: "Applications",
       support: "Aide",
@@ -123,22 +123,6 @@ const fr = {
       demoCta: "Essayer la démo",
     },
 
-    dashboard: {
-      title: "Tableau de bord",
-      scope: "Vue annuelle",
-      available: "Disponible ce mois",
-      spent: "Dépensé",
-      outOf: "sur",
-      previsionsTitle: "Prévisions du mois",
-      previsions: {
-        rent: "Loyer",
-        insurance: "Assurance",
-        electricity: "Électricité",
-      },
-      projectionTitle: "Projection du solde",
-      projectionHint: "Tu vois venir",
-    },
-
     yearBoard: {
       caption:
         "Aperçu de ton année dans Pulpe, avec ce qu’il te restera chaque mois",
@@ -165,29 +149,21 @@ const fr = {
       },
     },
 
-    painPoints: {
-      heading:
-        "Les impôts tombent en juillet. Dès janvier, ton budget en tient compte.",
+    solution: {
+      headingLead: "Les impôts tombent en juillet. ",
+      headingHighlight: "Dès janvier, ton budget en tient compte.",
       spreadsheet: {
         tag: "Tableur",
         title: "Tu dois tout tenir à jour.",
-        text: "Un changement, et tu reprends les lignes, les mois et les formules.",
       },
       tracking: {
         tag: "App de suivi",
         title: "Le suivi commence une fois l’argent dépensé.",
-        text: "Elle ne te dit pas si la dépense prévue en septembre tient encore dans ton budget.",
       },
       pulpe: {
         tag: "Pulpe",
         title: "Tu le sais avant.",
-        text: "Chaque dépense va dans son mois, et la suite se recalcule quand tes plans changent.",
       },
-    },
-
-    solution: {
-      headingLead: "Pars d’un mois type. ",
-      headingHighlight: "Pulpe projette la suite.",
     },
 
     howItWorks: {
@@ -250,7 +226,6 @@ const fr = {
     },
 
     testimonials: {
-      eyebrow: "Témoignages",
       heading: "Pourquoi ils utilisent Pulpe.",
       // Les prénoms ne se traduisent pas ; le rôle et l’ancienneté oui, et
       // l’ancienneté s’accorde au genre en français.
@@ -541,14 +516,6 @@ const fr = {
       intro:
         "Avec ChatGPT ou Claude, pose une question sur ton mois, retrouve une dépense ou demande à l’assistant de la noter dans Pulpe.",
       cta: "Découvrir la connexion",
-      examplesTitle: "Exemples de questions",
-      examples: [
-        "Combien me reste-t-il à dépenser ce mois-ci ?",
-        "Retrouve mes dépenses de courses.",
-        "Note ma dépense de restaurant d’hier.",
-      ],
-      availability:
-        "Selon les fonctions proposées par ton assistant et ton abonnement. Le guide précise les supports disponibles.",
     },
     dataSharing:
       "Tu choisis ce que l’assistant peut consulter ou modifier. Les données utilisées lui sont envoyées et sont traitées par son fournisseur. Tu peux couper l’accès à tout moment.",

@@ -1,9 +1,7 @@
 import { MarkerDraw, StickyCTA } from "@/components/ui";
-import { Assistants } from "@/components/sections/Assistants";
 import {
   Header,
   Hero,
-  PainPoints,
   Solution,
   Testimonials,
   Features,
@@ -47,12 +45,14 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
           appStoreLabel={dict.common.appStoreCta}
           locale={locale}
         />
-        <PainPoints dict={home.painPoints} />
-        <Solution dict={home.solution} howItWorksDict={home.howItWorks} />
         <Testimonials dict={home.testimonials} />
+        <Solution dict={home.solution} howItWorksDict={home.howItWorks} />
         <Features dict={home.features} />
-        <Assistants dict={dict.assistant} locale={locale} />
-        <Platforms dict={home.platforms} locale={locale} />
+        <Platforms
+          dict={home.platforms}
+          assistantDict={dict.assistant.promo}
+          locale={locale}
+        />
         <WhyFree dict={home.whyFree} />
         <FAQ dict={home.faq} locale={locale} />
         <FinalCTA
