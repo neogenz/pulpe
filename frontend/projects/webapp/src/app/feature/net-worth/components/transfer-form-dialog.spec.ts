@@ -624,12 +624,9 @@ describe('TransferFormDialog', () => {
       byTestId(fixture, 'transfer-delete-button')!.click();
       fixture.detectChanges();
 
-      const style = getComputedStyle(
-        byTestId(fixture, 'transfer-delete-confirm-button')!,
-      );
       expect(
-        style.getPropertyValue('--mat-button-filled-container-color'),
-      ).toBe('var(--mat-sys-error)');
+        byTestId(fixture, 'transfer-delete-confirm-button')!.classList,
+      ).toContain('warn-theme');
     });
 
     it('going back from the confirmation returns to the form', async () => {
