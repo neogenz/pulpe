@@ -47,7 +47,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
-import { loadNetWorth } from '@core/asset/net-worth';
+import { readNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
@@ -604,7 +604,7 @@ export class ReconcileAccountsDialog {
     this.#isReading.set(true);
     try {
       const separated = toReconcileNetWorth(
-        await firstValueFrom(loadNetWorth(this.#assetApi)),
+        await readNetWorth(this.#assetApi),
         this.data.currency(),
       ).separated;
       if (!isLatest()) return;
