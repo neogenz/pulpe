@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Globe, Smartphone } from "lucide-react";
+import { ArrowRight, Globe, MessagesSquare, Smartphone } from "lucide-react";
 import { Badge, Button, Section } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { angularUrl, IOS_APP_URL } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
-import { ANDROID_ROUTE, localizedPath } from "@/lib/routes";
+import { ANDROID_ROUTE, ASSISTANT_ROUTE, localizedPath } from "@/lib/routes";
 
 function AppleLogo({ className }: { className?: string }) {
   return (
@@ -22,9 +22,11 @@ function AppleLogo({ className }: { className?: string }) {
 
 export function Platforms({
   dict,
+  assistantDict,
   locale,
 }: {
   dict: Dictionary["home"]["platforms"];
+  assistantDict: Dictionary["assistant"]["promo"];
   locale: Locale;
 }) {
   return (
@@ -87,7 +89,7 @@ export function Platforms({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 outline outline-1 -outline-offset-1 outline-black/[0.08] sm:p-8">
           <Globe className="size-7 text-primary" strokeWidth={1.7} />
           <h3 className="mt-5 text-2xl font-semibold tracking-[-0.025em]">
@@ -127,6 +129,28 @@ export function Platforms({
             data-cta-destination={ANDROID_ROUTE}
           >
             {dict.android.cta}
+            <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {/* The assistants are one more place to reach the same budget, so
+            they sit with the platforms instead of holding a section. */}
+        <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 outline outline-1 -outline-offset-1 outline-black/[0.08] sm:p-8 md:col-span-2 lg:col-span-1">
+          <MessagesSquare className="size-7 text-primary" strokeWidth={1.7} />
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <h3 className="text-2xl font-semibold tracking-[-0.025em]">
+              {assistantDict.heading}
+            </h3>
+            <Badge>{assistantDict.status}</Badge>
+          </div>
+          <p className="mt-3 leading-relaxed text-text-secondary">
+            {assistantDict.intro}
+          </p>
+          <Link
+            href={localizedPath(locale, ASSISTANT_ROUTE)}
+            className="mt-auto inline-flex min-h-11 items-center gap-1.5 pt-4 font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            {assistantDict.cta}
             <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>

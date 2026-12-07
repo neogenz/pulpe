@@ -63,7 +63,7 @@ export const DE_PREMIUMS_GUIDE_LABEL = "Krankenkassenprämien budgetieren";
  * A link path in a given language. French remains at the root because its URLs
  * are indexed and `/fr/…` would duplicate them.
  *
- * Also accepts a hash (`/#pain-points`) used by the navigation bar. The locale
+ * Also accepts a hash (`/#how-it-works`) used by the navigation bar. The locale
  * segment is inserted before `#`, never after it.
  */
 export function localizedPath(locale: Locale, href: string): string {

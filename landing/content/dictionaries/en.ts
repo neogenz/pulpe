@@ -42,7 +42,6 @@ const en: Dictionary = {
     cta: "Create my budget",
     appStoreCta,
     nav: {
-      painPoints: "Why Pulpe",
       howItWorks: "How it works",
       platforms: "Apps",
       support: "Help",
@@ -123,29 +122,21 @@ const en: Dictionary = {
       },
     },
 
-    painPoints: {
-      heading:
-        "Taxes land in July. From January, your budget already counts them.",
+    solution: {
+      headingLead: "Taxes land in July. ",
+      headingHighlight: "From January, your budget already counts them.",
       spreadsheet: {
         tag: "Spreadsheet",
         title: "You have to keep it all up to date.",
-        text: "One change, and you redo the rows, the months and the formulas.",
       },
       tracking: {
         tag: "Tracking app",
         title: "Tracking starts once the money is spent.",
-        text: "It won’t tell you whether September’s planned expense still fits your budget.",
       },
       pulpe: {
         tag: "Pulpe",
         title: "You know beforehand.",
-        text: "Every expense sits in its month, and the rest recalculates when your plans change.",
       },
-    },
-
-    solution: {
-      headingLead: "Start from a typical month. ",
-      headingHighlight: "Pulpe projects the rest.",
     },
 
     howItWorks: {
@@ -205,7 +196,6 @@ const en: Dictionary = {
     },
 
     testimonials: {
-      eyebrow: "Testimonials",
       heading: "Why they use Pulpe.",
       items: [
         {
@@ -510,14 +500,6 @@ const en: Dictionary = {
       intro:
         "With ChatGPT or Claude, ask about your month, find an expense or ask the assistant to record it in Pulpe.",
       cta: "Explore the connection",
-      examplesTitle: "Example questions",
-      examples: [
-        "How much can I still spend this month?",
-        "Find my grocery expenses.",
-        "Record yesterday’s restaurant expense.",
-      ],
-      availability:
-        "Depends on your assistant’s features and your plan. The guide explains which platforms are available.",
     },
     dataSharing:
       "You choose what the assistant can read or change. The data it uses is sent to it and processed by its provider. You can cut off access at any time.",

@@ -18,7 +18,7 @@ colors:
 typography:
   display:
     fontFamily: "Poppins, system-ui, sans-serif"
-    fontSize: "clamp(2.75rem, 5.6vw, 5rem)"
+    fontSize: "clamp(2.35rem, 5vw, 4.5rem)"
     fontWeight: 800
     lineHeight: 0.98
     letterSpacing: "-0.04em"
@@ -157,7 +157,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Hierarchy
 
-- **Display** : promesse du héros, échelle fluide jusqu'à `5rem`, graisse 800, interlettrage `-0.04em`.
+- **Display** : promesse du héros, échelle fluide jusqu'à `4.5rem`, graisse 800, interlettrage `-0.04em`.
 - **Headline** : titres de sections, échelle fluide jusqu'à `3rem`, graisse 700.
 - **Title** : titres des cartes de preuve et plateformes, autour de `1.875rem`, graisse 600.
 - **Body** : récit et explications, généralement `1rem` à `1.25rem`, interligne relâché.
@@ -175,9 +175,9 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros concentre la promesse, un CTA dominant doublé d'un bouton démo secondaire, et le tableau de l'année dans une colonne large. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou la comparaison tableur, app de suivi et Pulpe, où la carte Pulpe se distingue par son fond vert.
+Le héros tient en une bande : la promesse à gauche, le sous-titre, le CTA dominant et le bouton démo secondaire à droite. Le tableau de l'année occupe ensuite toute la largeur du canevas et doit tenir dans le premier écran d'un écran de 1280 px de large sur 900 px de haut. Les trois témoignages suivent directement en bandeau, sans titre visible, pour que la preuve reste à côté de l'action. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
 
-Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et l'ouverture narrative. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
+Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et le bandeau de témoignages qui le suit. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 
 La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` après la sortie du héros et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
 

@@ -10,7 +10,6 @@ import { localizedPath } from "@/lib/routes";
 // La destination est structurelle et reste ici ; seul le libellé change de
 // langue. L'ordre du tableau est l'ordre affiché.
 const NAV_ITEMS = [
-  { id: "painPoints", href: "/#pain-points" },
   { id: "howItWorks", href: "/#how-it-works" },
   { id: "platforms", href: "/#platforms" },
   { id: "support", href: "/support" },

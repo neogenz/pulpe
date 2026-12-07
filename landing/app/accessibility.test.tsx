@@ -23,7 +23,6 @@ import type { PostHog } from "posthog-js/dist/module.slim";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Testimonials } from "../components/sections/Testimonials";
-import { Assistants } from "../components/sections/Assistants";
 import { TESTIMONIAL_SIGNATURES } from "../components/sections/testimonialSignatures";
 import {
   FULL_MONTH,
@@ -146,10 +145,6 @@ const componentSources = {
   ),
   articleLayout: readFileSync(
     new URL("../components/guides/ArticleLayout.tsx", import.meta.url),
-    "utf8",
-  ),
-  painPoints: readFileSync(
-    new URL("../components/sections/PainPoints.tsx", import.meta.url),
     "utf8",
   ),
   solution: readFileSync(
@@ -314,7 +309,7 @@ describe("landing accessibility contracts", () => {
 
   it("uses Borumi-style section fields instead of the page gradient on mobile", () => {
     const sectionFields = globalsCss.match(
-      /\.hero-mesh::before,[\s\S]*?\.pain-points-mesh::after\s*\{([\s\S]*?)\}/,
+      /\.hero-mesh::before,[\s\S]*?\.testimonials-mesh::after\s*\{([\s\S]*?)\}/,
     )?.[1];
 
     assert.match(
@@ -323,7 +318,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       globalsCss,
-      /\.hero-mesh,\s*\.pain-points-mesh\s*\{[\s\S]*isolation:\s*isolate;/,
+      /\.hero-mesh,\s*\.testimonials-mesh\s*\{[\s\S]*isolation:\s*isolate;/,
     );
     assert.match(
       globalsCss,
@@ -331,7 +326,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       globalsCss,
-      /@media \(max-width: 767px\)[\s\S]*\.hero-mesh,\s*\.pain-points-mesh\s*\{[\s\S]*overflow:\s*visible;/,
+      /@media \(max-width: 767px\)[\s\S]*\.hero-mesh,\s*\.testimonials-mesh\s*\{[\s\S]*overflow:\s*visible;/,
     );
     assert.ok(sectionFields, "The shared mobile section field is missing");
     // Le fondu Borumi est conservé, mais dessiné en dégradé : un `blur(150px)`
@@ -359,11 +354,11 @@ describe("landing accessibility contracts", () => {
     // de chaque halo reste là où le flou le plaçait.
     assert.match(
       globalsCss,
-      /\.hero-mesh::before,[\s\S]*?\.pain-points-mesh::before\s*\{(?=[\s\S]*?left:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*90%;)/,
+      /\.hero-mesh::before,[\s\S]*?\.testimonials-mesh::before\s*\{(?=[\s\S]*?left:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*90%;)/,
     );
     assert.match(
       globalsCss,
-      /\.hero-mesh::after,[\s\S]*?\.pain-points-mesh::after\s*\{(?=[\s\S]*?right:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*10%;)/,
+      /\.hero-mesh::after,[\s\S]*?\.testimonials-mesh::after\s*\{(?=[\s\S]*?right:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*10%;)/,
     );
     assert.match(
       globalsCss,
@@ -375,9 +370,9 @@ describe("landing accessibility contracts", () => {
     );
     assert.doesNotMatch(
       globalsCss,
-      /\.pain-points-mesh::after\s*\{[^}]*--halo:\s*var\(--ambient-mobile-leaf\);/,
+      /\.testimonials-mesh::after\s*\{[^}]*--halo:\s*var\(--ambient-mobile-leaf\);/,
     );
-    assert.match(componentSources.painPoints, /pain-points-mesh/);
+    assert.match(componentSources.testimonials, /testimonials-mesh/);
   });
 
   it("lets the year board pick one month like a radio group", () => {
@@ -412,8 +407,7 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the hero to one dominant CTA without competing proof", () => {
-    assert.match(componentSources.hero, /\bpb-12\b/);
-    assert.match(componentSources.hero, /\bmd:pb-28\b/);
+    assert.match(componentSources.hero, /\bpb-6\b/);
     // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
     // mêmes mots deux fois sur la page, et poussait la preuve produit sous la
     // ligne de flottaison d'un portable en 900px de haut.
@@ -611,30 +605,30 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("frames the problem and current alternatives before the solution", () => {
-    assert.equal(frDict.home.painPoints.spreadsheet.tag, "Tableur");
+  it("frames the current alternatives as pills above the three steps", () => {
+    assert.equal(frDict.home.solution.spreadsheet.tag, "Tableur");
     assert.equal(
-      frDict.home.painPoints.spreadsheet.title,
+      frDict.home.solution.spreadsheet.title,
       "Tu dois tout tenir à jour.",
     );
     assert.equal(
-      frDict.home.painPoints.tracking.title,
+      frDict.home.solution.tracking.title,
       "Le suivi commence une fois l’argent dépensé.",
     );
-    assert.doesNotMatch(componentSources.painPoints, /PROOFS = \[/);
     assert.match(
-      frDict.home.painPoints.tracking.text,
-      /dépense prévue en septembre tient encore dans ton budget/,
+      componentSources.solution,
+      /\[dict\.spreadsheet, dict\.tracking, dict\.pulpe\][\s\S]*<HowItWorks\b/,
     );
+    // Proof right under the year board, then how it works.
     assert.match(
       componentSources.page,
-      /<PainPoints dict=\{[^}]+\} \/>[\s\S]*<Solution\b/,
+      /<Hero\b[\s\S]*<Testimonials\b[\s\S]*<Solution dict=\{home\.solution\}/,
     );
   });
 
   it("turns future planning into a concrete tax scenario", () => {
     assert.match(
-      frDict.home.painPoints.heading,
+      joined(frDict.home.solution),
       /Les impôts tombent en juillet[\s\S]*Dès janvier, ton budget en tient compte/,
     );
   });
@@ -806,10 +800,7 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps accented display lines clear of descenders", () => {
-    assert.match(
-      componentSources.painPoints,
-      /<h2[^>]*leading-\[1\.12\][^>]*>/,
-    );
+    assert.match(componentSources.solution, /<h2[^>]*leading-\[1\.12\][^>]*>/);
   });
 
   it("keeps the ambient page gradient continuous across full-width sections", () => {
@@ -842,8 +833,9 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the desktop dashboard attached to the hero", () => {
-    assert.match(componentSources.hero, /\blg:pb-20\b/);
-    assert.match(componentSources.hero, /\bmd:pb-28\b/);
+    // The testimonials strip sits right under the board, so the hero keeps
+    // almost no bottom padding.
+    assert.match(componentSources.hero, /\blg:pb-8\b/);
   });
 
   it("treats section spacing as a shared boundary instead of doubling it", () => {
@@ -1356,10 +1348,10 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.solution, /id="how-it-works"/);
   });
 
-  it("places authentic testimonials after product proof with quote semantics", () => {
+  it("places authentic testimonials right after the product proof with quote semantics", () => {
     assert.match(
       componentSources.page,
-      /<Solution dict=\{[^}]+\}[^>]*\/>[\s\S]*<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Platforms dict=\{[^}]+\}[^>]*\/>/,
+      /<Hero\b[\s\S]*<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Solution dict=\{[^}]+\}[^>]*\/>/,
     );
     assert.doesNotMatch(componentSources.page, /<HowItWorks\b/);
     assert.match(componentSources.testimonials, /<blockquote/);
@@ -1418,10 +1410,10 @@ describe("landing accessibility contracts", () => {
     // Un seul extrait mis en avant par témoignage, dans les quatre langues :
     // la traduction ne peut ni en ajouter un second ni laisser la marque vide.
     // Le glyphe de citation dessiné porte le code du genre : la copie ne
-    // double pas les guillemets, et chaque langue garde son eyebrow.
+    // double pas les guillemets.
     for (const catalog of Object.values(CATALOGS)) {
       assert.equal(catalog.home.testimonials.items.length, 3);
-      assert.ok(catalog.home.testimonials.eyebrow.trim().length > 0);
+      assert.ok(catalog.home.testimonials.heading.trim().length > 0);
       for (const item of catalog.home.testimonials.items) {
         assert.ok(item.highlight.trim().length > 0);
         assert.doesNotMatch(item.lead, /^[«“"]/);
@@ -1439,14 +1431,16 @@ describe("landing accessibility contracts", () => {
       componentSources.testimonials,
       /dict\.items\.map[\s\S]*marker-highlight[\s\S]*font-semibold/,
     );
-    // Les codes du genre — carte éditoriale, glyphe de citation, eyebrow,
+    // Les codes du genre — carte éditoriale, glyphe de citation,
     // pied identité — dans la grammaire de la page : porcelaine + filet du
     // reste du site, glyphe dessiné à la main (jamais le caractère Poppins,
     // qui lit comme des barres en grand), pas de médaillon d'initiale, et la
     // signature manuscrite à la place de l'avatar, nom porté par l'aria-label.
+    // Sous le tableau, le bandeau garde un titre pour les lecteurs d'écran
+    // sans redevenir une section visible.
     assert.match(
       testimonialMarkup,
-      new RegExp(frDict.home.testimonials.eyebrow),
+      new RegExp(`<h2 class="sr-only">${frDict.home.testimonials.heading}`),
     );
     assert.match(
       componentSources.testimonials,
@@ -1481,10 +1475,10 @@ describe("landing accessibility contracts", () => {
       globalsCss,
       /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.signature-ready path\s*\{\s*stroke-dashoffset:\s*0;/,
     );
-    // La citation reste calme au-dessus du corps de texte : la présence de la
-    // carte vient du glyphe, du feutre preuve et de la signature, pas d'un
-    // pavé typographique.
-    assert.match(componentSources.testimonials, /text-lg/);
+    // En bandeau sous le tableau, la citation reste à la taille du corps de
+    // texte : la présence de la carte vient du glyphe, du feutre preuve et de
+    // la signature, pas d'un pavé typographique.
+    assert.doesNotMatch(componentSources.testimonials, /text-(?:lg|xl|2xl)/);
     assert.doesNotMatch(componentSources.testimonials, /testimonial-glyph/);
     assert.doesNotMatch(componentSources.testimonials, /charAt\(0\)/);
     assert.doesNotMatch(componentSources.testimonials, /text-\[[0-9.]+rem\]/);
@@ -1560,7 +1554,7 @@ describe("landing accessibility contracts", () => {
     assert.doesNotMatch(componentSources.page, /<Roadmap\b/);
     assert.match(
       componentSources.page,
-      /<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Features dict=\{[^}]+\} \/>[\s\S]*<Platforms dict=\{[^}]+\}[^>]*\/>/,
+      /<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Features dict=\{[^}]+\} \/>[\s\S]*<Platforms\s+dict=\{[^}]+\}[^>]*\/>/,
     );
     assert.match(
       joined(frDict.home.features),
@@ -1684,7 +1678,7 @@ describe("landing accessibility contracts", () => {
   it("uses concrete, natural wording for the future available amount", () => {
     for (const slice of [
       frDict.home.hero,
-      frDict.home.painPoints,
+      frDict.home.solution,
       frDict.home.howItWorks,
       frDict.home.finalCta,
       frDict.site,
@@ -1695,7 +1689,7 @@ describe("landing accessibility contracts", () => {
     // The headline owns the promise; repeating it in every section wore it out.
     const promiseCount = [
       frDict.home.hero,
-      frDict.home.painPoints,
+      frDict.home.solution,
       frDict.home.howItWorks,
       frDict.home.finalCta,
     ]
@@ -1740,20 +1734,34 @@ describe("landing accessibility contracts", () => {
   });
 
   it("tells a reader what an assistant may do before how to plug it in", async () => {
+    const { Platforms } = await import("../components/sections/Platforms");
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale].assistant;
       const html = renderToStaticMarkup(
-        <Assistants dict={dict} locale={locale} />,
+        <Platforms
+          dict={CATALOGS[locale].home.platforms}
+          assistantDict={dict.promo}
+          locale={locale}
+        />,
       );
       assert.ok(html.includes(dict.promo.heading));
       assert.ok(html.includes(dict.promo.status));
-      assert.ok(html.includes(dict.dataSharing));
+      // What the assistant may do comes before the link that explains how.
+      assert.ok(
+        html.indexOf(dict.promo.intro) < html.indexOf(`${ASSISTANT_ROUTE}"`),
+      );
       assert.ok(
         html.includes(
           `href="${locale === "fr" ? "" : `/${locale}`}${ASSISTANT_ROUTE}"`,
         ),
       );
     }
+    // The data-sharing notice sits on the guide, in the consent block right
+    // before the authorization steps; the home card only links there.
+    assert.match(
+      componentSources.supportAssistant,
+      /\{assistant\.dataSharing\}/,
+    );
     const assistant = joined(frDict.assistant);
     assert.match(assistant, /lecture seule/i);
     assert.match(assistant, /lecture et écriture/i);

@@ -44,7 +44,6 @@ const de: Dictionary = {
     cta: "Budget erstellen",
     appStoreCta,
     nav: {
-      painPoints: "Warum Pulpe",
       howItWorks: "So funktioniert’s",
       platforms: "Apps",
       support: "Hilfe",
@@ -125,29 +124,21 @@ const de: Dictionary = {
       },
     },
 
-    painPoints: {
-      heading:
-        "Die Steuern kommen im Juli. Ab Januar rechnet dein Budget schon damit.",
+    solution: {
+      headingLead: "Die Steuern kommen im Juli. ",
+      headingHighlight: "Ab Januar rechnet dein Budget schon damit.",
       spreadsheet: {
         tag: "Tabelle",
         title: "Du musst alles aktuell halten.",
-        text: "Eine Änderung, und du passt Zeilen, Monate und Formeln an.",
       },
       tracking: {
         tag: "Tracking-App",
         title: "Tracking beginnt, wenn das Geld ausgegeben ist.",
-        text: "Ob die für September geplante Ausgabe noch in dein Budget passt, sagt sie dir nicht.",
       },
       pulpe: {
         tag: "Pulpe",
         title: "Du weisst es vorher.",
-        text: "Jede Ausgabe liegt in ihrem Monat, und der Rest rechnet sich neu, wenn sich deine Pläne ändern.",
       },
-    },
-
-    solution: {
-      headingLead: "Starte mit einem typischen Monat. ",
-      headingHighlight: "Pulpe rechnet den Rest hoch.",
     },
 
     howItWorks: {
@@ -208,7 +199,6 @@ const de: Dictionary = {
     },
 
     testimonials: {
-      eyebrow: "Erfahrungsberichte",
       heading: "Warum sie Pulpe nutzen.",
       items: [
         {
@@ -517,14 +507,6 @@ const de: Dictionary = {
       intro:
         "Frage ChatGPT oder Claude nach deinem Monat, finde eine Ausgabe oder bitte den Assistenten, sie in Pulpe einzutragen.",
       cta: "Verbindung entdecken",
-      examplesTitle: "Beispielfragen",
-      examples: [
-        "Wie viel kann ich diesen Monat noch ausgeben?",
-        "Finde meine Lebensmitteleinkäufe.",
-        "Trage meine gestrige Restaurantausgabe ein.",
-      ],
-      availability:
-        "Abhängig von den Funktionen deines Assistenten und deinem Abo. Die Anleitung nennt die verfügbaren Plattformen.",
     },
     dataSharing:
       "Du entscheidest, was der Assistent lesen oder ändern darf. Die verwendeten Daten werden an ihn gesendet und von seinem Anbieter verarbeitet. Du kannst den Zugriff jederzeit beenden.",
