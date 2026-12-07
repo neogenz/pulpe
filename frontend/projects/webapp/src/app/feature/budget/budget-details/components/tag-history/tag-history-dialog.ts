@@ -117,7 +117,7 @@ export interface TagHistoryDialogData {
             role="alert"
             data-testid="tag-history-error"
           >
-            <mat-icon class="text-error text-4xl! w-10! h-10!"
+            <mat-icon class="warn-theme text-4xl! w-10! h-10!"
               >error_outline</mat-icon
             >
             <div>

@@ -523,8 +523,9 @@ const DETAIL_SEGMENT_COUNT = 12;
                         'budgetLine.deleteAriaLabel'
                           | transloco: { name: tx.name }
                       "
+                      class="warn-theme"
                     >
-                      <mat-icon class="text-error">delete</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </div>
                 </div>

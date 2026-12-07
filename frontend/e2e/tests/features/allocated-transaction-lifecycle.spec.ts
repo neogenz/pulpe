@@ -5,6 +5,7 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { themeColor } from '../../utils/theme-color';
 
 /**
  * E2E Tests for Allocated Transaction Lifecycle (Scenario 5.7)
@@ -75,6 +76,12 @@ test.describe('Allocated Transaction Lifecycle', () => {
     await expect(detailTransaction).toBeVisible();
     await expect(detailTransaction).toContainText('Supermarche');
     await expect(detailTransaction).toContainText('100.00 CHF');
+    await expect(
+      authenticatedPage.getByTestId(`delete-tx-${TEST_UUIDS.TRANSACTION_1}`),
+    ).toHaveCSS(
+      'color',
+      await themeColor(authenticatedPage, '--mat-sys-error'),
+    );
   });
 
   test('envelope with multiple transactions shows consumed total and progress', async ({
