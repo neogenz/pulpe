@@ -161,15 +161,28 @@ function yearBoardCard(dict: Dictionary, locale: Locale): Node {
   const months = monthNames(locale);
   const oneOff = ONE_OFFS[FEATURED_MONTH];
   const rows = [
-    [board.income, formatAmount(INCOME, OG_CURRENCY)],
-    [board.recurring, `−${formatAmount(RECURRING, OG_CURRENCY)}`],
-    [board.saving, `−${formatAmount(SAVING, OG_CURRENCY)}`],
+    {
+      label: board.income,
+      amount: formatAmount(INCOME, OG_CURRENCY),
+      isOneOff: false,
+    },
+    {
+      label: board.recurring,
+      amount: `−${formatAmount(RECURRING, OG_CURRENCY)}`,
+      isOneOff: false,
+    },
+    {
+      label: board.saving,
+      amount: `−${formatAmount(SAVING, OG_CURRENCY)}`,
+      isOneOff: false,
+    },
     ...(oneOff
       ? [
-          [
-            board.oneOffs[oneOff.kind],
-            `−${formatAmount(oneOff.amount, OG_CURRENCY)}`,
-          ],
+          {
+            label: board.oneOffs[oneOff.kind],
+            amount: `−${formatAmount(oneOff.amount, OG_CURRENCY)}`,
+            isOneOff: true,
+          },
         ]
       : []),
   ];
@@ -356,7 +369,7 @@ function yearBoardCard(dict: Dictionary, locale: Locale): Node {
                 marginTop: 12,
                 borderTop: "1px solid rgba(26, 28, 25, 0.08)",
               },
-              rows.map(([label, amount], index) =>
+              rows.map(({ label, amount, isOneOff }) =>
                 div(
                   {
                     justifyContent: "space-between",
@@ -369,7 +382,7 @@ function yearBoardCard(dict: Dictionary, locale: Locale): Node {
                     div(
                       {
                         fontWeight: 600,
-                        color: index === 3 ? "#8A5300" : colors.text,
+                        color: isOneOff ? "#8A5300" : colors.text,
                       },
                       amount,
                     ),

@@ -98,21 +98,23 @@ export function Platforms({
           <p className="mt-3 leading-relaxed text-text-secondary">
             {dict.web.text}
           </p>
-          <Button
-            href={angularUrl("/welcome", "platforms_ouvrir", locale)}
-            variant="secondary"
-            className="mt-6 w-fit"
-            data-cta-name="ouvrir_navigateur"
-            data-cta-location="platforms"
-            data-cta-destination="/welcome"
-          >
-            {dict.web.cta}
-          </Button>
+          <div className="mt-auto pt-6">
+            <Button
+              href={angularUrl("/welcome", "platforms_ouvrir", locale)}
+              variant="secondary"
+              className="w-fit"
+              data-cta-name="ouvrir_navigateur"
+              data-cta-location="platforms"
+              data-cta-destination="/welcome"
+            >
+              {dict.web.cta}
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col rounded-[var(--radius-large)] bg-surface p-7 outline outline-1 -outline-offset-1 outline-black/[0.08] sm:p-8">
           <Smartphone className="size-7 text-primary" strokeWidth={1.7} />
-          <div className="mt-5 flex items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             <h3 className="text-2xl font-semibold tracking-[-0.025em]">
               {dict.android.title}
             </h3>
