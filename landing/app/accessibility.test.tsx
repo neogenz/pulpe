@@ -1746,6 +1746,12 @@ describe("landing accessibility contracts", () => {
       );
       assert.ok(html.includes(dict.promo.heading));
       assert.ok(html.includes(dict.promo.status));
+      assert.match(
+        html,
+        new RegExp(
+          `data-cta-name="decouvrir_assistant" data-cta-location="platforms" data-cta-destination="${ASSISTANT_ROUTE}"`,
+        ),
+      );
       // What the assistant may do comes before the link that explains how.
       assert.ok(
         html.indexOf(dict.promo.intro) < html.indexOf(`${ASSISTANT_ROUTE}"`),

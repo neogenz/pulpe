@@ -149,6 +149,9 @@ export function Platforms({
           <Link
             href={localizedPath(locale, ASSISTANT_ROUTE)}
             className="mt-auto inline-flex min-h-11 items-center gap-1.5 pt-4 font-semibold text-primary underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            data-cta-name="decouvrir_assistant"
+            data-cta-location="platforms"
+            data-cta-destination={ASSISTANT_ROUTE}
           >
             {assistantDict.cta}
             <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
