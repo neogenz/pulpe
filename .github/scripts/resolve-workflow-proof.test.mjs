@@ -561,10 +561,15 @@ const isolatedEnv = Object.fromEntries(
   ),
 );
 
-// Main is A, then the merges M1 and M of the PR commits P1 and P. Only A and
-// M1 are earlier main pushes: P1 is reachable from M but is a PR build. The
-// projects' real Ignored Build Steps are used.
-function runStagingDeployments({ prChangesLanding = false, world }) {
+// Main is A, then the merges M1 and M of the PR commits P1 and P, each
+// changing the listed files. Only A and M1 are earlier main pushes: P1 is
+// reachable from M but is a PR build. The projects' real Ignored Build Steps
+// are used. `edit` adjusts the GitHub world of the 9de264c96 shape.
+function runStagingDeployments({
+  m1Changes = ["frontend/app.txt"],
+  mChanges = ["frontend/app.txt"],
+  edit = () => {},
+} = {}) {
   const directory = mkdtempSync(join(tmpdir(), "staging-deployments-"));
   const repo = join(directory, "repo");
   const git = (...args) =>
@@ -584,31 +589,31 @@ function runStagingDeployments({ prChangesLanding = false, world }) {
     git("init", "--quiet");
     for (const [file, content] of Object.entries(ignoreCommands))
       write(file, content);
-    write("landing/page.txt", "landing");
-    write("frontend/app.txt", "frontend");
+    for (const file of ["landing/page.txt", "frontend/app.txt", "ios/app.txt"])
+      write(file, file);
     git("add", ".");
     git("commit", "--quiet", "-m", "A");
     const a = git("rev-parse", "HEAD");
-    const merge = (name, changesLanding) => {
+    const merge = (name, files) => {
       git("switch", "--quiet", "-c", name);
-      write("frontend/app.txt", `frontend ${name}`);
-      if (changesLanding) write("landing/page.txt", `landing ${name}`);
+      for (const file of files) write(file, `${file} ${name}`);
       git("commit", "--quiet", "-am", name);
       const pr = git("rev-parse", "HEAD");
       git("switch", "--quiet", "main");
       git("merge", "--quiet", "--no-ff", "-m", `merge ${name}`, name);
       return pr;
     };
-    const p1 = merge("p1", false);
-    merge("p", prChangesLanding);
+    const p1 = merge("p1", m1Changes);
+    const m1 = git("rev-parse", "HEAD");
+    merge("p", mChanges);
     const m = git("rev-parse", "HEAD");
 
+    const shas = { a, p1, m1, m };
+    const world = stagingWorld(shas);
+    edit(world, shas);
     for (const name of ["gh", "sleep"])
       writeFileSync(join(directory, name), providerFixture, { mode: 0o755 });
-    writeFileSync(
-      join(directory, "world.json"),
-      JSON.stringify(world({ a, p1, m })),
-    );
+    writeFileSync(join(directory, "world.json"), JSON.stringify(world));
     writeFileSync(join(directory, "output"), "");
     const result = spawnSync("bash", ["-c", deploymentsScript], {
       cwd: repo,
@@ -635,7 +640,7 @@ function runStagingDeployments({ prChangesLanding = false, world }) {
         .filter(Boolean)
         .map((line) => line.split(/=(.*)/s).slice(0, 2)),
     );
-    return { ...result, a, m, output, waited: sleeps.length > 0 };
+    return { ...result, ...shas, output, waited: sleeps.length > 0 };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -643,73 +648,69 @@ function runStagingDeployments({ prChangesLanding = false, world }) {
 
 const vercel = { login: "vercel[bot]" };
 const railway = { login: "railway-app[bot]" };
-const deployed = (id, creator) => [
-  {
-    id: id * 10,
-    state: "success",
-    creator,
-    environment_url: `https://deployment-${id}.example`,
-  },
-];
+const LANDING = "Preview – pulpe-landing";
+const FRONTEND = "Preview – pulpe-frontend";
+const SKIPPED = "Canceled by Ignored Build Step";
 
-// The shape recorded on 9de264c96: frontend and Railway built the exact SHA,
-// the landing build was skipped and its last main build is an earlier push.
-function skippedLanding({ landingStatus, statusCreator = vercel } = {}) {
-  return ({ a, p1, m }) => ({
-    deployments: [
-      {
-        id: 1,
-        environment: "Preview – pulpe-landing",
-        sha: a,
-        creator: vercel,
-      },
-      {
-        id: 2,
-        environment: "Preview – pulpe-landing",
-        sha: p1,
-        creator: vercel,
-      },
-      {
-        id: 3,
-        environment: "Preview – pulpe-frontend",
-        sha: m,
-        creator: vercel,
-      },
-      {
-        id: 4,
-        environment: "pulpe-backend / preview",
-        sha: m,
-        creator: railway,
-      },
-    ],
-    statuses: {
-      1: deployed(1, vercel),
-      2: deployed(2, vercel),
-      3: deployed(3, vercel),
-      4: deployed(4, railway),
+function addDeployment(world, id, environment, sha, state = "success") {
+  const creator = environment.startsWith("Preview") ? vercel : railway;
+  world.deployments.push({ id, environment, sha, creator });
+  world.statuses[id] = [
+    {
+      id: id * 10,
+      state,
+      creator,
+      environment_url: `https://deployment-${id}.example`,
     },
-    commitStatuses: [
-      {
-        id: 1,
-        context: "Vercel – pulpe-landing",
-        state: "pending",
-        description: "Vercel is deploying your app",
-        creator: vercel,
-      },
-      {
-        id: 2,
-        context: "Vercel – pulpe-landing",
-        state: "success",
-        description: "Canceled by Ignored Build Step",
-        creator: statusCreator,
-        ...landingStatus,
-      },
-    ],
-  });
+  ];
 }
 
+const removeDeployment = (world, id) => {
+  world.deployments = world.deployments.filter((d) => d.id !== id);
+};
+
+const commitStatus = (id, project, state, description, creator = vercel) => ({
+  id,
+  context: `Vercel – ${project}`,
+  state,
+  description,
+  creator,
+});
+
+// The shape recorded on 9de264c96: frontend and Railway built the exact SHA,
+// the landing build was skipped and its last main build is A. P1 has a PR
+// build of the landing and M1 a frontend build in the same environments.
+function stagingWorld({ a, p1, m1, m }) {
+  const world = {
+    deployments: [],
+    statuses: {},
+    commitStatuses: [
+      commitStatus(
+        1,
+        "pulpe-landing",
+        "pending",
+        "Vercel is deploying your app",
+      ),
+      commitStatus(2, "pulpe-landing", "success", SKIPPED),
+    ],
+  };
+  addDeployment(world, 1, LANDING, a);
+  addDeployment(world, 2, LANDING, p1);
+  addDeployment(world, 3, FRONTEND, m);
+  addDeployment(world, 4, "pulpe-backend / preview", m);
+  addDeployment(world, 5, FRONTEND, m1);
+  return world;
+}
+
+const skipFrontend = (world) => {
+  removeDeployment(world, 3);
+  world.commitStatuses.push(
+    commitStatus(3, "pulpe-frontend", "success", SKIPPED),
+  );
+};
+
 test("staging deployments accept a landing build skipped on an unchanged tree", () => {
-  const result = runStagingDeployments({ world: skippedLanding() });
+  const result = runStagingDeployments();
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(result.waited, false);
   assert.equal(result.output.landing_id, "1");
@@ -720,26 +721,61 @@ test("staging deployments accept a landing build skipped on an unchanged tree", 
   assert.equal(result.output.railway_id, "4");
 });
 
-test("staging deployments reject a skipped landing whose tree changed", () => {
+test("staging deployments accept two skipped projects, each on its own build", () => {
   const result = runStagingDeployments({
-    prChangesLanding: true,
-    world: skippedLanding(),
+    mChanges: ["ios/app.txt"],
+    edit: skipFrontend,
   });
-  assert.equal(result.status, 1);
-  assert.match(
-    result.stdout,
-    /pulpe-landing changed since its last successful main build/,
-  );
-  assert.equal(result.output.landing_id, undefined);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.output.frontend_id, "5");
+  assert.equal(result.output.frontend_build_sha, result.m1);
+  assert.equal(result.output.landing_id, "1");
+  assert.equal(result.output.landing_build_sha, result.a);
 });
+
+test("staging deployments step past a failed main build to the live one", () => {
+  const result = runStagingDeployments({
+    edit: (world, { m1 }) => addDeployment(world, 6, LANDING, m1, "failure"),
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.output.landing_id, "1");
+});
+
+for (const [name, options, project] of [
+  [
+    "a skipped landing changed by the last push",
+    { mChanges: ["frontend/app.txt", "landing/page.txt"] },
+    "pulpe-landing",
+  ],
+  [
+    // Only a comparison with the last successful build sees this change: the
+    // push before the exact SHA changed the landing and its build failed.
+    "a skipped landing changed since its last successful build",
+    {
+      m1Changes: ["landing/page.txt"],
+      edit: (world, { m1 }) => addDeployment(world, 6, LANDING, m1, "failure"),
+    },
+    "pulpe-landing",
+  ],
+  [
+    "a skipped frontend whose tree changed",
+    { mChanges: ["frontend/app.txt"], edit: skipFrontend },
+    "pulpe-frontend",
+  ],
+]) {
+  test(`staging deployments reject ${name}`, () => {
+    const result = runStagingDeployments(options);
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stdout,
+      new RegExp(`${project} changed since its last successful main build`),
+    );
+  });
+}
 
 test("staging deployments never take a PR branch build as the live landing", () => {
   const result = runStagingDeployments({
-    world: (shas) => {
-      const world = skippedLanding()(shas);
-      world.deployments = world.deployments.filter(({ id }) => id !== 1);
-      return world;
-    },
+    edit: (world) => removeDeployment(world, 1),
   });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /no successful main build of pulpe-landing/);
@@ -747,22 +783,27 @@ test("staging deployments never take a PR branch build as the live landing", () 
 
 test("staging deployments fail at once on a real Vercel failure", () => {
   const result = runStagingDeployments({
-    world: skippedLanding({
-      landingStatus: {
+    edit: (world) => {
+      Object.assign(world.commitStatuses[1], {
         state: "failure",
         description: "Deployment has failed",
-      },
-    }),
+      });
+    },
   });
   assert.equal(result.status, 1);
   assert.equal(result.waited, false);
   assert.match(result.stdout, /provider deployment failed: success\/failure/);
 });
 
-test("staging deployments ignore a skip status not written by Vercel", () => {
-  const result = runStagingDeployments({
-    world: skippedLanding({ statusCreator: { login: "someone" } }),
+for (const [name, change] of [
+  ["not written by Vercel", { creator: { login: "someone" } }],
+  ["of a completed build", { description: "Deployment has completed" }],
+]) {
+  test(`staging deployments keep waiting on a success status ${name}`, () => {
+    const result = runStagingDeployments({
+      edit: (world) => Object.assign(world.commitStatuses[1], change),
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.waited, true);
   });
-  assert.equal(result.status, 1);
-  assert.equal(result.waited, true);
-});
+}

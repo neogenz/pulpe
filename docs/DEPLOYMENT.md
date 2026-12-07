@@ -218,11 +218,7 @@ POSTHOG_HOST=https://eu.i.posthog.com            # Sourcemaps upload (CI, direct
 
 > **Note**: `PUBLIC_POSTHOG_HOST=/ph` routes analytics traffic via the Vercel reverse proxy (`/ph/*` > `eu.i.posthog.com`), bypassing ad-blockers.
 
-**Ignored Build Step** (skip build when only landing changed):
-
-```
-git diff --quiet HEAD^ HEAD -- frontend/ shared/
-```
+**Ignored Build Step**: `ignoreCommand` in [`vercel.json`](../vercel.json). It skips the build when `frontend/`, `shared/` and the root build files are unchanged since the project's last successful deployment of the same branch (`$VERCEL_GIT_PREVIOUS_SHA`). The staging proof replays this command, so it must keep comparing with that deployment.
 
 ### Frontend — Landing Page (Vercel project: `pulpe-landing`)
 
@@ -248,11 +244,7 @@ Environment variables:
 | `POSTHOG_PERSONAL_API_KEY`      | `phx_...`                  | Release creation on deploy (see [POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md)) |
 | `POSTHOG_CLI_ENV_ID`            | `87621`                    | PostHog project ID (same as webapp)                                           |
 
-**Ignored Build Step** (skip build when only frontend changed):
-
-```
-git diff --quiet HEAD^ HEAD -- landing/ shared/
-```
+**Ignored Build Step**: `ignoreCommand` in [`landing/vercel.json`](../landing/vercel.json), same rule as the Angular app for `landing/` and the root build files.
 
 ### Preview branches (Vercel)
 
