@@ -20,9 +20,11 @@ export function readNetWorth(api: AssetApi): Promise<NetWorth> {
   api.syncWithBudget();
   const cached = api.cache.get<NetWorth>(NET_WORTH_CACHE_KEY);
   if (cached?.fresh) return Promise.resolve(cached.data);
-  return api.cache.deduplicate(NET_WORTH_CACHE_KEY, () =>
-    firstValueFrom(loadNetWorth(api)),
-  );
+  return api.cache.deduplicate(NET_WORTH_CACHE_KEY, async () => {
+    const netWorth = await firstValueFrom(loadNetWorth(api));
+    api.cache.set(NET_WORTH_CACHE_KEY, netWorth);
+    return netWorth;
+  });
 }
 
 /**
