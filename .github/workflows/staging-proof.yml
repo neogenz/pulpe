@@ -257,6 +257,12 @@ jobs:
               [ -n "$id" ] || continue
               state=$(deployment_state "$id")
               [ "$state" = success ] || continue
+              # Each ignoreCommand watches its own vercel.json, so a changed one
+              # forces a build: a skip with it means the command itself broke.
+              if ! git diff --quiet "$sha" "$GITHUB_SHA" -- "$root/vercel.json"; then
+                echo "::error::$project vercel.json changed since its last successful main build $sha"
+                return 1
+              fi
               # Replays the project's own Ignored Build Step against that build:
               # it exits 0 only when the project tree is the exact SHA's tree.
               if ! (cd "$root" && VERCEL_GIT_PREVIOUS_SHA="$sha" bash -c "$ignore_command"); then

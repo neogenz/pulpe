@@ -562,7 +562,7 @@ const isolatedEnv = Object.fromEntries(
 );
 
 // Main is A, then the merges M1 and M of the PR commits P1 and P, each
-// changing the listed files. Only A and M1 are earlier main pushes: P1 is
+// changing the listed files (or [file, content] pairs). Only A and M1 are earlier main pushes: P1 is
 // reachable from M but is a PR build. The projects' real Ignored Build Steps
 // are used. `edit` adjusts the GitHub world of the 9de264c96 shape.
 function runStagingDeployments({
@@ -596,7 +596,10 @@ function runStagingDeployments({
     const a = git("rev-parse", "HEAD");
     const merge = (name, files) => {
       git("switch", "--quiet", "-c", name);
-      for (const file of files) write(file, `${file} ${name}`);
+      for (const change of files) {
+        const [file, content] = [change].flat();
+        write(file, content ?? `${file} ${name}`);
+      }
       git("commit", "--quiet", "-am", name);
       const pr = git("rev-parse", "HEAD");
       git("switch", "--quiet", "main");
@@ -772,6 +775,32 @@ for (const [name, options, project] of [
     );
   });
 }
+
+test("staging deployments reject a skip whose own ignoreCommand broke", () => {
+  // A wrong path makes `git diff --quiet` see no file, so it always exits 0:
+  // Vercel skips the changed landing and a replay of that command agrees.
+  const broken = ignoreCommands["landing/vercel.json"].replace(
+    "HEAD -- . ",
+    "HEAD -- landing ",
+  );
+  assert.notEqual(broken, ignoreCommands["landing/vercel.json"]);
+  const result = runStagingDeployments({
+    mChanges: ["landing/page.txt", ["landing/vercel.json", broken]],
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stdout,
+    /pulpe-landing vercel.json changed since its last successful main build/,
+  );
+});
+
+test("staging deployments keep waiting without an exact Railway deployment", () => {
+  const result = runStagingDeployments({
+    edit: (world) => removeDeployment(world, 4),
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.waited, true);
+});
 
 test("staging deployments never take a PR branch build as the live landing", () => {
   const result = runStagingDeployments({
