@@ -10,6 +10,7 @@ struct AssetCreationSourceField: View {
     let isEditing: Bool
 
     @Environment(AssetStore.self) private var store
+    @Environment(\.amountsHidden) private var amountsHidden
 
     var body: some View {
         if draft.showsCreationSource(isEditing: isEditing, accounts: store.netWorth?.assets ?? []) {
@@ -28,6 +29,7 @@ struct AssetCreationSourceField: View {
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, DesignTokens.Spacing.xs)
+                        .sensitiveAmount()
                 }
                 if draft.showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency) { budgetQuestion }
             }
@@ -47,7 +49,9 @@ struct AssetCreationSourceField: View {
                 .accessibilityAddTraits(.isHeader)
             answerRow(
                 title: AppLocale.string("Oui"), isOn: true,
-                effect: draft.budgetFundingEffect(accounts: accounts, baseCurrency: baseCurrency)
+                effect: draft.budgetFundingEffect(
+                    accounts: accounts, baseCurrency: baseCurrency, amountsHidden: amountsHidden
+                )
             )
             answerRow(
                 title: AppLocale.string("Non"), isOn: false, effect: AppLocale.string("Ton disponible ne bouge pas")

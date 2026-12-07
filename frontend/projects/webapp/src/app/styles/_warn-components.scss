@@ -1,0 +1,37 @@
+@use "@angular/material" as mat;
+
+// .warn-theme (themes/_warn.scss) only swaps the primary color, which menu
+// items, icon buttons and icons don't read, and a Tailwind text-error on them
+// loses to Material's rules outside Tailwind's CSS layer, so their error color
+// is set here.
+.mat-mdc-menu-item.warn-theme:not(.mat-mdc-menu-item-disabled) {
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--mat-sys-error),
+      item-icon-color: var(--mat-sys-error),
+    )
+  );
+}
+
+.mat-mdc-icon-button.warn-theme {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-error),
+      state-layer-color: var(--mat-sys-error),
+      ripple-color: color-mix(
+          in srgb,
+          var(--mat-sys-error)
+            calc(var(--mat-sys-pressed-state-layer-opacity) * 100%),
+          transparent
+        ),
+    )
+  );
+}
+
+mat-icon.warn-theme {
+  @include mat.icon-overrides(
+    (
+      color: var(--mat-sys-error),
+    )
+  );
+}

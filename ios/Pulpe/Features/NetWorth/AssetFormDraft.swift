@@ -242,12 +242,15 @@ extension AssetFormDraft {
         fundedFromBudget == nil && showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency)
     }
 
-    /// What « Oui » does: « Je le note en Dépense ce mois-ci : ton disponible baisse de 3 000. »
-    func budgetFundingEffect(accounts: [Asset], baseCurrency: SupportedCurrency) -> String? {
+    /// What « Oui » does: « Je le note en Dépense ce mois-ci : ton disponible baisse de 3 000. » The
+    /// answer is required, so a hidden amount keeps the sentence and hides only the figure.
+    func budgetFundingEffect(
+        accounts: [Asset], baseCurrency: SupportedCurrency, amountsHidden: Bool = false
+    ) -> String? {
         guard showsBudgetFunding(accounts: accounts, baseCurrency: baseCurrency), let value = signedValue else {
             return nil
         }
-        let amount = value.asAmount(for: currency)
+        let amount = amountsHidden ? AppLocale.string("Montant masqué") : value.asAmount(for: currency)
         return AppLocale.string("Je le note en Dépense ce mois-ci : ton disponible baisse de \(amount).")
     }
 
