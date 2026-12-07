@@ -283,6 +283,38 @@ jobs:
           frontend_state=
           landing_state=
           railway_state=
+          frontend_build_sha=$GITHUB_SHA
+          landing_build_sha=$GITHUB_SHA
+
+          report_deployment() {
+            local service="$1" state="$2" sha="$3" id="$4"
+            local api="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
+            local details="$api/commits/$sha/statuses"
+            if [ -n "$id" ]; then
+              details="$api/deployments/$id/statuses"
+            fi
+            printf '%s: state=%s sha=%s deployment=%s %s\n' \
+              "$service" "${state:-not reported}" "$sha" "${id:-none}" "$details"
+          }
+
+          report_failed_wait() {
+            local status=$?
+            if [ "$status" -ne 0 ]; then
+              {
+                printf 'Last observed staging states (candidate %s):\n' "$GITHUB_SHA"
+                report_deployment 'Vercel frontend' "$frontend_state" "$frontend_build_sha" "$frontend_id"
+                report_deployment 'Vercel landing' "$landing_state" "$landing_build_sha" "$landing_id"
+                report_deployment 'Railway backend' "$railway_state" "$GITHUB_SHA" "$railway_id"
+              } >&2
+            fi
+          }
+          trap report_failed_wait EXIT
+
+          deployments_ready() {
+            [[ "$frontend_state" =~ ^(success|skipped)$ ]] &&
+              [[ "$landing_state" =~ ^(success|skipped)$ ]] &&
+              [ "$railway_state" = success ]
+          }
 
           for _ in {1..120}; do
             current_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
@@ -307,20 +339,17 @@ jobs:
                 exit 1
                 ;;
             esac
-            if [[ "$frontend_state" =~ ^(success|skipped)$ ]] &&
-               [[ "$landing_state" =~ ^(success|skipped)$ ]] &&
-               [ "$railway_state" = success ]; then
+            if deployments_ready; then
               break
             fi
             sleep 10
           done
 
-          [[ "$frontend_state" =~ ^(success|skipped)$ ]]
-          [[ "$landing_state" =~ ^(success|skipped)$ ]]
-          test "$railway_state" = success
+          if ! deployments_ready; then
+            echo "::error::Timed out waiting for staging deployments of $GITHUB_SHA"
+            exit 1
+          fi
 
-          frontend_build_sha=$GITHUB_SHA
-          landing_build_sha=$GITHUB_SHA
           if [ "$frontend_state" = skipped ]; then
             resolve_live_build pulpe-frontend .
             frontend_id=$live_id
