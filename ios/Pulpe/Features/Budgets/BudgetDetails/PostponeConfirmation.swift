@@ -31,14 +31,26 @@ struct PostponeConfirmation: ViewModifier {
         let figures = dataStore.impactOfRemoving(lineId: line.id) {
             assetStore.informing($0, flagEnabled: featureFlags.isNetWorthEnabled)
         }
-        var note: String?
-        if let nextMonth, let remaining = dataStore.nextMonthRemaining {
-            note = AppLocale.string("""
-                \(nextMonth.capitalized) reste à \(remaining.asAmount(for: currency)) : \
-                les \(line.amount.asAmount(for: currency)) y arrivent avec le report.
-                """)
-        }
+        let note = Self.note(
+            line: line, budgetLines: dataStore.budgetLines,
+            nextMonth: nextMonth, nextMonthRemaining: dataStore.nextMonthRemaining, currency: currency
+        )
         return .init(title: figures.title(currency: currency), figures: figures, note: note)
+    }
+
+    /// « Décembre reste à 1 200.00 : les 80.00 y arrivent avec le report. » Only a budget-side line
+    /// travels with the report: a separated account's prévision is not in `budgetLines`.
+    static func note(
+        line: BudgetLine, budgetLines: [BudgetLine], nextMonth: String?, nextMonthRemaining: Decimal?,
+        currency: SupportedCurrency
+    ) -> String? {
+        guard budgetLines.contains(where: { $0.id == line.id }), let nextMonth, let nextMonthRemaining else {
+            return nil
+        }
+        return AppLocale.string("""
+            \(nextMonth.capitalized) reste à \(nextMonthRemaining.asAmount(for: currency)) : \
+            les \(line.amount.asAmount(for: currency)) y arrivent avec le report.
+            """)
     }
 
     static func title(nextMonth: String?) -> String {

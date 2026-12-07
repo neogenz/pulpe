@@ -7,6 +7,7 @@
 
 @forward "./themes/dark"; // get it using `@ngm-dev/cli add styles/theme`
 @forward "./themes/warn"; // get it using `@ngm-dev/cli add styles/theme`
+@forward "./warn-components"; // .warn-theme on menu items, icon buttons and icons
 @forward "./base"; // get it using `@ngm-dev/cli add styles/_base`
 @forward "./dialogs"; // get it using `@ngm-dev/cli add styles/_dialogs`
 @forward "./sizes"; // get it using `@ngm-dev/cli add styles/_sizes`

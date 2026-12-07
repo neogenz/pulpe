@@ -82,8 +82,12 @@ const netWorthAsset = (
 });
 
 // « Mon patrimoine » with one followed account, one followed card, and two
-// items still on offer. Registered after the fixture's catch-all, so it wins.
-async function mockNetWorth(page: Page): Promise<void> {
+// items still on offer, plus any `extra` asset. Registered after the fixture's
+// catch-all, so it wins.
+async function mockNetWorth(
+  page: Page,
+  extra: Record<string, unknown>[] = [],
+): Promise<void> {
   await enableFeatureFlags(page, { net_worth: true });
   await page.route('**/api/v1/assets', (route) =>
     route.request().method() === 'GET'
@@ -124,6 +128,7 @@ async function mockNetWorth(page: Page): Promise<void> {
                   CATEGORY.accounts,
                   false,
                 ),
+                ...extra,
               ],
             },
           },
@@ -745,6 +750,59 @@ for (const viewport of VIEWPORTS) {
     );
   });
 }
+
+// After a pointing the dashboard under the dialog re-reads the accounts too:
+// the dialog joins that read instead of sending its own.
+test('reads the accounts once after a pointing, with a separated account', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await markGuideSeen(page);
+  await mockMonthToCheck(page);
+  await mockNetWorth(page, [
+    {
+      ...netWorthAsset(
+        '66666666-6666-4666-8666-666666666666',
+        'Chantier',
+        'own',
+        CATEGORY.accounts,
+        false,
+      ),
+      separatedFromBudget: true,
+    },
+  ]);
+  // A separated account makes the dialog read its earlier movements too.
+  await page.route('**/api/v1/budgets/*/earlier-separated-movements', (route) =>
+    route.fulfill({ json: { success: true, data: [] } }),
+  );
+  let reads = 0;
+  page.on('request', (request) => {
+    if (
+      request.method() === 'GET' &&
+      new URL(request.url()).pathname.endsWith('/api/v1/assets')
+    )
+      reads++;
+  });
+  await currentMonthPage.goto();
+  await compareWith(page, '3100');
+  const heading = page.getByTestId('reconcile-step-heading');
+  await expect(heading).toHaveText(
+    'Tes comptes ont 100.00 CHF de moins que Pulpe',
+  );
+  const before = reads;
+
+  await page
+    .getByTestId('reconcile-suggestion')
+    .filter({ hasText: 'Essence' })
+    .click();
+  await expect(heading).toHaveText(
+    'Tes comptes ont 40.00 CHF de moins que Pulpe',
+  );
+  // The dialog stays busy until its re-read answers; by then the page's own
+  // re-read, started on the pointing, has gone out too.
+  await expect(page.getByTestId('reconcile-back-button')).toBeEnabled();
+  expect(reads - before).toBe(1);
+});
 
 // The page scrolls under a sticky toolbar on a phone: the title must land in
 // view and uncovered, not just somewhere in the document.

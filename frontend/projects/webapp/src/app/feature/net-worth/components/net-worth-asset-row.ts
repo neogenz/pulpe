@@ -227,11 +227,11 @@ const DAYS_PER_YEAR = 365;
       <mat-divider />
       <button
         mat-menu-item
-        class="text-error"
+        class="warn-theme"
         (click)="emit('delete')"
         data-testid="asset-delete-action"
       >
-        <mat-icon class="text-error">delete</mat-icon>
+        <mat-icon>delete</mat-icon>
         <span>{{ 'netWorth.menu.delete' | transloco }}</span>
       </button>
     </mat-menu>

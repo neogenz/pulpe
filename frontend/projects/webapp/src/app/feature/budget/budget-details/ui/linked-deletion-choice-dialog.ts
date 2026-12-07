@@ -48,7 +48,7 @@ export interface LinkedDeletionChoiceDialogData {
       </button>
       <button
         matButton="filled"
-        class="delete-pair w-full"
+        class="warn-theme w-full"
         (click)="choosePair()"
         data-testid="linked-deletion-delete-pair"
       >
@@ -67,11 +67,6 @@ export interface LinkedDeletionChoiceDialogData {
     .choices {
       flex-direction: column;
       align-items: stretch;
-    }
-
-    .delete-pair {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
