@@ -70,10 +70,9 @@ export class AssetApi {
   }
 
   /**
-   * Marks the asset cache stale for budget writes not handled yet, at once
-   * instead of at the next change detection. A read started right after a
-   * pointing then joins the page's re-read: a later invalidation would make
-   * the page drop it and send `GET /assets` a second time.
+   * Invalidates now rather than at the next change detection: a later
+   * invalidation would make the page drop a read started right after a
+   * pointing and send `GET /assets` a second time.
    */
   syncWithBudget(): void {
     const version = this.#budgetApi.cache.version();

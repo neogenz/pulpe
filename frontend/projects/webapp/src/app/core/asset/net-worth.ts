@@ -13,9 +13,8 @@ export function loadNetWorth(api: AssetApi): Observable<NetWorth> {
 }
 
 /**
- * The accounts' latest values through the shared cache: a fresh entry as is,
- * else the read already running, else a new one. After a pointing the open page
- * re-reads them too, so a separate read would send `GET /assets` twice.
+ * After a pointing the open page re-reads the accounts too: going through the
+ * cache joins that read instead of sending `GET /assets` twice.
  */
 export function readNetWorth(api: AssetApi): Promise<NetWorth> {
   api.syncWithBudget();
