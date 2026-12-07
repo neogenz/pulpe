@@ -188,7 +188,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
               [diameter]="24"
               role="progressbar"
               [attr.aria-label]="'budget.planInProgress' | transloco"
-              class="pulpe-loading-indicator pulpe-loading-small shrink-0"
+              class="pulpe-loading-indicator shrink-0"
             />
           }
           {{ 'budget.planAction' | transloco }}

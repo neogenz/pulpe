@@ -229,9 +229,9 @@ import type {
                     [attr.aria-label]="
                       'budget.deleteTransactionAriaLabel' | transloco
                     "
-                    class="text-error"
+                    class="warn-theme"
                   >
-                    <mat-icon class="text-error">delete</mat-icon>
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </div>
                 <div class="flex items-center justify-between gap-2">

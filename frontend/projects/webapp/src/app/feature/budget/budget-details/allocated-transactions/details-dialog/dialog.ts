@@ -236,7 +236,7 @@ export interface AllocatedTransactionsDialogResult {
                   [attr.aria-label]="
                     'budget.deleteTransactionAriaLabel' | transloco
                   "
-                  class="text-error"
+                  class="warn-theme"
                 >
                   <mat-icon>delete</mat-icon>
                 </button>

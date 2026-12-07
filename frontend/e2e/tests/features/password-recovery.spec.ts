@@ -1,5 +1,6 @@
 import { test, expect } from '../../fixtures/test-fixtures';
 import { setupAuthBypass } from '../../utils/auth-bypass';
+import { themeColor } from '../../utils/theme-color';
 import type { Page, Route } from '@playwright/test';
 
 const mockSupabaseUpdateUser = async (page: Page) => {
@@ -63,6 +64,9 @@ test.describe('Password Recovery', () => {
   }) => {
     await page.goto('/reset-password', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('invalid-link-message')).toBeVisible();
+    await expect(
+      page.getByTestId('invalid-link-message').locator('mat-icon'),
+    ).toHaveCSS('color', await themeColor(page, '--mat-sys-error'));
     await expect(
       page.getByTestId('back-to-forgot-password-button'),
     ).toBeVisible();

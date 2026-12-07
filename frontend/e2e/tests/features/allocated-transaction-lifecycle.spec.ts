@@ -5,6 +5,7 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+import { themeColor } from '../../utils/theme-color';
 
 /**
  * E2E Tests for Allocated Transaction Lifecycle (Scenario 5.7)
@@ -75,6 +76,22 @@ test.describe('Allocated Transaction Lifecycle', () => {
     await expect(detailTransaction).toBeVisible();
     await expect(detailTransaction).toContainText('Supermarche');
     await expect(detailTransaction).toContainText('100.00 CHF');
+    const error = await themeColor(authenticatedPage, '--mat-sys-error');
+    await expect(
+      authenticatedPage.getByTestId(`delete-tx-${TEST_UUIDS.TRANSACTION_1}`),
+    ).toHaveCSS('color', error);
+    // In the light theme text-financial-critical paints the same red as the
+    // error color, so the hover tint, which only warn-theme sets, proves it.
+    await expect
+      .poll(() =>
+        authenticatedPage
+          .getByTestId(`delete-${TEST_UUIDS.LINE_2}`)
+          .locator('.mat-mdc-button-persistent-ripple')
+          .evaluate(
+            (layer) => getComputedStyle(layer, '::before').backgroundColor,
+          ),
+      )
+      .toBe(error);
   });
 
   test('envelope with multiple transactions shows consumed total and progress', async ({
