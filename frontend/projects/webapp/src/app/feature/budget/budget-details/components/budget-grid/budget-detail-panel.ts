@@ -218,7 +218,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 
             <button
               matIconButton
-              class="shrink-0 text-financial-critical"
+              class="shrink-0 warn-theme"
               (click)="onDeleteBudgetLine(envelope.data.id)"
               [matTooltip]="'common.delete' | transloco"
               [attr.aria-label]="
@@ -227,7 +227,7 @@ const DETAIL_SEGMENT_COUNT = 12;
               "
               [attr.data-testid]="'delete-' + envelope.data.id"
             >
-              <mat-icon class="text-financial-critical">delete</mat-icon>
+              <mat-icon>delete</mat-icon>
             </button>
 
             @if (hasMoreBudgetLineActions()) {
