@@ -63,6 +63,13 @@ describe('AccountDeletionDialog', () => {
     expect(close).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('paints the delete button with the error color', () => {
+    const root = render();
+    expect(button(root, 'account-deletion-delete-button')?.classList).toContain(
+      'warn-theme',
+    );
+  });
+
   it('offers no « Archiver plutôt » for an archived account', () => {
     const root = render({ canArchive: false });
     expect(button(root, 'account-deletion-archive-button')).toBeNull();

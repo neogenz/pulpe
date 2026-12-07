@@ -52,7 +52,7 @@ export type AccountDeletionChoice = 'delete' | 'archive' | undefined;
       }
       <button
         matButton="filled"
-        class="confirm-warn"
+        class="warn-theme"
         (click)="close('delete')"
         data-testid="account-deletion-delete-button"
       >
@@ -63,11 +63,6 @@ export type AccountDeletionChoice = 'delete' | 'archive' | undefined;
   styles: `
     :host {
       display: block;
-    }
-
-    .confirm-warn {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -107,10 +107,10 @@ La précision suisse reste chaleureuse. Les alignements, contrastes, transitions
 
 - Une seule famille, Poppins, modulée par l'échelle, le poids et l'espacement.
 - Un champ atmosphérique vert très diffus sur desktop, remplacé par des halos locaux performants sur mobile.
-- Un dashboard annuel large comme preuve principale, visible dès le rendu serveur.
+- Un tableau de l'année large et cliquable comme preuve principale, visible dès le rendu serveur.
 - Des surfaces éditoriales plates ou légèrement soulevées, jamais une grille de cartes génériques.
 - Un surligneur feutre animé comme signature narrative, toujours décoratif et compatible avec la réduction de mouvement.
-- Un CTA dominant par moment de conversion, avec retour tactile précis.
+- Un CTA dominant par moment de conversion, avec retour tactile précis ; la démo n'y apparaît qu'en action secondaire.
 
 ## Colors
 
@@ -175,7 +175,7 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros concentre la promesse, un CTA et la preuve dashboard dans une colonne large. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages.
+Le héros concentre la promesse, un CTA dominant doublé d'un bouton démo secondaire, et le tableau de l'année dans une colonne large. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou la comparaison tableur, app de suivi et Pulpe, où la carte Pulpe se distingue par son fond vert.
 
 Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et l'ouverture narrative. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 
@@ -196,7 +196,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 ### Shadow Vocabulary
 
 - **Organic** : deux niveaux verts diffus pour les cartes éditoriales qui doivent se détacher du champ ambiant.
-- **Screenshot** : profondeur plus nette pour le dashboard, traité comme preuve tangible et non comme carte ordinaire.
+- **Screenshot** : profondeur plus nette pour le tableau de l'année, traité comme preuve tangible et non comme carte ordinaire.
 - **Glass** : ombre large et légère pour la coque du CTA mobile flottant.
 - **Scrolled navigation** : ombre neutre courte sous la barre translucide, active uniquement après le seuil de scroll.
 
@@ -208,7 +208,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 
 ## Shapes
 
-Les cartes éditoriales emploient `16px`, les grandes preuves et panneaux `20px`, les actions et badges une capsule complète. Les petits contrôles natifs utilisent des angles de `8–12px`. Les formes restent douces mais nettes, sans blobs décoratifs répétés.
+Les cartes éditoriales emploient `16px`, les grandes preuves et panneaux `20px`, les deux bandes pleine largeur (plateformes et CTA final) `32px`, les actions et badges une capsule complète. Les petits contrôles natifs utilisent des angles de `8–12px`. Les formes restent douces mais nettes, sans blobs décoratifs répétés.
 
 Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concentriques. Une carte combine au maximum un filet et une ombre courte ; elle n'empile pas bordure forte, halo et verre.
 
@@ -238,9 +238,9 @@ Les cartes associent un récit et une micro-maquette utile. Les panneaux pairs a
 
 `AccordionItem` utilise `<details>` et `<summary>` natifs. La réponse est présente au rendu serveur, la cible conserve son focus visible, et l'animation de hauteur est supprimée avec `prefers-reduced-motion`.
 
-### Product Proof Dashboard
+### Year Board
 
-Le dashboard est la signature visuelle principale : grand montant, prévisions pointables, progression et projection annuelle. Son rayon de `20px`, son ombre screenshot et ses surfaces internes de `14px` le font lire comme un produit réel. Les valeurs sont cohérentes entre elles et la devise s'adapte au visiteur.
+Le tableau de l'année est la signature visuelle principale : douze barres de disponible, la part hachurée des dépenses ponctuelles, et le détail du mois choisi avec son grand montant. Il s'ouvre sur juillet, le mois des impôts. Son rayon de `20px` et son ombre screenshot le font lire comme un produit réel. Ses chiffres viennent de `lib/yearPlan.ts`, partagé avec les visuels « comment ça marche », et la devise s'adapte au visiteur. La section plateformes montre une vraie capture iPhone, prise sur un compte de test dédié.
 
 ### Marker Highlight
 
@@ -254,7 +254,7 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 - **Do** conserver une seule action dominante par moment de conversion.
 - **Do** utiliser Poppins, les chiffres tabulaires et des lignes équilibrées sur toute la page.
 - **Do** préserver le rendu serveur, les safe areas, le focus visible et la réduction de mouvement.
-- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, dashboard, navigation.
+- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, tableau de l'année, navigation.
 
 ### Don't:
 

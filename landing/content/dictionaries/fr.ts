@@ -117,20 +117,18 @@ const fr = {
       subheadLead: "Planifie ton budget ",
       subheadEmphasis: "sur l’année",
       subheadTail:
-        ". Tu vois combien il te restera chaque mois pour préparer tes projets plus sereinement.",
+        ". Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       cta: "Créer mon budget gratuitement",
-      reassurance: "Gratuit · Montants chiffrés · Aucune connexion bancaire",
+      reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
+      demoCta: "Essayer la démo",
     },
 
     dashboard: {
-      caption: "Aperçu du tableau de bord Pulpe",
       title: "Tableau de bord",
       scope: "Vue annuelle",
-      currentMonth: "Mois en cours",
       available: "Disponible ce mois",
       spent: "Dépensé",
       outOf: "sur",
-      note: "Tes grosses dépenses sont déjà intégrées aux mois qui arrivent.",
       previsionsTitle: "Prévisions du mois",
       previsions: {
         rent: "Loyer",
@@ -139,29 +137,57 @@ const fr = {
       },
       projectionTitle: "Projection du solde",
       projectionHint: "Tu vois venir",
-      projectionAriaLabel: "Projection du solde en hausse sur l’année",
+    },
+
+    yearBoard: {
+      caption:
+        "Aperçu de ton année dans Pulpe, avec ce qu’il te restera chaque mois",
+      title: "Ton année",
+      monthsLabel: "Disponible par mois, choisis un mois",
+      income: "Revenu",
+      recurring: "Mensuel",
+      saving: "Épargne",
+      usual: "Disponible habituel",
+      legendLeft: "Il te restera",
+      legendOneOff: "Dépense ponctuelle prévue",
+      upcoming: "à venir",
+      left: "Il te restera",
+      oneOffs: {
+        tax: "Impôts",
+        holidays: "Vacances",
+        purchase: "Gros achat",
+      },
+      notes: {
+        tax: "Tes impôts sont déjà comptés dans le mois où ils tombent.",
+        holidays: "Tes vacances sont déjà prévues dans ce mois.",
+        purchase: "Ton gros achat est déjà placé dans ce mois.",
+        usual: "Un mois habituel : ton disponible ne bouge pas.",
+      },
     },
 
     painPoints: {
       heading:
-        "Les impôts tombent en juillet. Tu sais déjà combien il te restera en août.",
-      intro:
-        "Une grosse dépense tombe un mois, mais son effet se fait sentir bien après. Avec un tableur, tu dois recalculer la suite. Une app de suivi ne la montre qu’une fois payée.",
+        "Les impôts tombent en juillet. Dès janvier, ton budget en tient compte.",
       spreadsheet: {
-        title: "Avec un tableur, tu dois tout tenir à jour.",
-        text: "Au moindre changement, tu modifies les lignes, les mois et parfois les formules. Si ton fichier n’est plus à jour, ta projection ne l’est plus non plus.",
+        tag: "Tableur",
+        title: "Tu dois tout tenir à jour.",
+        text: "Un changement, et tu reprends les lignes, les mois et les formules.",
       },
       tracking: {
+        tag: "App de suivi",
         title: "Le suivi commence une fois l’argent dépensé.",
-        text: "Une app de suivi t’explique où ton argent est parti. Elle t’aide moins à savoir si une dépense prévue en septembre tient encore dans ton budget.",
+        text: "Elle ne te dit pas si la dépense prévue en septembre tient encore dans ton budget.",
+      },
+      pulpe: {
+        tag: "Pulpe",
+        title: "Tu le sais avant.",
+        text: "Chaque dépense va dans son mois, et la suite se recalcule quand tes plans changent.",
       },
     },
 
     solution: {
       headingLead: "Pars d’un mois type. ",
       headingHighlight: "Pulpe projette la suite.",
-      intro:
-        "Tu pars d’un mois habituel. Pulpe s’en sert pour préparer les suivants. Ensuite, tu places les impôts, les vacances et les gros achats dans les mois concernés.",
     },
 
     howItWorks: {
@@ -185,7 +211,7 @@ const fr = {
             " disponibles, sauf juillet à 500 pour les impôts, août à 700 pour les vacances et décembre à 200 pour un gros achat",
         },
         month: {
-          title: "Vois combien il te restera",
+          title: "Vérifie chaque mois à l’avance",
           description:
             "Ouvre un mois à venir pour voir ton disponible, puis ajuste ton budget si besoin.",
           captionLead: "Juillet : sur 3 500 ",
@@ -262,6 +288,8 @@ const fr = {
         text: "Une app native avec notifications, widgets et Face ID, pensée pour consulter et mettre à jour ton budget partout.",
         storeAriaLabel: "Télécharger Pulpe sur l’App Store",
         storeBadgeAlt: "Télécharger sur l’App Store",
+        screenAlt:
+          "L’accueil de Pulpe sur iPhone, avec le disponible du mois et les dépenses à pointer.",
       },
       web: {
         title: "Dans ton navigateur",
@@ -304,6 +332,8 @@ const fr = {
 
     faq: {
       heading: "Questions fréquentes.",
+      moreLead: "Ta question n’y est pas ? ",
+      moreLink: "Toutes les réponses sont dans l’aide.",
       // `isOpen` reste dans le composant : c’est une décision de mise en page,
       // pas de la copie, et elle vaut pour les quatre langues.
       items: [
@@ -346,9 +376,10 @@ const fr = {
     },
 
     finalCta: {
-      heading: "Prépare ton année. Vois combien il te restera chaque mois.",
-      body: "Commence gratuitement, sans connecter tes comptes bancaires. Tes montants sont chiffrés en base de données, et ne sont jamais revendus.",
+      heading: "Un mois habituel suffit. Pulpe prépare le reste de l’année.",
+      body: "Commence gratuitement, sans connecter tes comptes bancaires. Tes montants sont protégés et ne sont jamais revendus.",
       cta: "Créer mon budget gratuitement",
+      demoCta: "Essayer la démo",
       arrowNote: "Prêt à respirer ?",
     },
 
