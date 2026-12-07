@@ -140,10 +140,7 @@ paramètres UTM dans l'URL.
 
 ## Ignored Build Step
 
-Chaque projet utilise un custom command pour skip le build quand seul l'autre a changé :
-
-- **Landing** : `git diff --quiet HEAD^ HEAD -- landing/ shared/`
-- **Angular App** : `git diff --quiet HEAD^ HEAD -- frontend/ shared/`
+Chaque projet définit son `ignoreCommand` : [`vercel.json`](../vercel.json) pour l'app Angular, [`landing/vercel.json`](../landing/vercel.json) pour la landing. Vercel saute le build quand aucun fichier lu par le projet n'a changé depuis son dernier déploiement réussi sur la même branche (`$VERCEL_GIT_PREVIOUS_SHA`). La preuve staging rejoue cette commande : elle doit garder cette comparaison.
 
 ## Flux de requêtes
 

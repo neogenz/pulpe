@@ -4,6 +4,7 @@
 
 - Complete CI validates PRs to `main`; no complete matrix runs on protected-branch pushes. Vercel/Railway Git integrations deploy the merged commits, and the push to `main` starts the exact staging proof. An authorized early merge makes the proof wait at most 30 minutes for that same canonical CI run; timeout, failure, unknown state, API error, or a moved `main` fails closed.
 - A just-created deployment status may transiently return GitHub `HTTP 404`; the staging proof treats only that response as pending inside its bounded loop. Rerun after any other transient provider or GitHub failure only while `main` still points to the candidate SHA and the exact canonical CI evidence artifact remains unexpired; never certify a historical SHA after `main` moves.
+- A Vercel project whose Ignored Build Step skipped the exact SHA (commit status `Canceled by Ignored Build Step` from `vercel[bot]`, no GitHub deployment) is proven by its last successful build among `main`'s last 100 first parents, only if replaying that project's `ignoreCommand` against it confirms the same project tree; the proof records each deployment's build SHA. Railway always needs an exact-SHA deployment.
 
 ## Environments
 
