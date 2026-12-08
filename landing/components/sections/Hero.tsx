@@ -20,56 +20,52 @@ export function Hero({
   return (
     <section
       id="hero"
-      className="hero-mesh relative overflow-hidden pb-6 pt-[calc(7rem+env(safe-area-inset-top))] md:pt-[calc(9rem+env(safe-area-inset-top))] lg:pb-8 lg:pt-[calc(7.5rem+env(safe-area-inset-top))]"
+      className="hero-mesh relative overflow-hidden pb-10 pt-[calc(7.5rem+env(safe-area-inset-top))] md:pt-[calc(9rem+env(safe-area-inset-top))] lg:pb-15 lg:pt-[calc(8rem+env(safe-area-inset-top))]"
     >
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8">
-        <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
-        {/* The promise on the left and the way in on the right keep the copy
-            to one band, so the year board below owns the first screen. */}
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end lg:gap-14">
-          <h1 className="text-[clamp(2.35rem,5vw,4.5rem)] font-extrabold leading-[0.98] tracking-[-0.04em] text-text">
+        <div className="mx-auto max-w-4xl text-center">
+          <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
+          <h1 className="balance mx-auto max-w-4xl text-[clamp(2.2rem,4.4vw,3.75rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-text">
             {dict.headlineLead}
             <mark className="marker-highlight marker-highlight-strong">
               {dict.headlineHighlight}
             </mark>
           </h1>
-          <div>
-            <p className="pretty leading-relaxed text-text-secondary md:text-lg">
-              {dict.subheadLead}
-              <strong className="font-semibold text-text">
-                {dict.subheadEmphasis}
-              </strong>
-              {dict.subheadTail}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <SignupCta
-                locale={locale}
-                utmContent="hero_commencer"
-                glow
-                ctaName="commencer"
-                ctaLocation="hero"
-                label={dict.cta}
-                appStoreLabel={appStoreLabel}
-              />
-              {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
-                  Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
-              <Button
-                variant="secondary"
-                href={angularUrl("/welcome", "hero_demo", locale)}
-                data-cta-name="essayer_demo"
-                data-cta-location="hero"
-                data-cta-destination="/welcome"
-              >
-                {dict.demoCta}
-              </Button>
-            </div>
-            <p className="mt-4 text-sm text-text-secondary">
-              {dict.reassurance}
-            </p>
+          <p className="pretty mx-auto mt-5 max-w-2xl text-base leading-relaxed text-text-secondary md:text-lg">
+            {dict.subheadLead}
+            <strong className="font-semibold text-text">
+              {dict.subheadEmphasis}
+            </strong>
+            {dict.subheadTail}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <SignupCta
+              locale={locale}
+              utmContent="hero_commencer"
+              glow
+              ctaName="commencer"
+              ctaLocation="hero"
+              label={dict.cta}
+              appStoreLabel={appStoreLabel}
+            />
+            {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
+                Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
+            <Button
+              variant="secondary"
+              href={angularUrl("/welcome", "hero_demo", locale)}
+              data-cta-name="essayer_demo"
+              data-cta-location="hero"
+              data-cta-destination="/welcome"
+            >
+              {dict.demoCta}
+            </Button>
           </div>
+          <p className="balance mt-4 text-sm text-text-secondary">
+            {dict.reassurance}
+          </p>
         </div>
 
-        <div className="mt-10 md:mt-14 lg:mt-12">
+        <div className="mt-10 md:mt-14">
           <YearBoard dict={yearBoardDict} locale={locale} />
         </div>
       </div>

@@ -407,7 +407,9 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the hero to one dominant CTA without competing proof", () => {
-    assert.match(componentSources.hero, /\bpb-6\b/);
+    assert.match(componentSources.hero, /\bpb-10\b/);
+    assert.match(componentSources.hero, /\btext-center\b/);
+    assert.match(componentSources.hero, /\bjustify-center\b/);
     // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
     // mêmes mots deux fois sur la page, et poussait la preuve produit sous la
     // ligne de flottaison d'un portable en 900px de haut.
@@ -833,9 +835,10 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the desktop dashboard attached to the hero", () => {
-    // The testimonials strip sits right under the board, so the hero keeps
-    // almost no bottom padding.
-    assert.match(componentSources.hero, /\blg:pb-8\b/);
+    // The hero shares the standard section boundary with Testimonials below
+    // so the board breathes instead of pulling the quotes into the first viewport.
+    assert.match(componentSources.hero, /\blg:pb-15\b/);
+    assert.doesNotMatch(componentSources.testimonials, /!pt-0/);
   });
 
   it("treats section spacing as a shared boundary instead of doubling it", () => {

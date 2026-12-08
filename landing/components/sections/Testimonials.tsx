@@ -26,7 +26,7 @@ export function Testimonials({
   return (
     <Section
       id="testimonials"
-      className="testimonials-mesh relative overflow-hidden !pt-0"
+      className="testimonials-mesh relative overflow-hidden"
     >
       {/* Right under the year board, the quotes back the promise next to the
           sign-up button; a visible heading would turn them back into a section. */}

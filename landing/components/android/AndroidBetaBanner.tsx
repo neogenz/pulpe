@@ -35,7 +35,7 @@ export function AndroidBetaBanner({
   return (
     <aside
       aria-label={dict.ariaLabel}
-      className="mb-9 mr-auto hidden w-full max-w-md items-center gap-1 rounded-[var(--radius-card)] bg-surface p-1.5 text-left shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-primary/10 android-beta-invite:flex"
+      className="mx-auto mb-9 hidden w-full max-w-md items-center gap-1 rounded-[var(--radius-card)] bg-surface p-1.5 text-left shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-primary/10 android-beta-invite:flex"
     >
       <Link
         href={href}
