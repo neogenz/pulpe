@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import { LOCALES } from "../lib/i18n";
 import { angularUrl, appStoreCampaignUrl, IOS_APP_URL } from "../lib/config";
@@ -2233,5 +2233,67 @@ describe("landing accessibility contracts", () => {
     );
     assert.ok(frenchFooter.includes("Conseils budget"));
     assert.ok(frenchFooter.includes("Calculateur de budget"));
+  });
+
+  it("keeps static public assets out of Vercel redirects and rewrites", () => {
+    const vercelConfig = JSON.parse(
+      readFileSync(new URL("../vercel.json", import.meta.url), "utf8"),
+    ) as {
+      redirects?: Array<{ source: string }>;
+      rewrites?: Array<{ source: string }>;
+    };
+    const routePatterns = [
+      ...(vercelConfig.redirects ?? []),
+      ...(vercelConfig.rewrites ?? []),
+    ].map(({ source }) => {
+      const pattern = source.replace(
+        /\/:[A-Za-z0-9_]+\*|:[A-Za-z0-9_]+\(\.\*\)|:[A-Za-z0-9_]+|[.*+?^${}()|[\]\\]/g,
+        (token) => {
+          if (token.startsWith("/:") && token.endsWith("*")) return "(?:/.*)?";
+          if (token.startsWith(":") && token.endsWith("(.*)")) return ".*";
+          if (token.startsWith(":")) return "[^/]+";
+          return `\\${token}`;
+        },
+      );
+      return { source, regex: new RegExp(`^${pattern}$`) };
+    });
+
+    const publicRoot = new URL("../public/", import.meta.url);
+    const collectPublicPaths = (dir: URL, prefix = ""): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        if (entry.isDirectory()) {
+          return collectPublicPaths(
+            new URL(`${entry.name}/`, dir),
+            `${prefix}/${entry.name}`,
+          );
+        }
+        return [`${prefix}/${entry.name}`];
+      });
+
+    for (const assetPath of collectPublicPaths(publicRoot)) {
+      for (const { source, regex } of routePatterns) {
+        assert.equal(
+          regex.test(assetPath),
+          false,
+          `public asset ${assetPath} is shadowed by Vercel rule ${source}`,
+        );
+      }
+    }
+
+    const platformImageSrc = componentSources.platforms.match(
+      /src="(\/[^"]+\.webp)"/,
+    )?.[1];
+    assert.ok(platformImageSrc, "Platforms iOS screenshot src is missing");
+    assert.ok(
+      existsSync(new URL(`../public${platformImageSrc}`, import.meta.url)),
+      `Platforms screenshot ${platformImageSrc} is missing in public/`,
+    );
+    for (const { source, regex } of routePatterns) {
+      assert.equal(
+        regex.test(platformImageSrc),
+        false,
+        `Platforms screenshot ${platformImageSrc} is shadowed by Vercel rule ${source}`,
+      );
+    }
   });
 });

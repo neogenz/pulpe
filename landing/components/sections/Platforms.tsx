@@ -79,7 +79,7 @@ export function Platforms({
             bottom edge so the phone reads as rising out of it. */}
         <div className="mx-auto h-[26rem] w-64 overflow-hidden rounded-t-[44px] bg-[#0d0f0c] p-2.5 pb-0 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.55)] ring-2 ring-white/12 sm:h-[30rem] sm:w-72">
           <Image
-            src="/app/ios-accueil.webp"
+            src="/screenshots/ios-accueil.webp"
             alt={dict.ios.screenAlt}
             width={540}
             height={1174}
