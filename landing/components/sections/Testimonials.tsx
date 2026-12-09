@@ -28,8 +28,8 @@ export function Testimonials({
       id="testimonials"
       className="testimonials-mesh relative overflow-hidden"
     >
-      {/* Right under the year board, the quotes back the promise next to the
-          sign-up button; a visible heading would turn them back into a section. */}
+      {/* Right after the year board, the quotes back the promise; a visible
+          heading would turn them back into a section. */}
       <h2 className="sr-only">{dict.heading}</h2>
 
       {/* Les codes du genre — carte, glyphe de citation, pied identité — dans

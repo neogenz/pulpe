@@ -18,7 +18,7 @@ colors:
 typography:
   display:
     fontFamily: "Poppins, system-ui, sans-serif"
-    fontSize: "clamp(2.2rem, 4.4vw, 3.75rem)"
+    fontSize: "clamp(2.2rem, 4.4vw, 3.5rem)"
     fontWeight: 800
     lineHeight: 1.06
     letterSpacing: "-0.035em"
@@ -157,7 +157,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Hierarchy
 
-- **Display** : promesse du héros, échelle fluide jusqu'à `3.75rem`, graisse 800, interligne `1.06`, interlettrage `-0.035em`.
+- **Display** : promesse du héros, échelle fluide jusqu'à `3.5rem`, graisse 800, interligne `1.06`, interlettrage `-0.035em`.
 - **Headline** : titres de sections, échelle fluide jusqu'à `3rem`, graisse 700.
 - **Title** : titres des cartes de preuve et plateformes, autour de `1.875rem`, graisse 600.
 - **Body** : récit et explications, généralement `1rem` à `1.25rem`, interligne relâché.
@@ -175,7 +175,7 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Le tableau de l'année occupe ensuite toute la largeur du canevas (`72rem`) avec une vraie respiration verticale. Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
+Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Le tableau de l'année occupe ensuite toute la largeur du canevas (`72rem`) et doit tenir entier dans le premier écran d'un écran de 1280 px de large sur 900 px de haut. Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
 
 Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et le bandeau de témoignages qui le suit. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 

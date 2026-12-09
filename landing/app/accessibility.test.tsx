@@ -834,7 +834,7 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("keeps the desktop dashboard attached to the hero", () => {
+  it("keeps the hero on the shared section boundary with the testimonials", () => {
     // The hero shares the standard section boundary with Testimonials below
     // so the board breathes instead of pulling the quotes into the first viewport.
     assert.match(componentSources.hero, /\blg:pb-15\b/);
