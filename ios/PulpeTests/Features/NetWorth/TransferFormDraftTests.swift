@@ -255,7 +255,9 @@ struct TransferFormDraftTests {
         #expect(TransferFormDraft(editing: plain).title(language: .fr) == "Modifier le virement")
         #expect(newDraft().title(language: .en) == "Record a transfer")
     }
+}
 
+extension TransferFormDraftTests {
     // MARK: - Cross-side (`Budget ↔ Séparé`, PUL-396)
 
     @Test("PUL-396: Budget → Séparé defaults to saving, prefills description and builds TransactionCreate")
@@ -343,5 +345,35 @@ struct TransferFormDraftTests {
         #expect(body.originalCurrency == .eur)
         #expect(body.targetCurrency == .chf)
         #expect(body.exchangeRate == 0.94)
+    }
+
+    @Test("PUL-396: a 100-character account name prefills a 100-character description, and 101 cannot be sent")
+    func crossSideDescriptionLength() throws {
+        let longName = String(repeating: "P", count: 100)
+        let pilier = TestDataFactory.makeAsset(id: "pilier", name: longName, separatedFromBudget: true)
+        let accounts = [Fixtures.courant, pilier]
+        var draft = TransferFormDraft(from: "compte-courant", accounts: accounts, now: now)
+        draft.selectTo("pilier")
+        draft.amount = 4500
+
+        let prefill = draft.resolvedDescription(accounts: accounts, language: .fr)
+        #expect(prefill.count == TransferFormDraft.descriptionMaxLength)
+        #expect(prefill.hasPrefix("Virement vers PPP"))
+        #expect(draft.canSubmit(accounts: accounts, now: now, calendar: calendar, targetBudgetId: "budget-nov"))
+        let body = try #require(draft.crossSideTransactionCreate(
+            accounts: accounts, budgetId: "budget-nov", now: now, calendar: calendar, language: .fr
+        ))
+        #expect(body.name.count == 100)
+
+        draft.customDescription = String(repeating: "a", count: 101)
+        #expect(!draft.canSubmit(accounts: accounts, now: now, calendar: calendar, targetBudgetId: "budget-nov"))
+    }
+
+    @Test("PUL-396: the description cap never cuts a character in half")
+    func cappedDescriptionKeepsWholeCharacters() {
+        let typed = String(repeating: "a", count: 99) + "👍"
+
+        #expect(TransferFormDraft.cappedDescription(typed) == String(repeating: "a", count: 99))
+        #expect(TransferFormDraft.cappedDescription("Loyer") == "Loyer")
     }
 }

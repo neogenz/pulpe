@@ -32,6 +32,18 @@ import {
 } from './edit-template-line-dialog';
 import type { TemplateLineFormInput } from '../services/template-line-store';
 
+const DIRECTIONAL_LABELS = {
+  expense: 'Payé depuis',
+  saving: 'Pris sur',
+  income: 'Reçu sur',
+} as const;
+const accountLabel = (root: HTMLElement) =>
+  (
+    root.querySelector(
+      'pulpe-account-picker-field:not([list="counterpart"]) mat-label',
+    )?.textContent ?? ''
+  ).trim();
+
 const baseLine: TemplateLine = {
   id: 'line-1',
   templateId: 'template-1',
@@ -625,6 +637,9 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
         'pulpe-account-picker-field mat-select',
       ),
     ).not.toBeNull();
+    expect(accountLabel(context.fixture.nativeElement)).toBe(
+      DIRECTIONAL_LABELS[context.component['model']().kind],
+    );
     expect((await fillAndSubmit(context)).accountId).toBeNull();
   });
 

@@ -396,3 +396,62 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     ).toBe("Carreleur est dépassée : le surplus sort de Chantier Dupont.");
   });
 });
+
+describe("a free movement with a counterpart (PUL-396)", () => {
+  const salary6000 = {
+    id: "salaire",
+    name: "Salaire",
+    kind: "income",
+    amount: 6000,
+    checkedAt: "2026-11-01T08:00:00.000Z",
+  } as BudgetLine;
+  const assets = separatedAccounts();
+  const context: EffectContext = {
+    accounts: assets,
+    rates: {},
+    baseCurrency: "CHF",
+    separatedIds: new Set([DUPONT]),
+    accountNames: new Map(assets.map((asset) => [asset.id, asset.name])),
+  };
+  const saving = (assetId: string | null) =>
+    impactOf({
+      lines: [salary6000],
+      transactions: [],
+      rollover: 0,
+      context,
+      draft: {
+        kind: "saving",
+        amount: 4500,
+        lineId: null,
+        accountId: COMPTE_COURANT,
+        assetId,
+        isChecked: true,
+      },
+    });
+
+  it("lowers the disponible by 4 500 and moves both accounts", () => {
+    const impact = saving(DUPONT);
+
+    expect(impact).toMatchObject({ before: 6000, after: 1500, delta: -4500 });
+    expect(impact.accounts).toEqual([
+      expect.objectContaining({
+        name: "Compte courant",
+        before: 5000,
+        after: 500,
+      }),
+      expect.objectContaining({
+        name: "Chantier Dupont",
+        before: 20_000,
+        after: 24_500,
+      }),
+    ]);
+  });
+
+  // Without a counterpart only the disponible says it: no account line (CA24).
+  it("names no account without a counterpart", () => {
+    const impact = saving(null);
+
+    expect(impact.delta).toBe(-4500);
+    expect(impact.accounts).toEqual([]);
+  });
+});

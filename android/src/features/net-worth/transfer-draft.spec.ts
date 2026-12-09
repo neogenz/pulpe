@@ -321,4 +321,35 @@ describe("cross-side transfers (Budget ↔ Separated, PUL-396)", () => {
       checkedAt: new Date(2026, 10, 10).toISOString(),
     });
   });
+
+  // An account name takes up to 100 characters, the movement name too: the
+  // sentence around it used to push the prefill past what the server takes.
+  it("keeps the description within the 100 characters of a movement name", () => {
+    const longName = "N".repeat(100);
+    const longAccounts = accounts.map((a) =>
+      a.id === DUPONT ? { ...a, name: longName } : a,
+    );
+    const draft = {
+      ...changeTransferTo(
+        newTransferDraft(longAccounts, COMPTE_COURANT, now),
+        DUPONT,
+      ),
+      amount: 4500,
+    };
+    const crossSide = (description: string) => ({
+      hasTargetBudget: true,
+      description,
+      isFxReady: true,
+    });
+
+    const prefilled = crossSideDescription(t, longAccounts, draft, false);
+    expect(prefilled).toBe(`Virement vers ${longName}`.slice(0, 100));
+    expect(canSubmitTransfer(draft, false, crossSide(prefilled))).toBe(true);
+    expect(canSubmitTransfer(draft, false, crossSide("x".repeat(101)))).toBe(
+      false,
+    );
+    expect(
+      canSubmitTransfer(draft, false, crossSide(` ${"x".repeat(100)} `)),
+    ).toBe(true);
+  });
 });

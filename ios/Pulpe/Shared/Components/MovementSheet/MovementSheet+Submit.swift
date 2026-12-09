@@ -140,21 +140,19 @@ extension MovementSheet {
                     to: userSettingsStore.currency
                 )
                 : nil
-            var data = EditTransactionLogic.buildUpdate(
-                name: name.trimmingCharacters(in: .whitespaces),
-                amount: amount,
-                kind: kind,
-                transactionDate: transactionDate,
-                conversion: conversion,
-                tagIds: TagPickerField.updatedTagIds(initial: initialTagIds, current: selectedTagIds)
-            )
-            data.accountId = AccountLink.onUpdate(lineId: tx.budgetLineId, initial: tx.accountId, account: accountId)
-            data.assetId = AccountLink.onUpdateAsset(
-                lineId: tx.budgetLineId,
-                sourceSavingsGoalId: tx.sourceSavingsGoalId,
-                initial: tx.assetId,
-                current: assetId,
-                flagEnabled: featureFlags.isNetWorthEnabled
+            let data = EditTransactionLogic.linking(
+                EditTransactionLogic.buildUpdate(
+                    name: name.trimmingCharacters(in: .whitespaces),
+                    amount: amount,
+                    kind: kind,
+                    transactionDate: transactionDate,
+                    conversion: conversion,
+                    tagIds: TagPickerField.updatedTagIds(initial: initialTagIds, current: selectedTagIds)
+                ),
+                editing: tx,
+                accountId: accountId,
+                assetId: assetId,
+                netWorthEnabled: featureFlags.isNetWorthEnabled
             )
             try await editActions.save(tx.id, data)
             submitSuccessTrigger.toggle()

@@ -111,4 +111,89 @@ struct MovementSheetTests {
         #expect(origin(kind: .income).blockingReason == nil)
         #expect(origin(kind: .expense, hasConversionFailed: true).blockingReason == nil)
     }
+
+    // MARK: - Counterpart (PUL-396)
+
+    private static let accounts = [
+        TestDataFactory.makeAsset(id: "courant", name: "Compte courant"),
+        TestDataFactory.makeAsset(id: "livret", name: "Livret"),
+        TestDataFactory.makeAsset(id: "pilier", name: "3ème pilier", separatedFromBudget: true),
+    ]
+
+    private func counterpart(
+        editing: Transaction? = nil, showsAccountField: Bool = true
+    ) -> MovementSheet.CounterpartRule {
+        MovementSheet.CounterpartRule(editing: editing, showsAccountField: showsAccountField)
+    }
+
+    @Test("« Versée sur » applies to a new Épargne or Dépense, « Tiré de » never to a new Revenu")
+    func counterpart_onCreation() {
+        #expect(counterpart().applies(to: .saving))
+        #expect(counterpart().applies(to: .expense))
+        #expect(!counterpart().applies(to: .income))
+    }
+
+    @Test("« Tiré de » applies only when editing a Revenu already linked")
+    func counterpart_onIncomeEdit() {
+        let linked = TestDataFactory.createTransaction(kind: .income, accountId: "courant", assetId: "pilier")
+        let unlinked = TestDataFactory.createTransaction(kind: .income, accountId: "courant")
+
+        #expect(counterpart(editing: linked).applies(to: .income))
+        #expect(!counterpart(editing: unlinked).applies(to: .income))
+    }
+
+    @Test("no counterpart on a goal withdrawal or an allocated movement")
+    func counterpart_neverOnWithdrawalOrAllocated() {
+        let withdrawal = TestDataFactory.createTransaction(
+            kind: .income, sourceSavingsGoalId: "goal-1", assetId: "pilier"
+        )
+
+        #expect(!counterpart(editing: withdrawal).applies(to: .income))
+        #expect(!counterpart(showsAccountField: false).applies(to: .saving))
+    }
+
+    @Test("an edit keeps its counterpart from Épargne to Dépense when Dépense offers it")
+    func counterpart_keptAcrossSavingAndExpense() {
+        let tx = TestDataFactory.createTransaction(kind: .saving, accountId: "courant", assetId: "pilier")
+
+        let kept = counterpart(editing: tx).kept(
+            "pilier", accounts: Self.accounts, from: .saving, to: .expense, accountId: "courant"
+        )
+
+        #expect(kept == "pilier")
+    }
+
+    @Test("a budget account is dropped on Dépense, and comes back on Épargne")
+    func counterpart_budgetAccountDroppedOnExpense() {
+        let tx = TestDataFactory.createTransaction(kind: .saving, accountId: "courant", assetId: "livret")
+        let rule = counterpart(editing: tx)
+
+        let onExpense = rule.kept(
+            "livret", accounts: Self.accounts, from: .saving, to: .expense, accountId: "courant"
+        )
+        let backOnSaving = rule.kept(
+            onExpense, accounts: Self.accounts, from: .expense, to: .saving, accountId: "courant"
+        )
+
+        #expect(onExpense == nil)
+        #expect(backOnSaving == "livret")
+    }
+
+    @Test("a linked Revenu keeps its origin, loses it as a Dépense; a new Revenu has none")
+    func counterpart_incomeOrigin() {
+        let tx = TestDataFactory.createTransaction(kind: .income, accountId: "courant", assetId: "pilier")
+        let rule = counterpart(editing: tx)
+
+        let staysIncome = rule.kept("pilier", accounts: Self.accounts, from: .income, to: .income, accountId: "courant")
+        let becomesExpense = rule.kept(
+            "pilier", accounts: Self.accounts, from: .income, to: .expense, accountId: "courant"
+        )
+        let newIncome = counterpart().kept(
+            "pilier", accounts: Self.accounts, from: .saving, to: .income, accountId: nil
+        )
+
+        #expect(staysIncome == "pilier")
+        #expect(becomesExpense == nil)
+        #expect(newIncome == nil)
+    }
 }

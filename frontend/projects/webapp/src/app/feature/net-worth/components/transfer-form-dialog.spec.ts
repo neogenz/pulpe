@@ -13,7 +13,7 @@ import type {
   Budget,
   BudgetDetailsResponse,
 } from 'pulpe-shared';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
@@ -29,7 +29,7 @@ import {
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi } from '@core/budget';
+import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
 import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
@@ -109,6 +109,8 @@ describe('TransferFormDialog', () => {
   const convertWithMetadata = vi.fn();
   const notifyStaleRate = vi.fn();
   const postHog = createMockPostHogService();
+  const payDayOfMonth = signal(1);
+  let budgetCache = createMockDataCache();
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -140,6 +142,8 @@ describe('TransferFormDialog', () => {
     );
     notifyStaleRate.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
+    payDayOfMonth.set(1);
+    budgetCache = createMockDataCache();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -175,7 +179,7 @@ describe('TransferFormDialog', () => {
         {
           provide: BudgetApi,
           useValue: {
-            cache: createMockDataCache(),
+            cache: budgetCache,
             getAllBudgets$,
             getBudgetWithDetails$,
           },
@@ -196,7 +200,7 @@ describe('TransferFormDialog', () => {
           provide: UserSettingsStore,
           useValue: {
             currency: signal('CHF' as const),
-            payDayOfMonth: signal(1),
+            payDayOfMonth,
             locale: signal('fr' as const),
           },
         },
@@ -524,6 +528,7 @@ describe('TransferFormDialog', () => {
       expect(save).toHaveBeenCalledWith({
         kind: 'createCrossSide',
         transaction: {
+          id: expect.any(String),
           budgetId: NOVEMBER_BUDGET_ID,
           name: 'Versement 3ème pilier',
           amount: 4500,
@@ -578,6 +583,7 @@ describe('TransferFormDialog', () => {
       expect(save).toHaveBeenCalledWith({
         kind: 'createCrossSide',
         transaction: {
+          id: expect.any(String),
           budgetId: NOVEMBER_BUDGET_ID,
           name: "Virement d'Épargne projet",
           amount: 2000,
@@ -658,6 +664,111 @@ describe('TransferFormDialog', () => {
 
       expect(text(fixture, 'transfer-fx-error')).toContain('EUR');
       expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('previews the target month from the budget page cache entry, the same shape every reader of that key stores', async () => {
+      budgetCache.get.mockImplementation((key: string[]) =>
+        key[1] === 'details'
+          ? { data: toBudgetDetailsViewModel(NOVEMBER_DETAILS), fresh: true }
+          : null,
+      );
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+
+      expect(getBudgetWithDetails$).not.toHaveBeenCalled();
+      expect(text(fixture, 'movement-effect-verdict')).toBe(
+        'Ton disponible baisse de 4’500',
+      );
+    });
+
+    it('picks the budget of the pay period, not the calendar month: paid on the 27th, the 28 October lands in November', async () => {
+      payDayOfMonth.set(27);
+      const october: Budget = {
+        ...NOVEMBER_BUDGET,
+        id: '00000000-0000-4000-8000-000000000b10',
+        month: 10,
+      };
+      getAllBudgets$.mockReturnValue(of([october, NOVEMBER_BUDGET]));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '100');
+      setDate(fixture, new Date(2026, 9, 28));
+      await settle();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'movement-effect-month')).toBe(
+        'Budget · novembre 2026',
+      );
+      submit(fixture).click();
+      await fixture.whenStable();
+      expect(save).toHaveBeenCalledWith({
+        kind: 'createCrossSide',
+        transaction: expect.objectContaining({ budgetId: NOVEMBER_BUDGET_ID }),
+      });
+    });
+
+    it('says the budgets could not be read and reads them again on « Réessayer »', async () => {
+      getAllBudgets$.mockReturnValue(throwError(() => new Error('offline')));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '100');
+
+      expect(text(fixture, 'transfer-budgets-load-error')).toContain(
+        'Impossible de charger tes budgets',
+      );
+      expect(byTestId(fixture, 'transfer-missing-budget-error')).toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(true);
+
+      getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
+      byTestId(fixture, 'transfer-budgets-retry-button')!.click();
+      await settle();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'transfer-budgets-load-error')).toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(false);
+    });
+
+    it('keeps the prefilled description within 100 characters for a 100-character account name, and blocks a longer typed one', async () => {
+      const longName = 'C'.repeat(100);
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+        { ...CHANTIER_DUPONT, name: longName },
+      ]);
+      await type(fixture, 'transfer-amount-input', '100');
+      const input = byTestId(
+        fixture,
+        'transfer-description-input',
+      ) as HTMLInputElement;
+
+      expect(input.value).toHaveLength(100);
+      expect(input.value.startsWith('Virement vers C')).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(false);
+
+      await type(fixture, 'transfer-description-input', 'D'.repeat(101));
+
+      expect(byTestId(fixture, 'transfer-description-too-long')).not.toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('sends the same id again when the first write did not answer, so the transfer lands once', async () => {
+      save.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      const ids = save.mock.calls.map(
+        ([write]) => (write as { transaction: { id: string } }).transaction.id,
+      );
+      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[1]).toBe(ids[0]);
     });
   });
 

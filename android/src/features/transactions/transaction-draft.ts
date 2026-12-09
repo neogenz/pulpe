@@ -177,20 +177,23 @@ export function buildTransactionUpdate(
   // Moving the day keeps the original clock, so a day left alone rebuilds the
   // exact instant that was stored and drops out of the diff on its own.
   const day = atTimeOfDay(draft.day, original).toISOString();
+  const isKindChanged = draft.kind !== transaction.kind;
+  // The server clears the counterpart when the kind changes without one
+  // (`assetIdPatchForKind`), so a kind change always states the one it keeps.
+  const statesCounterpart =
+    transaction.budgetLineId === null &&
+    transaction.sourceSavingsGoalId == null &&
+    (isKindChanged || draft.assetId !== (transaction.assetId ?? null));
 
   return {
     ...(name !== transaction.name ? { name } : {}),
     ...amountChange(draft.amount, transaction, foreign),
-    ...(draft.kind !== transaction.kind ? { kind: draft.kind } : {}),
+    ...(isKindChanged ? { kind: draft.kind } : {}),
     ...(day !== original.toISOString() ? { transactionDate: day } : {}),
     ...(haveSameTags(draft.tagIds, transaction.tagIds ?? [])
       ? {}
       : { tagIds: draft.tagIds }),
-    ...(transaction.budgetLineId === null &&
-    transaction.sourceSavingsGoalId == null &&
-    draft.assetId !== (transaction.assetId ?? null)
-      ? { assetId: draft.assetId }
-      : {}),
+    ...(statesCounterpart ? { assetId: draft.assetId } : {}),
   };
 }
 

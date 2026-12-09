@@ -46522,6 +46522,28 @@
         }
       }
     },
+    "Impossible de charger tes budgets pour le moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Budgets lassen sich gerade nicht laden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your budgets right now."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per ora non riesco a caricare i tuoi budget."
+          }
+        }
+      }
+    },
     "Impossible de charger ton patrimoine — réessaie" : {
       "localizations" : {
         "de" : {
@@ -52007,7 +52029,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
+            "value" : "%@ ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse ein Sparen oder eine Ausgabe mit „Eingezahlt auf“."
           }
         },
         "en" : {
@@ -52019,7 +52041,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è separato dal tuo budget — questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versata su »."
+            "value" : "%@ è separato dal tuo budget — questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versato su »."
           }
         }
       }

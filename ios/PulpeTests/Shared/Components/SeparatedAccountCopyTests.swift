@@ -188,16 +188,47 @@ struct SeparatedAccountCopyTests {
 
         // Editable on free movement (including linked income), omitted on allocated or goal withdrawal
         #expect(AccountLink.onUpdateAsset(
-            lineId: nil, sourceSavingsGoalId: nil, initial: "a1", current: nil, flagEnabled: true
+            lineId: nil, sourceSavingsGoalId: nil, from: (kind: .saving, assetId: "a1"),
+            to: (kind: .saving, assetId: nil), flagEnabled: true
         ) == .some(nil))
         #expect(AccountLink.onUpdateAsset(
-            lineId: nil, sourceSavingsGoalId: nil, initial: "a1", current: "a1", flagEnabled: true
+            lineId: nil, sourceSavingsGoalId: nil, from: (kind: .saving, assetId: "a1"),
+            to: (kind: .saving, assetId: "a1"), flagEnabled: true
         ) == nil)
         #expect(AccountLink.onUpdateAsset(
-            lineId: nil, sourceSavingsGoalId: "goal-1", initial: nil, current: "a1", flagEnabled: true
+            lineId: nil, sourceSavingsGoalId: "goal-1", from: (kind: .income, assetId: nil),
+            to: (kind: .income, assetId: "a1"), flagEnabled: true
         ) == nil)
         #expect(AccountLink.onUpdateAsset(
-            lineId: "line-1", sourceSavingsGoalId: nil, initial: nil, current: "a1", flagEnabled: true
+            lineId: "line-1", sourceSavingsGoalId: nil, from: (kind: .saving, assetId: nil),
+            to: (kind: .saving, assetId: "a1"), flagEnabled: true
+        ) == nil)
+    }
+
+    @Test("PUL-396: a change of nature always states the kept counterpart, the server clears an unstated one")
+    func accountLinkAssetOnKindChange() {
+        // Épargne → Dépense keeping 3ème pilier: stated even though it did not move.
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: nil, from: (kind: .saving, assetId: "pilier"),
+            to: (kind: .expense, assetId: "pilier"), flagEnabled: true
+        ) == .some("pilier"))
+        // No counterpart before or after: an explicit null on a free movement.
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: nil, from: (kind: .expense, assetId: nil),
+            to: (kind: .income, assetId: nil), flagEnabled: true
+        ) == .some(nil))
+        // Where the field does not apply, nothing is sent, nature change or not.
+        #expect(AccountLink.onUpdateAsset(
+            lineId: "line-1", sourceSavingsGoalId: nil, from: (kind: .saving, assetId: "pilier"),
+            to: (kind: .expense, assetId: "pilier"), flagEnabled: true
+        ) == nil)
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: "goal-1", from: (kind: .income, assetId: nil),
+            to: (kind: .expense, assetId: nil), flagEnabled: true
+        ) == nil)
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: nil, from: (kind: .saving, assetId: "pilier"),
+            to: (kind: .expense, assetId: "pilier"), flagEnabled: false
         ) == nil)
     }
 

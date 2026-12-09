@@ -6,14 +6,17 @@ import {
   type NetWorth,
   nameStartsWithVowel,
   separatedAccountIds,
+  type TransactionCreate,
   transferToHint,
 } from "pulpe-shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { randomUUID } from "react-native-quick-crypto";
 import { Button, Text, TextInput, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { AmountField } from "@/core/ui/amount-field";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthName, formatRelativeDay } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
@@ -39,10 +42,12 @@ import {
   ImpactConfirmSheet,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 import { convertMovementAmount } from "@/features/transactions/movement-conversion";
+import { isUnsavedCreate } from "@/features/transactions/transaction-mutations";
 
 import {
   canSubmitTransfer,
   changeTransferFrom,
+  CROSS_SIDE_DESCRIPTION_MAX_LENGTH,
   changeTransferTo,
   crossSideDescription,
   crossSideEffectItem,
@@ -64,8 +69,6 @@ import {
   useUpdateTransfer,
 } from "../net-worth-queries";
 import { AccountField } from "./account-field";
-
-const DESCRIPTION_MAX_LENGTH = 100;
 
 interface TransferSheetProps {
   netWorth: NetWorth;
@@ -106,6 +109,17 @@ export function TransferSheet({
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [hasFailed, setFailed] = useState(false);
+  // The ref captures even two presses in one render.
+  const isSubmitting = useRef(false);
+  // One id per opening, replayed unchanged on a retry with the values first
+  // sent: a cross-side transfer whose answer was lost may have landed, and
+  // `createOnce` reads it back instead of moving the money twice.
+  const [crossSideId] = useState(() => randomUUID());
+  const crossSideAttempt = useRef<TransactionCreate | null>(null);
+  const [submittedCrossSide, setSubmittedCrossSide] =
+    useState<TransactionCreate | null>(null);
+  // From an attempt whose answer never came, the submitted values stay as they are.
+  const hasUncertainAttempt = useRef(false);
 
   const isEditing = transfer !== undefined;
   const isCreationLine = transfer?.isCreation === true;
@@ -161,19 +175,38 @@ export function TransferSheet({
   const description = isCrossSide
     ? crossSideDescription(t, accounts, draft, isEditing)
     : "";
-  const payDayOfMonth = settings.data?.payDayOfMonth ?? 1;
-  const targetPeriod = getBudgetPeriodForDate(draft.day, payDayOfMonth);
-  const targetMonthLabel = `${formatMonthName(targetPeriod.month, targetPeriod.year, locale)} ${targetPeriod.year}`;
-  const periods = useBudgetPeriods(isCrossSide ? targetPeriod.year : null);
+  // No month until the pay day is known: a calendar guess would pick the
+  // wrong budget for anyone not paid on the 1st.
+  const targetPeriod =
+    settings.data === undefined
+      ? null
+      : getBudgetPeriodForDate(draft.day, settings.data.payDayOfMonth);
+  const targetMonthLabel =
+    targetPeriod === null
+      ? ""
+      : `${formatMonthName(targetPeriod.month, targetPeriod.year, locale)} ${targetPeriod.year}`;
+  const periods = useBudgetPeriods(
+    isCrossSide && targetPeriod !== null ? targetPeriod.year : null,
+  );
   const matchedBudget =
-    periods.data?.find(
-      (b) => b.month === targetPeriod.month && b.year === targetPeriod.year,
-    ) ?? null;
+    targetPeriod === null
+      ? null
+      : (periods.data?.find(
+          (b) => b.month === targetPeriod.month && b.year === targetPeriod.year,
+        ) ?? null);
   const isMissingBudget =
-    isCrossSide && periods.isSuccess && matchedBudget === null;
+    isCrossSide &&
+    targetPeriod !== null &&
+    periods.isSuccess &&
+    matchedBudget === null;
   const targetDetails = useBudgetDetails(
     isCrossSide ? (matchedBudget?.id ?? null) : null,
   );
+  const failedTargetRead = !isCrossSide
+    ? null
+    : ([settings, periods, targetDetails].find(
+        (read) => read.isError && read.data === undefined,
+      ) ?? null);
   const needsFx = isCrossSide && currency !== baseCurrency;
   const fxRate = useCurrencyRate(
     needsFx ? currency : baseCurrency,
@@ -246,25 +279,37 @@ export function TransferSheet({
         : t("netWorth.transfer.editTitle");
 
   async function save() {
+    if (isSubmitting.current) return;
+    const crossSidePayload =
+      transfer === undefined && isCrossSide
+        ? (crossSideAttempt.current ??
+          (matchedBudget === null
+            ? null
+            : {
+                ...crossSideTransactionCreate({
+                  accounts,
+                  draft,
+                  budgetId: matchedBudget.id,
+                  name: description,
+                  now,
+                  conversion: fxConversion,
+                }),
+                id: crossSideId,
+              }))
+        : null;
+    if (transfer === undefined && isCrossSide && crossSidePayload === null) {
+      return;
+    }
+    isSubmitting.current = true;
     setSaving(true);
     setFailed(false);
     try {
-      if (transfer === undefined) {
-        if (isCrossSide) {
-          if (matchedBudget === null) return;
-          await createCrossSideTransfer.mutateAsync(
-            crossSideTransactionCreate({
-              accounts,
-              draft,
-              budgetId: matchedBudget.id,
-              name: description,
-              now,
-              conversion: fxConversion,
-            }),
-          );
-        } else {
-          await createTransfer.mutateAsync(transferCreateBody(draft, now));
-        }
+      if (crossSidePayload !== null) {
+        crossSideAttempt.current = crossSidePayload;
+        setSubmittedCrossSide(crossSidePayload);
+        await createCrossSideTransfer.mutateAsync(crossSidePayload);
+      } else if (transfer === undefined) {
+        await createTransfer.mutateAsync(transferCreateBody(draft, now));
       } else {
         const changes = transferUpdateBody(draft, transfer, now);
         if (Object.keys(changes).length > 0) {
@@ -273,9 +318,21 @@ export function TransferSheet({
       }
       hapticSuccess();
       onDismiss();
-    } catch {
+    } catch (error) {
+      if (crossSidePayload !== null) {
+        // Refused, and nothing stored under its id: the form opens again so
+        // the values can be corrected.
+        if (isUnsavedCreate(error) && !hasUncertainAttempt.current) {
+          crossSideAttempt.current = null;
+          setSubmittedCrossSide(null);
+        } else {
+          hasUncertainAttempt.current = true;
+        }
+      }
       setFailed(true);
       setSaving(false);
+    } finally {
+      isSubmitting.current = false;
     }
   }
 
@@ -309,10 +366,18 @@ export function TransferSheet({
             <Button
               mode="contained"
               onPress={() => void save()}
-              disabled={!submittable || isSaving}
+              disabled={
+                (submittedCrossSide === null && !submittable) || isSaving
+              }
               loading={isSaving}
             >
-              {t(isEditing ? "netWorth.form.save" : "netWorth.transfer.submit")}
+              {submittedCrossSide !== null && hasFailed
+                ? t("common.retry")
+                : t(
+                    isEditing
+                      ? "netWorth.form.save"
+                      : "netWorth.transfer.submit",
+                  )}
             </Button>
             {isEditing && (
               <Button
@@ -332,115 +397,155 @@ export function TransferSheet({
           </>
         }
       >
-        <AmountField
-          isProminent
-          autoFocus={!isEditing}
-          label={t("netWorth.transfer.amount")}
-          amount={draft.amount}
-          currency={currency}
-          onChange={(amount) => setDraft((current) => ({ ...current, amount }))}
-        />
-        <Button
-          mode="outlined"
-          icon="calendar"
-          disabled={isCreationLine}
-          onPress={() => setPickingDate(true)}
-          accessibilityLabel={`${t("netWorth.transfer.date")}, ${formatRelativeDay(draft.day, now, locale)}`}
-        >
-          {formatRelativeDay(draft.day, now, locale)}
-        </Button>
-        <AccountField
-          testID="transfer-from"
-          label={t("netWorth.transfer.from")}
-          choices={fromChoices}
-          value={draft.fromId}
-          noneLabel={null}
-          disabled={areAccountsFixed}
-          valueLabel={areAccountsFixed ? deletedLabel : undefined}
-          onChange={(id) =>
-            id !== null &&
-            setDraft((current) =>
-              changeTransferFrom(current, accounts, id, transfer),
-            )
-          }
-        />
-        <AccountField
-          testID="transfer-to"
-          label={t("netWorth.transfer.to")}
-          choices={toChoices}
-          value={draft.toId}
-          noneLabel={null}
-          emptyLabel={
-            areAccountsFixed ? undefined : t("netWorth.transfer.noAccount")
-          }
-          disabled={areAccountsFixed}
-          valueLabel={areAccountsFixed ? deletedLabel : undefined}
-          onChange={(toId) =>
-            setDraft((current) => changeTransferTo(current, toId))
-          }
-        />
-        {hintText !== null && (
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {hintText}
-          </Text>
-        )}
-        {isCrossSide && (
+        {submittedCrossSide !== null ? (
+          <View style={styles.submitted}>
+            {hasFailed && (
+              <Text variant="bodyMedium">
+                {t("budgets.mutations.activity.retryUnchanged")}
+              </Text>
+            )}
+            <Text variant="titleMedium">{submittedCrossSide.name}</Text>
+            <Text variant="bodyMedium">
+              {t(`vocabulary.kind.${submittedCrossSide.kind}`)}
+            </Text>
+            <Text variant="headlineMedium">
+              {formatCurrency(
+                submittedCrossSide.originalAmount ?? submittedCrossSide.amount,
+                submittedCrossSide.originalCurrency ?? currency,
+              )}
+            </Text>
+            <Text variant="bodyMedium">
+              {formatRelativeDay(draft.day, now, locale)}
+            </Text>
+          </View>
+        ) : (
           <>
-            {isBudgetToSeparated && (
-              <View style={styles.kindSection}>
-                <Text
-                  variant="labelMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {t("netWorth.transfer.countedAs")}
-                </Text>
-                <SegmentedPicker
-                  value={draft.crossSideKind}
-                  accessibilityLabel={t("netWorth.transfer.countedAs")}
-                  onValueChange={(crossSideKind) =>
-                    setDraft((current) => ({ ...current, crossSideKind }))
-                  }
-                  buttons={[
-                    {
-                      value: "saving" as const,
-                      label: t("vocabulary.kind.saving"),
-                    },
-                    {
-                      value: "expense" as const,
-                      label: t("vocabulary.kind.expense"),
-                    },
-                  ]}
-                />
-              </View>
-            )}
-            <TextInput
-              testID="transfer-description"
-              mode="outlined"
-              label={t("netWorth.transfer.description")}
-              accessibilityLabel={t("netWorth.transfer.description")}
-              value={description}
-              onChangeText={(customDescription) =>
-                setDraft((current) => ({ ...current, customDescription }))
+            <AmountField
+              isProminent
+              autoFocus={!isEditing}
+              label={t("netWorth.transfer.amount")}
+              amount={draft.amount}
+              currency={currency}
+              onChange={(amount) =>
+                setDraft((current) => ({ ...current, amount }))
               }
-              maxLength={DESCRIPTION_MAX_LENGTH}
             />
-            {isMissingBudget && (
-              <FieldError visible>
-                {t("netWorth.transfer.missingBudget", {
-                  month: targetMonthLabel,
-                })}
-              </FieldError>
+            <Button
+              mode="outlined"
+              icon="calendar"
+              disabled={isCreationLine}
+              onPress={() => setPickingDate(true)}
+              accessibilityLabel={`${t("netWorth.transfer.date")}, ${formatRelativeDay(draft.day, now, locale)}`}
+            >
+              {formatRelativeDay(draft.day, now, locale)}
+            </Button>
+            <AccountField
+              testID="transfer-from"
+              label={t("netWorth.transfer.from")}
+              choices={fromChoices}
+              value={draft.fromId}
+              noneLabel={null}
+              disabled={areAccountsFixed}
+              valueLabel={areAccountsFixed ? deletedLabel : undefined}
+              onChange={(id) =>
+                id !== null &&
+                setDraft((current) =>
+                  changeTransferFrom(current, accounts, id, transfer),
+                )
+              }
+            />
+            <AccountField
+              testID="transfer-to"
+              label={t("netWorth.transfer.to")}
+              choices={toChoices}
+              value={draft.toId}
+              noneLabel={null}
+              emptyLabel={
+                areAccountsFixed ? undefined : t("netWorth.transfer.noAccount")
+              }
+              disabled={areAccountsFixed}
+              valueLabel={areAccountsFixed ? deletedLabel : undefined}
+              onChange={(toId) =>
+                setDraft((current) => changeTransferTo(current, toId))
+              }
+            />
+            {hintText !== null && (
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                {hintText}
+              </Text>
             )}
-            {isFxUnavailable && (
-              <FieldError visible>
-                {t("netWorth.transfer.fxUnavailable", {
-                  from: currency,
-                  to: baseCurrency,
-                })}
-              </FieldError>
+            {isCrossSide && (
+              <>
+                {isBudgetToSeparated && (
+                  <View style={styles.kindSection}>
+                    <Text
+                      variant="labelMedium"
+                      style={{ color: theme.colors.onSurfaceVariant }}
+                    >
+                      {t("netWorth.transfer.countedAs")}
+                    </Text>
+                    <SegmentedPicker
+                      value={draft.crossSideKind}
+                      accessibilityLabel={t("netWorth.transfer.countedAs")}
+                      onValueChange={(crossSideKind) =>
+                        setDraft((current) => ({ ...current, crossSideKind }))
+                      }
+                      buttons={[
+                        {
+                          value: "saving" as const,
+                          label: t("vocabulary.kind.saving"),
+                        },
+                        {
+                          value: "expense" as const,
+                          label: t("vocabulary.kind.expense"),
+                        },
+                      ]}
+                    />
+                  </View>
+                )}
+                <TextInput
+                  testID="transfer-description"
+                  mode="outlined"
+                  label={t("netWorth.transfer.description")}
+                  accessibilityLabel={t("netWorth.transfer.description")}
+                  value={description}
+                  onChangeText={(customDescription) =>
+                    setDraft((current) => ({ ...current, customDescription }))
+                  }
+                  maxLength={CROSS_SIDE_DESCRIPTION_MAX_LENGTH}
+                />
+                {isMissingBudget && (
+                  <FieldError visible>
+                    {t("netWorth.transfer.missingBudget", {
+                      month: targetMonthLabel,
+                    })}
+                  </FieldError>
+                )}
+                {failedTargetRead !== null && (
+                  <View>
+                    <FieldError visible>
+                      {t("budgets.detail.loadErrorTitle")}
+                    </FieldError>
+                    <Button
+                      mode="text"
+                      onPress={() => void failedTargetRead.refetch()}
+                    >
+                      {t("common.retry")}
+                    </Button>
+                  </View>
+                )}
+                {isFxUnavailable && (
+                  <FieldError visible>
+                    {t("netWorth.transfer.fxUnavailable", {
+                      from: currency,
+                      to: baseCurrency,
+                    })}
+                  </FieldError>
+                )}
+              </>
             )}
           </>
         )}
@@ -507,4 +612,5 @@ export function TransferSheet({
 
 const styles = StyleSheet.create({
   kindSection: { gap: SPACING.xs },
+  submitted: { gap: SPACING.sm },
 });

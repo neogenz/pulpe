@@ -86,7 +86,9 @@ const unsavedCreates = new WeakSet<object>();
  * does not prove that a changed retry was saved, and a goal withdrawal can
  * fail its balance check before the server even reaches the duplicate id.
  */
-async function createOnce(payload: TransactionCreate): Promise<Transaction> {
+export async function createOnce(
+  payload: TransactionCreate,
+): Promise<Transaction> {
   try {
     return await createTransaction(payload);
   } catch (error) {

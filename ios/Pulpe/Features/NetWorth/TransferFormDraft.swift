@@ -139,16 +139,32 @@ struct TransferFormDraft: Equatable {
         return crossSideKind == .expense ? .expense : .saving
     }
 
+    /// The server's limit on a movement name (`transactionCreateSchema.name`), in UTF-16 units like zod.
+    static let descriptionMaxLength = 100
+
+    /// `text` cut to `descriptionMaxLength`, never inside a character.
+    static func cappedDescription(_ text: String) -> String {
+        var length = 0
+        return String(text.prefix { character in
+            length += character.utf16.count
+            return length <= descriptionMaxLength
+        })
+    }
+
+    /// An account name can be as long as the limit itself, so the prefill is cut to it.
     func defaultDescription(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String {
         let locale = AppLocale.uiLocale(for: language)
+        let label: String
         if isBudgetToSeparated(accounts: accounts) {
             guard let name = accounts.first(where: { $0.id == toId })?.name, !name.isEmpty else { return "" }
-            return AppLocale.string("Virement vers \(name)", locale: locale)
+            label = AppLocale.string("Virement vers \(name)", locale: locale)
+        } else {
+            guard let name = accounts.first(where: { $0.id == fromId })?.name, !name.isEmpty else { return "" }
+            label = AccountSides.nameStartsWithVowel(name)
+                ? AppLocale.string("Virement d'\(name)", locale: locale)
+                : AppLocale.string("Virement de \(name)", locale: locale)
         }
-        guard let name = accounts.first(where: { $0.id == fromId })?.name, !name.isEmpty else { return "" }
-        return AccountSides.nameStartsWithVowel(name)
-            ? AppLocale.string("Virement d'\(name)", locale: locale)
-            : AppLocale.string("Virement de \(name)", locale: locale)
+        return Self.cappedDescription(label)
     }
 
     func resolvedDescription(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String {
@@ -190,9 +206,9 @@ struct TransferFormDraft: Equatable {
         else { return false }
         if isCrossSide(accounts: accounts) {
             guard targetBudgetId != nil else { return false }
-            guard !resolvedDescription(accounts: accounts, language: language)
-                .trimmingCharacters(in: .whitespaces).isEmpty
-            else { return false }
+            let description = resolvedDescription(accounts: accounts, language: language)
+                .trimmingCharacters(in: .whitespaces)
+            guard !description.isEmpty, description.utf16.count <= Self.descriptionMaxLength else { return false }
             if hasFxError { return false }
             if needsFx, convertedAmount == nil { return false }
         }

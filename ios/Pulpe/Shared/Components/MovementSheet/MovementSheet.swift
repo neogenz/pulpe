@@ -176,27 +176,20 @@ struct MovementSheet: View {
 
     /// Counterpart field (« Versée sur / Dette remboursée / Tiré de ») on free movements (PUL-396).
     var showsCounterpartField: Bool {
-        guard showsAccountField, context.editing?.sourceSavingsGoalId == nil else { return false }
-        if kind == .income {
-            guard isEditing, context.editing?.assetId != nil else { return false }
-        }
+        guard counterpartRule.applies(to: kind) else { return false }
         return AssetPickerField.isShown(
             flagEnabled: featureFlags.isNetWorthEnabled,
             choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
         )
     }
 
+    var counterpartRule: CounterpartRule {
+        CounterpartRule(editing: context.editing, showsAccountField: showsAccountField)
+    }
+
     func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
-        if newKind == .income, !(isEditing && context.editing?.assetId != nil) {
-            return nil
-        }
-        return AccountSides.keptCounterpart(
-            assetStore.netWorth?.assets ?? [],
-            from: (kind: oldKind, counterpartId: assetId),
-            to: (kind: newKind, accountId: accountId),
-            stored: context.editing.map {
-                StoredCounterpart(kind: $0.kind, accountId: $0.accountId, counterpartId: $0.assetId)
-            }
+        counterpartRule.kept(
+            assetId, accounts: assetStore.netWorth?.assets ?? [], from: oldKind, to: newKind, accountId: accountId
         )
     }
 

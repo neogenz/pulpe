@@ -119,6 +119,7 @@ type LedgerTransaction = Pick<
   accountId?: string | null;
   assetId?: string | null;
   budgetLineId?: string | null;
+  sourceSavingsGoalId?: string | null;
 };
 interface LedgerState {
   budgetLines: LedgerLine[];
@@ -309,7 +310,8 @@ function changes(before: EffectItem, after: EffectItem): boolean {
 /**
  * The month once `before` is replaced by `after`. A removed prévision frees its
  * reals with its account and counterpart, like the trigger
- * `carry_account_to_freed_transactions`.
+ * `carry_account_to_freed_transactions`: a goal withdrawal never takes the
+ * counterpart.
  */
 function applied(
   state: LedgerState,
@@ -329,7 +331,10 @@ function applied(
                 ...transaction,
                 budgetLineId: null,
                 accountId: stored?.accountId ?? null,
-                assetId: stored?.assetId ?? null,
+                assetId:
+                  transaction.sourceSavingsGoalId == null
+                    ? (stored?.assetId ?? null)
+                    : (transaction.assetId ?? null),
               }
             : transaction,
         );

@@ -2,7 +2,7 @@ import { effect, inject, Service, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { type Budget } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
-import { BudgetApi } from '../budget/budget-api';
+import { BudgetApi, toBudgetDetailsViewModel } from '../budget/budget-api';
 import { ClientKeyService } from '../encryption/client-key.service';
 import { DemoModeService } from '../demo/demo-mode.service';
 import { Logger } from '../logging/logger';
@@ -78,21 +78,14 @@ export class PreloadService {
     if (!currentBudget) return;
 
     // Prefetch current month's details (fire-and-forget, deduped)
-    // Transform to BudgetDetailsViewModel so the cache entry matches
-    // what BudgetDetailsStore expects from this key
     this.#budgetApi.cache
-      .prefetch(['budget', 'details', currentBudget.id], async () => {
-        const response = await firstValueFrom(
-          this.#budgetApi.getBudgetWithDetails$(currentBudget.id),
-        );
-        const viewModel = {
-          ...response.data.budget,
-          budgetLines: response.data.budgetLines,
-          transactions: response.data.transactions,
-          separatedAccounts: response.data.separatedAccounts,
-        };
-        return viewModel;
-      })
+      .prefetch(['budget', 'details', currentBudget.id], async () =>
+        toBudgetDetailsViewModel(
+          await firstValueFrom(
+            this.#budgetApi.getBudgetWithDetails$(currentBudget.id),
+          ),
+        ),
+      )
       .catch((error) => {
         this.#logger.warn(
           '[PreloadService] Failed to prefetch current month details',

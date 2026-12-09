@@ -3,7 +3,7 @@
 -- no asset), `enforce_transaction_asset_link` trigger (owner + debt expense-only),
 -- `carry_account_to_freed_transactions` copying both `account_id` and `asset_id`
 -- (including asset-only prévisions), `update_transaction_with_tags` persisting
--- `asset_id`, `list_asset_movements_for` / `list_asset_movements` returning
+-- `asset_id`, a postpone keeping `asset_id`, `list_asset_movements_for` / `list_asset_movements` returning
 -- `asset_id`-linked free movements (with or without `account_id`), and
 -- `ON DELETE SET NULL`.
 BEGIN;
@@ -83,6 +83,8 @@ DECLARE
   v_tx_both uuid := gen_random_uuid();
   v_tx_asset_only uuid := gen_random_uuid();
   v_tx_debt uuid := gen_random_uuid();
+  v_tx_postponed uuid := gen_random_uuid();
+  v_next_budget_id uuid := gen_random_uuid();
   v_updated public.transaction%ROWTYPE;
   v_listed text[];
 BEGIN
@@ -204,6 +206,26 @@ BEGIN
   PERFORM public.test_expect_refusal(format(
     $f$SELECT * FROM public.update_transaction_with_tags(%L, jsonb_build_object('asset_id', %L), ARRAY[]::uuid[])$f$,
     v_tx_both, v_other_asset_id), 'Asset access denied');
+
+  -- ---------- 4b. Postpone (same UPDATE as the repository) keeps asset_id ----------
+  INSERT INTO public.monthly_budget (id, user_id, template_id, month, year, description)
+  VALUES (v_next_budget_id, v_owner_id, v_template_id, 1, 2027, 'Janvier');
+  INSERT INTO public.transaction (id, budget_id, name, amount, kind, account_id, asset_id)
+  VALUES (v_tx_postponed, v_budget_id, 'Versement reporté', 'c', 'saving', v_compte_id, v_pilier_id);
+
+  UPDATE public.transaction
+  SET budget_id = v_next_budget_id, transaction_date = '2027-01-08 10:00+00'
+  WHERE id = v_tx_postponed AND budget_line_id IS NULL AND checked_at IS NULL;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.transaction
+    WHERE id = v_tx_postponed
+      AND budget_id = v_next_budget_id
+      AND account_id = v_compte_id
+      AND asset_id = v_pilier_id
+  ) THEN
+    RAISE EXCEPTION 'FAIL: postponing a free movement must keep its account_id and asset_id';
+  END IF;
 
   -- ---------- 5. carry_account_to_freed_transactions carries account_id AND asset_id ----------
   INSERT INTO public.budget_line (id, budget_id, name, amount, kind, recurrence, account_id, asset_id)

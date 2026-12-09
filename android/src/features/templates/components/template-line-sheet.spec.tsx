@@ -737,6 +737,35 @@ describe("Compte d'en face (PUL-392)", () => {
     });
   });
 
+  it("PUL-396 names the « Compte » by the way the money goes", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    expect(
+      view.getByRole("button", {
+        name: "netWorth.account.labelExpense, netWorth.account.none",
+      }),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("kind:saving"));
+    expect(
+      view.getByRole("button", {
+        name: "netWorth.account.labelSaving, netWorth.account.none",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("PUL-396 says « hors budget » once a separated account is the « Compte »", async () => {
+    const view = await render(<TemplateLineSheet {...baseProps} />);
+    await editFields(view);
+    expect(view.queryByText(/^budgets\.impact\.separatedNoteOther/)).toBeNull();
+
+    await openAccounts(view);
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+
+    expect(
+      view.getByText("budgets.impact.separatedNoteOther:Chantier Dupont"),
+    ).toBeTruthy();
+  });
+
   it("PUL-392 CA2 the counterpart list never offers the « Compte »", async () => {
     mockAccounts = { ...mockAccounts, defaultAccountId: COMPTE_COURANT };
     const view = await render(<TemplateLineSheet {...baseProps} />);

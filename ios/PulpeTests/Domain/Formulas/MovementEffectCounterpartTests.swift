@@ -234,4 +234,32 @@ struct MovementEffectCounterpartTests {
         #expect(result?.available == .init(before: 4000, after: 5000, delta: 1000))
         #expect(moves(result) == [])
     }
+
+    /// The server leaves the freed withdrawal on Compte courant only: the 500 is no longer drawn
+    /// from Chantier Dupont.
+    @Test
+    func pul396_deletingPlannedGoalWithdrawalFreesItsRealWithoutTheCounterpart() {
+        let retrait = Self.line(
+            "retrait", kind: .income, amount: 500,
+            accountId: "compte-courant", assetId: "chantier-dupont"
+        )
+        var retraitReal = Transaction(
+            id: "retrait-real", budgetId: "novembre", budgetLineId: "retrait", name: "retrait-real",
+            amount: 500, kind: .income, transactionDate: Self.checked, category: nil,
+            checkedAt: Self.checked, createdAt: Self.checked, updatedAt: Self.checked
+        )
+        retraitReal.sourceSavingsGoalId = "goal-voyage"
+
+        let result = effect(
+            lines: [retrait],
+            transactions: [retraitReal],
+            accounts: Self.book(courant: 4000, chantier: 21000),
+            before: Item(
+                type: .budgetLine, id: "retrait", kind: .income, amount: 500,
+                accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: nil
+            )
+        )
+
+        #expect(moves(result) == ["Chantier Dupont: 21000 -> 21500"])
+    }
 }

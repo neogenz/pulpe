@@ -167,7 +167,8 @@ extension MovementEffect {
     }
 
     /// The month once `before` is replaced by `after`. A removed prévision frees its reals with its
-    /// account and counterpart, like the trigger `carry_account_to_freed_transactions`.
+    /// account and counterpart, like the trigger `carry_account_to_freed_transactions`: a goal
+    /// withdrawal never takes the counterpart.
     private static func applied(_ state: Ledger, before: Item?, after: Item?) -> Ledger {
         var next = state
         let storedId = before?.id
@@ -181,7 +182,9 @@ extension MovementEffect {
                         var freed = transaction
                         freed.budgetLineId = nil
                         freed.accountId = stored?.accountId
-                        freed.assetId = stored?.assetId
+                        if transaction.sourceSavingsGoalId == nil {
+                            freed.assetId = stored?.assetId
+                        }
                         return freed
                     }
                 }

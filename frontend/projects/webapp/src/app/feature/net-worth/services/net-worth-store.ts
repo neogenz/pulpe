@@ -1,16 +1,18 @@
 import { computed, inject, Service } from '@angular/core';
 import { cachedMutation } from 'ngx-ziflux';
 import { firstValueFrom } from 'rxjs';
-import type {
-  Asset,
-  AssetCategory,
-  AssetCreate,
-  AssetTransferCreate,
-  AssetTransferUpdate,
-  AssetUpdate,
-  NetWorthTotals,
-  TransactionCreate,
+import {
+  API_ERROR_CODES,
+  type Asset,
+  type AssetCategory,
+  type AssetCreate,
+  type AssetTransferCreate,
+  type AssetTransferUpdate,
+  type AssetUpdate,
+  type NetWorthTotals,
+  type TransactionCreate,
 } from 'pulpe-shared';
+import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import {
   resolveAssetCategory,
@@ -142,9 +144,19 @@ export class NetWorthStore {
     );
   }
 
+  /** A retry of a write whose answer was lost finds its own id already saved: that is a success. */
   addCrossSideTransfer(transaction: TransactionCreate): Promise<void> {
     return this.#run(async () => {
-      await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+      try {
+        await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+      } catch (error) {
+        if (
+          !isApiError(error) ||
+          error.code !== API_ERROR_CODES.TRANSACTION_ALREADY_EXISTS
+        ) {
+          throw error;
+        }
+      }
       this.#budgetApi.cache.invalidate(['budget']);
     }, true);
   }

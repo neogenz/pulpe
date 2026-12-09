@@ -35,12 +35,19 @@ enum AccountLink {
     }
 
     /// Counterpart (`assetId`) PATCH on a free movement: editable (including on a linked income),
-    /// omitted on allocated movements, savings-goal withdrawals, or when the flag is off.
+    /// omitted on allocated movements, savings-goal withdrawals, or when the flag is off. A change
+    /// of nature always states the counterpart it keeps (`null` included), like `lineAssetChange`:
+    /// the server clears a counterpart the PATCH does not mention when the nature changes.
     static func onUpdateAsset(
-        lineId: String?, sourceSavingsGoalId: String?, initial: String?, current: String?, flagEnabled: Bool
+        lineId: String?,
+        sourceSavingsGoalId: String?,
+        from stored: (kind: TransactionKind, assetId: String?),
+        to edited: (kind: TransactionKind, assetId: String?),
+        flagEnabled: Bool
     ) -> String?? {
         guard flagEnabled, lineId == nil, sourceSavingsGoalId == nil else { return nil }
-        return assetLinkChange(initial: initial, current: current)
+        if edited.kind != stored.kind { return .some(edited.assetId) }
+        return assetLinkChange(initial: stored.assetId, current: edited.assetId)
     }
 }
 

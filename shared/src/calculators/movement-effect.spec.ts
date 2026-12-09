@@ -757,4 +757,39 @@ describe("movementEffect with an account « d'en face »", () => {
     });
     expect(result?.accounts).toEqual([]);
   });
+
+  it('PUL-396: deleting a planned goal withdrawal « tiré de » Chantier Dupont frees its real without the counterpart, like the trigger', () => {
+    const retrait = line('retrait', {
+      kind: 'income',
+      amount: 500,
+      accountId: 'compte-courant',
+      assetId: 'chantier-dupont',
+    });
+    const retraitReal = real('retrait-real', {
+      kind: 'income',
+      amount: 500,
+      budgetLineId: 'retrait',
+      sourceSavingsGoalId: 'goal-voyage',
+    });
+
+    const result = effect({
+      lines: [retrait],
+      reals: [retraitReal],
+      accounts: book({
+        'compte-courant': { latestValue: 4000 },
+        'chantier-dupont': { latestValue: 21000 },
+      }),
+      before: stored(retrait),
+    });
+
+    // The server leaves the freed withdrawal on Compte courant only: the 500 is
+    // no longer drawn from Chantier Dupont.
+    expect(
+      result?.accounts.map(({ name, before, after }) => ({
+        name,
+        before,
+        after,
+      })),
+    ).toEqual([{ name: 'Chantier Dupont', before: 21000, after: 21500 }]);
+  });
 });

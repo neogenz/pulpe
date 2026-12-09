@@ -281,5 +281,28 @@ describe('MovementEffectBlock', () => {
       expect(note).toContain('Versée sur');
       expect(text('[data-testid="movement-effect-reading"]')).toContain(note);
     });
+
+    it('shows the note as soon as the separated account is chosen, before any amount, with no verdict', () => {
+      render({ separatedAccountName: '3ème pilier', effect: null });
+
+      const note = text('[data-testid="movement-effect-separated-note"]');
+      expect(note).toContain('3ème pilier est séparé de ton budget');
+      expect(text('[data-testid="movement-effect-reading"]')).toBe(note);
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-verdict"]',
+        ),
+      ).toBeNull();
+    });
+
+    it('stays empty with no amount and no separated account', () => {
+      render({ separatedAccountName: null, effect: null });
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-block"]',
+        ),
+      ).toBeNull();
+    });
   });
 });

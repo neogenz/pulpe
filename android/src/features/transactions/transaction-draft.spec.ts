@@ -281,6 +281,91 @@ describe("buildTransactionUpdate", () => {
   });
 });
 
+describe("buildTransactionUpdate counterpart (PUL-396)", () => {
+  const pillar = "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d1c";
+  const brokerage = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+  // The server clears a counterpart the PATCH does not mention when the kind
+  // changes: Épargne → Dépense keeping « 3ème pilier » used to lose it.
+  it("states the kept counterpart when the kind changes", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), kind: "expense" },
+      existing,
+    );
+
+    expect(payload).toEqual({ kind: "expense", assetId: pillar });
+    expect(transactionUpdateSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("states « no counterpart » when the kind changes without one", () => {
+    const existing = transaction({ kind: "expense", assetId: null });
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), kind: "saving" },
+      existing,
+    );
+
+    expect(payload).toEqual({ kind: "saving", assetId: null });
+  });
+
+  it("sends a counterpart set on an unlinked movement", () => {
+    const existing = transaction({ kind: "saving", assetId: null });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), assetId: brokerage },
+        existing,
+      ),
+    ).toEqual({ assetId: brokerage });
+  });
+
+  it("sends null when the counterpart is cleared", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), assetId: null },
+        existing,
+      ),
+    ).toEqual({ assetId: null });
+  });
+
+  it("leaves an unchanged counterpart out when the kind stays", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), name: "Versement" },
+        existing,
+      ),
+    ).toEqual({ name: "Versement" });
+  });
+
+  it("never states a counterpart on an allocated movement or a goal withdrawal", () => {
+    const allocated = transaction({
+      kind: "saving",
+      budgetLineId: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    });
+    const withdrawal = transaction({
+      kind: "income",
+      sourceSavingsGoalId: "9d8e7f6a-5b4c-4d3e-8f9a-0b1c2d3e4f5a",
+    });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(allocated), kind: "expense" },
+        allocated,
+      ),
+    ).toEqual({ kind: "expense" });
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(withdrawal), assetId: pillar },
+        withdrawal,
+      ),
+    ).toEqual({});
+  });
+});
+
 describe("buildTransactionRestore", () => {
   it("puts back the same row, id included", () => {
     const deleted = transaction({

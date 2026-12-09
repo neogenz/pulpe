@@ -78,6 +78,11 @@ struct TransferFormSheet: View {
         isCrossSide && budgetListStore.hasLoadedOnce && targetBudgetId == nil
     }
 
+    /// Without the budget list the target month is unknown, so the button stays greyed out.
+    private var hasBudgetListFailed: Bool {
+        isCrossSide && !budgetListStore.hasLoadedOnce && budgetListStore.error != nil
+    }
+
     private var crossSideBaseAmount: Decimal? {
         guard let amount = draft.amount, amount > 0 else { return nil }
         return needsFx ? convertedAmount : amount
@@ -112,7 +117,7 @@ struct TransferFormSheet: View {
     var body: some View {
         SheetFormContainer(
             title: draft.title(),
-            isLoading: false,
+            isLoading: isSubmitting,
             focus: $focus,
             focusOrder: isCrossSide ? [.amount, .description] : [.amount]
         ) {
@@ -205,7 +210,7 @@ private extension TransferFormSheet {
                 hint: AppLocale.string("Description"),
                 text: Binding(
                     get: { draft.resolvedDescription(accounts: accounts) },
-                    set: { draft.customDescription = $0 }
+                    set: { draft.customDescription = TransferFormDraft.cappedDescription($0) }
                 ),
                 label: AppLocale.string("Description"),
                 accessibilityLabel: AppLocale.string("Description"),
@@ -223,6 +228,21 @@ private extension TransferFormSheet {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .accessibilityIdentifier("transferMissingBudgetError")
+        }
+        if hasBudgetListFailed {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                Text("Impossible de charger tes budgets pour le moment.")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.errorPrimary)
+                Spacer(minLength: 0)
+                Button("Réessayer") {
+                    Task { await budgetListStore.forceRefresh() }
+                }
+                .textLinkButtonStyle()
+            }
+            .padding(.horizontal, DesignTokens.Spacing.xs)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("transferBudgetListError")
         }
         if hasConversionFailed {
             Text(AppLocale.string(

@@ -915,6 +915,25 @@ describe('EditTransactionForm account field (PUL-378)', () => {
     expect(emitted[0].assetId).toBe(CHANTIER_DUPONT.id);
   });
 
+  it('keeps « Versée sur » and states it when an Épargne becomes a Dépense, so the server does not clear it', async () => {
+    const { component, emitted } = await setup(
+      makeTransaction({
+        kind: 'saving',
+        accountId: COMPTE_COURANT.id,
+        assetId: CHANTIER_DUPONT.id,
+      }),
+      { assets: [COMPTE_COURANT, CHANTIER_DUPONT] },
+    );
+
+    component['setKind']('expense');
+    await component.onSubmit();
+
+    expect(emitted[0]).toMatchObject({
+      kind: 'expense',
+      assetId: CHANTIER_DUPONT.id,
+    });
+  });
+
   it('shows editable « Tiré de » for a free income already linked to a separated account, and hides it when unlinked or withdrawn from a goal', async () => {
     const linkedIncome = await setup(
       makeTransaction({

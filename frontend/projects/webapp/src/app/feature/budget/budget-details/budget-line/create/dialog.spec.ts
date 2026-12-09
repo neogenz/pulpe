@@ -35,6 +35,18 @@ import {
 import type { Asset, SupportedCurrency, SupportedLocale } from 'pulpe-shared';
 import { AddBudgetLineDialog, type BudgetLineDialogData } from './dialog';
 
+const DIRECTIONAL_LABELS = {
+  expense: 'Payé depuis',
+  saving: 'Pris sur',
+  income: 'Reçu sur',
+} as const;
+const accountLabel = (root: HTMLElement) =>
+  (
+    root.querySelector(
+      'pulpe-account-picker-field:not([list="counterpart"]) mat-label',
+    )?.textContent ?? ''
+  ).trim();
+
 const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
 const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
@@ -580,6 +592,9 @@ describe('AddBudgetLineDialog', () => {
           'pulpe-account-picker-field mat-select',
         ),
       ).not.toBeNull();
+      expect(accountLabel(fixture.nativeElement)).toBe(
+        DIRECTIONAL_LABELS[fixture.componentInstance['model']().kind],
+      );
     });
 
     it('CA3: starts on « Aucun » and sends an explicit null accountId', async () => {

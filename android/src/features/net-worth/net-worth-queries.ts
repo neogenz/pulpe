@@ -11,7 +11,7 @@ import { useVaultStore } from "@/core/vault/vault-store";
 import { budgetKeys } from "@/features/budgets/budget-queries";
 import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { templateKeys } from "@/features/templates/template-queries";
-import { createTransaction } from "@/features/transactions/transaction-api";
+import { createOnce } from "@/features/transactions/transaction-mutations";
 import type { TransactionCreate } from "pulpe-shared";
 
 import { followAccounts } from "./follow-accounts";
@@ -169,17 +169,22 @@ export function useCreateTransfer() {
 /**
  * A cross-side transfer (`Budget ↔ Séparé`) writes a checked free movement:
  * actively invalidates `netWorthKeys.all` (via `useNetWorthMutation`, no
- * `refetchType: "none"`) AND the budget/goal reads (PUL-396).
+ * `refetchType: "none"`) AND the budget/goal reads (PUL-396). The payload
+ * carries a client id, so a retry after a lost answer reads the row back
+ * instead of moving the money twice; the reads are refreshed on a failure too,
+ * since it may have landed.
  */
 export function useCreateCrossSideTransfer() {
   return useNetWorthMutation(async (payload: TransactionCreate) => {
-    const record = await createTransaction(payload);
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: budgetKeys.details() }),
-      queryClient.invalidateQueries({ queryKey: budgetKeys.list() }),
-      queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-    ]);
-    return record;
+    try {
+      return await createOnce(payload);
+    } finally {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: budgetKeys.details() }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: goalKeys.all }),
+      ]);
+    }
   });
 }
 

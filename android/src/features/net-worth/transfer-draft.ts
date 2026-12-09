@@ -123,6 +123,9 @@ export function effectiveCrossSideKind(
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+/** The longest movement name the server takes (`transactionCreateSchema`). */
+export const CROSS_SIDE_DESCRIPTION_MAX_LENGTH = 100;
+
 export function crossSideDescription(
   t: Translate,
   accounts: readonly (SideAccount & { name: string })[],
@@ -130,6 +133,20 @@ export function crossSideDescription(
   isEditing: boolean,
 ): string {
   if (draft.customDescription !== null) return draft.customDescription;
+  // An account name may take the whole 100 characters, so the sentence
+  // around it is cut: `maxLength` does not shorten a value it is handed.
+  return prefilledDescription(t, accounts, draft, isEditing).slice(
+    0,
+    CROSS_SIDE_DESCRIPTION_MAX_LENGTH,
+  );
+}
+
+function prefilledDescription(
+  t: Translate,
+  accounts: readonly (SideAccount & { name: string })[],
+  draft: TransferDraft,
+  isEditing: boolean,
+): string {
   if (isBudgetToSeparatedDraft(accounts, draft, isEditing)) {
     const toName = accounts.find((account) => account.id === draft.toId)?.name;
     return toName ? t("netWorth.transfer.label.to", { name: toName }) : "";
@@ -161,9 +178,11 @@ export function canSubmitTransfer(
     draft.amount > 0;
   if (!baseValid) return false;
   if (crossSide !== undefined) {
+    const description = crossSide.description.trim();
     return (
       crossSide.hasTargetBudget &&
-      crossSide.description.trim().length > 0 &&
+      description.length > 0 &&
+      description.length <= CROSS_SIDE_DESCRIPTION_MAX_LENGTH &&
       crossSide.isFxReady
     );
   }

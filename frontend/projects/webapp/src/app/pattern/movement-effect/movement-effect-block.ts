@@ -192,18 +192,20 @@ const TEMPLATE_VERDICT_KEYS = {
           @if (view.monthLabel; as month) {
             {{ 'movementEffect.monthContext' | transloco: { month } }}.&ngsp;
           }
-          {{
-            (view.moves
-              ? 'movementEffect.aria.verdictFigures'
-              : 'movementEffect.aria.verdict'
-            )
-              | transloco
-                : {
-                    verdict: view.verdictKey | transloco: view.verdictParams,
-                    before: view.figures.before,
-                    after: view.figures.after,
-                  }
-          }}&ngsp;
+          @if (view.verdict; as verdict) {
+            {{
+              (verdict.moves
+                ? 'movementEffect.aria.verdictFigures'
+                : 'movementEffect.aria.verdict'
+              )
+                | transloco
+                  : {
+                      verdict: verdict.key | transloco: verdict.params,
+                      before: verdict.figures.before,
+                      after: verdict.figures.after,
+                    }
+            }}&ngsp;
+          }
           @if (view.separatedNote; as note) {
             {{ note.key | transloco: note.params }}&ngsp;
           }
@@ -223,16 +225,18 @@ const TEMPLATE_VERDICT_KEYS = {
               {{ 'movementEffect.monthContext' | transloco: { month } }}
             </p>
           }
-          <p
-            class="ph-no-capture font-medium"
-            data-testid="movement-effect-verdict"
-          >
-            {{ view.verdictKey | transloco: view.verdictParams }}
-          </p>
-          @if (view.moves) {
-            <p class="ph-no-capture tabular-nums">
-              {{ 'movementEffect.figures' | transloco: view.figures }}
+          @if (view.verdict; as verdict) {
+            <p
+              class="ph-no-capture font-medium"
+              data-testid="movement-effect-verdict"
+            >
+              {{ verdict.key | transloco: verdict.params }}
             </p>
+            @if (verdict.moves) {
+              <p class="ph-no-capture tabular-nums">
+                {{ 'movementEffect.figures' | transloco: verdict.figures }}
+              </p>
+            }
           }
           @if (view.separatedNote; as note) {
             <p
@@ -278,31 +282,46 @@ export class MovementEffectBlock {
   protected readonly view = computed(() => {
     const effect = this.effect();
     const available = effect?.available ?? this.templateEffect();
-    if (!available) return null;
+    const separatedName = this.separatedAccountName();
+    // Shown as soon as the account is chosen, before any amount, unless the
+    // movement does move « Disponible à dépenser ».
+    const separatedNote =
+      separatedName && (!available || available.delta === 0)
+        ? {
+            key: this.isIncome()
+              ? 'movementEffect.separatedNote.income'
+              : 'movementEffect.separatedNote.other',
+            params: { name: separatedName },
+          }
+        : null;
+    if (!available) {
+      return separatedNote
+        ? {
+            monthLabel: null,
+            verdict: null,
+            separatedNote,
+            pendingKey: null,
+            accounts: [],
+          }
+        : null;
+    }
     const base = this.#baseCurrency();
     const direction =
       available.delta < 0 ? 'down' : available.delta > 0 ? 'up' : 'same';
-    const separatedName = this.separatedAccountName();
     return {
       monthLabel: this.monthLabel(),
-      moves: direction !== 'same',
-      verdictKey: (effect ? VERDICT_KEYS : TEMPLATE_VERDICT_KEYS)[direction],
-      verdictParams: {
-        amount: formatEffectFigure(Math.abs(available.delta), base, base),
+      verdict: {
+        moves: direction !== 'same',
+        key: (effect ? VERDICT_KEYS : TEMPLATE_VERDICT_KEYS)[direction],
+        params: {
+          amount: formatEffectFigure(Math.abs(available.delta), base, base),
+        },
+        figures: {
+          before: formatEffectFigure(available.before, base, base),
+          after: formatEffectFigure(available.after, base, base),
+        },
       },
-      figures: {
-        before: formatEffectFigure(available.before, base, base),
-        after: formatEffectFigure(available.after, base, base),
-      },
-      separatedNote:
-        direction === 'same' && separatedName
-          ? {
-              key: this.isIncome()
-                ? 'movementEffect.separatedNote.income'
-                : 'movementEffect.separatedNote.other',
-              params: { name: separatedName },
-            }
-          : null,
+      separatedNote,
       pendingKey:
         effect?.onceChecked && effect.accounts.length > 0
           ? this.isIncome()
