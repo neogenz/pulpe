@@ -22,6 +22,8 @@ export const transactionFormDataSchema = z.strictObject({
   sourceSavingsGoalId: z.uuid().nullable().default(null),
   /** Envoyé seulement avec le flag `net_worth` allumé, `null` pour « Aucun ». Absent, la requête reste celle d'avant la fonctionnalité. */
   accountId: z.uuid().nullable().optional(),
+  /** Compte d'en face d'un mouvement libre (PUL-396), envoyé seulement avec le flag `net_worth` allumé. */
+  assetId: z.uuid().nullable().optional(),
 });
 
 export type TransactionFormData = z.input<typeof transactionFormDataSchema>;

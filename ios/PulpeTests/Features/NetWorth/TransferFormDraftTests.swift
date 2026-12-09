@@ -32,63 +32,67 @@ struct TransferFormDraftTests {
 
     @Test("CA1, CA2: from the account, « Vers » starts on the only other one and 600 moves both")
     func ca2_newTransfer() throws {
-        var draft = newDraft()
+        let twoAccounts = [Fixtures.courant, Fixtures.revolut]
+        var draft = newDraft(accounts: twoAccounts)
         draft.amount = 600
 
         #expect(draft.fromId == "compte-courant")
         #expect(draft.toId == "revolut")
-        #expect(draft.canSubmit(accounts: Fixtures.book, now: now, calendar: calendar))
-        #expect(figures(effect(draft)) == ["Compte courant 5000 4400", "Revolut 200 800"])
+        #expect(draft.canSubmit(accounts: twoAccounts, now: now, calendar: calendar))
+        #expect(figures(effect(draft, accounts: twoAccounts)) == ["Compte courant 5000 4400", "Revolut 200 800"])
         let body = try #require(draft.createBody(now: now, calendar: calendar))
         #expect(body == AssetTransferCreate(
             fromAssetId: "compte-courant", toAssetId: "revolut", amount: 600, transferredAt: nil
         ))
     }
 
-    @Test("CA4: picking « Vers » as « De » swaps them, and the hint says why Chantier Dupont is missing")
+    @Test("CA4: creation offers both sides with no side-restriction hint, and picking « Vers » as « De » swaps them")
     func ca4_swap() {
         var draft = newDraft()
+        draft.selectTo("revolut")
         draft.selectFrom("revolut", accounts: Fixtures.book)
 
         #expect(draft.fromId == "revolut")
         #expect(draft.toId == "compte-courant")
-        let hint = newDraft().toHint(accounts: Fixtures.book, language: .fr)
-        #expect(hint?.hasPrefix("Les comptes séparés du budget ne sont pas proposés.") == true)
-        #expect(hint?.contains("ajoute dans ton budget une dépense ou une épargne versée sur ce compte") == true)
+        #expect(newDraft().toHint(accounts: Fixtures.book, language: .fr) == nil)
     }
 
-    @Test("CA5: nothing to offer reads « Aucun compte possible » and the form cannot be submitted")
+    @Test("CA5: with no other account in the same currency, « Vers » is nil and the form cannot be submitted")
     func ca5_noAccountPossible() {
-        let alone = [Fixtures.courant, Fixtures.dupont, Fixtures.lyon]
+        let alone = [Fixtures.courant, Fixtures.lyon]
         var draft = newDraft(accounts: alone)
         draft.amount = 600
 
         #expect(draft.toId == nil)
         #expect(!draft.canSubmit(accounts: alone, now: now, calendar: calendar))
         #expect(draft.createBody(now: now, calendar: calendar) == nil)
-        #expect(draft.toHint(accounts: alone, language: .fr)?.hasPrefix("Les comptes séparés") == true)
+        #expect(draft.toHint(accounts: alone, language: .fr) == "Aucun autre compte en CHF.")
     }
 
-    @Test("CA6: from a separated account, the hint names it and offers an income")
-    func ca6_hintFromSeparated() {
-        let draft = newDraft(from: "chantier-dupont")
+    @Test("CA6: editing a transfer keeps the same-side hint, including elision for a separated account")
+    func ca6_editSideHints() {
+        let budgetEdit = TransferFormDraft(
+            editing: Fixtures.stored(600, from: "compte-courant", to: "revolut")
+        )
+        let budgetHint = budgetEdit.toHint(accounts: Fixtures.book, language: .fr)
+        #expect(budgetHint?.hasPrefix("Les comptes séparés du budget ne sont pas proposés.") == true)
+        #expect(budgetHint?.contains("ajoute dans ton budget une dépense ou une épargne versée sur ce compte") == true)
 
-        #expect(draft.toId == "chantier-martin")
-        #expect(draft.toHint(accounts: Fixtures.book, language: .fr)
+        let separatedEdit = TransferFormDraft(
+            editing: Fixtures.stored(600, from: "chantier-dupont", to: "chantier-martin")
+        )
+        #expect(separatedEdit.toHint(accounts: Fixtures.book, language: .fr)
             == "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, "
             + "ajoute un revenu tiré de Chantier Dupont.")
-    }
 
-    @Test("CA6: the income hint elides before a vowel, not before y")
-    func ca6_hintElision() {
-        func hint(_ name: String) -> String? {
+        func editHint(_ name: String) -> String? {
             let from = TestDataFactory.makeAsset(id: "sep", name: name, separatedFromBudget: true)
             let other = TestDataFactory.makeAsset(id: "bud", name: "Budget", separatedFromBudget: false)
-            return TransferFormDraft(from: "sep", accounts: [from, other], now: now)
+            return TransferFormDraft(editing: Fixtures.stored(100, from: "sep", to: "other"))
                 .toHint(accounts: [from, other], language: .fr)
         }
-        #expect(hint("Épargne projet")?.hasSuffix("ajoute un revenu tiré d'Épargne projet.") == true)
-        #expect(hint("Yuh")?.hasSuffix("ajoute un revenu tiré de Yuh.") == true)
+        #expect(editHint("Épargne projet")?.hasSuffix("ajoute un revenu tiré d'Épargne projet.") == true)
+        #expect(editHint("Yuh")?.hasSuffix("ajoute un revenu tiré de Yuh.") == true)
     }
 
     @Test("CA7: another currency is never offered, and the hint says so")
@@ -136,6 +140,7 @@ struct TransferFormDraftTests {
     @Test("CA10: a past day sends the start of that day, and Revolut reads « déjà compris »")
     func ca10_pastDay() throws {
         var draft = newDraft()
+        draft.selectTo("revolut")
         draft.amount = 600
         draft.day = Fixtures.date("2026-11-10T12:00:00Z")
 
@@ -152,6 +157,7 @@ struct TransferFormDraftTests {
     @Test("CA10: tomorrow cannot be submitted, and the date picker stops at today")
     func ca10_futureDay() {
         var draft = newDraft()
+        draft.selectTo("revolut")
         draft.amount = 600
         draft.day = Fixtures.date("2026-11-13T12:00:00Z")
 
@@ -248,5 +254,94 @@ struct TransferFormDraftTests {
         let plain = Fixtures.stored(600, from: "compte-courant", to: "revolut")
         #expect(TransferFormDraft(editing: plain).title(language: .fr) == "Modifier le virement")
         #expect(newDraft().title(language: .en) == "Record a transfer")
+    }
+
+    // MARK: - Cross-side (`Budget ↔ Séparé`, PUL-396)
+
+    @Test("PUL-396: Budget → Séparé defaults to saving, prefills description and builds TransactionCreate")
+    func crossSideBudgetToSeparated() throws {
+        var draft = newDraft(from: "compte-courant")
+        draft.selectTo("chantier-dupont")
+        draft.amount = 4500
+
+        #expect(draft.isCrossSide(accounts: Fixtures.book))
+        #expect(draft.isBudgetToSeparated(accounts: Fixtures.book))
+        #expect(draft.effectiveCrossSideKind(accounts: Fixtures.book) == .saving)
+        #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Virement vers Chantier Dupont")
+        #expect(!draft.canSubmit(accounts: Fixtures.book, now: now, calendar: calendar, targetBudgetId: nil))
+        #expect(draft.canSubmit(accounts: Fixtures.book, now: now, calendar: calendar, targetBudgetId: "budget-nov"))
+
+        draft.crossSideKind = .expense
+        draft.customDescription = "Versement travaux"
+        let body = try #require(draft.crossSideTransactionCreate(
+            accounts: Fixtures.book, budgetId: "budget-nov", now: now, calendar: calendar, language: .fr
+        ))
+        #expect(body.budgetId == "budget-nov")
+        #expect(body.name == "Versement travaux")
+        #expect(body.amount == 4500)
+        #expect(body.kind == .expense)
+        #expect(body.accountId == .some("compte-courant"))
+        #expect(body.assetId == "chantier-dupont")
+        #expect(body.transactionDate == now)
+        #expect(body.checkedAt == now)
+    }
+
+    @Test("PUL-396: Séparé → Budget creates an income with elided description and aligns past date on startOfDay")
+    func crossSideSeparatedToBudget() throws {
+        let epargne = TestDataFactory.makeAsset(
+            id: "epargne", name: "Épargne projet", latestValue: 10000, separatedFromBudget: true
+        )
+        let accounts = [Fixtures.courant, epargne]
+        var draft = TransferFormDraft(from: "epargne", accounts: accounts, now: now)
+        draft.amount = 2000
+        draft.day = Fixtures.date("2026-11-10T12:00:00Z")
+
+        #expect(draft.toId == "compte-courant")
+        #expect(draft.isCrossSide(accounts: accounts))
+        #expect(!draft.isBudgetToSeparated(accounts: accounts))
+        #expect(draft.effectiveCrossSideKind(accounts: accounts) == .income)
+        #expect(draft.resolvedDescription(accounts: accounts, language: .fr) == "Virement d'Épargne projet")
+
+        let body = try #require(draft.crossSideTransactionCreate(
+            accounts: accounts, budgetId: "budget-nov", now: now, calendar: calendar, language: .fr
+        ))
+        #expect(body.kind == .income)
+        #expect(body.accountId == .some("compte-courant"))
+        #expect(body.assetId == "epargne")
+        #expect(body.transactionDate == Fixtures.date("2026-11-09T23:00:00Z"))
+        #expect(body.checkedAt == Fixtures.date("2026-11-09T23:00:00Z"))
+    }
+
+    @Test("PUL-396: FX cross-side transfer blocks when rate is missing and attaches FX metadata when converted")
+    func crossSideFxConversion() throws {
+        let budgetEur = TestDataFactory.makeAsset(
+            id: "eur-budget", name: "Compte EUR", currency: .eur, latestValue: 2000, separatedFromBudget: false
+        )
+        let accounts = [budgetEur, Fixtures.lyon]
+        var draft = TransferFormDraft(from: "eur-budget", accounts: accounts, now: now)
+        draft.amount = 100
+
+        #expect(!draft.canSubmit(
+            accounts: accounts, now: now, calendar: calendar,
+            targetBudgetId: "budget-nov", needsFx: true, convertedAmount: nil, hasFxError: true
+        ))
+        #expect(draft.canSubmit(
+            accounts: accounts, now: now, calendar: calendar,
+            targetBudgetId: "budget-nov", needsFx: true, convertedAmount: 94, hasFxError: false
+        ))
+
+        let conversion = CurrencyConversion(
+            convertedAmount: 94, originalAmount: 100, originalCurrency: .eur,
+            targetCurrency: .chf, exchangeRate: 0.94
+        )
+        let body = try #require(draft.crossSideTransactionCreate(
+            accounts: accounts, budgetId: "budget-nov", now: now, calendar: calendar,
+            conversion: conversion, language: .fr
+        ))
+        #expect(body.amount == 94)
+        #expect(body.originalAmount == 100)
+        #expect(body.originalCurrency == .eur)
+        #expect(body.targetCurrency == .chf)
+        #expect(body.exchangeRate == 0.94)
     }
 }

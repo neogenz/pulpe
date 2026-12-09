@@ -12,6 +12,12 @@ import {
 import {
   canSubmitTransfer,
   changeTransferFrom,
+  changeTransferTo,
+  crossSideDescription,
+  crossSideTransactionCreate,
+  effectiveCrossSideKind,
+  isBudgetToSeparatedDraft,
+  isCrossSideDraft,
   newTransferDraft,
   storedTransferDraft,
   transferCreateBody,
@@ -21,6 +27,9 @@ import {
 } from "./transfer-draft";
 
 const accounts = transferAccounts();
+const twoBudgetAccounts = accounts.filter(
+  (a) => a.id === COMPTE_COURANT || a.id === REVOLUT,
+);
 const now = new Date(2026, 10, 12, 10);
 const stored: AssetTransfer = {
   id: "00000000-0000-4000-8000-0000000000f1",
@@ -32,20 +41,22 @@ const stored: AssetTransfer = {
 };
 
 describe("a new transfer (PUL-393 CA2)", () => {
-  it("starts on the account it was noted from, Vers prefilled, today", () => {
-    const draft = newTransferDraft(accounts, COMPTE_COURANT, now);
+  it("starts on the account it was noted from, Vers prefilled when only one other account shares its currency", () => {
+    const draft = newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now);
 
     expect(draft).toEqual({
       amount: null,
       day: now,
       fromId: COMPTE_COURANT,
       toId: REVOLUT,
+      crossSideKind: "saving",
+      customDescription: null,
     });
   });
 
   it("sends the accounts and the amount, no instant for today", () => {
     const draft = {
-      ...newTransferDraft(accounts, COMPTE_COURANT, now),
+      ...newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now),
       amount: 600,
     };
 
@@ -58,7 +69,7 @@ describe("a new transfer (PUL-393 CA2)", () => {
 
   it("CA10 sends the start of a past day in local time", () => {
     const draft = {
-      ...newTransferDraft(accounts, COMPTE_COURANT, now),
+      ...newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now),
       amount: 600,
       day: new Date(2026, 10, 10, 15, 30),
     };
@@ -83,7 +94,10 @@ describe("the instant of a day (CA10)", () => {
 
 describe("changing « De » (CA4, CA7)", () => {
   it("swaps the two accounts when De takes the Vers", () => {
-    const draft = newTransferDraft(accounts, COMPTE_COURANT, now);
+    const draft = changeTransferTo(
+      newTransferDraft(accounts, COMPTE_COURANT, now),
+      REVOLUT,
+    );
 
     expect(changeTransferFrom(draft, accounts, REVOLUT)).toMatchObject({
       fromId: REVOLUT,
@@ -91,10 +105,10 @@ describe("changing « De » (CA4, CA7)", () => {
     });
   });
 
-  it("falls back to the only account of the new side", () => {
-    const draft = newTransferDraft(accounts, COMPTE_COURANT, now);
+  it("falls back to the only account of the new side when editing a stored transfer", () => {
+    const draft = storedTransferDraft(stored);
 
-    expect(changeTransferFrom(draft, accounts, DUPONT)).toMatchObject({
+    expect(changeTransferFrom(draft, accounts, DUPONT, stored)).toMatchObject({
       fromId: DUPONT,
       toId: MARTIN,
     });
@@ -129,7 +143,7 @@ describe("changing « De » (CA4, CA7)", () => {
 });
 
 describe("what can be saved", () => {
-  const draft = newTransferDraft(accounts, COMPTE_COURANT, now);
+  const draft = newTransferDraft(twoBudgetAccounts, COMPTE_COURANT, now);
 
   it("needs a Vers and an amount above zero", () => {
     expect(canSubmitTransfer({ ...draft, amount: 600 })).toBe(true);
@@ -218,6 +232,93 @@ describe("editing a transfer (CA8)", () => {
       amount: 600,
       transferredAt: now.toISOString(),
       isCreation: false,
+    });
+  });
+});
+
+describe("cross-side transfers (Budget ↔ Separated, PUL-396)", () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    jest
+      .requireActual("@/core/i18n/i18n")
+      .translateForLocale("fr", key, options);
+
+  it("Budget → Separated defaults to saving, prefills description, and builds a checked TransactionCreate", () => {
+    const draft = {
+      ...changeTransferTo(
+        newTransferDraft(accounts, COMPTE_COURANT, now),
+        DUPONT,
+      ),
+      amount: 4500,
+    };
+
+    expect(isCrossSideDraft(accounts, draft, false)).toBe(true);
+    expect(isBudgetToSeparatedDraft(accounts, draft, false)).toBe(true);
+    expect(effectiveCrossSideKind(accounts, draft, false)).toBe("saving");
+    expect(crossSideDescription(t, accounts, draft, false)).toBe(
+      "Virement vers Chantier Dupont",
+    );
+    expect(
+      canSubmitTransfer(draft, false, {
+        hasTargetBudget: false,
+        description: "Virement vers Chantier Dupont",
+        isFxReady: true,
+      }),
+    ).toBe(false);
+
+    const payload = crossSideTransactionCreate({
+      accounts,
+      draft: { ...draft, crossSideKind: "expense" },
+      budgetId: "budget-nov",
+      name: "Versement travaux",
+      now,
+      conversion: null,
+    });
+    expect(payload).toEqual({
+      budgetId: "budget-nov",
+      name: "Versement travaux",
+      amount: 4500,
+      kind: "expense",
+      accountId: COMPTE_COURANT,
+      assetId: DUPONT,
+      transactionDate: now.toISOString(),
+      checkedAt: now.toISOString(),
+    });
+  });
+
+  it("Separated → Budget creates an income with elided description and aligns past date on startOfDay", () => {
+    const epargneAccounts = accounts.map((a) =>
+      a.id === DUPONT ? { ...a, name: "Épargne projet" } : a,
+    );
+    const past = new Date(2026, 10, 10, 15);
+    const draft = {
+      ...changeTransferTo(
+        newTransferDraft(epargneAccounts, DUPONT, now),
+        COMPTE_COURANT,
+      ),
+      amount: 2000,
+      day: past,
+    };
+
+    expect(effectiveCrossSideKind(epargneAccounts, draft, false)).toBe(
+      "income",
+    );
+    expect(crossSideDescription(t, epargneAccounts, draft, false)).toBe(
+      "Virement d'Épargne projet",
+    );
+    const payload = crossSideTransactionCreate({
+      accounts: epargneAccounts,
+      draft,
+      budgetId: "budget-nov",
+      name: "Virement d'Épargne projet",
+      now,
+      conversion: null,
+    });
+    expect(payload).toMatchObject({
+      kind: "income",
+      accountId: COMPTE_COURANT,
+      assetId: DUPONT,
+      transactionDate: new Date(2026, 10, 10).toISOString(),
+      checkedAt: new Date(2026, 10, 10).toISOString(),
     });
   });
 });

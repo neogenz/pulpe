@@ -58,6 +58,7 @@ function movement(over: Partial<TransactionDecrypted>): TransactionDecrypted {
     budgetId: 'budget-1',
     budgetLineId: null,
     accountId: null,
+    assetId: null,
     name: 'Mouvement',
     amount: 0,
     originalAmount: null,

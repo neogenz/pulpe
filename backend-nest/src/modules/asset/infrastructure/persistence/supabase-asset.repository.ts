@@ -253,12 +253,19 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     });
     const freeMovements = rows.flatMap((row): FreeMovement[] => {
       if (row.movement !== 'free' || !row.id || !row.kind) return [];
-      if (!row.amount || !row.account_id || !row.checked_at) return [];
+      if (
+        !row.amount ||
+        (!row.account_id && !row.asset_id) ||
+        !row.checked_at
+      ) {
+        return [];
+      }
       return [
         {
           id: row.id,
           name: row.name ?? '',
           accountId: row.account_id,
+          assetId: row.asset_id,
           kind: row.kind,
           amount: decrypt(row.amount),
           checkedAt: row.checked_at,
@@ -299,13 +306,13 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
         supabase
           .from('transaction')
           .select(
-            'id, kind, amount, checked_at, monthly_budget!inner(month, year, user_id)',
+            'id, kind, amount, checked_at, account_id, asset_id, monthly_budget!inner(month, year, user_id)',
           )
           .eq('monthly_budget.month', month)
           .eq('monthly_budget.year', year)
           .eq('monthly_budget.user_id', userId)
           .is('budget_line_id', null)
-          .eq('account_id', assetId)
+          .or(`account_id.eq.${assetId},asset_id.eq.${assetId}`)
           .order('id', { ascending: true })
           .range(from, to),
       ).catch(failed),
@@ -340,7 +347,8 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
             {
               kind: row.kind,
               amount: decrypt(row.amount),
-              accountId: assetId,
+              accountId: row.account_id,
+              assetId: row.asset_id,
               checkedAt: row.checked_at,
             },
           ]

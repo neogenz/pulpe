@@ -892,4 +892,77 @@ describe('EditTransactionForm account field (PUL-378)', () => {
       'Chantier Dupont : 15’000 → 20’000',
     ]);
   });
+
+  it('shows « Versée sur » for a free saving and persists assetId updates', async () => {
+    const { fixture, component, emitted } = await setup(
+      makeTransaction({
+        kind: 'saving',
+        accountId: COMPTE_COURANT.id,
+        assetId: null,
+      }),
+      { assets: [COMPTE_COURANT, CHANTIER_DUPONT] },
+    );
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="counterpart-picker-select"]',
+      ),
+    ).not.toBeNull();
+
+    component['model'].update((m) => ({ ...m, assetId: CHANTIER_DUPONT.id }));
+    await component.onSubmit();
+
+    expect(emitted[0].assetId).toBe(CHANTIER_DUPONT.id);
+  });
+
+  it('shows editable « Tiré de » for a free income already linked to a separated account, and hides it when unlinked or withdrawn from a goal', async () => {
+    const linkedIncome = await setup(
+      makeTransaction({
+        kind: 'income',
+        accountId: COMPTE_COURANT.id,
+        assetId: CHANTIER_DUPONT.id,
+      }),
+      { assets: [COMPTE_COURANT, CHANTIER_DUPONT] },
+    );
+    expect(
+      linkedIncome.fixture.nativeElement.querySelector(
+        '[data-testid="counterpart-picker-select"]',
+      ),
+    ).not.toBeNull();
+
+    linkedIncome.component['model'].update((m) => ({ ...m, assetId: null }));
+    await linkedIncome.component.onSubmit();
+    expect(linkedIncome.emitted[0].assetId).toBeNull();
+
+    const unlinkedIncome = await setup(
+      makeTransaction({
+        kind: 'income',
+        accountId: COMPTE_COURANT.id,
+        assetId: null,
+      }),
+      { assets: [COMPTE_COURANT, CHANTIER_DUPONT] },
+    );
+    expect(
+      unlinkedIncome.fixture.nativeElement.querySelector(
+        '[data-testid="counterpart-picker-select"]',
+      ),
+    ).toBeNull();
+
+    const goalWithdrawal = await setup(
+      makeTransaction({
+        kind: 'income',
+        accountId: COMPTE_COURANT.id,
+        assetId: null,
+        sourceSavingsGoalId: '00000000-0000-4000-8000-0000000000a1',
+      }),
+      { assets: [COMPTE_COURANT, CHANTIER_DUPONT] },
+    );
+    expect(
+      goalWithdrawal.fixture.nativeElement.querySelector(
+        '[data-testid="counterpart-picker-select"]',
+      ),
+    ).toBeNull();
+    await goalWithdrawal.component.onSubmit();
+    expect(goalWithdrawal.emitted[0]).not.toHaveProperty('assetId');
+  });
 });

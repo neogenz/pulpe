@@ -27,6 +27,8 @@ export interface TransactionDraft {
    * create schema refuses both declarations at once.
    */
   sourceSavingsGoalId: string | null;
+  /** The counterpart account (« Versée sur / Dette remboursée / Tiré de ») on a free movement (PUL-396). */
+  assetId: string | null;
 }
 
 /**
@@ -57,6 +59,9 @@ export function buildTransactionPayload(
     ...(draft.tagIds.length > 0 ? { tagIds: draft.tagIds } : {}),
     ...(draft.kind === "income" && draft.sourceSavingsGoalId !== null
       ? { sourceSavingsGoalId: draft.sourceSavingsGoalId }
+      : {}),
+    ...(draft.kind !== "income" && draft.assetId !== null
+      ? { assetId: draft.assetId }
       : {}),
   };
 }
@@ -137,6 +142,7 @@ export function transactionDraftFrom(
     isChecked: transaction.checkedAt !== null,
     tagIds: transaction.tagIds ?? [],
     sourceSavingsGoalId: transaction.sourceSavingsGoalId ?? null,
+    assetId: transaction.assetId ?? null,
   };
 }
 
@@ -180,6 +186,11 @@ export function buildTransactionUpdate(
     ...(haveSameTags(draft.tagIds, transaction.tagIds ?? [])
       ? {}
       : { tagIds: draft.tagIds }),
+    ...(transaction.budgetLineId === null &&
+    transaction.sourceSavingsGoalId == null &&
+    draft.assetId !== (transaction.assetId ?? null)
+      ? { assetId: draft.assetId }
+      : {}),
   };
 }
 
@@ -239,7 +250,13 @@ export function buildTransactionRestore(
     ...(transaction.budgetLineId !== null
       ? { budgetLineId: transaction.budgetLineId }
       : isNetWorthEnabled
-        ? { accountId: transaction.accountId ?? null }
+        ? {
+            accountId: transaction.accountId ?? null,
+            ...(transaction.assetId != null &&
+            transaction.sourceSavingsGoalId == null
+              ? { assetId: transaction.assetId }
+              : {}),
+          }
         : {}),
     ...(transaction.tagIds !== undefined && transaction.tagIds.length > 0
       ? { tagIds: transaction.tagIds }

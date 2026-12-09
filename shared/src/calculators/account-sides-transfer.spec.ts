@@ -4,6 +4,7 @@ import type { SupportedCurrency } from '../../schemas.js';
 import {
   accountChoices,
   isAccountOffered,
+  isCrossSideTransfer,
   keptTransferTo,
   nameStartsWithVowel,
   offersBudgetFunding,
@@ -189,6 +190,64 @@ describe('accountChoices: transferTo', () => {
     expect(offered(ACCOUNTS, 'compte-courant', 'ancien')).toBe(true);
     expect(offered(ACCOUNTS, 'compte-courant', 'chantier-lyon')).toBe(false);
     expect(offered(ACCOUNTS, 'compte-courant', 'compte-courant')).toBe(false);
+  });
+  it('PUL-396: allowCrossSide offers active own accounts of the same currency on both sides', () => {
+    const fromBudget = accountChoices(ACCOUNTS, {
+      list: 'transferTo',
+      fromId: 'compte-courant',
+      allowCrossSide: true,
+    });
+    expect(ids(fromBudget.own)).toEqual(['revolut']);
+    expect(fromBudget.owe).toEqual([]);
+    expect(ids(fromBudget.separated)).toEqual([
+      'chantier-dupont',
+      'chantier-martin',
+    ]);
+    expect(transferToHint(ACCOUNTS, 'compte-courant', true)).toBeNull();
+
+    const fromSeparated = accountChoices(ACCOUNTS, {
+      list: 'transferTo',
+      fromId: 'chantier-dupont',
+      allowCrossSide: true,
+    });
+    expect(ids(fromSeparated.own)).toEqual(['compte-courant', 'revolut']);
+    expect(fromSeparated.owe).toEqual([]);
+    expect(ids(fromSeparated.separated)).toEqual(['chantier-martin']);
+    expect(transferToHint(ACCOUNTS, 'chantier-dupont', true)).toBeNull();
+
+    expect(transferToHint(ACCOUNTS, 'chantier-lyon', true)).toEqual({
+      kind: 'noOtherInCurrency',
+      currency: 'EUR',
+    });
+  });
+
+  it('PUL-396: allowCrossSide keeps cross-side destination and swaps across sides', () => {
+    expect(
+      keptTransferTo(ACCOUNTS, {
+        fromId: 'chantier-dupont',
+        toId: 'compte-courant',
+        previousFromId: 'compte-courant',
+        allowCrossSide: true,
+      }),
+    ).toBe('compte-courant');
+    expect(
+      keptTransferTo(ACCOUNTS, {
+        fromId: 'chantier-dupont',
+        toId: 'chantier-dupont',
+        previousFromId: 'compte-courant',
+        allowCrossSide: true,
+      }),
+    ).toBe('compte-courant');
+    expect(
+      isCrossSideTransfer(ACCOUNTS, 'compte-courant', 'chantier-dupont'),
+    ).toBe(true);
+    expect(isCrossSideTransfer(ACCOUNTS, 'compte-courant', 'revolut')).toBe(
+      false,
+    );
+    expect(
+      isCrossSideTransfer(ACCOUNTS, 'chantier-dupont', 'chantier-martin'),
+    ).toBe(false);
+    expect(isCrossSideTransfer(ACCOUNTS, 'compte-courant', null)).toBe(false);
   });
 });
 

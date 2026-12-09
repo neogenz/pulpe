@@ -135,6 +135,32 @@ describe("the account lines of the impact block", () => {
       ).props.accessible,
     ).toBe(true);
   });
+
+  it("PUL-396: renders eyebrow and separatedNote visually and inside accessibilityLabel", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          eyebrow="Budget · novembre 2026"
+          title="Ton disponible ne bouge pas"
+          tone="neutral"
+          separatedNote="3ème pilier est séparé de ton budget — ce mouvement reste hors budget."
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByText("Budget · novembre 2026")).toBeTruthy();
+    expect(
+      view.getByText(
+        "3ème pilier est séparé de ton budget — ce mouvement reste hors budget.",
+      ),
+    ).toBeTruthy();
+    expect(
+      view.getByLabelText(
+        "Budget · novembre 2026, Ton disponible ne bouge pas, 3ème pilier est séparé de ton budget — ce mouvement reste hors budget.",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe("the account lines of a transfer (PUL-393 CA10)", () => {

@@ -33,8 +33,9 @@ enum AccountListRequest: Hashable, Sendable {
     case counterpart(kind: TransactionKind, accountId: String?, selectedId: String?)
     /// « De » of a transfer: my own accounts, both sides.
     case transferFrom(selectedId: String?)
-    /// « Vers »: my own accounts of the same side and currency as « De ».
-    case transferTo(fromId: String?, selectedId: String?)
+    /// « Vers »: my own accounts of the same currency as « De »; both sides when `allowCrossSide`
+    /// is `true` (creation, PUL-396), same side otherwise (editing an existing `asset_transfer`).
+    case transferTo(fromId: String?, selectedId: String?, allowCrossSide: Bool = false)
     /// « Cet argent est sur un de tes comptes ? » (CA13), on a new account.
     case creationSource(currency: SupportedCurrency, direction: AssetDirection, separated: Bool, value: Decimal)
     /// « Son argent est sur » (PUL-388): the budget's own accounts a separated account's money can be on.
@@ -152,7 +153,7 @@ enum AccountSides {
         case let .reconcile(budgetCurrency): currency = budgetCurrency
         case let .counterpart(_, _, id): selectedId = id
         case let .transferFrom(id): selectedId = id
-        case let .transferTo(_, id): selectedId = id
+        case let .transferTo(_, id, _): selectedId = id
         case .creationSource, .holdingAccount: return creationChoices(accounts, request: request)
         }
         let offered = accounts.filter {
@@ -165,8 +166,10 @@ enum AccountSides {
             )
         }
         if case .transferFrom = request { return ownChoices(offered) }
-        if case let .transferTo(fromId, selectedId) = request {
-            return transferToChoices(accounts, offered: offered, fromId: fromId, selectedId: selectedId)
+        if case let .transferTo(fromId, selectedId, allowCrossSide) = request {
+            return transferToChoices(
+                accounts, offered: offered, fromId: fromId, selectedId: selectedId, allowCrossSide: allowCrossSide
+            )
         }
         let budgetSide = offered.filter { !$0.separatedFromBudget }
         let separated = offered.filter { $0.separatedFromBudget && (currency == nil || $0.direction == .own) }

@@ -167,7 +167,8 @@ function matchesSubmittedCreate(
       ((written.sourceSavingsGoalId ?? null) ===
         (payload.sourceSavingsGoalId ?? null) &&
         (payload.sourceSavingsGoalId !== undefined ||
-          written.sourceSavingsGoalName == null))) &&
+          written.sourceSavingsGoalName == null) &&
+        (written.assetId ?? null) === (payload.assetId ?? null))) &&
     writtenTags.length === submittedTags.length &&
     submittedTags.every((id, index) => writtenTags[index] === id) &&
     (written.originalAmount ?? null) ===

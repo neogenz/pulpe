@@ -17,6 +17,7 @@ const mockTransactionEntity: Transaction = {
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   amount: 50,
   name: 'Restaurant',
   kind: 'expense',
@@ -642,6 +643,144 @@ describe('CreateTransactionUseCase', () => {
       await useCase.execute(restaurant, mockUser);
 
       expect(mockRepo.insert.mock.calls[0][0].accountId).toBeNull();
+    });
+  });
+
+  describe('counterpart assetId (PUL-396)', () => {
+    const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
+
+    it('persists assetId on a free saving or income cross-side movement', async () => {
+      await useCase.execute(
+        {
+          budgetId: '123e4567-e89b-12d3-a456-426614174001',
+          name: 'Virement vers 3ème pilier',
+          amount: 4500,
+          kind: 'saving',
+          accountId: budgetAccountId,
+          assetId: CHANTIER_ID,
+          checkedAt: '2026-12-08T10:00:00.000Z',
+        },
+        mockUser,
+      );
+
+      expect(mockRepo.insert.mock.calls[0][0]).toMatchObject({
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+      });
+
+      await useCase.execute(
+        {
+          budgetId: '123e4567-e89b-12d3-a456-426614174001',
+          name: 'Virement de 3ème pilier',
+          amount: 2000,
+          kind: 'income',
+          accountId: budgetAccountId,
+          assetId: CHANTIER_ID,
+          checkedAt: '2026-12-08T10:00:00.000Z',
+        },
+        mockUser,
+      );
+
+      expect(mockRepo.insert.mock.calls[1][0]).toMatchObject({
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+      });
+    });
+
+    it('leaves accountId null when defaultAccountId equals assetId', async () => {
+      mockUserRepo.findDefaultAccountId.mockResolvedValue(budgetAccountId);
+
+      await useCase.execute(
+        {
+          budgetId: '123e4567-e89b-12d3-a456-426614174001',
+          name: 'Épargne',
+          amount: 500,
+          kind: 'saving',
+          assetId: budgetAccountId,
+        },
+        mockUser,
+      );
+
+      expect(mockRepo.insert.mock.calls[0][0]).toMatchObject({
+        accountId: null,
+        assetId: budgetAccountId,
+      });
+    });
+
+    it('forces assetId to null on an allocated transaction', async () => {
+      mockRepo.fetchBudgetLineForAllocation.mockResolvedValueOnce({
+        id: 'line-1',
+        budgetId: '123e4567-e89b-12d3-a456-426614174001',
+        kind: 'expense',
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        {
+          budgetId: '123e4567-e89b-12d3-a456-426614174001',
+          budgetLineId: 'line-1',
+          name: 'Courses',
+          amount: 80,
+          kind: 'expense',
+          assetId: CHANTIER_ID,
+        },
+        mockUser,
+      );
+
+      expect(mockRepo.insert.mock.calls[0][0]).toMatchObject({
+        accountId: null,
+        assetId: null,
+      });
+    });
+
+    it('refuses sourceSavingsGoalId combined with assetId', async () => {
+      await expect(
+        useCase.execute(
+          {
+            budgetId: '123e4567-e89b-12d3-a456-426614174001',
+            name: 'Retrait',
+            amount: 500,
+            kind: 'income',
+            sourceSavingsGoalId: '123e4567-e89b-42d3-a456-000000000099',
+            assetId: CHANTIER_ID,
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
+      expect(mockRepo.insert).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unoffered counterpart (same account or budget own on expense)', async () => {
+      await expect(
+        useCase.execute(
+          {
+            budgetId: '123e4567-e89b-12d3-a456-426614174001',
+            name: 'Self',
+            amount: 100,
+            kind: 'saving',
+            accountId: budgetAccountId,
+            assetId: budgetAccountId,
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+
+      await expect(
+        useCase.execute(
+          {
+            budgetId: '123e4567-e89b-12d3-a456-426614174001',
+            name: 'Dépense vers budget',
+            amount: 100,
+            kind: 'expense',
+            accountId: budgetAccountId,
+            assetId: '123e4567-e89b-42d3-a456-000000000002',
+          },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
     });
   });
 

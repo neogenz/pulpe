@@ -156,8 +156,7 @@ struct EditTemplateLineSheet: View {
                 }
             }
             AccountPickerField(
-                selection: $accountId,
-                link: Self.linkedAssetId(kind: kind, assetId: assetId)
+                selection: $accountId, kind: kind, link: Self.linkedAssetId(kind: kind, assetId: assetId)
             )
             if let impact = availableImpact {
                 ImpactBlock(
@@ -167,6 +166,9 @@ struct EditTemplateLineSheet: View {
                     currency: userSettingsStore.currency,
                     tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
                     showsFigures: impact.delta != 0,
+                    separatedNote: assetStore.separatedAccountNote(
+                        for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
+                    ),
                     titleFigure: impact.delta == 0 ? nil : abs(impact.delta).asAmount(for: userSettingsStore.currency)
                 )
             }

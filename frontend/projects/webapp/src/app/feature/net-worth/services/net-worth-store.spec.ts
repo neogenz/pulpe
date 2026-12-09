@@ -4,6 +4,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import type { Asset, NetWorth } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
+import { BudgetApi } from '@core/budget';
 import { createMockDataCache } from '@core/testing';
 import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
@@ -54,13 +55,23 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('NetWorthStore', () => {
   const cache = createMockDataCache();
+  const budgetCache = createMockDataCache();
   let api: Record<string, ReturnType<typeof vi.fn>>;
+  let budgetApi: { createTransaction$: ReturnType<typeof vi.fn> };
   let store: NetWorthStore;
 
   beforeEach(() => {
     cache.get.mockReturnValue(null);
     cache.set.mockClear();
     cache.invalidate.mockClear();
+    budgetCache.get.mockReturnValue(null);
+    budgetCache.set.mockClear();
+    budgetCache.invalidate.mockClear();
+    budgetApi = {
+      createTransaction$: vi
+        .fn()
+        .mockReturnValue(of({ success: true, data: {} })),
+    };
 
     api = {
       getNetWorth$: vi
@@ -98,6 +109,7 @@ describe('NetWorthStore', () => {
         provideZonelessChangeDetection(),
         NetWorthStore,
         { provide: AssetApi, useValue: { ...api, cache } },
+        { provide: BudgetApi, useValue: { ...budgetApi, cache: budgetCache } },
       ],
     });
     store = TestBed.inject(NetWorthStore);
@@ -333,6 +345,25 @@ describe('NetWorthStore', () => {
       amount: 600,
     });
 
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+  });
+
+  it('writes a cross-side transfer as a transaction and invalidates both [budget] and [assets]', async () => {
+    const transaction = {
+      budgetId: CHECKING,
+      name: 'Virement vers 3ème pilier',
+      amount: 4500,
+      kind: 'saving' as const,
+      accountId: ASSET_ID,
+      assetId: NEW_CATEGORY_ID,
+      transactionDate: '2026-11-12T09:00:00.000Z',
+      checkedAt: '2026-11-12T09:00:00.000Z',
+    };
+
+    await store.saveTransfer({ kind: 'createCrossSide', transaction });
+
+    expect(budgetApi.createTransaction$).toHaveBeenCalledWith(transaction);
+    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
     expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 });

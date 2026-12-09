@@ -141,13 +141,16 @@ struct EditBudgetLineSheet: View {
                     )
                 }
             }
-            AccountPickerField(selection: $accountId, link: linkedAssetId, counterpartId: frozenOriginId)
+            AccountPickerField(selection: $accountId, kind: kind, link: linkedAssetId, counterpartId: frozenOriginId)
             if let impact = availableImpact {
                 ImpactBlock(
                     title: impact.title(currency: userSettingsStore.currency),
                     impact: impact.figures,
                     currency: userSettingsStore.currency,
-                    note: impact.note(currency: userSettingsStore.currency)
+                    note: impact.note(currency: userSettingsStore.currency),
+                    separatedNote: assetStore.separatedAccountNote(
+                        for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
+                    )
                 )
             }
             // PUL-329 v2 — the goal an income was announced to be drawn from is

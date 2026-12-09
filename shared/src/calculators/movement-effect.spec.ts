@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BudgetLine, TemplateLine, Transaction } from '../../schemas.js';
 import { separatedAccountIds } from './account-sides.js';
+import { retainedMoves } from './account-value.js';
 import {
   movementEffect,
   templateLineEffect,
@@ -108,7 +109,7 @@ function stored(row: BudgetLine | Transaction): EffectItem {
     kind: row.kind,
     amount: row.amount,
     accountId: row.accountId ?? null,
-    assetId: isLine ? row.assetId : null,
+    assetId: row.assetId ?? null,
     budgetLineId: isLine ? null : row.budgetLineId,
     checkedAt: row.checkedAt,
   };
@@ -623,5 +624,137 @@ describe("movementEffect with an account « d'en face »", () => {
       ['Compte courant', 5000, 4600],
       ['Crédit auto', 12000, 11600],
     ]);
+  });
+
+  it('PUL-396: a free saving 4 500 from Compte courant to Chantier Dupont lowers disponible and moves both accounts', () => {
+    const result = effect({
+      accounts: book(),
+      after: {
+        type: 'transaction',
+        kind: 'saving',
+        amount: 4500,
+        accountId: 'compte-courant',
+        assetId: 'chantier-dupont',
+        checkedAt: CHECKED,
+      },
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 1500,
+      delta: -4500,
+    });
+    expect(result?.onceChecked).toBe(false);
+    expect(shown(result)).toEqual([
+      ['Compte courant', 5000, 500],
+      ['Chantier Dupont', 20000, 24500],
+    ]);
+  });
+
+  it('PUL-396: a free income 2 000 drawn from Chantier Dupont to Compte courant raises disponible and reads origin first', () => {
+    const result = effect({
+      accounts: book(),
+      after: {
+        type: 'transaction',
+        kind: 'income',
+        amount: 2000,
+        accountId: 'compte-courant',
+        assetId: 'chantier-dupont',
+        checkedAt: CHECKED,
+      },
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 8000,
+      delta: 2000,
+    });
+    expect(result?.onceChecked).toBe(false);
+    expect(shown(result)).toEqual([
+      ['Chantier Dupont', 20000, 18000],
+      ['Compte courant', 5000, 7000],
+    ]);
+  });
+
+  it('PUL-396: a free saving 500 with accountId null and assetId Chantier Dupont moves Chantier Dupont in movementEffect and retainedMoves', () => {
+    const result = effect({
+      accounts: book(),
+      after: {
+        type: 'transaction',
+        kind: 'saving',
+        amount: 500,
+        accountId: null,
+        assetId: 'chantier-dupont',
+        checkedAt: CHECKED,
+      },
+    });
+
+    expect(result?.available).toEqual({
+      before: 6000,
+      after: 5500,
+      delta: -500,
+    });
+    expect(shown(result)).toEqual([['Chantier Dupont', 20000, 20500]]);
+
+    const moves = retainedMoves(
+      CHANTIER_DUPONT,
+      2_000_000,
+      {
+        lines: [],
+        freeMovements: [
+          {
+            id: 'tx-no-account',
+            name: 'Versement',
+            accountId: null,
+            assetId: 'chantier-dupont',
+            kind: 'saving',
+            amount: 500,
+            checkedAt: CHECKED,
+          },
+        ],
+      },
+      1,
+      Date.parse(ENTRY),
+    );
+    expect(moves).toEqual([
+      {
+        sourceId: 'tx-no-account',
+        name: 'Versement',
+        at: Date.parse(CHECKED),
+        cents: 50_000,
+      },
+    ]);
+  });
+
+  it('PUL-396: deleting a prévision carrying accountId and assetId leaves its checked real on both accounts', () => {
+    const epargne = line('epargne', {
+      kind: 'saving',
+      amount: 2000,
+      accountId: 'compte-courant',
+      assetId: 'chantier-dupont',
+      checkedAt: null,
+    });
+    const epargneReal = real('epargne-real', {
+      kind: 'saving',
+      amount: 1000,
+      budgetLineId: 'epargne',
+    });
+
+    const result = effect({
+      lines: [epargne],
+      reals: [epargneReal],
+      accounts: book({
+        'compte-courant': { latestValue: 4000 },
+        'chantier-dupont': { latestValue: 21000 },
+      }),
+      before: stored(epargne),
+    });
+
+    expect(result?.available).toEqual({
+      before: 4000,
+      after: 5000,
+      delta: 1000,
+    });
+    expect(result?.accounts).toEqual([]);
   });
 });

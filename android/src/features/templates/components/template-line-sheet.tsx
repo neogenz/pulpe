@@ -38,6 +38,7 @@ import {
   effectBlockFor,
   ImpactBlock,
   impactBlockFor,
+  separatedAccountNote,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
@@ -364,6 +365,7 @@ export function TemplateLineSheet({
 
         {account.isOffered && (
           <AccountField
+            kind={kind}
             choices={account.choices}
             value={account.account}
             onChange={changeAccount}
@@ -397,6 +399,15 @@ export function TemplateLineSheet({
               t(`templates.lines.start.${startEffect.tone}`, {
                 amount: formatAmount(Math.abs(startEffect.delta), currency),
               }),
+            )}
+            separatedNote={separatedAccountNote(
+              t,
+              chosenAccount !== null && separatedIds.has(chosenAccount)
+                ? (effectContext.accountNames.get(chosenAccount) ??
+                    sections?.find((s) => s.accountId === chosenAccount)
+                      ?.accountName)
+                : undefined,
+              kind,
             )}
             currency={currency}
           />

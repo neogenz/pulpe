@@ -2,16 +2,30 @@ import {
   type AssetTransfer,
   type AssetTransferCreate,
   type AssetTransferUpdate,
+  type EffectItem,
+  isCrossSideTransfer,
   keptTransferTo,
+  nameStartsWithVowel,
   type SideAccount,
+  type TransactionCreate,
+  type TransactionKind,
   type TransferItem,
 } from "pulpe-shared";
+
+import {
+  type MovementConversion,
+  withConversion,
+} from "@/features/transactions/movement-conversion";
 
 export interface TransferDraft {
   amount: number | null;
   day: Date;
   fromId: string | null;
   toId: string | null;
+  /** Nature chosen for `Budget → Séparé` (« Épargne » by default, switchable to « Dépense »). */
+  crossSideKind: "saving" | "expense";
+  /** Custom description typed by the user; `null` follows the prefilled account label. */
+  customDescription: string | null;
 }
 
 export function newTransferDraft(
@@ -27,7 +41,10 @@ export function newTransferDraft(
       fromId,
       toId: null,
       previousFromId: null,
+      allowCrossSide: true,
     }),
+    crossSideKind: "saving",
+    customDescription: null,
   };
 }
 
@@ -37,6 +54,8 @@ export function storedTransferDraft(transfer: AssetTransfer): TransferDraft {
     day: new Date(transfer.transferredAt),
     fromId: transfer.fromAssetId,
     toId: transfer.toAssetId,
+    crossSideKind: "saving",
+    customDescription: null,
   };
 }
 
@@ -57,19 +76,98 @@ export function changeTransferFrom(
         fromId: stored.fromAssetId,
         toId: stored.toAssetId,
       },
+      allowCrossSide: stored === undefined,
     }),
+    customDescription: null,
   };
+}
+
+export function changeTransferTo(
+  draft: TransferDraft,
+  toId: string | null,
+): TransferDraft {
+  return {
+    ...draft,
+    toId,
+    customDescription: null,
+  };
+}
+
+export function isCrossSideDraft(
+  accounts: readonly SideAccount[],
+  draft: TransferDraft,
+  isEditing: boolean,
+): boolean {
+  return !isEditing && isCrossSideTransfer(accounts, draft.fromId, draft.toId);
+}
+
+export function isBudgetToSeparatedDraft(
+  accounts: readonly SideAccount[],
+  draft: TransferDraft,
+  isEditing: boolean,
+): boolean {
+  if (!isCrossSideDraft(accounts, draft, isEditing)) return false;
+  const from = accounts.find((account) => account.id === draft.fromId);
+  return from !== undefined && !from.separatedFromBudget;
+}
+
+export function effectiveCrossSideKind(
+  accounts: readonly SideAccount[],
+  draft: TransferDraft,
+  isEditing: boolean,
+): TransactionKind {
+  return isBudgetToSeparatedDraft(accounts, draft, isEditing)
+    ? draft.crossSideKind
+    : "income";
+}
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+export function crossSideDescription(
+  t: Translate,
+  accounts: readonly (SideAccount & { name: string })[],
+  draft: TransferDraft,
+  isEditing: boolean,
+): string {
+  if (draft.customDescription !== null) return draft.customDescription;
+  if (isBudgetToSeparatedDraft(accounts, draft, isEditing)) {
+    const toName = accounts.find((account) => account.id === draft.toId)?.name;
+    return toName ? t("netWorth.transfer.label.to", { name: toName }) : "";
+  }
+  const fromName = accounts.find(
+    (account) => account.id === draft.fromId,
+  )?.name;
+  if (!fromName) return "";
+  return t(
+    nameStartsWithVowel(fromName)
+      ? "netWorth.transfer.label.fromElided"
+      : "netWorth.transfer.label.from",
+    { name: fromName },
+  );
 }
 
 export function canSubmitTransfer(
   draft: TransferDraft,
   areAccountsFixed = false,
+  crossSide?: {
+    hasTargetBudget: boolean;
+    description: string;
+    isFxReady: boolean;
+  },
 ): boolean {
-  return (
+  const baseValid =
     (areAccountsFixed || (draft.fromId !== null && draft.toId !== null)) &&
     draft.amount !== null &&
-    draft.amount > 0
-  );
+    draft.amount > 0;
+  if (!baseValid) return false;
+  if (crossSide !== undefined) {
+    return (
+      crossSide.hasTargetBudget &&
+      crossSide.description.trim().length > 0 &&
+      crossSide.isFxReady
+    );
+  }
+  return true;
 }
 
 function isSameDay(a: Date, b: Date): boolean {
@@ -97,6 +195,55 @@ export function transferCreateBody(
     toAssetId: draft.toId ?? "",
     amount: draft.amount ?? 0,
     ...(transferredAt !== null && { transferredAt }),
+  };
+}
+
+/** Checked free movement that records a `Budget ↔ Séparé` transfer (PUL-396). */
+export function crossSideTransactionCreate(input: {
+  accounts: readonly SideAccount[];
+  draft: TransferDraft;
+  budgetId: string;
+  name: string;
+  now: Date;
+  conversion: MovementConversion | null;
+}): TransactionCreate {
+  const { accounts, draft, budgetId, name, now, conversion } = input;
+  const instant = transferInstant(draft.day, now) ?? now.toISOString();
+  const isOutflow = isBudgetToSeparatedDraft(accounts, draft, false);
+  const budgetAccountId = isOutflow ? draft.fromId : draft.toId;
+  const separatedAccountId = isOutflow ? draft.toId : draft.fromId;
+  return withConversion(
+    {
+      budgetId,
+      name: name.trim(),
+      amount: draft.amount ?? 0,
+      kind: effectiveCrossSideKind(accounts, draft, false),
+      accountId: budgetAccountId,
+      assetId: separatedAccountId,
+      transactionDate: instant,
+      checkedAt: instant,
+    },
+    conversion,
+  );
+}
+
+/** Draft cross-side transfer as an `EffectItem` for `effectOf` preview. */
+export function crossSideEffectItem(input: {
+  accounts: readonly SideAccount[];
+  draft: TransferDraft;
+  baseAmount: number;
+  now: Date;
+}): EffectItem {
+  const { accounts, draft, baseAmount, now } = input;
+  const instant = transferInstant(draft.day, now) ?? now.toISOString();
+  const isOutflow = isBudgetToSeparatedDraft(accounts, draft, false);
+  return {
+    type: "transaction",
+    kind: effectiveCrossSideKind(accounts, draft, false),
+    amount: baseAmount,
+    accountId: isOutflow ? draft.fromId : draft.toId,
+    assetId: isOutflow ? draft.toId : draft.fromId,
+    checkedAt: instant,
   };
 }
 

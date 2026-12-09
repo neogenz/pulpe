@@ -43,7 +43,11 @@ import {
 import { effectOf, lineItem, monthOf } from "../month-impact";
 import { SpreadFormSection } from "../spread/components/spread-form-section";
 
-import { effectBlockFor, ImpactBlock } from "./impact-confirm-sheet";
+import {
+  effectBlockFor,
+  ImpactBlock,
+  separatedAccountNote,
+} from "./impact-confirm-sheet";
 import { SavingsGoalLinks } from "./savings-goal-links";
 import { useCreateSpread } from "../spread/spread-queries";
 import {
@@ -382,6 +386,7 @@ export function BudgetLineSheet({
 
       {account.isOffered && (
         <AccountField
+          kind={draft.kind}
           choices={account.choices}
           value={account.account}
           onChange={changeAccount}
@@ -421,6 +426,13 @@ export function BudgetLineSheet({
       {effect !== null && (
         <ImpactBlock
           {...effectBlockFor(t, effect, currency, draft.kind)}
+          separatedNote={separatedAccountNote(
+            t,
+            accountId !== null && effectContext.separatedIds.has(accountId)
+              ? effectContext.accountNames.get(accountId)
+              : undefined,
+            draft.kind,
+          )}
           currency={currency}
         />
       )}

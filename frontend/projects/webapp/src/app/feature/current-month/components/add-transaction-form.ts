@@ -8,7 +8,7 @@ import {
   viewChild,
   input,
 } from '@angular/core';
-import { FEATURE_FLAGS } from 'pulpe-shared';
+import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
 import { FormField, form, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -23,12 +23,15 @@ import {
   AccountPickerField,
   injectInitialAccountId,
 } from '@app/pattern/account-picker/account-picker-field';
+import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import {
   injectBaseAmount,
   injectMovementEffect,
+  injectSeparatedAccountName,
   MovementEffectBlock,
   type MovementEffectMonth,
 } from '@app/pattern/movement-effect/movement-effect-block';
+import { injectKeptCounterpart } from '@core/asset/net-worth';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
@@ -54,10 +57,11 @@ export type { TransactionFormData } from './add-transaction-form.schema';
 interface AddTransactionModel {
   name: string;
   money: AmountFormSlice;
-  kind: 'expense' | 'income' | 'saving';
+  kind: TransactionKind;
   tagIds: string[];
   isChecked: boolean;
   accountId: string | null;
+  assetId: string | null;
 }
 
 @Component({
@@ -77,6 +81,7 @@ interface AddTransactionModel {
     TagPicker,
     SavingsGoalPickerField,
     AccountPickerField,
+    ExpenseSuggestion,
     MovementEffectBlock,
   ],
   template: `
@@ -151,7 +156,7 @@ interface AddTransactionModel {
           }}</mat-label>
           <mat-select
             [formField]="transactionForm.kind"
-            (selectionChange)="onKindChange()"
+            (selectionChange)="onKindChange($event.value)"
             [attr.aria-label]="'currentMonth.addTransactionType' | transloco"
             data-testid="transaction-type-select"
           >
@@ -170,12 +175,32 @@ interface AddTransactionModel {
           </mat-select>
         </mat-form-field>
         <pulpe-account-picker-field
+          [kind]="model().kind"
           [value]="model().accountId"
-          (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
+          [linkedId]="model().assetId"
+          (valueChanged)="setAccount($event)"
         />
+        @if (model().kind !== 'income') {
+          <pulpe-account-picker-field
+            list="counterpart"
+            [kind]="model().kind"
+            [accountId]="model().accountId"
+            [value]="model().assetId"
+            testId="counterpart-picker"
+            (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
+          />
+          <pulpe-expense-suggestion
+            [kind]="model().kind"
+            [savingsGoalId]="null"
+            [amount]="withdrawalAmount()"
+            [counterpartId]="model().assetId"
+            (convert)="setKind('expense')"
+          />
+        }
         <pulpe-movement-effect-block
           [effect]="effect()"
           [isIncome]="model().kind === 'income'"
+          [separatedAccountName]="separatedAccountName()"
         />
         <pulpe-tag-picker [control]="transactionForm.tagIds" />
         @if (model().kind === 'income') {
@@ -283,7 +308,9 @@ export class AddTransactionForm {
     FEATURE_FLAGS.NET_WORTH,
   );
   readonly #initialAccountId = injectInitialAccountId();
+  readonly #keptCounterpart = injectKeptCounterpart();
   readonly #isSubmittingState = signal(false);
+  #previousKind: TransactionKind = 'expense';
 
   /** The month the movement lands in; set by the shell that opens the form. */
   readonly effectMonth = input<MovementEffectMonth | null>(null);
@@ -306,6 +333,7 @@ export class AddTransactionForm {
     tagIds: [],
     isChecked: true,
     accountId: this.#initialAccountId(),
+    assetId: null,
   });
 
   // Lu par les deux coques pour terminer leur titre : « Noter une dépense »
@@ -334,15 +362,52 @@ export class AddTransactionForm {
     if (!isEnabled) this.sourceSavingsGoalId.set(null);
   }
 
-  protected onKindChange(): void {
+  protected onKindChange(kind: TransactionKind = this.model().kind): void {
+    const from = this.#previousKind;
+    this.#previousKind = kind;
     this.toggleSavingsGoalSource(false);
+    this.model.update((m) => ({
+      ...m,
+      assetId:
+        kind === 'income'
+          ? null
+          : this.#keptCounterpart({
+              from: { kind: from, counterpartId: m.assetId },
+              to: { kind, accountId: m.accountId },
+              stored: null,
+            }),
+    }));
   }
+
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((m) => ({ ...m, kind }));
+    this.onKindChange(kind);
+  }
+
+  protected setAccount(accountId: string | null): void {
+    this.model.update((m) => ({
+      ...m,
+      accountId,
+      assetId:
+        m.kind === 'income'
+          ? null
+          : this.#keptCounterpart({
+              from: { kind: m.kind, counterpartId: m.assetId },
+              to: { kind: m.kind, accountId },
+              stored: null,
+            }),
+    }));
+  }
+
+  protected readonly separatedAccountName = injectSeparatedAccountName(
+    () => this.model().accountId,
+  );
 
   protected readonly effect = injectMovementEffect(() => {
     const month = this.effectMonth();
     const amount = this.withdrawalAmount();
     if (!month || amount === null) return null;
-    const { kind, accountId, isChecked } = this.model();
+    const { kind, accountId, assetId, isChecked } = this.model();
     return {
       ...month,
       before: null,
@@ -351,6 +416,7 @@ export class AddTransactionForm {
         kind,
         amount,
         accountId,
+        assetId: kind === 'income' ? null : assetId,
         checkedAt: isChecked ? new Date().toISOString() : null,
       },
     };
@@ -440,7 +506,12 @@ export class AddTransactionForm {
               sourceSavingsGoalId: this.isFromSavingsGoal()
                 ? this.sourceSavingsGoalId()
                 : null,
-              ...(this.#isAccountEnabled ? { accountId: m.accountId } : {}),
+              ...(this.#isAccountEnabled
+                ? {
+                    accountId: m.accountId,
+                    ...(m.kind !== 'income' ? { assetId: m.assetId } : {}),
+                  }
+                : {}),
             }),
         };
       },

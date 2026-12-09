@@ -494,7 +494,10 @@
       "onceCheckedMasculine": "Une fois pointé :",
       "owedOn": "Reste dû sur %{name}",
       "accountReading": "%{name}, avant %{before}, après %{after}.",
-      "included": "%{name} : déjà compris dans ta saisie du %{date}"
+      "included": "%{name} : déjà compris dans ta saisie du %{date}",
+      "monthContext": "Budget · %{month}",
+      "separatedNoteOther": "%{name} est séparé de ton budget — ce mouvement reste hors budget.",
+      "separatedNoteIncome": "%{name} est séparé de ton budget — ce mouvement reste hors budget. Pour mettre de l'argent de côté depuis ton budget, ajoute une épargne ou une dépense « Versée sur »."
     },
     "postpone": {
       "title": "Reporter en %{month} ?",
@@ -1454,7 +1457,10 @@
       "setDefault": "Utiliser par défaut dans le budget",
       "unsetDefault": "Ne plus utiliser par défaut",
       "separatedGroup": "Séparés du budget",
-      "separatedBadge": "Séparé du budget"
+      "separatedBadge": "Séparé du budget",
+      "labelExpense": "Payé depuis",
+      "labelSaving": "Pris sur",
+      "labelIncome": "Reçu sur"
     },
     "separatedGuide": {
       "help": "Comment ça marche ?",
@@ -1528,7 +1534,11 @@
         "toDeleted": "Virement vers un compte supprimé",
         "fromDeleted": "Virement d'un compte supprimé",
         "creationDeleted": "Création d'un compte supprimé"
-      }
+      },
+      "countedAs": "Compté comme",
+      "description": "Description",
+      "missingBudget": "Aucun budget pour %{month}. Crée d'abord ce budget pour noter ce virement.",
+      "fxUnavailable": "Taux %{from} → %{to} indisponible pour le moment."
     }
   },
   "onboarding": {

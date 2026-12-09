@@ -28,6 +28,7 @@ function draft(overrides: Partial<TransactionDraft> = {}): TransactionDraft {
     isChecked: true,
     tagIds: [],
     sourceSavingsGoalId: null,
+    assetId: null,
     ...overrides,
   };
 }
@@ -107,6 +108,17 @@ describe("buildTransactionPayload", () => {
 
   it("refuses an amount the form should never have submitted", () => {
     expect(() => buildTransactionPayload(draft({ amount: 0 }), NOW)).toThrow();
+  });
+
+  it("sends assetId on non-income creation and omits it on income creation", () => {
+    const assetId = "9d8e7f6a-5b4c-4d3e-8f9a-0b1c2d3e4f5b";
+    expect(
+      buildTransactionPayload(draft({ kind: "saving", assetId }), NOW).assetId,
+    ).toBe(assetId);
+    expect(
+      "assetId" in
+        buildTransactionPayload(draft({ kind: "income", assetId }), NOW),
+    ).toBe(false);
   });
 });
 

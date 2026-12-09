@@ -2,21 +2,34 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   accountChoices,
   type AssetHistoryTransfer,
+  getBudgetPeriodForDate,
   type NetWorth,
   nameStartsWithVowel,
+  separatedAccountIds,
   transferToHint,
 } from "pulpe-shared";
 import { useState } from "react";
-import { Button, Text, useTheme } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Button, Text, TextInput, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { AmountField } from "@/core/ui/amount-field";
-import { formatRelativeDay } from "@/core/ui/date-format";
+import { formatMonthName, formatRelativeDay } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
+import { SPACING } from "@/core/ui/theme";
+import { useUserSettings } from "@/core/user-settings/user-settings-queries";
+import { useCurrencyRate } from "@/features/account/currency-queries";
+import {
+  useBudgetDetails,
+  useBudgetPeriods,
+} from "@/features/budgets/budget-queries";
 import {
   type EffectContext,
+  effectOf,
+  monthOf,
   NO_EFFECT_CONTEXT,
   transferEffectOf,
 } from "@/features/budget-details/month-impact";
@@ -25,10 +38,18 @@ import {
   ImpactBlock,
   ImpactConfirmSheet,
 } from "@/features/budget-details/components/impact-confirm-sheet";
+import { convertMovementAmount } from "@/features/transactions/movement-conversion";
 
 import {
   canSubmitTransfer,
   changeTransferFrom,
+  changeTransferTo,
+  crossSideDescription,
+  crossSideEffectItem,
+  crossSideTransactionCreate,
+  effectiveCrossSideKind,
+  isBudgetToSeparatedDraft,
+  isCrossSideDraft,
   newTransferDraft,
   storedTransferDraft,
   transferCreateBody,
@@ -37,11 +58,14 @@ import {
 } from "../transfer-draft";
 import { transferLabelText } from "../transfer-label";
 import {
+  useCreateCrossSideTransfer,
   useCreateTransfer,
   useDeleteTransfer,
   useUpdateTransfer,
 } from "../net-worth-queries";
 import { AccountField } from "./account-field";
+
+const DESCRIPTION_MAX_LENGTH = 100;
 
 interface TransferSheetProps {
   netWorth: NetWorth;
@@ -65,7 +89,9 @@ export function TransferSheet({
 }: TransferSheetProps) {
   const theme = useTheme();
   const { locale, t } = useTranslation();
+  const settings = useUserSettings();
   const createTransfer = useCreateTransfer();
+  const createCrossSideTransfer = useCreateCrossSideTransfer();
   const updateTransfer = useUpdateTransfer();
   const deleteTransfer = useDeleteTransfer();
   const accounts = netWorth.assets;
@@ -99,8 +125,11 @@ export function TransferSheet({
     fromId: draft.fromId,
     selectedId:
       draft.fromId === transfer?.fromAssetId ? transfer?.toAssetId : undefined,
+    allowCrossSide: !isEditing,
   });
-  const hint = areAccountsFixed ? null : transferToHint(accounts, draft.fromId);
+  const hint = areAccountsFixed
+    ? null
+    : transferToHint(accounts, draft.fromId, !isEditing);
   const fromAccount = accounts.find((account) => account.id === draft.fromId);
   const hintText =
     hint === null
@@ -122,18 +151,92 @@ export function TransferSheet({
   const currency =
     accounts.find((account) => account.id === (draft.fromId ?? draft.toId))
       ?.currency ?? baseCurrency;
+  const isCrossSide = isCrossSideDraft(accounts, draft, isEditing);
+  const isBudgetToSeparated = isBudgetToSeparatedDraft(
+    accounts,
+    draft,
+    isEditing,
+  );
+  const crossSideKind = effectiveCrossSideKind(accounts, draft, isEditing);
+  const description = isCrossSide
+    ? crossSideDescription(t, accounts, draft, isEditing)
+    : "";
+  const payDayOfMonth = settings.data?.payDayOfMonth ?? 1;
+  const targetPeriod = getBudgetPeriodForDate(draft.day, payDayOfMonth);
+  const targetMonthLabel = `${formatMonthName(targetPeriod.month, targetPeriod.year, locale)} ${targetPeriod.year}`;
+  const periods = useBudgetPeriods(isCrossSide ? targetPeriod.year : null);
+  const matchedBudget =
+    periods.data?.find(
+      (b) => b.month === targetPeriod.month && b.year === targetPeriod.year,
+    ) ?? null;
+  const isMissingBudget =
+    isCrossSide && periods.isSuccess && matchedBudget === null;
+  const targetDetails = useBudgetDetails(
+    isCrossSide ? (matchedBudget?.id ?? null) : null,
+  );
+  const needsFx = isCrossSide && currency !== baseCurrency;
+  const fxRate = useCurrencyRate(
+    needsFx ? currency : baseCurrency,
+    baseCurrency,
+  );
+  const fxConversion = needsFx
+    ? convertMovementAmount(
+        draft.amount,
+        currency,
+        baseCurrency,
+        fxRate.data?.rate,
+      )
+    : null;
+  const isFxUnavailable = needsFx && fxRate.isError;
+  const isFxReady = !needsFx || (!isFxUnavailable && fxConversion !== null);
+  const crossSideBaseAmount =
+    draft.amount === null || draft.amount <= 0
+      ? null
+      : needsFx
+        ? (fxConversion?.amount ?? null)
+        : draft.amount;
+
   const context: EffectContext = {
     ...NO_EFFECT_CONTEXT,
     accounts,
     rates: netWorth.rates,
     baseCurrency,
+    separatedIds: new Set(separatedAccountIds(accounts)),
+    accountNames: new Map(accounts.map((a) => [a.id, a.name] as const)),
   };
   const { before, after } = transferItems(draft, transfer ?? null, now);
-  const effect =
-    draft.amount === null || draft.amount <= 0
+  const effect = isCrossSide
+    ? targetDetails.data === undefined || crossSideBaseAmount === null
+      ? null
+      : effectOf(
+          monthOf(targetDetails.data),
+          context,
+          null,
+          crossSideEffectItem({
+            accounts,
+            draft,
+            baseAmount: crossSideBaseAmount,
+            now,
+          }),
+        )
+    : draft.amount === null ||
+        draft.amount <= 0 ||
+        (!isEditing && draft.toId === null)
       ? null
       : transferEffectOf(context, before, after);
   const removal = transferEffectOf(context, before, null);
+
+  const submittable = canSubmitTransfer(
+    draft,
+    areAccountsFixed,
+    isCrossSide
+      ? {
+          hasTargetBudget: matchedBudget !== null,
+          description,
+          isFxReady,
+        }
+      : undefined,
+  );
 
   const title =
     transfer === undefined
@@ -147,7 +250,21 @@ export function TransferSheet({
     setFailed(false);
     try {
       if (transfer === undefined) {
-        await createTransfer.mutateAsync(transferCreateBody(draft, now));
+        if (isCrossSide) {
+          if (matchedBudget === null) return;
+          await createCrossSideTransfer.mutateAsync(
+            crossSideTransactionCreate({
+              accounts,
+              draft,
+              budgetId: matchedBudget.id,
+              name: description,
+              now,
+              conversion: fxConversion,
+            }),
+          );
+        } else {
+          await createTransfer.mutateAsync(transferCreateBody(draft, now));
+        }
       } else {
         const changes = transferUpdateBody(draft, transfer, now);
         if (Object.keys(changes).length > 0) {
@@ -192,7 +309,7 @@ export function TransferSheet({
             <Button
               mode="contained"
               onPress={() => void save()}
-              disabled={!canSubmitTransfer(draft, areAccountsFixed) || isSaving}
+              disabled={!submittable || isSaving}
               loading={isSaving}
             >
               {t(isEditing ? "netWorth.form.save" : "netWorth.transfer.submit")}
@@ -239,7 +356,7 @@ export function TransferSheet({
           value={draft.fromId}
           noneLabel={null}
           disabled={areAccountsFixed}
-          valueLabel={deletedLabel}
+          valueLabel={areAccountsFixed ? deletedLabel : undefined}
           onChange={(id) =>
             id !== null &&
             setDraft((current) =>
@@ -257,8 +374,10 @@ export function TransferSheet({
             areAccountsFixed ? undefined : t("netWorth.transfer.noAccount")
           }
           disabled={areAccountsFixed}
-          valueLabel={deletedLabel}
-          onChange={(toId) => setDraft((current) => ({ ...current, toId }))}
+          valueLabel={areAccountsFixed ? deletedLabel : undefined}
+          onChange={(toId) =>
+            setDraft((current) => changeTransferTo(current, toId))
+          }
         />
         {hintText !== null && (
           <Text
@@ -268,9 +387,76 @@ export function TransferSheet({
             {hintText}
           </Text>
         )}
+        {isCrossSide && (
+          <>
+            {isBudgetToSeparated && (
+              <View style={styles.kindSection}>
+                <Text
+                  variant="labelMedium"
+                  style={{ color: theme.colors.onSurfaceVariant }}
+                >
+                  {t("netWorth.transfer.countedAs")}
+                </Text>
+                <SegmentedPicker
+                  value={draft.crossSideKind}
+                  accessibilityLabel={t("netWorth.transfer.countedAs")}
+                  onValueChange={(crossSideKind) =>
+                    setDraft((current) => ({ ...current, crossSideKind }))
+                  }
+                  buttons={[
+                    {
+                      value: "saving" as const,
+                      label: t("vocabulary.kind.saving"),
+                    },
+                    {
+                      value: "expense" as const,
+                      label: t("vocabulary.kind.expense"),
+                    },
+                  ]}
+                />
+              </View>
+            )}
+            <TextInput
+              testID="transfer-description"
+              mode="outlined"
+              label={t("netWorth.transfer.description")}
+              accessibilityLabel={t("netWorth.transfer.description")}
+              value={description}
+              onChangeText={(customDescription) =>
+                setDraft((current) => ({ ...current, customDescription }))
+              }
+              maxLength={DESCRIPTION_MAX_LENGTH}
+            />
+            {isMissingBudget && (
+              <FieldError visible>
+                {t("netWorth.transfer.missingBudget", {
+                  month: targetMonthLabel,
+                })}
+              </FieldError>
+            )}
+            {isFxUnavailable && (
+              <FieldError visible>
+                {t("netWorth.transfer.fxUnavailable", {
+                  from: currency,
+                  to: baseCurrency,
+                })}
+              </FieldError>
+            )}
+          </>
+        )}
         {effect !== null && (
           <ImpactBlock
-            {...effectBlockFor(t, effect, baseCurrency, "expense")}
+            {...effectBlockFor(
+              t,
+              effect,
+              baseCurrency,
+              isCrossSide ? crossSideKind : "expense",
+            )}
+            eyebrow={
+              isCrossSide && matchedBudget !== null
+                ? t("budgets.impact.monthContext", { month: targetMonthLabel })
+                : undefined
+            }
             currency={baseCurrency}
           />
         )}
@@ -318,3 +504,7 @@ export function TransferSheet({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  kindSection: { gap: SPACING.xs },
+});

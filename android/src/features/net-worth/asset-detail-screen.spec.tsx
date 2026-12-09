@@ -715,3 +715,21 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     expect(screen.getByText(`Fin novembre : 8’000.00 CHF`)).toBeTruthy();
   });
 });
+
+it("PUL-396 renders AssetDetailSkeleton with progressbar role while initial history is pending", async () => {
+  let resolve!: (value: unknown) => void;
+  jest.mocked(api.get).mockReturnValue(
+    new Promise((r) => {
+      resolve = r;
+    }),
+  );
+  await open(COMPTE_COURANT);
+
+  const skeleton = screen.getByTestId("asset-detail-skeleton");
+  expect(skeleton.props.accessibilityRole).toBe("progressbar");
+
+  await act(async () => {
+    resolve(page(contractAssets()[0], []));
+  });
+  queryClient.clear();
+});

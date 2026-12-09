@@ -153,4 +153,84 @@ struct SeparatedAccountCopyTests {
             #expect(field.lowerBound < block.lowerBound)
         }
     }
+
+    // MARK: - PUL-396: directional account labels, hors-budget copy & free assetId link rules
+
+    @Test("PUL-396: AccountPickerField uses directional labels per movement kind")
+    func directionalAccountLabels() {
+        #expect(AccountPickerField.label(for: .expense, language: .fr) == "Payé depuis")
+        #expect(AccountPickerField.label(for: .saving, language: .fr) == "Pris sur")
+        #expect(AccountPickerField.label(for: .income, language: .fr) == "Reçu sur")
+        #expect(AccountPickerField.label(for: .expense, language: .en) == "Paid from")
+        #expect(AccountPickerField.label(for: .saving, language: .en) == "Taken from")
+        #expect(AccountPickerField.label(for: .income, language: .en) == "Received on")
+    }
+
+    @Test("PUL-396: separatedAccountNote differentiates income from expense/saving")
+    func separatedAccountNoteCopy() {
+        let expenseNote = MovementImpact.separatedAccountNote(
+            accountName: "3ème pilier", kind: .expense, language: .fr
+        )
+        let incomeNote = MovementImpact.separatedAccountNote(
+            accountName: "3ème pilier", kind: .income, language: .fr
+        )
+        #expect(expenseNote == "3ème pilier est séparé de ton budget — ce mouvement reste hors budget.")
+        #expect(incomeNote.contains("3ème pilier est séparé de ton budget"))
+        #expect(incomeNote.contains("Versée sur"))
+    }
+
+    @Test("PUL-396: AccountLink free assetId creation and update rules")
+    func accountLinkAssetRules() {
+        #expect(AccountLink.onCreateAsset(lineId: nil, kind: .saving, asset: "a1", flagEnabled: true) == "a1")
+        #expect(AccountLink.onCreateAsset(lineId: nil, kind: .income, asset: "a1", flagEnabled: true) == nil)
+        #expect(AccountLink.onCreateAsset(lineId: "line-1", kind: .saving, asset: "a1", flagEnabled: true) == nil)
+        #expect(AccountLink.onCreateAsset(lineId: nil, kind: .saving, asset: "a1", flagEnabled: false) == nil)
+
+        // Editable on free movement (including linked income), omitted on allocated or goal withdrawal
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: nil, initial: "a1", current: nil, flagEnabled: true
+        ) == .some(nil))
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: nil, initial: "a1", current: "a1", flagEnabled: true
+        ) == nil)
+        #expect(AccountLink.onUpdateAsset(
+            lineId: nil, sourceSavingsGoalId: "goal-1", initial: nil, current: "a1", flagEnabled: true
+        ) == nil)
+        #expect(AccountLink.onUpdateAsset(
+            lineId: "line-1", sourceSavingsGoalId: nil, initial: nil, current: "a1", flagEnabled: true
+        ) == nil)
+    }
+
+    @Test("PUL-396: createCrossSideTransfer creates transaction, refetches net worth and notifies budget mutation")
+    func assetStoreCrossSideTransferNotifiesBudgetMutation() async throws {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(id: "courant", name: "Compte courant", latestValue: 5000),
+            TestDataFactory.makeAsset(id: "pilier", name: "3ème pilier", latestValue: 20000, separatedFromBudget: true),
+        ])
+        let created = TestDataFactory.createTransaction(
+            id: "tx-1", name: "Virement vers 3ème pilier", amount: 4500, kind: .saving,
+            accountId: "courant", assetId: "pilier"
+        )
+        nonisolated(unsafe) var captured: TransactionCreate?
+        let store = AssetStore(service: service, createTransaction: { body in
+            captured = body
+            return created
+        })
+        var didNotify = false
+        store.onBudgetDataMutation = { didNotify = true }
+
+        let request = TransactionCreate(
+            budgetId: "budget-nov", name: "Virement vers 3ème pilier", amount: 4500, kind: .saving,
+            transactionDate: TestDataFactory.fixedDate, checkedAt: TestDataFactory.fixedDate,
+            accountId: .some("courant"), assetId: "pilier"
+        )
+        try await store.createCrossSideTransfer(request)
+
+        #expect(captured?.assetId == "pilier")
+        #expect(captured?.accountId == .some("courant"))
+        #expect(didNotify)
+        #expect(store.budgetMutationVersion == 1)
+        #expect(store.hasLoadedOnce)
+    }
 }

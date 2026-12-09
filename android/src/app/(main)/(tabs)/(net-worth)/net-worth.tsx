@@ -2,12 +2,7 @@ import type { Asset } from "pulpe-shared";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  useTheme,
-} from "react-native-paper";
+import { Appbar, Button, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ContentZone } from "@/core/ui/hero";
@@ -43,6 +38,7 @@ import {
 } from "@/features/net-worth/components/asset-group-card";
 import { NetWorthAllocation } from "@/features/net-worth/components/net-worth-allocation";
 import { NetWorthHero } from "@/features/net-worth/components/net-worth-hero";
+import { NetWorthSkeleton } from "@/features/net-worth/components/net-worth-skeleton";
 import { RenameTypeSheet } from "@/features/net-worth/components/rename-type-sheet";
 import {
   refetchStaleNetWorth,
@@ -167,11 +163,7 @@ export default function NetWorthScreen() {
 
   let body;
   if (netWorth.isPending) {
-    body = (
-      <View style={styles.centered}>
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
-      </View>
-    );
+    body = <NetWorthSkeleton />;
   } else if (sections === null) {
     body = (
       <PlaceholderScreen
@@ -324,7 +316,6 @@ export default function NetWorthScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   scroll: { flexGrow: 1 },
   content: { gap: SPACING.lg, paddingBottom: SPACING.xl },
   side: { gap: SPACING.sm },

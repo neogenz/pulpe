@@ -314,4 +314,40 @@ struct EffectAnnouncementTests {
         #expect(account.name == "Chantier Dupont")
         #expect(account.before == 20000 && account.after == 19900)
     }
+
+    // MARK: - PUL-396: assetId on free movements, hors-budget note & eyebrow
+
+    @Test("PUL-396: free saving with counterpart moves both Compte courant and Chantier Dupont")
+    func freeSavingWithCounterpart() async throws {
+        let impact = try #require(MovementImpact.compute(
+            ledger: await Self.ledger(), draft: .init(
+                kind: .saving, amount: 4500, lineId: nil, accountId: "courant", assetId: "chantier", isChecked: true
+            )
+        ))
+        #expect(impact.title(currency: .chf) == "Ton disponible baisse de \(amount(4500))")
+        #expect(impact.accounts.map(\.name) == ["Compte courant", "Chantier Dupont"])
+        #expect(impact.accounts.first?.after == 500)
+        #expect(impact.accounts.last?.after == 24500)
+    }
+
+    @Test("PUL-396: separatedNote is spoken by VoiceOver even when amounts are hidden, and eyebrow leads the summary")
+    func separatedNoteAndEyebrowAccessibility() async throws {
+        let impact = try #require(MovementImpact.compute(
+            ledger: await Self.ledger(), draft: .init(
+                kind: .income, amount: 4500, lineId: nil, accountId: "chantier", isChecked: true
+            )
+        ))
+        let note = MovementImpact.separatedAccountNote(accountName: "Chantier Dupont", kind: .income, language: .fr)
+        let block = ImpactBlock(
+            title: impact.title(currency: .chf),
+            impact: impact,
+            currency: .chf,
+            eyebrow: "Budget · novembre 2026",
+            separatedNote: note
+        )
+        let summaryHidden = block.accessibilitySummary(amountsHidden: true)
+        #expect(summaryHidden.hasPrefix("Budget · novembre 2026"))
+        #expect(summaryHidden.contains("Chantier Dupont est séparé de ton budget"))
+        #expect(summaryHidden.contains("Versée sur"))
+    }
 }

@@ -404,7 +404,7 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
-        name: "netWorth.account.label, Compte courant",
+        name: "netWorth.account.labelExpense, Compte courant",
       }),
     ).toBeTruthy();
     await fill(view);

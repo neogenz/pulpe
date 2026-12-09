@@ -1269,6 +1269,7 @@ export class SupabaseBudgetRepository
       budgetId: decrypted.budget_id,
       budgetLineId: decrypted.budget_line_id,
       accountId: decrypted.account_id,
+      assetId: decrypted.asset_id,
       name: decrypted.name,
       amount: decrypted.amount,
       originalAmount: decrypted.original_amount,

@@ -115,7 +115,11 @@ type LedgerLine = Pick<BudgetLine, 'id' | 'kind' | 'amount' | 'checkedAt'> & {
 type LedgerTransaction = Pick<
   Transaction,
   'id' | 'kind' | 'amount' | 'checkedAt'
-> & { accountId?: string | null; budgetLineId?: string | null };
+> & {
+  accountId?: string | null;
+  assetId?: string | null;
+  budgetLineId?: string | null;
+};
 interface LedgerState {
   budgetLines: LedgerLine[];
   transactions: LedgerTransaction[];
@@ -304,7 +308,8 @@ function changes(before: EffectItem, after: EffectItem): boolean {
 
 /**
  * The month once `before` is replaced by `after`. A removed prévision frees its
- * reals with its account, like the trigger `carry_account_to_freed_transactions`.
+ * reals with its account and counterpart, like the trigger
+ * `carry_account_to_freed_transactions`.
  */
 function applied(
   state: LedgerState,
@@ -324,6 +329,7 @@ function applied(
                 ...transaction,
                 budgetLineId: null,
                 accountId: stored?.accountId ?? null,
+                assetId: stored?.assetId ?? null,
               }
             : transaction,
         );
@@ -350,7 +356,11 @@ function applied(
         budgetLines,
         transactions: [
           ...transactions,
-          { ...item, budgetLineId: after.budgetLineId ?? null },
+          {
+            ...item,
+            assetId: after.assetId ?? null,
+            budgetLineId: after.budgetLineId ?? null,
+          },
         ],
       };
 }

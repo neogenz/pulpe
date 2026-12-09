@@ -839,7 +839,9 @@ describe("« Compte » (PUL-378)", () => {
   it("CA3 starts on « Aucun » without a default and sends null", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
-      view.getByRole("button", { name: `netWorth.account.label, ${NONE}` }),
+      view.getByRole("button", {
+        name: `netWorth.account.labelExpense, ${NONE}`,
+      }),
     ).toBeTruthy();
     await fill(view);
     await add(view);
@@ -852,7 +854,7 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
-        name: "netWorth.account.label, Compte courant",
+        name: "netWorth.account.labelExpense, Compte courant",
       }),
     ).toBeTruthy();
     await fill(view, 6000, "Salaire");
@@ -984,5 +986,81 @@ describe("« Compte » (PUL-378)", () => {
       id: "transaction-1",
       changes: { accountId: null },
     });
+  });
+
+  it("PUL-396: switches primary account label by kind, offers counterpart on free saving, and hides it on income creation", async () => {
+    const view = await render(<TransactionSheet {...baseProps} />);
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelExpense, ${NONE}`,
+      }),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("vocabulary.kind.income"));
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelIncome, ${NONE}`,
+      }),
+    ).toBeTruthy();
+    expect(view.queryByTestId("counterpart-field")).toBeNull();
+
+    await fireEvent.press(view.getByText("vocabulary.kind.saving"));
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelSaving, ${NONE}`,
+      }),
+    ).toBeTruthy();
+    expect(view.getByTestId("counterpart-field")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("counterpart-field"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+    await fill(view, 4500, "Épargne");
+    await add(view);
+    expect(created()).toMatchObject({ kind: "saving", assetId: REVOLUT });
+  });
+
+  it("PUL-396: shows editable Tiré de only when editing a free income already linked to a separated account", async () => {
+    const separated = {
+      ...contractAssets()[0],
+      id: "sep-1",
+      name: "3ème pilier",
+      separatedFromBudget: true,
+    };
+    mockAccounts = {
+      isFlagOn: true,
+      assets: [...contractAssets(), separated],
+    };
+    const linked = await render(
+      <TransactionSheet
+        {...baseProps}
+        transaction={{
+          ...free,
+          kind: "income",
+          accountId: COMPTE_COURANT,
+          assetId: "sep-1",
+        }}
+      />,
+    );
+    expect(linked.getByTestId("counterpart-field")).toBeTruthy();
+    await fireEvent.press(linked.getByTestId("counterpart-field"));
+    await fireEvent.press(linked.getByTestId("account-none"));
+    await fireEvent.press(linked.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "transaction-1",
+      changes: { assetId: null },
+    });
+
+    const unlinked = await render(
+      <TransactionSheet
+        {...baseProps}
+        transaction={{
+          ...free,
+          kind: "income",
+          accountId: COMPTE_COURANT,
+          assetId: null,
+        }}
+      />,
+    );
+    expect(unlinked.queryByTestId("counterpart-field")).toBeNull();
   });
 });

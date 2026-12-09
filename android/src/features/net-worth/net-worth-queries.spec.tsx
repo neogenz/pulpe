@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 
 import { queryClient } from "@/core/query/query-client";
 import { budgetKeys } from "@/features/budgets/budget-queries";
+import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { templateKeys } from "@/features/templates/template-queries";
+import { createTransaction } from "@/features/transactions/transaction-api";
 
 import {
   createAsset,
@@ -17,6 +19,7 @@ import {
 import {
   netWorthKeys,
   useCreateAsset,
+  useCreateCrossSideTransfer,
   useCreateTransfer,
   useDeleteAsset,
   useDeleteTransfer,
@@ -25,6 +28,9 @@ import {
 } from "./net-worth-queries";
 
 jest.mock("@/core/api/api", () => ({ api: {} }));
+jest.mock("@/features/transactions/transaction-api", () => ({
+  createTransaction: jest.fn(),
+}));
 jest.mock("./net-worth-api", () => ({
   createAsset: jest.fn(),
   updateAsset: jest.fn(),
@@ -159,6 +165,41 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
     expect(invalidated).toContainEqual(netWorthKeys.all);
     expect(invalidated).not.toContainEqual(budgetKeys.all);
   });
+
+  it("PUL-396: cross-side transfer creates a transaction and actively invalidates netWorthKeys.all + budget + goals", async () => {
+    jest.mocked(createTransaction).mockResolvedValue({} as never);
+    const filtersSeen: unknown[] = [];
+    jest
+      .spyOn(queryClient, "invalidateQueries")
+      .mockImplementation((filters) => {
+        filtersSeen.push(filters);
+        return Promise.resolve();
+      });
+
+    const payload = {
+      budgetId: "budget-nov",
+      name: "Virement vers 3ème pilier",
+      amount: 4500,
+      kind: "saving" as const,
+      accountId: ID,
+      assetId: "00000000-0000-4000-8000-0000000000e2",
+      transactionDate: "2026-11-12T09:00:00.000Z",
+      checkedAt: "2026-11-12T09:00:00.000Z",
+    };
+
+    const { result } = await renderHook(() => useCreateCrossSideTransfer(), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.mutateAsync(payload);
+    });
+
+    expect(createTransaction).toHaveBeenCalledWith(payload);
+    expect(filtersSeen).toContainEqual({ queryKey: netWorthKeys.all });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.details() });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.list() });
+    expect(filtersSeen).toContainEqual({ queryKey: goalKeys.all });
+  });
 });
 
 describe("creating an account (PUL-393 CA11)", () => {
@@ -201,5 +242,40 @@ describe("creating an account (PUL-393 CA11)", () => {
 
     expect(invalidated).toContainEqual(netWorthKeys.all);
     expect(invalidated).not.toContainEqual(budgetKeys.all);
+  });
+
+  it("PUL-396: cross-side transfer creates a transaction and actively invalidates netWorthKeys.all + budget + goals", async () => {
+    jest.mocked(createTransaction).mockResolvedValue({} as never);
+    const filtersSeen: unknown[] = [];
+    jest
+      .spyOn(queryClient, "invalidateQueries")
+      .mockImplementation((filters) => {
+        filtersSeen.push(filters);
+        return Promise.resolve();
+      });
+
+    const payload = {
+      budgetId: "budget-nov",
+      name: "Virement vers 3ème pilier",
+      amount: 4500,
+      kind: "saving" as const,
+      accountId: ID,
+      assetId: "00000000-0000-4000-8000-0000000000e2",
+      transactionDate: "2026-11-12T09:00:00.000Z",
+      checkedAt: "2026-11-12T09:00:00.000Z",
+    };
+
+    const { result } = await renderHook(() => useCreateCrossSideTransfer(), {
+      wrapper,
+    });
+    await act(async () => {
+      await result.current.mutateAsync(payload);
+    });
+
+    expect(createTransaction).toHaveBeenCalledWith(payload);
+    expect(filtersSeen).toContainEqual({ queryKey: netWorthKeys.all });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.details() });
+    expect(filtersSeen).toContainEqual({ queryKey: budgetKeys.list() });
+    expect(filtersSeen).toContainEqual({ queryKey: goalKeys.all });
   });
 });

@@ -224,6 +224,7 @@ export function transactionItem(transaction: Transaction): EffectItem {
     kind: transaction.kind,
     amount: transaction.amount,
     accountId: transaction.accountId ?? null,
+    assetId: transaction.assetId ?? null,
     budgetLineId: transaction.budgetLineId,
     checkedAt: transaction.checkedAt,
   };

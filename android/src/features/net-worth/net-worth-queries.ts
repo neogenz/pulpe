@@ -9,7 +9,10 @@ import { queryClient } from "@/core/query/query-client";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 import { budgetKeys } from "@/features/budgets/budget-queries";
+import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { templateKeys } from "@/features/templates/template-queries";
+import { createTransaction } from "@/features/transactions/transaction-api";
+import type { TransactionCreate } from "pulpe-shared";
 
 import { followAccounts } from "./follow-accounts";
 import {
@@ -161,6 +164,23 @@ export function useRecordAssetSnapshots() {
 /** A transfer moves no budget figure: only the accounts and their histories are read again. */
 export function useCreateTransfer() {
   return useNetWorthMutation(createTransfer);
+}
+
+/**
+ * A cross-side transfer (`Budget ↔ Séparé`) writes a checked free movement:
+ * actively invalidates `netWorthKeys.all` (via `useNetWorthMutation`, no
+ * `refetchType: "none"`) AND the budget/goal reads (PUL-396).
+ */
+export function useCreateCrossSideTransfer() {
+  return useNetWorthMutation(async (payload: TransactionCreate) => {
+    const record = await createTransaction(payload);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: budgetKeys.details() }),
+      queryClient.invalidateQueries({ queryKey: budgetKeys.list() }),
+      queryClient.invalidateQueries({ queryKey: goalKeys.all }),
+    ]);
+    return record;
+  });
 }
 
 export function useUpdateTransfer() {

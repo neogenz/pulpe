@@ -10,6 +10,10 @@ struct TransferFormDraft: Equatable {
     private(set) var fromId: String?
     private(set) var toId: String?
     let stored: AssetTransfer?
+    /// Nature chosen for `Budget → Séparé` (« Épargne » by default, switchable to « Dépense »).
+    var crossSideKind: TransactionKind = .saving
+    /// Custom description typed by the user; `nil` follows the prefilled account label.
+    var customDescription: String?
 
     /// A new transfer out of `fromId`, « Vers » prefilled when only one account is possible.
     init(from fromId: String, accounts: [Asset], now: Date) {
@@ -17,7 +21,8 @@ struct TransferFormDraft: Equatable {
         self.fromId = fromId
         stored = nil
         toId = AccountSides.keptTransferTo(
-            accounts, fromId: fromId, toId: nil, previousFromId: nil, storedFromId: nil, storedToId: nil
+            accounts, fromId: fromId, toId: nil, previousFromId: nil, storedFromId: nil, storedToId: nil,
+            allowCrossSide: true
         )
     }
 
@@ -47,13 +52,16 @@ struct TransferFormDraft: Equatable {
         fromId = id
         toId = AccountSides.keptTransferTo(
             accounts, fromId: id, toId: toId, previousFromId: previous,
-            storedFromId: stored?.fromAssetId, storedToId: stored?.toAssetId
+            storedFromId: stored?.fromAssetId, storedToId: stored?.toAssetId,
+            allowCrossSide: !isEditing
         )
+        customDescription = nil
     }
 
     mutating func selectTo(_ id: String?) {
         guard !locksAccounts else { return }
         toId = id
+        customDescription = nil
     }
 
     /// « De » keeps the stored account in its list even once archived.
@@ -63,11 +71,17 @@ struct TransferFormDraft: Equatable {
 
     /// The stored « Vers » is a stored choice only while « De » is still the stored « De ».
     var toRequest: AccountListRequest {
-        .transferTo(fromId: fromId, selectedId: fromId == stored?.fromAssetId ? stored?.toAssetId : nil)
+        .transferTo(
+            fromId: fromId,
+            selectedId: fromId == stored?.fromAssetId ? stored?.toAssetId : nil,
+            allowCrossSide: !isEditing
+        )
     }
 
     func toHint(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String? {
-        guard !locksAccounts, let hint = AccountSides.transferToHint(accounts, fromId: fromId) else { return nil }
+        guard !locksAccounts,
+              let hint = AccountSides.transferToHint(accounts, fromId: fromId, allowCrossSide: !isEditing)
+        else { return nil }
         let locale = AppLocale.uiLocale(for: language)
         switch hint {
         case .noOtherInCurrency(let currency):
@@ -107,14 +121,82 @@ struct TransferFormDraft: Equatable {
         isToday(now: now, calendar: calendar) ? nil : calendar.startOfDay(for: day)
     }
 
+    // MARK: - Cross-side (`Budget ↔ Séparé`, PUL-396)
+
+    func isCrossSide(accounts: [Asset]) -> Bool {
+        !isEditing && AccountSides.isCrossSideTransfer(accounts, fromId: fromId, toId: toId)
+    }
+
+    func isBudgetToSeparated(accounts: [Asset]) -> Bool {
+        guard isCrossSide(accounts: accounts),
+              let from = accounts.first(where: { $0.id == fromId })
+        else { return false }
+        return !from.separatedFromBudget
+    }
+
+    func effectiveCrossSideKind(accounts: [Asset]) -> TransactionKind {
+        guard isBudgetToSeparated(accounts: accounts) else { return .income }
+        return crossSideKind == .expense ? .expense : .saving
+    }
+
+    func defaultDescription(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        if isBudgetToSeparated(accounts: accounts) {
+            guard let name = accounts.first(where: { $0.id == toId })?.name, !name.isEmpty else { return "" }
+            return AppLocale.string("Virement vers \(name)", locale: locale)
+        }
+        guard let name = accounts.first(where: { $0.id == fromId })?.name, !name.isEmpty else { return "" }
+        return AccountSides.nameStartsWithVowel(name)
+            ? AppLocale.string("Virement d'\(name)", locale: locale)
+            : AppLocale.string("Virement de \(name)", locale: locale)
+    }
+
+    func resolvedDescription(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String {
+        customDescription ?? defaultDescription(accounts: accounts, language: language)
+    }
+
+    func targetPeriod(payDayOfMonth: Int?) -> BudgetPeriod {
+        BudgetPeriodCalculator.periodForDate(day, payDayOfMonth: payDayOfMonth)
+    }
+
+    func targetBudgetId(in budgets: [BudgetSparse], payDayOfMonth: Int?) -> String? {
+        let period = targetPeriod(payDayOfMonth: payDayOfMonth)
+        return budgets.first { $0.month == period.month && $0.year == period.year }?.id
+    }
+
+    func targetMonthLabel(payDayOfMonth: Int?, language: SupportedLocale = AppLocale.current) -> String {
+        let period = targetPeriod(payDayOfMonth: payDayOfMonth)
+        let monthName = Formatters.monthNameInText(for: period.month, in: language)
+        return "\(monthName) \(period.year)"
+    }
+
     // MARK: - Submission
 
-    func canSubmit(accounts: [Asset], now: Date, calendar: Calendar = .current) -> Bool {
+    func canSubmit(
+        accounts: [Asset],
+        now: Date,
+        calendar: Calendar = .current,
+        targetBudgetId: String? = nil,
+        needsFx: Bool = false,
+        convertedAmount: Decimal? = nil,
+        hasFxError: Bool = false,
+        language: SupportedLocale = AppLocale.current
+    ) -> Bool {
         guard (amount ?? 0) > 0, calendar.startOfDay(for: day) <= now else { return false }
         if locksAccounts { return true }
         guard let fromId, let toId else { return false }
-        return AccountSides.isAccountOffered(accounts, request: fromRequest, accountId: fromId)
-            && AccountSides.isAccountOffered(accounts, request: toRequest, accountId: toId)
+        guard AccountSides.isAccountOffered(accounts, request: fromRequest, accountId: fromId),
+              AccountSides.isAccountOffered(accounts, request: toRequest, accountId: toId)
+        else { return false }
+        if isCrossSide(accounts: accounts) {
+            guard targetBudgetId != nil else { return false }
+            guard !resolvedDescription(accounts: accounts, language: language)
+                .trimmingCharacters(in: .whitespaces).isEmpty
+            else { return false }
+            if hasFxError { return false }
+            if needsFx, convertedAmount == nil { return false }
+        }
+        return true
     }
 
     func createBody(now: Date, calendar: Calendar = .current) -> AssetTransferCreate? {
@@ -123,6 +205,61 @@ struct TransferFormDraft: Equatable {
             fromAssetId: fromId, toAssetId: toId, amount: amount,
             transferredAt: requestedInstant(now: now, calendar: calendar)
         )
+    }
+
+    /// Checked free movement that records a `Budget ↔ Séparé` transfer (PUL-396).
+    func crossSideTransactionCreate(
+        accounts: [Asset],
+        budgetId: String,
+        now: Date,
+        calendar: Calendar = .current,
+        conversion: CurrencyConversion? = nil,
+        language: SupportedLocale = AppLocale.current
+    ) -> TransactionCreate? {
+        guard isCrossSide(accounts: accounts), let amount, amount > 0, let fromId, let toId else { return nil }
+        let trimmed = resolvedDescription(accounts: accounts, language: language)
+            .trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        let instant = requestedInstant(now: now, calendar: calendar) ?? now
+        let isOutflow = isBudgetToSeparated(accounts: accounts)
+        let budgetAccountId = isOutflow ? fromId : toId
+        let separatedAccountId = isOutflow ? toId : fromId
+        return TransactionCreate(
+            budgetId: budgetId,
+            name: trimmed,
+            amount: conversion?.convertedAmount ?? amount,
+            kind: effectiveCrossSideKind(accounts: accounts),
+            budgetLineId: nil,
+            transactionDate: instant,
+            checkedAt: instant,
+            originalAmount: conversion?.originalAmount,
+            originalCurrency: conversion?.originalCurrency,
+            targetCurrency: conversion?.targetCurrency,
+            exchangeRate: conversion?.exchangeRate,
+            accountId: .some(budgetAccountId),
+            assetId: separatedAccountId
+        )
+    }
+
+    /// Impact preview on the target budget for a `Budget ↔ Séparé` transfer.
+    func crossSideEffect(
+        accounts: [Asset],
+        ledger: MonthLedger,
+        baseAmount: Decimal,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> MovementImpact? {
+        guard isCrossSide(accounts: accounts), baseAmount > 0, let fromId, let toId else { return nil }
+        let instant = requestedInstant(now: now, calendar: calendar) ?? now
+        let isOutflow = isBudgetToSeparated(accounts: accounts)
+        let budgetAccountId = isOutflow ? fromId : toId
+        let separatedAccountId = isOutflow ? toId : fromId
+        let item = MovementEffect.Item(
+            type: .transaction, id: nil, kind: effectiveCrossSideKind(accounts: accounts),
+            amount: baseAmount, accountId: budgetAccountId, assetId: separatedAccountId,
+            budgetLineId: nil, checkedAt: instant
+        )
+        return MovementImpact(effect: ledger.effect(before: nil, after: item, now: instant), kind: item.kind)
     }
 
     /// Only what changed; `nil` when nothing did. A creation line only moves its amount.

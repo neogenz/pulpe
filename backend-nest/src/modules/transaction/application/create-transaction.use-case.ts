@@ -11,7 +11,10 @@ import {
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { accountIdForCreate } from '@common/utils/asset-link';
-import { assertAccountChoice } from '@common/utils/side-accounts';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -64,10 +67,21 @@ export class CreateTransactionUseCase {
         )
       : null;
 
+    const assetId = allocatedLine ? null : (withRate.assetId ?? null);
+    let accountId: string | null = null;
     if (!allocatedLine) {
       await assertAccountChoice(
         () => this.userRepo.findSideAccounts(),
         withRate.accountId,
+        null,
+        { operation: 'transaction.create', userId: user.id },
+      );
+      accountId = await accountIdForCreate(withRate.accountId, assetId, () =>
+        this.userRepo.findDefaultAccountId(),
+      );
+      await assertCounterpartChoice(
+        () => this.userRepo.findSideAccounts(),
+        { kind: withRate.kind, accountId, assetId },
         null,
         { operation: 'transaction.create', userId: user.id },
       );
@@ -78,12 +92,9 @@ export class CreateTransactionUseCase {
       budgetId: withRate.budgetId,
       budgetLineId: withRate.budgetLineId ?? null,
       // CA4: an allocated movement follows its prévision's account, never the
-      // default one.
-      accountId: allocatedLine
-        ? null
-        : await accountIdForCreate(withRate.accountId, null, () =>
-            this.userRepo.findDefaultAccountId(),
-          ),
+      // default one, and carries no counterpart of its own.
+      accountId,
+      assetId,
       name: withRate.name,
       amount: withRate.amount,
       originalAmount: withRate.originalAmount ?? null,

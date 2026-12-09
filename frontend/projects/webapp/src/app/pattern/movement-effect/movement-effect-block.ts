@@ -139,6 +139,23 @@ export function injectTemplateLineEffect(
   });
 }
 
+/** Name of `accountId` when it is separated from the budget, else `null`. */
+export function injectSeparatedAccountName(
+  accountId: () => string | null,
+): Signal<string | null> {
+  const netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
+  return computed(() => {
+    const id = accountId();
+    if (!id) return null;
+    const account = netWorth?.value()?.assets.find((asset) => asset.id === id);
+    return account?.separatedFromBudget ? account.name : null;
+  });
+}
+
 const VERDICT_KEYS = {
   down: 'movementEffect.available.down',
   up: 'movementEffect.available.up',
@@ -171,7 +188,11 @@ const TEMPLATE_VERDICT_KEYS = {
         <span
           class="ph-no-capture sr-only"
           data-testid="movement-effect-reading"
-          >{{
+        >
+          @if (view.monthLabel; as month) {
+            {{ 'movementEffect.monthContext' | transloco: { month } }}.&ngsp;
+          }
+          {{
             (view.moves
               ? 'movementEffect.aria.verdictFigures'
               : 'movementEffect.aria.verdict'
@@ -183,6 +204,9 @@ const TEMPLATE_VERDICT_KEYS = {
                     after: view.figures.after,
                   }
           }}&ngsp;
+          @if (view.separatedNote; as note) {
+            {{ note.key | transloco: note.params }}&ngsp;
+          }
           @if (view.pendingKey; as key) {
             {{ key | transloco }}&ngsp;
           }
@@ -191,6 +215,14 @@ const TEMPLATE_VERDICT_KEYS = {
           }
         </span>
         <div aria-hidden="true" class="flex flex-col gap-1">
+          @if (view.monthLabel; as month) {
+            <p
+              class="m-0 text-label-medium text-on-surface-variant"
+              data-testid="movement-effect-month"
+            >
+              {{ 'movementEffect.monthContext' | transloco: { month } }}
+            </p>
+          }
           <p
             class="ph-no-capture font-medium"
             data-testid="movement-effect-verdict"
@@ -200,6 +232,14 @@ const TEMPLATE_VERDICT_KEYS = {
           @if (view.moves) {
             <p class="ph-no-capture tabular-nums">
               {{ 'movementEffect.figures' | transloco: view.figures }}
+            </p>
+          }
+          @if (view.separatedNote; as note) {
+            <p
+              class="ph-no-capture text-body-small text-on-surface-variant"
+              data-testid="movement-effect-separated-note"
+            >
+              {{ note.key | transloco: note.params }}
             </p>
           }
           @if (view.pendingKey; as key) {
@@ -228,6 +268,10 @@ export class MovementEffectBlock {
   /** The template's starting disponible, for a template line (no account line). */
   readonly templateEffect = input<AvailableEffect | null>(null);
   readonly isIncome = input(false);
+  /** Name of the selected primary account when separated from the budget (PUL-396). */
+  readonly separatedAccountName = input<string | null>(null);
+  /** Target budget month label when the movement lands in a chosen month (cross-side transfer). */
+  readonly monthLabel = input<string | null>(null);
 
   protected readonly blockId = MOVEMENT_EFFECT_BLOCK_ID;
 
@@ -238,7 +282,9 @@ export class MovementEffectBlock {
     const base = this.#baseCurrency();
     const direction =
       available.delta < 0 ? 'down' : available.delta > 0 ? 'up' : 'same';
+    const separatedName = this.separatedAccountName();
     return {
+      monthLabel: this.monthLabel(),
       moves: direction !== 'same',
       verdictKey: (effect ? VERDICT_KEYS : TEMPLATE_VERDICT_KEYS)[direction],
       verdictParams: {
@@ -248,6 +294,15 @@ export class MovementEffectBlock {
         before: formatEffectFigure(available.before, base, base),
         after: formatEffectFigure(available.after, base, base),
       },
+      separatedNote:
+        direction === 'same' && separatedName
+          ? {
+              key: this.isIncome()
+                ? 'movementEffect.separatedNote.income'
+                : 'movementEffect.separatedNote.other',
+              params: { name: separatedName },
+            }
+          : null,
       pendingKey:
         effect?.onceChecked && effect.accounts.length > 0
           ? this.isIncome()

@@ -170,3 +170,71 @@ describe('account of a movement on responses (PUL-378)', () => {
     },
   );
 });
+
+describe('counterpart assetId on transaction contracts (PUL-396)', () => {
+  const TROISIEME_PILIER = '550e8400-e29b-41d4-a716-446655440002';
+  const SAVINGS_GOAL = '550e8400-e29b-41d4-a716-446655440003';
+
+  it('transactionSchema accepts assetId UUID, null, or absent', () => {
+    const base = {
+      id: ID,
+      budgetId: ID,
+      budgetLineId: null,
+      name: 'Virement 3e pilier',
+      amount: 4500,
+      kind: 'saving',
+      transactionDate: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+      checkedAt: NOW,
+    };
+    expect(transactionSchema.safeParse(base).success).toBe(true);
+    expect(
+      transactionSchema.parse({ ...base, assetId: TROISIEME_PILIER }),
+    ).toMatchObject({ assetId: TROISIEME_PILIER });
+    expect(transactionSchema.parse({ ...base, assetId: null })).toMatchObject({
+      assetId: null,
+    });
+  });
+
+  it('transactionCreateSchema and transactionUpdateSchema accept assetId UUID, null, or absent', () => {
+    const createPayload = {
+      budgetId: ID,
+      name: 'Virement 3e pilier',
+      amount: 4500,
+      kind: 'saving',
+    };
+    expect(
+      transactionCreateSchema.parse({
+        ...createPayload,
+        assetId: TROISIEME_PILIER,
+      }),
+    ).toMatchObject({ assetId: TROISIEME_PILIER });
+    expect(
+      transactionCreateSchema.parse({ ...createPayload, assetId: null }),
+    ).toMatchObject({ assetId: null });
+    expect(
+      transactionUpdateSchema.parse({ assetId: TROISIEME_PILIER }),
+    ).toMatchObject({ assetId: TROISIEME_PILIER });
+    expect(transactionUpdateSchema.parse({ assetId: null })).toMatchObject({
+      assetId: null,
+    });
+  });
+
+  it('transactionCreateSchema rejects sourceSavingsGoalId combined with assetId', () => {
+    const result = transactionCreateSchema.safeParse({
+      budgetId: ID,
+      name: 'Retrait',
+      amount: 500,
+      kind: 'income',
+      sourceSavingsGoalId: SAVINGS_GOAL,
+      assetId: TROISIEME_PILIER,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((i) => i.path.includes('assetId'))).toBe(
+        true,
+      );
+    }
+  });
+});

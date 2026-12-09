@@ -2100,3 +2100,61 @@ describe('assetHistory: a transfer is listed once on each account (PUL-393)', ()
     expect(entries[0]).toMatchObject({ id: 'virement-1', effect: null });
   });
 });
+
+describe('free movement counterpart assetId (PUL-396)', () => {
+  const COURANT = asset({ id: 'cc', recordedValue: 5_000 });
+  const PILIER = asset({
+    id: 'pilier-3a',
+    recordedValue: 20_000,
+    separatedFromBudget: true,
+  });
+
+  it('updates value, history and monthEndProjection for free movements linked by assetId (with or without accountId)', () => {
+    const movements: AssetMovements = {
+      lines: [],
+      freeMovements: [
+        {
+          id: 'tx-cross',
+          name: 'Virement vers 3ème pilier',
+          accountId: COURANT.id,
+          assetId: PILIER.id,
+          kind: 'saving',
+          amount: 4_500,
+          checkedAt: on(5),
+        },
+        {
+          id: 'tx-asset-only',
+          name: 'Versement libre',
+          accountId: null,
+          assetId: PILIER.id,
+          kind: 'saving',
+          amount: 500,
+          checkedAt: on(6),
+        },
+      ],
+    };
+
+    const valued = compute([COURANT, PILIER], { movements });
+    expect(valued.assets.find((a) => a.id === COURANT.id)?.value).toBe(500);
+    expect(valued.assets.find((a) => a.id === PILIER.id)?.value).toBe(25_000);
+
+    const pilierValued = valued.assets.find((a) => a.id === PILIER.id)!;
+    const projected = monthEndValue(
+      pilierValued,
+      {
+        lines: [],
+        freeMovements: [
+          {
+            kind: 'saving',
+            amount: 1_000,
+            accountId: null,
+            assetId: PILIER.id,
+            checkedAt: null,
+          },
+        ],
+      },
+      1,
+    );
+    expect(projected).toBe(26_000);
+  });
+});

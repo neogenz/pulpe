@@ -60,7 +60,8 @@ enum TestDataFactory {
         isChecked: Bool = false,
         sourceSavingsGoalId: String? = nil,
         sourceSavingsGoalName: String? = nil,
-        accountId: String? = nil
+        accountId: String? = nil,
+        assetId: String? = nil
     ) -> Transaction {
         var transaction = Transaction(
             id: id,
@@ -78,6 +79,7 @@ enum TestDataFactory {
             sourceSavingsGoalName: sourceSavingsGoalName
         )
         transaction.accountId = accountId
+        transaction.assetId = assetId
         return transaction
     }
 

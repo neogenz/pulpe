@@ -1699,7 +1699,10 @@
       "defaultLabel": "Conto predefinito",
       "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
       "defaultBadge": "Predefinito",
-      "groupSeparated": "Separati dal budget"
+      "groupSeparated": "Separati dal budget",
+      "labelExpense": "Pagato da",
+      "labelSaving": "Prelevato da",
+      "labelIncome": "Ricevuto su"
     },
     "detail": {
       "back": "Torna a Il mio patrimonio",
@@ -1763,7 +1766,11 @@
         "fromDeleted": "Bonifico da un conto eliminato",
         "creationDeleted": "Apertura di un conto eliminato"
       },
-      "subtitle": "Registra un bonifico già fatto in banca. Non invio denaro."
+      "subtitle": "Registra un bonifico già fatto in banca. Non invio denaro.",
+      "countedAs": "Conteggiato nel budget come",
+      "description": "Descrizione",
+      "missingBudget": "Nessun budget per {{month}} — crea questo budget o scegli un'altra data.",
+      "fxUnavailable": "Tasso di cambio non disponibile per convertire {{from}} in {{to}} — riprova più tardi."
     },
     "separatedGuide": {
       "next": "Avanti",
@@ -2619,6 +2626,11 @@
       "account": "{{name}}, prima {{before}}, dopo {{after}}.",
       "debt": "Ancora da pagare su {{name}}, prima {{before}}, dopo {{after}}."
     },
-    "included": "{{name}}: già compreso nel tuo inserimento del {{date}}"
+    "included": "{{name}}: già compreso nel tuo inserimento del {{date}}",
+    "monthContext": "Budget · {{month}}",
+    "separatedNote": {
+      "other": "{{name}} è separato dal tuo budget — questo movimento resta fuori budget.",
+      "income": "{{name}} è separato dal tuo budget — questo movimento resta fuori budget. Per mettere da parte soldi dal tuo budget, aggiungi un risparmio o una spesa con «Versato su»."
+    }
   }
 }

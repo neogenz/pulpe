@@ -12,7 +12,7 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
-import { throwIfAccountLinkRefused } from '@common/utils/asset-link';
+import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
 import {
   fetchTagIds,
   replaceTagLinks as replaceTagLinksWithRpc,
@@ -144,6 +144,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       userId: row.monthly_budget.user_id,
       budgetLineId: decrypted.budget_line_id,
       accountId: decrypted.account_id,
+      assetId: decrypted.asset_id,
       month: row.monthly_budget.month,
       year: row.monthly_budget.year,
       name: decrypted.name,
@@ -264,7 +265,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
         );
       }
 
-      throwIfAccountLinkRefused(error, loggingContext);
+      throwIfAssetLinkRefused(error, loggingContext);
 
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
@@ -353,7 +354,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       };
 
       throwIfRetryableConflict(error, 'transaction', loggingContext);
-      throwIfAccountLinkRefused(error, loggingContext);
+      throwIfAssetLinkRefused(error, loggingContext);
 
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
@@ -517,7 +518,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const { data, error } = await supabase
       .from('transaction')
       .select(
-        'budget_id, budget_line_id, account_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
+        'budget_id, budget_line_id, account_id, asset_id, kind, amount, source_savings_goal_id, source_savings_goal_name',
       )
       .eq('id', id)
       .single();
@@ -545,6 +546,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       budgetId: data.budget_id,
       budgetLineId: data.budget_line_id,
       accountId: data.account_id,
+      assetId: data.asset_id,
       kind: data.kind,
       amount: this.decryptMutationAmount(data, dek, id),
       sourceSavingsGoalId: data.source_savings_goal_id,
@@ -757,7 +759,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     fallbackErrorDef: (typeof ERROR_DEFINITIONS)[keyof typeof ERROR_DEFINITIONS],
     transactionId?: string,
   ): BusinessException {
-    throwIfAccountLinkRefused(error, { operation, entityId: transactionId });
+    throwIfAssetLinkRefused(error, { operation, entityId: transactionId });
     return mapWithdrawalRpcError({
       error,
       operation,
@@ -1183,6 +1185,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       budgetId: decrypted.budget_id,
       budgetLineId: decrypted.budget_line_id,
       accountId: decrypted.account_id,
+      assetId: decrypted.asset_id,
       name: decrypted.name,
       amount: decrypted.amount,
       originalAmount: decrypted.original_amount,
@@ -1260,6 +1263,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       budget_id: input.budgetId,
       budget_line_id: input.budgetLineId ?? null,
       account_id: input.accountId ?? null,
+      asset_id: input.assetId ?? null,
       name: input.name,
       amount: encryptedAmount,
       original_amount: encryptedOriginalAmount,
@@ -1322,6 +1326,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const updateData: TransactionUpdate = {};
     if (patch.name !== undefined) updateData.name = patch.name;
     if (patch.accountId !== undefined) updateData.account_id = patch.accountId;
+    if (patch.assetId !== undefined) updateData.asset_id = patch.assetId;
     if (patch.kind !== undefined)
       updateData.kind = patch.kind as TransactionKind;
     if (patch.transactionDate !== undefined)

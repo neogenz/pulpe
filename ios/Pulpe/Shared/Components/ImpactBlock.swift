@@ -36,6 +36,10 @@ struct ImpactBlock: View {
     var showsFigures = true
     /// `false` when the note carries no figure, so it stays readable under hidden amounts.
     var noteHasAmount = true
+    /// Optional month context shown above the title (e.g. « Budget · novembre 2026 » for a cross-side transfer).
+    var eyebrow: String?
+    /// Explicit « hors budget » note when the primary account is separated; carries no amount so never blurred.
+    var separatedNote: String?
     /// The accounts that move (PUL-389), under the figure; `pendingTitle` heads them while the
     /// movement is not checked.
     var accountLines: [AccountLine] = []
@@ -94,6 +98,11 @@ struct ImpactBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            if let eyebrow {
+                Text(eyebrow)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
             titleView
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(tone.titleColor)
@@ -123,6 +132,13 @@ struct ImpactBlock: View {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount(noteHasAmount)
+            }
+
+            if let separatedNote {
+                Text(separatedNote)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .sensitiveAmount(false)
             }
 
             if !accountLines.isEmpty { accountSection }
@@ -226,7 +242,9 @@ struct ImpactBlock: View {
 
     /// One reading: « Ton disponible ne bouge pas. Chantier Dupont, avant 20 000, après 19 920. »
     func accessibilitySummary(amountsHidden: Bool) -> String {
-        var parts = [spokenTitle(amountsHidden: amountsHidden)]
+        var parts: [String] = []
+        if let eyebrow { parts.append(eyebrow) }
+        parts.append(spokenTitle(amountsHidden: amountsHidden))
         if showsFigures, !amountsHidden {
             if let before {
                 parts.append(AppLocale.string("avant") + " " + before.asCurrency(currency))
@@ -234,6 +252,7 @@ struct ImpactBlock: View {
             parts.append(AppLocale.string("après") + " " + after.asCurrency(currency))
         }
         if let note, !(amountsHidden && noteHasAmount) { parts.append(note) }
+        if let separatedNote { parts.append(separatedNote) }
         let head = parts.joined(separator: ", ")
         guard !accountLines.isEmpty else { return head }
         let lines = accountLines.map { line -> String in
@@ -285,7 +304,9 @@ extension ImpactBlock {
         currency: SupportedCurrency,
         tone pinned: Tone? = nil,
         note: String? = nil,
-        noteHasAmount: Bool = true
+        noteHasAmount: Bool = true,
+        eyebrow: String? = nil,
+        separatedNote: String? = nil
     ) {
         let computed: Tone = switch impact.tone {
         case .neutral: .neutral
@@ -302,6 +323,8 @@ extension ImpactBlock {
             tone: tone,
             showsFigures: impact.tone != .neutral,
             noteHasAmount: noteHasAmount,
+            eyebrow: eyebrow,
+            separatedNote: separatedNote,
             accountLines: impact.accounts.map(AccountLine.init),
             pendingTitle: impact.pendingTitle,
             titleFigure: impact.tone == .neutral ? nil : abs(impact.delta).asAmount(for: currency)

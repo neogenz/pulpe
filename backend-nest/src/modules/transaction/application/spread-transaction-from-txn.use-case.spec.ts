@@ -35,6 +35,7 @@ const makeSource = (
   userId: 'user-1',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   month: 1,
   year: 2026,
   name: 'Canapé',
@@ -215,10 +216,11 @@ describe('SpreadTransactionFromTxnUseCase', () => {
     expect(mockTxnRepo.delete).not.toHaveBeenCalled();
   });
 
-  it('CA23: every tranche takes the account of the spread movement', async () => {
+  it('CA23: every tranche takes the account and counterpart assetId of the spread movement', async () => {
     const revolutId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const pilierId = '8a0f6c80-1234-4e5f-89ab-666666666666';
     mockTxnRepo.findSpreadSource.mockResolvedValue(
-      makeSource({ accountId: revolutId }),
+      makeSource({ accountId: revolutId, assetId: pilierId }),
     );
 
     await useCase.execute('txn-source', { periods: eightPeriods }, mockUser);
@@ -226,6 +228,7 @@ describe('SpreadTransactionFromTxnUseCase', () => {
     expect(captured[0].inputs.every((i) => i.accountId === revolutId)).toBe(
       true,
     );
+    expect(captured[0].inputs.every((i) => i.assetId === pilierId)).toBe(true);
   });
 
   it('rejects an allocated transaction (budgetLineId set) with TRANSACTION_NOT_SPREADABLE, no fan-out/delete', async () => {

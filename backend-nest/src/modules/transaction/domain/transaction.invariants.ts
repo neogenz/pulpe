@@ -48,6 +48,16 @@ export class TransactionInvariants {
         },
       );
     }
+
+    if (dto.sourceSavingsGoalId != null && dto.assetId != null) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID,
+        {
+          reason:
+            'a savings-goal withdrawal cannot also carry a counterpart account',
+        },
+      );
+    }
   }
 
   /**
@@ -110,6 +120,15 @@ export class TransactionInvariants {
         {
           reason:
             'a savings-goal-sourced income cannot change kind, only a new transaction can',
+        },
+      );
+    }
+    if (dto.assetId != null) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID,
+        {
+          reason:
+            'a savings-goal withdrawal cannot carry a counterpart account',
         },
       );
     }

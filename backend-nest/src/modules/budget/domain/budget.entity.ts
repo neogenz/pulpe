@@ -168,6 +168,7 @@ export interface TransactionDecrypted {
   budgetId: string;
   budgetLineId: string | null;
   accountId: string | null;
+  assetId: string | null;
   name: string;
   amount: number;
   originalAmount: number | null;

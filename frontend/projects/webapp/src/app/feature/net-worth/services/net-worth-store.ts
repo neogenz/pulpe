@@ -9,6 +9,7 @@ import type {
   AssetTransferUpdate,
   AssetUpdate,
   NetWorthTotals,
+  TransactionCreate,
 } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
 import {
@@ -16,6 +17,7 @@ import {
   type CategoryChoice,
 } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
+import { BudgetApi } from '@core/budget';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
@@ -35,6 +37,7 @@ export interface AssetEditRequest {
 /** What the transfer dialog asks the store to write. */
 export type TransferWrite =
   | { kind: 'create'; transfer: AssetTransferCreate }
+  | { kind: 'createCrossSide'; transaction: TransactionCreate }
   | { kind: 'update'; id: string; updates: AssetTransferUpdate }
   | { kind: 'delete'; id: string };
 
@@ -47,6 +50,7 @@ export type TransferWrite =
 @Service({ autoProvided: false })
 export class NetWorthStore {
   readonly #api = inject(AssetApi);
+  readonly #budgetApi = inject(BudgetApi);
 
   readonly netWorth = injectNetWorthResource();
 
@@ -122,6 +126,8 @@ export class NetWorthStore {
     switch (write.kind) {
       case 'create':
         return this.addTransfer(write.transfer);
+      case 'createCrossSide':
+        return this.addCrossSideTransfer(write.transaction);
       case 'update':
         return this.updateTransfer(write.id, write.updates);
       case 'delete':
@@ -134,6 +140,13 @@ export class NetWorthStore {
       () => firstValueFrom(this.#api.createTransfer$(transfer)),
       true,
     );
+  }
+
+  addCrossSideTransfer(transaction: TransactionCreate): Promise<void> {
+    return this.#run(async () => {
+      await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+      this.#budgetApi.cache.invalidate(['budget']);
+    }, true);
   }
 
   updateTransfer(id: string, updates: AssetTransferUpdate): Promise<void> {

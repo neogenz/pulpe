@@ -51,7 +51,7 @@ struct NetWorthView: View {
         Group {
             switch content {
             case .loading:
-                LoadingView()
+                NetWorthSkeletonView()
             case .failed(let error):
                 ErrorView(error: error) { await store.forceRefresh() }
             case .empty:

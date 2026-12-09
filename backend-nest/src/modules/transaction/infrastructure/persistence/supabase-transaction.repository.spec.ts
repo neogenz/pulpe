@@ -22,6 +22,7 @@ const mockRow: TransactionRow = {
   budget_id: 'budget-1',
   budget_line_id: null,
   account_id: null,
+  asset_id: null,
   amount: 'encrypted',
   name: 'Restaurant',
   kind: 'expense' as const,
@@ -1172,6 +1173,115 @@ describe('SupabaseTransactionRepository', () => {
       expect(rpc.mock.calls[0]?.[1]).toMatchObject({
         p_transaction: expect.objectContaining({ budget_line_id: null }),
       });
+    });
+  });
+
+  describe('counterpart asset_id persistence (PUL-396)', () => {
+    it('writes asset_id on insert and maps Asset access denied / direction refusals', async () => {
+      const insert = jest.fn().mockReturnValue({
+        select: () => ({
+          single: jest.fn().mockResolvedValue({
+            data: { ...mockRow, asset_id: 'pilier-3a' },
+            error: null,
+          }),
+        }),
+      });
+      repo = new SupabaseTransactionRepository(
+        createMockProvider(() => ({ insert })),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+
+      const created = await repo.insert({
+        budgetId: 'budget-1',
+        name: 'Virement',
+        amount: 4500,
+        kind: 'saving',
+        transactionDate: '2026-12-08T10:00:00Z',
+        assetId: 'pilier-3a',
+      });
+
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ asset_id: 'pilier-3a' }),
+      );
+      expect(created.assetId).toBe('pilier-3a');
+
+      const failingRepo = new SupabaseTransactionRepository(
+        createMockProvider(() => ({
+          insert: () => ({
+            select: () => ({
+              single: jest.fn().mockResolvedValue({
+                data: null,
+                error: { code: 'P0001', message: 'Asset access denied' },
+              }),
+            }),
+          }),
+        })),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+
+      await expect(
+        failingRepo.insert({
+          budgetId: 'budget-1',
+          name: 'Virement',
+          amount: 100,
+          kind: 'saving',
+          transactionDate: '2026-12-08T10:00:00Z',
+          assetId: 'other-asset',
+        }),
+      ).rejects.toMatchObject({ code: 'ERR_ASSET_NOT_FOUND' });
+    });
+
+    it('writes asset_id on scalar update and returns assetId in findMutationContext', async () => {
+      const update = jest.fn().mockReturnValue({
+        eq: () => ({
+          select: () => ({
+            single: jest.fn().mockResolvedValue({
+              data: { ...mockRow, asset_id: null },
+              error: null,
+            }),
+          }),
+        }),
+      });
+      repo = new SupabaseTransactionRepository(
+        createMockProvider(() => ({ update })),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+
+      const updated = await repo.update('txn-1', { assetId: null });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ asset_id: null }),
+      );
+      expect(updated.assetId).toBeNull();
+
+      const ctxRepo = new SupabaseTransactionRepository(
+        createMockProvider(() => ({
+          select: () => ({
+            eq: () => ({
+              single: jest.fn().mockResolvedValue({
+                data: {
+                  budget_id: 'budget-1',
+                  budget_line_id: null,
+                  account_id: 'cc',
+                  asset_id: 'pilier-3a',
+                  kind: 'income',
+                  amount: 'encrypted',
+                  source_savings_goal_id: null,
+                  source_savings_goal_name: null,
+                },
+                error: null,
+              }),
+            }),
+          }),
+        })),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+
+      const ctx = await ctxRepo.findMutationContext('txn-1');
+      expect(ctx?.assetId).toBe('pilier-3a');
     });
   });
 });
