@@ -67,8 +67,9 @@ jest.mock("../net-worth-queries", () => ({
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => mockSettings,
 }));
+const mockRandomUUID = jest.fn(() => CROSS_SIDE_ID);
 jest.mock("react-native-quick-crypto", () => ({
-  randomUUID: () => CROSS_SIDE_ID,
+  randomUUID: () => mockRandomUUID(),
 }));
 const mockIsUnsavedCreate = jest.fn((_error: unknown) => false);
 jest.mock("@/features/transactions/transaction-mutations", () => ({
@@ -177,6 +178,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   mockCreate.mutateAsync.mockReset().mockResolvedValue({});
   mockCreateCrossSide.mutateAsync.mockReset().mockResolvedValue({});
+  mockRandomUUID.mockReset().mockReturnValue(CROSS_SIDE_ID);
   mockUpdate.mutateAsync.mockReset().mockResolvedValue({});
   mockDelete.mutateAsync.mockReset().mockResolvedValue({});
   mockPeriods = {
@@ -412,6 +414,36 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
     const [first, retry] = mockCreateCrossSide.mutateAsync.mock.calls;
     expect(first[0]).toMatchObject({ id: CROSS_SIDE_ID, amount: 4500 });
     expect(retry[0]).toBe(first[0]);
+  });
+
+  it("gives two transfers noted one after the other two different ids", async () => {
+    mockRandomUUID
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000001")
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000002");
+    const onDismiss = jest.fn();
+    const sheet = (opening: number) => (
+      <PaperProvider>
+        <TransferSheet
+          key={opening}
+          netWorth={netWorth()}
+          fromId={COMPTE_COURANT}
+          onDismiss={onDismiss}
+        />
+      </PaperProvider>
+    );
+    const view = await render(sheet(1));
+    for (const opening of [1, 2]) {
+      // A new key mounts a fresh sheet, as the parents do on each opening.
+      if (opening === 2) await view.rerender(sheet(2));
+      await fireEvent.press(view.getByTestId("transfer-to"));
+      await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+      await fireEvent.changeText(amountField(view), "4500");
+      await fireEvent.press(view.getByText("Noter le virement"));
+      await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(opening));
+    }
+
+    const [first, second] = mockCreateCrossSide.mutateAsync.mock.calls;
+    expect(first[0].id).not.toBe(second[0].id);
   });
 
   it("opens the form again when the server refused the transfer and holds nothing", async () => {

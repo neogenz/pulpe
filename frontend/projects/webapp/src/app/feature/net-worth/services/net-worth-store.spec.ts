@@ -395,6 +395,7 @@ describe('NetWorthStore', () => {
       store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
     ).resolves.toBeUndefined();
     expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
 
   it('still refuses a cross-side transfer the server rejects for another reason', async () => {
