@@ -175,11 +175,11 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Le tableau de l'année occupe ensuite toute la largeur du canevas (`72rem`) et doit tenir entier dans le premier écran d'un écran de 1280 px de large sur 900 px de haut. Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
+Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Sous le texte, l'illustration du Cervin occupe toute la largeur (jusqu'à `1600px`) ; le tableau de l'année la suit sur la largeur du canevas (`72rem`). Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
 
-Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et le bandeau de témoignages qui le suit. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
+Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux autour du tableau de l'année et du bandeau de témoignages qui le suit ; le haut du héros garde son propre ciel. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 
-La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` après la sortie du héros et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
+La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` dès que le CTA du héros sort de l'écran ou passe sous le Cervin, et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
 
 ### Named Rules
 
@@ -242,6 +242,10 @@ Les cartes associent un récit et une micro-maquette utile. Les panneaux pairs a
 
 Le tableau de l'année est la signature visuelle principale : douze barres de disponible, la part hachurée des dépenses ponctuelles, et le détail du mois choisi avec son grand montant. Il s'ouvre sur juillet, le mois des impôts. Son rayon de `20px` et son ombre screenshot le font lire comme un produit réel. Ses chiffres viennent de `lib/yearPlan.ts`, partagé avec les visuels « comment ça marche », et la devise s'adapte au visiteur. La section plateformes montre une vraie capture iPhone, prise sur un compte de test dédié.
 
+### Hero au Cervin
+
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré, qui passe devant le texte au défilement. Le chemin dessiné dans l'image est l'année : la ligne verte s'y trace, puis les étiquettes de juillet, août et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Sous `760px` de scène, les libellés sont courts ; sur téléphone, août disparaît faute de place. Une fois le sommet passé sur la rangée des CTA, ceux-ci ne prennent plus les clics : l'action passe au CTA de la navigation ou au CTA persistant. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et la ligne est déjà tracée.
+
 ### Marker Highlight
 
 Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une fois de gauche à droite lorsque visible ; sans JavaScript ou avec réduction de mouvement, le trait final reste immédiatement présent. Son usage est rare et hiérarchisé par trois couleurs sémantiques.
@@ -258,7 +262,7 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 
 ### Don't:
 
-- **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll.
+- **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll. Seule exception : le Cervin qui recouvre le texte du héros une fois celui-ci lu, quand le CTA de la navigation (desktop) ou le CTA persistant (mobile) a pris le relais.
 - **Don't** transformer chaque section en grille de cartes égales avec badge et icône.
 - **Don't** utiliser de verre, grain, grande ombre noire ou gradient saturé sur les cartes de contenu.
 - **Don't** ajouter une deuxième famille typographique ou un thème sombre au landing.

@@ -40,9 +40,12 @@ const INTL_LOCALE: Record<Locale, string> = {
   it: "it-CH",
 };
 
-export function monthNames(locale: Locale): string[] {
+export function monthNames(
+  locale: Locale,
+  width: "long" | "short" = "long",
+): string[] {
   const format = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
-    month: "long",
+    month: width,
     timeZone: "UTC",
   });
   return Array.from({ length: 12 }, (_, month) => {

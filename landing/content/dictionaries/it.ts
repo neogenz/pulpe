@@ -79,6 +79,10 @@ const it: Dictionary = {
       cta: "Crea il mio budget gratis",
       reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
       demoCta: "Prova la demo",
+      sceneAlt:
+        "Un sentiero di montagna porta ai piedi del Cervino, nella luce della sera.",
+      trailStart: "Il tuo anno inizia qui",
+      trailLeftShort: "Restano",
     },
 
     yearBoard: {

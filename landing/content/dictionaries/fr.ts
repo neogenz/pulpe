@@ -121,6 +121,10 @@ const fr = {
       cta: "Créer mon budget gratuitement",
       reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
       demoCta: "Essayer la démo",
+      sceneAlt:
+        "Un chemin de montagne mène au pied du Cervin, éclairé par la lumière du soir.",
+      trailStart: "Ton année commence ici",
+      trailLeftShort: "Reste",
     },
 
     yearBoard: {

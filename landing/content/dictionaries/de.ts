@@ -81,6 +81,9 @@ const de: Dictionary = {
       cta: "Budget gratis erstellen",
       reassurance: "Gratis · Verschlüsselte Beträge · Keine Bankverbindung",
       demoCta: "Demo ausprobieren",
+      sceneAlt: "Ein Bergweg führt im Abendlicht an den Fuss des Matterhorns.",
+      trailStart: "Dein Jahr beginnt hier",
+      trailLeftShort: "Bleibt",
     },
 
     yearBoard: {

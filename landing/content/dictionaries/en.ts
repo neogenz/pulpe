@@ -79,6 +79,10 @@ const en: Dictionary = {
       cta: "Create my budget for free",
       reassurance: "Free · Encrypted amounts · No bank connection",
       demoCta: "Try the demo",
+      sceneAlt:
+        "A mountain path leads to the foot of the Matterhorn in the evening light.",
+      trailStart: "Your year starts here",
+      trailLeftShort: "Left",
     },
 
     yearBoard: {
