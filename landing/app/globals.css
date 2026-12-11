@@ -756,30 +756,13 @@ header[data-home="true"] > nav:first-child {
       pointer-events: none;
     }
 
-    /* The already covered part of each button must not receive taps through the peak. */
+    /* The already covered part of each button must not receive taps through the mountains. */
     .hero-scene::after {
       content: "";
       position: absolute;
-      inset: 40% 0 0;
+      inset: 0;
       pointer-events: auto;
-      clip-path: polygon(
-        0 33%,
-        30% 31%,
-        40% 27%,
-        44% 20%,
-        46% 14%,
-        48% 6%,
-        49% 0,
-        50% 0,
-        52% 4%,
-        53% 8%,
-        55% 16%,
-        60% 24%,
-        67% 35%,
-        100% 33%,
-        100% 100%,
-        0 100%
-      );
+      clip-path: var(--shield-wide);
     }
 
     @media (max-width: 560px) {
@@ -791,24 +774,7 @@ header[data-home="true"] > nav:first-child {
         clip-path: inset(0 0 max(0px, var(--rise) - 61vw));
       }
       .hero-scene::after {
-        top: calc(var(--summit) * 56.25%);
-        clip-path: polygon(
-          0 25%,
-          30% 20%,
-          38% 15%,
-          45% 6%,
-          47% 3%,
-          49% 0,
-          51% 0,
-          53% 0.7%,
-          57% 3.9%,
-          62% 11.8%,
-          70% 16.5%,
-          80% 22%,
-          100% 26%,
-          100% 100%,
-          0 100%
-        );
+        clip-path: var(--shield-phone);
       }
     }
   }

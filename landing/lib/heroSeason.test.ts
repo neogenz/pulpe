@@ -92,3 +92,22 @@ test("each reveal stays within a single WebKit dash", () => {
     }
   }
 });
+
+// The hero buttons stop taking taps where this outline covers them, so it must
+// match the picture: on the phone, its highest point is the summit the clouds
+// already line up on.
+test("the tap shield follows the painted mountains", () => {
+  for (const season of ["hiver", "printemps", "ete", "automne"] as const) {
+    const { pm, wide, phone } = HERO_TRAILS[season];
+    for (const { shield } of [wide, phone]) {
+      assert.match(
+        shield,
+        /^polygon\(0\.00% [\d.]+%, .*, 100% 100%, 0 100%\)$/,
+      );
+    }
+    const tops = [...phone.shield.matchAll(/% ([\d.]+)%/g)].map(([, y]) =>
+      Number(y),
+    );
+    assert.ok(Math.abs(Math.min(...tops) / 100 - pm) < 0.005, season);
+  }
+});

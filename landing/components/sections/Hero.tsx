@@ -107,12 +107,14 @@ export function Hero({
           trail={{
             wide: {
               ink: trail.wide.ink,
+              shield: trail.wide.shield,
               line: `M${trail.wide.centreline.join("L")}`,
               pins: labelSpots(season, "wide"),
             },
             phone: {
               ink: trail.phone.ink,
               foreground: trail.phone.foreground,
+              shield: trail.phone.shield,
               line: `M${trail.phone.centreline.join("L")}`,
               pins: labelSpots(season, "phone"),
             },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import type { Dictionary } from "@/content/dictionary";
 import { formatMoney } from "@/lib/amount";
 import type { HeroFormat, labelSpots, Season } from "@/lib/heroSeason";
@@ -15,6 +15,7 @@ const REVEAL = { wide: 20, phone: 30 };
 
 type Trail = {
   ink: string;
+  shield: string;
   line: string;
   pins: ReturnType<typeof labelSpots>;
 };
@@ -236,7 +237,16 @@ export function HeroMountain({
           <i className="hero-cloud hero-cloud-3" />
         </div>
       </div>
-      <div ref={sceneRef} className="hero-scene">
+      <div
+        ref={sceneRef}
+        className="hero-scene"
+        style={
+          {
+            "--shield-wide": trail.wide.shield,
+            "--shield-phone": trail.phone.shield,
+          } as CSSProperties
+        }
+      >
         {/* AVIF weighs 40% less at the same fidelity; webp stays for iOS 15. */}
         <picture>
           <source
