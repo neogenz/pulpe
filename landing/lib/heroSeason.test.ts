@@ -55,13 +55,13 @@ test("each trail rounds the two painted bends", () => {
   // These landmarks come from the illustrations, independently of the SVG.
   const bends = [
     ["hiver", "wide", [181, 773], [1376, 708]],
-    ["hiver", "phone", [142, 1336], [819, 1185]],
+    ["hiver", "phone", [114, 1336], [812, 1196]],
     ["printemps", "wide", [175, 775], [1372, 714]],
-    ["printemps", "phone", [135, 1336], [830, 1185]],
+    ["printemps", "phone", [109, 1336], [821, 1197]],
     ["ete", "wide", [177, 776], [1374, 711]],
-    ["ete", "phone", [143, 1339], [817, 1192]],
+    ["ete", "phone", [91, 1330], [812, 1195]],
     ["automne", "wide", [179, 769], [1377, 712]],
-    ["automne", "phone", [138, 1331], [819, 1193]],
+    ["automne", "phone", [106, 1332], [816, 1192]],
   ] as const;
   for (const [season, format, ...points] of bends) {
     const { centreline } = HERO_TRAILS[season][format];

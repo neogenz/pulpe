@@ -157,7 +157,6 @@ export function HeroMountain({
       place();
     };
 
-    // The labels light up as the line reaches them, including after the hidden bend.
     const draw = (progress: number) => {
       // The mask path carries pathLength="1", so the dash offset is the share left to uncover.
       reveal.style.strokeDashoffset = String(1 - progress);

@@ -6,7 +6,7 @@ import measures from "./heroTrails.json";
 // the picture to December, `labels` are where the start chip, July and December
 // stand as shares of its length, and `ink` is the outline of the green line
 // drawn on it, thinner in the distance. On phones `foreground` hides the line
-// behind the bank and signpost. The clouds line up with `pm`, the height of
+// behind the signpost. The clouds line up with `pm`, the height of
 // the summit as a share of the phone picture.
 type Format = {
   centreline: [number, number][];
