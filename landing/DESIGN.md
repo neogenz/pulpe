@@ -179,7 +179,7 @@ Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse 
 
 Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux autour du tableau de l'année et du bandeau de témoignages qui le suit ; le haut du héros garde son propre ciel. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 
-La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` dès que le CTA du héros passe sous la navigation, et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
+La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` dès que le Cervin ou la navigation recouvre les boutons du héros, et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
 
 ### Named Rules
 
@@ -224,7 +224,7 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 
 ### Navigation
 
-La barre mesure `56px` sur mobile et `72px` sur desktop. Sur l’accueil, un fond opaque masque le texte qui défile sous la barre jusqu’au bord supérieur de l’écran. Sur les autres pages, la barre devient translucide et floutée après `20px`. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
+La barre mesure `56px` sur mobile et `72px` sur desktop. Sur l’accueil, la barre garde le même fond opaque jusqu’au bord supérieur de l’écran, même pendant le défilement. Sur les autres pages, la barre devient translucide et floutée après `20px`. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
 
 ### Badges
 
@@ -244,7 +244,7 @@ Le tableau de l'année est la signature visuelle principale : douze barres de di
 
 ### Hero au Cervin
 
-Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le Cervin remonte plus vite que le texte et les nuages. Le trait et ses étiquettes restent ancrés dans le paysage. La réassurance s’efface à l’approche du sommet, qui s’arrête sous les boutons. Sur les écrans de moins de `34rem` de haut, seuls les nuages se décalent pour laisser le temps de lire la réassurance. Sans prise en charge des animations liées au défilement, les plans restent solidaires. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre, et les étiquettes de juillet et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le texte reste en place pendant que la silhouette du Cervin recouvre progressivement la réassurance, les boutons puis le titre. Sur un écran court, le texte défile d’abord assez pour rendre les boutons et la réassurance visibles. Le trait et ses étiquettes suivent le paysage. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre, et les étiquettes de juillet et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 

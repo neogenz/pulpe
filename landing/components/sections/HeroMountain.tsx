@@ -46,6 +46,7 @@ export function HeroMountain({
     const copy = document.getElementById("hero-copy");
     if (!scene || !copy) return;
 
+    const horizon = copy.parentElement!;
     const phone = matchMedia(PHONE);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const [startPin, ...monthPins] =
@@ -62,7 +63,8 @@ export function HeroMountain({
     // direction. Returns how many labels found no room and were hidden.
     const placeLabels = (mode: "straight" | "lean" | "leanFirst") => {
       const width = scene.clientWidth;
-      const top = copy.offsetTop + copy.offsetHeight - scene.offsetTop + 10;
+      // A sticky element’s offsetTop changes with scroll, but the labels belong to the painting.
+      const top = horizon.offsetTop + copy.offsetHeight - scene.offsetTop + 10;
       const all = [startPin, ...monthPins];
       const compact = scene.classList.contains("compact");
       const taken = monthPins.map((pin) => ({

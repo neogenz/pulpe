@@ -33,66 +33,78 @@ export function Hero({
   return (
     <section
       id="hero"
-      className="hero-mesh relative overflow-hidden pb-10 lg:pb-15"
+      className="hero-mesh relative overflow-clip pb-10 lg:pb-15"
     >
       <div
-        className="hero-sky relative isolate pt-[calc(4.875rem+env(safe-area-inset-top))] md:pt-[calc(9rem+env(safe-area-inset-top))] lg:pt-[calc(7rem+env(safe-area-inset-top))]"
+        className="hero-sky relative isolate [--intro-top:calc(4.875rem+env(safe-area-inset-top))] md:[--intro-top:calc(9rem+env(safe-area-inset-top))] lg:[--intro-top:calc(7rem+env(safe-area-inset-top))]"
         style={{ "--summit": (trail.pm * 1536) / 864 } as CSSProperties}
       >
-        <div
-          id="hero-copy"
-          className="relative z-2 mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8"
-        >
-          {/* Watching the whole introduction catches jumps past buttons that start below the screen. */}
-          <div id={HERO_CTA_ID} className="mx-auto max-w-4xl text-center">
-            <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
-            <h1 className="text-[clamp(2rem,4.6vw,3.6rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-text">
-              {dict.headline}
-            </h1>
-            <p className="pretty mx-auto mt-3.5 max-w-[560px] lg:max-w-3xl text-[clamp(1rem,1.5vw,1.2rem)] leading-[1.55] text-text-secondary">
-              {dict.subhead}
-            </p>
-            <div className="mt-[clamp(18px,2.4vw,28px)] flex flex-wrap items-center justify-center gap-2.5">
-              <SignupCta
-                locale={locale}
-                utmContent="hero_commencer"
-                glow
-                ctaName="commencer"
-                ctaLocation="hero"
-                label={
-                  <>
-                    <span className="max-[561px]:hidden">{dict.cta}</span>
-                    <span className="min-[561px]:hidden">{dict.ctaShort}</span>
-                  </>
-                }
-                appStoreLabel={
-                  <>
-                    <span className="max-[561px]:hidden">{appStoreLabel}</span>
-                    <span className="min-[561px]:hidden">
-                      {dict.appStoreCtaShort}
-                    </span>
-                  </>
-                }
-                className={PHONE_BUTTON}
-              />
-              {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
-                Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
-              <Button
-                variant="secondary"
-                className={PHONE_BUTTON}
-                href={angularUrl("/welcome", "hero_demo", locale)}
-                data-cta-name="essayer_demo"
-                data-cta-location="hero"
-                data-cta-destination="/welcome"
-              >
-                {dict.demoCta}
-              </Button>
-            </div>
-          </div>
-          <p className="balance mt-3 text-center text-[13px] text-text-secondary">
-            {dict.reassurance}
-          </p>
+        <div className="relative z-2 flow-root px-4 md:px-6">
+          <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
         </div>
+        <div className="hero-horizon relative z-2">
+          <div
+            id="hero-copy"
+            className="relative mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8"
+          >
+            {/* Watching the whole introduction catches jumps past buttons that start below the screen. */}
+            <div id={HERO_CTA_ID} className="mx-auto max-w-4xl text-center">
+              <h1 className="text-[clamp(2rem,4.6vw,3.6rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-text">
+                {dict.headline}
+              </h1>
+              <p className="pretty mx-auto mt-3.5 max-w-[560px] lg:max-w-3xl text-[clamp(1rem,1.5vw,1.2rem)] leading-[1.55] text-text-secondary">
+                {dict.subhead}
+              </p>
+              <div
+                id="hero-actions"
+                className="mt-[clamp(18px,2.4vw,28px)] flex flex-wrap items-center justify-center gap-2.5"
+              >
+                <SignupCta
+                  locale={locale}
+                  utmContent="hero_commencer"
+                  glow
+                  ctaName="commencer"
+                  ctaLocation="hero"
+                  label={
+                    <>
+                      <span className="max-[561px]:hidden">{dict.cta}</span>
+                      <span className="min-[561px]:hidden">
+                        {dict.ctaShort}
+                      </span>
+                    </>
+                  }
+                  appStoreLabel={
+                    <>
+                      <span className="max-[561px]:hidden">
+                        {appStoreLabel}
+                      </span>
+                      <span className="min-[561px]:hidden">
+                        {dict.appStoreCtaShort}
+                      </span>
+                    </>
+                  }
+                  className={PHONE_BUTTON}
+                />
+                {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
+                Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
+                <Button
+                  variant="secondary"
+                  className={PHONE_BUTTON}
+                  href={angularUrl("/welcome", "hero_demo", locale)}
+                  data-cta-name="essayer_demo"
+                  data-cta-location="hero"
+                  data-cta-destination="/welcome"
+                >
+                  {dict.demoCta}
+                </Button>
+              </div>
+            </div>
+            <p className="balance mt-3 text-center text-[13px] text-text-secondary">
+              {dict.reassurance}
+            </p>
+          </div>
+        </div>
+        <div className="hero-cover" aria-hidden="true" />
         <HeroMountain
           season={season}
           trail={{

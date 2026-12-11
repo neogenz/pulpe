@@ -464,21 +464,22 @@ describe("landing accessibility contracts", () => {
       .split("@media (prefers-reduced-motion: no-preference) {")[1]
       ?.split("\n}")[0];
     assert.ok(motion);
+    assert.match(motion, /#hero-copy \{[^}]*position: sticky/);
+    assert.match(motion, /100svh/);
+    assert.doesNotMatch(motion, /animation-timeline:|min-height:/);
+    assert.match(componentSources.hero, /hero-mesh relative overflow-clip/);
+  });
+
+  it("prevents taps on hero buttons behind the mountain", () => {
+    assert.match(componentSources.hero, /className="hero-cover"/);
     assert.match(
-      motion,
-      /\.hero-clouds > div \{[^}]*animation-timeline: scroll\(root\)/,
-    );
-    assert.match(
-      motion,
-      /#hero-copy,\s*\.hero-scene \{[^}]*animation-timeline: scroll\(root\)/,
-    );
-    assert.match(
-      motion,
-      /@media \(min-height: [^)]+\) \{[\s\S]*#hero-copy > p \{[^}]*hero-reassurance/,
+      componentSources.stickyCta,
+      /actions\.inert = pinned && heroGone/,
     );
   });
 
-  it("covers the top gap above the home navigation", () => {
+  it("keeps a steady background above the home navigation during scroll", () => {
+    assert.doesNotMatch(globalsCss, /html\[data-scrolled\] header\[data-home/);
     assert.match(componentSources.page, /<Header [^>]*\bhome\b/);
     assert.match(
       getDeclarations('header[data-home="true"]::before'),
@@ -629,7 +630,11 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       componentSources.hero,
-      /pt-\[calc\(9rem\+env\(safe-area-inset-top\)\)\]/,
+      /md:\[--intro-top:calc\(9rem\+env\(safe-area-inset-top\)\)\]/,
+    );
+    assert.match(
+      getDeclarations(".hero-sky"),
+      /padding-top: var\(--intro-top\)/,
     );
     assert.match(
       componentSources.header,

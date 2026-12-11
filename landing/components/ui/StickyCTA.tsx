@@ -6,7 +6,7 @@ import { HERO_CTA_ID } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
 /**
- * The sticky button takes over when the hero buttons scroll under the header
+ * The sticky button takes over when the header or the mountain covers the hero buttons
  * and steps aside when the final CTA is on screen.
  * Shown up to `lg` because the header's own CTA only appears at `lg` —
  * without it, tablets (768–1023px) would have no persistent way to sign up.
@@ -30,30 +30,49 @@ export function StickyCTA({
     const heroCta = document.getElementById(HERO_CTA_ID);
     const finalCta = document.getElementById("final-cta");
     const header = document.querySelector("header");
-    if (!heroCta || !header) return;
+    const cover = document.querySelector<HTMLElement>(".hero-cover");
+    const actions = document.getElementById("hero-actions");
+    const copy = document.getElementById("hero-copy");
+    if (!heroCta || !header || !cover || !actions || !copy) return;
+    const horizon = copy.parentElement!;
+    const sky = horizon.parentElement!;
 
     let observer: IntersectionObserver | undefined;
     const resize = new ResizeObserver(() => {
       observer?.disconnect();
-      const top = header.getBoundingClientRect().bottom;
+      const start = horizon.offsetTop;
+      const height = copy.offsetHeight;
+      // A narrow phone may stack the buttons, which puts the first one higher up the slope.
+      const depth = height - actions.offsetTop;
+      sky.style.setProperty("--copy-height", `${height}px`);
+      cover.style.setProperty("--actions-depth", `${start + depth}px`);
+      const pinned = cover.offsetHeight > 0;
+      const trigger = pinned ? cover : heroCta;
+      const top = pinned ? 0 : header.getBoundingClientRect().bottom;
       let heroGone = false;
       let finalVisible = false;
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
-            if (entry.target === heroCta) heroGone = !entry.isIntersecting;
-            else finalVisible = entry.isIntersecting;
+            if (entry.target === trigger) {
+              heroGone = !entry.isIntersecting;
+              actions.inert = pinned && heroGone;
+            } else finalVisible = entry.isIntersecting;
           }
           setVisible(heroGone && !finalVisible);
         },
         { rootMargin: `-${top}px 0px 0px` },
       );
-      observer.observe(heroCta);
+      observer.observe(trigger);
       if (finalCta) observer.observe(finalCta);
     });
     resize.observe(header);
+    resize.observe(cover);
+    resize.observe(copy);
+    resize.observe(sky);
     return () => {
       resize.disconnect();
+      actions.inert = false;
       observer?.disconnect();
     };
   }, []);

@@ -461,18 +461,15 @@ header[data-home="true"]::before {
   inset: calc(-0.625rem - env(safe-area-inset-top))
     calc(-0.625rem - env(safe-area-inset-right)) -12px
     calc(-0.625rem - env(safe-area-inset-left));
-  background: linear-gradient(#f1ebe1 calc(100% - 12px), transparent);
-  pointer-events: none;
-}
-
-html[data-scrolled] header[data-home="true"]::before {
   background: linear-gradient(
     var(--color-surface) calc(100% - 12px),
     transparent
   );
+  pointer-events: none;
 }
 
-html[data-scrolled] header[data-home="true"] > nav:first-child {
+header[data-home="true"] > nav:first-child {
+  background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
@@ -485,6 +482,7 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
     var(--color-background) 85%,
     rgb(247 246 243 / 0)
   );
+  padding-top: var(--intro-top);
   --hero-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -494,7 +492,7 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   position: relative;
   z-index: 1;
   height: 0;
-  margin-top: calc(20px - 22.4%);
+  margin-top: calc(20px - 22.4% - var(--rise, 0px));
   pointer-events: none;
 }
 
@@ -607,7 +605,7 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   stroke-dashoffset: 1;
 }
 
-/* WebKit can miss a zero-size pin entering the viewport as the mountain moves. */
+/* WebKit can miss a zero-size pin entering the viewport. */
 .hero-pin {
   position: absolute;
   width: 1px;
@@ -770,7 +768,7 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   /* On a phone the clouds line up on the Matterhorn's summit, whose height
      changes from one season to the next. */
   .hero-clouds {
-    margin-top: calc(14px - var(--summit) * 100%);
+    margin-top: calc(14px - var(--summit) * 100% - var(--rise, 0px));
   }
 
   .hero-clouds > div {
@@ -802,50 +800,82 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   }
 }
 
-@keyframes hero-parallax {
-  to {
-    translate: 0 var(--travel);
-  }
-}
-
-@keyframes hero-reassurance {
-  to {
-    translate: 0 12px;
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: scroll(root)) and (animation-range: 0px 1px) {
-    .hero-clouds > div {
-      --travel: 120px;
-      animation: hero-parallax auto linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0px 320px;
+  @supports (height: 100svh) {
+    .hero-sky {
+      --rise: calc(var(--copy-height, 0px) + 26vw);
+      --slope: min(9vw, 136px);
+      --pin-top: min(var(--intro-top), 100svh - var(--copy-height, 0px) - 24px);
     }
 
-    /* On short screens the reassurance may still be below the fold. */
-    @media (min-height: 34rem) {
-      #hero-copy {
-        --travel: 54px;
-      }
+    /* Clip the copy behind the forest so it cannot reappear through the bottom fade. */
+    .hero-horizon {
+      clip-path: inset(0 0 calc(var(--rise) - 19vw));
+    }
 
-      /* Keep the path and its labels on the same plane as the painting. */
-      .hero-scene {
-        --travel: 22px;
-      }
+    /* Let the whole heading pass behind the ridge even on a short, wide painting. */
+    .hero-horizon::after {
+      content: "";
+      display: block;
+      height: var(--rise);
+    }
 
-      #hero-copy,
-      .hero-scene {
-        animation: hero-parallax auto ease-out both;
-        animation-timeline: scroll(root);
-        animation-range: 0px 240px;
-      }
+    #hero-copy {
+      position: sticky;
+      top: var(--pin-top);
+    }
 
-      #hero-copy > p {
-        animation: hero-reassurance auto ease-out both;
-        animation-timeline: scroll(root);
-        animation-range: 12px 96px;
+    /* The buttons stay on screen behind the ridge, so the floating button follows this marker. */
+    .hero-cover {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 1px;
+      height: calc(var(--actions-depth) - var(--pin-top) + var(--slope));
+      pointer-events: none;
+    }
+
+    /* The already covered part of each button must not receive taps through the peak. */
+    .hero-scene::after {
+      content: "";
+      position: absolute;
+      inset: 40% 0 0;
+      pointer-events: auto;
+      clip-path: polygon(
+        0 23%,
+        33% 21%,
+        44% 12%,
+        49% 0,
+        51% 0,
+        56% 12%,
+        67% 21%,
+        100% 23%,
+        100% 100%,
+        0 100%
+      );
+    }
+
+    @media (max-width: 560px) {
+      .hero-sky {
+        --slope: 18vw;
+        --rise: calc(var(--copy-height, 0px) + 38vw);
+      }
+      .hero-horizon {
+        clip-path: inset(0 0 max(0px, var(--rise) - 61vw));
+      }
+      .hero-scene::after {
+        top: calc(var(--summit) * 56.25%);
+        clip-path: polygon(
+          0 26%,
+          28% 19%,
+          42% 9%,
+          49% 0,
+          51% 0,
+          58% 9%,
+          72% 19%,
+          100% 26%,
+          100% 100%,
+          0 100%
+        );
       }
     }
   }
