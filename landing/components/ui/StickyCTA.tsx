@@ -5,16 +5,6 @@ import { SignupCta } from "./SignupCta";
 import { HERO_CTA_ID } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
-/**
- * The sticky button takes over when the header or the mountain covers the hero buttons
- * and steps aside when the final CTA is on screen.
- * Shown up to `lg` because the header's own CTA only appears at `lg` —
- * without it, tablets (768–1023px) would have no persistent way to sign up.
- * Hidden with visibility (not just opacity) so it never grabs focus or taps.
- * The opaque shell is load-bearing, not decoration: the bar travels over
- * `#platforms`, whose card is `bg-primary`, and a bare green button on green
- * loses its boundary entirely.
- */
 export function StickyCTA({
   label,
   appStoreLabel,
@@ -29,6 +19,7 @@ export function StickyCTA({
   useEffect(() => {
     const heroCta = document.getElementById(HERO_CTA_ID);
     const finalCta = document.getElementById("final-cta");
+    const footer = document.querySelector("main + footer");
     const header = document.querySelector("header");
     const cover = document.querySelector<HTMLElement>(".hero-cover");
     const actions = document.getElementById("hero-actions");
@@ -50,21 +41,26 @@ export function StickyCTA({
       const trigger = pinned ? cover : heroCta;
       const top = pinned ? 0 : header.getBoundingClientRect().bottom;
       let heroGone = false;
+      // On short screens the signup panel can scroll past the header before the language links appear.
       let finalVisible = false;
+      let footerVisible = false;
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
             if (entry.target === trigger) {
               heroGone = !entry.isIntersecting;
               actions.inert = pinned && heroGone;
-            } else finalVisible = entry.isIntersecting;
+            } else if (entry.target === finalCta)
+              finalVisible = entry.isIntersecting;
+            else footerVisible = entry.isIntersecting;
           }
-          setVisible(heroGone && !finalVisible);
+          setVisible(heroGone && !finalVisible && !footerVisible);
         },
         { rootMargin: `-${top}px 0px 0px` },
       );
       observer.observe(trigger);
       if (finalCta) observer.observe(finalCta);
+      if (footer) observer.observe(footer);
     });
     resize.observe(header);
     resize.observe(cover);

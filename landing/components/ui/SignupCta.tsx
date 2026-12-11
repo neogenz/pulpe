@@ -27,6 +27,7 @@ export function SignupCta({
   label: ReactNode;
   appStoreLabel: ReactNode;
   className?: string;
+  variant?: "primary" | "inverse";
   glow?: boolean;
   size?: "sm" | "default";
   tabIndex?: number;

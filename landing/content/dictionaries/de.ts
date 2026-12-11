@@ -40,6 +40,7 @@ const de: Dictionary = {
   },
 
   header: {
+    login: "Anmelden",
     navAriaLabel: "Hauptnavigation",
     mobileNavAriaLabel: "Mobile Navigation",
     menuLabel: "Menü",
@@ -88,16 +89,11 @@ const de: Dictionary = {
     },
 
     yearBoard: {
-      caption:
-        "Vorschau deines Jahres in Pulpe, mit dem, was dir jeden Monat bleibt",
       title: "Dein Jahr",
-      monthsLabel: "Verfügbar pro Monat, wähle einen Monat",
       income: "Einnahmen",
       recurring: "Monatlich",
       saving: "Sparen",
       usual: "Üblich verfügbar",
-      legendLeft: "Was dir bleibt",
-      legendOneOff: "Geplante einmalige Ausgabe",
       upcoming: "demnächst",
       left: "Dir bleiben",
       oneOffs: {
@@ -105,89 +101,31 @@ const de: Dictionary = {
         holidays: "Ferien",
         christmas: "Weihnachten",
       },
-      notes: {
-        tax: "Deine Steuern sind schon im Monat eingerechnet, in dem sie fällig werden.",
-        holidays: "Deine Ferien sind in diesem Monat schon eingeplant.",
-        christmas:
-          "Deine Weihnachtsgeschenke sind in diesem Monat schon eingeplant.",
-        usual: "Ein gewöhnlicher Monat: dein verfügbarer Betrag bleibt gleich.",
-      },
-    },
-
-    solution: {
-      headingLead: "Die Steuern kommen im Juli. ",
-      headingHighlight: "Ab Januar rechnet dein Budget schon damit.",
-      spreadsheet: {
-        tag: "Tabelle",
-        title: "Du musst alles aktuell halten.",
-      },
-      tracking: {
-        tag: "Tracking-App",
-        title: "Tracking beginnt, wenn das Geld ausgegeben ist.",
-      },
-      pulpe: {
-        tag: "Pulpe",
-        title: "Du weisst es vorher.",
-      },
     },
 
     howItWorks: {
-      steps: {
-        template: {
-          title: "Trage einen gewöhnlichen Monat ein",
-          description:
-            "Ergänze deine Einnahmen, deine wiederkehrenden Ausgaben und das, was du zurücklegen willst.",
-          captionLead: "Dein typischer Monat: von 3’500 ",
-          captionTail:
-            " Einnahmen bleiben nach 1’600 wiederkehrenden Ausgaben und 500 Sparen jeden Monat 1’400 verfügbar",
+      heading: "In wenigen Minuten bereit.",
+      steps: [
+        {
+          title: "Trag einen normalen Monat ein",
+          description: "Dein Lohn, deine Miete und deine festen Rechnungen.",
         },
-        year: {
-          title: "Plane einmalige Ausgaben ein",
-          description:
-            "Trage Steuern, Ferien und grosse Anschaffungen in den Monaten ein, in denen sie anfallen.",
-          captionLead: "Dein Jahr: zwölf Monate mit 1’400 ",
-          captionTail:
-            " verfügbar, ausser Juli mit 500 für die Steuern, August mit 700 für die Ferien und Dezember mit 200 für Weihnachten",
+        {
+          title: "Ergänze die grossen Ausgaben",
+          description: "Steuern, Ferien und Weihnachten im passenden Monat.",
         },
-        month: {
-          title: "Prüf jeden Monat im Voraus",
+        {
+          title: "Sieh, was dir übrig bleibt",
           description:
-            "Öffne einen kommenden Monat, um dein Verfügbares zu sehen, und passe dein Budget bei Bedarf an.",
-          captionLead: "Juli: von 3’500 ",
-          captionTail:
-            " Einnahmen bleiben nach 1’600 wiederkehrend, 500 Sparen und 900 Steuern 500 verfügbar",
+            "Monat für Monat im Voraus. So kannst du rechtzeitig umplanen.",
         },
-      },
-      visuals: {
-        templateTitle: "Dein typischer Monat",
-        yearTitle: "Dein Jahr",
-        monthTitle: "Juli, kommend",
-        income: "Einnahmen",
-        recurring: "Monatlich",
-        saving: "Sparen",
-        tax: "Steuern",
-        available: "Verfügbar",
-        templatePayoff: "Verfügbar zum Ausgeben, jeden Monat",
-        monthPayoff: "Bleibt dir im Juli",
-        yearLegend: "Juli, Steuern · August, Ferien · Dezember, Weihnachten",
-        monthInitials: [
-          "J",
-          "F",
-          "M",
-          "A",
-          "M",
-          "J",
-          "J",
-          "A",
-          "S",
-          "O",
-          "N",
-          "D",
-        ],
-      },
+      ],
     },
 
     testimonials: {
+      hint: "Für weitere Stimmen wischen",
+      openQuote: "«",
+      closeQuote: "»",
       heading: "Warum sie Pulpe nutzen.",
       items: [
         {
@@ -214,120 +152,36 @@ const de: Dictionary = {
       ],
     },
 
-    features: {
-      headingLead: "Wenn sich deine Pläne ändern, ",
-      headingHighlight: "rechnet Pulpe den Rest neu.",
-      spread: {
-        title: "Verteile eine grosse Ausgabe auf mehrere Monate.",
-        bodyEmphasis: "Die Summe bleibt gleich.",
-        bodyTail:
-          " Du wählst die Monate, Pulpe berechnet jeden Anteil und zeigt dir, was noch zurückzulegen ist.",
-        mockLabel: "Jahresversicherung",
-        mockMonths: ["Mai", "Juni", "Juli", "Aug."],
-      },
-      goal: {
-        title: "Komm deinem Ziel näher, auch wenn ein Monat kippt.",
-        body: "Lege ein Ziel und ein Datum fest. Du siehst, welches Sparen dazu beiträgt, und kannst den Rest auf die folgenden Monate verteilen.",
-        mockLabel: "Ferien",
-        mockDeadline: "Für September",
-        mockRemaining: "Rest verteilt",
-        mockMonths: ["Aug.", "Sept."],
-      },
-    },
-
     platforms: {
-      heading: "Dein Budget ist überall dabei.",
-      intro:
-        "Auf dem iPhone oder im Browser findest du dasselbe Jahr und dieselben Zahlen.",
-      ios: {
-        badge: "Verfügbar",
-        title: "Pulpe für iPhone",
-        text: "Eine native App mit Mitteilungen, Widgets und Face ID, gebaut, um dein Budget überall anzusehen und zu aktualisieren.",
-        storeAriaLabel: "Pulpe im App Store laden",
-        storeBadgeAlt: "Laden im App Store",
-        screenAlt:
-          "Die Startseite von Pulpe auf dem iPhone, mit dem Verfügbaren des Monats und den abzuhakenden Ausgaben.",
-      },
-      web: {
-        title: "In deinem Browser",
-        text: "Öffne Pulpe im Browser, am Computer oder auf dem Handy. Nichts zu installieren.",
-        cta: "Web-App öffnen",
-      },
-      android: {
-        title: "Android",
-        badge: "Beta",
-        text: "Die native App ist bereit. Ich suche ein paar Leute, die sie vor dem Start ausprobieren.",
-        cta: "Am Test teilnehmen",
-      },
+      heading: "Apps",
+      web: "Web-App öffnen",
+      android: "Android (Beta)",
+      assistant: "KI-Assistenten",
     },
 
     whyFree: {
       portraitAlt: "Maxime, der Entwickler von Pulpe",
       eyebrow: "Eine Notiz vom Entwickler",
-      heading: "Ich brauchte den Blick auf die kommenden Monate.",
       paragraphs: [
         "Ich habe Pulpe gebaut, nachdem ich viel zu viel Zeit damit verbracht hatte, meine Tabellen aktuell zu halten. Ich wollte wissen, was eine Entscheidung in den folgenden Monaten ändert, statt nur zu verstehen, wohin mein Geld geflossen war.",
         "Das Projekt ist heute gratis, ohne Werbung und ohne Abo. Sein Code bleibt öffentlich, damit du nachprüfen kannst, wie er arbeitet.",
       ],
-      signature: "Maxime, der Entwickler von Pulpe",
       sourceLink: "Quellcode ansehen",
-      guarantees: {
-        encryption: {
-          title: "Geschützte Beträge",
-          text: "Deine Beträge werden nicht im Klartext gespeichert, sondern mit AES-256-GCM verschlüsselt, mit zwei getrennt aufbewahrten Schlüsseln.",
-        },
-        analytics: {
-          title: "Nutzungsmessung in Europa",
-          text: "Die Nutzungsdaten, die Pulpe verbessern helfen, werden auf den europäischen Servern von PostHog verarbeitet.",
-        },
-        openSource: {
-          title: "Offener Code",
-          text: "Der Quellcode ist öffentlich: Du kannst sehen, wie Pulpe arbeitet und wie deine Beträge geschützt sind.",
-        },
-      },
+      heading: "Wirklich gratis.",
+      intro:
+        "Ich bin Maxime. Ich habe Pulpe entwickelt, weil ich meine Tabellen nicht mehr ständig nachführen wollte. Keine Werbung, kein Abo und",
+      publicCode: "der Code ist öffentlich",
+      promises: [
+        "Deine Beträge sind verschlüsselt",
+        "Keine Verbindung zu deiner Bank",
+        "Exportiere deine Budgets jederzeit",
+      ],
     },
 
-    faq: {
-      heading: "Häufige Fragen.",
-      moreLead: "Deine Frage fehlt? ",
-      moreLink: "Alle Antworten findest du in der Hilfe.",
-      items: [
-        {
-          question: "Ist Pulpe eine Budget-App?",
-          answer:
-            "Ja. So suchen die Leute danach. Pulpe dient vor allem der Jahresplanung: Du siehst, was dir jeden Monat bleibt, statt nur zu erfassen, was schon ausgegeben ist.",
-        },
-        {
-          question: "Warum Pulpe statt Excel?",
-          answer:
-            "Excel erledigt die Aufgabe, aber die Formeln werden schnell brüchig, sobald du eine Zeile verschiebst. Und auf dem Handy ist es mühsam. Pulpe behält den Überblick und rechnet den Rest neu, wenn du dein Budget anpasst.",
-        },
-        {
-          question: "Ist es wirklich gratis?",
-          answer:
-            "Ja. Pulpe ist heute gratis, ohne Werbung und ohne Abo. Das Projekt ist privat und sein Quellcode ist öffentlich.",
-        },
-        {
-          question: "Bekomme ich meine Daten zurück, wenn ich aufhöre?",
-          answer:
-            "Ja. Du kannst deine Budgets aus der App exportieren. Deine Daten sind nicht in Pulpe eingeschlossen.",
-        },
-        {
-          question: "Sind meine Beträge geschützt?",
-          answer:
-            "Ja. Deine Beträge werden nie im Klartext gespeichert: In der Datenbank sind sie mit AES-256-GCM verschlüsselt. Entschlüsselt werden sie serverseitig während deiner authentifizierten Anfragen, mit zwei getrennt aufbewahrten Schlüsseln, von denen einer aus deinem PIN abgeleitet ist. Ein Leck der Datenbank allein genügt also nicht, um sie zu lesen. Deine finanziellen Beträge und Bezeichnungen werden weder für Werbung weitergegeben noch verkauft. Der Quellcode ist öffentlich.",
-        },
-        {
-          question: "Warum keine Verbindung zu meiner Bank?",
-          answer:
-            "Ich hätte gerne eine Bankensynchronisation angeboten. Um das in der Schweiz und in Frankreich sauber zu machen, braucht es externe Anbieter und regulatorische Auflagen. Für ein Projekt, das ich allein abends nach der Arbeit baue, ist der Aufwand zu hoch. Die Eingabe bleibt daher vorerst manuell.",
-        },
-        {
-          question: "Wie lange dauert der Einstieg?",
-          answer:
-            "Ein paar Minuten genügen: Trage einen gewöhnlichen Monat ein, ergänze die einmaligen Ausgaben, die du kennst, und sieh dir dann die Prognose für dein Jahr an.",
-        },
-      ],
+    closing: {
+      heading: "Fang mit einem normalen Monat an.",
+      result: "Pulpe plant den Rest.",
+      note: "Gratis, ohne Werbung, aus der Schweiz.",
     },
 
     finalCta: {

@@ -1,10 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 
-// The sample year the landing tells, in one place: the hero board and the three
-// planning visuals draw the same months, so a visitor who adds them up gets the
-// same answer everywhere. On 3 500 of income, 1 600 of recurring expense and
-// 500 set aside leave 1 400 a month. Three one-off expenses, one per category the
-// copy announces, take a bite out of July, August and December.
+// The trail and the social preview show the same year.
 export const INCOME = 3500;
 export const RECURRING = 1600;
 export const SAVING = 500;
@@ -26,8 +22,7 @@ export const MONTH_AVAILABLE = Array.from(
   (_, month) => FULL_MONTH - (ONE_OFFS[month]?.amount ?? 0),
 );
 
-// The hero opens on July: the month the tax lands, the one the headline promises
-// to see coming.
+// The social preview opens on the July tax bill.
 export const FEATURED_MONTH = 6;
 
 // Month names come from Intl rather than the catalogue: twelve words times four

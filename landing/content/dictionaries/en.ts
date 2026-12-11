@@ -38,6 +38,7 @@ const en: Dictionary = {
   },
 
   header: {
+    login: "Log in",
     navAriaLabel: "Main navigation",
     mobileNavAriaLabel: "Mobile navigation",
     menuLabel: "Menu",
@@ -87,16 +88,11 @@ const en: Dictionary = {
     },
 
     yearBoard: {
-      caption:
-        "Preview of your year in Pulpe, with what you’ll have left each month",
       title: "Your year",
-      monthsLabel: "Available per month, pick a month",
       income: "Income",
       recurring: "Monthly",
       saving: "Savings",
       usual: "Usual available",
-      legendLeft: "What you’ll have left",
-      legendOneOff: "Planned one-off expense",
       upcoming: "upcoming",
       left: "You’ll have left",
       oneOffs: {
@@ -104,88 +100,31 @@ const en: Dictionary = {
         holidays: "Holidays",
         christmas: "Christmas",
       },
-      notes: {
-        tax: "Your taxes are already counted in the month they land.",
-        holidays: "Your holidays are already planned in this month.",
-        christmas: "Your Christmas presents are already planned in this month.",
-        usual: "An ordinary month: your available amount stays the same.",
-      },
-    },
-
-    solution: {
-      headingLead: "Taxes land in July. ",
-      headingHighlight: "From January, your budget already counts them.",
-      spreadsheet: {
-        tag: "Spreadsheet",
-        title: "You have to keep it all up to date.",
-      },
-      tracking: {
-        tag: "Tracking app",
-        title: "Tracking starts once the money is spent.",
-      },
-      pulpe: {
-        tag: "Pulpe",
-        title: "You know beforehand.",
-      },
     },
 
     howItWorks: {
-      steps: {
-        template: {
-          title: "Fill in an ordinary month",
-          description:
-            "Add your income, your recurring expenses and what you want to set aside.",
-          captionLead: "Your typical month: out of 3,500 ",
-          captionTail:
-            " of income, 1,600 of recurring expenses and 500 of savings leave 1,400 available every month",
+      heading: "Ready in minutes.",
+      steps: [
+        {
+          title: "Start with a typical month",
+          description: "Add your pay, rent and regular bills.",
         },
-        year: {
-          title: "Plan one-off expenses",
-          description:
-            "Add taxes, holidays and big purchases in the months when they will happen.",
-          captionLead: "Your year: twelve months at 1,400 ",
-          captionTail:
-            " available, except July at 500 for taxes, August at 700 for holidays and December at 200 for Christmas",
+        {
+          title: "Add the big expenses",
+          description: "Put taxes, holidays and Christmas in the right months.",
         },
-        month: {
-          title: "Check any month ahead",
+        {
+          title: "See what you’ll have left",
           description:
-            "Open a month ahead to see what’s available, then adjust your budget if you need to.",
-          captionLead: "July: out of 3,500 ",
-          captionTail:
-            " of income, 1,600 recurring, 500 of savings and 900 of taxes leave 500 available",
+            "Check each month ahead of time. Adjust before you spend.",
         },
-      },
-      visuals: {
-        templateTitle: "Your typical month",
-        yearTitle: "Your year",
-        monthTitle: "July, ahead",
-        income: "Income",
-        recurring: "Monthly",
-        saving: "Savings",
-        tax: "Taxes",
-        available: "Available",
-        templatePayoff: "Available to spend, every month",
-        monthPayoff: "You’ll have left in July",
-        yearLegend: "July, taxes · August, holidays · December, Christmas",
-        monthInitials: [
-          "J",
-          "F",
-          "M",
-          "A",
-          "M",
-          "J",
-          "J",
-          "A",
-          "S",
-          "O",
-          "N",
-          "D",
-        ],
-      },
+      ],
     },
 
     testimonials: {
+      hint: "Swipe to read more reviews",
+      openQuote: "“",
+      closeQuote: "”",
       heading: "Why they use Pulpe.",
       items: [
         {
@@ -212,120 +151,36 @@ const en: Dictionary = {
       ],
     },
 
-    features: {
-      headingLead: "When your plans change, ",
-      headingHighlight: "Pulpe recalculates the rest.",
-      spread: {
-        title: "Spread a big expense over several months.",
-        bodyEmphasis: "The total doesn’t change.",
-        bodyTail:
-          " You choose the months, Pulpe works out each share and shows you what’s left to set aside.",
-        mockLabel: "Annual insurance",
-        mockMonths: ["May", "Jun", "Jul", "Aug"],
-      },
-      goal: {
-        title: "Keep moving towards your goal, even when a month changes.",
-        body: "Set a target and a date. You see the savings that count towards it and can spread the rest over the following months.",
-        mockLabel: "Holidays",
-        mockDeadline: "For September",
-        mockRemaining: "Rest spread",
-        mockMonths: ["Aug", "Sep"],
-      },
-    },
-
     platforms: {
-      heading: "Your budget goes wherever you go.",
-      intro:
-        "On iPhone or in your browser, you find the same year and the same figures.",
-      ios: {
-        badge: "Available",
-        title: "Pulpe for iPhone",
-        text: "A native app with notifications, widgets and Face ID, built to check and update your budget anywhere.",
-        storeAriaLabel: "Download Pulpe on the App Store",
-        storeBadgeAlt: "Download on the App Store",
-        screenAlt:
-          "Pulpe’s home screen on iPhone, with this month’s available amount and the expenses to check off.",
-      },
-      web: {
-        title: "In your browser",
-        text: "Open Pulpe in your browser, on desktop or mobile. Nothing to install.",
-        cta: "Open the web app",
-      },
-      android: {
-        title: "Android",
-        badge: "Beta",
-        text: "The native app is ready. I’m looking for a few people to try it before it launches.",
-        cta: "Join the test",
-      },
+      heading: "Apps",
+      web: "Open the web app",
+      android: "Android (beta)",
+      assistant: "AI assistants",
     },
 
     whyFree: {
       portraitAlt: "Maxime, the creator of Pulpe",
       eyebrow: "A note from the creator",
-      heading: "I needed to see the months ahead.",
       paragraphs: [
         "I built Pulpe after spending far too long keeping my spreadsheets up to date. I wanted to know what a decision would change in the months that followed, not only to understand where my money had gone.",
         "The project is free today, with no ads and no subscription. Its code stays public so you can check how it works.",
       ],
-      signature: "Maxime, the creator of Pulpe",
       sourceLink: "View the source code",
-      guarantees: {
-        encryption: {
-          title: "Protected amounts",
-          text: "Your amounts are not stored in the clear. They are encrypted with AES-256-GCM using two keys kept separately.",
-        },
-        analytics: {
-          title: "Usage measurement in Europe",
-          text: "The usage data that helps improve Pulpe is processed on PostHog’s European servers.",
-        },
-        openSource: {
-          title: "Open code",
-          text: "The source code is public: you can see how Pulpe works and how your amounts are protected.",
-        },
-      },
+      heading: "Free. Really.",
+      intro:
+        "I’m Maxime. I built Pulpe because I was tired of updating spreadsheets. No ads, no subscriptions, and",
+      publicCode: "the code is public",
+      promises: [
+        "Your amounts are encrypted",
+        "No bank connection",
+        "Export your budgets anytime",
+      ],
     },
 
-    faq: {
-      heading: "Frequently asked questions.",
-      moreLead: "Your question isn’t here? ",
-      moreLink: "Every answer is in the help pages.",
-      items: [
-        {
-          question: "Is Pulpe a budget app?",
-          answer:
-            "Yes. That’s the category people look for. Pulpe is built to plan the year: you see what you’ll have left each month, instead of only listing what has already been spent.",
-        },
-        {
-          question: "Why Pulpe rather than Excel?",
-          answer:
-            "Excel does the job, but the formulas turn fragile as soon as you move a row. And on mobile it’s painful. Pulpe keeps the whole picture and recalculates what follows when you adjust your budget.",
-        },
-        {
-          question: "Is it really free?",
-          answer:
-            "Yes. Pulpe is free today, with no ads and no subscription. The project is personal and its source code is public.",
-        },
-        {
-          question: "Do I get my data back if I stop?",
-          answer:
-            "Yes. You can export your budgets from the app. Your data is not locked inside Pulpe.",
-        },
-        {
-          question: "Are my amounts protected?",
-          answer:
-            "Yes. Your amounts are never stored in the clear. They are encrypted in the database with AES-256-GCM. They are decrypted server-side during your authenticated requests, using two keys kept separately, one of them derived from your PIN. A leak of the database alone is therefore not enough to read them. Your financial amounts and labels are neither shared for advertising nor sold. The source code is public.",
-        },
-        {
-          question: "Why no connection to my bank?",
-          answer:
-            "I would have liked to offer bank synchronisation. Doing it properly in Switzerland and France means going through external providers and handling regulatory constraints. For a project I build alone, in the evening after work, the cost is too high. So for now, entry stays manual.",
-        },
-        {
-          question: "How long does it take to get started?",
-          answer:
-            "A few minutes are enough: fill in an ordinary month, add the one-off expenses you know about, then look at the projection for your year.",
-        },
-      ],
+    closing: {
+      heading: "Start with a typical month.",
+      result: "Pulpe plans the rest.",
+      note: "Free to use. No ads. Made in Switzerland.",
     },
 
     finalCta: {

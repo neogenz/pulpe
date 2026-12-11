@@ -282,8 +282,7 @@ export function HeroMountain({
             />
           </svg>
         ))}
-        {/* The year board right below says the same thing to screen readers. */}
-        <div aria-hidden="true">
+        <div>
           <div className="hero-pin hero-pin-start">
             <div className="hero-tag">{dict.trailStart}</div>
             <i className="hero-stem" />

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { AndroidBetaBanner } from "@/components/android/AndroidBetaBanner";
-import { Button, SignupCta, YearBoard } from "@/components/ui";
+import { Button, SignupCta } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { angularUrl, HERO_CTA_ID } from "@/lib/config";
 import { currentSeason, HERO_TRAILS, labelSpots } from "@/lib/heroSeason";
@@ -31,10 +31,7 @@ export function Hero({
   const trail = HERO_TRAILS[season];
 
   return (
-    <section
-      id="hero"
-      className="hero-mesh relative overflow-clip pb-10 lg:pb-15"
-    >
+    <section id="hero" className="relative overflow-clip">
       <div
         className="hero-sky relative isolate [--intro-top:calc(4.875rem+env(safe-area-inset-top))] md:[--intro-top:calc(9rem+env(safe-area-inset-top))] lg:[--intro-top:calc(7rem+env(safe-area-inset-top))]"
         style={{ "--summit": (trail.pm * 1536) / 864 } as CSSProperties}
@@ -124,10 +121,6 @@ export function Hero({
           yearBoardDict={yearBoardDict}
           locale={locale}
         />
-      </div>
-
-      <div className="relative mx-auto mt-10 w-full max-w-6xl px-4 md:mt-14 md:px-6 lg:mt-8 lg:px-8">
-        <YearBoard dict={yearBoardDict} locale={locale} />
       </div>
     </section>
   );

@@ -38,6 +38,7 @@ const it: Dictionary = {
   },
 
   header: {
+    login: "Accedi",
     navAriaLabel: "Navigazione principale",
     mobileNavAriaLabel: "Navigazione mobile",
     menuLabel: "Menu",
@@ -87,16 +88,11 @@ const it: Dictionary = {
     },
 
     yearBoard: {
-      caption:
-        "Anteprima del tuo anno in Pulpe, con quanto ti resterà ogni mese",
       title: "Il tuo anno",
-      monthsLabel: "Disponibile per mese, scegli un mese",
       income: "Entrate",
       recurring: "Mensile",
       saving: "Risparmio",
       usual: "Disponibile abituale",
-      legendLeft: "Quanto ti resterà",
-      legendOneOff: "Spesa una tantum prevista",
       upcoming: "in arrivo",
       left: "Ti resteranno",
       oneOffs: {
@@ -104,88 +100,31 @@ const it: Dictionary = {
         holidays: "Vacanze",
         christmas: "Natale",
       },
-      notes: {
-        tax: "Le tue tasse sono già contate nel mese in cui arrivano.",
-        holidays: "Le tue vacanze sono già previste in questo mese.",
-        christmas: "I tuoi regali di Natale sono già previsti in questo mese.",
-        usual: "Un mese normale: il tuo disponibile resta lo stesso.",
-      },
-    },
-
-    solution: {
-      headingLead: "Le tasse arrivano a luglio. ",
-      headingHighlight: "Da gennaio, il tuo budget ne tiene già conto.",
-      spreadsheet: {
-        tag: "Foglio di calcolo",
-        title: "Devi tenere tutto aggiornato.",
-      },
-      tracking: {
-        tag: "App di monitoraggio",
-        title: "Il monitoraggio comincia a soldi già spesi.",
-      },
-      pulpe: {
-        tag: "Pulpe",
-        title: "Lo sai prima.",
-      },
     },
 
     howItWorks: {
-      steps: {
-        template: {
-          title: "Inserisci un mese abituale",
-          description:
-            "Aggiungi le tue entrate, le tue spese ricorrenti e quello che vuoi mettere da parte.",
-          captionLead: "Il tuo mese tipo: su 3.500 ",
-          captionTail:
-            " di entrate, 1.600 di spese ricorrenti e 500 di risparmio lasciano 1.400 disponibili ogni mese",
+      heading: "Bastano pochi minuti.",
+      steps: [
+        {
+          title: "Inizia con un mese normale",
+          description: "Lo stipendio, l’affitto e le bollette fisse.",
         },
-        year: {
-          title: "Inserisci le spese una tantum",
-          description:
-            "Aggiungi le tasse, le vacanze e gli acquisti importanti nei mesi in cui avverranno.",
-          captionLead: "Il tuo anno: dodici mesi a 1.400 ",
-          captionTail:
-            " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per Natale",
+        {
+          title: "Aggiungi le spese importanti",
+          description: "Imposte, vacanze e Natale nel mese giusto.",
         },
-        month: {
-          title: "Controlla ogni mese in anticipo",
+        {
+          title: "Vedi quanto ti resterà",
           description:
-            "Apri un mese futuro per vedere il tuo disponibile, poi correggi il budget se serve.",
-          captionLead: "Luglio: su 3.500 ",
-          captionTail:
-            " di entrate, 1.600 di ricorrente, 500 di risparmio e 900 di tasse lasciano 500 disponibili",
+            "Mese per mese, in anticipo. Così puoi fare modifiche per tempo.",
         },
-      },
-      visuals: {
-        templateTitle: "Il tuo mese tipo",
-        yearTitle: "Il tuo anno",
-        monthTitle: "Luglio, in arrivo",
-        income: "Entrate",
-        recurring: "Mensile",
-        saving: "Risparmio",
-        tax: "Tasse",
-        available: "Disponibile",
-        templatePayoff: "Disponibile da spendere, ogni mese",
-        monthPayoff: "Ti resterà a luglio",
-        yearLegend: "Luglio, tasse · Agosto, vacanze · Dicembre, Natale",
-        monthInitials: [
-          "G",
-          "F",
-          "M",
-          "A",
-          "M",
-          "G",
-          "L",
-          "A",
-          "S",
-          "O",
-          "N",
-          "D",
-        ],
-      },
+      ],
     },
 
     testimonials: {
+      hint: "Scorri per leggere le altre recensioni",
+      openQuote: "«",
+      closeQuote: "»",
       heading: "Perché usano Pulpe.",
       items: [
         {
@@ -212,120 +151,36 @@ const it: Dictionary = {
       ],
     },
 
-    features: {
-      headingLead: "Quando i tuoi piani cambiano, ",
-      headingHighlight: "Pulpe ricalcola il resto.",
-      spread: {
-        title: "Ripartisci una spesa grossa su più mesi.",
-        bodyEmphasis: "Il totale non cambia.",
-        bodyTail:
-          " Scegli i mesi, Pulpe calcola la quota di ciascuno e ti mostra quanto resta da mettere da parte.",
-        mockLabel: "Assicurazione annuale",
-        mockMonths: ["Mag", "Giu", "Lug", "Ago"],
-      },
-      goal: {
-        title: "Avanza verso il tuo obiettivo, anche se un mese cambia.",
-        body: "Fissa un traguardo e una data. Vedi i risparmi che vi contribuiscono e puoi ripartire il resto sui mesi successivi.",
-        mockLabel: "Vacanze",
-        mockDeadline: "Per settembre",
-        mockRemaining: "Resto ripartito",
-        mockMonths: ["Ago", "Set"],
-      },
-    },
-
     platforms: {
-      heading: "Il tuo budget ti segue ovunque.",
-      intro:
-        "Su iPhone o nel browser ritrovi lo stesso anno e le stesse cifre.",
-      ios: {
-        badge: "Disponibile",
-        title: "Pulpe per iPhone",
-        text: "Un’app nativa con notifiche, widget e Face ID, pensata per consultare e aggiornare il tuo budget ovunque.",
-        storeAriaLabel: "Scarica Pulpe sull’App Store",
-        storeBadgeAlt: "Scarica sull’App Store",
-        screenAlt:
-          "La home di Pulpe su iPhone, con il disponibile del mese e le spese da spuntare.",
-      },
-      web: {
-        title: "Nel tuo browser",
-        text: "Apri Pulpe nel browser, su computer o cellulare. Niente da installare.",
-        cta: "Apri l’app web",
-      },
-      android: {
-        title: "Android",
-        badge: "Beta",
-        text: "L’app nativa è pronta. Cerco qualche persona per provarla prima dell’uscita.",
-        cta: "Partecipa al test",
-      },
+      heading: "App",
+      web: "Apri l’app web",
+      android: "Android (beta)",
+      assistant: "Assistenti IA",
     },
 
     whyFree: {
       portraitAlt: "Maxime, il creatore di Pulpe",
       eyebrow: "Una nota dal creatore",
-      heading: "Avevo bisogno di vedere i mesi a venire.",
       paragraphs: [
         "Ho creato Pulpe dopo aver passato troppo tempo a tenere aggiornati i miei fogli di calcolo. Volevo sapere che cosa una decisione avrebbe cambiato nei mesi successivi, non solo capire dove erano finiti i miei soldi.",
         "Il progetto oggi è gratis, senza pubblicità né abbonamento. Il suo codice resta pubblico perché tu possa verificare come funziona.",
       ],
-      signature: "Maxime, il creatore di Pulpe",
       sourceLink: "Vedi il codice sorgente",
-      guarantees: {
-        encryption: {
-          title: "Importi protetti",
-          text: "I tuoi importi non sono conservati in chiaro. Sono cifrati con AES-256-GCM grazie a due chiavi conservate separatamente.",
-        },
-        analytics: {
-          title: "Misurazione d’uso in Europa",
-          text: "I dati d’uso che servono a migliorare Pulpe sono trattati sui server europei di PostHog.",
-        },
-        openSource: {
-          title: "Codice aperto",
-          text: "Il codice sorgente è pubblico: puoi vedere come funziona Pulpe e come sono protetti i tuoi importi.",
-        },
-      },
+      heading: "Gratis. Per davvero.",
+      intro:
+        "Mi chiamo Maxime. Ho creato Pulpe per smettere di aggiornare i miei fogli di calcolo. Niente pubblicità, niente abbonamenti e",
+      publicCode: "il codice è pubblico",
+      promises: [
+        "I tuoi importi sono cifrati",
+        "Nessun collegamento alla tua banca",
+        "Esporta i tuoi budget quando vuoi",
+      ],
     },
 
-    faq: {
-      heading: "Domande frequenti.",
-      moreLead: "La tua domanda non c’è? ",
-      moreLink: "Tutte le risposte sono nell’aiuto.",
-      items: [
-        {
-          question: "Pulpe è un’app di budget?",
-          answer:
-            "Sì. È così che la cercano. Pulpe serve soprattutto a pianificare l’anno: vedi quanto ti resterà ogni mese, invece di elencare solo ciò che è già stato speso.",
-        },
-        {
-          question: "Perché Pulpe invece di Excel?",
-          answer:
-            "Excel fa il suo lavoro, ma le formule diventano fragili appena sposti una riga. E su cellulare è scomodo. Pulpe mantiene la visione d’insieme e ricalcola il resto quando correggi il budget.",
-        },
-        {
-          question: "È davvero gratis?",
-          answer:
-            "Sì. Pulpe oggi è gratis, senza pubblicità né abbonamento. Il progetto è personale e il suo codice sorgente è pubblico.",
-        },
-        {
-          question: "Recupero i miei dati se smetto?",
-          answer:
-            "Sì. Puoi esportare i tuoi budget dall’app. I tuoi dati non sono chiusi dentro Pulpe.",
-        },
-        {
-          question: "I miei importi sono protetti?",
-          answer:
-            "Sì. I tuoi importi non sono mai conservati in chiaro. Sono cifrati nel database con AES-256-GCM. Vengono decifrati lato server durante le tue richieste autenticate grazie a due chiavi conservate separatamente, una delle quali derivata dal tuo codice PIN. Una fuga del solo database non basta quindi a leggerli. I tuoi importi e le tue etichette finanziarie non sono né ceduti a fini pubblicitari né rivenduti. Il codice sorgente è pubblico.",
-        },
-        {
-          question: "Perché nessun collegamento con la mia banca?",
-          answer:
-            "Mi sarebbe piaciuto offrire una sincronizzazione bancaria. Per farlo bene in Svizzera e in Francia servono fornitori esterni e vincoli normativi. Per un progetto che sviluppo da solo, la sera dopo il lavoro, il costo è troppo alto. Quindi, per ora, l’inserimento resta manuale.",
-        },
-        {
-          question: "Quanto tempo serve per cominciare?",
-          answer:
-            "Bastano pochi minuti: inserisci un mese abituale, aggiungi le spese una tantum che conosci, poi guarda la proiezione del tuo anno.",
-        },
-      ],
+    closing: {
+      heading: "Inizia con un mese normale.",
+      result: "Pulpe prepara il resto.",
+      note: "Gratis, senza pubblicità, creato in Svizzera.",
     },
 
     finalCta: {

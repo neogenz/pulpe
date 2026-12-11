@@ -64,7 +64,6 @@
   --ambient-lime: oklch(93% 0.078 121);
   --ambient-leaf: oklch(88% 0.09 145);
   --ambient-mint: oklch(90% 0.072 164);
-  --ambient-mobile-lime: oklch(82% 0.19 121);
   --ambient-mobile-leaf: oklch(70% 0.2 145);
   --ambient-mobile-mint: oklch(75% 0.18 164);
   --gradient-interpolation: ;
@@ -304,76 +303,6 @@ h3,
   }
 }
 
-/* Signature manuscrite des témoignages : chaque lettre est un tracé de stylo
-   (pathLength=1) encré de gauche à droite, l'une après l'autre, comme une
-   main qui signe la feuille. Par défaut la signature est entière — le JS ne
-   pose `signature-ready` qu'une fois le bloc confirmé à l'écran, donc sans
-   JavaScript ou avec réduction de mouvement rien ne disparaît. */
-.signature {
-  display: block;
-  height: 52px;
-  width: auto;
-  overflow: visible;
-  transform: rotate(-4deg);
-  transform-origin: left center;
-  color: var(--color-text);
-}
-
-@media (min-width: 768px) {
-  .signature {
-    height: 58px;
-  }
-}
-
-.signature path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-
-.signature-ready path {
-  stroke-dashoffset: 1;
-}
-
-.signature-ready.signature-drawn path {
-  animation: signature-draw 0.3s cubic-bezier(0.4, 0, 0.6, 1) both;
-  animation-delay: calc(
-    var(--signature-delay, 0s) + 0.2s + var(--signature-order, 0) * 0.11s
-  );
-}
-
-@keyframes signature-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .signature-ready path {
-    stroke-dashoffset: 0;
-    animation: none;
-  }
-}
-
-/* Glyphe de citation des cartes témoignage : deux virgules au feutre dans le
-   jaune preuve, statiques — l'encre animée reste réservée à la signature. */
-.quote-doodle path {
-  fill: none;
-  stroke: var(--color-marker-highlight-proof);
-  stroke-width: 6.5;
-  stroke-linecap: round;
-}
-
-/* Desktop shares one ambient field. Mobile scopes its halos to the opening sections. */
-.hero-mesh,
-.testimonials-mesh {
-  background: transparent;
-}
-
 @media (max-width: 767px) {
   body {
     background-image: none;
@@ -383,8 +312,7 @@ h3,
     overflow: clip;
   }
 
-  .hero-mesh,
-  .testimonials-mesh {
+  .hero-mesh {
     isolation: isolate;
     overflow: visible;
   }
@@ -406,9 +334,7 @@ h3,
      rendu flouté, pas déduites : l'écart moyen résiduel tient sous 1,7/255 avec
      un maximum de 8/255. */
   .hero-mesh::before,
-  .hero-mesh::after,
-  .testimonials-mesh::before,
-  .testimonials-mesh::after {
+  .hero-mesh::after {
     position: absolute;
     z-index: -1;
     width: calc(40vw + 600px);
@@ -435,22 +361,16 @@ h3,
     transform: translateY(-50%) rotate(-30deg);
   }
 
-  .hero-mesh::before,
-  .testimonials-mesh::before {
+  .hero-mesh::before {
     top: 90%;
     left: calc(-10% - 300px);
     --halo: var(--ambient-mobile-leaf);
   }
 
-  .hero-mesh::after,
-  .testimonials-mesh::after {
+  .hero-mesh::after {
     top: 10%;
     right: calc(-10% - 300px);
     --halo: var(--ambient-mobile-mint);
-  }
-
-  .testimonials-mesh::before {
-    --halo: var(--ambient-mobile-lime);
   }
 }
 
@@ -461,10 +381,7 @@ header[data-home="true"]::before {
   inset: calc(-0.625rem - env(safe-area-inset-top))
     calc(-0.625rem - env(safe-area-inset-right)) -12px
     calc(-0.625rem - env(safe-area-inset-left));
-  background: linear-gradient(
-    var(--color-surface) calc(100% - 12px),
-    transparent
-  );
+  background: linear-gradient(#f1ebe1 calc(100% - 12px), transparent);
   pointer-events: none;
 }
 
@@ -479,8 +396,7 @@ header[data-home="true"] > nav:first-child {
   background: linear-gradient(
     #f1ebe1,
     #f7f4ef 42%,
-    var(--color-background) 85%,
-    rgb(247 246 243 / 0)
+    var(--color-background) 85%
   );
   padding-top: var(--intro-top);
   --hero-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -1253,8 +1169,6 @@ header[data-home="true"] > nav:first-child {
   }
 }
 
-/* Two soft green glows on the closing card echo the hero's mesh, so the page
-   ends where it started instead of on a bare section. */
 .final-cta-card {
   background:
     radial-gradient(60% 80% at 50% 0%, rgb(205 236 196 / 0.9), transparent 70%),

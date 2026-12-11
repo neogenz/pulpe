@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/ui";
@@ -106,11 +107,13 @@ const linkClassName =
   "inline-flex min-h-11 items-center rounded-md text-sm text-text-secondary transition-colors duration-200 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none";
 
 export function Footer({
+  children,
   dict,
   language,
   locale,
   route,
 }: {
+  children?: ReactNode;
   dict: Dictionary["footer"];
   language: Dictionary["language"];
   locale: Locale;
@@ -150,8 +153,13 @@ export function Footer({
 
           <nav
             aria-label={dict.navAriaLabel}
-            className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 sm:gap-x-12"
+            className={
+              children
+                ? "grid grid-cols-2 gap-x-5 gap-y-6 hyphens-auto [overflow-wrap:anywhere] md:grid-cols-4 lg:gap-x-7"
+                : "grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 sm:gap-x-12"
+            }
           >
+            {children}
             {FOOTER_GROUPS.map((group) => (
               <div key={group.id}>
                 <h2 className="text-sm font-semibold text-text">
