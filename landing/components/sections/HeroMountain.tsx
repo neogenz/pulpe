@@ -13,10 +13,11 @@ const SIZES = { wide: "0 0 1536 864", phone: "0 0 864 1536" };
 // phone picture is drawn smaller on screen, so its line is wider in its pixels.
 const REVEAL = { wide: 20, phone: 30 };
 
-type Trail = Record<
-  HeroFormat,
-  { ink: string; line: string; pins: ReturnType<typeof labelSpots> }
->;
+type Trail = {
+  ink: string;
+  line: string;
+  pins: ReturnType<typeof labelSpots>;
+};
 
 const PHONE = "(max-width: 560px)";
 const MONTHS = [6, 11] as const;
@@ -29,7 +30,7 @@ export function HeroMountain({
   locale,
 }: {
   season: Season;
-  trail: Trail;
+  trail: { wide: Trail; phone: Trail & { foreground: string } };
   dict: Dictionary["home"]["hero"];
   yearBoardDict: Dictionary["home"]["yearBoard"];
   locale: Locale;
@@ -156,9 +157,7 @@ export function HeroMountain({
       place();
     };
 
-    // The progress runs along the path's length and each label lights up when
-    // the line reaches it. On the phone the line has no ink behind the grass
-    // crest, so it pauses there before going on.
+    // The labels light up as the line reaches them, including after the hidden bend.
     const draw = (progress: number) => {
       // The mask path carries pathLength="1", so the dash offset is the share left to uncover.
       reveal.style.strokeDashoffset = String(1 - progress);
@@ -271,6 +270,9 @@ export function HeroMountain({
                 pathLength={1}
                 strokeWidth={REVEAL[name]}
               />
+              {name === "phone" && (
+                <path d={trail.phone.foreground} fill="black" />
+              )}
             </mask>
             <path
               className="hero-trail-ink"

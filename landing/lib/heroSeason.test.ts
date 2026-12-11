@@ -46,9 +46,7 @@ test("the start, July and December labels stand on the measured path", () => {
         );
         assert.ok(near, `${season} ${format} ${spot.at}`);
       }
-      // On the phone the line stops behind the grass crest, then starts again.
-      const pieces = HERO_TRAILS[season][format].ink.match(/M/g)?.length;
-      assert.equal(pieces, format === "phone" ? 2 : 1);
+      assert.equal(HERO_TRAILS[season][format].ink.match(/M/g)?.length, 1);
     }
   }
 });
@@ -73,5 +71,15 @@ test("each trail rounds the two painted bends", () => {
         `${season} ${format} bend at ${x},${y}`,
       );
     }
+  }
+});
+
+test("the phone trail keeps heading right from July past the signpost", () => {
+  for (const { phone } of Object.values(HERO_TRAILS)) {
+    const crossing = phone.centreline.filter(
+      ([x, y]) => x >= 280 && x <= 620 && y >= 1230 && y <= 1290,
+    );
+    assert.ok(crossing.some(([x]) => x >= 540 && x <= 568));
+    assert.ok(crossing.every(([x], i) => !i || x > crossing[i - 1][0]));
   }
 });

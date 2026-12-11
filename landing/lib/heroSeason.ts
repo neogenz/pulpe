@@ -5,9 +5,9 @@ import measures from "./heroTrails.json";
 // one, so a new picture needs new measures. `centreline` runs from the bottom of
 // the picture to December, `labels` are where the start chip, July and December
 // stand as shares of its length, and `ink` is the outline of the green line
-// drawn on it, thinner in the distance and missing where the phone picture's
-// path goes behind a grass crest. `pm` is the height of the Matterhorn's summit
-// as a share of the phone picture, which the clouds line up on.
+// drawn on it, thinner in the distance. On phones `foreground` hides the line
+// behind the bank and signpost. The clouds line up with `pm`, the height of
+// the summit as a share of the phone picture.
 type Format = {
   centreline: [number, number][];
   labels: number[];
@@ -16,7 +16,7 @@ type Format = {
 export type Season = keyof typeof measures;
 export const HERO_TRAILS = measures as Record<
   Season,
-  { pm: number; wide: Format; phone: Format }
+  { pm: number; wide: Format; phone: Format & { foreground: string } }
 >;
 
 // December to February is winter, March to May spring, and so on.

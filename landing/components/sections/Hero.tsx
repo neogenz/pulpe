@@ -103,6 +103,7 @@ export function Hero({
             },
             phone: {
               ink: trail.phone.ink,
+              foreground: trail.phone.foreground,
               line: `M${trail.phone.centreline.join("L")}`,
               pins: labelSpots(season, "phone"),
             },
