@@ -56,6 +56,13 @@ export function HeroMountain({
     let format: HeroFormat = "wide";
     let reveal: SVGPathElement;
     let frame = 0;
+    let started = false;
+    // Scroll position when the line was done drawing.
+    let drawnAt = Infinity;
+    let live = true;
+    // Top of the highest label and bottom of the lowest dot, in scene pixels
+    // from its top.
+    let span = { top: Infinity, bottom: -Infinity };
 
     // Lifts each label on its stem until it touches no other label, no month
     // dot and not the text above the picture. `straight` labels stand above
@@ -67,6 +74,7 @@ export function HeroMountain({
       const top = copy.offsetTop + copy.offsetHeight - scene.offsetTop + 10;
       const all = [startPin, ...monthPins];
       const compact = scene.classList.contains("compact");
+      span = { top: Infinity, bottom: -Infinity };
       all.forEach((pin, i) =>
         pin.classList.toggle("crowded", !trail[format].pins[i]),
       );
@@ -139,6 +147,10 @@ export function HeroMountain({
             t: pick.box.b,
             b: y - 20,
           });
+          span = {
+            top: Math.min(span.top, pick.box.t),
+            bottom: Math.max(span.bottom, y + 8),
+          };
           pin.style.setProperty("--stem", `${pick.stem}px`);
           tag.style.setProperty("--dx", `${pick.dx}px`);
         });
@@ -196,11 +208,34 @@ export function HeroMountain({
       });
     };
 
-    build();
-    if (still.matches) {
-      draw(1);
-    } else {
-      draw(0);
+    // The labels fade once the visitor has scrolled 90px past the point where
+    // all of them are on screen and lit, or sooner if the text sliding down
+    // would run under them.
+    const fade = () => {
+      const shift = Math.min(scrollY, 700) * 0.42;
+      const allSeenAt = Math.max(
+        scrollY + scene.getBoundingClientRect().top + span.bottom - innerHeight,
+        drawnAt,
+        0,
+      );
+      const textBottom = copy.offsetTop + copy.offsetHeight - scene.offsetTop;
+      scene.classList.toggle(
+        "away",
+        scrollY > allSeenAt + 90 || textBottom + shift + 10 > span.top,
+      );
+    };
+
+    // On a phone the path lies below the first screen, so the line waits for
+    // its start to come into view; otherwise nobody would see it drawn.
+    const begin = () => {
+      if (
+        started ||
+        still.matches ||
+        scene.getBoundingClientRect().top + startPin.offsetTop >= innerHeight
+      ) {
+        return;
+      }
+      started = true;
       // 1.1s after the page starts loading, as in the prototype; a slow
       // hydration does not push the drawing further back.
       const start = Math.max(performance.now(), 1100);
@@ -208,20 +243,43 @@ export function HeroMountain({
       const step = (now: number) => {
         const t = Math.min(Math.max((now - start) / duration, 0), 1);
         draw(t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-        if (t < 1) frame = requestAnimationFrame(step);
+        if (t < 1) {
+          frame = requestAnimationFrame(step);
+        } else {
+          drawnAt = scrollY;
+          fade();
+        }
       };
       frame = requestAnimationFrame(step);
-    }
+    };
 
-    const onFormatChange = () => {
+    // Shows the line whole, at once.
+    const finish = () => {
       cancelAnimationFrame(frame);
+      started = true;
+      drawnAt = Math.min(drawnAt, scrollY);
       build();
       draw(1);
     };
-    phone.addEventListener("change", onFormatChange);
-    document.fonts.ready.then(place);
-    const resize = new ResizeObserver(place);
+    if (still.matches) {
+      finish();
+    } else {
+      build();
+      draw(0);
+      begin();
+    }
+
+    phone.addEventListener("change", finish);
+    still.addEventListener("change", finish);
+    document.fonts.ready.then(() => live && place());
+    // The text above can change height (a dismissed banner, a late font) and
+    // bring the path into view without any scroll.
+    const resize = new ResizeObserver(() => {
+      place();
+      begin();
+    });
     resize.observe(scene);
+    resize.observe(copy);
 
     // The text lags behind the page while scrolling, so the mountain rises over
     // it. Once the summit passes the call-to-action row, its buttons are under
@@ -241,7 +299,8 @@ export function HeroMountain({
           row.top + row.height / 2 >
             picture.top + picture.height * SUMMIT[format];
         copy.style.translate = `0 ${Math.min(scrollY, 700) * 0.42}px`;
-        scene.classList.toggle("away", scrollY > 90);
+        begin();
+        fade();
         if (nowCovered !== covered) {
           covered = nowCovered;
           copy.style.pointerEvents = covered ? "none" : "";
@@ -257,8 +316,10 @@ export function HeroMountain({
     onScroll();
 
     return () => {
+      live = false;
       cancelAnimationFrame(frame);
-      phone.removeEventListener("change", onFormatChange);
+      phone.removeEventListener("change", finish);
+      still.removeEventListener("change", finish);
       resize.disconnect();
       removeEventListener("scroll", onScroll);
       placeRef.current = undefined;
