@@ -25,6 +25,7 @@ const mockEntity: Transaction = {
   budgetId: 'budget-1',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   amount: 50,
   name: 'Restaurant',
   kind: 'expense',
@@ -65,6 +66,7 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         budgetId: 'budget-1',
         budgetLineId: null,
         accountId: null,
+        assetId: null,
         kind: 'expense',
         amount: 50,
         sourceSavingsGoalId: null,
@@ -447,6 +449,7 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         budgetId: 'budget-1',
         budgetLineId: 'line-courses',
         accountId: null,
+        assetId: null,
         kind: 'expense',
         amount: 120,
         sourceSavingsGoalId: null,
@@ -462,6 +465,108 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       expect(mockRepo.update.mock.calls[0][1]).toEqual({
         name: 'Courses Migros',
       });
+    });
+  });
+
+  describe('counterpart assetId (PUL-396)', () => {
+    const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
+    const otherBudgetAccountId = '123e4567-e89b-42d3-a456-000000000002';
+
+    it('updates and clears assetId on a free income already carrying one', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        'txn-1',
+        { assetId: otherBudgetAccountId },
+        mockUser,
+      );
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        assetId: otherBudgetAccountId,
+      });
+
+      await useCase.execute('txn-1', { assetId: null }, mockUser);
+      expect(mockRepo.update.mock.calls[1][1]).toEqual({ assetId: null });
+    });
+
+    it('clears assetId when kind changes without an explicit assetId', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute('txn-1', { kind: 'expense' }, mockUser);
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        kind: 'expense',
+        assetId: null,
+      });
+    });
+
+    it('ignores assetId on an allocated transaction', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: 'line-1',
+        accountId: null,
+        assetId: null,
+        kind: 'expense',
+        amount: 50,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        'txn-1',
+        { name: 'Updated', assetId: CHANTIER_ID },
+        mockUser,
+      );
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({ name: 'Updated' });
+    });
+
+    it('rejects non-null assetId on a savings-goal withdrawal and omits assetId from withdrawal patch', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: null,
+        kind: 'income',
+        amount: 500,
+        sourceSavingsGoalId: 'goal-1',
+        sourceSavingsGoalName: 'Vacances',
+      });
+
+      await expect(
+        useCase.execute('txn-1', { assetId: CHANTIER_ID }, mockUser),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
+      expect(mockRepo.updateWithdrawal).not.toHaveBeenCalled();
+
+      await useCase.execute(
+        'txn-1',
+        { name: 'Retrait vacances', assetId: null },
+        mockUser,
+      );
+      expect(mockRepo.updateWithdrawal.mock.calls[0][1]).toEqual({
+        name: 'Retrait vacances',
+      });
+      expect(mockRepo.updateWithdrawal.mock.calls[0][1]).not.toHaveProperty(
+        'assetId',
+      );
     });
   });
 });

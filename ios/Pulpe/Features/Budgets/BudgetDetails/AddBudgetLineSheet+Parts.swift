@@ -125,7 +125,10 @@ extension AddBudgetLineSheet {
            ) {
             ImpactBlock(
                 title: impact.title(currency: userSettingsStore.currency), impact: impact,
-                currency: userSettingsStore.currency
+                currency: userSettingsStore.currency,
+                separatedNote: assetStore.separatedAccountNote(
+                    for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
+                )
             )
             .transition(.revealBelowTrigger)
         }

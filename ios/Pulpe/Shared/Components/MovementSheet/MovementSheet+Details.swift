@@ -30,6 +30,24 @@ extension MovementSheet {
         }
     }
 
+    // MARK: - Counterpart (PUL-396)
+
+    var counterpartCard: some View {
+        FormCard {
+            AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+            if kind != .income {
+                ExpenseSuggestion(
+                    kind: kind,
+                    savingsGoalId: nil,
+                    amount: amount,
+                    counterpartId: assetId,
+                    currency: inputCurrency,
+                    onConvert: { kind = .expense }
+                )
+            }
+        }
+    }
+
     // MARK: - Details
 
     @ViewBuilder

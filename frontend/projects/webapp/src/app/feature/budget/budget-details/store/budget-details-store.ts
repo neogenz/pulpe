@@ -18,7 +18,7 @@ import {
 } from '@core/budget';
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { BudgetApi } from '@core/budget/budget-api';
+import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -290,23 +290,9 @@ export class BudgetDetailsStore {
     // budgets cancels the request for the one being left instead of letting it
     // run to completion.
     loader: ({ params }) =>
-      this.#budgetApi.getBudgetWithDetails$(params.budgetId).pipe(
-        map((response) => {
-          if (!response.success || !response.data) {
-            this.#logger.error('Failed to fetch budget details', {
-              budgetId: params.budgetId,
-            });
-            throw new Error('Failed to fetch budget details');
-          }
-
-          return {
-            ...response.data.budget,
-            budgetLines: response.data.budgetLines,
-            transactions: response.data.transactions,
-            separatedAccounts: response.data.separatedAccounts,
-          };
-        }),
-      ),
+      this.#budgetApi
+        .getBudgetWithDetails$(params.budgetId)
+        .pipe(map(toBudgetDetailsViewModel)),
   });
 
   readonly #allBudgetsResource = cachedResource({
@@ -1766,17 +1752,11 @@ export class BudgetDetailsStore {
     const ids = [prevId, nextId].filter((id): id is string => id !== null);
     for (const id of ids) {
       this.#budgetApi.cache
-        .prefetch(['budget', 'details', id], async () => {
-          const response = await firstValueFrom(
-            this.#budgetApi.getBudgetWithDetails$(id),
-          );
-          return {
-            ...response.data.budget,
-            budgetLines: response.data.budgetLines,
-            transactions: response.data.transactions,
-            separatedAccounts: response.data.separatedAccounts,
-          };
-        })
+        .prefetch(['budget', 'details', id], async () =>
+          toBudgetDetailsViewModel(
+            await firstValueFrom(this.#budgetApi.getBudgetWithDetails$(id)),
+          ),
+        )
         .catch((error) => {
           this.#logger.warn(
             `[BudgetDetailsStore] Failed to prefetch budget ${id}`,

@@ -29,6 +29,7 @@ import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SectionHeader } from "@/core/ui/section-header";
 import { SPACING } from "@/core/ui/theme";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
+import { AssetDetailSkeleton } from "@/features/net-worth/components/asset-detail-skeleton";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
 import { AssetHistoryRow } from "@/features/net-worth/components/asset-history-row";
 import { TransferSheet } from "@/features/net-worth/components/transfer-sheet";
@@ -157,9 +158,7 @@ export default function AssetDetailScreen() {
         }}
       />
     ) : (
-      <View style={styles.centered}>
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
-      </View>
+      <AssetDetailSkeleton />
     );
   } else {
     const typeName =
@@ -334,7 +333,6 @@ export default function AssetDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   hero: { gap: SPACING.sm },
   section: {
     paddingHorizontal: SPACING.md,

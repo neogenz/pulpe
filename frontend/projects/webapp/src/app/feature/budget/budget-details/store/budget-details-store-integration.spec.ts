@@ -1874,6 +1874,37 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       );
     });
 
+    it('stores the prefetched next month in the shape the budget page reads', async () => {
+      const next = { id: nextBudgetId, month: 2, year: 2024 };
+      mockBudgetApi.updateTransaction$ = vi
+        .fn()
+        .mockReturnValue(of({ data: createMockTransaction({ id: 'tx-1' }) }));
+      await service.updateTransaction('tx-1', { amount: 999 });
+      const [, load] = (
+        mockBudgetApi.cache['prefetch'] as ReturnType<typeof vi.fn>
+      ).mock.calls.find(
+        ([key]) => key.join('/') === `budget/details/${nextBudgetId}`,
+      )!;
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+        of({
+          success: true,
+          data: {
+            budget: next,
+            budgetLines: [{ id: 'line-1' }],
+            transactions: [],
+            separatedAccounts: [],
+          },
+        }),
+      );
+
+      await expect(load()).resolves.toEqual({
+        ...next,
+        budgetLines: [{ id: 'line-1' }],
+        transactions: [],
+        separatedAccounts: [],
+      });
+    });
+
     it('re-prefetches next budget after budget line deletion', async () => {
       mockBudgetApi.deleteBudgetLine$ = vi
         .fn()

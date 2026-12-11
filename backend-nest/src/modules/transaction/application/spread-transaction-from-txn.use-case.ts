@@ -89,6 +89,7 @@ export class SpreadTransactionFromTxnUseCase implements TransactionSpreadFromTxn
           name: source.name,
           kind: source.kind,
           accountId: source.accountId,
+          assetId: source.assetId,
           tranches: plan.tranches,
           originalCurrency: plan.originalCurrency,
           targetCurrency: plan.targetCurrency,

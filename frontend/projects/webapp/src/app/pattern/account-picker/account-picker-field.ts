@@ -222,12 +222,26 @@ export class AccountPickerField {
   protected readonly label = computed(() => {
     const kind = this.kind();
     const choices = this.#choices();
-    if (this.list() !== 'counterpart' || kind === null || choices === null) {
-      return this.labelKey();
+    if (this.list() === 'counterpart' && kind !== null && choices !== null) {
+      return COUNTERPART_LABEL_KEYS[counterpartLabel(kind, choices)];
     }
-    return COUNTERPART_LABEL_KEYS[counterpartLabel(kind, choices)];
+    if (
+      this.request() === null &&
+      this.list() === 'account' &&
+      kind !== null &&
+      this.labelKey() === 'netWorth.account.label'
+    ) {
+      return ACCOUNT_LABEL_KEYS[kind];
+    }
+    return this.labelKey();
   });
 }
+
+const ACCOUNT_LABEL_KEYS: Record<TransactionKind, string> = {
+  expense: 'netWorth.account.labelExpense',
+  saving: 'netWorth.account.labelSaving',
+  income: 'netWorth.account.labelIncome',
+};
 
 const COUNTERPART_LABEL_KEYS: Record<CounterpartLabel, string> = {
   paidInto: 'netWorth.link.ownLabel',

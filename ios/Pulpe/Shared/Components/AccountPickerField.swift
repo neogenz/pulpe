@@ -25,6 +25,30 @@ enum AccountLink {
     static func onUpdate(lineId: String?, initial: String?, account: String?) -> String?? {
         lineId == nil ? assetLinkChange(initial: initial, current: account) : nil
     }
+
+    /// Counterpart (`assetId`) sent on free movement creation: only for non-income with flag on.
+    static func onCreateAsset(
+        lineId: String?, kind: TransactionKind, asset: String?, flagEnabled: Bool
+    ) -> String? {
+        guard flagEnabled, lineId == nil, kind != .income else { return nil }
+        return asset
+    }
+
+    /// Counterpart (`assetId`) PATCH on a free movement: editable (including on a linked income),
+    /// omitted on allocated movements, savings-goal withdrawals, or when the flag is off. A change
+    /// of nature always states the counterpart it keeps (`null` included), like `lineAssetChange`:
+    /// the server clears a counterpart the PATCH does not mention when the nature changes.
+    static func onUpdateAsset(
+        lineId: String?,
+        sourceSavingsGoalId: String?,
+        from stored: (kind: TransactionKind, assetId: String?),
+        to edited: (kind: TransactionKind, assetId: String?),
+        flagEnabled: Bool
+    ) -> String?? {
+        guard flagEnabled, lineId == nil, sourceSavingsGoalId == nil else { return nil }
+        if edited.kind != stored.kind { return .some(edited.assetId) }
+        return assetLinkChange(initial: stored.assetId, current: edited.assetId)
+    }
 }
 
 /// Form field that says which net-worth element a movement moves once pointed (PUL-378):
@@ -33,7 +57,10 @@ enum AccountLink {
 /// id (`nil` = « Aucun »).
 struct AccountPickerField: View {
     @Binding var selection: String?
-    var title = AppLocale.string("Compte")
+    /// Custom title override; when `nil`, derived from `kind` if provided, else « Compte ».
+    var title: String?
+    /// Movement nature: sets directional copy (« Payé depuis » / « Pris sur » / « Reçu sur »).
+    var kind: TransactionKind?
     /// The « Versée sur » / « Dette remboursée » / « Tiré de » element: never offered as « Compte ».
     var link: String?
     /// A Revenu's frozen origin: when it is one of my accounts, no separated « Compte » is offered (CA3).
@@ -75,6 +102,24 @@ struct AccountPickerField: View {
     /// Absent with the flag off, or with no element to choose from (CA2, CA28).
     static func isShown(flagEnabled: Bool, store: AssetStore) -> Bool {
         flagEnabled && !store.activeAssets.isEmpty
+    }
+
+    /// Directional field title for a movement's primary account (PUL-396).
+    static func label(for kind: TransactionKind, language: SupportedLocale = AppLocale.current) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        return switch kind {
+        case .expense: AppLocale.string("Payé depuis", locale: locale)
+        case .saving: AppLocale.string("Pris sur", locale: locale)
+        case .income: AppLocale.string("Reçu sur", locale: locale)
+        }
+    }
+
+    private var resolvedTitle: String {
+        if let title { return title }
+        if request == nil, !isDefaultAccountSetting, let kind {
+            return Self.label(for: kind)
+        }
+        return AppLocale.string("Compte")
     }
 
     private var isShown: Bool {
@@ -126,7 +171,7 @@ struct AccountPickerField: View {
         } label: {
             label(value: selectedAsset?.name ?? none, isPlaceholder: selectedAsset == nil)
         }
-        .accessibilityLabel(title)
+        .accessibilityLabel(resolvedTitle)
         .accessibilityValue(selectedAsset?.name ?? none)
     }
 
@@ -135,7 +180,7 @@ struct AccountPickerField: View {
     @ViewBuilder
     private func label(value: String, isPlaceholder: Bool) -> some View {
         if style == .standalone, !dynamicTypeSize.isAccessibilitySize {
-            savingsGoalMenuLabel(style: .row, title: title, value: value, isPlaceholder: isPlaceholder)
+            savingsGoalMenuLabel(style: .row, title: resolvedTitle, value: value, isPlaceholder: isPlaceholder)
         } else if style == .standalone {
             savingsGoalFieldSurface(style: .row) { listRow(value: value) }
         } else {
@@ -167,6 +212,6 @@ struct AccountPickerField: View {
     }
 
     private var rowTitle: some View {
-        Text(title).font(PulpeTypography.listRowTitle).foregroundStyle(Color.textPrimary)
+        Text(resolvedTitle).font(PulpeTypography.listRowTitle).foregroundStyle(Color.textPrimary)
     }
 }

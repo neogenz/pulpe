@@ -1,4 +1,4 @@
-import type { AccountChoices, Asset } from "pulpe-shared";
+import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { TextInput } from "react-native-paper";
@@ -8,6 +8,7 @@ import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 
+import { accountLabelKey } from "../account-link";
 import { AccountChoiceList } from "./account-choice-list";
 
 interface AccountFieldProps {
@@ -15,8 +16,10 @@ interface AccountFieldProps {
   /** The element id, `null` for « Aucun ». */
   value: string | null;
   onChange: (id: string | null) => void;
-  /** The field's name; « Compte » by default. */
+  /** The field's name; derived from `kind` when provided, else « Compte ». */
   label?: string;
+  /** Movement nature: sets directional label (« Payé depuis » / « Pris sur » / « Reçu sur »). */
+  kind?: TransactionKind;
   testID?: string;
   /** The first choice and the field's text for no value, « Aucun » by default; `null` offers none. */
   noneLabel?: string | null;
@@ -38,6 +41,7 @@ export function AccountField({
   value,
   onChange,
   label: customLabel,
+  kind,
   testID = "account-field",
   noneLabel,
   emptyLabel,
@@ -47,7 +51,9 @@ export function AccountField({
   const { t } = useTranslation();
   const ripple = useRipple();
   const [isPicking, setPicking] = useState(false);
-  const label = customLabel ?? t("netWorth.account.label");
+  const label =
+    customLabel ??
+    t(kind === undefined ? "netWorth.account.label" : accountLabelKey(kind));
   const offered = [...choices.own, ...choices.owe, ...choices.separated];
   const isEmpty = emptyLabel !== undefined && offered.length === 0;
   const none = noneLabel === undefined ? t("netWorth.account.none") : noneLabel;

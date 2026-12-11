@@ -1058,6 +1058,7 @@ describe('SupabaseBudgetRepository toTransactionDecrypted (PUL-329)', () => {
     budget_id: 'budget-1',
     budget_line_id: null,
     account_id: null,
+    asset_id: 'pilier-3a',
     name: 'Salaire',
     amount: 'encrypted-3000',
     kind: 'income',
@@ -1109,6 +1110,7 @@ describe('SupabaseBudgetRepository toTransactionDecrypted (PUL-329)', () => {
 
     expect(result.transactions[0].sourceSavingsGoalId).toBe('goal-1');
     expect(result.transactions[0].sourceSavingsGoalName).toBe('Vacances');
+    expect(result.transactions[0].assetId).toBe('pilier-3a');
   });
 
   it('maps null source_savings_goal_id/name to null for an ordinary transaction', async () => {

@@ -301,7 +301,7 @@ struct AddTemplateLineSheet: View {
             descriptionField
             KindToggle(selection: $kind)
             TemplateWhenSection(recurrence: $recurrence, templateName: templateName)
-            AccountPickerField(selection: $accountId, didPrefill: $didPrefillAccount)
+            AccountPickerField(selection: $accountId, kind: kind, didPrefill: $didPrefillAccount)
             addButton
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)

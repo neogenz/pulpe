@@ -7,8 +7,13 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import type { Asset, AssetHistoryTransfer } from 'pulpe-shared';
-import { of } from 'rxjs';
+import type {
+  Asset,
+  AssetHistoryTransfer,
+  Budget,
+  BudgetDetailsResponse,
+} from 'pulpe-shared';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
@@ -24,6 +29,8 @@ import {
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
+import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
+import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -34,6 +41,50 @@ import {
 const NOW = new Date('2026-11-12T09:00:00.000Z');
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const TRANSFER_ID = '00000000-0000-4000-8000-0000000000f9';
+const NOVEMBER_BUDGET_ID = '00000000-0000-4000-8000-000000000b11';
+
+const NOVEMBER_BUDGET: Budget = {
+  id: NOVEMBER_BUDGET_ID,
+  month: 11,
+  year: 2026,
+  description: 'Novembre 2026',
+  userId: 'user-1',
+  templateId: 'template-1',
+  endingBalance: 3_000,
+  rollover: 0,
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+};
+
+const NOVEMBER_DETAILS: BudgetDetailsResponse = {
+  success: true,
+  data: {
+    budget: NOVEMBER_BUDGET,
+    budgetLines: [
+      {
+        id: 'line-income',
+        budgetId: NOVEMBER_BUDGET_ID,
+        templateLineId: null,
+        savingsGoalId: null,
+        name: 'Salaire',
+        amount: 6_000,
+        kind: 'income',
+        recurrence: 'fixed',
+        isManuallyAdjusted: false,
+        checkedAt: null,
+        accountId: COMPTE_COURANT.id,
+        assetId: null,
+        createdAt: NOW.toISOString(),
+        updatedAt: NOW.toISOString(),
+      },
+    ],
+    transactions: [],
+    separatedAccounts: [],
+    history: null,
+  },
+};
+
+const TWO_BUDGET_CHF_ACCOUNTS = [COMPTE_COURANT, REVOLUT_TRANSFER];
 
 const stored = (
   overrides: Partial<AssetHistoryTransfer> = {},
@@ -52,7 +103,14 @@ describe('TransferFormDialog', () => {
   const close = vi.fn();
   const save = vi.fn();
   const getNetWorth$ = vi.fn();
+  const getAllBudgets$ = vi.fn();
+  const getBudgetWithDetails$ = vi.fn();
+  const fetchRate = vi.fn();
+  const convertWithMetadata = vi.fn();
+  const notifyStaleRate = vi.fn();
   const postHog = createMockPostHogService();
+  const payDayOfMonth = signal(1);
+  let budgetCache = createMockDataCache();
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -62,7 +120,30 @@ describe('TransferFormDialog', () => {
     save.mockReset();
     save.mockResolvedValue(true);
     getNetWorth$.mockReset();
+    getAllBudgets$.mockReset();
+    getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
+    getBudgetWithDetails$.mockReset();
+    getBudgetWithDetails$.mockReturnValue(of(NOVEMBER_DETAILS));
+    fetchRate.mockReset();
+    fetchRate.mockResolvedValue({ rate: 0.94, cachedDate: '2026-11-12' });
+    convertWithMetadata.mockReset();
+    convertWithMetadata.mockImplementation(
+      async (amount: number, from: string, to: string) => ({
+        convertedAmount: Number((amount * 0.94).toFixed(2)),
+        metadata: {
+          originalAmount: amount,
+          originalCurrency: from,
+          targetCurrency: to,
+          exchangeRate: 0.94,
+        },
+        cachedDate: '2026-11-12',
+        fromFallback: false,
+      }),
+    );
+    notifyStaleRate.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
+    payDayOfMonth.set(1);
+    budgetCache = createMockDataCache();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -96,8 +177,32 @@ describe('TransferFormDialog', () => {
           useValue: { cache: createMockDataCache(), getNetWorth$ },
         },
         {
+          provide: BudgetApi,
+          useValue: {
+            cache: budgetCache,
+            getAllBudgets$,
+            getBudgetWithDetails$,
+          },
+        },
+        {
+          provide: CurrencyConverterService,
+          useValue: {
+            fetchRate,
+            convert: (amount: number, rate: number) => amount * rate,
+            convertWithMetadata,
+          },
+        },
+        {
+          provide: StaleRateNotifier,
+          useValue: { notify: notifyStaleRate },
+        },
+        {
           provide: UserSettingsStore,
-          useValue: { currency: signal('CHF' as const) },
+          useValue: {
+            currency: signal('CHF' as const),
+            payDayOfMonth,
+            locale: signal('fr' as const),
+          },
         },
       ],
     });
@@ -181,8 +286,11 @@ describe('TransferFormDialog', () => {
   }
 
   describe('noting a transfer', () => {
-    it('CA2: starts on the account, prefills « Vers », announces the figures and sends without a date', async () => {
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+    it('CA2: starts on the account, prefills « Vers » when only one other account exists, announces the figures and sends without a date', async () => {
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
 
       expect(text(fixture, 'transfer-title')).toBe('Noter un virement');
       expect(text(fixture, 'transfer-subtitle')).toBe(
@@ -214,7 +322,10 @@ describe('TransferFormDialog', () => {
 
     it('stays open with what was typed when the write is refused, and closes once it goes through', async () => {
       save.mockResolvedValueOnce(false);
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
       await type(fixture, 'transfer-amount-input', '600');
 
       submit(fixture).click();
@@ -241,7 +352,10 @@ describe('TransferFormDialog', () => {
     it('shows « Noter le virement » disabled and writes once while the write is pending', async () => {
       let answer!: (isSaved: boolean) => void;
       save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
       await type(fixture, 'transfer-amount-input', '600');
 
       submit(fixture).click();
@@ -257,7 +371,10 @@ describe('TransferFormDialog', () => {
     });
 
     it('writes once when « Noter le virement » is pressed again as the sheet closes', async () => {
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
       await type(fixture, 'transfer-amount-input', '600');
 
       submit(fixture).click();
@@ -268,13 +385,11 @@ describe('TransferFormDialog', () => {
       expect(save).toHaveBeenCalledOnce();
     });
 
-    it('CA4: says the separated accounts are not offered, and swaps when « De » takes the account of « Vers »', async () => {
+    it('CA4: offers both sides on creation without a side-restriction hint, and swaps when « De » takes the account of « Vers »', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
 
-      expect(text(fixture, 'transfer-hint')).toContain(
-        'Les comptes séparés du budget ne sont pas proposés',
-      );
-
+      expect(byTestId(fixture, 'transfer-hint')).toBeNull();
+      await pick(fixture, 'to', REVOLUT_TRANSFER.id);
       await pick(fixture, 'from', REVOLUT_TRANSFER.id);
 
       expect(select(fixture, 'from')).toBe('Revolut');
@@ -298,51 +413,28 @@ describe('TransferFormDialog', () => {
       expect(options).toContain('Chantier Lyon');
     });
 
-    it('CA5: with no account to offer, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
+    it('CA5: with no other account in the same currency, « Vers » reads « Aucun compte possible » and the button is disabled', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id }, [
         COMPTE_COURANT,
-        CHANTIER_DUPONT,
         CHANTIER_LYON_TRANSFER,
       ]);
       await type(fixture, 'transfer-amount-input', '600');
 
       expect(select(fixture, 'to')).toBe('Aucun compte possible');
-      expect(text(fixture, 'transfer-hint')).toContain(
-        'Les comptes séparés du budget ne sont pas proposés',
-      );
+      expect(text(fixture, 'transfer-hint')).toBe('Aucun autre compte en CHF.');
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('CA6: from a separated account, offers the other separated ones and names the account in the hint', async () => {
+    it('CA6: from a separated account, offers the other separated ones and announces both figures', async () => {
       const fixture = await render({ fromId: CHANTIER_DUPONT.id });
 
-      expect(select(fixture, 'to')).toBe('Chantier Martin');
-      expect(text(fixture, 'transfer-hint')).toBe(
-        'Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré de Chantier Dupont.',
-      );
+      await pick(fixture, 'to', CHANTIER_MARTIN.id);
       await type(fixture, 'transfer-amount-input', '2000');
       expect(effectLines(fixture)).toEqual([
         'Chantier Dupont : 20’000 → 18’000',
         'Chantier Martin : 3’000 → 5’000',
       ]);
     });
-
-    it.each([
-      ['Épargne projet', "tiré d'Épargne projet."],
-      ['Yuh', 'tiré de Yuh.'],
-    ])(
-      'names « %s » in the hint with the right elision',
-      async (name, expected) => {
-        const from = { ...CHANTIER_DUPONT, name };
-        const fixture = await render({ fromId: from.id }, [
-          COMPTE_COURANT,
-          from,
-          CHANTIER_MARTIN,
-        ]);
-
-        expect(text(fixture, 'transfer-hint')).toContain(expected);
-      },
-    );
 
     it('CA7: from an account with no other in its currency, says so and offers nothing', async () => {
       const fixture = await render({ fromId: CHANTIER_LYON_TRANSFER.id });
@@ -353,7 +445,10 @@ describe('TransferFormDialog', () => {
     });
 
     it('CA10: a past day sends the start of that day and the account whose entry holds it reads « déjà compris »', async () => {
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
       await type(fixture, 'transfer-amount-input', '600');
       const tenth = new Date(2026, 10, 10);
       setDate(fixture, tenth);
@@ -385,10 +480,325 @@ describe('TransferFormDialog', () => {
     });
 
     it('an overdraft is announced like any other figure', async () => {
-      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
       await type(fixture, 'transfer-amount-input', '6000');
 
       expect(effectLines(fixture)[0]).toBe('Compte courant : 5’000 → −1’000');
+    });
+  });
+
+  describe('noting a cross-side transfer (Budget ↔ Separated)', () => {
+    it('Budget → Separated: defaults to saving, prefills description, previews target month and creates a checked transaction', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+
+      expect(byTestId(fixture, 'transfer-kind-toggle')).not.toBeNull();
+      expect(
+        (byTestId(fixture, 'transfer-description-input') as HTMLInputElement)
+          .value,
+      ).toBe('Virement vers Chantier Dupont');
+      expect(text(fixture, 'movement-effect-month')).toBe(
+        'Budget · novembre 2026',
+      );
+      expect(text(fixture, 'movement-effect-verdict')).toBe(
+        'Ton disponible baisse de 4’500',
+      );
+      expect(effectLines(fixture)).toEqual([
+        'Compte courant : 5’000 → 500',
+        'Chantier Dupont : 20’000 → 24’500',
+      ]);
+
+      // Switch kind to expense and customize description
+      byTestId(fixture, 'transfer-kind-expense')!
+        .querySelector<HTMLElement>('button')!
+        .click();
+      await type(
+        fixture,
+        'transfer-description-input',
+        'Versement 3ème pilier',
+      );
+
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledWith({
+        kind: 'createCrossSide',
+        transaction: {
+          id: expect.any(String),
+          budgetId: NOVEMBER_BUDGET_ID,
+          name: 'Versement 3ème pilier',
+          amount: 4500,
+          kind: 'expense',
+          accountId: COMPTE_COURANT.id,
+          assetId: CHANTIER_DUPONT.id,
+          transactionDate: NOW.toISOString(),
+          checkedAt: NOW.toISOString(),
+        },
+      });
+    });
+
+    it('keeps a typed description when « Vers » or « De » changes, while the prefilled or emptied one follows the account', async () => {
+      const epargne = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e1',
+        name: 'Épargne projet',
+        separatedFromBudget: true,
+      });
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+        REVOLUT_TRANSFER,
+        CHANTIER_DUPONT,
+        epargne,
+      ]);
+      const description = () =>
+        (byTestId(fixture, 'transfer-description-input') as HTMLInputElement)
+          .value;
+
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await pick(fixture, 'to', epargne.id);
+      expect(description()).toBe('Virement vers Épargne projet');
+
+      await type(fixture, 'transfer-description-input', 'Rachat LPP');
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await pick(fixture, 'from', REVOLUT_TRANSFER.id);
+      expect(description()).toBe('Rachat LPP');
+
+      await type(fixture, 'transfer-description-input', '');
+      await pick(fixture, 'to', epargne.id);
+      expect(description()).toBe('Virement vers Épargne projet');
+    });
+
+    it('Separated → Budget: creates an income with elided description and no Épargne/Dépense toggle', async () => {
+      const epargne = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e1',
+        name: 'Épargne projet',
+        separatedFromBudget: true,
+        latestValue: 10_000,
+        recordedValue: 10_000,
+        latestRecordedAt: '2026-11-01T10:00:00.000Z',
+      });
+      const fixture = await render({ fromId: epargne.id }, [
+        COMPTE_COURANT,
+        epargne,
+      ]);
+
+      expect(select(fixture, 'to')).toBe('Compte courant');
+      expect(byTestId(fixture, 'transfer-kind-toggle')).toBeNull();
+      expect(
+        (byTestId(fixture, 'transfer-description-input') as HTMLInputElement)
+          .value,
+      ).toBe("Virement d'Épargne projet");
+
+      await type(fixture, 'transfer-amount-input', '2000');
+
+      expect(text(fixture, 'movement-effect-verdict')).toBe(
+        'Ton disponible monte de 2’000',
+      );
+      expect(effectLines(fixture)).toEqual([
+        'Épargne projet : 10’000 → 8’000',
+        'Compte courant : 5’000 → 7’000',
+      ]);
+
+      const past = new Date(2026, 10, 5);
+      setDate(fixture, past);
+      await settle();
+      fixture.detectChanges();
+
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledWith({
+        kind: 'createCrossSide',
+        transaction: {
+          id: expect.any(String),
+          budgetId: NOVEMBER_BUDGET_ID,
+          name: "Virement d'Épargne projet",
+          amount: 2000,
+          kind: 'income',
+          accountId: COMPTE_COURANT.id,
+          assetId: epargne.id,
+          transactionDate: past.toISOString(),
+          checkedAt: past.toISOString(),
+        },
+      });
+    });
+
+    it('blocks submit with an explicit message when no budget exists for the chosen month', async () => {
+      getAllBudgets$.mockReturnValue(of([]));
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+        CHANTIER_DUPONT,
+      ]);
+      await type(fixture, 'transfer-amount-input', '1000');
+
+      expect(text(fixture, 'transfer-missing-budget-error')).toContain(
+        'novembre 2026',
+      );
+      expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('converts EUR cross-side transfers to CHF and blocks when FX rate is unavailable', async () => {
+      const budgetEur = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e2',
+        name: 'Compte EUR',
+        currency: 'EUR',
+        separatedFromBudget: false,
+        latestValue: 2_000,
+        recordedValue: 2_000,
+        latestRecordedAt: '2026-11-01T10:00:00.000Z',
+      });
+      const fixture = await render({ fromId: budgetEur.id }, [
+        budgetEur,
+        CHANTIER_LYON_TRANSFER,
+      ]);
+      await type(fixture, 'transfer-amount-input', '100');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledWith({
+        kind: 'createCrossSide',
+        transaction: expect.objectContaining({
+          budgetId: NOVEMBER_BUDGET_ID,
+          amount: 94,
+          kind: 'saving',
+          accountId: budgetEur.id,
+          assetId: CHANTIER_LYON_TRANSFER.id,
+          originalAmount: 100,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 0.94,
+        }),
+      });
+    });
+
+    it('displays an explicit FX error and disables submit when EUR rate cannot be fetched', async () => {
+      fetchRate.mockRejectedValue(new Error('offline'));
+      const budgetEur = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e3',
+        name: 'Compte EUR',
+        currency: 'EUR',
+        separatedFromBudget: false,
+        latestValue: 2_000,
+        recordedValue: 2_000,
+        latestRecordedAt: '2026-11-01T10:00:00.000Z',
+      });
+      const fixture = await render({ fromId: budgetEur.id }, [
+        budgetEur,
+        CHANTIER_LYON_TRANSFER,
+      ]);
+      await type(fixture, 'transfer-amount-input', '100');
+
+      expect(text(fixture, 'transfer-fx-error')).toContain('EUR');
+      expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('previews the target month from the budget page cache entry, the same shape every reader of that key stores', async () => {
+      budgetCache.get.mockImplementation((key: string[]) =>
+        key[1] === 'details'
+          ? { data: toBudgetDetailsViewModel(NOVEMBER_DETAILS), fresh: true }
+          : null,
+      );
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+
+      expect(getBudgetWithDetails$).not.toHaveBeenCalled();
+      expect(text(fixture, 'movement-effect-verdict')).toBe(
+        'Ton disponible baisse de 4’500',
+      );
+    });
+
+    it('picks the budget of the pay period, not the calendar month: paid on the 27th, the 28 October lands in November', async () => {
+      payDayOfMonth.set(27);
+      const october: Budget = {
+        ...NOVEMBER_BUDGET,
+        id: '00000000-0000-4000-8000-000000000b10',
+        month: 10,
+      };
+      getAllBudgets$.mockReturnValue(of([october, NOVEMBER_BUDGET]));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '100');
+      setDate(fixture, new Date(2026, 9, 28));
+      await settle();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'movement-effect-month')).toBe(
+        'Budget · novembre 2026',
+      );
+      submit(fixture).click();
+      await fixture.whenStable();
+      expect(save).toHaveBeenCalledWith({
+        kind: 'createCrossSide',
+        transaction: expect.objectContaining({ budgetId: NOVEMBER_BUDGET_ID }),
+      });
+    });
+
+    it('says the budgets could not be read and reads them again on « Réessayer »', async () => {
+      getAllBudgets$.mockReturnValue(throwError(() => new Error('offline')));
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '100');
+
+      expect(text(fixture, 'transfer-budgets-load-error')).toContain(
+        'Impossible de charger tes budgets',
+      );
+      expect(byTestId(fixture, 'transfer-missing-budget-error')).toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(true);
+
+      getAllBudgets$.mockReturnValue(of([NOVEMBER_BUDGET]));
+      byTestId(fixture, 'transfer-budgets-retry-button')!.click();
+      await settle();
+      fixture.detectChanges();
+
+      expect(byTestId(fixture, 'transfer-budgets-load-error')).toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(false);
+    });
+
+    it('keeps the prefilled description within 100 characters for a 100-character account name, and blocks a longer typed one', async () => {
+      const longName = 'C'.repeat(100);
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+        { ...CHANTIER_DUPONT, name: longName },
+      ]);
+      await type(fixture, 'transfer-amount-input', '100');
+      const input = byTestId(
+        fixture,
+        'transfer-description-input',
+      ) as HTMLInputElement;
+
+      expect(input.value).toHaveLength(100);
+      expect(input.value.startsWith('Virement vers C')).toBe(true);
+      expect(isDisabled(submit(fixture))).toBe(false);
+
+      await type(fixture, 'transfer-description-input', 'D'.repeat(101));
+
+      expect(byTestId(fixture, 'transfer-description-too-long')).not.toBeNull();
+      expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('sends the same id again when the first write did not answer, so the transfer lands once', async () => {
+      save.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      submit(fixture).click();
+      await fixture.whenStable();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      const ids = save.mock.calls.map(
+        ([write]) => (write as { transaction: { id: string } }).transaction.id,
+      );
+      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[1]).toBe(ids[0]);
     });
   });
 
@@ -399,12 +809,15 @@ describe('TransferFormDialog', () => {
       ...TRANSFER_ASSETS.slice(2),
     ];
 
-    it('CA8: opens filled, announces the new amount and patches the amount only', async () => {
+    it('CA8: opens filled, stays same-side with the side hint, announces the new amount and patches the amount only', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);
 
       expect(text(fixture, 'transfer-title')).toBe('Modifier le virement');
       expect(text(fixture, 'transfer-subtitle')).toBe(
         "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.",
+      );
+      expect(text(fixture, 'transfer-hint')).toContain(
+        'Les comptes séparés du budget ne sont pas proposés',
       );
       expect(select(fixture, 'from')).toBe('Compte courant');
       expect(select(fixture, 'to')).toBe('Revolut');
@@ -425,6 +838,27 @@ describe('TransferFormDialog', () => {
         updates: { amount: 700 },
       });
     });
+
+    it.each([
+      ['Épargne projet', "tiré d'Épargne projet."],
+      ['Yuh', 'tiré de Yuh.'],
+    ])(
+      'names « %s » in the edit hint with the right elision when editing a separated transfer',
+      async (name, expected) => {
+        const from = { ...CHANTIER_DUPONT, name };
+        const fixture = await render(
+          {
+            transfer: stored({
+              fromAssetId: from.id,
+              toAssetId: CHANTIER_MARTIN.id,
+            }),
+          },
+          [COMPTE_COURANT, from, CHANTIER_MARTIN],
+        );
+
+        expect(text(fixture, 'transfer-hint')).toContain(expected);
+      },
+    );
 
     it('closes without a write when nothing changed', async () => {
       const fixture = await render({ transfer: stored() }, afterTransfer);

@@ -138,7 +138,9 @@ extension MovementSheet {
             editing: context.editing,
             draft: MovementImpact.Draft(
                 kind: kind, amount: value, lineId: selectedLineId,
-                accountId: showsAccountField ? accountId : nil, isChecked: isChecked
+                accountId: showsAccountField ? accountId : nil,
+                assetId: showsAccountField ? assetId : nil,
+                isChecked: isChecked
             )
         )
     }
@@ -150,7 +152,12 @@ extension MovementSheet {
                 title: impact.title(currency: userSettingsStore.currency),
                 impact: impact,
                 currency: userSettingsStore.currency,
-                note: impactNote(impact)
+                note: impactNote(impact),
+                separatedNote: showsAccountField
+                    ? assetStore.separatedAccountNote(
+                        for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
+                    )
+                    : nil
             )
             .transition(.revealBelowTrigger)
         }
@@ -219,7 +226,9 @@ extension MovementSheet {
                   ledger: effectLedger, editing: context.editing,
                   draft: MovementImpact.Draft(
                       kind: kind, amount: value, lineId: nil,
-                      accountId: showsAccountField ? accountId : nil, isChecked: isChecked
+                      accountId: showsAccountField ? accountId : nil,
+                      assetId: showsAccountField ? assetId : nil,
+                      isChecked: isChecked
                   )
               ) else { return AppLocale.string("Aucune prévision : ton disponible baisse") }
         let announcement = unplanned.announcement(currency: userSettingsStore.currency, hidesAmounts: amountsHidden)

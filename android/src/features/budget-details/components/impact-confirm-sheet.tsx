@@ -42,11 +42,15 @@ export interface ImpactAccountLine {
 
 /** What the block says: its caption, and the figure it moves, when it moves. */
 export interface ImpactBlockContent {
+  /** Optional month context shown above the title (e.g. « Budget · novembre 2026 »). */
+  eyebrow?: string;
   title: string;
   tone: ImpactTone;
   before?: number;
   after?: number;
   note?: string;
+  /** Explicit « hors budget » explanation when the primary account is separated. */
+  separatedNote?: string;
   /** « Une fois pointée : », above the account lines of a change not checked yet. */
   pendingLabel?: string;
   accounts?: ImpactAccountLine[];
@@ -62,11 +66,13 @@ interface ImpactBlockProps extends ImpactBlockContent {
  * « after ». A neutral block repeats no figure: its caption says nothing moves.
  */
 export function ImpactBlock({
+  eyebrow,
   title,
   tone,
   before,
   after,
   note,
+  separatedNote,
   pendingLabel,
   accounts = [],
   currency,
@@ -98,10 +104,12 @@ export function ImpactBlock({
       accessible
       accessibilityLabel={[
         [
+          eyebrow ?? null,
           title,
           before === undefined ? null : formatAmount(before, currency),
           after === undefined ? null : formatAmount(after, currency),
           note ?? null,
+          separatedNote ?? null,
         ]
           .filter((part) => part !== null)
           .join(", "),
@@ -121,6 +129,14 @@ export function ImpactBlock({
       ].join(accounts.length > 0 ? ". " : "")}
       style={[styles.block, { backgroundColor: fill }]}
     >
+      {eyebrow !== undefined && (
+        <Text
+          variant="bodySmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {eyebrow}
+        </Text>
+      )}
       <Text variant="labelMedium" style={{ color: titleColor }}>
         {title}
       </Text>
@@ -171,6 +187,14 @@ export function ImpactBlock({
           style={{ color: theme.colors.onSurfaceVariant }}
         >
           {note}
+        </Text>
+      )}
+      {separatedNote !== undefined && (
+        <Text
+          variant="bodySmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {separatedNote}
         </Text>
       )}
     </View>
@@ -361,6 +385,21 @@ export function availableOfTitle(t: Translate, monthName: string): string {
       ? "budgets.impact.availableOfElided"
       : "budgets.impact.availableOf",
     { month: monthName },
+  );
+}
+
+/** Explicit « hors budget » note when a movement's primary account is separated (PUL-396). */
+export function separatedAccountNote(
+  t: Translate,
+  accountName: string | undefined,
+  kind: TransactionKind,
+): string | undefined {
+  if (accountName === undefined) return undefined;
+  return t(
+    kind === "income"
+      ? "budgets.impact.separatedNoteIncome"
+      : "budgets.impact.separatedNoteOther",
+    { name: accountName },
   );
 }
 

@@ -77,4 +77,26 @@ enum EditTransactionLogic {
             tagIds: tagIds
         )
     }
+
+    /// `update` with the account and counterpart a free movement states (PUL-378, PUL-396).
+    static func linking(
+        _ update: TransactionUpdate,
+        editing transaction: Transaction,
+        accountId: String?,
+        assetId: String?,
+        netWorthEnabled: Bool
+    ) -> TransactionUpdate {
+        var update = update
+        update.accountId = AccountLink.onUpdate(
+            lineId: transaction.budgetLineId, initial: transaction.accountId, account: accountId
+        )
+        update.assetId = AccountLink.onUpdateAsset(
+            lineId: transaction.budgetLineId,
+            sourceSavingsGoalId: transaction.sourceSavingsGoalId,
+            from: (kind: transaction.kind, assetId: transaction.assetId),
+            to: (kind: update.kind ?? transaction.kind, assetId: assetId),
+            flagEnabled: netWorthEnabled
+        )
+        return update
+    }
 }

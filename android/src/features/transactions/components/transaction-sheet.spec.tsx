@@ -4,8 +4,10 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import {
   COMPTE_COURANT,
   contractAssets,
+  DUPONT,
   LEASING,
   REVOLUT,
+  separatedAccounts,
 } from "@/core/testing/net-worth-accounts";
 
 import { TransactionSheet } from "./transaction-sheet";
@@ -503,10 +505,17 @@ it("updates only the fields changed on an existing operation", async () => {
   await fireEvent.press(view.getByLabelText("select-tag"));
   await fireEvent.press(view.getByText("budgets.mutations.save"));
 
+  // A kind change states the counterpart it keeps, none here (PUL-396).
   expect(mockUpdate.mutate).toHaveBeenCalledWith(
     {
       id: "transaction-1",
-      changes: { name: "New", amount: 500, kind: "saving", tagIds: ["tag-1"] },
+      changes: {
+        name: "New",
+        amount: 500,
+        kind: "saving",
+        tagIds: ["tag-1"],
+        assetId: null,
+      },
     },
     expect.any(Object),
   );
@@ -839,7 +848,9 @@ describe("« Compte » (PUL-378)", () => {
   it("CA3 starts on « Aucun » without a default and sends null", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
-      view.getByRole("button", { name: `netWorth.account.label, ${NONE}` }),
+      view.getByRole("button", {
+        name: `netWorth.account.labelExpense, ${NONE}`,
+      }),
     ).toBeTruthy();
     await fill(view);
     await add(view);
@@ -852,7 +863,7 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
-        name: "netWorth.account.label, Compte courant",
+        name: "netWorth.account.labelExpense, Compte courant",
       }),
     ).toBeTruthy();
     await fill(view, 6000, "Salaire");
@@ -983,6 +994,154 @@ describe("« Compte » (PUL-378)", () => {
     expect(mockUpdate.mutate.mock.calls[1][0]).toEqual({
       id: "transaction-1",
       changes: { accountId: null },
+    });
+  });
+
+  it("PUL-396: switches primary account label by kind, offers counterpart on free saving, and hides it on income creation", async () => {
+    const view = await render(<TransactionSheet {...baseProps} />);
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelExpense, ${NONE}`,
+      }),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("vocabulary.kind.income"));
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelIncome, ${NONE}`,
+      }),
+    ).toBeTruthy();
+    expect(view.queryByTestId("counterpart-field")).toBeNull();
+
+    await fireEvent.press(view.getByText("vocabulary.kind.saving"));
+    expect(
+      view.getByRole("button", {
+        name: `netWorth.account.labelSaving, ${NONE}`,
+      }),
+    ).toBeTruthy();
+    expect(view.getByTestId("counterpart-field")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("counterpart-field"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+    await fill(view, 4500, "Épargne");
+    await add(view);
+    expect(created()).toMatchObject({ kind: "saving", assetId: REVOLUT });
+  });
+
+  it("PUL-396: shows editable Tiré de only when editing a free income already linked to a separated account", async () => {
+    const separated = {
+      ...contractAssets()[0],
+      id: "sep-1",
+      name: "3ème pilier",
+      separatedFromBudget: true,
+    };
+    mockAccounts = {
+      isFlagOn: true,
+      assets: [...contractAssets(), separated],
+    };
+    const linked = await render(
+      <TransactionSheet
+        {...baseProps}
+        transaction={{
+          ...free,
+          kind: "income",
+          accountId: COMPTE_COURANT,
+          assetId: "sep-1",
+        }}
+      />,
+    );
+    expect(linked.getByTestId("counterpart-field")).toBeTruthy();
+    await fireEvent.press(linked.getByTestId("counterpart-field"));
+    await fireEvent.press(linked.getByTestId("account-none"));
+    await fireEvent.press(linked.getByText("budgets.mutations.save"));
+    expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+      id: "transaction-1",
+      changes: { assetId: null },
+    });
+
+    const unlinked = await render(
+      <TransactionSheet
+        {...baseProps}
+        transaction={{
+          ...free,
+          kind: "income",
+          accountId: COMPTE_COURANT,
+          assetId: null,
+        }}
+      />,
+    );
+    expect(unlinked.queryByTestId("counterpart-field")).toBeNull();
+  });
+
+  describe("the impact of a separated account (PUL-396)", () => {
+    beforeEach(() => {
+      mockAccounts = { isFlagOn: true, assets: separatedAccounts() };
+      mockDetails = {
+        data: {
+          budget: { rollover: 0 },
+          transactions: [],
+          separatedAccounts: [],
+          budgetLines: [
+            {
+              id: "salaire",
+              name: "Salaire",
+              kind: "income",
+              amount: 6000,
+              checkedAt: "2026-11-01T08:00:00.000Z",
+            },
+          ],
+        },
+      };
+    });
+
+    it("announces Disponible −4 500 and both accounts for a free Épargne paid into a separated account", async () => {
+      mockSettings = { data: { defaultAccountId: COMPTE_COURANT } };
+      const view = await render(<TransactionSheet {...baseProps} />);
+      await fireEvent.press(view.getByText("vocabulary.kind.saving"));
+      await fireEvent.press(view.getByTestId("counterpart-field"));
+      await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+      await fill(view, 4500, "3ème pilier");
+
+      expect(view.getByText("6’000.00")).toBeTruthy();
+      expect(view.getByText("1’500.00")).toBeTruthy();
+      expect(view.getByText("Compte courant : 5’000.00 → 500.00")).toBeTruthy();
+      expect(
+        view.getByText("Chantier Dupont : 20’000.00 → 24’500.00"),
+      ).toBeTruthy();
+      expect(view.queryByText("budgets.impact.separatedNoteOther")).toBeNull();
+
+      await add(view);
+      expect(created()).toMatchObject({
+        kind: "saving",
+        accountId: COMPTE_COURANT,
+        assetId: DUPONT,
+      });
+    });
+
+    // The server clears a counterpart a kind change does not restate.
+    it("restates the kept counterpart when an Épargne becomes a Dépense", async () => {
+      const view = await render(
+        <TransactionSheet
+          {...baseProps}
+          transaction={{ ...free, kind: "saving", assetId: DUPONT }}
+        />,
+      );
+      await fireEvent.press(view.getByText("vocabulary.kind.expense"));
+      await fireEvent.press(view.getByText("budgets.mutations.save"));
+
+      expect(mockUpdate.mutate.mock.calls[0][0]).toEqual({
+        id: "transaction-1",
+        changes: { kind: "expense", assetId: DUPONT },
+      });
+    });
+
+    it("says « hors budget » once a separated account is the « Compte »", async () => {
+      const view = await render(<TransactionSheet {...baseProps} />);
+      await openAccounts(view);
+      await fireEvent.press(view.getByText("Chantier Dupont"));
+      await fill(view, 80, "Menuisier");
+
+      expect(view.getByText("budgets.impact.separatedNoteOther")).toBeTruthy();
     });
   });
 });

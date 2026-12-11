@@ -12,6 +12,7 @@ const spreadSourceTransaction = (
   userId: 'user-1',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   month: 3,
   year: 2026,
   name: 'Resto',

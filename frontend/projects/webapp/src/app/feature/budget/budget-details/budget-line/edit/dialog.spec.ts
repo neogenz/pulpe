@@ -37,6 +37,18 @@ import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { Asset, BudgetLine, SupportedCurrency } from 'pulpe-shared';
 import { EditBudgetLineDialog, type EditBudgetLineDialogData } from './dialog';
 
+const DIRECTIONAL_LABELS = {
+  expense: 'Payé depuis',
+  saving: 'Pris sur',
+  income: 'Reçu sur',
+} as const;
+const accountLabel = (root: HTMLElement) =>
+  (
+    root.querySelector(
+      'pulpe-account-picker-field:not([list="counterpart"]) mat-label',
+    )?.textContent ?? ''
+  ).trim();
+
 const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 const OTHER_ASSET_ID = '00000000-0000-4000-8000-0000000000f4';
@@ -540,6 +552,9 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
       ),
     ).not.toBeNull();
     expect(component['model']().accountId).toBe(COMPTE_COURANT.id);
+    expect(accountLabel(fixture.nativeElement)).toBe(
+      DIRECTIONAL_LABELS[component['model']().kind],
+    );
   });
 
   it('sends the new account, and null for « Aucun »', async () => {

@@ -17,7 +17,7 @@ struct AssetDetailView: View {
         Group {
             switch model.content {
             case .loading:
-                LoadingView()
+                AssetDetailSkeletonView()
             case .notFound:
                 ContentUnavailableView(
                     AppLocale.string("Cet élément n'est plus disponible"),

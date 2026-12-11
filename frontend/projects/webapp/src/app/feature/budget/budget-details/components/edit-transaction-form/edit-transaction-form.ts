@@ -50,10 +50,13 @@ import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import {
   injectBaseAmount,
   injectMovementEffect,
+  injectSeparatedAccountName,
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
+import { injectKeptCounterpart } from '@core/asset/net-worth';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
+import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TransactionLabelPipe } from '@ui/transaction-display';
@@ -70,6 +73,7 @@ interface EditTransactionModel {
   transactionDate: Date;
   tagIds: string[];
   accountId: string | null;
+  assetId: string | null;
 }
 
 interface DateOutOfRangeError {
@@ -95,6 +99,7 @@ interface DateOutOfRangeError {
     SavingsGoalSourceLine,
     TagPicker,
     AccountPickerField,
+    ExpenseSuggestion,
     MovementEffectBlock,
   ],
 
@@ -175,6 +180,7 @@ interface DateOutOfRangeError {
           <mat-label>{{ 'transactionForm.typeLabel' | transloco }}</mat-label>
           <mat-select
             [formField]="transactionForm.kind"
+            (selectionChange)="onKindChange($event.value)"
             [attr.aria-label]="'transactionForm.typeLabel' | transloco"
           >
             <mat-option value="expense">
@@ -242,12 +248,46 @@ interface DateOutOfRangeError {
       <!-- A movement under a prévision follows its account: no field. -->
       @if (hasAccountField()) {
         <pulpe-account-picker-field
+          [kind]="model().kind"
           [value]="model().accountId"
-          (valueChanged)="model.update((m) => ({ ...m, accountId: $event }))"
+          [linkedId]="hasCounterpartField() ? model().assetId : null"
+          (valueChanged)="setAccount($event)"
         />
+        @if (hasCounterpartField()) {
+          @if (model().kind !== 'income') {
+            <pulpe-account-picker-field
+              list="counterpart"
+              [kind]="model().kind"
+              [accountId]="model().accountId"
+              [value]="model().assetId"
+              testId="counterpart-picker"
+              (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
+            />
+            <pulpe-expense-suggestion
+              [kind]="model().kind"
+              [savingsGoalId]="null"
+              [amount]="baseAmount()"
+              [counterpartId]="model().assetId"
+              (convert)="setKind('expense')"
+            />
+          } @else if (
+            transaction().assetId !== null &&
+            transaction().assetId !== undefined
+          ) {
+            <pulpe-account-picker-field
+              list="counterpart"
+              kind="income"
+              [accountId]="model().accountId"
+              [value]="model().assetId"
+              testId="counterpart-picker"
+              (valueChanged)="model.update((m) => ({ ...m, assetId: $event }))"
+            />
+          }
+        }
         <pulpe-movement-effect-block
           [effect]="effect()"
           [isIncome]="model().kind === 'income'"
+          [separatedAccountName]="separatedAccountName()"
         />
       }
       <!-- Tags Field -->
@@ -332,17 +372,27 @@ export class EditTransactionForm {
         transactionDate: new Date(tx.transactionDate),
         tagIds: tx.tagIds ?? [],
         accountId: tx.accountId ?? null,
+        assetId: tx.assetId ?? null,
       })),
   });
 
+  readonly #previousKind = linkedSignal({
+    source: this.transaction,
+    computation: (tx) => tx.kind,
+  });
+
+  readonly #keptCounterpart = injectKeptCounterpart();
   readonly #month = inject(BudgetDetailsStore, { optional: true });
-  readonly #baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly baseAmount = injectBaseAmount(() => this.model().money);
+  protected readonly separatedAccountName = injectSeparatedAccountName(
+    () => this.model().accountId,
+  );
   protected readonly effect = injectMovementEffect(() => {
     const month = this.#month?.movementEffectMonth();
-    const amount = this.#baseAmount();
+    const amount = this.baseAmount();
     if (!month || amount === null || !this.hasAccountField()) return null;
     const stored = this.transaction();
-    const { kind, accountId } = this.model();
+    const { kind, accountId, assetId } = this.model();
     return {
       ...month,
       before: {
@@ -351,6 +401,7 @@ export class EditTransactionForm {
         kind: stored.kind,
         amount: stored.amount,
         accountId: stored.accountId ?? null,
+        assetId: stored.assetId ?? null,
         budgetLineId: stored.budgetLineId,
         checkedAt: stored.checkedAt,
       },
@@ -360,6 +411,7 @@ export class EditTransactionForm {
         kind,
         amount,
         accountId,
+        assetId: this.hasCounterpartField() ? assetId : null,
         budgetLineId: stored.budgetLineId,
         checkedAt: stored.checkedAt,
       },
@@ -369,6 +421,57 @@ export class EditTransactionForm {
   protected readonly hasAccountField = computed(
     () => this.#isNetWorthEnabled && this.transaction().budgetLineId === null,
   );
+
+  protected readonly hasCounterpartField = computed(
+    () =>
+      this.hasAccountField() &&
+      this.transaction().sourceSavingsGoalId == null &&
+      this.transaction().sourceSavingsGoalName == null,
+  );
+
+  protected onKindChange(kind: TransactionKind): void {
+    const from = this.#previousKind();
+    this.#previousKind.set(kind);
+    if (!this.hasCounterpartField()) return;
+    this.model.update((m) => ({
+      ...m,
+      assetId: this.#keptCounterpart({
+        from: { kind: from, counterpartId: m.assetId },
+        to: { kind, accountId: m.accountId },
+        stored: this.#storedCounterpart(),
+      }),
+    }));
+  }
+
+  protected setKind(kind: TransactionKind): void {
+    this.model.update((m) => ({ ...m, kind }));
+    this.onKindChange(kind);
+  }
+
+  protected setAccount(accountId: string | null): void {
+    this.model.update((m) => ({
+      ...m,
+      accountId,
+      ...(this.hasCounterpartField()
+        ? {
+            assetId: this.#keptCounterpart({
+              from: { kind: m.kind, counterpartId: m.assetId },
+              to: { kind: m.kind, accountId },
+              stored: this.#storedCounterpart(),
+            }),
+          }
+        : {}),
+    }));
+  }
+
+  #storedCounterpart() {
+    const tx = this.transaction();
+    return {
+      kind: tx.kind,
+      accountId: tx.accountId ?? null,
+      counterpartId: tx.assetId ?? null,
+    };
+  }
 
   #initialMoneySlice(tx: Transaction): AmountFormSlice {
     return createInitialAmountSlice({
@@ -453,6 +556,7 @@ export class EditTransactionForm {
               transactionDate: formatLocalDate(transactionDate),
               tagIds,
               accountId: this.hasAccountField() ? m.accountId : undefined,
+              assetId: this.hasCounterpartField() ? m.assetId : undefined,
               conversion: metadata,
             }),
         };

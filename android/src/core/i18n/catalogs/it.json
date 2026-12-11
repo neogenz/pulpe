@@ -494,7 +494,10 @@
       "onceCheckedMasculine": "Una volta spuntato:",
       "owedOn": "Resta da pagare su %{name}",
       "accountReading": "%{name}, prima %{before}, dopo %{after}.",
-      "included": "%{name}: già compreso nel tuo inserimento del %{date}"
+      "included": "%{name}: già compreso nel tuo inserimento del %{date}",
+      "monthContext": "Budget · %{month}",
+      "separatedNoteOther": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget.",
+      "separatedNoteIncome": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versata su »."
     },
     "postpone": {
       "title": "Rinviare a %{month}?",
@@ -1454,7 +1457,10 @@
       "setDefault": "Usa come predefinito nel budget",
       "unsetDefault": "Non usare più come predefinito",
       "separatedGroup": "Separati dal budget",
-      "separatedBadge": "Separato dal budget"
+      "separatedBadge": "Separato dal budget",
+      "labelExpense": "Pagato da",
+      "labelSaving": "Preso da",
+      "labelIncome": "Ricevuto su"
     },
     "separatedGuide": {
       "help": "Come funziona?",
@@ -1528,7 +1534,11 @@
         "toDeleted": "Bonifico verso un conto eliminato",
         "fromDeleted": "Bonifico da un conto eliminato",
         "creationDeleted": "Apertura di un conto eliminato"
-      }
+      },
+      "countedAs": "Conteggiato come",
+      "description": "Descrizione",
+      "missingBudget": "Nessun budget per %{month}. Crea prima questo budget per annotare questo bonifico.",
+      "fxUnavailable": "Tasso %{from} → %{to} non disponibile al momento."
     }
   },
   "onboarding": {

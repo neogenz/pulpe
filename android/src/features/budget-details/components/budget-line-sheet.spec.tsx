@@ -404,7 +404,7 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<BudgetLineSheet {...baseProps} />);
     expect(
       view.getByRole("button", {
-        name: "netWorth.account.label, Compte courant",
+        name: "netWorth.account.labelExpense, Compte courant",
       }),
     ).toBeTruthy();
     await fill(view);
@@ -628,6 +628,24 @@ describe("Compte d'en face (PUL-392)", () => {
     expect(reading.indexOf("Compte courant")).toBeLessThan(
       reading.indexOf("Compte commun, avant 4’000.00, après 5’500.00"),
     );
+  });
+
+  it("PUL-396 says « hors budget » once a separated account is the « Compte »", async () => {
+    mockIsFrench = true;
+    mockDetails = {
+      budget: { rollover: 0 },
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [],
+    };
+    const view = await render(<BudgetLineSheet {...baseProps} />);
+    await fill(view, 300, "Menuisier");
+    expect(view.queryByText(/reste hors budget/)).toBeNull();
+
+    await pickAccount(view, DUPONT);
+
+    expect(view.getByText(/^Chantier Dupont .*hors budget/)).toBeTruthy();
+    expect(view.getByLabelText(/Chantier Dupont .*hors budget/)).toBeTruthy();
   });
 
   it("CA9 a change of nature keeps the counterpart from Dépense to Épargne, then clears it for a Revenu", async () => {

@@ -36,6 +36,8 @@ export interface MovementDraft {
   lineId: string | null;
   /** The « Compte » of a free movement; the prévision's wins when there is one. */
   accountId?: string | null;
+  /** The counterpart account (« Versée sur / Dette remboursée / Tiré de ») of a free movement. */
+  assetId?: string | null;
   isChecked?: boolean;
 }
 
@@ -74,6 +76,7 @@ export function computeMovementImpact(input: {
       kind: draft.kind,
       amount: draft.amount,
       accountId: draft.accountId ?? null,
+      assetId: draft.assetId ?? null,
       budgetLineId: draft.lineId,
       checkedAt: stored
         ? stored.checkedAt

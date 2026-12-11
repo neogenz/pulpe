@@ -19,6 +19,7 @@ const eligibleTransaction: Transaction = {
   budgetId: SOURCE_BUDGET_ID,
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   name: 'Restaurant',
   amount: 42,
   originalAmount: null,

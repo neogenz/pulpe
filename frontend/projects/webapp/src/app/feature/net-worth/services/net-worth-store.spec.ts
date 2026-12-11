@@ -2,8 +2,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
-import type { Asset, NetWorth } from 'pulpe-shared';
+import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
+import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
+import { BudgetApi } from '@core/budget';
 import { createMockDataCache } from '@core/testing';
 import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
@@ -54,13 +56,23 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('NetWorthStore', () => {
   const cache = createMockDataCache();
+  const budgetCache = createMockDataCache();
   let api: Record<string, ReturnType<typeof vi.fn>>;
+  let budgetApi: { createTransaction$: ReturnType<typeof vi.fn> };
   let store: NetWorthStore;
 
   beforeEach(() => {
     cache.get.mockReturnValue(null);
     cache.set.mockClear();
     cache.invalidate.mockClear();
+    budgetCache.get.mockReturnValue(null);
+    budgetCache.set.mockClear();
+    budgetCache.invalidate.mockClear();
+    budgetApi = {
+      createTransaction$: vi
+        .fn()
+        .mockReturnValue(of({ success: true, data: {} })),
+    };
 
     api = {
       getNetWorth$: vi
@@ -98,6 +110,7 @@ describe('NetWorthStore', () => {
         provideZonelessChangeDetection(),
         NetWorthStore,
         { provide: AssetApi, useValue: { ...api, cache } },
+        { provide: BudgetApi, useValue: { ...budgetApi, cache: budgetCache } },
       ],
     });
     store = TestBed.inject(NetWorthStore);
@@ -334,5 +347,64 @@ describe('NetWorthStore', () => {
     });
 
     expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+  });
+
+  it('writes a cross-side transfer as a transaction and invalidates both [budget] and [assets]', async () => {
+    const transaction = {
+      budgetId: CHECKING,
+      name: 'Virement vers 3ème pilier',
+      amount: 4500,
+      kind: 'saving' as const,
+      accountId: ASSET_ID,
+      assetId: NEW_CATEGORY_ID,
+      transactionDate: '2026-11-12T09:00:00.000Z',
+      checkedAt: '2026-11-12T09:00:00.000Z',
+    };
+
+    await store.saveTransfer({ kind: 'createCrossSide', transaction });
+
+    expect(budgetApi.createTransaction$).toHaveBeenCalledWith(transaction);
+    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+  });
+
+  const crossSide = {
+    id: '00000000-0000-4000-8000-0000000000aa',
+    budgetId: CHECKING,
+    name: 'Virement vers 3ème pilier',
+    amount: 4500,
+    kind: 'saving' as const,
+    accountId: ASSET_ID,
+    assetId: NEW_CATEGORY_ID,
+  };
+
+  it('counts a retried cross-side transfer whose id is already saved as written, once', async () => {
+    budgetApi.createTransaction$.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            'exists',
+            API_ERROR_CODES.TRANSACTION_ALREADY_EXISTS,
+            409,
+            null,
+          ),
+      ),
+    );
+
+    await expect(
+      store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
+    ).resolves.toBeUndefined();
+    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+  });
+
+  it('still refuses a cross-side transfer the server rejects for another reason', async () => {
+    budgetApi.createTransaction$.mockReturnValue(
+      throwError(() => new ApiError('refused', 'ERR_VALIDATION', 400, null)),
+    );
+
+    await expect(
+      store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
+    ).rejects.toBeInstanceOf(ApiError);
   });
 });

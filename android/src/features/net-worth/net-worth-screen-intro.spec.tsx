@@ -314,3 +314,15 @@ it("PUL-393 CA1 opens « Noter un virement » on the account of the row", async 
 
   expect(view.getByText(`transfer-sheet:${assets[0].id}`)).toBeTruthy();
 });
+
+it("PUL-396 renders NetWorthSkeleton with progressbar role during initial load", async () => {
+  jest.mocked(useNetWorth).mockReturnValue({
+    isPending: true,
+    data: undefined,
+    refetch: jest.fn(),
+  } as unknown as ReturnType<typeof useNetWorth>);
+
+  const view = await renderTab();
+  const skeleton = view.getByTestId("net-worth-skeleton");
+  expect(skeleton.props.accessibilityRole).toBe("progressbar");
+});

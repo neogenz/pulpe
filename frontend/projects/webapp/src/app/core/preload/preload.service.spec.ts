@@ -27,6 +27,7 @@ function setup({
 } = {}) {
   const mockBudgetApi = {
     getAllBudgets$: vi.fn().mockReturnValue(of([])),
+    getBudgetWithDetails$: vi.fn(),
     cache: {
       get: vi.fn().mockReturnValue(null),
       set: vi.fn(),
@@ -109,6 +110,48 @@ describe('PreloadService', () => {
     await TestBed.flushEffects();
 
     expect(mockBudgetApi.getAllBudgets$).not.toHaveBeenCalled();
+  });
+
+  it('stores the current month under its details key in the shape the budget page reads', async () => {
+    const { mockBudgetApi } = setup();
+    const now = new Date();
+    const budget = {
+      id: 'budget-now',
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    };
+    mockBudgetApi.cache.get.mockReturnValue({ data: [budget], fresh: true });
+    mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
+      of({
+        success: true,
+        data: {
+          budget,
+          budgetLines: [{ id: 'line-1' }],
+          transactions: [{ id: 'tx-1' }],
+          separatedAccounts: [],
+        },
+      }),
+    );
+
+    await TestBed.flushEffects();
+
+    await vi.waitFor(() => {
+      expect(mockBudgetApi.cache.prefetch).toHaveBeenCalledWith(
+        ['budget', 'details', 'budget-now'],
+        expect.any(Function),
+      );
+    });
+    const call = mockBudgetApi.cache.prefetch.mock.calls.findIndex(
+      ([key]) => key.join('/') === 'budget/details/budget-now',
+    );
+    await expect(
+      mockBudgetApi.cache.prefetch.mock.results[call].value,
+    ).resolves.toEqual({
+      ...budget,
+      budgetLines: [{ id: 'line-1' }],
+      transactions: [{ id: 'tx-1' }],
+      separatedAccounts: [],
+    });
   });
 
   it('should log warning when getAllBudgets fails', async () => {

@@ -38,6 +38,7 @@ const baseTransaction: TransactionDecrypted = {
   budgetId: 'budget-1',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   name: 'Salaire',
   amount: 3000,
   originalAmount: null,

@@ -1,5 +1,6 @@
 import {
   type BudgetPeriodDates,
+  keptCounterpart,
   type SupportedCurrency,
   type Transaction,
   type TransactionCreate,
@@ -28,7 +29,11 @@ import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 import { useSavingsGoalWithdrawalOptions } from "@/features/savings-goals/goals-queries";
 import { AccountField } from "@/features/net-worth/components/account-field";
-import { useAccountSelection } from "@/features/net-worth/use-account-selection";
+import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
+import {
+  useAccountSelection,
+  useCounterpartChoices,
+} from "@/features/net-worth/use-account-selection";
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import {
@@ -40,6 +45,7 @@ import {
   accountFigure,
   effectBlockFor,
   ImpactBlock,
+  separatedAccountNote,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 
 import {
@@ -218,9 +224,12 @@ export function TransactionSheet({
   // one is refused: from then on the submitted values stay as they are.
   const hasUncertainAttempt = useRef(false);
   const draft: TransactionDraft = { ...form, budgetId };
+  const isGoalWithdrawal = transaction?.sourceSavingsGoalId != null;
   const account = useAccountSelection(
     transaction?.accountId ?? null,
     !isEditing,
+    null,
+    !isGoalWithdrawal ? draft.assetId : null,
   );
   const settings = useUserSettings();
   // Entered in the other currency, converted on the way out: an edit keeps the
@@ -315,6 +324,31 @@ export function TransactionSheet({
   // drawn from a goal is still a free movement: iOS and the web keep the field.
   const isFreeMovement = selectedLineId === null;
   const showsAccount = account.isOffered && isFreeMovement;
+  const activeAccountId = showsAccount
+    ? account.account
+    : (transaction?.accountId ?? null);
+  const counterpart = useCounterpartChoices(
+    draft.kind,
+    activeAccountId,
+    draft.assetId,
+  );
+  const showsCounterpart =
+    isFreeMovement &&
+    !isGoalWithdrawal &&
+    counterpart.isOffered &&
+    (draft.kind !== "income" || (isEditing && transaction.assetId != null));
+  const activeAssetId =
+    isFreeMovement && !isGoalWithdrawal && counterpart.isOffered
+      ? draft.assetId
+      : null;
+  const storedCounterpart =
+    transaction !== undefined
+      ? {
+          kind: transaction.kind,
+          accountId: transaction.accountId ?? null,
+          counterpartId: transaction.assetId ?? null,
+        }
+      : null;
   const hasEligibleLines = eligibleLines(lines, draft.kind).length > 0;
   const showsQuestion =
     envelope === undefined && (hasEligibleLines || isEditing);
@@ -331,11 +365,17 @@ export function TransactionSheet({
       }) ??
       undefined);
   const accountChanged = showsAccount && "accountId" in account.change;
+  const assetChanged =
+    isFreeMovement &&
+    !isGoalWithdrawal &&
+    transaction !== undefined &&
+    draft.assetId !== (transaction.assetId ?? null);
   const isUnchangedEdit =
     transaction !== undefined &&
     (foreign?.amount ?? transaction.amount) === draft.amount &&
     transaction.kind === draft.kind &&
-    !accountChanged;
+    !accountChanged &&
+    !assetChanged;
   const impact =
     month === null ||
     bookedAmount === null ||
@@ -350,9 +390,8 @@ export function TransactionSheet({
             kind: draft.kind,
             amount: bookedAmount,
             lineId: selectedLineId,
-            accountId: showsAccount
-              ? account.account
-              : (transaction?.accountId ?? null),
+            accountId: activeAccountId,
+            assetId: activeAssetId,
             isChecked: draft.isChecked,
           },
         });
@@ -370,6 +409,7 @@ export function TransactionSheet({
             kind: draft.kind,
             amount: bookedAmount,
             accountId: account.isOffered ? account.account : null,
+            assetId: activeAssetId,
             budgetLineId: null,
             checkedAt: draft.isChecked ? new Date().toISOString() : null,
           },
@@ -379,18 +419,44 @@ export function TransactionSheet({
     effectContext.separatedIds.has(selectedLine.accountId)
       ? effectContext.accountNames.get(selectedLine.accountId)
       : undefined;
+  const primarySeparatedName =
+    showsAccount &&
+    account.account !== null &&
+    effectContext.separatedIds.has(account.account)
+      ? effectContext.accountNames.get(account.account)
+      : undefined;
 
   function change(changes: Partial<FormState>) {
     setForm((current) => ({ ...current, ...changes }));
   }
 
+  function nextAssetId(
+    nextKind: TransactionKind,
+    nextAccountId: string | null,
+  ) {
+    if (nextKind === "income" && !(isEditing && transaction?.assetId != null)) {
+      return null;
+    }
+    return keptCounterpart(counterpart.accounts, {
+      from: { kind: draft.kind, counterpartId: draft.assetId },
+      to: { kind: nextKind, accountId: nextAccountId },
+      stored: storedCounterpart,
+    });
+  }
+
   function changeKind(kind: TransactionKind) {
     change({
       kind,
+      assetId: nextAssetId(kind, activeAccountId),
       ...(kind === "income" ? {} : { sourceSavingsGoalId: null }),
     });
     setPickedLineId(null);
     if (kind !== "income") setFromSavingsGoal(false);
+  }
+
+  function changeAccount(id: string | null) {
+    account.setAccount(id);
+    change({ assetId: nextAssetId(draft.kind, id) });
   }
 
   function reset() {
@@ -435,9 +501,13 @@ export function TransactionSheet({
     };
 
     if (transaction === undefined) {
+      const createDraft: TransactionDraft =
+        selectedLineId === null && counterpart.isOffered
+          ? draft
+          : { ...draft, assetId: null };
       const payload = createAttempt.current ?? {
         ...withConversion(
-          buildTransactionPayload(draft, new Date()),
+          buildTransactionPayload(createDraft, new Date()),
           conversion,
         ),
         id: createId,
@@ -706,10 +776,33 @@ export function TransactionSheet({
 
             {showsAccount && (
               <AccountField
+                kind={draft.kind}
                 choices={account.choices}
                 value={account.account}
-                onChange={account.setAccount}
+                onChange={changeAccount}
               />
+            )}
+
+            {showsCounterpart && (
+              <>
+                <AccountField
+                  testID="counterpart-field"
+                  label={counterpart.label}
+                  choices={counterpart.choices}
+                  value={draft.assetId}
+                  onChange={(assetId) => change({ assetId })}
+                />
+                {draft.kind !== "income" && (
+                  <ExpenseSuggestion
+                    kind={draft.kind}
+                    savingsGoalId={null}
+                    amount={draft.amount}
+                    counterpartId={draft.assetId}
+                    currency={inputCurrency}
+                    onConvert={() => changeKind("expense")}
+                  />
+                )}
+              </>
             )}
 
             {impact !== null && (
@@ -721,6 +814,11 @@ export function TransactionSheet({
                   currency,
                   draft.kind,
                   separatedName,
+                )}
+                separatedNote={separatedAccountNote(
+                  t,
+                  primarySeparatedName,
+                  draft.kind,
                 )}
                 currency={currency}
               />

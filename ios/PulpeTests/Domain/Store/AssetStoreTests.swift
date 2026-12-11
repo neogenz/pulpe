@@ -89,6 +89,24 @@ struct AssetStoreTests {
         #expect(store.budgetMutationVersion == 1)
     }
 
+    @Test func createCrossSideTransfer_tellsTheBudgetDataChanged() async throws {
+        let store = AssetStore(
+            service: MockAssetService(),
+            createTransaction: { _ in TestDataFactory.createTransaction(kind: .saving) }
+        )
+        var mutations = 0
+        store.onBudgetDataMutation = { mutations += 1 }
+
+        try await store.createCrossSideTransfer(
+            TransactionCreate(
+                budgetId: "budget-nov", name: "Virement vers Chantier Dupont", amount: 4500, kind: .saving
+            )
+        )
+
+        #expect(mutations == 1)
+        #expect(store.budgetMutationVersion == 1)
+    }
+
     @Test func budgetImpact_isReadEachTime_neverCached() async throws {
         let service = MockAssetService()
         let store = AssetStore(service: service)

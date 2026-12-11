@@ -64,6 +64,7 @@ import { formatDate } from 'date-fns';
 import {
   injectBaseAmount,
   injectMovementEffect,
+  injectSeparatedAccountName,
   MOVEMENT_EFFECT_BLOCK_ID,
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
@@ -358,6 +359,7 @@ interface AddBudgetLineModel {
             !(model().kind === 'income' && incomeOrigin() === 'repayNextMonth')
           ) {
             <pulpe-account-picker-field
+              [kind]="model().kind"
               [value]="model().accountId"
               [linkedId]="model().assetId"
               (valueChanged)="setAccount($event)"
@@ -365,6 +367,7 @@ interface AddBudgetLineModel {
             <pulpe-movement-effect-block
               [effect]="effect()"
               [isIncome]="model().kind === 'income'"
+              [separatedAccountName]="separatedAccountName()"
             />
           }
 
@@ -617,6 +620,9 @@ export class AddBudgetLineDialog {
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   readonly #month = inject(BudgetDetailsStore, { optional: true });
+  protected readonly separatedAccountName = injectSeparatedAccountName(
+    () => this.model().accountId,
+  );
   // A spread fans out over several months: no single effect to announce.
   protected readonly effect = injectMovementEffect(() => {
     const month = this.#month?.movementEffectMonth();

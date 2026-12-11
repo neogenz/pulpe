@@ -1444,6 +1444,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
       budgetId: decrypted.budget_id,
       budgetLineId: decrypted.budget_line_id,
       accountId: decrypted.account_id,
+      assetId: decrypted.asset_id,
       name: decrypted.name,
       amount: decrypted.amount,
       originalAmount: decrypted.original_amount,
@@ -1509,8 +1510,8 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
   private toDeletionTransaction(
     transaction: SavingsGoalDeletionImpactRpc['budgets'][number]['lines'][number]['transactions'][number],
     dek: Buffer,
-    // The deletion-impact RPC does not project the account.
-  ): Omit<Transaction, 'accountId'> {
+    // The deletion-impact RPC does not project accountId/assetId (allocated rows carry neither).
+  ): Omit<Transaction, 'accountId' | 'assetId'> {
     return {
       ...transaction,
       amount: this.encryption.tryDecryptAmount(transaction.amount, dek, 0),

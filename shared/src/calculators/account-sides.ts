@@ -51,8 +51,17 @@ export type AccountListRequest =
     }
   /** « De » of a transfer: my own accounts, both sides. */
   | { list: 'transferFrom'; selectedId?: string | null }
-  /** « Vers »: my own accounts of the same side and currency as « De ». */
-  | { list: 'transferTo'; fromId: string | null; selectedId?: string | null }
+  /**
+   * « Vers »: my own accounts of the same currency as « De »; both sides when
+   * `allowCrossSide` is true (creation, PUL-396), same side otherwise (editing
+   * an existing `asset_transfer`).
+   */
+  | {
+      list: 'transferTo';
+      fromId: string | null;
+      selectedId?: string | null;
+      allowCrossSide?: boolean;
+    }
   /** « Cet argent est sur un de tes comptes ? » (CA13), on a new account. */
   | {
       list: 'creationSource';
@@ -205,7 +214,13 @@ export function accountChoices<A extends SideAccount>(
   }
   if (request.list === 'transferFrom') return ownChoices(offered);
   if (request.list === 'transferTo') {
-    return transferToChoices(accounts, offered, request.fromId, selectedId);
+    return transferToChoices(
+      accounts,
+      offered,
+      request.fromId,
+      selectedId,
+      request.allowCrossSide ?? false,
+    );
   }
   const budgetSide = offered.filter((account) => !account.separatedFromBudget);
   const separated = offered.filter(
@@ -285,6 +300,7 @@ function transferToChoices<A extends SideAccount>(
   offered: readonly A[],
   fromId: string | null,
   selectedId: string | null | undefined,
+  allowCrossSide = false,
 ): AccountChoices<A> {
   const from = accounts.find((account) => account.id === fromId);
   if (from === undefined) return { own: [], owe: [], separated: [] };
@@ -293,7 +309,8 @@ function transferToChoices<A extends SideAccount>(
       (account) =>
         account.id !== from.id &&
         account.currency === from.currency &&
-        (account.id === selectedId ||
+        (allowCrossSide ||
+          account.id === selectedId ||
           account.separatedFromBudget === from.separatedFromBudget),
     ),
   );
@@ -483,10 +500,27 @@ export type TransferToHint =
   | { kind: 'separatedNotOffered' }
   | { kind: 'budgetNotOffered' };
 
+/** True when « De » and « Vers » sit on opposite sides (budget ↔ separated, PUL-396). */
+export function isCrossSideTransfer(
+  accounts: readonly SideAccount[],
+  fromId: string | null | undefined,
+  toId: string | null | undefined,
+): boolean {
+  if (!fromId || !toId || fromId === toId) return false;
+  const from = accounts.find((account) => account.id === fromId);
+  const to = accounts.find((account) => account.id === toId);
+  return (
+    from !== undefined &&
+    to !== undefined &&
+    from.separatedFromBudget !== to.separatedFromBudget
+  );
+}
+
 /** The sentence under « Vers » (CA4 to CA7), `null` without one. */
 export function transferToHint(
   accounts: readonly SideAccount[],
   fromId: string | null,
+  allowCrossSide = false,
 ): TransferToHint | null {
   const from = accounts.find((account) => account.id === fromId);
   if (from === undefined) return null;
@@ -500,6 +534,7 @@ export function transferToHint(
   if (others.length === 0) {
     return { kind: 'noOtherInCurrency', currency: from.currency };
   }
+  if (allowCrossSide) return null;
   const otherSide = others.some(
     (account) => account.separatedFromBudget !== from.separatedFromBudget,
   );
@@ -521,13 +556,21 @@ export function keptTransferTo(
     toId: string | null;
     previousFromId: string | null;
     stored?: { fromId: string | null; toId: string | null };
+    allowCrossSide?: boolean;
   },
 ): string | null {
-  const { fromId, toId, previousFromId, stored } = change;
+  const {
+    fromId,
+    toId,
+    previousFromId,
+    stored,
+    allowCrossSide = false,
+  } = change;
   const request: AccountListRequest = {
     list: 'transferTo',
     fromId,
     selectedId: fromId === stored?.fromId ? stored?.toId : undefined,
+    allowCrossSide,
   };
   if (fromId !== null && fromId === toId) {
     return previousFromId !== null &&

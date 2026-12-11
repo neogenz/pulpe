@@ -71,23 +71,7 @@ extension MovementSheet {
                 from: inputCurrency,
                 to: userSettingsStore.currency
             )
-            let data = TransactionCreate(
-                budgetId: context.budgetId,
-                name: name.trimmingCharacters(in: .whitespaces),
-                amount: conversion?.convertedAmount ?? amount,
-                kind: kind,
-                budgetLineId: selectedLineId,
-                transactionDate: transactionDate,
-                checkedAt: isChecked ? Date() : nil,
-                originalAmount: conversion?.originalAmount,
-                originalCurrency: conversion?.originalCurrency,
-                targetCurrency: conversion?.targetCurrency,
-                exchangeRate: conversion?.exchangeRate,
-                tagIds: TagPickerField.createdTagIds(from: selectedTagIds),
-                sourceSavingsGoalId: savingsOriginRule.sourceSavingsGoalId,
-                accountId: createdAccountId
-            )
-
+            let data = buildCreateBody(amount: amount, conversion: conversion)
             let transaction = try await dependencies.createTransaction(data)
             if data.sourceSavingsGoalId != nil { savingsGoalStore.invalidateFromBudgetMutation() }
             FirstTransactionTracker.shared.recordCreated(kind: kind, source: context.source)
@@ -111,6 +95,33 @@ extension MovementSheet {
         AccountLink.onCreate(lineId: selectedLineId, account: accountId, didPrefill: didPrefillAccount)
     }
 
+    /// Counterpart (`assetId`) on free non-income creation (PUL-396).
+    private var createdAssetId: String? {
+        AccountLink.onCreateAsset(
+            lineId: selectedLineId, kind: kind, asset: assetId, flagEnabled: featureFlags.isNetWorthEnabled
+        )
+    }
+
+    private func buildCreateBody(amount: Decimal, conversion: CurrencyConversion?) -> TransactionCreate {
+        TransactionCreate(
+            budgetId: context.budgetId,
+            name: name.trimmingCharacters(in: .whitespaces),
+            amount: conversion?.convertedAmount ?? amount,
+            kind: kind,
+            budgetLineId: selectedLineId,
+            transactionDate: transactionDate,
+            checkedAt: isChecked ? Date() : nil,
+            originalAmount: conversion?.originalAmount,
+            originalCurrency: conversion?.originalCurrency,
+            targetCurrency: conversion?.targetCurrency,
+            exchangeRate: conversion?.exchangeRate,
+            tagIds: TagPickerField.createdTagIds(from: selectedTagIds),
+            sourceSavingsGoalId: savingsOriginRule.sourceSavingsGoalId,
+            accountId: createdAccountId,
+            assetId: createdAssetId
+        )
+    }
+
     private func save(_ tx: Transaction, amount: Decimal) async {
         guard let editActions else { return }
         isLoading = true
@@ -129,15 +140,20 @@ extension MovementSheet {
                     to: userSettingsStore.currency
                 )
                 : nil
-            var data = EditTransactionLogic.buildUpdate(
-                name: name.trimmingCharacters(in: .whitespaces),
-                amount: amount,
-                kind: kind,
-                transactionDate: transactionDate,
-                conversion: conversion,
-                tagIds: TagPickerField.updatedTagIds(initial: initialTagIds, current: selectedTagIds)
+            let data = EditTransactionLogic.linking(
+                EditTransactionLogic.buildUpdate(
+                    name: name.trimmingCharacters(in: .whitespaces),
+                    amount: amount,
+                    kind: kind,
+                    transactionDate: transactionDate,
+                    conversion: conversion,
+                    tagIds: TagPickerField.updatedTagIds(initial: initialTagIds, current: selectedTagIds)
+                ),
+                editing: tx,
+                accountId: accountId,
+                assetId: assetId,
+                netWorthEnabled: featureFlags.isNetWorthEnabled
             )
-            data.accountId = AccountLink.onUpdate(lineId: tx.budgetLineId, initial: tx.accountId, account: accountId)
             try await editActions.save(tx.id, data)
             submitSuccessTrigger.toggle()
             toastManager.show(AppLocale.string("Modifié"))

@@ -58,6 +58,7 @@ struct MovementSheet: View {
     @State var inputCurrency: SupportedCurrency
     @State var selectedTagIds: Set<String>
     @State var accountId: String?
+    @State var assetId: String?
     @State var didPrefillAccount = false
     @State var linePick: LinePick?
     @State var showsLinePicker = false
@@ -119,6 +120,7 @@ struct MovementSheet: View {
             _inputCurrency = State(initialValue: currency)
             _selectedTagIds = State(initialValue: tagIds)
             _accountId = State(initialValue: tx.accountId)
+            _assetId = State(initialValue: tx.assetId)
             self.initialTagIds = tagIds
         } else {
             let line = context.preselectedLineId.flatMap { id in context.allLines.first { $0.id == id } }
@@ -171,6 +173,25 @@ struct MovementSheet: View {
 
     /// A movement allocated to a prévision follows its prévision's account (CA4).
     var showsAccountField: Bool { selectedLineId == nil && !routesToWithdrawal }
+
+    /// Counterpart field (« Versée sur / Dette remboursée / Tiré de ») on free movements (PUL-396).
+    var showsCounterpartField: Bool {
+        guard counterpartRule.applies(to: kind) else { return false }
+        return AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    var counterpartRule: CounterpartRule {
+        CounterpartRule(editing: context.editing, showsAccountField: showsAccountField)
+    }
+
+    func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        counterpartRule.kept(
+            assetId, accounts: assetStore.netWorth?.assets ?? [], from: oldKind, to: newKind, accountId: accountId
+        )
+    }
 
     var routesToWithdrawal: Bool { savingsOriginRule.routesToWithdrawal }
 
@@ -226,15 +247,19 @@ struct MovementSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onAppear { if !isEditing { inputCurrency = startCurrency ?? userSettingsStore.currency } }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             if case .line(let id) = linePick,
                context.allLines.first(where: { $0.id == id })?.kind != newKind {
                 linePick = nil
             }
+            assetId = keptAssetId(from: oldKind, to: newKind)
             guard newKind != .income else { return }
             isFromSavings = false
             savingsOrigin = .goal
             savingsGoalId = nil
+        }
+        .onChange(of: accountId) { _, _ in
+            assetId = keptAssetId(from: kind, to: kind)
         }
         .task(id: ConversionKey(amount: amount, inputCurrency: inputCurrency)) {
             await refreshConvertedAmount()
@@ -279,7 +304,15 @@ struct MovementSheet: View {
             lineQuestion
             if !isEditing { savingsOriginCard }
             if showsAccountField {
-                AccountPickerField(selection: $accountId, didPrefill: isEditing ? nil : $didPrefillAccount)
+                AccountPickerField(
+                    selection: $accountId,
+                    kind: kind,
+                    link: showsCounterpartField ? assetId : nil,
+                    didPrefill: isEditing ? nil : $didPrefillAccount
+                )
+            }
+            if showsCounterpartField {
+                counterpartCard
             }
             impactBlock
             detailsCard

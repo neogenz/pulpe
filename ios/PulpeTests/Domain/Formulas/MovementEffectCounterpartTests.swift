@@ -52,18 +52,20 @@ struct MovementEffectCounterpartTests {
 
     private func effect(
         lines: [BudgetLine] = [],
+        transactions: [Transaction] = [],
         accounts: [Asset],
-        after: Item
+        before: Item? = nil,
+        after: Item? = nil
     ) -> MovementEffect? {
         MovementEffect.compute(MovementEffect.Input(
             budgetLines: [Self.salaire] + lines,
-            transactions: [],
+            transactions: transactions,
             rollover: 0,
             separatedIds: AccountSides.separatedAccountIds(accounts),
             accounts: accounts,
             rates: [:],
             baseCurrency: .chf,
-            before: nil,
+            before: before,
             after: after,
             now: Self.now
         ))
@@ -77,12 +79,15 @@ struct MovementEffectCounterpartTests {
 
     /// The accounts come in alphabetical order, so the order of the lines comes from the calculation.
     private static func book(
-        chantier: Decimal = 20000, commun: Decimal = 4000, communRecordedAt: Date = entry
+        courant: Decimal = 5000,
+        chantier: Decimal = 20000,
+        commun: Decimal = 4000,
+        communRecordedAt: Date = entry
     ) -> [Asset] {
         [
             account("chantier-dupont", "Chantier Dupont", latestValue: chantier),
             account("compte-commun", "Compte commun", latestValue: commun, latestRecordedAt: communRecordedAt),
-            account("compte-courant", "Compte courant", separated: false, latestValue: 5000),
+            account("compte-courant", "Compte courant", separated: false, latestValue: courant),
             account("credit-auto", "Crédit auto", direction: .owe, separated: false, latestValue: 12000),
             account("livret", "Livret", separated: false, latestValue: 10000),
         ]
@@ -156,5 +161,105 @@ struct MovementEffectCounterpartTests {
 
         #expect(result?.available == .init(before: 6000, after: 5600, delta: -400))
         #expect(moves(result) == ["Compte courant: 5000 -> 4600", "Crédit auto: 12000 -> 11600"])
+    }
+
+    // MARK: - Free transaction counterpart (PUL-396)
+
+    @Test
+    func pul396_freeSaving4500FromCompteCourantToChantierDupont() {
+        let result = effect(
+            accounts: Self.book(),
+            after: Item(
+                type: .transaction, kind: .saving, amount: 4500,
+                accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: Self.checked
+            )
+        )
+
+        #expect(result?.available == .init(before: 6000, after: 1500, delta: -4500))
+        #expect(result?.onceChecked == false)
+        #expect(moves(result) == ["Compte courant: 5000 -> 500", "Chantier Dupont: 20000 -> 24500"])
+    }
+
+    @Test
+    func pul396_freeIncome2000DrawnFromChantierDupontToCompteCourant() {
+        let result = effect(
+            accounts: Self.book(),
+            after: Item(
+                type: .transaction, kind: .income, amount: 2000,
+                accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: Self.checked
+            )
+        )
+
+        #expect(result?.available == .init(before: 6000, after: 8000, delta: 2000))
+        #expect(result?.onceChecked == false)
+        #expect(moves(result) == ["Chantier Dupont: 20000 -> 18000", "Compte courant: 5000 -> 7000"])
+    }
+
+    @Test
+    func pul396_freeSaving500WithNilAccountIdAndChantierDupontAssetId() {
+        let result = effect(
+            accounts: Self.book(),
+            after: Item(
+                type: .transaction, kind: .saving, amount: 500,
+                accountId: nil, assetId: "chantier-dupont", checkedAt: Self.checked
+            )
+        )
+
+        #expect(result?.available == .init(before: 6000, after: 5500, delta: -500))
+        #expect(moves(result) == ["Chantier Dupont: 20000 -> 20500"])
+    }
+
+    @Test
+    func pul396_deletingPrevisionCarryingAccountIdAndAssetIdLeavesCheckedRealOnBothAccounts() {
+        let epargne = Self.line(
+            "epargne", kind: .saving, amount: 2000,
+            accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: nil
+        )
+        let epargneReal = Transaction(
+            id: "epargne-real", budgetId: "novembre", budgetLineId: "epargne", name: "epargne-real",
+            amount: 1000, kind: .saving, transactionDate: Self.checked, category: nil,
+            checkedAt: Self.checked, createdAt: Self.checked, updatedAt: Self.checked
+        )
+
+        let result = effect(
+            lines: [epargne],
+            transactions: [epargneReal],
+            accounts: Self.book(courant: 4000, chantier: 21000),
+            before: Item(
+                type: .budgetLine, id: "epargne", kind: .saving, amount: 2000,
+                accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: nil
+            )
+        )
+
+        #expect(result?.available == .init(before: 4000, after: 5000, delta: 1000))
+        #expect(moves(result) == [])
+    }
+
+    /// The server leaves the freed withdrawal on Compte courant only: the 500 is no longer drawn
+    /// from Chantier Dupont.
+    @Test
+    func pul396_deletingPlannedGoalWithdrawalFreesItsRealWithoutTheCounterpart() {
+        let retrait = Self.line(
+            "retrait", kind: .income, amount: 500,
+            accountId: "compte-courant", assetId: "chantier-dupont"
+        )
+        var retraitReal = Transaction(
+            id: "retrait-real", budgetId: "novembre", budgetLineId: "retrait", name: "retrait-real",
+            amount: 500, kind: .income, transactionDate: Self.checked, category: nil,
+            checkedAt: Self.checked, createdAt: Self.checked, updatedAt: Self.checked
+        )
+        retraitReal.sourceSavingsGoalId = "goal-voyage"
+
+        let result = effect(
+            lines: [retrait],
+            transactions: [retraitReal],
+            accounts: Self.book(courant: 4000, chantier: 21000),
+            before: Item(
+                type: .budgetLine, id: "retrait", kind: .income, amount: 500,
+                accountId: "compte-courant", assetId: "chantier-dupont", checkedAt: nil
+            )
+        )
+
+        #expect(moves(result) == ["Chantier Dupont: 21000 -> 21500"])
     }
 }

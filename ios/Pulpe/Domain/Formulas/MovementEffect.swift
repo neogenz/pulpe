@@ -167,7 +167,8 @@ extension MovementEffect {
     }
 
     /// The month once `before` is replaced by `after`. A removed prévision frees its reals with its
-    /// account, like the trigger `carry_account_to_freed_transactions`.
+    /// account and counterpart, like the trigger `carry_account_to_freed_transactions`: a goal
+    /// withdrawal never takes the counterpart.
     private static func applied(_ state: Ledger, before: Item?, after: Item?) -> Ledger {
         var next = state
         let storedId = before?.id
@@ -181,6 +182,9 @@ extension MovementEffect {
                         var freed = transaction
                         freed.budgetLineId = nil
                         freed.accountId = stored?.accountId
+                        if transaction.sourceSavingsGoalId == nil {
+                            freed.assetId = stored?.assetId
+                        }
                         return freed
                     }
                 }
@@ -276,7 +280,9 @@ extension MovementEffect {
             guard transaction.budgetLineId == nil, let checkedAt = transaction.checkedAt, checkedAt > since else {
                 return sum
             }
-            let sign = linkSign(account, kind: transaction.kind, accountId: transaction.accountId, assetId: nil)
+            let sign = linkSign(
+                account, kind: transaction.kind, accountId: transaction.accountId, assetId: transaction.assetId
+            )
             return sum + sign * toCents(transaction.amount)
         }
         return linesCents + freeCents
@@ -296,7 +302,7 @@ extension MovementEffect {
         Transaction(
             id: id, budgetId: "", budgetLineId: item.budgetLineId, name: "", amount: item.amount,
             kind: item.kind, transactionDate: .distantPast, category: nil, checkedAt: item.checkedAt,
-            createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId
+            createdAt: .distantPast, updatedAt: .distantPast, accountId: item.accountId, assetId: item.assetId
         )
     }
 
@@ -315,7 +321,7 @@ extension MovementEffect {
         let checkedAt: Date
     }
 
-    /// How a checked prévision moves the asset it is linked to by `assetId`: an Épargne or a
+    /// How a checked movement moves the asset it is linked to by `assetId`: an Épargne or a
     /// Dépense paid into what I own adds to it, a Revenu drawn from it subtracts, a Dépense repays
     /// what I owe. Any other pairing (the database refuses to link them) moves nothing.
     private static func linkedAssetSign(_ direction: AssetDirection, _ kind: TransactionKind) -> Int {

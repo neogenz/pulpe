@@ -494,7 +494,10 @@
       "onceCheckedMasculine": "Sobald abgehakt:",
       "owedOn": "Noch geschuldet bei %{name}",
       "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
-      "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten"
+      "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
+      "monthContext": "Budget · %{month}",
+      "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
+      "separatedNoteIncome": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
     },
     "postpone": {
       "title": "In den %{month} verschieben?",
@@ -1454,7 +1457,10 @@
       "setDefault": "Im Budget als Standard verwenden",
       "unsetDefault": "Nicht mehr als Standard verwenden",
       "separatedGroup": "Vom Budget getrennt",
-      "separatedBadge": "Vom Budget getrennt"
+      "separatedBadge": "Vom Budget getrennt",
+      "labelExpense": "Bezahlt von",
+      "labelSaving": "Genommen von",
+      "labelIncome": "Erhalten auf"
     },
     "separatedGuide": {
       "help": "Wie funktioniert das?",
@@ -1528,7 +1534,11 @@
         "toDeleted": "Überweisung an ein gelöschtes Konto",
         "fromDeleted": "Überweisung von einem gelöschten Konto",
         "creationDeleted": "Eröffnung eines gelöschten Kontos"
-      }
+      },
+      "countedAs": "Gezählt als",
+      "description": "Beschreibung",
+      "missingBudget": "Kein Budget für %{month}. Erstelle zuerst dieses Budget, um diese Überweisung zu notieren.",
+      "fxUnavailable": "Kurs %{from} → %{to} derzeit nicht verfügbar."
     }
   },
   "onboarding": {

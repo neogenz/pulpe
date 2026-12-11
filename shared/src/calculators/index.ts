@@ -109,6 +109,7 @@ export {
   accountsHeldOn,
   counterpartLabel,
   isAccountOffered,
+  isCrossSideTransfer,
   keptCounterpart,
   keptTransferTo,
   movementSide,

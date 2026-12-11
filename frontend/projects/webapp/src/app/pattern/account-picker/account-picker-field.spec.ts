@@ -106,6 +106,22 @@ describe('AccountPickerField', () => {
     ]);
   });
 
+  it.each([
+    ['expense', 'Payé depuis'],
+    ['saving', 'Pris sur'],
+    ['income', 'Reçu sur'],
+  ] as const)(
+    'uses directional account label « %s » → « %s » when kind is provided',
+    async (kind, expected) => {
+      getNetWorth$.mockReturnValue(of(netWorthResponse(TICKET_ASSETS)));
+      const fixture = await render(null, { kind });
+
+      expect(
+        fixture.nativeElement.querySelector('mat-label').textContent.trim(),
+      ).toBe(expected);
+    },
+  );
+
   it('CA7: lists the accounts set apart in their own group, with the badge', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),

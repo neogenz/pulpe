@@ -7,11 +7,20 @@ enum TransferToHint: Equatable, Sendable {
     case budgetNotOffered
 }
 
-/// The lists and choices of a transfer between accounts (PUL-393).
+/// The lists and choices of a transfer between accounts (PUL-393, PUL-396).
 ///
 /// MIROIR TS : `shared/src/calculators/account-sides.ts`. Toute modif ici se fait aussi là-bas,
 /// tests inclus, même commit (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
 extension AccountSides {
+    /// True when « De » and « Vers » sit on opposite sides (budget ↔ separated, PUL-396).
+    static func isCrossSideTransfer(_ accounts: [Asset], fromId: String?, toId: String?) -> Bool {
+        guard let fromId, let toId, fromId != toId,
+              let from = accounts.first(where: { $0.id == fromId }),
+              let to = accounts.first(where: { $0.id == toId })
+        else { return false }
+        return from.separatedFromBudget != to.separatedFromBudget
+    }
+
     /// « Noter un virement » on this account (CA1, CA5, CA7): an active own with another active own
     /// in its currency, any side.
     static func offersTransfer(_ accounts: [Asset], accountId: String) -> Bool {
@@ -21,12 +30,13 @@ extension AccountSides {
     }
 
     /// The sentence under « Vers » (CA4 to CA7), `nil` without one.
-    static func transferToHint(_ accounts: [Asset], fromId: String?) -> TransferToHint? {
+    static func transferToHint(_ accounts: [Asset], fromId: String?, allowCrossSide: Bool = false) -> TransferToHint? {
         guard let from = accounts.first(where: { $0.id == fromId }) else { return nil }
         let others = accounts.filter {
             $0.id != from.id && $0.archivedAt == nil && $0.direction == .own && $0.currency == from.currency
         }
         if others.isEmpty { return .noOtherInCurrency(from.currency) }
+        if allowCrossSide { return nil }
         guard others.contains(where: { $0.separatedFromBudget != from.separatedFromBudget }) else { return nil }
         return from.separatedFromBudget ? .budgetNotOffered : .separatedNotOffered
     }
@@ -49,10 +59,11 @@ extension AccountSides {
         toId: String?,
         previousFromId: String?,
         storedFromId: String?,
-        storedToId: String?
+        storedToId: String?,
+        allowCrossSide: Bool = false
     ) -> String? {
         let request = AccountListRequest.transferTo(
-            fromId: fromId, selectedId: fromId == storedFromId ? storedToId : nil
+            fromId: fromId, selectedId: fromId == storedFromId ? storedToId : nil, allowCrossSide: allowCrossSide
         )
         if let fromId, fromId == toId {
             guard let previousFromId, isAccountOffered(accounts, request: request, accountId: previousFromId) else {
@@ -79,14 +90,15 @@ extension AccountSides {
         _ accounts: [Asset],
         offered: [Asset],
         fromId: String?,
-        selectedId: String?
+        selectedId: String?,
+        allowCrossSide: Bool = false
     ) -> AccountChoices {
         guard let from = accounts.first(where: { $0.id == fromId }) else {
             return AccountChoices(own: [], owe: [], separated: [])
         }
         return ownChoices(offered.filter {
             $0.id != from.id && $0.currency == from.currency
-                && ($0.id == selectedId || $0.separatedFromBudget == from.separatedFromBudget)
+                && (allowCrossSide || $0.id == selectedId || $0.separatedFromBudget == from.separatedFromBudget)
         })
     }
 
