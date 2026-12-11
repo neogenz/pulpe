@@ -607,10 +607,11 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   stroke-dashoffset: 1;
 }
 
+/* WebKit can miss a zero-size pin entering the viewport as the mountain moves. */
 .hero-pin {
   position: absolute;
-  width: 0;
-  height: 0;
+  width: 1px;
+  height: 1px;
 }
 
 .hero-dot {
@@ -798,6 +799,55 @@ html[data-scrolled] header[data-home="true"] > nav:first-child {
   .hero-scene img,
   .hero-scene svg {
     --fade-start: 92%;
+  }
+}
+
+@keyframes hero-parallax {
+  to {
+    translate: 0 var(--travel);
+  }
+}
+
+@keyframes hero-reassurance {
+  to {
+    translate: 0 12px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll(root)) and (animation-range: 0px 1px) {
+    .hero-clouds > div {
+      --travel: 120px;
+      animation: hero-parallax auto linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 320px;
+    }
+
+    /* On short screens the reassurance may still be below the fold. */
+    @media (min-height: 34rem) {
+      #hero-copy {
+        --travel: 54px;
+      }
+
+      /* Keep the path and its labels on the same plane as the painting. */
+      .hero-scene {
+        --travel: 22px;
+      }
+
+      #hero-copy,
+      .hero-scene {
+        animation: hero-parallax auto ease-out both;
+        animation-timeline: scroll(root);
+        animation-range: 0px 240px;
+      }
+
+      #hero-copy > p {
+        animation: hero-reassurance auto ease-out both;
+        animation-timeline: scroll(root);
+        animation-range: 12px 96px;
+      }
+    }
   }
 }
 

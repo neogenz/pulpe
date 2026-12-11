@@ -449,12 +449,33 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("scrolls the hero text and mountain together", () => {
+  it("limits native hero parallax to visitors who allow motion", () => {
     assert.doesNotMatch(
       componentSources.mountain,
       /scrollY|style\.translate|addEventListener\("scroll"/,
     );
     assert.match(componentSources.mountain, /IntersectionObserver/);
+
+    const pin = getDeclarations(".hero-pin");
+    assert.match(pin, /width: 1px/);
+    assert.match(pin, /height: 1px/);
+
+    const motion = globalsCss
+      .split("@media (prefers-reduced-motion: no-preference) {")[1]
+      ?.split("\n}")[0];
+    assert.ok(motion);
+    assert.match(
+      motion,
+      /\.hero-clouds > div \{[^}]*animation-timeline: scroll\(root\)/,
+    );
+    assert.match(
+      motion,
+      /#hero-copy,\s*\.hero-scene \{[^}]*animation-timeline: scroll\(root\)/,
+    );
+    assert.match(
+      motion,
+      /@media \(min-height: [^)]+\) \{[\s\S]*#hero-copy > p \{[^}]*hero-reassurance/,
+    );
   });
 
   it("covers the top gap above the home navigation", () => {
