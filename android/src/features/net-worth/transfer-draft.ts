@@ -78,7 +78,7 @@ export function changeTransferFrom(
       },
       allowCrossSide: stored === undefined,
     }),
-    customDescription: null,
+    customDescription: keptDescription(draft),
   };
 }
 
@@ -89,8 +89,13 @@ export function changeTransferTo(
   return {
     ...draft,
     toId,
-    customDescription: null,
+    customDescription: keptDescription(draft),
   };
+}
+
+/** A typed description stays across account changes; an emptied one gives the prefilled text back. */
+function keptDescription(draft: TransferDraft): string | null {
+  return draft.customDescription?.trim() ? draft.customDescription : null;
 }
 
 export function isCrossSideDraft(

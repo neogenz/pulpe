@@ -541,6 +541,36 @@ describe('TransferFormDialog', () => {
       });
     });
 
+    it('keeps a typed description when « Vers » or « De » changes, while the prefilled or emptied one follows the account', async () => {
+      const epargne = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e1',
+        name: 'Épargne projet',
+        separatedFromBudget: true,
+      });
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+        REVOLUT_TRANSFER,
+        CHANTIER_DUPONT,
+        epargne,
+      ]);
+      const description = () =>
+        (byTestId(fixture, 'transfer-description-input') as HTMLInputElement)
+          .value;
+
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await pick(fixture, 'to', epargne.id);
+      expect(description()).toBe('Virement vers Épargne projet');
+
+      await type(fixture, 'transfer-description-input', 'Rachat LPP');
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await pick(fixture, 'from', REVOLUT_TRANSFER.id);
+      expect(description()).toBe('Rachat LPP');
+
+      await type(fixture, 'transfer-description-input', '');
+      await pick(fixture, 'to', epargne.id);
+      expect(description()).toBe('Virement vers Épargne projet');
+    });
+
     it('Separated → Budget: creates an income with elided description and no Épargne/Dépense toggle', async () => {
       const epargne = buildAsset({
         id: '00000000-0000-4000-8000-0000000000e1',

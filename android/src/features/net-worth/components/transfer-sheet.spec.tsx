@@ -76,7 +76,11 @@ jest.mock("@/features/transactions/transaction-mutations", () => ({
   isUnsavedCreate: (error: unknown) => mockIsUnsavedCreate(error),
 }));
 jest.mock("@/features/budgets/budget-queries", () => ({
-  useBudgetPeriods: () => mockPeriods,
+  // Like the API, a year's read holds only that year's budgets.
+  useBudgetPeriods: (year: number | null) => ({
+    ...mockPeriods,
+    data: mockPeriods.data?.filter((budget) => budget.year === year),
+  }),
   useBudgetDetails: () => mockBudgetDetails,
 }));
 jest.mock("@/features/account/currency-queries", () => ({
@@ -416,6 +420,33 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
     expect(retry[0]).toBe(first[0]);
   });
 
+  it("keeps a typed description when « Vers » or « De » changes, while the prefilled or emptied one follows the account", async () => {
+    const { view } = await open();
+    const description = () =>
+      view.getByTestId("transfer-description").props.value as string;
+
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${MARTIN}`));
+    expect(description()).toBe("Virement vers Chantier Martin");
+
+    await fireEvent.changeText(
+      view.getByTestId("transfer-description"),
+      "Rachat LPP",
+    );
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.press(view.getByTestId("transfer-from"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+    expect(description()).toBe("Rachat LPP");
+
+    await fireEvent.changeText(view.getByTestId("transfer-description"), "");
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${MARTIN}`));
+    expect(description()).toBe("Virement vers Chantier Martin");
+  });
+
   it("gives two transfers noted one after the other two different ids", async () => {
     mockRandomUUID
       .mockReturnValueOnce("00000000-0000-4000-8000-000000000001")
@@ -515,6 +546,30 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
     expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ budgetId: "budget-dec" }),
+    );
+  });
+
+  it("writes a transfer of the 26 December into January's budget of the next year with a pay day of the 25th", async () => {
+    jest.setSystemTime(new Date(2026, 11, 26, 10));
+    mockSettings = { data: { payDayOfMonth: 25 } };
+    mockPeriods = {
+      isSuccess: true,
+      data: [
+        { id: "budget-dec", month: 12, year: 2026 },
+        { id: "budget-jan", month: 1, year: 2027 },
+      ],
+    };
+    const { view, onDismiss } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.getByText("Budget · janvier 2027")).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ budgetId: "budget-jan" }),
     );
   });
 

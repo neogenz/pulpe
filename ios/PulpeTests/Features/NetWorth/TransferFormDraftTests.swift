@@ -369,6 +369,39 @@ extension TransferFormDraftTests {
         #expect(!draft.canSubmit(accounts: accounts, now: now, calendar: calendar, targetBudgetId: "budget-nov"))
     }
 
+    @Test("PUL-396: a typed description outlives a change of « Vers » or « De », an emptied one comes back")
+    func typedDescriptionSurvivesAccountChanges() {
+        var draft = newDraft()
+        draft.selectTo("chantier-dupont")
+        draft.selectTo("chantier-martin")
+        #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Virement vers Chantier Martin")
+
+        draft.customDescription = "Rachat LPP"
+        draft.selectTo("chantier-dupont")
+        draft.selectFrom("compte-courant", accounts: Fixtures.book)
+
+        #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Rachat LPP")
+
+        draft.customDescription = ""
+        draft.selectTo("chantier-martin")
+        #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Virement vers Chantier Martin")
+    }
+
+    @Test("PUL-396: paid on the 25th, the 24 December goes to December and the 26 to January of the next year")
+    func targetBudgetAcrossTheYear() {
+        let budgets = [
+            BudgetSparse(id: "budget-dec", month: 12, year: 2026),
+            BudgetSparse(id: "budget-jan", month: 1, year: 2027)
+        ]
+        var draft = newDraft()
+
+        draft.day = Fixtures.date("2026-12-24T09:00:00Z")
+        #expect(draft.targetBudgetId(in: budgets, payDayOfMonth: 25) == "budget-dec")
+
+        draft.day = Fixtures.date("2026-12-26T09:00:00Z")
+        #expect(draft.targetBudgetId(in: budgets, payDayOfMonth: 25) == "budget-jan")
+    }
+
     @Test("PUL-396: the description cap never cuts a character in half")
     func cappedDescriptionKeepsWholeCharacters() {
         let typed = String(repeating: "a", count: 99) + "👍"

@@ -55,13 +55,18 @@ struct TransferFormDraft: Equatable {
             storedFromId: stored?.fromAssetId, storedToId: stored?.toAssetId,
             allowCrossSide: !isEditing
         )
-        customDescription = nil
+        keepTypedDescription()
     }
 
     mutating func selectTo(_ id: String?) {
         guard !locksAccounts else { return }
         toId = id
-        customDescription = nil
+        keepTypedDescription()
+    }
+
+    /// A typed description stays across account changes; an emptied one gives the prefilled text back.
+    private mutating func keepTypedDescription() {
+        if customDescription?.trimmingCharacters(in: .whitespaces).isEmpty == true { customDescription = nil }
     }
 
     /// « De » keeps the stored account in its list even once archived.

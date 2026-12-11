@@ -831,7 +831,8 @@ export class TransferFormDialog {
 
   protected setTo(next: string | null): void {
     this.toChoice.set(next);
-    this.#customDescription.set(null);
+    // A typed description stays across account changes; an emptied one gives the prefilled text back.
+    this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
     this.fxSubmitError.set(false);
   }
 
@@ -849,7 +850,8 @@ export class TransferFormDialog {
       }),
     );
     this.fromId.set(next);
-    this.#customDescription.set(null);
+    // A typed description stays across account changes; an emptied one gives the prefilled text back.
+    this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
     this.fxSubmitError.set(false);
   }
 
