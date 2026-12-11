@@ -27,6 +27,17 @@ export function StickyCTA({
     if (!heroCta || !header || !cover || !actions || !copy) return;
     const horizon = copy.parentElement!;
     const sky = horizon.parentElement!;
+    // Covered buttons leave the Tab order only: a click still reaches the part
+    // of a button the mountain leaves visible, and the shield cut to the
+    // painted outline takes the rest.
+    const skip = (covered: boolean) =>
+      actions
+        .querySelectorAll("a")
+        .forEach((button) =>
+          covered
+            ? button.setAttribute("tabindex", "-1")
+            : button.removeAttribute("tabindex"),
+        );
 
     let observer: IntersectionObserver | undefined;
     const resize = new ResizeObserver(() => {
@@ -49,7 +60,7 @@ export function StickyCTA({
           for (const entry of entries) {
             if (entry.target === trigger) {
               heroGone = !entry.isIntersecting;
-              actions.inert = pinned && heroGone;
+              skip(pinned && heroGone);
             } else if (entry.target === finalCta)
               finalVisible = entry.isIntersecting;
             else footerVisible = entry.isIntersecting;
@@ -68,7 +79,7 @@ export function StickyCTA({
     resize.observe(sky);
     return () => {
       resize.disconnect();
-      actions.inert = false;
+      skip(false);
       observer?.disconnect();
     };
   }, []);

@@ -416,11 +416,25 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.hero, /relative overflow-clip/);
   });
 
-  it("prevents taps on hero buttons behind the mountain", () => {
+  it("keeps covered hero buttons out of the Tab order, not out of reach", () => {
     assert.match(componentSources.hero, /className="hero-cover"/);
+    assert.match(componentSources.stickyCta, /skip\(pinned && heroGone\)/);
     assert.match(
       componentSources.stickyCta,
-      /actions\.inert = pinned && heroGone/,
+      /setAttribute\("tabindex", "-1"\)[\s\S]*removeAttribute\("tabindex"\)/,
+    );
+    assert.doesNotMatch(componentSources.stickyCta, /\.inert\b/);
+    assert.match(globalsCss, /clip-path: var\(--shield-wide\)/);
+    assert.match(globalsCss, /clip-path: var\(--shield-phone\)/);
+    // A missing property leaves clip-path at none: the shield then covers the
+    // whole picture and the buttons stop taking taps before any scroll.
+    assert.match(
+      componentSources.mountain,
+      /"--shield-wide": trail\.wide\.shield/,
+    );
+    assert.match(
+      componentSources.mountain,
+      /"--shield-phone": trail\.phone\.shield/,
     );
   });
 
