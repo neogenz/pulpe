@@ -83,3 +83,12 @@ test("the phone trail keeps heading right from July past the signpost", () => {
     assert.ok(crossing.every(([x], i) => !i || x > crossing[i - 1][0]));
   }
 });
+
+test("each reveal stays within a single WebKit dash", () => {
+  // On the long polylines WebKit restarted the dash at vertices 128 and 256.
+  for (const { phone, wide } of Object.values(HERO_TRAILS)) {
+    for (const trail of [phone, wide]) {
+      assert.ok(trail.centreline.length <= 128);
+    }
+  }
+});
