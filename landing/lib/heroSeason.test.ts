@@ -52,3 +52,26 @@ test("the start, July and December labels stand on the measured path", () => {
     }
   }
 });
+
+test("each trail rounds the two painted bends", () => {
+  // These landmarks come from the illustrations, independently of the SVG.
+  const bends = [
+    ["hiver", "wide", [181, 773], [1376, 708]],
+    ["hiver", "phone", [142, 1336], [819, 1185]],
+    ["printemps", "wide", [175, 775], [1372, 714]],
+    ["printemps", "phone", [135, 1336], [830, 1185]],
+    ["ete", "wide", [177, 776], [1374, 711]],
+    ["ete", "phone", [143, 1339], [817, 1192]],
+    ["automne", "wide", [179, 769], [1377, 712]],
+    ["automne", "phone", [138, 1331], [819, 1193]],
+  ] as const;
+  for (const [season, format, ...points] of bends) {
+    const { centreline } = HERO_TRAILS[season][format];
+    for (const [x, y] of points) {
+      assert.ok(
+        centreline.some(([a, b]) => Math.hypot(a - x, b - y) < 6),
+        `${season} ${format} bend at ${x},${y}`,
+      );
+    }
+  }
+});

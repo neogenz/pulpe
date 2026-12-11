@@ -116,6 +116,10 @@ const componentSources = {
     new URL("../components/sections/Hero.tsx", import.meta.url),
     "utf8",
   ),
+  mountain: readFileSync(
+    new URL("../components/sections/HeroMountain.tsx", import.meta.url),
+    "utf8",
+  ),
   page: readFileSync(
     new URL("../components/pages/Home.tsx", import.meta.url),
     "utf8",
@@ -433,6 +437,32 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(frDict.home.hero.subhead, /^Impôts, vacances, Noël : /);
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
+  });
+
+  it("keeps the mountain and clouds flush with the screen edges", () => {
+    for (const layer of [".hero-scene", ".hero-clouds"]) {
+      assert.doesNotMatch(getDeclarations(layer), /max-width:/);
+    }
+    assert.doesNotMatch(
+      globalsCss,
+      /linear-gradient\(90deg, transparent, #000 7%/,
+    );
+  });
+
+  it("scrolls the hero text and mountain together", () => {
+    assert.doesNotMatch(
+      componentSources.mountain,
+      /scrollY|style\.translate|addEventListener\("scroll"/,
+    );
+    assert.match(componentSources.mountain, /IntersectionObserver/);
+  });
+
+  it("covers the top gap above the home navigation", () => {
+    assert.match(componentSources.page, /<Header [^>]*\bhome\b/);
+    assert.match(
+      getDeclarations('header[data-home="true"]::before'),
+      /env\(safe-area-inset-top\)/,
+    );
   });
 
   it("keeps the liquid-glass navbar readable over page content", () => {

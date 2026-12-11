@@ -454,10 +454,30 @@ h3,
   }
 }
 
-/* The Matterhorn hero: the cut-out illustration passes in front of the text on
-   scroll, and Pulpe's line draws itself on the picture's path. The sky fades at
-   its end: cut sharp, it left a straight edge against the page's green field,
-   right under the illustration. */
+/* Cover the gap above the floating bar so a heading cannot reappear above it. */
+header[data-home="true"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(-0.625rem - env(safe-area-inset-top))
+    calc(-0.625rem - env(safe-area-inset-right)) -12px
+    calc(-0.625rem - env(safe-area-inset-left));
+  background: linear-gradient(#f1ebe1 calc(100% - 12px), transparent);
+  pointer-events: none;
+}
+
+html[data-scrolled] header[data-home="true"]::before {
+  background: linear-gradient(
+    var(--color-surface) calc(100% - 12px),
+    transparent
+  );
+}
+
+html[data-scrolled] header[data-home="true"] > nav:first-child {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
 .hero-sky {
   background: linear-gradient(
     #f1ebe1,
@@ -473,9 +493,8 @@ h3,
 .hero-clouds {
   position: relative;
   z-index: 1;
-  max-width: min(1600px, 140vh);
   height: 0;
-  margin: calc(20px - 0.224 * min(100vw, 1600px, 140vh)) auto 0;
+  margin-top: calc(20px - 22.4%);
   pointer-events: none;
 }
 
@@ -546,8 +565,6 @@ h3,
 .hero-scene {
   position: relative;
   z-index: 3;
-  max-width: min(1600px, 140vh);
-  margin: 0 auto;
   pointer-events: none;
 }
 
@@ -588,14 +605,6 @@ h3,
   stroke-linejoin: round;
   stroke-dasharray: 1 2;
   stroke-dashoffset: 1;
-}
-
-.hero-pins {
-  transition: opacity 250ms ease-out;
-}
-
-.hero-scene.away .hero-pins {
-  opacity: 0;
 }
 
 .hero-pin {
@@ -731,26 +740,21 @@ h3,
   display: none;
 }
 
-/* The stem leaves with its label: placed earlier, it would stay up alone above
-   the dot, for instance when a tablet turns to portrait. */
+/* A hidden tag still needs a width when the scene grows again. */
 .hero-pin.crowded .hero-tag,
 .hero-pin.crowded .hero-stem {
-  display: none;
+  visibility: hidden;
 }
 
-/* The line fades out with the picture. */
-@media (min-width: 561px) {
-  .hero-scene img,
-  .hero-scene svg {
-    -webkit-mask-image:
-      linear-gradient(#000 80%, transparent),
-      linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-    -webkit-mask-composite: source-in;
-    mask-image:
-      linear-gradient(#000 80%, transparent),
-      linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-    mask-composite: intersect;
-  }
+/* The bottom bend needs a shorter fade than the surrounding landscape. */
+.hero-scene svg {
+  --fade-start: 95%;
+}
+
+.hero-scene img,
+.hero-scene svg {
+  -webkit-mask-image: linear-gradient(#000 var(--fade-start, 89%), transparent);
+  mask-image: linear-gradient(#000 var(--fade-start, 89%), transparent);
 }
 
 @media (max-width: 560px) {
@@ -762,15 +766,10 @@ h3,
     display: block;
   }
 
-  .hero-clouds,
-  .hero-scene {
-    max-width: none;
-  }
-
   /* On a phone the clouds line up on the Matterhorn's summit, whose height
      changes from one season to the next. */
   .hero-clouds {
-    margin-top: calc(14px - var(--summit) * 100vw);
+    margin-top: calc(14px - var(--summit) * 100%);
   }
 
   .hero-clouds > div {
@@ -798,8 +797,7 @@ h3,
 
   .hero-scene img,
   .hero-scene svg {
-    -webkit-mask-image: linear-gradient(#000 92%, transparent);
-    mask-image: linear-gradient(#000 92%, transparent);
+    --fade-start: 92%;
   }
 }
 

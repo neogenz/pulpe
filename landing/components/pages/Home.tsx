@@ -26,7 +26,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
         {dict.common.skipToContent}
       </a>
 
-      <Header dict={dict.header} locale={locale} />
+      <Header dict={dict.header} locale={locale} home />
 
       {/* pb reserves the StickyCTA's own height so the bar never lands on the
           last readable line; dropped at lg, where the bar does not render.

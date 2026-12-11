@@ -22,9 +22,11 @@ const NAV_ITEMS = [
 export function Header({
   dict,
   locale,
+  home,
 }: {
   dict: Dictionary["header"];
   locale: Locale;
+  home?: boolean;
 }) {
   const navLinks = NAV_ITEMS.map((item) => ({
     href: localizedPath(locale, item.href),
@@ -34,7 +36,10 @@ export function Header({
 
   return (
     <>
-      <header className="fixed left-[calc(env(safe-area-inset-left)+0.625rem)] right-[calc(env(safe-area-inset-right)+0.625rem)] top-[calc(env(safe-area-inset-top)+0.625rem)] z-50">
+      <header
+        data-home={home}
+        className="fixed left-[calc(env(safe-area-inset-left)+0.625rem)] right-[calc(env(safe-area-inset-right)+0.625rem)] top-[calc(env(safe-area-inset-top)+0.625rem)] z-50"
+      >
         <nav
           // `backdrop-filter` est volontairement hors de la transition : Safari
           // interpolerait le rayon de flou sur 500 ms, plein écran, au moment

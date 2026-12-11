@@ -175,11 +175,11 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Sous le texte, l'illustration du Cervin occupe toute la largeur (jusqu'à `1600px`) ; le tableau de l'année la suit sur la largeur du canevas (`72rem`). Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
+Le héros reste centré sur un seul axe calme (desktop et mobile) : la promesse équilibrée sur deux lignes, le sous-titre sur une mesure courte, le CTA dominant et le bouton démo secondaire sur une même ligne, puis la réassurance. Sous le texte, l'illustration du Cervin occupe toute la largeur, sans fondu sur les côtés ; le tableau de l'année la suit sur la largeur du canevas (`72rem`). Les trois témoignages suivent au scroll en bandeau, sans titre visible, séparés du héros par la frontière partagée normale (`80px / 120px`). Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
 
 Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux autour du tableau de l'année et du bandeau de témoignages qui le suit ; le haut du héros garde son propre ciel. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
 
-La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` dès que le CTA du héros sort de l'écran ou passe sous le Cervin, et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
+La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` dès que le CTA du héros passe sous la navigation, et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
 
 ### Named Rules
 
@@ -224,7 +224,7 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 
 ### Navigation
 
-La barre mesure `56px` sur mobile et `72px` sur desktop. Avant scroll elle se fond dans le champ ambiant ; après `20px`, elle devient porcelaine translucide, saturée et floutée. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
+La barre mesure `56px` sur mobile et `72px` sur desktop. Sur l’accueil, un fond opaque masque le texte qui défile sous la barre jusqu’au bord supérieur de l’écran. Sur les autres pages, la barre devient translucide et floutée après `20px`. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
 
 ### Badges
 
@@ -244,7 +244,7 @@ Le tableau de l'année est la signature visuelle principale : douze barres de di
 
 ### Hero au Cervin
 
-Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré, qui passe devant le texte au défilement. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre, et les étiquettes de juillet et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait part quand elle arrive à l'écran, 1,1 s après le chargement si elle y est déjà. Sous `760px` de scène, les libellés sont courts ; sur téléphone, le chemin passe derrière une crête d'herbe, et le trait s'y arrête puis reprend après le panneau. Une fois le sommet passé sur la rangée des CTA, ceux-ci ne prennent plus les clics : l'action passe au CTA de la navigation ou au CTA persistant. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Le paysage et le texte défilent ensemble. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre, et les étiquettes de juillet et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, le chemin passe derrière une crête d'herbe, et le trait s'y arrête puis reprend après le panneau. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 
@@ -262,7 +262,7 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 
 ### Don't:
 
-- **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll. Seule exception : le Cervin qui recouvre le texte du héros une fois celui-ci lu, quand le CTA de la navigation (desktop) ou le CTA persistant (mobile) a pris le relais.
+- **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll.
 - **Don't** transformer chaque section en grille de cartes égales avec badge et icône.
 - **Don't** utiliser de verre, grain, grande ombre noire ou gradient saturé sur les cartes de contenu.
 - **Don't** ajouter une deuxième famille typographique ou un thème sombre au landing.

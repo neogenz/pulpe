@@ -3,15 +3,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Dictionary } from "@/content/dictionary";
 import { formatMoney } from "@/lib/amount";
-import { HERO_CTA_COVERED_EVENT, HERO_CTA_ID } from "@/lib/config";
 import type { HeroFormat, labelSpots, Season } from "@/lib/heroSeason";
 import type { Locale } from "@/lib/i18n";
 import { useVisitorCurrency } from "@/lib/visitorCurrency";
 import { MONTH_AVAILABLE, monthNames, ONE_OFFS } from "@/lib/yearPlan";
 
-// The top of the Matterhorn as a share of the picture's height: below that
-// line, the mountain hides the text that scrolls under it.
-const SUMMIT = { wide: 0.4, phone: 0.38 };
 const SIZES = { wide: "0 0 1536 864", phone: "0 0 864 1536" };
 // Width of the mask that uncovers the line, wider than the line itself; the
 // phone picture is drawn smaller on screen, so its line is wider in its pixels.
@@ -56,13 +52,7 @@ export function HeroMountain({
     let format: HeroFormat = "wide";
     let reveal: SVGPathElement;
     let frame = 0;
-    let started = false;
-    // Scroll position when the line was done drawing.
-    let drawnAt = Infinity;
     let live = true;
-    // Top of the highest label and bottom of the lowest dot, in scene pixels
-    // from its top.
-    let span = { top: Infinity, bottom: -Infinity };
 
     // Lifts each label on its stem until it touches no other label, no month
     // dot and not the text above the picture. `straight` labels stand above
@@ -74,7 +64,6 @@ export function HeroMountain({
       const top = copy.offsetTop + copy.offsetHeight - scene.offsetTop + 10;
       const all = [startPin, ...monthPins];
       const compact = scene.classList.contains("compact");
-      span = { top: Infinity, bottom: -Infinity };
       const taken = monthPins.map((pin) => ({
         l: pin.offsetLeft - 10,
         r: pin.offsetLeft + 10,
@@ -98,13 +87,12 @@ export function HeroMountain({
           const w = tag.offsetWidth;
           const h = tag.offsetHeight;
           const away = x < centre ? -1 : 1;
+          const besidePath = pin === startPin && phone.matches;
           const shifts =
             mode === "straight"
               ? [0, -0.32, 0.32]
               : [0.38 * away, 0.2 * away, 0, -0.2 * away, -0.38 * away];
           const stems: number[] = [];
-          // On a narrow scene the start chip sits just under July's dot, and
-          // at 320px it only fits there on a shorter stem.
           const lowest = pin !== startPin ? 34 : compact ? 8 : 14;
           for (let stem = lowest; stem <= 260; stem += 18) {
             stems.push(stem);
@@ -116,14 +104,13 @@ export function HeroMountain({
           let pick: { stem: number; dx: number; box: Box } | null = null;
           for (const [stem, shift] of tries) {
             const l = Math.min(
-              Math.max(x - w / 2 + shift * w, 8),
+              Math.max(besidePath ? x + 10 : x - w / 2 + shift * w, 8),
               width - 8 - w,
             );
             const box = { l, r: l + w, t: y - stem - h, b: y - stem };
             const stemBox = { l: x - 1, r: x + 1, t: box.b, b: y - 20 };
             if (
-              x < l + 10 ||
-              x > l + w - 10 ||
+              (!besidePath && (x < l + 10 || x > l + w - 10)) ||
               box.t < top ||
               hit(box) ||
               hit(stemBox)
@@ -141,23 +128,17 @@ export function HeroMountain({
             t: pick.box.b,
             b: y - 20,
           });
-          span = {
-            top: Math.min(span.top, pick.box.t),
-            bottom: Math.max(span.bottom, y + 8),
-          };
           pin.style.setProperty("--stem", `${pick.stem}px`);
           tag.style.setProperty("--dx", `${pick.dx}px`);
         });
       return all.filter((pin) => pin.classList.contains("crowded")).length;
     };
 
-    // Under 760px of scene, labels are short and lean, as in the prototype; a
-    // wider scene keeps them straight. When that hides one, they may try every
-    // height before giving up a direction, if that hides fewer of them.
+    // On the portrait illustration the labels lean apart to leave the signpost visible.
     const place = () => {
       const compact = scene.clientWidth < 760;
       scene.classList.toggle("compact", compact);
-      const mode = compact ? "lean" : "straight";
+      const mode = phone.matches ? "lean" : "straight";
       const hidden = placeLabels(mode);
       if (hidden && placeLabels("leanFirst") > hidden) placeLabels(mode);
     };
@@ -187,35 +168,10 @@ export function HeroMountain({
       });
     };
 
-    // The labels fade once the visitor has scrolled 90px past the point where
-    // all of them are on screen and lit, or sooner if the text sliding down
-    // would run under them.
-    const fade = () => {
-      const shift = Math.min(scrollY, 700) * 0.42;
-      const allSeenAt = Math.max(
-        scrollY + scene.getBoundingClientRect().top + span.bottom - innerHeight,
-        drawnAt,
-        0,
-      );
-      const textBottom = copy.offsetTop + copy.offsetHeight - scene.offsetTop;
-      scene.classList.toggle(
-        "away",
-        scrollY > allSeenAt + 90 || textBottom + shift + 10 > span.top,
-      );
-    };
-
-    // On a short phone July's label is not on the first screen, so the line
-    // waits for it to come into view; otherwise nobody would see it light up.
-    const begin = () => {
-      if (
-        started ||
-        still.matches ||
-        scene.getBoundingClientRect().top + monthPins[0].offsetTop + 8 >
-          innerHeight
-      ) {
-        return;
-      }
-      started = true;
+    // On short screens the trail can start below the fold.
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
       // 1.1s after the page starts loading, as in the prototype; a slow
       // hydration does not push the drawing further back.
       const start = Math.max(performance.now(), 1100);
@@ -223,87 +179,41 @@ export function HeroMountain({
       const step = (now: number) => {
         const t = Math.min(Math.max((now - start) / duration, 0), 1);
         draw(t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-        if (t < 1) {
-          frame = requestAnimationFrame(step);
-        } else {
-          drawnAt = scrollY;
-          fade();
-        }
+        if (t < 1) frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
-    };
+    });
 
-    // Shows the line whole, at once.
     const finish = () => {
+      observer.disconnect();
       cancelAnimationFrame(frame);
-      started = true;
-      drawnAt = Math.min(drawnAt, scrollY);
       build();
       draw(1);
     };
+
     if (still.matches) {
       finish();
     } else {
       build();
       draw(0);
-      begin();
+      observer.observe(startPin);
+      observer.observe(monthPins[0]);
     }
 
     phone.addEventListener("change", finish);
     still.addEventListener("change", finish);
     document.fonts.ready.then(() => live && place());
-    // The text above can change height (a dismissed banner, a late font) and
-    // bring the path into view without any scroll.
-    const resize = new ResizeObserver(() => {
-      place();
-      begin();
-    });
+    const resize = new ResizeObserver(place);
     resize.observe(scene);
     resize.observe(copy);
-
-    // The text lags behind the page while scrolling, so the mountain rises over
-    // it. Once the summit passes the call-to-action row, its buttons are under
-    // the picture: they stop taking clicks meant for the mountain, and the
-    // sticky call to action takes over.
-    const cta = document.getElementById(HERO_CTA_ID);
-    let ticking = false;
-    let covered = false;
-    const onScroll = () => {
-      if (still.matches || ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const row = cta?.getBoundingClientRect();
-        const picture = scene.getBoundingClientRect();
-        const nowCovered =
-          !!row &&
-          row.top + row.height / 2 >
-            picture.top + picture.height * SUMMIT[format];
-        copy.style.translate = `0 ${Math.min(scrollY, 700) * 0.42}px`;
-        begin();
-        fade();
-        if (nowCovered !== covered) {
-          covered = nowCovered;
-          cta!.style.pointerEvents = covered ? "none" : "";
-          dispatchEvent(
-            new CustomEvent(HERO_CTA_COVERED_EVENT, { detail: covered }),
-          );
-        }
-        ticking = false;
-      });
-    };
-    addEventListener("scroll", onScroll, { passive: true });
-    // A reload can land in the middle of the page.
-    onScroll();
 
     return () => {
       live = false;
       cancelAnimationFrame(frame);
+      observer.disconnect();
       phone.removeEventListener("change", finish);
       still.removeEventListener("change", finish);
       resize.disconnect();
-      removeEventListener("scroll", onScroll);
-      copy.style.translate = "";
-      if (cta) cta.style.pointerEvents = "";
       placeRef.current = undefined;
     };
   }, [trail]);
@@ -370,7 +280,7 @@ export function HeroMountain({
           </svg>
         ))}
         {/* The year board right below says the same thing to screen readers. */}
-        <div className="hero-pins" aria-hidden="true">
+        <div aria-hidden="true">
           <div className="hero-pin hero-pin-start">
             <div className="hero-tag">{dict.trailStart}</div>
             <i className="hero-stem" />

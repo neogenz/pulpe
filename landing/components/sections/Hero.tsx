@@ -43,18 +43,16 @@ export function Hero({
           id="hero-copy"
           className="relative z-2 mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8"
         >
-          <div className="mx-auto max-w-4xl text-center">
+          {/* Watching the whole introduction catches jumps past buttons that start below the screen. */}
+          <div id={HERO_CTA_ID} className="mx-auto max-w-4xl text-center">
             <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
             <h1 className="text-[clamp(2rem,4.6vw,3.6rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-text">
               {dict.headline}
             </h1>
-            <p className="pretty mx-auto mt-3.5 max-w-[560px] text-[clamp(1rem,1.5vw,1.2rem)] leading-[1.55] text-text-secondary">
+            <p className="pretty mx-auto mt-3.5 max-w-[560px] lg:max-w-3xl text-[clamp(1rem,1.5vw,1.2rem)] leading-[1.55] text-text-secondary">
               {dict.subhead}
             </p>
-            <div
-              id={HERO_CTA_ID}
-              className="mt-[clamp(18px,2.4vw,28px)] flex flex-wrap items-center justify-center gap-2.5"
-            >
+            <div className="mt-[clamp(18px,2.4vw,28px)] flex flex-wrap items-center justify-center gap-2.5">
               <SignupCta
                 locale={locale}
                 utmContent="hero_commencer"
@@ -90,10 +88,10 @@ export function Hero({
                 {dict.demoCta}
               </Button>
             </div>
-            <p className="balance mt-3 text-[13px] text-text-secondary">
-              {dict.reassurance}
-            </p>
           </div>
+          <p className="balance mt-3 text-center text-[13px] text-text-secondary">
+            {dict.reassurance}
+          </p>
         </div>
         <HeroMountain
           season={season}

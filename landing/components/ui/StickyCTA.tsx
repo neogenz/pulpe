@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { SignupCta } from "./SignupCta";
-import { HERO_CTA_COVERED_EVENT, HERO_CTA_ID } from "@/lib/config";
+import { HERO_CTA_ID } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
 /**
- * Persistent CTA below the desktop header breakpoint: appears once the hero's
- * call to action has scrolled away or gone under the Matterhorn, and steps
- * aside when the final CTA is on screen.
+ * The sticky button takes over when the hero buttons scroll under the header
+ * and steps aside when the final CTA is on screen.
  * Shown up to `lg` because the header's own CTA only appears at `lg` —
  * without it, tablets (768–1023px) would have no persistent way to sign up.
  * Hidden with visibility (not just opacity) so it never grabs focus or taps.
@@ -30,39 +29,32 @@ export function StickyCTA({
   useEffect(() => {
     const heroCta = document.getElementById(HERO_CTA_ID);
     const finalCta = document.getElementById("final-cta");
-    if (!heroCta) return;
+    const header = document.querySelector("header");
+    if (!heroCta || !header) return;
 
-    // Gone means scrolled above the screen, not still waiting below it on a
-    // short landscape phone.
-    let heroCtaGone = false;
-    let heroCtaCovered = false;
-    let finalVisible = false;
-    const update = () =>
-      setVisible((heroCtaGone || heroCtaCovered) && !finalVisible);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.target === heroCta) {
-            heroCtaGone =
-              !entry.isIntersecting && entry.boundingClientRect.top < 0;
-          } else finalVisible = entry.isIntersecting;
-        }
-        update();
-      },
-      { threshold: 0 },
-    );
-    const onCovered = (event: Event) => {
-      heroCtaCovered = (event as CustomEvent<boolean>).detail;
-      update();
-    };
-
-    observer.observe(heroCta);
-    if (finalCta) observer.observe(finalCta);
-    addEventListener(HERO_CTA_COVERED_EVENT, onCovered);
+    let observer: IntersectionObserver | undefined;
+    const resize = new ResizeObserver(() => {
+      observer?.disconnect();
+      const top = header.getBoundingClientRect().bottom;
+      let heroGone = false;
+      let finalVisible = false;
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.target === heroCta) heroGone = !entry.isIntersecting;
+            else finalVisible = entry.isIntersecting;
+          }
+          setVisible(heroGone && !finalVisible);
+        },
+        { rootMargin: `-${top}px 0px 0px` },
+      );
+      observer.observe(heroCta);
+      if (finalCta) observer.observe(finalCta);
+    });
+    resize.observe(header);
     return () => {
-      observer.disconnect();
-      removeEventListener(HERO_CTA_COVERED_EVENT, onCovered);
+      resize.disconnect();
+      observer?.disconnect();
     };
   }, []);
 

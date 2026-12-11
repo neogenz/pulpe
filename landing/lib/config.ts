@@ -8,11 +8,7 @@ export const ANGULAR_APP_URL = process.env.NEXT_PUBLIC_ANGULAR_APP_URL || "";
 export const SCROLL_SENTINEL_ID = "scroll-sentinel";
 export const MOBILE_NAV_ID = "mobile-nav";
 export const MOBILE_NAV_PANEL_ID = "mobile-nav-panel";
-// The hero's call-to-action row, and the event the hero sends when the
-// Matterhorn scrolls over it: either way the visitor can no longer reach it,
-// so the sticky call to action takes over.
 export const HERO_CTA_ID = "hero-cta";
-export const HERO_CTA_COVERED_EVENT = "pulpe:hero-cta-covered";
 export const DESKTOP_BREAKPOINT_PX = 1024;
 export const GITHUB_URL = "https://github.com/neogenz/pulpe";
 export const IOS_APP_URL = "https://apps.apple.com/app/pulpe/id6758464920";
