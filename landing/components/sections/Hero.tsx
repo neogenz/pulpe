@@ -3,7 +3,7 @@ import { AndroidBetaBanner } from "@/components/android/AndroidBetaBanner";
 import { Button, SignupCta, YearBoard } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { angularUrl, HERO_CTA_ID } from "@/lib/config";
-import { currentSeason, HERO_TRAILS, trailPath } from "@/lib/heroSeason";
+import { currentSeason, HERO_TRAILS, labelSpots } from "@/lib/heroSeason";
 import type { Locale } from "@/lib/i18n";
 import { HeroMountain } from "./HeroMountain";
 
@@ -85,7 +85,18 @@ export function Hero({
         </div>
         <HeroMountain
           season={season}
-          paths={{ wide: trailPath(trail.d), phone: trailPath(trail.m) }}
+          trail={{
+            wide: {
+              ink: trail.wide.ink,
+              line: `M${trail.wide.centreline.join("L")}`,
+              pins: labelSpots(season, "wide"),
+            },
+            phone: {
+              ink: trail.phone.ink,
+              line: `M${trail.phone.centreline.join("L")}`,
+              pins: labelSpots(season, "phone"),
+            },
+          }}
           dict={dict}
           yearBoardDict={yearBoardDict}
           locale={locale}

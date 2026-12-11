@@ -244,7 +244,7 @@ Le tableau de l'année est la signature visuelle principale : douze barres de di
 
 ### Hero au Cervin
 
-Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré, qui passe devant le texte au défilement. Le chemin dessiné dans l'image est l'année : la ligne verte s'y trace, puis les étiquettes de juillet, août et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Sous `760px` de scène, les libellés sont courts ; sur téléphone, août disparaît faute de place. Une fois le sommet passé sur la rangée des CTA, ceux-ci ne prennent plus les clics : l'action passe au CTA de la navigation ou au CTA persistant. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et la ligne est déjà tracée.
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré, qui passe devant le texte au défilement. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre, et les étiquettes de juillet, août et décembre se lèvent sur leur tige avec le disponible du mois, tirés de `lib/yearPlan.ts`. Sous `760px` de scène, les libellés sont courts ; sur téléphone, le chemin passe derrière une crête d'herbe, le trait s'y arrête puis reprend après le panneau, et août disparaît. Une fois le sommet passé sur la rangée des CTA, ceux-ci ne prennent plus les clics : l'action passe au CTA de la navigation ou au CTA persistant. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 

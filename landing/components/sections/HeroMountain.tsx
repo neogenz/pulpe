@@ -4,45 +4,36 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Dictionary } from "@/content/dictionary";
 import { formatMoney } from "@/lib/amount";
 import { HERO_CTA_COVERED_EVENT, HERO_CTA_ID } from "@/lib/config";
-import type { Season } from "@/lib/heroSeason";
+import type { HeroFormat, labelSpots, Season } from "@/lib/heroSeason";
 import type { Locale } from "@/lib/i18n";
 import { useVisitorCurrency } from "@/lib/visitorCurrency";
 import { MONTH_AVAILABLE, monthNames, ONE_OFFS } from "@/lib/yearPlan";
 
-// Where each label stands on the trail, as a share of its length: the year
-// starts at the bottom of the picture, then July, August and December. On a
-// phone the trail ends higher in the picture, so December stops a bit earlier.
-// `summit` is the top of the Matterhorn as a share of the picture's height:
-// below that line, the mountain hides the text that scrolls under it.
-const LAYOUTS = {
-  wide: {
-    width: 1536,
-    height: 864,
-    summit: 0.4,
-    start: 0.03,
-    months: [6 / 11, 7 / 11, 0.985],
-  },
-  phone: {
-    width: 864,
-    height: 1536,
-    summit: 0.38,
-    start: 0.08,
-    months: [6 / 11, 7 / 11, 0.95],
-  },
-} as const;
+// The top of the Matterhorn as a share of the picture's height: below that
+// line, the mountain hides the text that scrolls under it.
+const SUMMIT = { wide: 0.4, phone: 0.38 };
+const SIZES = { wide: "0 0 1536 864", phone: "0 0 864 1536" };
+// Width of the mask that uncovers the line, wider than the line itself; the
+// phone picture is drawn smaller on screen, so its line is wider in its pixels.
+const REVEAL = { wide: 20, phone: 30 };
+
+type Trail = Record<
+  HeroFormat,
+  { ink: string; line: string; pins: ReturnType<typeof labelSpots> }
+>;
 
 const PHONE = "(max-width: 560px)";
 const MONTHS = [6, 7, 11] as const;
 
 export function HeroMountain({
   season,
-  paths,
+  trail,
   dict,
   yearBoardDict,
   locale,
 }: {
   season: Season;
-  paths: { wide: string; phone: string };
+  trail: Trail;
   dict: Dictionary["home"]["hero"];
   yearBoardDict: Dictionary["home"]["yearBoard"];
   locale: Locale;
@@ -62,11 +53,8 @@ export function HeroMountain({
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const [startPin, ...monthPins] =
       scene.querySelectorAll<HTMLElement>(".hero-pin");
-    let strokes: NodeListOf<SVGPathElement>;
-    let layout: (typeof LAYOUTS)[keyof typeof LAYOUTS] = LAYOUTS.wide;
-    let line: SVGPathElement;
-    let walker: SVGCircleElement;
-    let length = 0;
+    let format: HeroFormat = "wide";
+    let reveal: SVGPathElement;
     let frame = 0;
 
     // Lifts each label on its stem until it touches no other label, no month
@@ -78,13 +66,18 @@ export function HeroMountain({
       const width = scene.clientWidth;
       const top = copy.offsetTop + copy.offsetHeight - scene.offsetTop + 10;
       const all = [startPin, ...monthPins];
-      all.forEach((pin) => pin.classList.remove("crowded"));
-      const taken = monthPins.map((pin) => ({
-        l: pin.offsetLeft - 10,
-        r: pin.offsetLeft + 10,
-        t: pin.offsetTop - 10,
-        b: pin.offsetTop + 10,
-      }));
+      const compact = scene.classList.contains("compact");
+      all.forEach((pin, i) =>
+        pin.classList.toggle("crowded", !trail[format].pins[i]),
+      );
+      const taken = monthPins
+        .filter((pin) => !pin.classList.contains("crowded"))
+        .map((pin) => ({
+          l: pin.offsetLeft - 10,
+          r: pin.offsetLeft + 10,
+          t: pin.offsetTop - 10,
+          b: pin.offsetTop + 10,
+        }));
       type Box = (typeof taken)[number];
       const hit = (a: Box) =>
         taken.some(
@@ -92,13 +85,7 @@ export function HeroMountain({
             a.l < q.r + 8 && a.r > q.l - 8 && a.t < q.b + 8 && a.b > q.t - 8,
         );
       const centre =
-        monthPins.reduce((sum, pin) => sum + pin.offsetLeft, 0) /
-        monthPins.length;
-      // A phone has room for two labels between the text and the trail: keep
-      // July (the taxes example) and December, drop August.
-      if (phone.matches) {
-        monthPins[1].classList.add("crowded");
-      }
+        taken.reduce((sum, box) => sum + box.l + 10, 0) / taken.length;
       all
         .filter((pin) => !pin.classList.contains("crowded"))
         .sort((a, b) => b.offsetTop - a.offsetTop)
@@ -114,7 +101,10 @@ export function HeroMountain({
               ? [0, -0.32, 0.32]
               : [0.38 * away, 0.2 * away, 0, -0.2 * away, -0.38 * away];
           const stems: number[] = [];
-          for (let stem = pin === startPin ? 14 : 34; stem <= 260; stem += 18) {
+          // On a narrow scene the start chip sits just under July's dot, and
+          // at 320px it only fits there on a shorter stem.
+          const lowest = pin !== startPin ? 34 : compact ? 8 : 14;
+          for (let stem = lowest; stem <= 260; stem += 18) {
             stems.push(stem);
           }
           const tries =
@@ -166,7 +156,7 @@ export function HeroMountain({
       if (compact) {
         const hiddenLean = placeLabels("lean");
         if (
-          !phone.matches &&
+          format === "wide" &&
           hiddenLean &&
           placeLabels("leanFirst") > hiddenLean
         ) {
@@ -181,38 +171,29 @@ export function HeroMountain({
     };
     placeRef.current = place;
 
-    // Pins the labels on the trail of the picture on screen, wide or phone.
+    // Pins the labels on the path of the picture on screen, wide or phone.
     const build = () => {
-      layout = phone.matches ? LAYOUTS.phone : LAYOUTS.wide;
-      const svg = scene.querySelector(
-        phone.matches ? ".hero-trail-phone" : ".hero-trail-wide",
-      )!;
-      strokes = svg.querySelectorAll(".hero-trail-stroke");
-      line = svg.querySelector(".hero-trail-line")!;
-      walker = svg.querySelector(".hero-walker")!;
-      length = line.getTotalLength();
-      [layout.start, ...layout.months].forEach((share, i) => {
-        const point = line.getPointAtLength(length * share);
+      format = phone.matches ? "phone" : "wide";
+      reveal = scene.querySelector(`.hero-trail-${format} .hero-trail-stroke`)!;
+      trail[format].pins.forEach((spot, i) => {
         const pin = [startPin, ...monthPins][i];
-        pin.style.left = `${(point.x / layout.width) * 100}%`;
-        pin.style.top = `${(point.y / layout.height) * 100}%`;
+        if (!spot) return;
+        pin.style.left = `${spot.x}%`;
+        pin.style.top = `${spot.y}%`;
       });
       place();
     };
 
+    // The progress runs along the path's length and each label lights up when
+    // the line reaches it. On the phone the line has no ink behind the grass
+    // crest, so it pauses there before going on.
     const draw = (progress: number) => {
-      // The paths carry pathLength="1", so the dash offset is the share left to draw.
-      strokes.forEach((stroke) => {
-        stroke.style.strokeDashoffset = String(1 - progress);
+      // The mask path carries pathLength="1", so the dash offset is the share left to uncover.
+      reveal.style.strokeDashoffset = String(1 - progress);
+      [startPin, ...monthPins].forEach((pin, i) => {
+        const spot = trail[format].pins[i];
+        pin.classList.toggle("on", !!spot && progress >= spot.at);
       });
-      const point = line.getPointAtLength(length * progress);
-      walker.setAttribute("cx", String(point.x));
-      walker.setAttribute("cy", String(point.y));
-      walker.setAttribute("opacity", progress > 0 && progress < 1 ? "1" : "0");
-      monthPins.forEach((pin, i) =>
-        pin.classList.toggle("on", progress >= layout.months[i] - 0.001),
-      );
-      startPin.classList.toggle("on", progress > 0.02);
     };
 
     build();
@@ -258,7 +239,7 @@ export function HeroMountain({
         const nowCovered =
           !!row &&
           row.top + row.height / 2 >
-            picture.top + picture.height * layout.summit;
+            picture.top + picture.height * SUMMIT[format];
         copy.style.translate = `0 ${Math.min(scrollY, 700) * 0.42}px`;
         scene.classList.toggle("away", scrollY > 90);
         if (nowCovered !== covered) {
@@ -282,7 +263,7 @@ export function HeroMountain({
       removeEventListener("scroll", onScroll);
       placeRef.current = undefined;
     };
-  }, []);
+  }, [trail]);
 
   // The labels change width when the visitor's currency replaces the
   // prerendered francs, so they are placed again.
@@ -323,44 +304,28 @@ export function HeroMountain({
             fetchPriority="high"
           />
         </picture>
-        <svg
-          className="hero-trail-wide"
-          viewBox="0 0 1536 864"
-          aria-hidden="true"
-        >
-          <path
-            className="hero-trail-stroke hero-trail-halo"
-            d={paths.wide}
-            pathLength={1}
-            strokeWidth={9}
-          />
-          <path
-            className="hero-trail-stroke hero-trail-line"
-            d={paths.wide}
-            pathLength={1}
-            strokeWidth={3.6}
-          />
-          <circle className="hero-walker" r={8} strokeWidth={3} opacity={0} />
-        </svg>
-        <svg
-          className="hero-trail-phone"
-          viewBox="0 0 864 1536"
-          aria-hidden="true"
-        >
-          <path
-            className="hero-trail-stroke hero-trail-halo"
-            d={paths.phone}
-            pathLength={1}
-            strokeWidth={15}
-          />
-          <path
-            className="hero-trail-stroke hero-trail-line"
-            d={paths.phone}
-            pathLength={1}
-            strokeWidth={6.5}
-          />
-          <circle className="hero-walker" r={13} strokeWidth={5} opacity={0} />
-        </svg>
+        {(["wide", "phone"] as const).map((name) => (
+          <svg
+            key={name}
+            className={`hero-trail-${name}`}
+            viewBox={SIZES[name]}
+            aria-hidden="true"
+          >
+            <mask id={`hero-reveal-${name}`} maskUnits="userSpaceOnUse">
+              <path
+                className="hero-trail-stroke"
+                d={trail[name].line}
+                pathLength={1}
+                strokeWidth={REVEAL[name]}
+              />
+            </mask>
+            <path
+              className="hero-trail-ink"
+              d={trail[name].ink}
+              mask={`url(#hero-reveal-${name})`}
+            />
+          </svg>
+        ))}
         {/* The year board right below says the same thing to screen readers. */}
         <div className="hero-pins" aria-hidden="true">
           <div className="hero-pin hero-pin-start">

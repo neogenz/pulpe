@@ -1,13 +1,24 @@
-import trails from "./heroTrails.json";
+import measures from "./heroTrails.json";
 
-// The trail drawn on each hero illustration, point by point in the picture's own
-// pixels: `d` on the wide picture (1536×864), `m` on the phone one (864×1536).
-// They were traced on the drawn path of each picture, so a new picture needs new
-// points. `pm` is the height of the Matterhorn's summit as a share of the phone
-// picture, which the clouds line up on.
-export const HERO_TRAILS = trails;
-
-export type Season = keyof typeof trails;
+// The painted path of each hero illustration, measured on its colour, in the
+// picture's own pixels: `wide` on the 1536×864 picture, `phone` on the 864×1536
+// one, so a new picture needs new measures. `centreline` runs from the bottom of
+// the picture to December, `labels` are where the start chip, July, August and
+// December stand as shares of its length (August has no room on the phone, where
+// the path goes behind a grass crest), and `ink` is the outline of the green
+// line drawn on it, thinner in the distance and missing behind the crest. `pm`
+// is the height of the Matterhorn's summit as a share of the phone picture,
+// which the clouds line up on.
+type Format = {
+  centreline: [number, number][];
+  labels: (number | null)[];
+  ink: string;
+};
+export type Season = keyof typeof measures;
+export const HERO_TRAILS = measures as Record<
+  Season,
+  { pm: number; wide: Format; phone: Format }
+>;
 
 // December to February is winter, March to May spring, and so on.
 export function seasonOf(month: number): Season {
@@ -27,19 +38,36 @@ export function currentSeason(now = new Date()): Season {
   return seasonOf(Number(month) - 1);
 }
 
-// A smooth curve through the points (Catmull-Rom turned into cubic Béziers), so
-// the line follows the drawn path without corners between two points. Control
-// points keep one decimal: a tenth of a picture pixel is invisible, and full
-// precision tripled the weight of the page's HTML.
-export function trailPath(points: readonly (readonly number[])[]): string {
-  const at = (n: number) => Math.round(n * 10) / 10;
-  let d = `M${points[0]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i - 1] ?? points[i];
-    const b = points[i];
-    const c = points[i + 1];
-    const e = points[i + 2] ?? c;
-    d += ` C${at(b[0] + (c[0] - a[0]) / 6)} ${at(b[1] + (c[1] - a[1]) / 6)} ${at(c[0] - (e[0] - b[0]) / 6)} ${at(c[1] - (e[1] - b[1]) / 6)} ${c}`;
-  }
-  return d;
+const SIZES = {
+  wide: [1536, 864],
+  phone: [864, 1536],
+} as const;
+
+export type HeroFormat = keyof typeof SIZES;
+
+// Where each label stands on the picture, in percent of its size, found by
+// walking that share of the path's length along its centreline.
+export function labelSpots(season: Season, format: HeroFormat) {
+  const { centreline, labels } = HERO_TRAILS[season][format];
+  const [width, height] = SIZES[format];
+  const steps = centreline
+    .slice(1)
+    .map((point, i) =>
+      Math.hypot(point[0] - centreline[i][0], point[1] - centreline[i][1]),
+    );
+  const length = steps.reduce((sum, step) => sum + step, 0);
+  return labels.map((share) => {
+    if (share === null) return null;
+    let left = share * length;
+    let i = 0;
+    while (i < steps.length - 1 && left > steps[i]) left -= steps[i++];
+    const t = Math.min(left / steps[i], 1);
+    const [ax, ay] = centreline[i];
+    const [bx, by] = centreline[i + 1];
+    return {
+      at: share,
+      x: ((ax + (bx - ax) * t) / width) * 100,
+      y: ((ay + (by - ay) * t) / height) * 100,
+    };
+  });
 }

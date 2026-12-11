@@ -563,33 +563,31 @@ h3,
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* Le trait se mêle à la peinture du chemin : le mélange est posé sur le svg,
+     car posé sur le tracé masqué, il ne se mélangerait pas avec l'image. */
+  mix-blend-mode: multiply;
 }
 
 .hero-trail-phone {
   display: none;
 }
 
+.hero-trail-ink {
+  fill: #1f7a35;
+  fill-opacity: 0.9;
+}
+
 /* Avec pathLength="1", un tiret de 1 décalé de 1 cache tout le trait avant
-   l'hydratation ; le script avance le décalage, ou le pose à 0 d'emblée. */
+   l'hydratation ; le script avance le décalage, ou le pose à 0 d'emblée.
+   L'écart de 2 repousse le tiret suivant au-delà du bout du chemin, où son
+   bout rond montrerait sinon un point de trait en décembre. */
 .hero-trail-stroke {
   fill: none;
+  stroke: #fff;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 1;
+  stroke-dasharray: 1 2;
   stroke-dashoffset: 1;
-}
-
-.hero-trail-halo {
-  stroke: rgb(255 254 250 / 0.7);
-}
-
-.hero-trail-line {
-  stroke: var(--color-primary);
-}
-
-.hero-walker {
-  fill: var(--color-primary);
-  stroke: var(--color-surface);
 }
 
 .hero-pins {
@@ -740,8 +738,10 @@ h3,
   display: none;
 }
 
+/* Le trait s'efface avec l'image. */
 @media (min-width: 561px) {
-  .hero-scene img {
+  .hero-scene img,
+  .hero-scene svg {
     -webkit-mask-image:
       linear-gradient(#000 80%, transparent),
       linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
@@ -796,7 +796,8 @@ h3,
     height: 30%;
   }
 
-  .hero-scene img {
+  .hero-scene img,
+  .hero-scene svg {
     -webkit-mask-image: linear-gradient(#000 92%, transparent);
     mask-image: linear-gradient(#000 92%, transparent);
   }
