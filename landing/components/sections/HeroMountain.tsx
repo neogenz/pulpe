@@ -198,6 +198,10 @@ export function HeroMountain({
       draw(0);
       observer.observe(startPin);
       observer.observe(monthPins[0]);
+      // A label stands above its dot, so on a 1280×720 screen it is on the
+      // first screen while the dot is still just below it.
+      observer.observe(startPin.firstElementChild!);
+      observer.observe(monthPins[0].firstElementChild!);
     }
 
     phone.addEventListener("change", finish);
