@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { currentSeason, HERO_TRAILS, labelSpots, seasonOf } from "./heroSeason";
 
-test("chaque mois montre l'image de sa saison", () => {
+test("each month shows the picture of its season", () => {
   const seasons = Array.from({ length: 12 }, (_, month) => seasonOf(month));
   assert.deepEqual(seasons, [
     "hiver",
@@ -20,27 +20,23 @@ test("chaque mois montre l'image de sa saison", () => {
   ]);
 });
 
-// Le rendu tourne en UTC : le 30 novembre à 23h30 UTC, il est déjà minuit et
-// demi le 1er décembre en Valais, et le hero doit déjà être en hiver.
-test("la saison suit l'heure suisse, pas celle du serveur", () => {
+// The page renders in UTC: at 23:30 UTC on November 30th it is already half past
+// midnight on December 1st in Valais, and the hero must already be in winter.
+test("the season follows Swiss time, not the server's", () => {
   assert.equal(currentSeason(new Date("2026-11-30T23:30:00Z")), "hiver");
   assert.equal(currentSeason(new Date("2026-11-30T22:30:00Z")), "automne");
 });
 
-test("les étiquettes tombent sur le chemin mesuré, sauf août sur téléphone", () => {
+test("the start, July and December labels stand on the measured path", () => {
   for (const season of ["hiver", "printemps", "ete", "automne"] as const) {
     for (const format of ["wide", "phone"] as const) {
       const spots = labelSpots(season, format);
       const [width, height] = format === "wide" ? [1536, 864] : [864, 1536];
-      assert.equal(spots.length, 4);
-      assert.equal(spots[2] === null, format === "phone");
+      assert.equal(spots.length, 3);
       // Labels light up in the order of the year as the line reaches them.
-      const shares = HERO_TRAILS[season][format].labels.filter(
-        (at) => at !== null,
-      );
+      const shares = HERO_TRAILS[season][format].labels;
       assert.ok(shares.every((at, i) => at > (shares[i - 1] ?? -1) && at <= 1));
       for (const spot of spots) {
-        if (!spot) continue;
         const near = HERO_TRAILS[season][format].centreline.some(
           ([x, y]) =>
             Math.hypot(

@@ -24,6 +24,8 @@ const it: Dictionary = {
       "Open source (licenza AGPL-3.0)",
     ],
     socialCard: {
+      headlineLead: "Sai con mesi di anticipo ",
+      headlineHighlight: "quanto ti resterà.",
       subhead:
         "Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       badge: "Gratis · Senza collegamento bancario",
@@ -70,15 +72,14 @@ const it: Dictionary = {
 
   home: {
     hero: {
-      headlineLead: "Sai con mesi di anticipo ",
-      headlineHighlight: "quanto ti resterà.",
-      subheadLead: "Pianifica il tuo budget ",
-      subheadEmphasis: "sull’anno intero",
-      subheadTail:
-        ". Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
+      headline: "Le grandi spese? Le vedi arrivare.",
+      subhead:
+        "Tasse, vacanze, Natale: Pulpe le mette nel mese giusto. E tu respiri.",
       cta: "Crea il mio budget gratis",
-      reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
-      demoCta: "Prova la demo",
+      ctaShort: "Crea il mio budget",
+      appStoreCtaShort: "Scarica l’app",
+      reassurance: "Gratis, senza pubblicità · Nessun accesso alla banca",
+      demoCta: "Prova senza account",
       sceneAlt:
         "Un sentiero di montagna porta ai piedi del Cervino, nella luce della sera.",
       trailStart: "Il tuo anno inizia qui",
@@ -101,12 +102,12 @@ const it: Dictionary = {
       oneOffs: {
         tax: "Tasse",
         holidays: "Vacanze",
-        purchase: "Grande acquisto",
+        christmas: "Natale",
       },
       notes: {
         tax: "Le tue tasse sono già contate nel mese in cui arrivano.",
         holidays: "Le tue vacanze sono già previste in questo mese.",
-        purchase: "Il tuo grande acquisto è già collocato in questo mese.",
+        christmas: "I tuoi regali di Natale sono già previsti in questo mese.",
         usual: "Un mese normale: il tuo disponibile resta lo stesso.",
       },
     },
@@ -144,7 +145,7 @@ const it: Dictionary = {
             "Aggiungi le tasse, le vacanze e gli acquisti importanti nei mesi in cui avverranno.",
           captionLead: "Il tuo anno: dodici mesi a 1.400 ",
           captionTail:
-            " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per un acquisto importante",
+            " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per Natale",
         },
         month: {
           title: "Controlla ogni mese in anticipo",
@@ -166,8 +167,7 @@ const it: Dictionary = {
         available: "Disponibile",
         templatePayoff: "Disponibile da spendere, ogni mese",
         monthPayoff: "Ti resterà a luglio",
-        yearLegend:
-          "Luglio, tasse · Agosto, vacanze · Dicembre, acquisto importante",
+        yearLegend: "Luglio, tasse · Agosto, vacanze · Dicembre, Natale",
         monthInitials: [
           "G",
           "F",

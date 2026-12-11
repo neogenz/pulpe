@@ -3,15 +3,14 @@ import measures from "./heroTrails.json";
 // The painted path of each hero illustration, measured on its colour, in the
 // picture's own pixels: `wide` on the 1536×864 picture, `phone` on the 864×1536
 // one, so a new picture needs new measures. `centreline` runs from the bottom of
-// the picture to December, `labels` are where the start chip, July, August and
-// December stand as shares of its length (August has no room on the phone, where
-// the path goes behind a grass crest), and `ink` is the outline of the green
-// line drawn on it, thinner in the distance and missing behind the crest. `pm`
-// is the height of the Matterhorn's summit as a share of the phone picture,
-// which the clouds line up on.
+// the picture to December, `labels` are where the start chip, July and December
+// stand as shares of its length, and `ink` is the outline of the green line
+// drawn on it, thinner in the distance and missing where the phone picture's
+// path goes behind a grass crest. `pm` is the height of the Matterhorn's summit
+// as a share of the phone picture, which the clouds line up on.
 type Format = {
   centreline: [number, number][];
-  labels: (number | null)[];
+  labels: number[];
   ink: string;
 };
 export type Season = keyof typeof measures;
@@ -57,7 +56,6 @@ export function labelSpots(season: Season, format: HeroFormat) {
     );
   const length = steps.reduce((sum, step) => sum + step, 0);
   return labels.map((share) => {
-    if (share === null) return null;
     let left = share * length;
     let i = 0;
     while (i < steps.length - 1 && left > steps[i]) left -= steps[i++];

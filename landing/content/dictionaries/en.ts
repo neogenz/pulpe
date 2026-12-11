@@ -24,6 +24,8 @@ const en: Dictionary = {
       "Open source (AGPL-3.0 licence)",
     ],
     socialCard: {
+      headlineLead: "You know months ahead ",
+      headlineHighlight: "what you’ll have left.",
       subhead:
         "Taxes, holidays, big purchases: each one already sits in its month.",
       badge: "Free · No bank connection",
@@ -70,15 +72,14 @@ const en: Dictionary = {
 
   home: {
     hero: {
-      headlineLead: "You know months ahead ",
-      headlineHighlight: "what you’ll have left.",
-      subheadLead: "Plan your budget ",
-      subheadEmphasis: "across the year",
-      subheadTail:
-        ". Taxes, holidays, big purchases: each one already sits in its month.",
+      headline: "Big expenses? You’ll see them coming.",
+      subhead:
+        "Taxes, holidays, Christmas: Pulpe puts each one in the right month. You can breathe easy.",
       cta: "Create my budget for free",
-      reassurance: "Free · Encrypted amounts · No bank connection",
-      demoCta: "Try the demo",
+      ctaShort: "Create my budget",
+      appStoreCtaShort: "Get the app",
+      reassurance: "Free, no ads · No bank connection",
+      demoCta: "Try without an account",
       sceneAlt:
         "A mountain path leads to the foot of the Matterhorn in the evening light.",
       trailStart: "Your year starts here",
@@ -101,12 +102,12 @@ const en: Dictionary = {
       oneOffs: {
         tax: "Taxes",
         holidays: "Holidays",
-        purchase: "Big purchase",
+        christmas: "Christmas",
       },
       notes: {
         tax: "Your taxes are already counted in the month they land.",
         holidays: "Your holidays are already planned in this month.",
-        purchase: "Your big purchase is already placed in this month.",
+        christmas: "Your Christmas presents are already planned in this month.",
         usual: "An ordinary month: your available amount stays the same.",
       },
     },
@@ -144,7 +145,7 @@ const en: Dictionary = {
             "Add taxes, holidays and big purchases in the months when they will happen.",
           captionLead: "Your year: twelve months at 1,400 ",
           captionTail:
-            " available, except July at 500 for taxes, August at 700 for holidays and December at 200 for a big purchase",
+            " available, except July at 500 for taxes, August at 700 for holidays and December at 200 for Christmas",
         },
         month: {
           title: "Check any month ahead",
@@ -166,7 +167,7 @@ const en: Dictionary = {
         available: "Available",
         templatePayoff: "Available to spend, every month",
         monthPayoff: "You’ll have left in July",
-        yearLegend: "July, taxes · August, holidays · December, big purchase",
+        yearLegend: "July, taxes · August, holidays · December, Christmas",
         monthInitials: [
           "J",
           "F",

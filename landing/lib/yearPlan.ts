@@ -10,7 +10,7 @@ export const RECURRING = 1600;
 export const SAVING = 500;
 export const FULL_MONTH = INCOME - RECURRING - SAVING;
 
-export type OneOffKind = "tax" | "holidays" | "purchase";
+export type OneOffKind = "tax" | "holidays" | "christmas";
 
 // Keyed by month index, January = 0.
 export const ONE_OFFS: Partial<
@@ -18,7 +18,7 @@ export const ONE_OFFS: Partial<
 > = {
   6: { kind: "tax", amount: 900 },
   7: { kind: "holidays", amount: 700 },
-  11: { kind: "purchase", amount: 1200 },
+  11: { kind: "christmas", amount: 1200 },
 };
 
 export const MONTH_AVAILABLE = Array.from(

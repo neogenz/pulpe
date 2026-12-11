@@ -424,23 +424,14 @@ describe("landing accessibility contracts", () => {
         /prévoir nos vacances sur l’année/.test(testimonial.highlight),
       ),
     );
-    // Le surligneur porte la fin de la promesse, et rien d'autre.
-    assert.match(
-      componentSources.hero,
-      /<mark className="marker-highlight marker-highlight-strong">\s*\{dict\.headlineHighlight\}\s*<\/mark>/,
+    // The short promise stands on its own: no highlighter, no bold, so the
+    // buttons and the picture fit on a phone's first screen.
+    assert.doesNotMatch(componentSources.hero, /marker-highlight|<strong/);
+    assert.equal(
+      frDict.home.hero.headline,
+      "Tes grosses dépenses, tu les vois venir.",
     );
-    assert.equal(frDict.home.hero.headlineHighlight, "combien il te restera.");
-    assert.doesNotMatch(
-      componentSources.hero,
-      /marker-highlight[\s\S]*?<span className="text-primary">/,
-    );
-    assert.match(
-      componentSources.hero,
-      /\{dict\.subheadLead\}[\s\S]*<strong className="font-semibold text-text">\s*\{dict\.subheadEmphasis\}\s*<\/strong>\s*\{dict\.subheadTail\}/,
-    );
-    assert.match(frDict.home.hero.subheadLead, /^Planifie ton budget /);
-    assert.equal(frDict.home.hero.subheadEmphasis, "sur l’année");
-    assert.match(frDict.home.hero.subheadTail, /Impôts, vacances, gros achats/);
+    assert.match(frDict.home.hero.subhead, /^Impôts, vacances, Noël : /);
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
   });
 
@@ -699,7 +690,7 @@ describe("landing accessibility contracts", () => {
     assert.equal(new Set(dips).size, 3);
     assert.equal(
       frDict.home.howItWorks.visuals.yearLegend,
-      "Juillet, impôts · Août, vacances · Décembre, gros achat",
+      "Juillet, impôts · Août, vacances · Décembre, Noël",
     );
   });
 
@@ -1695,7 +1686,8 @@ describe("landing accessibility contracts", () => {
       assert.doesNotMatch(joined(slice), /ce qu(?:’|')il te restera/i);
     }
 
-    // The headline owns the promise; repeating it in every section wore it out.
+    // The promise is said once at most; repeating it in every section wore it
+    // out.
     const promiseCount = [
       frDict.home.hero,
       frDict.home.solution,
@@ -1705,7 +1697,7 @@ describe("landing accessibility contracts", () => {
       .map(joined)
       .join(" ")
       .match(/combien il te restera/gi)?.length;
-    assert.equal(promiseCount, 1);
+    assert.ok((promiseCount ?? 0) <= 1);
 
     assert.equal(
       frDict.home.howItWorks.steps.month.title,

@@ -23,7 +23,7 @@ type Trail = Record<
 >;
 
 const PHONE = "(max-width: 560px)";
-const MONTHS = [6, 7, 11] as const;
+const MONTHS = [6, 11] as const;
 
 export function HeroMountain({
   season,
@@ -75,17 +75,12 @@ export function HeroMountain({
       const all = [startPin, ...monthPins];
       const compact = scene.classList.contains("compact");
       span = { top: Infinity, bottom: -Infinity };
-      all.forEach((pin, i) =>
-        pin.classList.toggle("crowded", !trail[format].pins[i]),
-      );
-      const taken = monthPins
-        .filter((pin) => !pin.classList.contains("crowded"))
-        .map((pin) => ({
-          l: pin.offsetLeft - 10,
-          r: pin.offsetLeft + 10,
-          t: pin.offsetTop - 10,
-          b: pin.offsetTop + 10,
-        }));
+      const taken = monthPins.map((pin) => ({
+        l: pin.offsetLeft - 10,
+        r: pin.offsetLeft + 10,
+        t: pin.offsetTop - 10,
+        b: pin.offsetTop + 10,
+      }));
       type Box = (typeof taken)[number];
       const hit = (a: Box) =>
         taken.some(
@@ -95,7 +90,6 @@ export function HeroMountain({
       const centre =
         taken.reduce((sum, box) => sum + box.l + 10, 0) / taken.length;
       all
-        .filter((pin) => !pin.classList.contains("crowded"))
         .sort((a, b) => b.offsetTop - a.offsetTop)
         .forEach((pin) => {
           const tag = pin.firstElementChild as HTMLElement;
@@ -157,29 +151,15 @@ export function HeroMountain({
       return all.filter((pin) => pin.classList.contains("crowded")).length;
     };
 
-    // Under 760px of scene, labels are short and lean, as in the prototype; on
-    // a small tablet, which keeps August, they may lean height before direction
-    // when that hides fewer of them. A wider scene keeps them straight when
-    // they all fit; from 760 to about 1280px July's label blocks August's stem,
-    // so they lean the same way, unless that hides even more of them.
+    // Under 760px of scene, labels are short and lean, as in the prototype; a
+    // wider scene keeps them straight. When that hides one, they may try every
+    // height before giving up a direction, if that hides fewer of them.
     const place = () => {
       const compact = scene.clientWidth < 760;
       scene.classList.toggle("compact", compact);
-      if (compact) {
-        const hiddenLean = placeLabels("lean");
-        if (
-          format === "wide" &&
-          hiddenLean &&
-          placeLabels("leanFirst") > hiddenLean
-        ) {
-          placeLabels("lean");
-        }
-        return;
-      }
-      const hiddenStraight = placeLabels("straight");
-      if (hiddenStraight && placeLabels("leanFirst") > hiddenStraight) {
-        placeLabels("straight");
-      }
+      const mode = compact ? "lean" : "straight";
+      const hidden = placeLabels(mode);
+      if (hidden && placeLabels("leanFirst") > hidden) placeLabels(mode);
     };
     placeRef.current = place;
 
@@ -189,7 +169,6 @@ export function HeroMountain({
       reveal = scene.querySelector(`.hero-trail-${format} .hero-trail-stroke`)!;
       trail[format].pins.forEach((spot, i) => {
         const pin = [startPin, ...monthPins][i];
-        if (!spot) return;
         pin.style.left = `${spot.x}%`;
         pin.style.top = `${spot.y}%`;
       });
@@ -204,7 +183,7 @@ export function HeroMountain({
       reveal.style.strokeDashoffset = String(1 - progress);
       [startPin, ...monthPins].forEach((pin, i) => {
         const spot = trail[format].pins[i];
-        pin.classList.toggle("on", !!spot && progress >= spot.at);
+        pin.classList.toggle("on", progress >= spot.at);
       });
     };
 
@@ -225,13 +204,14 @@ export function HeroMountain({
       );
     };
 
-    // On a phone the path lies below the first screen, so the line waits for
-    // its start to come into view; otherwise nobody would see it drawn.
+    // On a short phone July's label is not on the first screen, so the line
+    // waits for it to come into view; otherwise nobody would see it light up.
     const begin = () => {
       if (
         started ||
         still.matches ||
-        scene.getBoundingClientRect().top + startPin.offsetTop >= innerHeight
+        scene.getBoundingClientRect().top + monthPins[0].offsetTop + 8 >
+          innerHeight
       ) {
         return;
       }
@@ -404,9 +384,12 @@ export function HeroMountain({
                     {formatMoney(oneOff.amount, currency)}
                   </span>
                   <span className="hero-short">
-                    {/* German capitalises its nouns. */}
+                    {/* German capitalises its nouns, and Christmas is a name
+                      in every language. */}
                     <b>{shortMonths[month]}</b>{" "}
-                    {locale === "de" ? what : what.toLocaleLowerCase(locale)}
+                    {locale === "de" || oneOff.kind === "christmas"
+                      ? what
+                      : what.toLocaleLowerCase(locale)}
                   </span>
                   <strong>
                     <span className="hero-long">{yearBoardDict.left} </span>

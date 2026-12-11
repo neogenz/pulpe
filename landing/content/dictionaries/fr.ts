@@ -62,9 +62,12 @@ const fr = {
       "Francs suisses et euros",
       "Open source (licence AGPL-3.0)",
     ],
-    // Les deux lignes propres à la carte sociale, plus courtes que celles de la
+    // Les lignes propres à la carte sociale, plus courtes que celles de la
     // page : à 1200×630 une phrase de plus déborde du cadre.
     socialCard: {
+      // Le surligneur porte la fin de la promesse, jamais la phrase entière.
+      headlineLead: "Tu sais des mois à l’avance ",
+      headlineHighlight: "combien il te restera.",
       subhead:
         "Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       badge: "Gratuit · Sans connexion bancaire",
@@ -111,16 +114,14 @@ const fr = {
 
   home: {
     hero: {
-      // Le surligneur porte la fin de la promesse, jamais la phrase entière.
-      headlineLead: "Tu sais des mois à l’avance ",
-      headlineHighlight: "combien il te restera.",
-      subheadLead: "Planifie ton budget ",
-      subheadEmphasis: "sur l’année",
-      subheadTail:
-        ". Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
+      headline: "Tes grosses dépenses, tu les vois venir.",
+      subhead:
+        "Impôts, vacances, Noël : Pulpe les place dans le bon mois. Toi, tu respires.",
       cta: "Créer mon budget gratuitement",
-      reassurance: "Gratuit · Montants protégés · Aucune connexion bancaire",
-      demoCta: "Essayer la démo",
+      ctaShort: "Créer mon budget",
+      appStoreCtaShort: "Télécharger l’app",
+      reassurance: "Gratuit, sans pub · Sans connexion à ta banque",
+      demoCta: "Essayer sans compte",
       sceneAlt:
         "Un chemin de montagne mène au pied du Cervin, éclairé par la lumière du soir.",
       trailStart: "Ton année commence ici",
@@ -143,12 +144,12 @@ const fr = {
       oneOffs: {
         tax: "Impôts",
         holidays: "Vacances",
-        purchase: "Gros achat",
+        christmas: "Noël",
       },
       notes: {
         tax: "Tes impôts sont déjà comptés dans le mois où ils tombent.",
         holidays: "Tes vacances sont déjà prévues dans ce mois.",
-        purchase: "Ton gros achat est déjà placé dans ce mois.",
+        christmas: "Tes cadeaux de Noël sont déjà prévus dans ce mois.",
         usual: "Un mois habituel : ton disponible ne bouge pas.",
       },
     },
@@ -188,7 +189,7 @@ const fr = {
             "Ajoute les impôts, les vacances et les gros achats dans les mois où ils auront lieu.",
           captionLead: "Ton année : douze mois à 1 400 ",
           captionTail:
-            " disponibles, sauf juillet à 500 pour les impôts, août à 700 pour les vacances et décembre à 200 pour un gros achat",
+            " disponibles, sauf juillet à 500 pour les impôts, août à 700 pour les vacances et décembre à 200 pour Noël",
         },
         month: {
           title: "Vérifie chaque mois à l’avance",
@@ -210,7 +211,7 @@ const fr = {
         available: "Disponible",
         templatePayoff: "Disponible à dépenser, chaque mois",
         monthPayoff: "Il te restera en juillet",
-        yearLegend: "Juillet, impôts · Août, vacances · Décembre, gros achat",
+        yearLegend: "Juillet, impôts · Août, vacances · Décembre, Noël",
         // Une initiale par mois, de janvier à décembre, dans l’ordre.
         monthInitials: [
           "J",

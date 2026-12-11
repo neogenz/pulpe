@@ -26,6 +26,8 @@ const de: Dictionary = {
       "Open Source (Lizenz AGPL-3.0)",
     ],
     socialCard: {
+      headlineLead: "Du weisst Monate im Voraus, ",
+      headlineHighlight: "was dir bleibt.",
       subhead:
         "Steuern, Ferien, grosse Käufe: Jede Ausgabe steht schon in ihrem Monat.",
       badge: "Kostenlos · Ohne Bankverbindung",
@@ -72,15 +74,14 @@ const de: Dictionary = {
 
   home: {
     hero: {
-      headlineLead: "Du weisst Monate im Voraus, ",
-      headlineHighlight: "was dir bleibt.",
-      subheadLead: "Plane dein Budget ",
-      subheadEmphasis: "übers ganze Jahr",
-      subheadTail:
-        ". Steuern, Ferien, grosse Käufe: Jede Ausgabe steht schon in ihrem Monat.",
+      headline: "Grosse Ausgaben? Du siehst sie kommen.",
+      subhead:
+        "Steuern, Ferien, Weihnachten: Pulpe plant sie im richtigen Monat ein. Du kannst aufatmen.",
       cta: "Budget gratis erstellen",
-      reassurance: "Gratis · Verschlüsselte Beträge · Keine Bankverbindung",
-      demoCta: "Demo ausprobieren",
+      ctaShort: "Budget erstellen",
+      appStoreCtaShort: "App laden",
+      reassurance: "Gratis, ohne Werbung · Ohne Bankverbindung",
+      demoCta: "Ohne Konto testen",
       sceneAlt: "Ein Bergweg führt im Abendlicht an den Fuss des Matterhorns.",
       trailStart: "Dein Jahr beginnt hier",
       trailLeftShort: "Bleibt",
@@ -102,12 +103,13 @@ const de: Dictionary = {
       oneOffs: {
         tax: "Steuern",
         holidays: "Ferien",
-        purchase: "Grosser Kauf",
+        christmas: "Weihnachten",
       },
       notes: {
         tax: "Deine Steuern sind schon im Monat eingerechnet, in dem sie fällig werden.",
         holidays: "Deine Ferien sind in diesem Monat schon eingeplant.",
-        purchase: "Dein grosser Kauf ist in diesem Monat schon eingeplant.",
+        christmas:
+          "Deine Weihnachtsgeschenke sind in diesem Monat schon eingeplant.",
         usual: "Ein gewöhnlicher Monat: dein verfügbarer Betrag bleibt gleich.",
       },
     },
@@ -145,7 +147,7 @@ const de: Dictionary = {
             "Trage Steuern, Ferien und grosse Anschaffungen in den Monaten ein, in denen sie anfallen.",
           captionLead: "Dein Jahr: zwölf Monate mit 1’400 ",
           captionTail:
-            " verfügbar, ausser Juli mit 500 für die Steuern, August mit 700 für die Ferien und Dezember mit 200 für eine grosse Anschaffung",
+            " verfügbar, ausser Juli mit 500 für die Steuern, August mit 700 für die Ferien und Dezember mit 200 für Weihnachten",
         },
         month: {
           title: "Prüf jeden Monat im Voraus",
@@ -167,8 +169,7 @@ const de: Dictionary = {
         available: "Verfügbar",
         templatePayoff: "Verfügbar zum Ausgeben, jeden Monat",
         monthPayoff: "Bleibt dir im Juli",
-        yearLegend:
-          "Juli, Steuern · August, Ferien · Dezember, grosse Anschaffung",
+        yearLegend: "Juli, Steuern · August, Ferien · Dezember, Weihnachten",
         monthInitials: [
           "J",
           "F",

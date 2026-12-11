@@ -7,6 +7,11 @@ import { currentSeason, HERO_TRAILS, labelSpots } from "@/lib/heroSeason";
 import type { Locale } from "@/lib/i18n";
 import { HeroMountain } from "./HeroMountain";
 
+// On a phone both buttons share one row, so the picture below starts on the
+// first screen.
+const PHONE_BUTTON =
+  "max-[561px]:flex-auto max-[561px]:whitespace-nowrap max-[561px]:px-3 max-[561px]:text-sm";
+
 export function Hero({
   dict,
   yearBoardDict,
@@ -31,7 +36,7 @@ export function Hero({
       className="hero-mesh relative overflow-hidden pb-10 lg:pb-15"
     >
       <div
-        className="hero-sky relative isolate pt-[calc(7.5rem+env(safe-area-inset-top))] md:pt-[calc(9rem+env(safe-area-inset-top))] lg:pt-[calc(7rem+env(safe-area-inset-top))]"
+        className="hero-sky relative isolate pt-[calc(4.875rem+env(safe-area-inset-top))] md:pt-[calc(9rem+env(safe-area-inset-top))] lg:pt-[calc(7rem+env(safe-area-inset-top))]"
         style={{ "--summit": (trail.pm * 1536) / 864 } as CSSProperties}
       >
         <div
@@ -40,22 +45,15 @@ export function Hero({
         >
           <div className="mx-auto max-w-4xl text-center">
             <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
-            <h1 className="balance text-[clamp(2.2rem,4.4vw,3.5rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-text">
-              {dict.headlineLead}
-              <mark className="marker-highlight marker-highlight-strong">
-                {dict.headlineHighlight}
-              </mark>
+            <h1 className="text-[clamp(2rem,4.6vw,3.6rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-text">
+              {dict.headline}
             </h1>
-            <p className="pretty mx-auto mt-4 max-w-2xl text-base leading-relaxed text-text-secondary md:text-lg">
-              {dict.subheadLead}
-              <strong className="font-semibold text-text">
-                {dict.subheadEmphasis}
-              </strong>
-              {dict.subheadTail}
+            <p className="pretty mx-auto mt-3.5 max-w-[560px] text-[clamp(1rem,1.5vw,1.2rem)] leading-[1.55] text-text-secondary">
+              {dict.subhead}
             </p>
             <div
               id={HERO_CTA_ID}
-              className="mt-6 flex flex-wrap items-center justify-center gap-3"
+              className="mt-[clamp(18px,2.4vw,28px)] flex flex-wrap items-center justify-center gap-2.5"
             >
               <SignupCta
                 locale={locale}
@@ -63,13 +61,27 @@ export function Hero({
                 glow
                 ctaName="commencer"
                 ctaLocation="hero"
-                label={dict.cta}
-                appStoreLabel={appStoreLabel}
+                label={
+                  <>
+                    <span className="max-[561px]:hidden">{dict.cta}</span>
+                    <span className="min-[561px]:hidden">{dict.ctaShort}</span>
+                  </>
+                }
+                appStoreLabel={
+                  <>
+                    <span className="max-[561px]:hidden">{appStoreLabel}</span>
+                    <span className="min-[561px]:hidden">
+                      {dict.appStoreCtaShort}
+                    </span>
+                  </>
+                }
+                className={PHONE_BUTTON}
               />
               {/* La démo répond au visiteur qui veut voir avant de s'inscrire.
                 Elle reste secondaire : une capsule claire à côté du seul CTA vert. */}
               <Button
                 variant="secondary"
+                className={PHONE_BUTTON}
                 href={angularUrl("/welcome", "hero_demo", locale)}
                 data-cta-name="essayer_demo"
                 data-cta-location="hero"
@@ -78,7 +90,7 @@ export function Hero({
                 {dict.demoCta}
               </Button>
             </div>
-            <p className="balance mt-4 text-sm text-text-secondary">
+            <p className="balance mt-3 text-[13px] text-text-secondary">
               {dict.reassurance}
             </p>
           </div>
