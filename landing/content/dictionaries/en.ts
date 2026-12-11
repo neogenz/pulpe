@@ -75,7 +75,7 @@ const en: Dictionary = {
     hero: {
       headline: "Big expenses? You’ll see them coming.",
       subhead:
-        "Taxes, holidays, Christmas: Pulpe puts each one in the right month. You can breathe easy.",
+        "Taxes, holidays, Christmas: Pulpe puts them in the right month. Breathe easy.",
       cta: "Create my budget for free",
       ctaShort: "Create my budget",
       appStoreCtaShort: "Get the app",
