@@ -454,10 +454,10 @@ h3,
   }
 }
 
-/* Le hero au Cervin : l'illustration au ciel détouré passe devant le texte au
-   défilement, et la ligne de Pulpe se dessine sur le chemin de l'image. Le ciel
-   s'efface sur sa fin : coupé net, il laissait une arête droite contre le champ
-   vert de la page, juste sous l'illustration. */
+/* The Matterhorn hero: the cut-out illustration passes in front of the text on
+   scroll, and Pulpe's line draws itself on the picture's path. The sky fades at
+   its end: cut sharp, it left a straight edge against the page's green field,
+   right under the illustration. */
 .hero-sky {
   background: linear-gradient(
     #f1ebe1,
@@ -468,8 +468,8 @@ h3,
   --hero-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Les nuages occupent la même boîte que l'image, remontée sous le texte : la
-   hauteur nulle laisse la scène commencer juste sous la réassurance. */
+/* The clouds share the picture's box, pulled up under the text: its zero
+   height lets the scene start right under the reassurance line. */
 .hero-clouds {
   position: relative;
   z-index: 1;
@@ -499,8 +499,8 @@ h3,
   );
 }
 
-/* En fond plutôt qu'en image : un téléphone n'affiche que le premier nuage, et
-   le navigateur ne télécharge pas le fond d'un élément masqué. */
+/* Backgrounds rather than images: a phone shows only the first cloud, and the
+   browser does not download the background of a hidden element. */
 .hero-cloud {
   position: absolute;
   background: var(--cloud) 0 0 / 100% 100% no-repeat;
@@ -563,8 +563,8 @@ h3,
   width: 100%;
   height: 100%;
   overflow: visible;
-  /* Le trait se mêle à la peinture du chemin : le mélange est posé sur le svg,
-     car posé sur le tracé masqué, il ne se mélangerait pas avec l'image. */
+  /* The line blends into the painted path. The blend sits on the svg: on the
+     masked path it would not blend with the picture. */
   mix-blend-mode: multiply;
 }
 
@@ -577,10 +577,10 @@ h3,
   fill-opacity: 0.9;
 }
 
-/* Avec pathLength="1", un tiret de 1 décalé de 1 cache tout le trait avant
-   l'hydratation ; le script avance le décalage, ou le pose à 0 d'emblée.
-   L'écart de 2 repousse le tiret suivant au-delà du bout du chemin, où son
-   bout rond montrerait sinon un point de trait en décembre. */
+/* With pathLength="1", a dash of 1 offset by 1 hides the whole line before
+   hydration; the script moves the offset along, or sets it to 0 at once. The
+   gap of 2 pushes the next dash past the end of the path, where its round cap
+   would otherwise show a dot of line in December. */
 .hero-trail-stroke {
   fill: none;
   stroke: #fff;
@@ -696,7 +696,7 @@ h3,
   display: none;
 }
 
-/* Sous 760px de scène, les étiquettes passent au libellé court. */
+/* Under 760px of scene, the labels switch to their short wording. */
 .hero-scene.compact .hero-long {
   display: none;
 }
@@ -731,14 +731,14 @@ h3,
   display: none;
 }
 
-/* Sa tige part avec l'étiquette : placée plus tôt, elle resterait levée seule
-   au-dessus du point, par exemple quand une tablette passe en portrait. */
+/* The stem leaves with its label: placed earlier, it would stay up alone above
+   the dot, for instance when a tablet turns to portrait. */
 .hero-pin.crowded .hero-tag,
 .hero-pin.crowded .hero-stem {
   display: none;
 }
 
-/* Le trait s'efface avec l'image. */
+/* The line fades out with the picture. */
 @media (min-width: 561px) {
   .hero-scene img,
   .hero-scene svg {
@@ -767,8 +767,8 @@ h3,
     max-width: none;
   }
 
-  /* Sur téléphone, les nuages s'alignent sur le sommet du Cervin, dont la
-     hauteur change d'une saison à l'autre. */
+  /* On a phone the clouds line up on the Matterhorn's summit, whose height
+     changes from one season to the next. */
   .hero-clouds {
     margin-top: calc(14px - var(--summit) * 100vw);
   }

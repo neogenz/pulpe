@@ -283,7 +283,7 @@ export function HeroMountain({
         fade();
         if (nowCovered !== covered) {
           covered = nowCovered;
-          copy.style.pointerEvents = covered ? "none" : "";
+          cta!.style.pointerEvents = covered ? "none" : "";
           dispatchEvent(
             new CustomEvent(HERO_CTA_COVERED_EVENT, { detail: covered }),
           );
@@ -302,6 +302,8 @@ export function HeroMountain({
       still.removeEventListener("change", finish);
       resize.disconnect();
       removeEventListener("scroll", onScroll);
+      copy.style.translate = "";
+      if (cta) cta.style.pointerEvents = "";
       placeRef.current = undefined;
     };
   }, [trail]);
