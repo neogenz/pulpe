@@ -106,6 +106,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
           }}</mat-label>
           <input
             matInput
+            class="tabular-nums text-title-large tracking-[0.3em]"
             [type]="isCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
             [attr.maxlength]="VAULT_CODE_LENGTH"
@@ -152,6 +153,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
           }}</mat-label>
           <input
             matInput
+            class="tabular-nums text-title-large tracking-[0.3em]"
             [type]="isConfirmCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
             [attr.maxlength]="VAULT_CODE_LENGTH"

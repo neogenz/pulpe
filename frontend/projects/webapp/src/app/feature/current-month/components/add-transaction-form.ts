@@ -150,7 +150,11 @@ interface AddTransactionModel {
             }}</mat-error>
           }
         </mat-form-field>
-        <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-form-field
+          appearance="outline"
+          class="w-full"
+          subscriptSizing="dynamic"
+        >
           <mat-label>{{
             'currentMonth.addTransactionType' | transloco
           }}</mat-label>
