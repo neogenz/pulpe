@@ -151,8 +151,6 @@ export class VerifyRecoveryKeyDialog {
         'OK',
         {
           duration: 4000,
-          horizontalPosition: 'center',
-          verticalPosition: 'bottom',
         },
       );
       this.#dialogRef.close(true);

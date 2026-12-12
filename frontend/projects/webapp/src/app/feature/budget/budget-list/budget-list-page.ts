@@ -314,7 +314,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }
@@ -344,7 +343,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }
@@ -395,7 +393,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate(options.errorKey),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     } finally {
       options.isLoadingSignal.set(false);
@@ -421,7 +418,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }

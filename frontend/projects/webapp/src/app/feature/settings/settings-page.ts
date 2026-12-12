@@ -619,8 +619,6 @@ export default class SettingsPage {
   #notifySaved(messageKey: string, duration: number): void {
     this.#snackBar.open(this.#transloco.translate(messageKey), 'OK', {
       duration,
-      horizontalPosition: 'center',
-      verticalPosition: 'bottom',
     });
   }
 
@@ -678,19 +676,12 @@ export default class SettingsPage {
           : this.#transloco.translate('settings.saveSuccess');
       this.#snackBar.open(saveMessage, 'OK', {
         duration: 3000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       });
     } catch (error) {
       this.#logger.error('Failed to save settings', error);
       this.#snackBar.open(
         this.#transloco.translate('settings.saveError'),
         'OK',
-        {
-          duration: 5000,
-          horizontalPosition: 'center',
-          verticalPosition: 'bottom',
-        },
       );
     } finally {
       this.isSaving.set(false);
@@ -752,8 +743,6 @@ export default class SettingsPage {
       'OK',
       {
         duration: 3000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       },
     );
   }
@@ -791,8 +780,6 @@ export default class SettingsPage {
       'OK',
       {
         duration: result.recoveryKey ? 3000 : 6000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       },
     );
   }
@@ -829,11 +816,7 @@ export default class SettingsPage {
       this.isDeleting.set(false);
       this.#logger.error('Failed to delete account', error);
       const message = this.#getDeleteAccountErrorMessage(error);
-      this.#snackBar.open(message, 'OK', {
-        duration: 5000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
-      });
+      this.#snackBar.open(message, 'OK');
       return;
     }
 
@@ -875,8 +858,6 @@ export default class SettingsPage {
           'OK',
           {
             duration: 3000,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom',
           },
         );
       }
@@ -885,11 +866,6 @@ export default class SettingsPage {
       this.#snackBar.open(
         this.#transloco.translate('settings.generateKeyError'),
         'OK',
-        {
-          duration: 5000,
-          horizontalPosition: 'center',
-          verticalPosition: 'bottom',
-        },
       );
     } finally {
       this.isGeneratingRecoveryKey.set(false);

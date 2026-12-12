@@ -244,7 +244,7 @@ type UndoableAction =
             matFab
             extended
             (click)="openAddTransaction()"
-            class="fab-button"
+            class="pulpe-fab"
             data-testid="add-transaction-fab"
             data-tour="add-transaction-fab"
           >
@@ -544,69 +544,8 @@ type UndoableAction =
 
     @media (prefers-reduced-motion: no-preference) {
       .outlook-chevron {
-        transition: transform var(--pulpe-motion-standard, 200ms) ease;
-      }
-    }
-
-    /* Étendu, et pas rond : le « + » seul ne disait pas ce qu'il ouvrait, alors
-       que c'est le premier endroit où le verbe se lit — avant même le titre du
-       formulaire. Il recouvre un peu du contenu en bas de page, ce qui est le
-       prix consenti pour cela. Material tient la géométrie de la variante
-       étendue (hauteur 56, corner-large), il n'y a donc rien à figer ici. */
-    .fab-button {
-      position: fixed;
-      bottom: calc(24px + env(safe-area-inset-bottom));
-      right: 24px;
-      z-index: 100;
-
-      /* Flat. DESIGN.md gives the gradient to the hero and to nothing else —
-         the rest of the system is flat surface or hairline border — and this
-         button floats over the content zone, forty pixels from a card that
-         obeys that rule. */
-      --mat-fab-container-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-
-      box-shadow: var(--mat-sys-level3);
-
-      transition:
-        transform 200ms var(--pulpe-ease-emphasized),
-        box-shadow 200ms var(--pulpe-ease-emphasized);
-
-      animation: fab-scale-in var(--pulpe-motion-base)
-        var(--pulpe-ease-emphasized) both;
-
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: var(--mat-sys-level4);
-      }
-
-      &:active {
-        transform: scale(0.95);
-        box-shadow: var(--mat-sys-level1);
-        transition-duration: 100ms;
-      }
-    }
-
-    @keyframes fab-scale-in {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      70% {
-        transform: scale(1.08);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fab-button {
-        animation: none;
-        transition: none;
+        transition: transform var(--pulpe-motion-base)
+          var(--pulpe-ease-standard);
       }
     }
   `,

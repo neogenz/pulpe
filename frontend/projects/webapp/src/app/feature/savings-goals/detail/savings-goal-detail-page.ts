@@ -1151,7 +1151,6 @@ export default class SavingsGoalDetailPage {
           { count: affectedCount },
         ),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     } catch (error) {
       this.#showLocalizedApiError(error);

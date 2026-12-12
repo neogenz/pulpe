@@ -787,7 +787,6 @@ export class ReconcileAccountsDialog {
     this.#snackBar.open(
       this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

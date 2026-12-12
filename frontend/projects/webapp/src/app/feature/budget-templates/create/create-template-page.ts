@@ -20,13 +20,9 @@ import { ROUTES } from '@core/routing';
 const SNACKBAR_CONFIG = {
   SUCCESS: {
     duration: 3000,
-    horizontalPosition: 'center' as const,
-    verticalPosition: 'bottom' as const,
   },
   ERROR: {
     duration: 5000,
-    horizontalPosition: 'center' as const,
-    verticalPosition: 'bottom' as const,
     panelClass: ['error-snackbar'] as string[],
   },
 };

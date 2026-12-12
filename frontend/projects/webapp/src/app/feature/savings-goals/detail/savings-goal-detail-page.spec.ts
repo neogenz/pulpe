@@ -708,7 +708,6 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       '1 prévision(s) conservée(s) sans objectif.',
       'Fermer',
-      { duration: 5000 },
     );
   });
 

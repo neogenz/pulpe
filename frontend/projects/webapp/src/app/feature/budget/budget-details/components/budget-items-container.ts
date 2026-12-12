@@ -652,7 +652,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.modificationSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -819,7 +818,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.modificationSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1049,7 +1047,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.forecastReset'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1095,7 +1092,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.postponed', { month: nextMonthLabel }),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1152,7 +1148,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('transaction.deleted'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1190,7 +1185,6 @@ export class BudgetItemsContainer {
         attached: attachedCount,
       }),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1320,7 +1314,6 @@ export class BudgetItemsContainer {
           : 'budget.savingsWithdrawal.deletedRepayment',
       ),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

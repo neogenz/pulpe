@@ -90,7 +90,6 @@ export async function submitSpreadWithRetry(
     snackBar.open(
       computeSpreadSnackbarMessage(outcome.data, transloco),
       transloco.translate('common.close'),
-      { duration: 5000 },
     );
     return;
   }
@@ -146,7 +145,6 @@ export async function submitSavingsWithdrawalWithRetry(
     snackBar.open(
       transloco.translate('budget.savingsWithdrawal.success'),
       transloco.translate('common.close'),
-      { duration: 5000 },
     );
     return;
   }

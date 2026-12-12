@@ -107,9 +107,8 @@ describe('BudgetTemplatesDialogService', () => {
       service.notifyTemplateDeleteError();
 
       expect(mockSnackBar.open).toHaveBeenCalledOnce();
-      const [, action, config] = mockSnackBar.open.mock.calls[0];
+      const [, action] = mockSnackBar.open.mock.calls[0];
       expect(action).toBeTruthy();
-      expect(config).toEqual({ duration: 5000 });
     });
 
     it('should use the singular success key when exactly one budget is affected', () => {
