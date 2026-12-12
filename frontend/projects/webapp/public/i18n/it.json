@@ -41,6 +41,8 @@
     "savingsGoalsShort": "Obiettivi",
     "settings": "Impostazioni",
     "about": "Informazioni",
+    "suggestion": "Un'idea? Un problema?",
+    "suggestionSubtitle": "Scrivimi, leggo tutto",
     "discoverPage": "Aiuto su questa pagina",
     "dashboardTooltip": "La tua visione d'insieme del mese",
     "budgetsTooltip": "Pianifica tutti i tuoi mesi",
@@ -2596,6 +2598,21 @@
     "submitting": "Invio…",
     "error": "La tua opinione non è stata inviata. Riprova.",
     "thanks": "Grazie. La tua opinione aiuta Pulpe a migliorare."
+  },
+  "suggestion": {
+    "title": "Un'idea? Un problema?",
+    "intro": "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via e-mail.",
+    "categoryIdea": "Un'idea",
+    "categoryProblem": "Un problema",
+    "categoryQuestion": "Una domanda",
+    "messageLabel": "Il tuo messaggio",
+    "messagePlaceholder": "Scrivimi, leggo tutto",
+    "send": "Invia",
+    "sending": "Invio in corso…",
+    "cancel": "Annulla",
+    "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via e-mail.",
+    "error": "Il tuo messaggio non è partito. Riprova.",
+    "limit": "Hai già inviato 5 messaggi oggi. Riprova domani."
   },
   "androidBetaInvite": {
     "title": "Pulpe arriva su Android",

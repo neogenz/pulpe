@@ -41,6 +41,8 @@
     "savingsGoalsShort": "Ziele",
     "settings": "Einstellungen",
     "about": "Über",
+    "suggestion": "Eine Idee? Ein Problem?",
+    "suggestionSubtitle": "Schreib mir, ich lese alles",
     "discoverPage": "Hilfe zu dieser Seite",
     "dashboardTooltip": "Dein Überblick über den Monat",
     "budgetsTooltip": "Plan all deine Monate",
@@ -2596,6 +2598,21 @@
     "submitting": "Wird gesendet…",
     "error": "Dein Feedback wurde nicht gesendet. Versuch es noch einmal.",
     "thanks": "Danke. Dein Feedback bringt Pulpe weiter."
+  },
+  "suggestion": {
+    "title": "Eine Idee? Ein Problem?",
+    "intro": "Maxime, Entwickler von Pulpe. Ich lese jede Nachricht und antworte dir per E-Mail.",
+    "categoryIdea": "Eine Idee",
+    "categoryProblem": "Ein Problem",
+    "categoryQuestion": "Eine Frage",
+    "messageLabel": "Deine Nachricht",
+    "messagePlaceholder": "Schreib mir, ich lese alles",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "cancel": "Abbrechen",
+    "sent": "Danke! Deine Nachricht ist angekommen. Ich antworte dir per E-Mail.",
+    "error": "Deine Nachricht wurde nicht gesendet. Versuche es erneut.",
+    "limit": "Du hast heute schon 5 Nachrichten gesendet. Versuche es morgen erneut."
   },
   "androidBetaInvite": {
     "title": "Pulpe kommt auf Android",
