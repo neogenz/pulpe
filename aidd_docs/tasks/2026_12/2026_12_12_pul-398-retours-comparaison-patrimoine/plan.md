@@ -129,6 +129,23 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 | CA32 | 5, 7, 8 | `net-worth-page.spec.ts` : message « {nom} est dans les archives. », « Annuler » désarchive et rend le rôle par défaut | Réel : archiver le compte par défaut puis Annuler, vérifier Réglages |
 | CA33 | 2, 5, 6, 7, 8, 9 | Specs existantes gardées vertes (liste par phase) ; e2e `account-reconciliation.spec.ts` et `net-worth.spec.ts` | Réel : chaque cas de la liste rejoué en phases 6 et 9 |
 
+**État web au 2026-12-12 (commit 99a1f2a4d), avant le test de Maxime sur l'aperçu.** « Main » = joué dans l'app locale avec le compte de démo du seed, captures dans `.tmp/pul-398-phase6/` (non commitées) ; « tests » = couvert seulement par les specs et les e2e simulés.
+
+| CA | État web |
+| -- | -------- |
+| CA1, CA2, CA3, CA5 à CA9, CA11 | Main, 1280×800 et 375×812 ; CA3 contraste calculé à la main (≈ 6.8:1) |
+| CA4 | Tests seuls (aucune ligne de Mon patrimoine dans la comparaison jouée) |
+| CA10 | Main pour « fermer garde les coches » ; échec serveur couvert par les tests seuls |
+| CA12 | Tests seuls (aucune ligne d'un mois précédent dans le compte de démo) |
+| CA13 | Main (même cadre sur les 3 guides) ; lint des frontières vert |
+| CA14 à CA18 | Main sur les 3 guides, mouvement réduit émulé, 5 tailles en fr et de |
+| CA19 | Mobile, phases 7 et 8 |
+| CA20 à CA25, CA27 | Main, comparés au prototype validé |
+| CA23 | Main |
+| CA26 | Tests (`catalog-parity`, `test:lexicon`, slopcheck) ; EN, DE, IT non relus par un natif |
+| CA28 à CA32 | Main, Réglages relus après le choix et après « Annuler » |
+| CA33 | Main pour pointage budget et Accueil, Réglages, Pris sur ; écran « salaire en avance » et suppression d'un compte séparé avec mouvements par les tests seuls |
+
 **Questions Q1 à Q4, tranchées par Maxime le 2026-12-12** (avant la phase 1, reportées dans CA9, CA16, CA27 et CA30) :
 
 - **Q1 (CA9)** « Continuer » apparaît dès qu'une ligne a été cochée pendant la comparaison, seul bouton rempli (`frontend/DESIGN.md:177`, « The One Primary Action Rule ») ; « Aucun … ne correspond » passe en bouton texte et disparaît à écart 0, où restent « C'est bon, pareil des deux côtés » et « Laisser comme ça ». Avant toute coche, boutons inchangés.
