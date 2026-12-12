@@ -566,7 +566,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
 
             @if (simulator.isSimulating()) {
               <div
-                class="flex items-center gap-2 rounded-xl bg-surface-container-low p-3 text-body-small text-on-surface-variant"
+                class="flex items-center gap-2 rounded-panel bg-surface-container-low p-3 text-body-small text-on-surface-variant"
                 data-testid="goal-plan-sim-banner"
               >
                 <mat-icon

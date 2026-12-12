@@ -86,7 +86,7 @@ const SKELETON =
       @if (hasWithdrawalsError() && !editable()) {
         <div
           role="alert"
-          class="flex flex-wrap items-center gap-2 rounded-xl bg-surface-container-low px-4 py-2 text-body-medium text-on-surface-variant"
+          class="flex flex-wrap items-center gap-2 rounded-panel bg-surface-container-low px-4 py-2 text-body-medium text-on-surface-variant"
           data-testid="goal-withdrawals-error"
         >
           <span class="min-w-0 flex-1">
@@ -464,7 +464,7 @@ const SKELETON =
                     </span>
                     @for (tx of m.transactions; track tx.id) {
                       <div
-                        class="flex items-center gap-3 rounded-lg bg-surface-container-high px-3 py-2"
+                        class="flex items-center gap-3 rounded-panel bg-surface-container-high px-3 py-2"
                         data-testid="goal-plan-real-transaction"
                       >
                         <mat-icon

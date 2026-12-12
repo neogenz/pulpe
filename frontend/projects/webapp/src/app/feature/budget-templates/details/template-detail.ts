@@ -129,7 +129,7 @@ import { TemplateLineStore } from './services/template-line-store';
             </h2>
 
             <div
-              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-3xl"
+              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-hero"
               [class.bg-primary-container]="isPositiveBalance()"
               [class.bg-error-container]="!isPositiveBalance()"
             >

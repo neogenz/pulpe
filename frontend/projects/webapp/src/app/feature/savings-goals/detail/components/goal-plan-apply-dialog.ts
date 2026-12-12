@@ -96,7 +96,7 @@ const MAX_DIFF_ROWS = 5;
           @for (row of visibleChanges(); track row.year * 12 + row.month) {
             @if (row.before < 0 || row.after < 0) {
               <li
-                class="flex flex-col gap-2 rounded-xl bg-surface-container-low p-3 text-body-medium"
+                class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3 text-body-medium"
                 data-testid="goal-plan-withdrawal-breakdown"
               >
                 <span class="font-medium text-on-surface">{{
@@ -219,7 +219,7 @@ const MAX_DIFF_ROWS = 5;
       }
       @if (data.verdict) {
         <div
-          class="flex items-start gap-2 rounded-xl bg-financial-savings/10 px-3 py-2.5"
+          class="flex items-start gap-2 rounded-panel bg-financial-savings/10 px-3 py-2.5"
           data-testid="goal-plan-apply-verdict"
         >
           <mat-icon
@@ -249,7 +249,7 @@ const MAX_DIFF_ROWS = 5;
           </h3>
           @for (change of withdrawalChanges(); track periodKey(change)) {
             <div
-              class="flex flex-col gap-2 rounded-xl bg-surface-container-low p-3"
+              class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3"
             >
               <h4
                 class="text-body-medium font-semibold"

@@ -73,7 +73,7 @@ interface TemplatePropagationDialogData {
 
       @if (selectedMode() === 'propagate') {
         <div
-          class="grid grid-cols-[auto_1fr] gap-2 p-3 bg-tertiary-container text-on-tertiary-container! rounded-xl mt-3"
+          class="grid grid-cols-[auto_1fr] gap-2 p-3 bg-tertiary-container text-on-tertiary-container! rounded-panel mt-3"
         >
           <div class="flex items-center">
             <mat-icon class="">info</mat-icon>

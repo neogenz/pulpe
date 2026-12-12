@@ -123,7 +123,7 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
              savings-green/neutral family, never amber/red. -->
         @if (store.hasTarget()) {
           <div
-            class="mt-1 flex items-start gap-2 rounded-xl bg-financial-savings/10 px-3 py-2.5"
+            class="mt-1 flex items-start gap-2 rounded-panel bg-financial-savings/10 px-3 py-2.5"
             data-testid="goal-plan-verdict"
             aria-hidden="true"
           >

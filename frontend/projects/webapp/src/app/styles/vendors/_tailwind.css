@@ -270,6 +270,10 @@
   /* angular material radiuses */
   --radius-corner-extra-large: var(--mat-sys-corner-extra-large);
   --radius-corner-extra-small: var(--mat-sys-corner-extra-small);
+  /* DESIGN.md surface radii: panel 16, card 24, hero 32 (--pulpe-surface-radius-* in styles.scss) */
+  --radius-panel: var(--pulpe-surface-radius-panel);
+  --radius-card: var(--pulpe-surface-radius-card);
+  --radius-hero: var(--pulpe-surface-radius-hero);
   --radius-corner-full: var(--mat-sys-corner-full);
   --radius-corner-large: var(--mat-sys-corner-large);
   --radius-corner-medium: var(--mat-sys-corner-medium);

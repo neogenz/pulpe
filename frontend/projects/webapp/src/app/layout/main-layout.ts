@@ -227,7 +227,7 @@ interface NavigationItem {
           [class.flex-1]="isHandset()"
           [class.p-2]="!isHandset()"
           [class.pt-0]="!isHandset() && !isDemoMode()"
-          [class.rounded-xl]="!isHandset()"
+          [class.rounded-panel]="!isHandset()"
         >
           <!-- The bar itself could never say this. It carried an aria-label, but
                a progressbar's label is read when focus reaches it, and nothing
