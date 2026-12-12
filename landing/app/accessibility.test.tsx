@@ -381,7 +381,10 @@ describe("landing accessibility contracts", () => {
       frDict.home.hero.headline,
       "Tes grosses dépenses, tu les vois venir.",
     );
-    assert.match(frDict.home.hero.subhead, /^Impôts, vacances, Noël : /);
+    assert.match(
+      frDict.home.hero.subhead,
+      /Impôts, vacances, Noël.*te restera chaque mois/,
+    );
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
   });
 
@@ -438,13 +441,53 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("keeps a steady background above the home navigation during scroll", () => {
-    assert.doesNotMatch(globalsCss, /html\[data-scrolled\] header\[data-home/);
-    assert.match(componentSources.page, /<Header [^>]*\bhome\b/);
-    assert.match(
-      getDeclarations('header[data-home="true"]::before'),
-      /env\(safe-area-inset-top\)/,
-    );
+  it("keeps the home capsule solid as the mountain passes behind it", () => {
+    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const bar = html.match(/<header[^>]*><nav[^>]*>/)?.[0] ?? "";
+    assert.match(bar, /rounded-full/);
+    assert.match(bar, /bg-surface/);
+    assert.doesNotMatch(bar, /scrolled:|backdrop-blur/);
+    assert.doesNotMatch(globalsCss, /header\[data-home/);
+  });
+
+  it("links to the app preview from both menus and keeps sign-up in the header", () => {
+    for (const locale of LOCALES) {
+      const html = renderToStaticMarkup(
+        <Home dict={CATALOGS[locale]} locale={locale} />,
+      );
+      const header = html.split("</header>")[0];
+      const path = locale === "fr" ? "/" : "/" + locale;
+      assert.equal(
+        header.split('href="' + path + '#how-it-works"').length - 1,
+        2,
+      );
+      assert.match(header, /<details[^>]*><summary/);
+      assert.ok(header.includes("utm_content=header_commencer"));
+      assert.ok(header.includes("utm_content=mobile_menu_commencer"));
+    }
+  });
+
+  it("shows the iPhone screen with a localized description and marks the result", () => {
+    assert.ok(existsSync("public/screenshots/ios-accueil.webp"));
+    for (const locale of LOCALES) {
+      const dict = CATALOGS[locale];
+      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const setup = html
+        .split('<section id="how-it-works"')[1]
+        .split("</section>")[0];
+      const preview =
+        setup.match(/<img [^>]*ios-accueil\.webp[^>]*>/)?.[0] ?? "";
+      assert.ok(
+        preview.includes('alt="' + dict.home.howItWorks.screenAlt + '"'),
+      );
+      assert.ok(
+        setup.includes(
+          '<mark class="marker-highlight">' +
+            dict.home.howItWorks.steps[2].title +
+            "</mark>",
+        ),
+      );
+    }
   });
 
   it("keeps the liquid-glass navbar readable over page content", () => {

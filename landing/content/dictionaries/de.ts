@@ -77,7 +77,7 @@ const de: Dictionary = {
     hero: {
       headline: "Grosse Ausgaben? Du siehst sie kommen.",
       subhead:
-        "Steuern, Ferien, Weihnachten: Pulpe plant sie im richtigen Monat ein. Du kannst aufatmen.",
+        "Steuern, Ferien, Weihnachten… Pulpe zeigt dir, was dir jeden Monat bleibt.",
       cta: "Budget gratis erstellen",
       ctaShort: "Budget erstellen",
       appStoreCtaShort: "App laden",
@@ -104,7 +104,9 @@ const de: Dictionary = {
     },
 
     howItWorks: {
-      heading: "In wenigen Minuten bereit.",
+      heading: "Dein Budget in drei Schritten.",
+      screenAlt:
+        "Pulpe auf dem iPhone, auf Französisch. Im Dezember sind noch 1’289.50 CHF verfügbar und fünf Ausgaben zu prüfen.",
       steps: [
         {
           title: "Trag einen normalen Monat ein",

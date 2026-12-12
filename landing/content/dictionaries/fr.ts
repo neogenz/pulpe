@@ -117,7 +117,7 @@ const fr = {
     hero: {
       headline: "Tes grosses dépenses, tu les vois venir.",
       subhead:
-        "Impôts, vacances, Noël : Pulpe les place dans le bon mois. Toi, tu respires.",
+        "Impôts, vacances, Noël… Pulpe te montre ce qui te restera chaque mois.",
       cta: "Créer mon budget gratuitement",
       ctaShort: "Créer mon budget",
       appStoreCtaShort: "Télécharger l’app",
@@ -145,7 +145,9 @@ const fr = {
     },
 
     howItWorks: {
-      heading: "Prêt en quelques minutes.",
+      heading: "Ton budget en trois étapes.",
+      screenAlt:
+        "Accueil de Pulpe sur iPhone. En décembre, il reste 1’289.50 CHF à dépenser et cinq dépenses à pointer.",
       steps: [
         {
           title: "Note un mois normal",

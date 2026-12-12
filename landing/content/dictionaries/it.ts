@@ -75,7 +75,7 @@ const it: Dictionary = {
     hero: {
       headline: "Le grandi spese? Le vedi arrivare.",
       subhead:
-        "Tasse, vacanze, Natale: Pulpe le mette nel mese giusto. E tu respiri.",
+        "Tasse, vacanze, Natale… Pulpe ti mostra quanto ti resterà ogni mese.",
       cta: "Crea il mio budget gratis",
       ctaShort: "Crea il mio budget",
       appStoreCtaShort: "Scarica l’app",
@@ -103,7 +103,9 @@ const it: Dictionary = {
     },
 
     howItWorks: {
-      heading: "Bastano pochi minuti.",
+      heading: "Il tuo budget in tre passi.",
+      screenAlt:
+        "Pulpe su iPhone, in francese. A dicembre restano 1’289.50 CHF da spendere e cinque spese da verificare.",
       steps: [
         {
           title: "Inizia con un mese normale",

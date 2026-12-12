@@ -75,7 +75,7 @@ const en: Dictionary = {
     hero: {
       headline: "Big expenses? You’ll see them coming.",
       subhead:
-        "Taxes, holidays, Christmas: Pulpe puts them in the right month. Breathe easy.",
+        "Taxes, holidays, Christmas… See what you’ll have left each month with Pulpe.",
       cta: "Create my budget for free",
       ctaShort: "Create my budget",
       appStoreCtaShort: "Get the app",
@@ -103,7 +103,9 @@ const en: Dictionary = {
     },
 
     howItWorks: {
-      heading: "Ready in minutes.",
+      heading: "Your budget in three steps.",
+      screenAlt:
+        "Pulpe on iPhone, shown in French. In December, 1,289.50 CHF is left to spend and five expenses need checking.",
       steps: [
         {
           title: "Start with a typical month",

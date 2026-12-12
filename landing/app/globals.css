@@ -56,9 +56,6 @@
 }
 
 :root {
-  /* The home header fades into the top of the hero sky, so both use it. */
-  --hero-sky-top: #f1ebe1;
-
   /* Desktop field: chroma only, at 60% of the original. The seven body
      gradients span the whole 7000px page, so a saturation that reads as a
      tint on one section reads as a drench over the document. Lightness and
@@ -377,30 +374,9 @@ h3,
   }
 }
 
-/* Cover the gap above the floating bar so a heading cannot reappear above it. */
-header[data-home="true"]::before {
-  content: "";
-  position: absolute;
-  inset: calc(-0.625rem - env(safe-area-inset-top))
-    calc(-0.625rem - env(safe-area-inset-right)) -12px
-    calc(-0.625rem - env(safe-area-inset-left));
-  background: linear-gradient(
-    var(--hero-sky-top) calc(100% - 12px),
-    transparent
-  );
-  pointer-events: none;
-}
-
-header[data-home="true"] > nav:first-child {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
 .hero-sky {
   background: linear-gradient(
-    var(--hero-sky-top),
+    #f1ebe1,
     #f7f4ef 42%,
     var(--color-background) 85%
   );

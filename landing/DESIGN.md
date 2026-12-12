@@ -224,7 +224,7 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 
 ### Navigation
 
-Sur l’accueil, le logo et le lien de connexion gardent le même fond chaud pendant le défilement. Les liens vers les applications, l’assistant et l’aide se trouvent dans le pied de page. Les autres pages gardent le menu mobile natif et la barre translucide après `20px` de défilement.
+Sur l’accueil, la navigation reste dans une capsule opaque et fixe pendant que le Cervin passe devant le titre. La connexion reste visible. La création du budget se trouve dans la capsule sur grand écran et dans le menu natif sur téléphone. Sur les autres pages, la barre devient translucide après `20px` de défilement.
 
 ### Badges
 
@@ -240,7 +240,7 @@ Le texte de chaque avis est suivi de l’initiale, du nom et de la date. Les tro
 
 ### Avis et prise en main
 
-Les trois témoignages gardent leur auteur, leur date et un extrait surligné en jaune. Sous `1024px`, le début de la carte suivante invite au balayage. La flèche permet aussi de passer d’un avis à l’autre au clavier. Les trois étapes se lisent en liste sur téléphone et en ligne sur grand écran.
+Les trois témoignages gardent leur auteur, leur date et un extrait surligné en jaune. Sous `1024px`, le début de la carte suivante invite au balayage. La flèche permet aussi de passer d’un avis à l’autre au clavier. La capture de Pulpe sur iPhone précède les trois étapes sur téléphone et les accompagne à droite sur grand écran. Le surligneur vert souligne le résultat de la troisième étape.
 
 ### Hero au Cervin
 
