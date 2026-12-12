@@ -323,18 +323,21 @@ export default class BudgetListPage {
   }
 
   // The new tile can sit in another year tab or far down a phone screen.
+  // A tab's content is attached a few frames after the selection, so wait for the tile.
   #showCreatedMonth(monthYear: Date): void {
     this.state.setSelectedYear(monthYear.getFullYear());
-    afterNextRender(
-      () => {
-        const tile = document.querySelector<HTMLElement>(
-          `[data-year="${monthYear.getFullYear()}"] [data-testid="month-tile-${monthYear.getMonth() + 1}"]`,
-        );
-        tile?.scrollIntoView({ block: 'center' });
-        tile?.classList.add('pulpe-item-enter');
-      },
-      { injector: this.#injector },
-    );
+    const selector = `[data-year="${monthYear.getFullYear()}"] [data-testid="month-tile-${monthYear.getMonth() + 1}"]`;
+    let framesLeft = 60;
+    const reveal = (): void => {
+      const tile = document.querySelector<HTMLElement>(selector);
+      if (!tile) {
+        if (--framesLeft > 0) requestAnimationFrame(reveal);
+        return;
+      }
+      tile.scrollIntoView({ block: 'center' });
+      tile.classList.add('pulpe-item-enter');
+    };
+    requestAnimationFrame(reveal);
   }
 
   async openCreateBudgetDialog(): Promise<void> {

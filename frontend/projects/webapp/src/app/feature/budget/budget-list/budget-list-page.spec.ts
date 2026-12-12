@@ -190,6 +190,30 @@ describe('BudgetListPage', () => {
       expect(mockStore.setSelectedYear).toHaveBeenCalledWith(2027);
     });
 
+    it('scrolls to the new tile once its year tab has rendered', async () => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+      const scrollIntoView = vi.fn();
+      HTMLElement.prototype.scrollIntoView = scrollIntoView;
+      dialogOpen.mockReturnValue({
+        afterClosed: () =>
+          of({ success: true, data: { monthYear: new Date(2027, 5, 1) } }),
+      });
+
+      await component.openCreateBudgetDialogForMonth(6, 2026);
+      vi.advanceTimersByTime(50);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      document.body.innerHTML =
+        '<div data-year="2027"><div data-testid="month-tile-6"></div></div>';
+      vi.advanceTimersByTime(50);
+      vi.useRealTimers();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(
+        document.querySelector('[data-testid="month-tile-6"]')?.className,
+      ).toContain('pulpe-item-enter');
+    });
+
     it('keeps the current tab when the dialog is dismissed', async () => {
       dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
 

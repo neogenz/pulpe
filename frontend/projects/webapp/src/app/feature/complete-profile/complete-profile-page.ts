@@ -295,7 +295,7 @@ import {
 
                 <!-- Handset: the preview above is tall, so the action stays in reach. -->
                 <div
-                  class="sticky bottom-0 z-10 mt-10 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface sm:mx-0 sm:px-0 lg:static lg:p-0 lg:bg-transparent"
+                  class="sticky bottom-0 min-[600px]:bottom-[-1.5rem] md:bottom-[-2rem] z-10 mt-10 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface sm:mx-0 sm:px-0 lg:static lg:p-0 lg:bg-transparent"
                 >
                   <div
                     aria-hidden="true"
