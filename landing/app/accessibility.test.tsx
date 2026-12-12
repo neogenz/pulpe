@@ -667,22 +667,27 @@ describe("landing accessibility contracts", () => {
       getDeclarations("html"),
       /background-color:\s*var\(--color-surface-alt\)/,
     );
-    assert.doesNotMatch(
-      getDeclarations("body"),
-      /padding-top:\s*env\(safe-area-inset-top\)/,
-    );
     // Sur iPad et iPhone Duo, Safari fait varier l'encart du haut par paliers
-    // pendant que sa barre se replie : le header, l'accroche épinglée et la
-    // marge du hero qui le suivraient sauteraient en plein défilement.
-    assert.doesNotMatch(componentSources.hero, /--intro-top:[^\]]*env\(/);
-    assert.doesNotMatch(globalsCss, /--pin-top:[^;]*env\(/);
+    // pendant que sa barre se replie : une marge, le header ou l'accroche
+    // épinglée qui le suivraient sauteraient en plein défilement. Seul le
+    // panneau du menu y a droit, car il bloque le défilement de la page.
+    const topInsetFiles = ["app", "components", "lib"].flatMap((dir) =>
+      readdirSync(new URL(`../${dir}/`, import.meta.url), { recursive: true })
+        .map(String)
+        .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\./.test(file))
+        .flatMap((file) =>
+          (
+            readFileSync(
+              new URL(`../${dir}/${file}`, import.meta.url),
+              "utf8",
+            ).match(/env\(safe-area-inset-top\)/g) ?? []
+          ).map(() => `${dir}/${file}`),
+        ),
+    );
+    assert.deepEqual(topInsetFiles, ["components/sections/Header.tsx"]);
     assert.match(
       getDeclarations(".hero-sky"),
       /padding-top: var\(--intro-top\)/,
-    );
-    assert.match(
-      componentSources.header,
-      /<header className="fixed [^"]*top-\[0\.625rem\]/,
     );
     assert.match(
       globalsCss,
