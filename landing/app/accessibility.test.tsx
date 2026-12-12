@@ -488,7 +488,7 @@ describe("landing accessibility contracts", () => {
     const source = componentSources.howItWorks;
     assert.match(
       source,
-      /src="\/screenshots\/ios-accueil\.webp"[^/]*className=\{`not-ios:hidden \$\{PHONE_FRAME\}`\}/,
+      /"contents not-ios:hidden">\s*<ThemedImage\s+src="\/screenshots\/ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
     );
     assert.match(
       source,
@@ -496,7 +496,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       source,
-      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp[^/]*className="absolute /,
+      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className="absolute /,
     );
     assert.match(
       source,
@@ -504,6 +504,7 @@ describe("landing accessibility contracts", () => {
     );
     for (const file of [
       "ios-accueil",
+      "ios-accueil-sombre",
       "web-accueil",
       "web-accueil-sombre",
       "web-accueil-mobile",
@@ -545,14 +546,16 @@ describe("landing accessibility contracts", () => {
       const alts = [
         ...figure.matchAll(/<img src="[^"]*\/([\w-]+)\.webp" alt="([^"]*)"/g),
       ].map(([, file, alt]) => `${file}: ${alt}`);
-      // The web app pictures come in pairs, light then dark.
+      // Every app picture comes in a pair, light then dark.
       assert.deepEqual(alts, [
         `ios-accueil: ${howItWorks.screenAlt}`,
+        `ios-accueil-sombre: ${howItWorks.screenAlt}`,
         `web-accueil-mobile: ${howItWorks.webScreenAlt}`,
         `web-accueil-mobile-sombre: ${howItWorks.webScreenAlt}`,
         `web-accueil: ${howItWorks.webScreenAlt}`,
         `web-accueil-sombre: ${howItWorks.webScreenAlt}`,
         `ios-accueil: ${howItWorks.screenAlt}`,
+        `ios-accueil-sombre: ${howItWorks.screenAlt}`,
       ]);
       assert.ok(
         setup.includes(

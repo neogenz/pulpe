@@ -149,7 +149,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Thème sombre
 
-Le landing suit le réglage clair ou sombre de l'appareil, comme l'app web. En sombre, les mêmes tokens prennent les valeurs de la **Nuit alpine** : fond `#0d131a`, surfaces `#151d26`, texte `#e4e9ee` et `#a9b5c0`. Le bleu nuit prolonge le ciel des illustrations de nuit. Les verts sont ceux du thème sombre de l'app : `#7edb83` pour le vert principal, avec une encre `on-primary` vert foncé sur les boutons, car le blanc n'atteint pas le contraste AA sur un vert clair. Le grand panneau vert passe en vert profond (`panel` / `on-panel`) pour ne pas éblouir. Le Cervin passe de nuit, dans la même saison, et les captures de l'app web passent en sombre. La capture iPhone reste claire.
+Le landing suit le réglage clair ou sombre de l'appareil, comme l'app web. En sombre, les mêmes tokens prennent les valeurs de la **Nuit alpine** : fond `#0d131a`, surfaces `#151d26`, texte `#e4e9ee` et `#a9b5c0`. Le bleu nuit prolonge le ciel des illustrations de nuit. Les verts sont ceux du thème sombre de l'app : `#7edb83` pour le vert principal, avec une encre `on-primary` vert foncé sur les boutons, car le blanc n'atteint pas le contraste AA sur un vert clair. Le grand panneau vert passe en vert profond (`panel` / `on-panel`) pour ne pas éblouir. Le Cervin passe de nuit, dans la même saison, et les captures de l'app web et de l'app iPhone passent en sombre. Les deux versions d'une capture montrent le même compte, le même jour.
 
 **The Same-Path Rule.** Une illustration de nuit garde le cadrage, la silhouette et le chemin de son image de jour, au pixel près, pour réutiliser les mesures de `lib/heroTrails.json`. Une image qui s'en écarte est refusée ou remesurée.
 

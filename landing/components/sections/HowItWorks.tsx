@@ -5,7 +5,7 @@ import type { Dictionary } from "@/content/dictionary";
 const PHONE_FRAME =
   "w-60 max-w-[clamp(13rem,30svh,15rem)] rounded-[2.25rem] ring-2 ring-text/55 shadow-screenshot md:w-full md:max-w-none";
 
-// The web app follows the system theme, and so do its pictures. Both stay
+// The apps follow the system theme, and so do their pictures. Both stay
 // lazy, so the browser downloads only the one on screen.
 function ThemedImage({
   darkSrc,
@@ -84,13 +84,16 @@ export function HowItWorks({
               {dict.webScreenCaption}
             </span>
           </figcaption>
-          <Image
-            src="/screenshots/ios-accueil.webp"
-            alt={dict.screenAlt}
-            width={540}
-            height={1174}
-            className={`not-ios:hidden ${PHONE_FRAME}`}
-          />
+          <div className="contents not-ios:hidden">
+            <ThemedImage
+              src="/screenshots/ios-accueil.webp"
+              darkSrc="/screenshots/ios-accueil-sombre.webp"
+              alt={dict.screenAlt}
+              width={540}
+              height={1174}
+              className={PHONE_FRAME}
+            />
+          </div>
           <div className="contents ios:hidden lg:hidden">
             <ThemedImage
               src="/screenshots/web-accueil-mobile.webp"
@@ -125,8 +128,9 @@ export function HowItWorks({
                 className="w-full"
               />
             </div>
-            <Image
+            <ThemedImage
               src="/screenshots/ios-accueil.webp"
+              darkSrc="/screenshots/ios-accueil-sombre.webp"
               alt={dict.screenAlt}
               width={540}
               height={1174}
