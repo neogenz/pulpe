@@ -363,7 +363,7 @@ import { SettingsDialogService } from './settings-dialog.service';
                 </div>
                 <button
                   matButton="outlined"
-                  class="shrink-0"
+                  class="pulpe-button-48 shrink-0"
                   [attr.aria-label]="'settings.changePasswordTitle' | transloco"
                   data-testid="change-password-button"
                   (click)="onChangePassword()"
@@ -387,7 +387,7 @@ import { SettingsDialogService } from './settings-dialog.service';
               </div>
               <button
                 matButton="outlined"
-                class="shrink-0"
+                class="pulpe-button-48 shrink-0"
                 [attr.aria-label]="'settings.changePin.title' | transloco"
                 data-testid="change-pin-button"
                 (click)="onChangePin()"
