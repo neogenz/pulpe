@@ -69,7 +69,9 @@ import { UserSettingsStore } from '@core/user-settings';
               {{ goal().name }}
             </h2>
             <!-- The whole card is the link: the arrow replaces the open row on a phone. -->
-            <mat-icon aria-hidden="true" class="shrink-0 text-primary sm:hidden"
+            <mat-icon
+              aria-hidden="true"
+              class="shrink-0 text-primary! sm:hidden!"
               >arrow_forward</mat-icon
             >
           </div>

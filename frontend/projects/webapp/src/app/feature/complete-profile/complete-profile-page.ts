@@ -64,6 +64,20 @@ import {
   providers: [CompleteProfileStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    /* Outside the CDK Handset range the padded shell panel scrolls, so the bar
+       cancels its padding; on a handset (landscape phones included) the document
+       scrolls and has none to cancel. */
+    @media (min-width: 600px) and (orientation: portrait) {
+      .step-cta {
+        bottom: -1.5rem;
+      }
+    }
+    @media (min-width: 768px) and (orientation: portrait), (min-width: 960px) {
+      .step-cta {
+        bottom: -2rem;
+      }
+    }
+
     .currency-tile {
       transition:
         border-color var(--pulpe-motion-base) var(--pulpe-ease-emphasized),
@@ -295,7 +309,7 @@ import {
 
                 <!-- Handset: the preview above is tall, so the action stays in reach. -->
                 <div
-                  class="sticky bottom-0 min-[600px]:bottom-[-1.5rem] md:bottom-[-2rem] z-10 mt-10 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface sm:mx-0 sm:px-0 lg:static lg:p-0 lg:bg-transparent"
+                  class="step-cta sticky bottom-0 z-10 mt-10 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface sm:mx-0 sm:px-0 lg:static lg:p-0 lg:bg-transparent"
                 >
                   <div
                     aria-hidden="true"
