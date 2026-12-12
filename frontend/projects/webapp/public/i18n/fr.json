@@ -1863,8 +1863,6 @@
       "liveDeficitAnnouncement": "Déficit de {{ amount }} {{ currency }} à équilibrer"
     },
     "stepperAriaLabel": "Étape {{ current }} sur {{ total }}",
-    "stepYou": "Toi",
-    "stepYourExpenses": "Tes charges",
     "step1Intro": "Trois infos pour démarrer. On s'occupe du reste.",
     "currencyLabel": "Ta devise",
     "currencyHint": "Modifiable plus tard depuis les paramètres",

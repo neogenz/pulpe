@@ -1863,8 +1863,6 @@
       "liveDeficitAnnouncement": "Ammanco di {{ amount }} {{ currency }} da pareggiare"
     },
     "stepperAriaLabel": "Passaggio {{ current }} di {{ total }}",
-    "stepYou": "Tu",
-    "stepYourExpenses": "Le tue spese fisse",
     "step1Intro": "Tre dati per partire. Al resto pensiamo noi.",
     "currencyLabel": "La tua valuta",
     "currencyHint": "Modificabile dopo dalle impostazioni",

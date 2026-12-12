@@ -331,6 +331,20 @@ body {
   }
 }
 
+.pulpe-inline-signin,
+.pulpe-hit-area {
+  position: relative;
+}
+
+// Text links are small on phones: an invisible 44px zone around them keeps
+// the underline where it is and still gives a thumb enough room.
+.pulpe-inline-signin::after,
+.pulpe-hit-area::after {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+
 .pulpe-inline-signin {
   display: inline-flex;
   align-items: center;

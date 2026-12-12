@@ -1863,8 +1863,6 @@
       "liveDeficitAnnouncement": "Fehlbetrag von {{ amount }} {{ currency }} auszugleichen"
     },
     "stepperAriaLabel": "Schritt {{ current }} von {{ total }}",
-    "stepYou": "Du",
-    "stepYourExpenses": "Deine Fixkosten",
     "step1Intro": "Drei Angaben zum Start. Den Rest übernehmen wir.",
     "currencyLabel": "Deine Währung",
     "currencyHint": "Später in den Einstellungen änderbar",

@@ -35,6 +35,7 @@ import {
   recoveryKeyValidators,
   formatRecoveryKeyInput,
 } from '@core/validators';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 import {
@@ -56,6 +57,7 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
     MatProgressSpinnerModule,
     MatSnackBarModule,
     RouterLink,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     TranslocoPipe,
@@ -96,19 +98,12 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
           <span>{{ 'common.back' | transloco }}</span>
         </button>
 
-        <div class="text-center mb-8">
-          <mat-icon class="text-6xl! w-auto! h-auto! text-primary!"
-            >key</mat-icon
-          >
-          <h1
-            class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-          >
-            {{ 'auth.recoverVaultCode.title' | transloco }}
-          </h1>
-          <p class="text-body-large text-on-surface-variant">
-            {{ 'auth.recoverVaultCode.subtitle' | transloco }}
-          </p>
-        </div>
+        <pulpe-entry-header
+          class="mt-4"
+          icon="key"
+          [title]="'auth.recoverVaultCode.title' | transloco"
+          [subtitle]="'auth.recoverVaultCode.subtitle' | transloco"
+        />
 
         <form
           [formGroup]="form"

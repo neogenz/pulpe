@@ -1863,8 +1863,6 @@
       "liveDeficitAnnouncement": "Shortfall of {{ amount }} {{ currency }} to balance out"
     },
     "stepperAriaLabel": "Step {{ current }} of {{ total }}",
-    "stepYou": "You",
-    "stepYourExpenses": "Your bills",
     "step1Intro": "Three details to start. We'll handle the rest.",
     "currencyLabel": "Your currency",
     "currencyHint": "You can change it later in the settings",

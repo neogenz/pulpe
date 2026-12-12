@@ -96,45 +96,12 @@ import {
               class="block w-full max-w-md"
               [currentStep]="3"
             />
-            <div
-              class="flex items-center justify-center gap-3"
-              role="group"
-              [attr.aria-label]="
+            <p class="text-label-medium text-on-surface-variant">
+              {{
                 'completeProfile.stepperAriaLabel'
                   | transloco: { current: currentStep(), total: 2 }
-              "
-            >
-              @for (step of stepperSteps; track step.number; let i = $index) {
-                @if (i > 0) {
-                  <div
-                    class="h-px w-10 bg-outline-variant/60"
-                    aria-hidden="true"
-                  ></div>
-                }
-                <div
-                  class="stepper-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full transition-colors duration-(--pulpe-motion-base) ease-standard"
-                  [class.bg-primary]="currentStep() === step.number"
-                  [class.text-on-primary]="currentStep() === step.number"
-                  [class.bg-surface-container]="currentStep() !== step.number"
-                  [class.text-on-surface-variant]="
-                    currentStep() !== step.number
-                  "
-                  [attr.aria-current]="
-                    currentStep() === step.number ? 'step' : null
-                  "
-                >
-                  <span
-                    class="text-label-small font-semibold tabular-nums opacity-80"
-                    aria-hidden="true"
-                  >
-                    {{ step.number }}
-                  </span>
-                  <span class="text-label-medium font-medium">
-                    {{ step.labelKey | transloco }}
-                  </span>
-                </div>
-              }
-            </div>
+              }}
+            </p>
           </div>
 
           <!-- Step 1: split layout with live preview -->
@@ -177,10 +144,10 @@ import {
                         @let meta = currencyMetadata[currency];
                         @let isSelected = selectedCurrency() === currency;
                         <label
-                          class="currency-tile group flex items-center gap-3 px-4 py-3 rounded-2xl border-2 text-left transition-colors duration-(--pulpe-motion-base) ease-emphasized focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+                          class="currency-tile group relative flex items-center gap-3 px-4 py-3 rounded-2xl border-2 text-left focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
                           [class.border-primary]="isSelected"
-                          [class.bg-primary-container]="isSelected"
-                          [class.text-on-primary-container]="isSelected"
+                          [class.bg-surface-container-high]="isSelected"
+                          [class.text-on-surface]="isSelected"
                           [class.border-outline-variant]="!isSelected"
                           [class.bg-surface-container-low]="!isSelected"
                           [class.hover:border-outline]="!isSelected"
@@ -209,7 +176,7 @@ import {
                             >
                           </span>
                           <mat-icon
-                            class="currency-tile-check ml-auto shrink-0 transition-opacity duration-(--pulpe-motion-base)"
+                            class="currency-tile-check absolute top-1.5 right-1.5 text-primary transition-opacity duration-(--pulpe-motion-base)"
                             [class.opacity-100]="isSelected"
                             [class.opacity-0]="!isSelected"
                             aria-hidden="true"
@@ -326,7 +293,14 @@ import {
                   [isReady]="store.isStep1Valid()"
                 />
 
-                <div class="mt-10 w-full flex flex-col items-stretch gap-4">
+                <!-- Handset: the preview above is tall, so the action stays in reach. -->
+                <div
+                  class="sticky bottom-0 z-10 mt-10 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface sm:mx-0 sm:px-0 lg:static lg:p-0 lg:bg-transparent"
+                >
+                  <div
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-[linear-gradient(to_bottom,transparent,var(--mat-sys-surface))] lg:hidden"
+                  ></div>
                   <button
                     matButton="filled"
                     class="w-full h-14 text-title-medium rounded-2xl"
@@ -341,15 +315,15 @@ import {
                       }
                     </span>
                   </button>
+                </div>
 
-                  <div
-                    class="inline-flex self-center items-center gap-2 px-4 py-2 rounded-full border border-outline-variant/20"
-                  >
-                    <mat-icon class="text-tertiary !text-lg">shield</mat-icon>
-                    <span class="text-label-medium text-on-surface-variant">
-                      {{ 'completeProfile.privateData' | transloco }}
-                    </span>
-                  </div>
+                <div
+                  class="mt-4 inline-flex self-center items-center gap-2 px-4 py-2 rounded-full border border-outline-variant/20"
+                >
+                  <mat-icon class="text-tertiary !text-lg">shield</mat-icon>
+                  <span class="text-label-medium text-on-surface-variant">
+                    {{ 'completeProfile.privateData' | transloco }}
+                  </span>
                 </div>
               </div>
 
@@ -411,7 +385,7 @@ import {
                       {{ 'completeProfile.summary.income' | transloco }}
                     </span>
                     <span
-                      class="text-body-medium text-on-surface ph-no-capture"
+                      class="text-body-medium text-on-surface ph-no-capture tabular-nums"
                     >
                       {{
                         summary.income
@@ -424,7 +398,7 @@ import {
                       {{ 'completeProfile.summary.committed' | transloco }}
                     </span>
                     <span
-                      class="text-body-medium text-on-surface-variant ph-no-capture"
+                      class="text-body-medium text-on-surface-variant ph-no-capture tabular-nums"
                     >
                       {{
                         summary.committed
@@ -437,7 +411,7 @@ import {
                       {{ 'completeProfile.summary.available' | transloco }}
                     </span>
                     <span
-                      class="text-title-medium font-bold ph-no-capture"
+                      class="text-title-medium font-bold ph-no-capture tabular-nums"
                       [class.text-primary]="isSurplus"
                       [class.text-on-surface]="!isSurplus"
                     >
@@ -956,10 +930,6 @@ export default class CompleteProfilePage {
   protected readonly maxCustomTransactions = MAX_CUSTOM_TRANSACTIONS;
   protected readonly currencies = SUPPORTED_CURRENCIES;
   protected readonly currencyMetadata = CURRENCY_METADATA;
-  protected readonly stepperSteps = [
-    { number: 1 as const, labelKey: 'completeProfile.stepYou' },
-    { number: 2 as const, labelKey: 'completeProfile.stepYourExpenses' },
-  ];
   protected readonly currentMonthLabel = new Date().toLocaleDateString(
     this.#locale,
     { month: 'long' },

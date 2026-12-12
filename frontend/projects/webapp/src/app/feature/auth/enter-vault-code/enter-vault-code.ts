@@ -29,6 +29,7 @@ import { AuthSessionService } from '@core/auth/auth-session.service';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LogoutDialog } from '@ui/dialogs/logout-dialog';
 import { PostHogService } from '@core/analytics';
@@ -44,6 +45,7 @@ import { PostHogService } from '@core/analytics';
     MatCheckboxModule,
     SpinnerComponent,
     RouterLink,
+    EntryHeader,
     ErrorAlert,
     TranslocoPipe,
   ],
@@ -53,23 +55,11 @@ import { PostHogService } from '@core/analytics';
       class="pulpe-entry-card w-full max-w-md"
       data-testid="enter-vault-code-page"
     >
-      <div
-        class="flex items-center gap-4 mb-7 pb-5 border-b border-outline-variant"
-      >
-        <mat-icon class="text-[40px]! w-10! h-10! leading-none! text-primary!"
-          >lock_open</mat-icon
-        >
-        <div class="min-w-0 flex-1">
-          <h1
-            class="text-headline-medium font-bold text-on-surface leading-tight mb-0.5"
-          >
-            {{ 'auth.vaultCode.enterTitle' | transloco }}
-          </h1>
-          <p class="text-body-medium text-on-surface-variant">
-            {{ 'auth.vaultCode.enterSubtitle' | transloco }}
-          </p>
-        </div>
-      </div>
+      <pulpe-entry-header
+        icon="lock_open"
+        [title]="'auth.vaultCode.enterTitle' | transloco"
+        [subtitle]="'auth.vaultCode.enterSubtitle' | transloco"
+      />
 
       <!-- ngSubmit kept as keyboard a11y fallback (Enter key); auto-submit fires via valueChanges -->
       <form
@@ -155,7 +145,7 @@ import { PostHogService } from '@core/analytics';
         <div class="text-center mt-2">
           <a
             [routerLink]="['/', ROUTES.RECOVER_VAULT_CODE]"
-            class="text-body-small text-primary hover:underline"
+            class="pulpe-hit-area text-body-small text-primary hover:underline"
             data-testid="lost-code-link"
           >
             {{ 'auth.vaultCode.lostCode' | transloco }}
