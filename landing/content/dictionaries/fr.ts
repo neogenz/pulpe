@@ -91,7 +91,7 @@ const fr = {
       howItWorks: "Comment ça marche",
       platforms: "Applications",
       support: "Aide",
-      whyFree: "Pourquoi c’est gratuit",
+      whyFree: "Qui a créé Pulpe ?",
     },
   },
 
@@ -117,7 +117,7 @@ const fr = {
     hero: {
       headline: "Tes grosses dépenses, tu les vois venir.",
       subhead:
-        "Impôts, vacances, Noël… Pulpe te montre ce qui te restera chaque mois.",
+        "Prépare ton budget sur l’année et vois ce qui te reste à dépenser chaque mois.",
       cta: "Créer mon budget gratuitement",
       ctaShort: "Créer mon budget",
       appStoreCtaShort: "Télécharger l’app",
@@ -125,7 +125,8 @@ const fr = {
       demoCta: "Essayer sans compte",
       sceneAlt:
         "Un chemin de montagne mène au pied du Cervin, éclairé par la lumière du soir.",
-      trailStart: "Ton année commence ici",
+      trailStart: "D’habitude, il reste",
+      trailStartShort: "Reste habituel",
       trailLeftShort: "Reste",
     },
 
@@ -147,19 +148,23 @@ const fr = {
     howItWorks: {
       heading: "Ton budget en trois étapes.",
       screenAlt:
-        "Accueil de Pulpe sur iPhone. En décembre, il reste 1’289.50 CHF à dépenser et cinq dépenses à pointer.",
+        "En décembre, il reste 1’289.50 CHF à dépenser et cinq opérations à pointer.",
+      screenCaption: "Un autre budget sur iPhone",
       steps: [
         {
-          title: "Note un mois normal",
-          description: "Ton salaire, ton loyer, tes factures fixes.",
+          title: "Crée ton mois type",
+          description:
+            "Note ton salaire, ton loyer et tes factures dans un modèle. Réutilise-le chaque mois.",
         },
         {
-          title: "Ajoute les grosses dépenses",
-          description: "Impôts, vacances, Noël, dans leur mois.",
+          title: "Prévois les grosses dépenses",
+          description:
+            "Ajoute une dépense ponctuelle, comme les impôts en juillet. Fixe un objectif d’épargne pour ta prochaine voiture.",
         },
         {
-          title: "Vois combien il te restera",
-          description: "Chaque mois, à l’avance. Tu ajustes avant, pas après.",
+          title: "Vois ce qui te reste à dépenser",
+          description:
+            "Note tes achats au fil du mois. Pointe-les pour confirmer qu’ils sont passés sur ton compte.",
         },
       ],
     },
@@ -187,9 +192,9 @@ const fr = {
         "Le projet est gratuit aujourd’hui, sans publicité ni abonnement. Son code reste public pour que tu puisses vérifier son fonctionnement.",
       ],
       sourceLink: "Voir le code source",
-      heading: "Gratuit. Pour de vrai.",
+      heading: "Pourquoi j’ai créé Pulpe",
       intro:
-        "Je m’appelle Maxime. J’ai créé Pulpe pour arrêter de tenir mes tableurs à jour. Pas de pub, pas d’abonnement et",
+        "Je m’appelle Maxime. Je voulais voir ce qui me resterait les mois suivants sans passer autant de temps sur mes tableurs. L’app est gratuite, sans pub ni abonnement, et",
       publicCode: "le code est public",
       promises: [
         "Tes montants sont chiffrés",
@@ -199,8 +204,7 @@ const fr = {
     },
 
     closing: {
-      heading: "Commence par un mois normal.",
-      result: "Pulpe prépare le reste.",
+      heading: "Commence par ton mois type.",
       note: "Gratuit, sans pub, créé en Suisse.",
     },
 

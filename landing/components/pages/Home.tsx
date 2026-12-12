@@ -40,8 +40,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
           <Container>
             <div className="rounded-3xl bg-primary px-5 py-9 text-center text-white sm:rounded-[32px] sm:py-14 lg:py-16">
               <h2 className="mx-auto max-w-[34ch] text-[clamp(1.5rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.035em]">
-                {home.closing.heading}{" "}
-                <span className="sm:block">{home.closing.result}</span>
+                {home.closing.heading}
               </h2>
               <SignupCta
                 locale={locale}

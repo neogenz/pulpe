@@ -6,7 +6,12 @@ import { formatMoney } from "@/lib/amount";
 import type { HeroFormat, labelSpots, Season } from "@/lib/heroSeason";
 import type { Locale } from "@/lib/i18n";
 import { useVisitorCurrency } from "@/lib/visitorCurrency";
-import { MONTH_AVAILABLE, monthNames, ONE_OFFS } from "@/lib/yearPlan";
+import {
+  FULL_MONTH,
+  MONTH_AVAILABLE,
+  monthNames,
+  ONE_OFFS,
+} from "@/lib/yearPlan";
 
 const SIZES = { wide: "0 0 1536 864", phone: "0 0 864 1536" };
 // Width of the mask that uncovers the line, wider than the line itself; the
@@ -298,7 +303,11 @@ export function HeroMountain({
         ))}
         <div>
           <div className="hero-pin hero-pin-start">
-            <div className="hero-tag">{dict.trailStart}</div>
+            <div className="hero-tag">
+              <span className="hero-long">{dict.trailStart}</span>
+              <span className="hero-short">{dict.trailStartShort}</span>{" "}
+              {formatMoney(FULL_MONTH, currency)}
+            </div>
             <i className="hero-stem" />
           </div>
           {MONTHS.map((month) => {
@@ -308,8 +317,7 @@ export function HeroMountain({
               <div key={month} className="hero-pin">
                 <div className="hero-tag">
                   <span className="hero-long">
-                    <b>{longMonths[month]}</b> · {what}{" "}
-                    {formatMoney(oneOff.amount, currency)}
+                    <b>{longMonths[month]}</b> · {what}
                   </span>
                   <span className="hero-short">
                     {/* German capitalises its nouns, and Christmas is a name
@@ -318,7 +326,8 @@ export function HeroMountain({
                     {locale === "de" || oneOff.kind === "christmas"
                       ? what
                       : what.toLocaleLowerCase(locale)}
-                  </span>
+                  </span>{" "}
+                  {formatMoney(oneOff.amount, currency)}
                   <strong>
                     <span className="hero-long">{yearBoardDict.left} </span>
                     <span className="hero-short hero-short-left">

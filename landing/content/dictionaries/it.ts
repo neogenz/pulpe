@@ -49,7 +49,7 @@ const it: Dictionary = {
       howItWorks: "Come funziona",
       platforms: "App",
       support: "Aiuto",
-      whyFree: "Perché è gratis",
+      whyFree: "Chi ha creato Pulpe?",
     },
   },
 
@@ -75,7 +75,7 @@ const it: Dictionary = {
     hero: {
       headline: "Le grandi spese? Le vedi arrivare.",
       subhead:
-        "Tasse, vacanze, Natale… Pulpe ti mostra quanto ti resterà ogni mese.",
+        "Prepara il budget per tutto l’anno e vedi quanto ti resta da spendere ogni mese.",
       cta: "Crea il mio budget gratis",
       ctaShort: "Crea il mio budget",
       appStoreCtaShort: "Scarica l’app",
@@ -83,7 +83,8 @@ const it: Dictionary = {
       demoCta: "Prova senza account",
       sceneAlt:
         "Un sentiero di montagna porta ai piedi del Cervino, nella luce della sera.",
-      trailStart: "Il tuo anno inizia qui",
+      trailStart: "Di solito restano",
+      trailStartShort: "Di solito",
       trailLeftShort: "Restano",
     },
 
@@ -105,20 +106,23 @@ const it: Dictionary = {
     howItWorks: {
       heading: "Il tuo budget in tre passi.",
       screenAlt:
-        "Pulpe su iPhone, in francese. A dicembre restano 1’289.50 CHF da spendere e cinque spese da verificare.",
+        "Pulpe in francese. A dicembre restano 1’289.50 CHF da spendere e cinque movimenti da verificare.",
+      screenCaption: "Un altro budget su iPhone",
       steps: [
         {
-          title: "Inizia con un mese normale",
-          description: "Lo stipendio, l’affitto e le bollette fisse.",
-        },
-        {
-          title: "Aggiungi le spese importanti",
-          description: "Imposte, vacanze e Natale nel mese giusto.",
-        },
-        {
-          title: "Vedi quanto ti resterà",
+          title: "Crea il tuo mese tipo",
           description:
-            "Mese per mese, in anticipo. Così puoi fare modifiche per tempo.",
+            "Salva stipendio, affitto e bollette in un modello. Puoi riutilizzarlo ogni mese.",
+        },
+        {
+          title: "Prepara i mesi più cari",
+          description:
+            "Aggiungi le spese occasionali, come le imposte a luglio. Per la tua prossima auto, fissa un obiettivo di risparmio.",
+        },
+        {
+          title: "Vedi quanto ti resta da spendere",
+          description:
+            "Registra i tuoi acquisti man mano che li fai. Quando compaiono sul conto, spuntali in Pulpe.",
         },
       ],
     },
@@ -168,9 +172,9 @@ const it: Dictionary = {
         "Il progetto oggi è gratis, senza pubblicità né abbonamento. Il suo codice resta pubblico perché tu possa verificare come funziona.",
       ],
       sourceLink: "Vedi il codice sorgente",
-      heading: "Gratis. Per davvero.",
+      heading: "Perché ho creato Pulpe",
       intro:
-        "Mi chiamo Maxime. Ho creato Pulpe per smettere di aggiornare i miei fogli di calcolo. Niente pubblicità, niente abbonamenti e",
+        "Mi chiamo Maxime. Volevo vedere quanto mi sarebbe rimasto nei mesi successivi senza passare così tanto tempo sui fogli di calcolo. Pulpe è gratuita, senza pubblicità né abbonamenti, e",
       publicCode: "il codice è pubblico",
       promises: [
         "I tuoi importi sono cifrati",
@@ -180,8 +184,7 @@ const it: Dictionary = {
     },
 
     closing: {
-      heading: "Inizia con un mese normale.",
-      result: "Pulpe prepara il resto.",
+      heading: "Inizia dal tuo mese tipo.",
       note: "Gratis, senza pubblicità, creato in Svizzera.",
     },
 

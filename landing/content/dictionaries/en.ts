@@ -49,7 +49,7 @@ const en: Dictionary = {
       howItWorks: "How it works",
       platforms: "Apps",
       support: "Help",
-      whyFree: "Why it’s free",
+      whyFree: "Who built Pulpe?",
     },
   },
 
@@ -75,7 +75,7 @@ const en: Dictionary = {
     hero: {
       headline: "Big expenses? You’ll see them coming.",
       subhead:
-        "Taxes, holidays, Christmas… See what you’ll have left each month with Pulpe.",
+        "Plan your budget for the year and see what you have left to spend each month.",
       cta: "Create my budget for free",
       ctaShort: "Create my budget",
       appStoreCtaShort: "Get the app",
@@ -83,7 +83,8 @@ const en: Dictionary = {
       demoCta: "Try without an account",
       sceneAlt:
         "A mountain path leads to the foot of the Matterhorn in the evening light.",
-      trailStart: "Your year starts here",
+      trailStart: "Usually left to spend",
+      trailStartShort: "Usually left",
       trailLeftShort: "Left",
     },
 
@@ -105,20 +106,23 @@ const en: Dictionary = {
     howItWorks: {
       heading: "Your budget in three steps.",
       screenAlt:
-        "Pulpe on iPhone, shown in French. In December, 1,289.50 CHF is left to spend and five expenses need checking.",
+        "Pulpe in French. In December, 1,289.50 CHF is left to spend and five entries need checking.",
+      screenCaption: "A different budget on iPhone",
       steps: [
         {
-          title: "Start with a typical month",
-          description: "Add your pay, rent and regular bills.",
-        },
-        {
-          title: "Add the big expenses",
-          description: "Put taxes, holidays and Christmas in the right months.",
-        },
-        {
-          title: "See what you’ll have left",
+          title: "Set up your typical month",
           description:
-            "Check each month ahead of time. Adjust before you spend.",
+            "Save your income, rent and bills in a template. Reuse it each month.",
+        },
+        {
+          title: "Plan for more expensive months",
+          description:
+            "Add a one-off expense, like a tax bill in July. Set a savings goal for your next car.",
+        },
+        {
+          title: "See what you have left to spend",
+          description:
+            "Log purchases as you go. When they show up in your bank account, check them off in Pulpe.",
         },
       ],
     },
@@ -168,9 +172,9 @@ const en: Dictionary = {
         "The project is free today, with no ads and no subscription. Its code stays public so you can check how it works.",
       ],
       sourceLink: "View the source code",
-      heading: "Free. Really.",
+      heading: "Why I built Pulpe",
       intro:
-        "I’m Maxime. I built Pulpe because I was tired of updating spreadsheets. No ads, no subscriptions, and",
+        "I’m Maxime. I wanted to see how much I’d have left in the coming months without spending so much time on spreadsheets. Pulpe is free, with no ads or subscriptions, and",
       publicCode: "the code is public",
       promises: [
         "Your amounts are encrypted",
@@ -180,8 +184,7 @@ const en: Dictionary = {
     },
 
     closing: {
-      heading: "Start with a typical month.",
-      result: "Pulpe plans the rest.",
+      heading: "Start with your typical month.",
       note: "Free to use. No ads. Made in Switzerland.",
     },
 

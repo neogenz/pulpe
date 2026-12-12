@@ -51,7 +51,7 @@ const de: Dictionary = {
       howItWorks: "So funktioniert’s",
       platforms: "Apps",
       support: "Hilfe",
-      whyFree: "Warum gratis",
+      whyFree: "Wer steckt dahinter?",
     },
   },
 
@@ -77,14 +77,15 @@ const de: Dictionary = {
     hero: {
       headline: "Grosse Ausgaben? Du siehst sie kommen.",
       subhead:
-        "Steuern, Ferien, Weihnachten… Pulpe zeigt dir, was dir jeden Monat bleibt.",
+        "Plane dein Budget fürs ganze Jahr und sieh jeden Monat, was dir zum Ausgeben bleibt.",
       cta: "Budget gratis erstellen",
       ctaShort: "Budget erstellen",
       appStoreCtaShort: "App laden",
       reassurance: "Gratis, ohne Werbung · Ohne Bankverbindung",
       demoCta: "Ohne Konto testen",
       sceneAlt: "Ein Bergweg führt im Abendlicht an den Fuss des Matterhorns.",
-      trailStart: "Dein Jahr beginnt hier",
+      trailStart: "Normalerweise bleiben",
+      trailStartShort: "Meist übrig",
       trailLeftShort: "Bleibt",
     },
 
@@ -106,20 +107,23 @@ const de: Dictionary = {
     howItWorks: {
       heading: "Dein Budget in drei Schritten.",
       screenAlt:
-        "Pulpe auf dem iPhone, auf Französisch. Im Dezember sind noch 1’289.50 CHF verfügbar und fünf Ausgaben zu prüfen.",
+        "Pulpe auf Französisch. Im Dezember sind noch 1’289.50 CHF verfügbar und fünf Buchungen zu prüfen.",
+      screenCaption: "Ein anderes Budget auf dem iPhone",
       steps: [
         {
-          title: "Trag einen normalen Monat ein",
-          description: "Dein Lohn, deine Miete und deine festen Rechnungen.",
-        },
-        {
-          title: "Ergänze die grossen Ausgaben",
-          description: "Steuern, Ferien und Weihnachten im passenden Monat.",
-        },
-        {
-          title: "Sieh, was dir übrig bleibt",
+          title: "Erstelle deinen Standardmonat",
           description:
-            "Monat für Monat im Voraus. So kannst du rechtzeitig umplanen.",
+            "Speichere Lohn, Miete und Rechnungen in einer Vorlage. Du kannst sie jeden Monat wiederverwenden.",
+        },
+        {
+          title: "Plane die teureren Monate",
+          description:
+            "Trag einmalige Ausgaben wie die Steuern im Juli ein. Für dein nächstes Auto setzt du ein Sparziel.",
+        },
+        {
+          title: "Sieh, was dir zum Ausgeben bleibt",
+          description:
+            "Erfasse deine Einkäufe laufend. Sobald sie auf deinem Konto erscheinen, hakst du sie in Pulpe ab.",
         },
       ],
     },
@@ -169,9 +173,9 @@ const de: Dictionary = {
         "Das Projekt ist heute gratis, ohne Werbung und ohne Abo. Sein Code bleibt öffentlich, damit du nachprüfen kannst, wie er arbeitet.",
       ],
       sourceLink: "Quellcode ansehen",
-      heading: "Wirklich gratis.",
+      heading: "Warum ich Pulpe entwickelt habe",
       intro:
-        "Ich bin Maxime. Ich habe Pulpe entwickelt, weil ich meine Tabellen nicht mehr ständig nachführen wollte. Keine Werbung, kein Abo und",
+        "Ich bin Maxime. Ich wollte sehen, wie viel mir in den nächsten Monaten bleibt, ohne so viel Zeit mit Tabellen zu verbringen. Pulpe ist gratis, ohne Werbung und ohne Abo, und",
       publicCode: "der Code ist öffentlich",
       promises: [
         "Deine Beträge sind verschlüsselt",
@@ -181,8 +185,7 @@ const de: Dictionary = {
     },
 
     closing: {
-      heading: "Fang mit einem normalen Monat an.",
-      result: "Pulpe plant den Rest.",
+      heading: "Fang mit deinem Standardmonat an.",
       note: "Gratis, ohne Werbung, aus der Schweiz.",
     },
 

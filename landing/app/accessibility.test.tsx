@@ -295,7 +295,8 @@ describe("landing accessibility contracts", () => {
         [...main.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]),
         ["hero", "testimonials", "how-it-works", "why-free", "final-cta"],
       );
-      assert.doesNotMatch(main, /role="radiogroup"|<figure|FAQPage/);
+      assert.doesNotMatch(main, /role="radiogroup"|FAQPage/);
+      assert.equal((main.match(/<figure\b/g) ?? []).length, 1);
       assert.ok(!main.includes(`>${dict.home.yearBoard.title}<`));
       assert.equal((main.match(/<blockquote/g) ?? []).length, 3);
       assert.equal((main.match(/<ol\b/g) ?? []).length, 1);
@@ -343,6 +344,21 @@ describe("landing accessibility contracts", () => {
     );
   });
 
+  it("shows the usual allowance, cost and remainder on every trail", () => {
+    for (const locale of LOCALES) {
+      const dict = CATALOGS[locale];
+      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const trail = html
+        .split('class="hero-pin hero-pin-start"')[1]
+        .split("</section>")[0];
+      const [start, july, december] = trail.split('class="hero-pin"');
+      assert.ok(start.includes(dict.home.hero.trailStartShort));
+      assert.match(start, /1’400\sCHF/);
+      assert.match(july, /900\sCHF[\s\S]*500\sCHF/);
+      assert.match(december, /1’200\sCHF[\s\S]*200\sCHF/);
+    }
+  });
+
   it("tracks the demo in the hero and in the support CTA", () => {
     for (const [source, location] of [
       [componentSources.hero, "hero"],
@@ -383,7 +399,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       frDict.home.hero.subhead,
-      /Impôts, vacances, Noël.*te restera chaque mois/,
+      /budget.*année.*reste à dépenser chaque mois/,
     );
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
   });
@@ -475,8 +491,13 @@ describe("landing accessibility contracts", () => {
       const setup = html
         .split('<section id="how-it-works"')[1]
         .split("</section>")[0];
+      const figure = setup.split("<figure")[1]?.split("</figure>")[0];
+      assert.ok(figure);
+      assert.match(setup, /<\/ol>[\s\S]*<figure/);
+      assert.ok(figure.includes(dict.home.howItWorks.screenCaption));
+      assert.match(figure, /<figcaption[^>]*>[^<]+<\/figcaption>\s*<img/);
       const preview =
-        setup.match(/<img [^>]*ios-accueil\.webp[^>]*>/)?.[0] ?? "";
+        figure.match(/<img [^>]*ios-accueil\.webp[^>]*>/)?.[0] ?? "";
       assert.ok(
         preview.includes('alt="' + dict.home.howItWorks.screenAlt + '"'),
       );
@@ -1272,6 +1293,13 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.whyFree, /import Image from "next\/image"/);
     assert.match(componentSources.whyFree, /src="\/maxime-portrait\.webp"/);
     assert.equal(frDict.home.whyFree.portraitAlt, "Maxime, créateur de Pulpe");
+    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const story = html.split('id="why-free"')[1].split("</section>")[0];
+    assert.match(story, /Maxime.*tableurs.*gratuite.*sans pub ni abonnement/);
+    assert.match(
+      story,
+      /href="https:\/\/github\.com\/neogenz\/pulpe"[^>]*>le code est public<\/a>/,
+    );
   });
 
   it("keeps final conversion copy factual and aligned with metadata", () => {
@@ -1312,7 +1340,15 @@ describe("landing accessibility contracts", () => {
       .match(/combien il te restera/gi)?.length;
     assert.ok((promiseCount ?? 0) <= 1);
 
-    assert.match(frDict.home.howItWorks.steps[2].title, /te restera/);
+    const [template, exceptions, tracking] = frDict.home.howItWorks.steps;
+    assert.match(joined(template), /modèle/i);
+    assert.match(
+      exceptions.description,
+      /dépense ponctuelle.*impôts.*juillet/i,
+    );
+    assert.match(joined([template, exceptions]), /objectif d’épargne/i);
+    assert.match(tracking.title, /te reste à dépenser/);
+    assert.match(tracking.description, /note.*pointe.*compte/i);
   });
 
   it("reuses the landing composition and accordion on the support page", () => {
