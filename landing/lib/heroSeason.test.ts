@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { currentSeason, HERO_TRAILS, labelSpots, seasonOf } from "./heroSeason";
 
@@ -109,5 +110,38 @@ test("the tap shield follows the painted mountains", () => {
       Number(y),
     );
     assert.ok(Math.abs(Math.min(...tops) / 100 - pm) < 0.005, season);
+  }
+});
+
+// A webp with an alpha channel starts with a VP8X chunk: its flags carry the
+// alpha bit and the canvas size follows, each side stored minus one.
+function webpCanvas(file: string) {
+  const bytes = readFileSync(
+    new URL(`../public/hero/${file}.webp`, import.meta.url),
+  );
+  assert.equal(bytes.toString("ascii", 12, 16), "VP8X", file);
+  return {
+    alpha: (bytes[20] & 0x10) !== 0,
+    width: bytes.readUIntLE(24, 3) + 1,
+    height: bytes.readUIntLE(27, 3) + 1,
+  };
+}
+
+// The night pictures reuse the measures of the day ones, so they must keep the
+// same canvas and the cut-out sky.
+test("each season has a night picture with the day canvas and a cut-out sky", () => {
+  for (const season of ["hiver", "printemps", "ete", "automne"] as const) {
+    for (const format of ["desktop", "mobile"] as const) {
+      const day = webpCanvas(`${season}-${format}`);
+      const night = webpCanvas(`${season}-${format}-nuit`);
+      assert.deepEqual(night, day, `${season} ${format}`);
+      assert.ok(night.alpha, `${season} ${format}`);
+      readFileSync(
+        new URL(
+          `../public/hero/${season}-${format}-nuit.avif`,
+          import.meta.url,
+        ),
+      );
+    }
   }
 });

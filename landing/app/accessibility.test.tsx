@@ -307,7 +307,7 @@ describe("landing accessibility contracts", () => {
         assert.ok(main.includes(check));
       assert.match(
         main,
-        /id="final-cta"[\s\S]*bg-primary[\s\S]*data-cta-location="final_cta"/,
+        /id="final-cta"[\s\S]*bg-panel[\s\S]*data-cta-location="final_cta"/,
       );
       assert.match(html, /<\/main><footer[\s\S]*id="platforms"/);
       assert.ok(
@@ -488,21 +488,28 @@ describe("landing accessibility contracts", () => {
     const source = componentSources.howItWorks;
     assert.match(
       source,
-      /src="\/screenshots\/ios-accueil\.webp"[^/]*className=\{`not-ios:hidden \$\{PHONE_FRAME\}`\}/,
+      /"contents not-ios:hidden">\s*<ThemedImage\s+src="\/screenshots\/ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
     );
     assert.match(
       source,
-      /src="\/screenshots\/web-accueil-mobile\.webp"[^/]*className=\{`ios:hidden lg:hidden \$\{PHONE_FRAME\}`\}/,
+      /"contents ios:hidden lg:hidden">\s*<ThemedImage\s+src="\/screenshots\/web-accueil-mobile\.webp"\s+darkSrc="\/screenshots\/web-accueil-mobile-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
     );
     assert.match(
       source,
-      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp[^/]*className="absolute /,
+      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp"\s+darkSrc="\/screenshots\/ios-accueil-sombre\.webp"[^/]*className="absolute /,
     );
     assert.match(
       source,
       /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
     );
-    for (const file of ["ios-accueil", "web-accueil", "web-accueil-mobile"]) {
+    for (const file of [
+      "ios-accueil",
+      "ios-accueil-sombre",
+      "web-accueil",
+      "web-accueil-sombre",
+      "web-accueil-mobile",
+      "web-accueil-mobile-sombre",
+    ]) {
       assert.ok(existsSync(`public/screenshots/${file}.webp`));
     }
     for (const locale of LOCALES) {
@@ -539,11 +546,16 @@ describe("landing accessibility contracts", () => {
       const alts = [
         ...figure.matchAll(/<img src="[^"]*\/([\w-]+)\.webp" alt="([^"]*)"/g),
       ].map(([, file, alt]) => `${file}: ${alt}`);
+      // Every app picture comes in a pair, light then dark.
       assert.deepEqual(alts, [
         `ios-accueil: ${howItWorks.screenAlt}`,
+        `ios-accueil-sombre: ${howItWorks.screenAlt}`,
         `web-accueil-mobile: ${howItWorks.webScreenAlt}`,
+        `web-accueil-mobile-sombre: ${howItWorks.webScreenAlt}`,
         `web-accueil: ${howItWorks.webScreenAlt}`,
+        `web-accueil-sombre: ${howItWorks.webScreenAlt}`,
         `ios-accueil: ${howItWorks.screenAlt}`,
+        `ios-accueil-sombre: ${howItWorks.screenAlt}`,
       ]);
       assert.ok(
         setup.includes(
@@ -558,11 +570,11 @@ describe("landing accessibility contracts", () => {
   it("keeps the liquid-glass navbar readable over page content", () => {
     assert.match(
       componentSources.header,
-      /scrolled:bg-surface\/80 scrolled:shadow-\[0_4px_30px_rgba\(0,0,0,0\.1\)\] scrolled:ring-white\/60 scrolled:backdrop-blur-\[14px\] scrolled:backdrop-saturate-150/,
+      /scrolled:bg-surface\/80 scrolled:shadow-\[0_4px_30px_rgba\(0,0,0,0\.1\)\] scrolled:ring-surface\/60 scrolled:backdrop-blur-\[14px\] scrolled:backdrop-saturate-150/,
     );
     assert.match(
       componentSources.header,
-      /bg-white\/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none/,
+      /bg-surface\/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none/,
     );
     assert.match(
       componentSources.header,
@@ -656,7 +668,7 @@ describe("landing accessibility contracts", () => {
   it("extends the landing into the iOS safe area without hiding the header", () => {
     assert.match(
       componentSources.metadata,
-      /export const rootViewport: Viewport = \{[\s\S]*themeColor: "#eaf6e6"[\s\S]*viewportFit: "cover"/,
+      /export const rootViewport: Viewport = \{[\s\S]*themeColor: \[[\s\S]*"#eaf6e6"[\s\S]*"#14251d"[\s\S]*\],[\s\S]*viewportFit: "cover"/,
     );
     // Les trois documents racines partagent la même fenêtre. Celui qui
     // l'oublierait ne se trahirait que sur un appareil à encoche.

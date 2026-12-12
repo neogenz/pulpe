@@ -18,7 +18,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
     <div className="bg-background">
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:bg-primary focus-visible:text-white focus-visible:px-4 focus-visible:py-2 focus-visible:rounded-lg"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:bg-primary focus-visible:text-on-primary focus-visible:px-4 focus-visible:py-2 focus-visible:rounded-lg"
       >
         {dict.common.skipToContent}
       </a>
@@ -37,7 +37,7 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
         <WhyFree dict={home.whyFree} />
         <section id="final-cta" className="pb-12 lg:pb-20">
           <Container>
-            <div className="rounded-3xl bg-primary px-5 py-9 text-center text-white sm:rounded-[32px] sm:py-14 lg:py-16">
+            <div className="rounded-3xl bg-panel px-5 py-9 text-center text-on-panel sm:rounded-[32px] sm:py-14 lg:py-16">
               <h2 className="mx-auto max-w-[34ch] text-[clamp(1.5rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.035em]">
                 {home.closing.heading}
               </h2>
@@ -51,7 +51,9 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
                 variant="inverse"
                 className="focus-on-dark mt-6 w-full sm:w-auto sm:min-w-64"
               />
-              <p className="mt-3 text-sm text-white/90">{home.closing.note}</p>
+              <p className="mt-3 text-sm text-on-panel/90">
+                {home.closing.note}
+              </p>
             </div>
           </Container>
         </section>

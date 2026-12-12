@@ -15,7 +15,7 @@ export function FinalCTA({
   return (
     <section id="final-cta" className="py-24 sm:py-28 lg:py-36">
       <Container>
-        <div className="final-cta-card mx-auto max-w-6xl rounded-[32px] px-5 py-16 text-center outline outline-1 -outline-offset-1 outline-black/[0.08] sm:px-12 sm:py-24">
+        <div className="final-cta-card mx-auto max-w-6xl rounded-[32px] px-5 py-16 text-center outline outline-1 -outline-offset-1 outline-text/[0.08] sm:px-12 sm:py-24">
           <h2 className="text-[clamp(2.4rem,5.5vw,4.5rem)] font-bold leading-[1.12] tracking-[-0.04em] text-text">
             {dict.heading}
           </h2>

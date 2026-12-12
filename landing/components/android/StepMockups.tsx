@@ -20,7 +20,7 @@ function BrowserMock({
     <div
       role="img"
       aria-label={label}
-      className="mx-auto w-full max-w-[20rem] overflow-hidden rounded-[var(--radius-large)] bg-white shadow-[var(--shadow-screenshot)] outline outline-1 -outline-offset-1 outline-black/5"
+      className="theme-light mx-auto w-full max-w-[20rem] overflow-hidden rounded-[var(--radius-large)] bg-white shadow-[var(--shadow-screenshot)] outline outline-1 -outline-offset-1 outline-black/5"
     >
       <div className="flex items-center justify-center gap-1.5 border-b border-black/5 bg-[#f1f3f4] px-4 py-2.5 text-xs text-text-secondary">
         <Lock className="size-3" strokeWidth={2.2} aria-hidden="true" />
