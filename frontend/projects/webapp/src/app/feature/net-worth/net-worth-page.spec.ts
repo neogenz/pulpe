@@ -7,11 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import type { Asset, NetWorth } from 'pulpe-shared';
-import { of } from 'rxjs';
+import { BehaviorSubject, map, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TitleDisplay } from '@core/routing';
@@ -169,6 +170,8 @@ describe('NetWorthPage', () => {
       ),
     ] as HTMLElement[];
 
+  const handset = new BehaviorSubject(false);
+
   function render(data: NetWorth | undefined): void {
     value.set(data);
     fixture.detectChanges();
@@ -178,6 +181,7 @@ describe('NetWorthPage', () => {
     vi.clearAllMocks();
     localStorage.clear();
     status.set('resolved');
+    handset.next(false);
     dialogs.openCreate.mockResolvedValue(undefined);
     dialogs.openIntro.mockResolvedValue('close');
     store.setArchived.mockResolvedValue(undefined);
@@ -202,6 +206,12 @@ describe('NetWorthPage', () => {
         { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
         { provide: MatDialog, useValue: matDialog },
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: () => handset.pipe(map((matches) => ({ matches }))),
+          },
+        },
         { provide: MatSnackBar, useValue: snackBar },
         {
           provide: TitleDisplay,
@@ -233,6 +243,15 @@ describe('NetWorthPage', () => {
 
     expect(navigate).toHaveBeenCalledWith(['a1'], expect.anything());
     expect(store.saveAsset).not.toHaveBeenCalled();
+  });
+
+  it('moves the add action from the header to a floating button on a phone', () => {
+    handset.next(true);
+    render(populated);
+
+    const add = byTestId('net-worth-add-button')!;
+    expect(add.classList.contains('pulpe-fab')).toBe(true);
+    expect(add.closest('[data-testid="page-header"]')).toBeNull();
   });
 
   it('invites to add a first asset when there is none', async () => {

@@ -1,3 +1,4 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -10,12 +11,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import type { AssetCategory } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
@@ -81,7 +83,7 @@ import { injectWriteAttempt } from './services/write-attempt';
               <mat-icon>help_outline</mat-icon>
             </button>
             <!-- The empty state carries its own action: one way in, not two. -->
-            @if (!store.isEmpty()) {
+            @if (!store.isEmpty() && !isHandset()) {
               <button
                 matButton="filled"
                 (click)="onAdd()"
@@ -94,6 +96,20 @@ import { injectWriteAttempt } from './services/write-attempt';
           </div>
         }
       </header>
+
+      <!-- On a phone the title and the help icon already fill the header: the add action moves to the FAB. -->
+      @if (isSettled() && !store.isEmpty() && isHandset()) {
+        <button
+          matFab
+          extended
+          (click)="onAdd()"
+          class="pulpe-fab"
+          data-testid="net-worth-add-button"
+        >
+          <mat-icon aria-hidden="true">add</mat-icon>
+          {{ 'netWorth.addButton' | transloco }}
+        </button>
+      }
 
       @switch (loadState()) {
         @case ('loading') {
@@ -382,6 +398,12 @@ import { injectWriteAttempt } from './services/write-attempt';
 export default class NetWorthPage {
   protected readonly store = inject(NetWorthStore);
   protected readonly title = inject(TitleDisplay);
+  protected readonly isHandset = toSignal(
+    inject(BreakpointObserver)
+      .observe(Breakpoints.Handset)
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
   readonly #dialogs = inject(NetWorthDialogService);
   readonly #matDialog = inject(MatDialog);
   readonly #router = inject(Router);
