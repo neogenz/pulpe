@@ -3,7 +3,7 @@ import { Container } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 
 const PHONE_FRAME =
-  "w-60 max-w-[clamp(13rem,30svh,15rem)] rounded-[2.25rem] ring-4 ring-text shadow-screenshot md:w-full md:max-w-none";
+  "w-60 max-w-[clamp(13rem,30svh,15rem)] rounded-[2.25rem] ring-2 ring-text/55 shadow-screenshot md:w-full md:max-w-none";
 
 // The picture shows the app the visitor's sign-up button opens: the iPhone app
 // on an iPhone, the web app everywhere else.
@@ -69,10 +69,10 @@ export function HowItWorks({
           {/* The iPhone hangs below the window, over the list of entries,
             and leaves the amount left to spend in view. */}
           <div className="relative hidden w-full pb-12 lg:not-ios:block">
-            <div className="overflow-hidden rounded-xl bg-surface shadow-screenshot ring-[3px] ring-text">
+            <div className="overflow-hidden rounded-xl bg-surface shadow-screenshot ring-2 ring-text/55">
               <div
                 aria-hidden="true"
-                className="relative flex h-8 items-center gap-1.5 border-b border-text/10 bg-background px-3"
+                className="relative flex h-8 items-center gap-1.5 border-b border-text/55 bg-background px-3"
               >
                 <i className="size-2.5 rounded-full bg-text/15" />
                 <i className="size-2.5 rounded-full bg-text/15" />
@@ -94,7 +94,7 @@ export function HowItWorks({
               alt={dict.screenAlt}
               width={540}
               height={1174}
-              className="absolute -right-4 bottom-0 w-[30%] rounded-[1.5rem] shadow-screenshot ring-[3px] ring-text"
+              className="absolute -right-4 bottom-0 w-[30%] rounded-[1.5rem] shadow-screenshot ring-2 ring-text/55"
             />
           </div>
         </figure>
