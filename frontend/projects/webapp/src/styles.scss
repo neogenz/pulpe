@@ -263,12 +263,12 @@ body {
 }
 
 .pulpe-welcome-stagger > * {
-  animation: pulpe-fade-up 0.55s var(--pulpe-ease-emphasized) both;
+  animation: pulpe-fade-up 0.3s var(--pulpe-ease-emphasized) both;
 }
 
 @for $i from 1 through 7 {
   .pulpe-welcome-stagger > *:nth-child(#{$i}) {
-    animation-delay: #{($i - 1) * 60}ms;
+    animation-delay: #{($i - 1) * 40}ms;
   }
 }
 
@@ -359,14 +359,59 @@ body {
 
 @supports (view-transition-name: none) {
   // Scope the View Transition to the page content only — sidebar, breadcrumb,
-  // and header stay static. The browser default crossfade animates pulpe-page.
+  // and header stay static. The entry card is the content of the sign-in pages.
   main[data-testid="page-content"] {
     view-transition-name: pulpe-page;
+  }
+
+  .pulpe-entry-shell > router-outlet + * {
+    view-transition-name: pulpe-entry;
   }
 
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
+  }
+
+  // Fade through: the old page leaves before the new one rises in, so the two
+  // never show on top of each other (the browser default is a 250ms crossfade).
+  ::view-transition-group(pulpe-page),
+  ::view-transition-group(pulpe-entry) {
+    animation: none;
+  }
+
+  ::view-transition-old(pulpe-page),
+  ::view-transition-old(pulpe-entry) {
+    animation: pulpe-fade-out 100ms var(--pulpe-ease-exit) both;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(pulpe-page),
+  ::view-transition-new(pulpe-entry) {
+    animation: pulpe-fade-rise var(--pulpe-motion-base) 100ms
+      var(--pulpe-ease-emphasized) both;
+    mix-blend-mode: normal;
+  }
+}
+
+@keyframes pulpe-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pulpe-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

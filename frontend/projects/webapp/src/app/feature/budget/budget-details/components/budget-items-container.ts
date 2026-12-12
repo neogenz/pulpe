@@ -393,12 +393,14 @@ import {
 
     .budget-items-view-transition > pulpe-budget-grid,
     .budget-items-view-transition > pulpe-budget-table {
-      animation: budget-view-reveal 120ms ease-out;
+      animation: budget-view-reveal var(--pulpe-motion-base)
+        var(--pulpe-ease-emphasized);
     }
 
     @keyframes budget-view-reveal {
       from {
-        opacity: 0.82;
+        opacity: 0;
+        transform: translateY(4px);
       }
     }
 
