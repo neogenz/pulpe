@@ -671,20 +671,18 @@ describe("landing accessibility contracts", () => {
       getDeclarations("body"),
       /padding-top:\s*env\(safe-area-inset-top\)/,
     );
-    // Safari change l'encart du haut pendant que sa barre se replie : une
-    // marge qui le suivrait ferait sauter toute la page en plein défilement.
+    // Sur iPad et iPhone Duo, Safari fait varier l'encart du haut par paliers
+    // pendant que sa barre se replie : le header, l'accroche épinglée et la
+    // marge du hero qui le suivraient sauteraient en plein défilement.
     assert.doesNotMatch(componentSources.hero, /--intro-top:[^\]]*env\(/);
-    assert.match(
-      globalsCss,
-      /--pin-top: min\(\s*var\(--intro-top\) \+ env\(safe-area-inset-top\),/,
-    );
+    assert.doesNotMatch(globalsCss, /--pin-top:[^;]*env\(/);
     assert.match(
       getDeclarations(".hero-sky"),
       /padding-top: var\(--intro-top\)/,
     );
     assert.match(
       componentSources.header,
-      /top-\[calc\(env\(safe-area-inset-top\)\+0\.625rem\)\]/,
+      /<header className="fixed [^"]*top-\[0\.625rem\]/,
     );
     assert.match(
       globalsCss,

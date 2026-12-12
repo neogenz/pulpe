@@ -45,7 +45,7 @@ export default async function PrivacyPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="pb-16 pt-[calc(9rem+env(safe-area-inset-top))] md:pb-24 md:pt-[calc(10rem+env(safe-area-inset-top))]"
+        className="pb-16 pt-[9rem] md:pb-24 md:pt-[10rem]"
       >
         <Container>
           <article className="mx-auto max-w-3xl">

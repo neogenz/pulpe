@@ -28,7 +28,7 @@ export function SupportGuide({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(8.5rem+env(safe-area-inset-top))] md:pb-16 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[8.5rem] md:pb-16 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-4xl">
               <Link
