@@ -190,7 +190,7 @@ import {
                             >
                           </span>
                           <mat-icon
-                            class="currency-tile-check absolute top-1.5 right-1.5 text-primary transition-opacity duration-(--pulpe-motion-base)"
+                            class="currency-tile-check absolute top-1.5 right-1.5 text-primary! transition-opacity duration-(--pulpe-motion-base)"
                             [class.opacity-100]="isSelected"
                             [class.opacity-0]="!isSelected"
                             aria-hidden="true"
