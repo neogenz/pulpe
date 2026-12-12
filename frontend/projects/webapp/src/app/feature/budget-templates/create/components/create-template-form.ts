@@ -70,7 +70,7 @@ const MAX_TEMPLATES = 5;
       @if (templateCount() > 0) {
         <div class="text-body-medium text-on-surface-variant">
           {{
-            'template.countDisplay'
+            'template.counter'
               | transloco: { count: templateCount(), max: maxTemplates }
           }}
         </div>

@@ -899,7 +899,7 @@
   "template": {
     "createTitle": "Create a new template",
     "limitReached": "Limit of {{ max }} templates reached",
-    "counter": "{{ count }} template(s) out of {{ max }} maximum",
+    "counter": "{{ count }} of {{ max }} templates",
     "refresh": "Refresh",
     "addTemplate": "Add a template",
     "add": "Add",
@@ -955,7 +955,6 @@
     "newTitle": "New budget template",
     "backLabel": "Back to the template list",
     "creating": "Creating...",
-    "countDisplay": "{{ count }}/{{ max }} templates created",
     "nameLabel": "Template name",
     "descriptionLabel": "Description (optional)",
     "descriptionAriaLabel": "Template description (optional)",

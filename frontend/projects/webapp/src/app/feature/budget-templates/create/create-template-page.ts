@@ -22,7 +22,7 @@ const SNACKBAR_CONFIG = {
     duration: 3000,
   },
   ERROR: {
-    panelClass: ['error-snackbar'] as string[],
+    panelClass: ['pulpe-snackbar-error'] as string[],
   },
 };
 
@@ -51,7 +51,7 @@ const SNACKBAR_CONFIG = {
         </h1>
       </header>
 
-      <div class="flex-1 overflow-auto">
+      <div class="max-w-2xl">
         <pulpe-create-template-form
           [isCreating]="isCreatingTemplate()"
           [templateCount]="templateCount()"
@@ -68,7 +68,6 @@ const SNACKBAR_CONFIG = {
     :host {
       display: block;
       height: 100%;
-      padding: 1rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

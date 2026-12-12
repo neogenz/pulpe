@@ -133,7 +133,7 @@ describe('TemplateLinesGrid', () => {
       ]);
     });
 
-    it('should use correct icon and labelKey per kind', () => {
+    it('should use the right labelKey per kind', () => {
       const lines: TemplateLine[] = [
         makeLine('1', 'income', 'Salaire', 5000),
         makeLine('2', 'expense', 'Loyer', 1500),
@@ -142,12 +142,6 @@ describe('TemplateLinesGrid', () => {
       setTestInput(component.lines, lines);
 
       const groups = component['groupedLines']();
-
-      expect(groups.find((g) => g.kind === 'income')?.icon).toBe('trending_up');
-      expect(groups.find((g) => g.kind === 'saving')?.icon).toBe('savings');
-      expect(groups.find((g) => g.kind === 'expense')?.icon).toBe(
-        'trending_down',
-      );
 
       expect(groups.find((g) => g.kind === 'income')?.labelKey).toBe(
         'template.incomeGroupLabel',

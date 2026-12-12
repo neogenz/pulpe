@@ -38,10 +38,10 @@ import { UserSettingsStore } from '@core/user-settings';
         class="pulpe-link-card h-full cursor-pointer"
         [class.pulpe-link-card--tinted]="isCompleted()"
       >
-        <mat-card-content class="flex min-h-48 flex-col p-5!">
+        <mat-card-content class="flex flex-col p-5! sm:min-h-48">
           <div class="flex items-start justify-between gap-3">
             <div
-              class="flex size-11 shrink-0 items-center justify-center rounded-corner-medium bg-financial-savings/10 text-financial-savings"
+              class="flex size-8 shrink-0 items-center justify-center rounded-corner-medium bg-financial-savings/10 text-financial-savings sm:size-11"
             >
               <mat-icon aria-hidden="true">savings</mat-icon>
             </div>
@@ -60,12 +60,18 @@ import { UserSettingsStore } from '@core/user-settings';
             }
           </div>
 
-          <div class="mt-4 min-w-0">
+          <div
+            class="mt-3 flex min-w-0 items-center justify-between gap-3 sm:mt-4"
+          >
             <h2
               class="ph-no-capture line-clamp-2 text-title-medium font-semibold text-on-surface"
             >
               {{ goal().name }}
             </h2>
+            <!-- The whole card is the link: the arrow replaces the open row on a phone. -->
+            <mat-icon aria-hidden="true" class="shrink-0 text-primary sm:hidden"
+              >arrow_forward</mat-icon
+            >
           </div>
 
           @if (
@@ -73,7 +79,7 @@ import { UserSettingsStore } from '@core/user-settings';
             goal().startDate ||
             goal().targetDate
           ) {
-            <dl class="mt-5">
+            <dl class="mt-3 sm:mt-5">
               @if (goal().targetAmount !== null) {
                 <div>
                   <dt class="text-label-small text-on-surface-variant">
@@ -123,7 +129,7 @@ import { UserSettingsStore } from '@core/user-settings';
           }
 
           <div
-            class="mt-auto flex items-center justify-between gap-3 pt-5 text-label-large text-primary"
+            class="mt-auto hidden items-center justify-between gap-3 pt-5 text-label-large text-primary sm:flex"
           >
             <span>{{ 'savingsGoals.openGoal' | transloco }}</span>
             <mat-icon aria-hidden="true" class="pulpe-link-card__arrow"

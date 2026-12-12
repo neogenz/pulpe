@@ -899,7 +899,7 @@
   "template": {
     "createTitle": "Créer un nouveau modèle",
     "limitReached": "Limite de {{ max }} modèles atteinte",
-    "counter": "{{ count }} modèle(s) sur {{ max }} maximum",
+    "counter": "{{ count }} sur {{ max }} modèles",
     "refresh": "Actualiser",
     "addTemplate": "Ajouter un modèle",
     "add": "Ajouter",
@@ -955,7 +955,6 @@
     "newTitle": "Nouveau modèle de budget",
     "backLabel": "Retour à la liste des modèles",
     "creating": "Création en cours...",
-    "countDisplay": "{{ count }}/{{ max }} modèles créés",
     "nameLabel": "Nom du modèle",
     "descriptionLabel": "Description (optionnelle)",
     "descriptionAriaLabel": "Description du modèle (optionnel)",

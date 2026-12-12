@@ -95,7 +95,7 @@ interface TemplatePropagationDialogData {
       <button matButton (click)="cancel()">
         {{ 'common.cancel' | transloco }}
       </button>
-      <button matButton="filled" color="primary" (click)="confirm()">
+      <button matButton="filled" (click)="confirm()">
         {{ 'common.continue' | transloco }}
       </button>
     </mat-dialog-actions>

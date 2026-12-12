@@ -17,10 +17,10 @@ import { FinancialKindDirective } from '@ui/financial-kind';
 import { TemplateLineCard } from './template-line-card';
 import { TemplateEmptyState } from './template-empty-state';
 import { ListSettleDirective } from '@ui/list-settle';
+import { TransactionIconPipe } from '@ui/transaction-display';
 
 interface TemplateLineGroup {
   kind: TransactionKind;
-  icon: string;
   labelKey: string;
   lines: TemplateLine[];
 }
@@ -34,6 +34,7 @@ interface TemplateLineGroup {
     TemplateLineCard,
     TemplateEmptyState,
     FinancialKindDirective,
+    TransactionIconPipe,
   ],
   template: `
     @if (lines().length === 0 && separatedAccounts().length === 0) {
@@ -47,7 +48,7 @@ interface TemplateLineGroup {
           >
             <header class="flex items-center gap-2 text-title-medium">
               <mat-icon [pulpeFinancialKind]="group.kind">
-                {{ group.icon }}
+                {{ group.kind | transactionIcon }}
               </mat-icon>
               <span class="font-medium">{{ group.labelKey | transloco }}</span>
               <span
@@ -135,19 +136,16 @@ export class TemplateLinesGrid {
     const groups: TemplateLineGroup[] = [
       {
         kind: 'income',
-        icon: 'trending_up',
         labelKey: 'template.incomeGroupLabel',
         lines: lines.filter((line) => line.kind === 'income'),
       },
       {
         kind: 'saving',
-        icon: 'savings',
         labelKey: 'template.savingsGroupLabel',
         lines: lines.filter((line) => line.kind === 'saving'),
       },
       {
         kind: 'expense',
-        icon: 'trending_down',
         labelKey: 'template.expensesGroupLabel',
         lines: lines.filter((line) => line.kind === 'expense'),
       },

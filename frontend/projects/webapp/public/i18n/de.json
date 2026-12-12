@@ -899,7 +899,7 @@
   "template": {
     "createTitle": "Neue Vorlage erstellen",
     "limitReached": "Grenze von {{ max }} Vorlagen erreicht",
-    "counter": "{{ count }} Vorlage(n) von maximal {{ max }}",
+    "counter": "{{ count }} von {{ max }} Vorlagen",
     "refresh": "Aktualisieren",
     "addTemplate": "Vorlage hinzufügen",
     "add": "Hinzufügen",
@@ -955,7 +955,6 @@
     "newTitle": "Neue Budgetvorlage",
     "backLabel": "Zurück zur Vorlagenliste",
     "creating": "Wird erstellt...",
-    "countDisplay": "{{ count }}/{{ max }} Vorlagen erstellt",
     "nameLabel": "Name der Vorlage",
     "descriptionLabel": "Beschreibung (optional)",
     "descriptionAriaLabel": "Beschreibung der Vorlage (optional)",
