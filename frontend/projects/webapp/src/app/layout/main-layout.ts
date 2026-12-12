@@ -285,7 +285,6 @@ interface NavigationItem {
           }
           <!-- Top App Bar - Fixed Header -->
           <mat-toolbar
-            color="primary"
             [class.toolbar-desktop]="!isHandset()"
             class="shrink-0"
             [class.scrolled]="showToolbarShadow()"
@@ -624,6 +623,15 @@ interface NavigationItem {
       .breadcrumb-mobile {
         position: relative;
         z-index: 10;
+        transition: background-color var(--pulpe-motion-base)
+          var(--pulpe-ease-standard);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        mat-toolbar,
+        .breadcrumb-mobile {
+          transition: none;
+        }
       }
 
       /* Mobile (CDK Handset range): sticky header enables body-level scroll while keeping toolbar visible */
@@ -643,8 +651,11 @@ interface NavigationItem {
         }
       }
 
+      /* The tonal step keeps the scrolled bar readable in dark mode, where the
+         shadow is invisible. */
       mat-toolbar.scrolled,
       .breadcrumb-mobile.scrolled {
+        background-color: var(--mat-sys-surface-container);
         box-shadow: var(--mat-sys-level2);
 
         /* Coupe tout ce qui dépasse en HAUT (0), mais laisse passer le reste (-20px) */
