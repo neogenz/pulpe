@@ -84,7 +84,7 @@ import { getCurrencyFormatter, parseIsoDateLocal } from 'pulpe-shared';
 
     .badge-fallback {
       background: var(--pulpe-amber-container);
-      color: var(--pulpe-amber);
+      color: var(--pulpe-amber-on-container);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
