@@ -107,7 +107,7 @@ const DAYS_PER_YEAR = 365;
       <span class="block text-right">
         <span
           class="ph-no-capture block whitespace-nowrap text-title-medium font-bold tabular-nums"
-          [class.amber]="isDebt()"
+          [class.text-financial-negative]="isDebt()"
           data-testid="asset-row-value"
         >
           <pulpe-amount
@@ -286,9 +286,6 @@ const DAYS_PER_YEAR = 365;
     .chip-amber {
       background: var(--pulpe-amber-container);
       color: var(--pulpe-amber-on-container);
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })

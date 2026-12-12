@@ -67,7 +67,7 @@ import {
         <!-- Same order as the history chart below, and for the same reason:
              the failure is asked about first, and the empty state last, on its
              own evidence rather than on the negation of the other two. hasData
-             also waits on the theme, which only resolves in afterNextRender, so
+             also waits on the theme, which only resolves after the first render, so
              a trailing @else told every user with months already planned to
              "crée tes prochains budgets" for one frame. -->
         @if (hasError()) {

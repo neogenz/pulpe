@@ -104,7 +104,6 @@
 // Amber tokens cascade from the primitives above — no override needed.
 
 .dark-theme {
-  --pulpe-financial-income: var(--mat-sys-tertiary);
   --pulpe-financial-savings: var(--mat-sys-on-primary-container);
   --pulpe-financial-critical: var(--mat-sys-on-error-container);
   --pulpe-financial-near-limit: var(--pulpe-warning-primary);

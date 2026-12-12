@@ -53,7 +53,7 @@ import {
       >
         <!-- The failure is asked about first, and the empty state last, on its
              own evidence rather than on the negation of the other two. hasData
-             also waits on the theme, which only resolves in afterNextRender, so
+             also waits on the theme, which only resolves after the first render, so
              a trailing @else claimed "Pas encore d'historique" for one frame to
              every user who has six months of it — "not yet painted" rendered as
              "you have nothing", the exact conflation the error branch below

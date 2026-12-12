@@ -168,7 +168,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
             }
             <p
               class="ph-no-capture m-0 text-display-small font-extrabold tabular-nums"
-              [class.amber]="isDebt()"
+              [class.text-financial-negative]="isDebt()"
               data-testid="asset-detail-value"
             >
               @if (heroValue(); as hero) {
@@ -359,9 +359,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     }
     .superseded [data-testid='asset-history-amount'] {
       font-weight: 400;
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })

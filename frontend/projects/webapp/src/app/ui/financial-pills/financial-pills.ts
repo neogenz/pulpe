@@ -27,6 +27,7 @@ interface PillConfig {
   readonly icon: string;
   readonly bgClass: string;
   readonly colorClass: string;
+  readonly amountClass?: string;
   readonly labelKey: string;
 }
 
@@ -60,7 +61,7 @@ interface PillConfig {
               <span
                 [class]="
                   'text-label-large font-semibold ph-no-capture ' +
-                  pill.colorClass
+                  (pill.amountClass ?? pill.colorClass)
                 "
               >
                 {{
@@ -151,6 +152,8 @@ export class FinancialPills {
       icon: 'trending_down',
       bgClass: 'bg-(--pulpe-financial-expense-light)',
       colorClass: 'text-financial-expense',
+      // Amber alone is 3.9:1 on the amber container: fine for the icon, too low for text.
+      amountClass: 'text-(--pulpe-financial-expense-dark)',
       labelKey: 'common.financialPills.expenses',
     },
     {

@@ -76,7 +76,7 @@ import { ListSettleDirective } from '@ui/list-settle';
               >
                 <span
                   class="ph-no-capture whitespace-nowrap text-label-large font-semibold tabular-nums"
-                  [class.amber]="isDebts()"
+                  [class.text-financial-negative]="isDebts()"
                   [class.text-on-surface-variant]="!isDebts()"
                   data-testid="net-worth-section-total"
                 >
@@ -172,9 +172,6 @@ import { ListSettleDirective } from '@ui/list-settle';
     }
     .section-toggle:focus-visible {
       outline: none;
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })

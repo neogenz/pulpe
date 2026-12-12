@@ -509,7 +509,7 @@ const SKELETON =
                   class="flex min-w-0 flex-col max-sm:col-start-1 max-sm:row-start-1"
                 >
                   <span
-                    class="flex items-center gap-1 text-label-large font-semibold text-financial-negative"
+                    class="flex items-center gap-1 text-label-large font-semibold text-(--pulpe-financial-negative-dark)"
                   >
                     <mat-icon class="mat-icon-sm" aria-hidden="true"
                       >call_made</mat-icon

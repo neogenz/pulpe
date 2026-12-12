@@ -129,7 +129,7 @@ import { injectWriteAttempt } from './services/write-attempt';
               [attr.aria-label]="'netWorth.heroTitle' | transloco"
             >
               <div
-                class="hero w-full rounded-[32px] px-6 py-10 text-center"
+                class="hero w-full rounded-(--pulpe-surface-radius-hero) px-6 py-10 text-center"
                 [class.hero-warning]="totals.net < 0"
                 data-testid="net-worth-hero"
               >
@@ -138,7 +138,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                 </p>
                 <p
                   class="ph-no-capture m-0 mt-2 text-display-medium font-extrabold tabular-nums sm:text-display-large"
-                  [class.amber]="totals.net < 0"
+                  [class.text-financial-negative]="totals.net < 0"
                   data-testid="net-worth-net"
                 >
                   <pulpe-amount
@@ -174,7 +174,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                   </span>
                 </div>
                 <div class="pill pill-debts" data-testid="net-worth-debts">
-                  <mat-icon class="amber" aria-hidden="true"
+                  <mat-icon class="text-financial-negative" aria-hidden="true"
                     >credit_card</mat-icon
                   >
                   <span class="flex flex-col">
@@ -182,7 +182,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                       'netWorth.debts' | transloco
                     }}</span>
                     <span
-                      class="ph-no-capture amber text-title-medium font-bold tabular-nums"
+                      class="ph-no-capture text-(--pulpe-financial-negative-dark) text-title-medium font-bold tabular-nums"
                       ><pulpe-amount
                         [value]="totals.debts"
                         [currency]="totals.baseCurrency"
@@ -351,13 +351,13 @@ import { injectWriteAttempt } from './services/write-attempt';
       position: relative;
     }
     .hero {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      background: var(--pulpe-financial-savings-light);
+      color: var(--pulpe-financial-savings-dark);
     }
     .hero-warning {
       background: color-mix(
         in srgb,
-        var(--pulpe-amber-container) 55%,
+        var(--pulpe-financial-expense-light) 55%,
         var(--mat-sys-surface)
       );
       color: var(--mat-sys-on-surface-variant);
@@ -370,15 +370,12 @@ import { injectWriteAttempt } from './services/write-attempt';
       padding: 0.625rem 1.125rem;
     }
     .pill-gross {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      background: var(--pulpe-financial-savings-light);
+      color: var(--pulpe-financial-savings-dark);
     }
     .pill-debts {
-      background: var(--pulpe-amber-container);
+      background: var(--pulpe-financial-expense-light);
       color: var(--mat-sys-on-surface);
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })

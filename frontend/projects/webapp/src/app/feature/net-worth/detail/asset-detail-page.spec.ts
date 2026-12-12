@@ -316,7 +316,9 @@ describe('AssetDetailPage', () => {
       }),
     );
 
-    expect(byTestId('asset-detail-value')!.classList).toContain('amber');
+    expect(byTestId('asset-detail-value')!.classList).toContain(
+      'text-financial-negative',
+    );
     expect(text('asset-detail-type')).toBe('Dettes');
     expect(column('asset-history-amount').slice(0, 3)).toEqual([
       '+100 CHF',

@@ -44,35 +44,14 @@ import { TranslocoPipe } from '@jsverse/transloco';
       width: 64px;
       height: 64px;
       border-radius: 50%;
-      background: linear-gradient(
-        135deg,
-        #fff8e1 0%,
-        #ffecb3 50%,
-        #ffe082 100%
-      );
-      border: 2px solid #ffd54f;
-      box-shadow: 0 4px 16px -4px rgba(255, 193, 7, 0.4);
+      background: var(--mat-sys-tertiary-container);
     }
 
     .early-adopter-icon mat-icon {
       font-size: 32px;
       width: 32px;
       height: 32px;
-      color: #f57f17;
-    }
-
-    :host-context(.dark-theme) .early-adopter-icon {
-      background: linear-gradient(
-        135deg,
-        rgba(255, 193, 7, 0.1) 0%,
-        rgba(255, 193, 7, 0.2) 100%
-      );
-      border-color: rgba(255, 193, 7, 0.3);
-      box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.5);
-    }
-
-    :host-context(.dark-theme) .early-adopter-icon mat-icon {
-      color: #ffca28;
+      color: var(--mat-sys-on-tertiary-container);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -23,7 +23,7 @@ body.driver-active {
   background-color: var(--mat-sys-surface-container-high) !important;
   color: var(--mat-sys-on-surface) !important;
   border-radius: 16px !important;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.24) !important;
+  box-shadow: var(--mat-sys-level2) !important;
   max-width: 400px !important;
   max-height: calc(100vh - 32px) !important;
   overflow-y: auto !important;
@@ -120,18 +120,21 @@ body.driver-active {
 }
 
 .driver-popover-next-btn:hover:not(:disabled) {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    0 1px 3px 1px rgba(0, 0, 0, 0.15) !important;
+  box-shadow: var(--mat-sys-level1) !important;
   filter: brightness(1.1);
 }
 
 .driver-popover-next-btn:disabled {
-  background-color: rgba(
-    var(--mat-sys-on-surface-rgb, 28, 27, 31),
-    0.12
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 12%,
+    transparent
   ) !important;
-  color: rgba(var(--mat-sys-on-surface-rgb, 28, 27, 31), 0.38) !important;
+  color: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 38%,
+    transparent
+  ) !important;
   cursor: default !important;
   box-shadow: none !important;
 }
@@ -172,14 +175,19 @@ body.driver-active {
 }
 
 .driver-popover-prev-btn:hover:not(:disabled) {
-  background-color: rgba(
-    var(--mat-sys-primary-rgb, 0, 110, 37),
-    0.08
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 8%,
+    transparent
   ) !important;
 }
 
 .driver-popover-prev-btn:disabled {
-  color: rgba(var(--mat-sys-on-surface-rgb, 28, 27, 31), 0.38) !important;
+  color: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface) 38%,
+    transparent
+  ) !important;
   cursor: default !important;
 }
 
@@ -211,9 +219,10 @@ body.driver-active {
 }
 
 .driver-popover-skip-btn:hover {
-  background-color: rgba(
-    var(--mat-sys-on-surface-variant-rgb, 73, 69, 79),
-    0.08
+  background-color: color-mix(
+    in srgb,
+    var(--mat-sys-on-surface-variant) 8%,
+    transparent
   ) !important;
 }
 
@@ -282,7 +291,7 @@ body.driver-active {
   gap: 12px !important;
   margin-top: 24px !important;
   padding-top: 20px !important;
-  border-top: 1px solid rgba(var(--mat-sys-outline-variant-rgb, 0, 0, 0), 0.12) !important;
+  border-top: 1px solid var(--mat-sys-outline-variant) !important;
 }
 
 /* Button container */

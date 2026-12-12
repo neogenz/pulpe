@@ -437,7 +437,9 @@ describe('NetWorthPage', () => {
     expect(byTestId('net-worth-hero')!.classList.contains('hero-warning')).toBe(
       true,
     );
-    expect(byTestId('net-worth-net')!.classList.contains('amber')).toBe(true);
+    expect(
+      byTestId('net-worth-net')!.classList.contains('text-financial-negative'),
+    ).toBe(true);
     expect(text('net-worth-hero')).toContain('dépasse');
   });
 
