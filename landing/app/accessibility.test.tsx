@@ -680,7 +680,7 @@ describe("landing accessibility contracts", () => {
             readFileSync(
               new URL(`../${dir}/${file}`, import.meta.url),
               "utf8",
-            ).match(/env\(safe-area-inset-top\)/g) ?? []
+            ).match(/safe-area-inset-top/g) ?? []
           ).map(() => `${dir}/${file}`),
         ),
     );
