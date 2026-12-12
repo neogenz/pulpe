@@ -36,6 +36,12 @@ describe('SeparatedGuideDialog', () => {
   const text = (element: Element | null) =>
     element?.textContent?.replace(/\s+/g, ' ').trim();
   const scene = () => text(fixture.nativeElement.querySelector('.scene'));
+  /** A figure that changes is replaced in place: the old one fades out, the new one fades in. */
+  const swaps = () =>
+    [...fixture.nativeElement.querySelectorAll('.swap')].map((el) => [
+      text(el.querySelector('.out')),
+      text(el.querySelector('.in')),
+    ]);
 
   async function setup(
     data: SeparatedGuideDialogData = { source: 'auto' },
@@ -107,22 +113,26 @@ describe('SeparatedGuideDialog', () => {
         'Étape 1 sur 3',
       ],
       [
-        'Ses dépenses ne touchent que lui',
-        `Choisis le compte commun pour ton loyer de ${fmt(2400)} : il baisse, ton disponible ne bouge pas.`,
+        'Le loyer ne touche pas ton disponible',
+        `Choisis le compte commun pour ton loyer de ${fmt(2000)} : il baisse, ton disponible ne bouge pas.`,
         'Suivant',
         'Étape 2 sur 3',
       ],
       [
         'Ta part sort de ton budget',
-        `Ta part de ${fmt(1500)} est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.`,
+        `Ta part de ${fmt(1000)} est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.`,
         'Compris',
         'Étape 3 sur 3',
       ],
     ];
 
+    expect(
+      fixture.nativeElement.querySelector('p.sentence')?.textContent,
+    ).toContain('chantier\u00a0:');
+
     for (const [index, [title, body, primary, dots]] of expected.entries()) {
       expect(text(fixture.nativeElement.querySelector('h2'))).toBe(title);
-      expect(text(fixture.nativeElement.querySelector('p.body-text'))).toBe(
+      expect(text(fixture.nativeElement.querySelector('p.sentence'))).toBe(
         body,
       );
       expect(text(byTestId('separated-guide-primary'))).toBe(primary);
@@ -138,40 +148,41 @@ describe('SeparatedGuideDialog', () => {
     await setup();
 
     expect(scene()).toContain('Disponible à dépenser');
-    expect(scene()).toContain(fmt(3000));
     expect(scene()).toContain('Compte commun');
     expect(scene()).toContain(fmt(4000));
+    expect(scene()).toContain(fmt(3000));
     expect(scene()).toContain('Séparé du budget');
     expect(byTestId('separated-guide-badge')?.className).toContain(
       'bg-surface-container-high',
     );
   });
 
-  it('should animate the rent on scene 2 and keep the available still', async () => {
+  it('should put the rent in the separated account card on scene 2, the available still', async () => {
     await setup();
     await press('separated-guide-primary');
 
-    expect(scene()).toContain(
-      `${fmt(4000)} → ${fmt(figures.accountAfterRent)}`,
-    );
+    expect(swaps()).toEqual([[fmt(3000), fmt(figures.accountAfterRent)]]);
+    expect(scene()).toContain(fmt(4000));
     expect(scene()).toContain('Ton disponible ne bouge pas');
-    expect(scene()).toContain(`Loyer ${fmt(2400)}`);
-    expect(scene()).not.toMatch(/[↗↘]/);
+    const rent = text(fixture.nativeElement.querySelector('.account .rent'));
+    expect(rent).toContain(`−${fmt(2000)}`);
+    expect(rent).toContain('Loyer');
+    expect(scene()).not.toMatch(/[↗↘→]/);
   });
 
-  it('should move both figures on scene 3', async () => {
+  it('should move both figures on scene 3 and show the share pill', async () => {
     await setup();
     await press('separated-guide-primary');
     await press('separated-guide-primary');
 
-    expect(scene()).toContain(
-      `${fmt(3000)} → ${fmt(figures.availableAfterShare)}`,
+    expect(swaps()).toEqual([
+      [fmt(4000), fmt(figures.availableAfterShare)],
+      [fmt(figures.accountAfterRent), fmt(figures.accountAfterShare)],
+    ]);
+    expect(text(fixture.nativeElement.querySelector('.pill'))).toContain(
+      `Ta part ${fmt(1000)}`,
     );
-    expect(scene()).toContain(
-      `${fmt(figures.accountAfterRent)} → ${fmt(figures.accountAfterShare)}`,
-    );
-    expect(scene()).toContain(`Ta part ${fmt(1500)}`);
-    expect(scene()).not.toMatch(/[↗↘]/);
+    expect(scene()).not.toContain('→');
   });
 
   it('should read each example as one sentence, with the figures of the currency', async () => {
@@ -179,7 +190,7 @@ describe('SeparatedGuideDialog', () => {
     await press('separated-guide-primary');
 
     expect(text(fixture.nativeElement.querySelector('p.sr-only'))).toBe(
-      `Exemple : le loyer de ${fmt(2400, 'EUR')} fait passer le compte commun de ${fmt(4000, 'EUR')} à ${fmt(1600, 'EUR')}, ton disponible ne bouge pas.`.replace(
+      `Exemple : le loyer de ${fmt(2000, 'EUR')} fait passer le compte commun de ${fmt(3000, 'EUR')} à ${fmt(1000, 'EUR')}, ton disponible ne bouge pas.`.replace(
         /\s+/g,
         ' ',
       ),

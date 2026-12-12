@@ -1,3 +1,4 @@
+import { formatNumber } from '@angular/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -8,7 +9,6 @@ import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { ReconcileGuide } from './reconcile-guide';
 import {
-  GUIDE_GAP,
   GUIDE_SCENES,
   guideAction,
   type GuideOutcome,
@@ -50,6 +50,9 @@ function setup(source: GuideSource = 'auto') {
   return { fixture, host, postHog, finished, byTestId, click, endEvents };
 }
 
+/** The app writes whole CHF amounts with the Swiss apostrophe. */
+const n = (value: number) => formatNumber(value, 'de-CH', '1.0-0');
+
 const text = (element: HTMLElement | null) =>
   element?.textContent?.replace(/\s+/g, ' ').trim();
 
@@ -58,9 +61,8 @@ describe('ReconcileGuide', () => {
     TestBed.resetTestingModule();
   });
 
-  it('should list the three scenes and the sample gap of the spec', () => {
-    expect(GUIDE_SCENES).toHaveLength(3);
-    expect(GUIDE_GAP).toBe(60);
+  it('should list the three scenes and end on « Comparer maintenant »', () => {
+    expect(GUIDE_SCENES).toEqual(['same', 'gap', 'card']);
     expect(guideAction(0)).toBe('next');
     expect(guideAction(1)).toBe('next');
     expect(guideAction(2)).toBe('start');
@@ -70,22 +72,29 @@ describe('ReconcileGuide', () => {
     const view = setup();
     const expected = [
       [
-        'Vérifie que Pulpe et ta banque disent la même chose',
+        'Pulpe et ta banque doivent dire pareil',
+        'Tout ce que tu coches dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.',
         'Suivant',
         'Étape 1 sur 3',
       ],
-      ['Tape ce que ta banque affiche', 'Suivant', 'Étape 2 sur 3'],
-      ['Pulpe te montre ce qui manque', 'Comparer maintenant', 'Étape 3 sur 3'],
+      [
+        "Un écart ? Pulpe te montre d'où il vient",
+        "Souvent, c'est une dépense pas encore cochée. Tu la coches ici, c'est réglé.",
+        'Suivant',
+        'Étape 2 sur 3',
+      ],
+      [
+        'Carte de crédit : le débit arrive plus tard',
+        "Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
+        'Comparer maintenant',
+        'Étape 3 sur 3',
+      ],
     ];
 
-    for (const [index, [title, primary, dots]] of expected.entries()) {
+    for (const [index, [title, body, primary, dots]] of expected.entries()) {
       expect(text(view.host.querySelector('h2'))).toBe(title);
       expect(view.host.querySelector('p.sentence')?.textContent?.trim()).toBe(
-        [
-          'Tu évites les mauvaises surprises : si un montant manque, Pulpe te le montre.',
-          "Ouvre l'app de ta banque et recopie le montant de ton compte.",
-          "Coche l'essence de 60 : Pulpe est à jour avec ta banque.",
-        ][index],
+        body,
       );
       expect(
         view.byTestId('reconcile-guide-scene')?.getAttribute('aria-hidden'),
@@ -109,12 +118,35 @@ describe('ReconcileGuide', () => {
     );
   });
 
-  it('should show the sample figures and the gap on scene 1', () => {
-    const scene = text(setup().byTestId('reconcile-guide-scene'));
+  it('should chain 1000, 900, 800 on the three scenes, whole numbers with the thousands separator', async () => {
+    const view = setup();
+    const scene = () => text(view.byTestId('reconcile-guide-scene'));
+    const arrivals = () =>
+      [...view.host.querySelectorAll('.swap .in')].map((el) =>
+        text(el as HTMLElement),
+      );
+    const sentence = () => text(view.host.querySelector('p.sr-only'));
 
-    expect(scene).toContain('890.00');
-    expect(scene).toContain('950.00');
-    expect(scene).toContain('60 de différence');
+    expect(scene()).toContain(n(1000));
+    expect(scene()).not.toContain('.00');
+    expect(sentence()).toBe(
+      `Exemple : ta banque affiche ${n(1000)}, Pulpe a ${n(1000)} de coché. Pareil des deux côtés.`,
+    );
+
+    await view.click('reconcile-guide-primary');
+    expect(scene()).toContain('Essence');
+    expect(arrivals()).toEqual(['900']);
+    expect(sentence()).toBe(
+      `Exemple : ta banque affiche 900, Pulpe ${n(1000)}. Tu coches l'essence de 100 : 900 des deux côtés.`,
+    );
+
+    await view.click('reconcile-guide-primary');
+    expect(scene()).toContain('Carte de crédit');
+    expect(scene()).toContain('Je dois 100');
+    expect(arrivals()).toEqual(['800']);
+    expect(sentence()).toBe(
+      'Exemple : tu as coché le restaurant de 100 payé par carte. Pulpe affiche 800, ta banque 900. Tu ajoutes ta carte de crédit en Je dois, 100 : 800 des deux côtés.',
+    );
   });
 
   it('should open with the source and end once as completed on « Comparer maintenant »', async () => {

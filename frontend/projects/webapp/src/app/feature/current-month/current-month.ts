@@ -1089,6 +1089,12 @@ export default class Dashboard {
           // Top, so the toast stays clear of the full-height dialog's actions.
           if (refusal) this.#notify(refusal, 'top');
         },
+        uncheckItem: async ({ source, id }) => {
+          const refusal = await (source === 'transaction'
+            ? this.store.uncheckTransaction(id)
+            : this.store.uncheckBudgetLine(id));
+          if (refusal) this.#notify(refusal, 'top');
+        },
         currency: this.currency,
         budgetId,
         period: { month: budget.month, year: budget.year },

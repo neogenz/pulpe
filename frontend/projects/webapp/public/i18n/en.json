@@ -4,6 +4,8 @@
     "cancel": "Cancel",
     "close": "Close",
     "back": "Back",
+    "replayAnimation": "Replay the animation",
+    "stepOf": "Step {{ step }} of {{ total }}",
     "delete": "Delete",
     "edit": "Edit",
     "more": "More options",
@@ -1148,33 +1150,33 @@
         "skip": "Skip",
         "next": "Next",
         "start": "Compare now",
-        "stepOf": "Step {{ step }} of 3",
         "scenes": {
-          "compare": {
-            "title": "Check that Pulpe and your bank say the same thing",
-            "body": "No bad surprises: if an amount is missing, Pulpe shows it to you."
+          "same": {
+            "title": "Pulpe and your bank must say the same thing",
+            "body": "Everything you check off in Pulpe has already gone through your account. So the two totals are equal.",
+            "example": "Example: your bank shows {{ start }}, Pulpe has {{ start }} checked. Same on both sides."
           },
-          "type": {
-            "title": "Type what your bank shows",
-            "body": "Open your bank's app and copy the amount of your account."
+          "gap": {
+            "title": "A gap? Pulpe shows you where it comes from",
+            "body": "Often it's an expense you haven't checked off yet. Check it off here and it's settled.",
+            "example": "Example: your bank shows {{ afterEssence }}, Pulpe {{ start }}. You check off the gas expense of {{ essence }}: {{ afterEssence }} on both sides."
           },
-          "check": {
-            "title": "Pulpe shows you what is missing",
-            "body": "Check off the 60 gas expense: Pulpe is up to date with your bank."
+          "card": {
+            "title": "Credit card: the debit comes later",
+            "body": "You checked off a purchase paid by card, but your bank hasn't taken it from your account yet. Add your card under I owe with that amount.",
+            "example": "Example: you checked off the restaurant bill of {{ restaurant }} paid by card. Pulpe shows {{ afterRestaurant }}, your bank {{ afterEssence }}. You add your credit card under I owe, {{ restaurant }}: {{ afterRestaurant }} on both sides."
           }
         },
         "sample": {
           "bank": "My bank",
-          "checking": "Checking account",
           "pulpe": "Pulpe",
           "checked": "Already checked",
-          "gap": "{{ amount }} difference",
           "onAccounts": "On your accounts",
-          "compareButton": "Compare",
-          "question": "Do you see this expense in your bank's app?",
-          "expense": "Gas · yesterday",
-          "pulpeChecked": "In Pulpe, already checked",
-          "matched": "Same on both sides"
+          "matched": "Same on both sides",
+          "essence": "Gas",
+          "restaurant": "Restaurant",
+          "card": "Credit card",
+          "owe": "I owe {{ amount }}"
         }
       },
       "close": "Close the comparison",
@@ -1216,7 +1218,8 @@
           "title": "Separate accounts",
           "hint": "Tick the ones whose money sits in an account you're comparing.",
           "ok": "OK"
-        }
+        },
+        "timingTip": "Easiest: compare on payday, right after your card payment leaves your account."
       },
       "balancesNotSaved": "Comparison done, but I couldn't keep your accounts.",
       "compare": {
@@ -1258,6 +1261,7 @@
         "cardQuestion": "Did you pay by credit card, PayPal or Klarna?",
         "toSpend": "To spend this month",
         "finish": "Done",
+        "sameBothSides": "All good, the same on both sides",
         "entryName": "Gap with my accounts",
         "seeOtherReasons": "See other reasons",
         "atBank": "At the bank",
@@ -1589,8 +1593,10 @@
       "archive": "Archive",
       "unarchive": "Unarchive",
       "delete": "Delete",
-      "setDefault": "Use as default in the budget",
-      "unsetDefault": "Stop using as default"
+      "setDefault": "Use by default…",
+      "unsetDefault": "Stop using as default",
+      "archiveHint": "No longer counts in your net worth. You'll find it under Archived.",
+      "deleteHint": "Disappears with its whole history."
     },
     "type": {
       "menu": "Actions for the type {{name}}",
@@ -1667,7 +1673,7 @@
         "overview": {
           "title": "All your money, in one place",
           "body": "Accounts, savings, investments, and also your car or your flat: add everything you own.",
-          "scene": "Example: current account, savings, investments and car together, {{gross}} in all."
+          "scene": "Example: current account {{checking}}, savings account {{savings}} and car {{car}}, {{gross}} in all."
         },
         "netWorth": {
           "title": "Your situation at a glance",
@@ -1675,22 +1681,20 @@
           "scene": "Example: {{gross}} minus a {{debt}} loan, net worth {{net}}."
         },
         "update": {
-          "title": "Keep it up to date in one tap",
-          "body": "A value changes? You update it. And when you check money set aside in your budget, I add it here.",
-          "scene": "Example: savings go from {{before}} to {{after}}, net worth rises to {{netAfter}}."
+          "title": "Keep it up to date",
+          "body": "Your bank shows a different amount? Type the new one. And when you check off savings in your budget, the money moves from one account to the other.",
+          "scene": "Example: you check off savings of {{line}} in your budget. The current account goes from {{checking}} to {{checkingAfter}}, the savings account from {{savings}} to {{savingsAfter}}."
         }
       },
       "sample": {
         "everything": "Everything I have",
         "checking": "Current account",
         "savings": "Savings",
-        "investments": "Investments",
         "car": "Car",
-        "loan": "Loan"
-      },
-      "updatedLongAgo": "Updated 2 months ago",
-      "updatedToday": "Updated today",
-      "budgetHint": "{{amount}} set aside and checked in your budget → +{{amount}} here."
+        "loan": "Loan",
+        "savingsAccount": "Savings account",
+        "budget": "My budget"
+      }
     },
     "account": {
       "label": "Account",
@@ -1699,6 +1703,7 @@
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
       "defaultBadge": "Default",
+      "defaultBadgeAction": "Default account, change",
       "groupSeparated": "Separate from budget",
       "labelExpense": "Paid from",
       "labelSaving": "Taken from",
@@ -1734,6 +1739,12 @@
     "separateTitle": "Set {{name}} apart from the budget?",
     "returnTitle": "Put {{name}} back in the budget?",
     "archiveInstead": "Archive instead",
+    "archivedNotice": "{{name}} is in the archive.",
+    "defaultDialog": {
+      "sampleTitle": "Add an expense",
+      "explanation": "When you add an expense or savings, Pulpe puts this account in Taken from. You can always change it.",
+      "confirm": "Use by default"
+    },
     "transfer": {
       "action": "Record a transfer",
       "title": "Record a transfer",
@@ -1776,7 +1787,6 @@
       "next": "Next",
       "skip": "Skip",
       "done": "Got it",
-      "stepOf": "Step {{ step }} of 3",
       "help": "How does it work?",
       "sample": {
         "account": "Joint account",
@@ -1790,7 +1800,7 @@
           "example": "Example: available to spend {{ available }}, joint account {{ account }}, separate from budget."
         },
         "spend": {
-          "title": "Its expenses only touch it",
+          "title": "Rent doesn't touch your available to spend",
           "body": "Pick the joint account for your {{ rent }} rent: it goes down, your available to spend doesn't move.",
           "example": "Example: the {{ rent }} rent takes the joint account from {{ from }} to {{ to }}, your available to spend doesn't move."
         },

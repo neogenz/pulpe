@@ -517,14 +517,20 @@ export type ComparisonScreen =
   | 'largeGap'
   | 'moreOnAccounts';
 
-/** Which step-2 screen shows; first matching row wins (spec.md §4.3). */
+/**
+ * Which step-2 screen shows; first matching row wins (spec.md §4.3). While the
+ * person is on the list (`onList`), checks and unchecks never change the
+ * screen: only an explicit button leaves it.
+ */
 export function comparisonScreen(input: {
   readonly gap: number;
   readonly candidateCount: number;
   readonly dismissed: boolean;
   readonly salaryMaybeEarly: boolean;
+  readonly onList?: boolean;
 }): ComparisonScreen {
   const { gap } = input;
+  if (input.onList) return 'suggestions';
   if (gap === 0) return 'matched';
   if (input.candidateCount > 0 && !input.dismissed) return 'suggestions';
   if (gap > 0 && input.salaryMaybeEarly) return 'salaryEarly';

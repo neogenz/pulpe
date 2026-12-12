@@ -319,14 +319,12 @@ describe('NetWorthAssetRow', () => {
       expect(text('asset-default-chip')).toBe('Par défaut');
     });
 
-    it('CA47: offers « Utiliser par défaut dans le budget » and emits setDefault', () => {
+    it('CA28: offers « Utiliser par défaut… » and emits setDefault', () => {
       render({ name: 'Revolut' });
 
       openMenu();
 
-      expect(defaultEntry()!.textContent).toContain(
-        'Utiliser par défaut dans le budget',
-      );
+      expect(defaultEntry()!.textContent).toContain('Utiliser par défaut…');
       defaultEntry()!.click();
       expect(fixture.componentInstance.events.at(-1)).toEqual({
         asset: { ...asset, name: 'Revolut' },
@@ -334,19 +332,40 @@ describe('NetWorthAssetRow', () => {
       });
     });
 
-    it('CA34, CA47: on the default account the entry becomes « Ne plus utiliser par défaut »', () => {
+    it('CA28: on the default account the menu no longer offers « Ne plus utiliser par défaut »', () => {
       fixture.componentInstance.isDefault.set(true);
       render({ name: 'Compte courant' });
 
       openMenu();
 
-      expect(defaultEntry()!.textContent).toContain(
+      expect(defaultEntry()).toBeNull();
+      expect(document.body.textContent).not.toContain(
         'Ne plus utiliser par défaut',
       );
-      defaultEntry()!.click();
+    });
+
+    it('CA30: the badge is a button of its own, outside the opening button, with an explicit name', () => {
+      fixture.componentInstance.isDefault.set(true);
+      render({ name: 'Compte courant' });
+
+      const badge = fixture.nativeElement.querySelector(
+        '[data-testid="asset-default-chip"]',
+      ) as HTMLButtonElement;
+      expect(badge.tagName).toBe('BUTTON');
+      expect(badge.getAttribute('aria-label')).toBe(
+        'Compte par défaut, changer',
+      );
+      expect(badge.closest('[data-testid="asset-row-open-button"]')).toBeNull();
+
+      badge.click();
       expect(fixture.componentInstance.events.at(-1)?.action).toBe(
         'unsetDefault',
       );
+      expect(
+        fixture.componentInstance.events.some(
+          (event) => event.action === 'open',
+        ),
+      ).toBe(false);
     });
 
     it('CA3: an account set apart carries the badge « Séparé du budget »', () => {
@@ -362,6 +381,21 @@ describe('NetWorthAssetRow', () => {
       openMenu();
 
       expect(defaultEntry()).toBeNull();
+    });
+
+    it('CA31: explains Archiver and Supprimer under their label', () => {
+      render();
+
+      openMenu();
+
+      const hint = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+      expect(hint('asset-archive-hint')).toBe(
+        'Ne compte plus dans ta fortune. Tu le retrouves dans Archives.',
+      );
+      expect(hint('asset-delete-hint')).toBe(
+        'Disparaît avec tout son historique.',
+      );
     });
 
     it('offers no default entry on an archived item', () => {

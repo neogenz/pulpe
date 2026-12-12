@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -45,11 +44,11 @@ const DAYS_PER_YEAR = 365;
 @Component({
   selector: 'pulpe-net-worth-asset-row',
   host: {
-    class: 'flex flex-wrap items-center border-t border-outline-variant pr-2',
+    class:
+      'relative flex flex-wrap items-center border-t border-outline-variant pr-2',
     'data-testid': 'asset-row',
   },
   imports: [
-    NgTemplateOutlet,
     MatButtonModule,
     MatRippleModule,
     MatDividerModule,
@@ -61,35 +60,51 @@ const DAYS_PER_YEAR = 365;
   providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- The row and its menu are siblings: a button never holds a button. -->
-    @if (asset().archivedAt) {
-      <div class="summary">
-        <ng-container [ngTemplateOutlet]="summary" />
-      </div>
-    } @else {
-      <button
-        type="button"
-        class="summary summary-action"
-        matRipple
-        [disabled]="busy()"
-        (click)="emit('open')"
-        data-testid="asset-row-open-button"
-      >
-        <ng-container [ngTemplateOutlet]="summary" />
-      </button>
-    }
-    <ng-template #summary>
+    <!-- The open button, the « Par défaut » badge and the menu are siblings: a button never holds a button. -->
+    <div class="summary">
       <!-- Never narrower than a few letters: with large text the amount wraps below instead. -->
       <span class="flex flex-wrap items-center gap-2 min-w-[8ch] flex-1">
-        <span
-          class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
-          data-testid="asset-row-name"
-          >{{ asset().name }}</span
-        >
+        @if (asset().archivedAt) {
+          <span
+            class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
+            data-testid="asset-row-name"
+            >{{ asset().name }}</span
+          >
+        } @else {
+          <!-- Its ::after stretches over the whole row, so a tap anywhere opens the account. -->
+          <button
+            type="button"
+            #open
+            class="open min-w-[8ch]"
+            [disabled]="busy()"
+            (click)="emit('open')"
+            data-testid="asset-row-open-button"
+          >
+            <span
+              class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
+              data-testid="asset-row-name"
+              >{{ asset().name }}</span
+            >
+          </button>
+          <span
+            matRipple
+            [matRippleTrigger]="open"
+            class="pointer-events-none absolute inset-0"
+          ></span>
+        }
         @if (isDefault()) {
-          <span class="chip chip-default" data-testid="asset-default-chip">{{
-            'netWorth.account.defaultBadge' | transloco
-          }}</span>
+          <button
+            type="button"
+            class="chip chip-default chip-action"
+            [disabled]="busy()"
+            [attr.aria-label]="
+              'netWorth.account.defaultBadgeAction' | transloco
+            "
+            (click)="emit('unsetDefault')"
+            data-testid="asset-default-chip"
+          >
+            {{ 'netWorth.account.defaultBadge' | transloco }}
+          </button>
         }
         @if (asset().separatedFromBudget) {
           <span class="chip chip-default" data-testid="asset-separated-chip">{{
@@ -157,7 +172,7 @@ const DAYS_PER_YEAR = 365;
           }}</span>
         }
       </span>
-    </ng-template>
+    </div>
 
     <button
       matIconButton
@@ -166,6 +181,7 @@ const DAYS_PER_YEAR = 365;
       [attr.aria-label]="
         'netWorth.menu.actions' | transloco: { name: asset().name }
       "
+      class="menu-button"
       data-testid="asset-row-menu-button"
     >
       <mat-icon>more_vert</mat-icon>
@@ -199,20 +215,15 @@ const DAYS_PER_YEAR = 365;
             <span>{{ 'netWorth.transfer.action' | transloco }}</span>
           </button>
         }
-        <!-- The default account of the budget: one at a time, set from here or from Réglages. -->
-        @if (isDefault() || canBeDefault()) {
+        <!-- The default account of the budget: one at a time; the badge takes it off again. -->
+        @if (canBeDefault() && !isDefault()) {
           <button
             mat-menu-item
-            (click)="emit(isDefault() ? 'unsetDefault' : 'setDefault')"
+            (click)="emit('setDefault')"
             data-testid="asset-default-action"
           >
-            <mat-icon>{{ isDefault() ? 'star' : 'star_border' }}</mat-icon>
-            <span>{{
-              (isDefault()
-                ? 'netWorth.menu.unsetDefault'
-                : 'netWorth.menu.setDefault'
-              ) | transloco
-            }}</span>
+            <mat-icon>star_border</mat-icon>
+            <span>{{ 'netWorth.menu.setDefault' | transloco }}</span>
           </button>
         }
         <button
@@ -221,7 +232,12 @@ const DAYS_PER_YEAR = 365;
           data-testid="asset-archive-action"
         >
           <mat-icon>archive</mat-icon>
-          <span>{{ 'netWorth.menu.archive' | transloco }}</span>
+          <span class="menu-label">
+            {{ 'netWorth.menu.archive' | transloco }}
+            <span class="menu-hint" data-testid="asset-archive-hint">{{
+              'netWorth.menu.archiveHint' | transloco
+            }}</span>
+          </span>
         </button>
       }
       <mat-divider />
@@ -232,7 +248,12 @@ const DAYS_PER_YEAR = 365;
         data-testid="asset-delete-action"
       >
         <mat-icon>delete</mat-icon>
-        <span>{{ 'netWorth.menu.delete' | transloco }}</span>
+        <span class="menu-label">
+          {{ 'netWorth.menu.delete' | transloco }}
+          <span class="menu-hint" data-testid="asset-delete-hint">{{
+            'netWorth.menu.deleteHint' | transloco
+          }}</span>
+        </span>
       </button>
     </mat-menu>
   `,
@@ -248,12 +269,20 @@ const DAYS_PER_YEAR = 365;
       text-align: left;
       color: inherit;
     }
-    .summary-action {
-      position: relative;
+    .open {
+      display: inline-flex;
+      max-width: 100%;
       cursor: pointer;
+      text-align: left;
+      color: inherit;
+    }
+    .open::after {
+      content: '';
+      position: absolute;
+      inset: 0;
     }
     @media (hover: hover) {
-      :host:hover:has(.summary-action:enabled) {
+      :host:hover:has(.open:enabled) {
         background: color-mix(
           in srgb,
           var(--mat-sys-on-surface) 8%,
@@ -261,14 +290,43 @@ const DAYS_PER_YEAR = 365;
         );
       }
     }
-    :host:has(.summary-action:focus-visible) {
+    :host:has(.open:focus-visible) {
       outline: 2px solid var(--mat-sys-primary);
       outline-offset: -2px;
     }
-    .summary-action:focus-visible {
+    .open:focus-visible {
       outline: none;
     }
+    .menu-button,
+    .chip-action {
+      position: relative;
+      z-index: 1;
+    }
+    /* A badge is small: its hit area reaches past the pill, without covering the name. */
+    .chip-action {
+      cursor: pointer;
+    }
+    .chip-action::before {
+      content: '';
+      position: absolute;
+      inset: -0.5rem -0.25rem;
+    }
+    .chip-action:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+    .menu-label {
+      display: block;
+      white-space: normal;
+    }
+    .menu-hint {
+      display: block;
+      margin-top: 0.125rem;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
     .chip {
+      border: 0;
       border-radius: 9999px;
       padding: 0.125rem 0.5rem;
       font-size: 0.6875rem;

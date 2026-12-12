@@ -535,7 +535,8 @@ const everyTranslation = () => [
 // l'app ne constate pas — c'est la divergence n°2 de docs/I18N.md, et elle se
 // perd à la première traduction faite au fil du texte.
 const BANKING_VERB_BY_LANG = {
-  fr: /\b(débit[ée]e?s?|rapproch[ée]e?s?)\b/i,
+  // Without the u flag \b treats « é » as a non-letter, so « débité » and « rapproché » slipped through.
+  fr: /(?<!\p{L})(débit[ée]e?s?|rapproch[ée]e?s?)(?!\p{L})/iu,
   en: /\b(cleared|reconciled|debited)\b/i,
   de: /\b(gebucht|abgebucht)\b/i,
   it: /\b(addebitat[oaie]|riconciliat[oaie])\b/i,

@@ -20,44 +20,40 @@ export const INTRO_SAMPLE = {
     {
       labelKey: 'netWorth.intro.sample.checking',
       icon: 'account_balance',
-      value: 3200,
+      value: 4000,
     },
     {
-      labelKey: 'netWorth.intro.sample.savings',
+      labelKey: 'netWorth.intro.sample.savingsAccount',
       icon: 'savings',
-      value: 12000,
-    },
-    {
-      labelKey: 'netWorth.intro.sample.investments',
-      icon: 'trending_up',
-      value: 8000,
+      value: 1000,
     },
     {
       labelKey: 'netWorth.intro.sample.car',
       icon: 'directions_car',
-      value: 9000,
+      value: 5000,
     },
   ] satisfies IntroSampleLine[],
-  debt: 6000,
-  savingsBefore: 12000,
-  savingsAfter: 12500,
-  budgetSuggestion: 500,
+  debt: 3000,
+  /** The budget line checked on slide 3: the money moves from the checking to the savings account. */
+  savingsLine: 1000,
 } as const;
 
 export interface IntroTotals {
   gross: number;
-  netBefore: number;
-  netAfter: number;
+  net: number;
+  checkingAfter: number;
+  savingsAfter: number;
 }
 
-/** Totals derived from the sample lines, so the scene can never contradict itself. */
+/** Totals derived from the sample lines, so the scenes can never contradict themselves. */
 export function introTotals(sample: typeof INTRO_SAMPLE): IntroTotals {
+  const [checking, savings] = sample.assets;
   const gross = sample.assets.reduce((sum, line) => sum + line.value, 0);
-  const netBefore = gross - sample.debt;
   return {
     gross,
-    netBefore,
-    netAfter: netBefore - sample.savingsBefore + sample.savingsAfter,
+    net: gross - sample.debt,
+    checkingAfter: checking.value - sample.savingsLine,
+    savingsAfter: savings.value + sample.savingsLine,
   };
 }
 

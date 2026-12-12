@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import {
   ApplicationRef,
   provideZonelessChangeDetection,
@@ -208,6 +208,31 @@ describe('UserSettingsStore', () => {
       await vi.waitFor(() => {
         expect(store.settings()).toEqual(newSettings);
       });
+    });
+  });
+
+  describe('a reload still in flight when a write lands', () => {
+    it('should keep the written settings when the late reload answers with the old ones', async () => {
+      await vi.waitFor(() => {
+        expect(store.settings()).toEqual(mockSettings);
+      });
+      const late = new Subject<{ data: UserSettings; success: true }>();
+      mockApi.getSettings$ = vi.fn().mockReturnValue(late);
+      store.reload();
+      await vi.waitFor(() => {
+        expect(mockApi.getSettings$).toHaveBeenCalledOnce();
+      });
+
+      const written = { ...mockSettings, defaultAccountId: 'acc-1' };
+      mockApi.updateSettings$ = vi
+        .fn()
+        .mockReturnValue(of({ data: written, success: true }));
+      await store.setDefaultAccount('acc-1');
+      late.next({ data: mockSettings, success: true });
+      late.complete();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(store.defaultAccountId()).toBe('acc-1');
     });
   });
 

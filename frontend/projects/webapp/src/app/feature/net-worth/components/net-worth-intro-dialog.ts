@@ -6,18 +6,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { StepGuide } from '@ui/step-guide';
 import {
   INTRO_SAMPLE,
   INTRO_STEPS,
@@ -25,6 +21,7 @@ import {
   primaryAction,
   type IntroSource,
 } from './net-worth-intro.model';
+import { NetWorthUpdateScene } from './net-worth-update-scene';
 
 export interface NetWorthIntroDialogData {
   source: IntroSource;
@@ -41,8 +38,8 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
 @Component({
   selector: 'pulpe-net-worth-intro-dialog',
   imports: [
-    MatDialogModule,
-    MatButtonModule,
+    StepGuide,
+    NetWorthUpdateScene,
     MatIconModule,
     TranslocoPipe,
     AppCurrencyPipe,
@@ -50,10 +47,24 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
   host: { 'data-testid': 'net-worth-intro-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mat-dialog-content class="!pt-6">
-      <div class="scene" aria-hidden="true">
-        <!-- One branch per step: the step's DOM is rebuilt, so its CSS animations replay. -->
-        @switch (stepName()) {
+    <pulpe-step-guide
+      [(step)]="step"
+      [count]="steps.length"
+      [primaryLabel]="'netWorth.intro.actions.' + action() | transloco"
+      [skipLabel]="
+        action() === 'next' ? ('netWorth.intro.later' | transloco) : null
+      "
+      [description]="
+        'netWorth.intro.steps.' + stepName() + '.scene'
+          | transloco: sceneParams()
+      "
+      testIdPrefix="net-worth-intro"
+      [focusPrimary]="true"
+      (completed)="onCompleted()"
+      (skipped)="close(undefined)"
+    >
+      <ng-template #scene let-index>
+        @switch (steps[index]) {
           @case ('overview') {
             <div class="flex items-center justify-between gap-2">
               <span class="text-label-large text-on-surface-variant">{{
@@ -123,152 +134,32 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
               <p
                 class="m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
               >
-                {{ totals.netBefore | appCurrency: currency() : '1.0-0' }}
+                {{ totals.net | appCurrency: currency() : '1.0-0' }}
               </p>
             </div>
           }
           @case ('update') {
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-label-large text-on-surface-variant">{{
-                'netWorth.heroTitle' | transloco
-              }}</span>
-              <span class="example">{{
-                'netWorth.intro.example' | transloco
-              }}</span>
-            </div>
-            <p
-              class="swap m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
-            >
-              <span class="swap-out">{{
-                totals.netBefore | appCurrency: currency() : '1.0-0'
-              }}</span>
-              <span class="swap-in">{{
-                totals.netAfter | appCurrency: currency() : '1.0-0'
-              }}</span>
-            </p>
-            <div class="tile mt-3">
-              <span class="icon"><mat-icon>savings</mat-icon></span>
-              <span class="flex min-w-0 flex-1 flex-col">
-                <span>{{ 'netWorth.intro.sample.savings' | transloco }}</span>
-                <span class="swap text-body-small text-on-surface-variant">
-                  <span class="swap-out">{{
-                    'netWorth.intro.updatedLongAgo' | transloco
-                  }}</span>
-                  <span class="swap-in font-semibold text-primary">{{
-                    'netWorth.intro.updatedToday' | transloco
-                  }}</span>
-                </span>
-              </span>
-              <span class="swap font-bold tabular-nums">
-                <span class="swap-out">{{
-                  sample.savingsBefore | appCurrency: currency() : '1.0-0'
-                }}</span>
-                <span class="swap-in">{{
-                  sample.savingsAfter | appCurrency: currency() : '1.0-0'
-                }}</span>
-              </span>
-              <span class="pencil press"><mat-icon>edit</mat-icon></span>
-            </div>
-            <p class="hint rise late m-0 mt-3 text-body-medium">
-              <mat-icon class="shrink-0 text-primary">swap_vert</mat-icon>
-              {{
-                'netWorth.intro.budgetHint'
-                  | transloco
-                    : {
-                        amount:
-                          sample.budgetSuggestion
-                          | appCurrency: currency() : '1.0-0',
-                      }
-              }}
-            </p>
+            <pulpe-net-worth-update-scene [currency]="currency()" />
           }
         }
-      </div>
-      <p class="sr-only">
-        {{
-          'netWorth.intro.steps.' + stepName() + '.scene'
-            | transloco: sceneParams()
-        }}
-      </p>
-
-      <h2
-        id="net-worth-intro-title"
-        class="rise m-0 mt-6 text-headline-small font-bold"
-        style="--i: 2"
-      >
-        {{ 'netWorth.intro.steps.' + stepName() + '.title' | transloco }}
-      </h2>
-      <p
-        class="rise m-0 mt-2 text-body-large text-on-surface-variant"
-        style="--i: 2"
-      >
-        {{ 'netWorth.intro.steps.' + stepName() + '.body' | transloco }}
-      </p>
-    </mat-dialog-content>
-
-    <mat-dialog-actions class="flex-wrap !px-6 !pb-6 gap-2">
-      <div class="step-dots mr-auto flex gap-1.5" aria-hidden="true">
-        @for (name of steps; track name; let i = $index) {
-          <span class="step-dot" [class.step-dot-current]="i === step()"></span>
-        }
-      </div>
-      @if (action() === 'next') {
-        <button
-          matButton
-          (click)="close(undefined)"
-          data-testid="net-worth-intro-later-button"
-        >
-          {{ 'netWorth.intro.later' | transloco }}
-        </button>
-      }
-      <button
-        matButton="filled"
-        cdkFocusInitial
-        (click)="onPrimary()"
-        data-testid="net-worth-intro-primary-button"
-      >
-        {{ 'netWorth.intro.actions.' + action() | transloco }}
-      </button>
-    </mat-dialog-actions>
+      </ng-template>
+      <ng-template #title let-index>
+        {{ 'netWorth.intro.steps.' + steps[index] + '.title' | transloco }}
+      </ng-template>
+      <ng-template #body let-index>
+        {{ 'netWorth.intro.steps.' + steps[index] + '.body' | transloco }}
+      </ng-template>
+    </pulpe-step-guide>
   `,
   styles: `
     :host {
       display: block;
+      /* Flat: the dialog already floats, so the card sets itself apart by tone, not by a shadow */
+      --step-guide-scene-background: var(--mat-sys-surface-container-lowest);
+      --step-guide-scene-border: var(--mat-sys-outline-variant);
     }
-    /* Full screen on a phone: the content takes the height, so the actions sit at the bottom */
     :host-context(.full-screen-dialog) {
-      position: relative;
-      display: flex;
-      flex-direction: column;
       height: 100%;
-      padding-top: 2.5rem;
-      box-sizing: border-box;
-      mat-dialog-content {
-        flex: 1;
-        max-height: none;
-      }
-      /* Same layout as the phone apps: the dots centred above a full-width primary button,
-         « Plus tard » at the top so the bottom does not move when it goes away */
-      mat-dialog-actions {
-        position: static;
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .step-dots {
-        margin: 0 auto 0.5rem;
-      }
-      [data-testid='net-worth-intro-later-button'] {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-      }
-    }
-    /* Flat: the dialog already floats, so the card sets itself apart by tone, not by a shadow */
-    .scene {
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--pulpe-surface-radius-card);
-      background: var(--mat-sys-surface-container-lowest);
-      padding: 1.25rem;
     }
     .example {
       border-radius: var(--mat-sys-corner-small);
@@ -285,8 +176,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       background: var(--mat-sys-surface-container);
       padding: 0.625rem;
     }
-    .icon,
-    .pencil {
+    .icon {
       display: flex;
       flex-shrink: 0;
       align-items: center;
@@ -296,11 +186,6 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       border-radius: var(--mat-sys-corner-small);
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
-    }
-    .pencil {
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
     }
     .row {
       display: flex;
@@ -345,32 +230,6 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       padding: 1rem;
       text-align: center;
     }
-    .hint {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
-      border: 1px dashed var(--mat-sys-outline);
-      border-radius: var(--mat-sys-corner-medium);
-      padding: 0.625rem 0.75rem;
-    }
-    .step-dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-outline-variant);
-      transition: width 0.3s var(--ease);
-    }
-    .step-dot-current {
-      width: 1.375rem;
-      background: var(--mat-sys-primary);
-    }
-    .swap {
-      display: grid;
-    }
-    .swap > * {
-      grid-area: 1 / 1;
-    }
-
     /* Motion: one keyframe per gesture, delays in steps of 0.15s through --i. */
     :host {
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -401,20 +260,8 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     .late {
       animation-delay: 0.9s;
     }
-    .rise.late {
-      animation-delay: 1.9s;
-    }
     .pop {
       animation: pop 0.6s var(--ease) 1s both;
-    }
-    .press {
-      animation: press 0.35s ease 1s both;
-    }
-    .swap-out {
-      animation: fade-out 0.3s ease 1.4s forwards;
-    }
-    .swap-in {
-      animation: fade 0.3s ease 1.4s both;
     }
     @keyframes converge {
       from {
@@ -433,11 +280,6 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
         opacity: 0;
       }
     }
-    @keyframes fade-out {
-      to {
-        opacity: 0;
-      }
-    }
     @keyframes grow {
       from {
         transform: scaleX(0);
@@ -453,30 +295,16 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
         transform: scale(1.04);
       }
     }
-    @keyframes press {
-      50% {
-        transform: scale(0.88);
-      }
-    }
     @media (prefers-reduced-motion: reduce) {
       .converge,
       .rise,
       .fade-in,
       .pop,
-      .press,
-      .bar-debt,
-      .swap-in {
+      .bar-debt {
         animation: fade 0.2s ease both;
       }
-      .late,
-      .rise.late {
+      .late {
         animation-delay: 0s;
-      }
-      .swap-out {
-        animation: fade-out 0.01s forwards;
-      }
-      .step-dot {
-        transition: none;
       }
     }
   `,
@@ -502,13 +330,17 @@ export class NetWorthIntroDialog {
     const { numberLocale } = CURRENCY_CONFIG[currency];
     const money = (value: number) =>
       `${formatNumber(value, numberLocale, '1.0-0')} ${currency}`;
+    const [checking, savings, car] = INTRO_SAMPLE.assets;
     return {
+      checking: money(checking.value),
+      savings: money(savings.value),
+      car: money(car.value),
       gross: money(this.totals.gross),
       debt: money(INTRO_SAMPLE.debt),
-      net: money(this.totals.netBefore),
-      before: money(INTRO_SAMPLE.savingsBefore),
-      after: money(INTRO_SAMPLE.savingsAfter),
-      netAfter: money(this.totals.netAfter),
+      net: money(this.totals.net),
+      line: money(INTRO_SAMPLE.savingsLine),
+      checkingAfter: money(this.totals.checkingAfter),
+      savingsAfter: money(this.totals.savingsAfter),
     };
   });
 
@@ -542,13 +374,8 @@ export class NetWorthIntroDialog {
     });
   }
 
-  protected onPrimary(): void {
-    const action = this.action();
-    if (action === 'next') {
-      this.step.update((step) => step + 1);
-      return;
-    }
-    this.close(action === 'add' ? 'add' : 'close');
+  protected onCompleted(): void {
+    this.close(this.action() === 'add' ? 'add' : 'close');
   }
 
   protected close(result: NetWorthIntroResult): void {

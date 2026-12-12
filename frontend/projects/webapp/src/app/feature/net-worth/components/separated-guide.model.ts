@@ -17,10 +17,10 @@ export interface SeparatedGuideSample {
 }
 
 export const SEPARATED_GUIDE_SAMPLE: SeparatedGuideSample = {
-  available: 3000,
-  account: 4000,
-  rent: 2400,
-  share: 1500,
+  available: 4000,
+  account: 3000,
+  rent: 2000,
+  share: 1000,
 };
 
 /** The arrival figures, derived so a scene cannot contradict the sample. */

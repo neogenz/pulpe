@@ -14,6 +14,7 @@ import { buildAsset } from '@app/testing/net-worth-fixtures';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { AccountDeletionDialog } from '../components/account-deletion-dialog';
+import { DefaultAccountDialog } from '../components/default-account-dialog';
 import { TransferFormDialog } from '../components/transfer-form-dialog';
 import { NetWorthDialogService } from './net-worth-dialog.service';
 
@@ -61,6 +62,33 @@ describe('NetWorthDialogService.confirmDelete', () => {
       const [component, config] = open.mock.calls[0];
       expect(component).toBe(TransferFormDialog);
       expect(config.data).toEqual({ fromId: 'a', save, isFullScreen: false });
+    });
+  });
+
+  describe('confirmDefaultAccount (PUL-398)', () => {
+    it('CA29: opens the default-account dialog on the account name and resolves with the confirmation', async () => {
+      closeWith(true);
+
+      const result = await service.confirmDefaultAccount(
+        buildAsset({ name: 'Compte courant' }),
+        'unset',
+      );
+
+      expect(result).toBe(true);
+      const [component, config] = open.mock.calls[0];
+      expect(component).toBe(DefaultAccountDialog);
+      expect(config.data).toEqual({
+        accountName: 'Compte courant',
+        mode: 'unset',
+      });
+    });
+
+    it('CA29: leaving the dialog resolves with false', async () => {
+      closeWith(undefined);
+
+      expect(await service.confirmDefaultAccount(buildAsset({}), 'set')).toBe(
+        false,
+      );
     });
   });
 

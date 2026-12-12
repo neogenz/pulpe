@@ -11,7 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import type { Asset, NetWorth } from 'pulpe-shared';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TitleDisplay } from '@core/routing';
@@ -148,9 +148,11 @@ describe('NetWorthPage', () => {
     openIntro: vi.fn(),
     confirmDelete: vi.fn(),
     openTransfer: vi.fn(),
+    confirmDefaultAccount: vi.fn(),
   };
   const matDialog = { open: vi.fn() };
   const snackBar = { open: vi.fn() };
+  let undoClicks: Subject<void>;
 
   const byTestId = (id: string) =>
     fixture.nativeElement.querySelector(
@@ -181,6 +183,9 @@ describe('NetWorthPage', () => {
     dialogs.openCreate.mockResolvedValue(undefined);
     dialogs.openIntro.mockResolvedValue('close');
     store.setArchived.mockResolvedValue(undefined);
+    dialogs.confirmDefaultAccount.mockResolvedValue(true);
+    undoClicks = new Subject<void>();
+    snackBar.open.mockReturnValue({ onAction: () => undoClicks });
     store.saveAsset.mockResolvedValue(undefined);
     store.deleteAsset.mockResolvedValue(undefined);
     store.saveTransfer.mockResolvedValue(undefined);
@@ -513,24 +518,141 @@ describe('NetWorthPage', () => {
       expect(badgeNames()).toEqual(['UBS']);
     });
 
-    it('CA47: « Utiliser par défaut » moves the badge and writes the setting', async () => {
+    // The undo runs a chain of awaited writes: let it settle before asserting.
+    const clickUndo = async () => {
+      undoClicks.next();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    const clickBadge = async () => {
+      (
+        fixture.nativeElement.querySelector(
+          '[data-testid="asset-default-chip"]',
+        ) as HTMLElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('CA29, CA47: « Utiliser par défaut… » asks first, then moves the badge and writes the setting', async () => {
       defaultAccountId.set('a1');
       render(populated);
 
       await chooseFromMenu('Leasing', 'asset-default-action');
 
+      expect(dialogs.confirmDefaultAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'a3' }),
+        'set',
+      );
       expect(settings.setDefaultAccount).toHaveBeenCalledWith('a3');
       expect(badgeNames()).toEqual(['Leasing']);
     });
 
-    it('CA34, CA47: « Ne plus utiliser par défaut » puts the setting back on « Aucun »', async () => {
+    it('CA29: leaving the dialog writes nothing', async () => {
+      defaultAccountId.set('a1');
+      dialogs.confirmDefaultAccount.mockResolvedValue(false);
+      render(populated);
+
+      await chooseFromMenu('Leasing', 'asset-default-action');
+
+      expect(settings.setDefaultAccount).not.toHaveBeenCalled();
+      expect(badgeNames()).toEqual(['UBS']);
+    });
+
+    it('CA30: the badge reopens the dialog in removal mode, and confirming puts the setting back on « Aucun »', async () => {
       defaultAccountId.set('a1');
       render(populated);
 
-      await chooseFromMenu('UBS', 'asset-default-action');
+      await clickBadge();
 
+      expect(dialogs.confirmDefaultAccount).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'a1' }),
+        'unset',
+      );
       expect(settings.setDefaultAccount).toHaveBeenCalledWith(null);
       expect(badgeNames()).toEqual([]);
+    });
+
+    it('CA30: leaving the removal dialog keeps the badge', async () => {
+      defaultAccountId.set('a1');
+      dialogs.confirmDefaultAccount.mockResolvedValue(false);
+      render(populated);
+
+      await clickBadge();
+
+      expect(settings.setDefaultAccount).not.toHaveBeenCalled();
+      expect(badgeNames()).toEqual(['UBS']);
+    });
+
+    it('CA32: archiving says where the account went, and « Annuler » unarchives it', async () => {
+      render(populated);
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'archive',
+      });
+
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'UBS est dans les archives.',
+        'Annuler',
+        // Masked amounts blur the toast: « Annuler » must stay clickable.
+        expect.objectContaining({
+          panelClass: ['ph-no-capture', 'amounts-visible'],
+        }),
+      );
+      expect(store.setArchived).toHaveBeenCalledTimes(1);
+
+      await clickUndo();
+
+      expect(store.setArchived).toHaveBeenLastCalledWith('a1', false);
+      expect(settings.setDefaultAccount).not.toHaveBeenCalled();
+    });
+
+    it('CA32: « Annuler » on the default account gives it its role back', async () => {
+      defaultAccountId.set('a1');
+      render(populated);
+      // The server drops the role with the archiving.
+      settings.reload.mockImplementation(() => defaultAccountId.set(null));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'archive',
+      });
+      expect(defaultAccountId()).toBeNull();
+
+      await clickUndo();
+
+      expect(store.setArchived).toHaveBeenLastCalledWith('a1', false);
+      expect(settings.setDefaultAccount).toHaveBeenCalledWith('a1');
+      expect(defaultAccountId()).toBe('a1');
+    });
+
+    it('CA32: a refused archiving shows the error and no message', async () => {
+      render(populated);
+      store.setArchived.mockRejectedValue(new Error('boom'));
+
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'archive',
+      });
+
+      expect(snackBar.open).toHaveBeenCalledOnce();
+      expect(snackBar.open.mock.calls[0][0]).not.toContain('archives');
+    });
+
+    it('CA32: a refused « Annuler » shows the error and does not touch the default account', async () => {
+      defaultAccountId.set('a1');
+      render(populated);
+      await fixture.componentInstance['onAction']({
+        asset: populated.assets[0],
+        action: 'archive',
+      });
+      store.setArchived.mockRejectedValue(new Error('boom'));
+
+      await clickUndo();
+
+      expect(snackBar.open).toHaveBeenCalledTimes(2);
+      expect(settings.setDefaultAccount).not.toHaveBeenCalled();
     });
 
     it('CA35: archiving or deleting reloads the setting the server may have cleared', async () => {

@@ -71,6 +71,7 @@ import {
   money,
   ReconcileCompareStep,
   type SuggestionRow,
+  type TouchedRow,
 } from './reconcile-compare-step';
 import { readFreeAccounts, saveFreeAccounts } from './reconcile-free-accounts';
 import {
@@ -140,10 +141,12 @@ export interface ReconcileAccountsDialogData {
    * `null` once the page no longer holds the month the dialog opened on.
    */
   readonly realized: Signal<RealizedPosition | null>;
-  /** Read live like `realized`: a checked item leaves the suggestions. */
+  /** Read live like `realized`: a row checked in this comparison stays listed with its real state. */
   readonly ledger: Signal<ReconcileLedger | null>;
   /** Settles once the check is in or refused; on refusal the page says why. */
   readonly checkItem: (target: CheckTarget) => Promise<void>;
+  /** Same contract as `checkItem`, for a row checked during this comparison. */
+  readonly uncheckItem: (target: CheckTarget) => Promise<void>;
   readonly currency: Signal<SupportedCurrency>;
   /** The compared month: its earlier separated movements are read from it. */
   readonly budgetId: string;
@@ -284,6 +287,11 @@ export class ReconcileAccountsDialog {
     readonly realized: number;
   } | null>(null);
   readonly #isDismissed = signal(false);
+  // True once the suggestions showed: a check or uncheck then never changes the screen, only a button does.
+  readonly #isOnList = signal(false);
+  // Rows tapped in this comparison, with the place they held at the first tap.
+  readonly #touched = signal<readonly TouchedRow[]>([]);
+  protected readonly hasTouched = computed(() => this.#touched().length > 0);
 
   protected readonly comparison = computed(() => {
     const totalCents = this.summary().totalCents;
@@ -305,6 +313,8 @@ export class ReconcileAccountsDialog {
       comparedBefore: this.#beforeChecks()?.compared ?? null,
       realizedBefore: this.#beforeChecks()?.realized ?? null,
       isDismissed: this.#isDismissed(),
+      isOnList: this.#isOnList(),
+      touched: this.#touched(),
       payDayOfMonth: this.#userSettings.payDayOfMonth(),
       today: new Date(),
     });
@@ -386,6 +396,12 @@ export class ReconcileAccountsDialog {
 
     if (this.isSeparatedOffered()) void this.#readEarlier();
 
+    effect(() => {
+      if (this.step() === 2 && this.comparison()?.screen === 'suggestions') {
+        this.#isOnList.set(true);
+      }
+    });
+
     // The page no longer holds the month this dialog opened on: nothing is left
     // to hold the accounts against, so it closes — once a write already out
     // has settled, on the month it was aimed at.
@@ -450,6 +466,8 @@ export class ReconcileAccountsDialog {
     );
     this.#beforeChecks.set(null);
     this.#isDismissed.set(false);
+    this.#isOnList.set(false);
+    this.#touched.set([]);
     this.#goTo(2);
   }
 
@@ -511,29 +529,72 @@ export class ReconcileAccountsDialog {
     }
   }
 
-  protected async check(row: SuggestionRow): Promise<void> {
+  protected check(row: SuggestionRow): Promise<void> {
+    return this.#toggle(row, true);
+  }
+
+  protected uncheck(row: SuggestionRow): Promise<void> {
+    return this.#toggle(row, false);
+  }
+
+  async #toggle(row: SuggestionRow, isChecked: boolean): Promise<void> {
     const view = this.comparison();
     if (!view || this.isBusy()) return;
     this.checkingId.set(row.id);
+    const isFirstTouch = !this.#touched().some(
+      (entry) => entry.row.id === row.id,
+    );
     this.#beforeChecks.update((before) => ({
       compared: before?.compared ?? view.compared,
       realized: before?.realized ?? view.realized,
     }));
+    this.#touched.update((touched) =>
+      touched.some((entry) => entry.row.id === row.id)
+        ? touched
+        : [
+            ...touched,
+            {
+              row,
+              index: Math.max(
+                0,
+                view.suggestions.findIndex(({ id }) => id === row.id),
+              ),
+            },
+          ],
+    );
     try {
-      if (row.month === null) {
-        await this.data.checkItem(row);
+      let isApplied: boolean;
+      if (row.month !== null) {
+        isApplied = await this.#toggleEarlier(row, isChecked);
       } else {
-        if (!(await this.#checkEarlier(row))) return;
+        await (isChecked
+          ? this.data.checkItem(row)
+          : this.data.uncheckItem(row));
+        // On a refusal the page rolls the row back before resolving, so a row still in its old state means nothing was applied.
+        isApplied =
+          this.comparison()?.suggestions.find(({ id }) => id === row.id)
+            ?.checked !== !isChecked;
       }
+      // A refused first tap checked nothing: the footer must not read as « a line was checked ».
+      if (!isApplied && isFirstTouch) {
+        this.#touched.update((touched) =>
+          touched.filter((entry) => entry.row.id !== row.id),
+        );
+      }
+      if (row.month !== null && !isApplied) return;
       await this.#readSeparated();
     } finally {
       this.checkingId.set(null);
     }
   }
 
-  // An earlier month's item is pointed by id, outside the page's month: it
-  // leaves the list at once, then the server's list is read again.
-  async #checkEarlier({ source, id }: SuggestionRow): Promise<boolean> {
+  // An earlier month's item is toggled by id, outside the page's month: its
+  // state is the last write that went through, since the server's list only
+  // holds what is still to point.
+  async #toggleEarlier(
+    { source, id }: SuggestionRow,
+    isChecked: boolean,
+  ): Promise<boolean> {
     try {
       if (source === 'budgetLine') {
         await firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id));
@@ -551,6 +612,13 @@ export class ReconcileAccountsDialog {
       );
       return false;
     }
+    this.#touched.update((touched) =>
+      touched.map((entry) =>
+        entry.row.id === id
+          ? { ...entry, row: { ...entry.row, checked: isChecked } }
+          : entry,
+      ),
+    );
     for (const key of [
       ['budget', 'dashboard'],
       ['budget', 'details'],
@@ -589,6 +657,7 @@ export class ReconcileAccountsDialog {
   // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
   protected async takeGapMatch(id: string): Promise<void> {
     if (this.isBusy() || this.#chosenIds().includes(id)) return;
+    this.#isOnList.set(false);
     this.#chosenIds.update((ids) => [...ids, id]);
     await this.#readSeparated();
   }
@@ -649,6 +718,7 @@ export class ReconcileAccountsDialog {
   // Both leave with the button that had the focus: the heading takes it.
   protected dismiss(): void {
     this.#isDismissed.set(true);
+    this.#isOnList.set(false);
     this.#isHeadingToFocus.set(true);
   }
 
@@ -659,6 +729,8 @@ export class ReconcileAccountsDialog {
   }
 
   protected removeOwe(): void {
+    // The gap moves by this button, not by a check: the list no longer holds the screen.
+    this.#isOnList.set(false);
     this.accounts.update((rows) => rows.filter((row) => row.side !== 'owe'));
     // The accounts total moved: what was found no longer measures against it.
     this.#forgetFound();

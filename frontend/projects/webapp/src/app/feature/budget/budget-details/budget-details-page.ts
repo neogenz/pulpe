@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
+import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
@@ -236,6 +237,18 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
+    const toggleItem = async ({ source, id }: CheckTarget) => {
+      const outcome = await (source === 'transaction'
+        ? this.store.toggleTransactionCheck(id)
+        : this.store.toggleCheck(id));
+      if (outcome.status === 'failed') {
+        openMutationErrorSnackbar(
+          outcome.reason,
+          this.#snackBar,
+          this.#transloco,
+        );
+      }
+    };
     void this.#reconcileAccountsDialog.open(
       {
         realized: computed(() =>
@@ -258,19 +271,10 @@ export default class BudgetDetailsPage {
               }
             : null;
         }),
-        checkItem: async ({ source, id }) => {
-          // A suggestion is never checked: the toggle only checks it.
-          const outcome = await (source === 'transaction'
-            ? this.store.toggleTransactionCheck(id)
-            : this.store.toggleCheck(id));
-          if (outcome.status === 'failed') {
-            openMutationErrorSnackbar(
-              outcome.reason,
-              this.#snackBar,
-              this.#transloco,
-            );
-          }
-        },
+        // The store's toggle: on a suggestion it checks, on a row checked
+        // during this comparison it unchecks.
+        checkItem: toggleItem,
+        uncheckItem: toggleItem,
         currency: this.userSettingsStore.currency,
         budgetId: budget.id,
         period: { month: budget.month, year: budget.year },

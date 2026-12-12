@@ -184,6 +184,22 @@ What's universal is the **vocabulary**: every platform has a Primary Button, Sec
 
 **The Consequence-Matched Confirmation Rule.** A recoverable account password is entered once, with visibility control and immediate requirements. A local encryption PIN is confirmed because a typo can make encrypted data inaccessible. Confirmation friction follows the consequence, not a generic form convention.
 
+## Example Amounts
+
+Every sample amount in a guide, an empty state or an illustration follows the same rules on web, iOS and Android, so a reader checks the story at a glance instead of doing arithmetic.
+
+- **One non-zero digit when possible.** 1'000, 900, 100; not 1'240 or 890.
+- **No carrying.** The subtraction or addition the example makes the reader do never needs a carry (1'000 − 100 = 900).
+- **Round results.** Every figure the story ends on is round too.
+- **At most 3 or 4 amounts per scene,** counted on the amounts shown on screen, identical ones included.
+- **One example across scenes.** The same figures carry from one scene to the next and never contradict each other (1'000, then 900, then 800).
+- **No « .00 », thousands separator from 1'000.** A whole amount shows no decimals; the separator follows the currency's number locale.
+- **Show the gap at the first digit.** Change the number of digits or the first digit rather than a middle digit.
+
+Sources: Thomas & Morwitz, _Penny Wise and Pound Foolish: The Left-Digit Effect in Price Cognition_, JCR 32(1), 2005 (first digit); Ashcraft & Kirk, 2001, and Furst & Hitch, _Memory & Cognition_ 28(5), 2000 (cost of carrying); Cowan, _The Magical Mystery Four_, 2010 (3 to 5 items in working memory); Wadhwa & Zhang, _This Number Just Feels Right_, JCR 41(5), 2015 (round numbers); ONS and Crown Commercial Service writing guides (separators, no .00).
+
+Limit: summaries read, not the full papers, and no study tests example amounts inside an app guide directly.
+
 ## Do's and Don'ts
 
 ### Do:
