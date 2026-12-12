@@ -89,6 +89,10 @@
   font-family: var(--text-headline-small--font-family);
 }
 
+@utility page-title {
+  @apply text-headline-medium md:text-display-small font-bold;
+}
+
 @utility text-title-large {
   font-size: var(--text-title-large);
   line-height: var(--text-title-large--line-height);

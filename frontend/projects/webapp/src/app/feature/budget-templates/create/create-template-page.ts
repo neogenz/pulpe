@@ -51,10 +51,7 @@ const SNACKBAR_CONFIG = {
         >
           <mat-icon>arrow_back</mat-icon>
         </button>
-        <h1
-          class="text-headline-medium md:text-display-small font-bold"
-          data-testid="page-title"
-        >
+        <h1 class="page-title" data-testid="page-title">
           {{ pageTitle }}
         </h1>
       </header>

@@ -77,10 +77,7 @@ import { SettingsDialogService } from './settings-dialog.service';
     <div class="w-full max-w-5xl min-w-0 pb-8" data-testid="settings-page">
       <header class="pulpe-page-header mb-8" data-testid="page-header">
         <div>
-          <h1
-            class="text-headline-medium md:text-display-small font-bold"
-            data-testid="page-title"
-          >
+          <h1 class="page-title" data-testid="page-title">
             {{ 'settings.title' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">

@@ -35,6 +35,20 @@ html {
       density: 0,
     )
   );
+  // The M3 typescale ships every heading at 400; DESIGN.md asks for Display 800,
+  // Headline 700 and Title 600. Headline-small is the dialog and section title,
+  // so it takes the Title weight.
+  @include mat.theme-overrides(
+    (
+      display-large-weight: 800,
+      display-medium-weight: 800,
+      display-small-weight: 800,
+      headline-large-weight: 700,
+      headline-medium-weight: 700,
+      headline-small-weight: 600,
+      title-large-weight: 600,
+    )
+  );
 }
 
 .add-transaction-dialog {

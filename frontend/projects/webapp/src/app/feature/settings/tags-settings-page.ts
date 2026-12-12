@@ -20,10 +20,7 @@ import { StateCard } from '@ui/state-card/state-card';
     >
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
-          <h1
-            class="text-headline-medium md:text-display-small font-bold truncate"
-            data-testid="page-title"
-          >
+          <h1 class="page-title truncate" data-testid="page-title">
             {{ 'settings.tags.title' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
