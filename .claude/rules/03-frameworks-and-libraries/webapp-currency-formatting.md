@@ -1,5 +1,5 @@
 ---
-description: Angular webapp currency display - dual policy aggregation (entiers '1.0-0') vs ligne ('1.2-2') via AppCurrencyPipe / CURRENCY_METADATA. Symbole `€`/`CHF` toujours, jamais raw code text. Load when editing components that render monetary amounts.
+description: Angular webapp currency display - `pulpe-amount` (adaptatif 0 ou 2 décimales) pour tout montant affiché, dual policy aggregation ('1.0-0') vs ligne ('1.2-2') pour AppCurrencyPipe / CURRENCY_METADATA. Symbole `€`/`CHF` toujours, jamais raw code text. Load when editing components that render monetary amounts.
 paths:
   - "frontend/**/*.{ts,html}"
 ---
@@ -9,6 +9,12 @@ paths:
 ## Rule
 
 NEVER hand-roll currency display in templates. Always route through a shared helper. Apply the dual decimal policy below.
+
+## Montants affichés : `pulpe-amount`
+
+Tout montant à l'écran passe par `pulpe-amount` (`app/ui/amount`, DESIGN.md « Stable Amount Rule »). Son `digits` par défaut `'1.0-2'` est **adaptatif** : 0 décimale sur une valeur ronde (`50 CHF`), 2 sinon (`50.50 CHF`), jamais une seule. Ce défaut remplace `'1.2-2'` pour les lignes (`budget_line`, `transaction`) et `'1.0-0'` pour les balances, `cumulativeBalance`, totaux net worth et hero template. Les pills (`financial-pills`, pipe `number`) suivent la même politique via `hasCents ? '1.2-2' : '1.0-0'`. Ne passer `digits` explicitement que pour un cas qui l'exige. Conséquence voulue : une ligne ronde s'affiche `50 CHF` sur le web et `50.00 CHF` sur iOS.
+
+Le tableau ci-dessous s'applique aux sites qui restent sur `appCurrency` ou sur un `formatNumber` direct.
 
 ## Decimal policy (aggregation vs ligne)
 
