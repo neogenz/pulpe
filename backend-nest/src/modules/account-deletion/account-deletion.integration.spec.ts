@@ -9,6 +9,10 @@ import {
   POSTHOG_PERSON_DELETION_PORT,
   type PostHogPersonDeletionPort,
 } from './domain/ports/posthog-person-deletion.port';
+import {
+  LINEAR_ISSUE_DELETION_PORT,
+  type LinearIssueDeletionPort,
+} from './domain/ports/linear-issue-deletion.port';
 import type { Database } from '../../types/database.types';
 import {
   ensureSupabaseAvailable,
@@ -17,6 +21,14 @@ import {
 
 const stubPostHogPort: PostHogPersonDeletionPort = {
   deletePerson: async () => ({ ok: true, statusCode: 202 }),
+};
+
+const deletedLinearIssueIds: string[][] = [];
+const stubLinearPort: LinearIssueDeletionPort = {
+  deleteIssues: async (issueIds) => {
+    deletedLinearIssueIds.push(issueIds);
+    return { ok: true };
+  },
 };
 
 const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
@@ -56,6 +68,8 @@ describe('AccountDeletionService Integration', () => {
     })
       .overrideProvider(POSTHOG_PERSON_DELETION_PORT)
       .useValue(stubPostHogPort)
+      .overrideProvider(LINEAR_ISSUE_DELETION_PORT)
+      .useValue(stubLinearPort)
       .compile();
 
     useCase = moduleRef.get<CleanupExpiredDeletionsUseCase>(
@@ -140,6 +154,24 @@ describe('AccountDeletionService Integration', () => {
       );
     }
 
+    const { error: suggestionError } = await adminClient
+      .from('user_suggestion')
+      .insert({
+        id: crypto.randomUUID(),
+        user_id: testUserId,
+        message: 'Integration test suggestion',
+        platform: 'web',
+        app_version: '1.0.0',
+        screen: '/dashboard',
+        linear_issue_id: 'PUL-9999',
+      });
+
+    if (suggestionError) {
+      throw new Error(
+        `Failed to create test suggestion: ${suggestionError.message}`,
+      );
+    }
+
     hasSupabase = true;
   });
 
@@ -180,6 +212,14 @@ describe('AccountDeletionService Integration', () => {
     expect(transactionBefore).not.toBeNull();
 
     await useCase.execute();
+
+    // The local database is shared: other expired users may be deleted too.
+    expect(deletedLinearIssueIds).toContainEqual(['PUL-9999']);
+    const { data: suggestionsAfter } = await adminClient
+      .from('user_suggestion')
+      .select('id')
+      .eq('user_id', testUserId);
+    expect(suggestionsAfter).toEqual([]);
 
     const { data: userAfter } =
       await adminClient.auth.admin.getUserById(testUserId);
