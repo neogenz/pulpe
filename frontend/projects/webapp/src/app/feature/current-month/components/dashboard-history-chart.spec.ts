@@ -139,7 +139,7 @@ describe('DashboardHistoryChart', () => {
     );
     expect(
       fixture.nativeElement.querySelector(
-        '[data-testid="history-chart-retry"]',
+        '[data-testid="history-chart-error"] button',
       ),
     ).toBeTruthy();
   });

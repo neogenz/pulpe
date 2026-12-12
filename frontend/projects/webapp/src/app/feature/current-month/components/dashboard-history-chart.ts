@@ -13,7 +13,6 @@ import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visib
 import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { BaseChartDirective } from 'ng2-charts';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
@@ -34,13 +33,7 @@ import {
 
 @Component({
   selector: 'pulpe-dashboard-history-chart',
-  imports: [
-    BaseChartDirective,
-    MatButtonModule,
-    MatIconModule,
-    TranslocoPipe,
-    StateCard,
-  ],
+  imports: [BaseChartDirective, MatIconModule, TranslocoPipe, StateCard],
   template: `
     <div class="flex flex-col w-full h-full">
       <div class="mb-4 px-1 flex items-center gap-3">
@@ -76,31 +69,14 @@ import {
                past, a user with six months of it has no reason to retry — and
                no way to, since the page's own reload button lives in a header
                far above this card. -->
-          <div
-            class="flex flex-col items-center justify-center text-center h-full gap-2 p-6"
-          >
-            <div
-              class="w-16 h-16 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-2"
-            >
-              <mat-icon class="scale-150" aria-hidden="true"
-                >cloud_off</mat-icon
-              >
-            </div>
-            <h3 class="text-title-medium font-medium text-on-surface-variant">
-              {{ 'currentMonth.historyErrorTitle' | transloco }}
-            </h3>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'currentMonth.historyErrorMessage' | transloco }}
-            </p>
-            <button
-              matButton="outlined"
-              class="mt-2"
-              data-testid="history-chart-retry"
-              (click)="retry.emit()"
-            >
-              {{ 'common.retry' | transloco }}
-            </button>
-          </div>
+          <pulpe-state-card
+            [compact]="true"
+            testId="history-chart-error"
+            [title]="'currentMonth.historyErrorTitle' | transloco"
+            [message]="'currentMonth.historyErrorMessage' | transloco"
+            [actionLabel]="'common.retry' | transloco"
+            (action)="retry.emit()"
+          />
         } @else if (hasData()) {
           <div class="flex-1 relative w-full h-full">
             <!-- A bare <canvas> is absent from the accessibility tree: the

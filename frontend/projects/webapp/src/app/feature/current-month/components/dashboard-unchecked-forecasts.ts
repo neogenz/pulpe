@@ -372,7 +372,7 @@ interface AnimatingForecast {
               <div
                 class="w-16 h-16 rounded-full bg-financial-income/10 text-financial-income flex items-center justify-center mb-4"
               >
-                <mat-icon class="scale-150" aria-hidden="true"
+                <mat-icon class="size-9! text-[36px]!" aria-hidden="true"
                   >done_all</mat-icon
                 >
               </div>

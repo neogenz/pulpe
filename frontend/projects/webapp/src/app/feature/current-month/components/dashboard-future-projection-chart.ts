@@ -13,7 +13,6 @@ import { DOCUMENT } from '@angular/common';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
@@ -35,7 +34,6 @@ import {
 @Component({
   selector: 'pulpe-dashboard-future-projection-chart',
   imports: [
-    MatButtonModule,
     MatIconModule,
     MatTooltipModule,
     BaseChartDirective,
@@ -65,7 +63,8 @@ import {
       </div>
 
       <div
-        class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center min-h-[300px]"
+        class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center"
+        [class.min-h-75]="hasData()"
       >
         <!-- Same order as the history chart below, and for the same reason:
              the failure is asked about first, and the empty state last, on its
@@ -79,31 +78,14 @@ import {
                produce two calm sentences telling the user he had planned
                nothing — and "Crée tes prochains budgets" invited him to
                recreate months that already exist. -->
-          <div
-            class="flex flex-col items-center justify-center text-center h-full gap-2 p-6"
-          >
-            <div
-              class="w-16 h-16 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-2"
-            >
-              <mat-icon class="scale-150 flex! shrink-0!" aria-hidden="true"
-                >cloud_off</mat-icon
-              >
-            </div>
-            <h3 class="text-title-medium font-medium text-on-surface-variant">
-              {{ 'currentMonth.projectionErrorTitle' | transloco }}
-            </h3>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'currentMonth.projectionErrorMessage' | transloco }}
-            </p>
-            <button
-              matButton="outlined"
-              class="mt-2"
-              data-testid="projection-chart-retry"
-              (click)="retry.emit()"
-            >
-              {{ 'common.retry' | transloco }}
-            </button>
-          </div>
+          <pulpe-state-card
+            [compact]="true"
+            testId="projection-chart-error"
+            [title]="'currentMonth.projectionErrorTitle' | transloco"
+            [message]="'currentMonth.projectionErrorMessage' | transloco"
+            [actionLabel]="'common.retry' | transloco"
+            (action)="retry.emit()"
+          />
         } @else if (hasData()) {
           <div class="flex-1 relative w-full h-full">
             <!-- A bare <canvas> is absent from the accessibility tree: the

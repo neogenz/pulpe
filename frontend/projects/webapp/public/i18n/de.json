@@ -647,6 +647,7 @@
     "allChecked": "Alles ist abgehakt",
     "allCheckedFilterEmpty": "Alles ist abgehakt",
     "allCheckedFilterDescription": "Deine Planposten sind alle schon abgehakt.",
+    "showAllForecasts": "Alles anzeigen",
     "checkedSummary": "{{ checked }} von {{ total }} abgehakt",
     "accountBalanceLabel": "Kontostand heute ≈",
     "accountBalance": "{{ amount }}",

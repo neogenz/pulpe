@@ -264,7 +264,9 @@ describe('DashboardSavingsSummary', () => {
     });
 
     it('should show check_circle icon', () => {
-      const icon = fixture.debugElement.query(By.css('mat-icon.scale-150'));
+      const icon = fixture.debugElement.query(
+        By.css('mat-icon.text-\\[36px\\]\\!'),
+      );
       expect(icon).toBeTruthy();
       expect(icon.nativeElement.textContent.trim()).toBe('check_circle');
     });

@@ -15,11 +15,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { CurrencyInput } from '@ui/currency-input';
 import { ErrorAlert } from '@ui/error-alert';
+import { BaseLoading } from '@ui/loading';
 import { LoadingButton } from '@ui/loading-button';
 import { OnboardingProgress } from '@ui/onboarding-progress';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -50,7 +50,7 @@ import {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
+    BaseLoading,
     MatSelectModule,
     TranslocoPipe,
     FinancialKindDirective,
@@ -84,12 +84,10 @@ import {
   template: `
     <div class="max-w-2xl lg:max-w-6xl mx-auto px-4 sm:px-0">
       @if (store.isCheckingExistingBudget()) {
-        <div class="flex flex-col items-center justify-center min-h-96 gap-6">
-          <mat-progress-spinner mode="indeterminate" [diameter]="40" />
-          <p class="text-body-large text-on-surface-variant animate-pulse">
-            {{ 'completeProfile.loading' | transloco }}
-          </p>
-        </div>
+        <pulpe-base-loading
+          [message]="'completeProfile.loading' | transloco"
+          testId="complete-profile-loading"
+        />
       } @else {
         <div class="relative">
           <!-- Global account journey, followed by the two local budget steps. -->

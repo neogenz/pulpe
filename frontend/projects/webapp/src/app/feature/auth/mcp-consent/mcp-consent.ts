@@ -20,6 +20,7 @@ import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { ErrorAlert } from '@ui/error-alert';
+import { BaseLoading } from '@ui/loading';
 import { McpConsentStore } from './mcp-consent-store';
 
 /**
@@ -38,6 +39,7 @@ import { McpConsentStore } from './mcp-consent-store';
     MatInputModule,
     MatRadioModule,
     SpinnerComponent,
+    BaseLoading,
     RouterLink,
     ErrorAlert,
     TranslocoPipe,
@@ -199,13 +201,10 @@ import { McpConsentStore } from './mcp-consent-store';
       } @else if (errorMessage()) {
         <pulpe-error-alert [message]="errorMessage()" />
       } @else {
-        <div class="flex justify-center py-8">
-          <ngx-unicode-spinners
-            name="braille"
-            fontSize="1.5rem"
-            color="var(--mat-sys-primary)"
-          />
-        </div>
+        <pulpe-base-loading
+          [message]="'common.loading' | transloco"
+          testId="mcp-consent-loading"
+        />
       }
     </div>
   `,

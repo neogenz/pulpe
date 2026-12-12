@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { StateCard } from '@ui/state-card/state-card';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -16,7 +17,13 @@ import { AppCurrencyPipe } from '@core/currency';
 
 @Component({
   selector: 'pulpe-dashboard-next-month',
-  imports: [MatIconModule, MatButtonModule, TranslocoPipe, AppCurrencyPipe],
+  imports: [
+    MatIconModule,
+    MatButtonModule,
+    TranslocoPipe,
+    AppCurrencyPipe,
+    StateCard,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
@@ -68,32 +75,14 @@ import { AppCurrencyPipe } from '@core/currency';
              panel recipe — and it dropped the month it was failing about. Both
              charts already carry their own error this way. -->
         @if (hasError()) {
-          <div
-            class="flex flex-col items-center justify-center text-center gap-2 py-4"
-            data-testid="next-month-error"
-          >
-            <div
-              class="w-16 h-16 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-2"
-            >
-              <mat-icon class="scale-150 flex! shrink-0!" aria-hidden="true"
-                >cloud_off</mat-icon
-              >
-            </div>
-            <h3 class="text-title-medium font-medium text-on-surface-variant">
-              {{ 'currentMonth.nextMonthErrorTitle' | transloco }}
-            </h3>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'currentMonth.nextMonthErrorMessage' | transloco }}
-            </p>
-            <button
-              matButton="outlined"
-              class="mt-2"
-              data-testid="next-month-retry"
-              (click)="retry.emit()"
-            >
-              {{ 'common.retry' | transloco }}
-            </button>
-          </div>
+          <pulpe-state-card
+            [compact]="true"
+            testId="next-month-error"
+            [title]="'currentMonth.nextMonthErrorTitle' | transloco"
+            [message]="'currentMonth.nextMonthErrorMessage' | transloco"
+            [actionLabel]="'common.retry' | transloco"
+            (action)="retry.emit()"
+          />
         } @else if (hasBudget()) {
           <p class="text-body-medium text-on-surface-variant text-center">
             {{ 'currentMonth.nextMonthEstimatedRollover' | transloco }}
@@ -124,7 +113,7 @@ import { AppCurrencyPipe } from '@core/currency';
             <div
               class="w-16 h-16 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center"
             >
-              <mat-icon class="scale-150 flex! shrink-0!" aria-hidden="true"
+              <mat-icon class="size-9! text-[36px]!" aria-hidden="true"
                 >event_busy</mat-icon
               >
             </div>

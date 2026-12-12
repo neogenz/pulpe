@@ -647,6 +647,7 @@
     "allChecked": "È tutto spuntato",
     "allCheckedFilterEmpty": "È tutto spuntato",
     "allCheckedFilterDescription": "Le tue previsioni sono già tutte spuntate.",
+    "showAllForecasts": "Mostra tutto",
     "checkedSummary": "{{ checked }} su {{ total }} spuntate",
     "accountBalanceLabel": "Saldo del conto a oggi ≈",
     "accountBalance": "{{ amount }}",

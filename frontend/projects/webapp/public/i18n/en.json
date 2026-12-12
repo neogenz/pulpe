@@ -647,6 +647,7 @@
     "allChecked": "Everything is checked",
     "allCheckedFilterEmpty": "Everything is checked",
     "allCheckedFilterDescription": "All your planned items have been checked already.",
+    "showAllForecasts": "Show everything",
     "checkedSummary": "{{ checked }} of {{ total }} checked",
     "accountBalanceLabel": "Account balance today ≈",
     "accountBalance": "{{ amount }}",

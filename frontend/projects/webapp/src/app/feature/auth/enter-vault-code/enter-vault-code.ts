@@ -147,7 +147,7 @@ import { PostHogService } from '@core/analytics';
               name="braille"
               fontSize="1.5rem"
               color="var(--mat-sys-primary)"
-              ariaLabel="Vérification en cours"
+              [ariaLabel]="'common.loading' | transloco"
             />
           </div>
         }

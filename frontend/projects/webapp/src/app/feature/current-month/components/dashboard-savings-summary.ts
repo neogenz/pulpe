@@ -101,7 +101,7 @@ import { StateCard } from '@ui/state-card/state-card';
             <div
               class="w-16 h-16 rounded-full bg-financial-savings/10 text-financial-savings flex items-center justify-center mb-2"
             >
-              <mat-icon class="scale-150" aria-hidden="true"
+              <mat-icon class="size-9! text-[36px]!" aria-hidden="true"
                 >check_circle</mat-icon
               >
             </div>

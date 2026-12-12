@@ -647,6 +647,7 @@
     "allChecked": "Tout est pointé",
     "allCheckedFilterEmpty": "Tout est pointé",
     "allCheckedFilterDescription": "Toutes tes prévisions ont déjà été pointées.",
+    "showAllForecasts": "Tout afficher",
     "checkedSummary": "{{ checked }} sur {{ total }} pointés",
     "accountBalanceLabel": "Solde du compte à ce jour ≈",
     "accountBalance": "{{ amount }}",

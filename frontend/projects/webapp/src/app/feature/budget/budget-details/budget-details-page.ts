@@ -29,6 +29,7 @@ import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { REVEAL_ITEMS_TO_CHECK, ROUTES } from '@core/routing/routes-constants';
 import { formatDate } from 'date-fns';
 import { dateFnsLocaleFor } from '@core/locale';
+import { StateCard } from '@ui/state-card/state-card';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
 import { BudgetDetailsStore } from './store/budget-details-store';
@@ -62,6 +63,7 @@ import { CURRENCY_CONFIG } from '@core/currency';
     BudgetItemsContainer,
     BudgetFinancialOverview,
     BaseLoading,
+    StateCard,
   ],
   providers: [
     BudgetDetailsStore,

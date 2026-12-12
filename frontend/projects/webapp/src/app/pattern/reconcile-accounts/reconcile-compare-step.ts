@@ -342,7 +342,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
           class="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
           aria-hidden="true"
         >
-          <mat-icon class="icon-filled scale-150">check_circle</mat-icon>
+          <mat-icon class="icon-filled size-9! text-[36px]!"
+            >check_circle</mat-icon
+          >
         </div>
         <dl
           class="m-0 grid w-full gap-3 rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-4 tabular-nums"
