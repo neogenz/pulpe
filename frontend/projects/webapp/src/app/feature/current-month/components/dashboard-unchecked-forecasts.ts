@@ -30,7 +30,7 @@ import { AppCurrencyPipe } from '@core/currency';
 
 const MAX_VISIBLE_FORECASTS = 5;
 const EXIT_ANIMATION_NAME = 'forecast-check-exit';
-const EXIT_ANIMATION_MS = 500;
+const EXIT_ANIMATION_MS = 700;
 const EXIT_TIMEOUT_BUFFER_MS = 100;
 
 interface AnimatingForecast {
@@ -199,6 +199,7 @@ interface AnimatingForecast {
               <div
                 class="relative overflow-hidden flex items-center gap-3 p-3 rounded-2xl"
                 [class.checking]="isChecking"
+                animate.enter="pulpe-item-enter"
                 (animationend)="onExitAnimationEnd(forecast.id, $event)"
                 data-testid="dashboard-forecasts-row"
               >
@@ -239,9 +240,16 @@ interface AnimatingForecast {
                        The worry that a column of rings reads as "choose one"
                        is real but cheap — it costs one tap to disprove, and
                        these rings carry a name and an amount, not a choice. -->
-                  <mat-icon [class.icon-filled]="isChecking" aria-hidden="true">
-                    {{ isChecking ? 'check_circle' : 'radio_button_unchecked' }}
-                  </mat-icon>
+                  <span class="forecast-mark relative flex">
+                    <mat-icon
+                      [class.icon-filled]="isChecking"
+                      aria-hidden="true"
+                    >
+                      {{
+                        isChecking ? 'check_circle' : 'radio_button_unchecked'
+                      }}
+                    </mat-icon>
+                  </span>
                 </button>
                 <span
                   class="text-body-medium font-bold text-on-surface truncate flex-1 min-w-0 ph-no-capture"
@@ -394,27 +402,72 @@ interface AnimatingForecast {
       display: block;
     }
 
+    // The row first lets the pointing reward play, then fades out and folds its
+    // height so the rows below glide up instead of jumping. Where height cannot
+    // animate to 0 (no interpolate-size) the row simply disappears at the end.
     @keyframes forecast-check-exit {
       0%,
-      30% {
+      45% {
         opacity: 1;
         transform: translateX(0);
+        block-size: auto;
+      }
+      70% {
+        opacity: 0;
+        transform: translateX(1rem);
+        block-size: auto;
       }
       100% {
         opacity: 0;
         transform: translateX(1rem);
+        block-size: 0;
+        padding-block: 0;
+        margin-block: -0.125rem;
       }
     }
 
     .checking {
-      animation: forecast-check-exit 500ms var(--pulpe-ease-emphasized) forwards;
+      interpolate-size: allow-keywords;
+      animation: forecast-check-exit 700ms var(--pulpe-ease-emphasized) forwards;
       pointer-events: none;
+    }
+
+    // Same halo and mark as the budget toggles (keyframes in styles.scss),
+    // sized to stay inside the 44px round button.
+    .checking .forecast-mark::before,
+    .checking .forecast-mark::after {
+      position: absolute;
+      inset: -5px;
+      border-radius: 999px;
+      content: '';
+      pointer-events: none;
+    }
+
+    .checking .forecast-mark::before {
+      background: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
+      animation: pulpe-check-reward-bloom 520ms var(--pulpe-ease-emphasized);
+    }
+
+    .checking .forecast-mark::after {
+      border: 2px solid var(--mat-sys-primary);
+      animation: pulpe-check-reward-ring 520ms var(--pulpe-ease-emphasized);
+    }
+
+    .checking mat-icon {
+      animation: pulpe-check-reward-mark 360ms 60ms var(--pulpe-ease-emphasized)
+        both;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .checking {
         animation: forecast-check-exit 1ms forwards;
         opacity: 0.5;
+      }
+
+      .checking .forecast-mark::before,
+      .checking .forecast-mark::after,
+      .checking mat-icon {
+        animation: none;
       }
     }
   `,

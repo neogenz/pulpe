@@ -419,6 +419,29 @@ body {
     both;
 }
 
+// Same leave for cards in a list: the height then folds so the next ones glide
+// up. Without interpolate-size support the card just fades and disappears.
+.pulpe-item-collapse {
+  overflow: hidden;
+  interpolate-size: allow-keywords;
+  animation: pulpe-item-collapse var(--pulpe-motion-slow)
+    var(--pulpe-ease-standard) both;
+}
+
+@keyframes pulpe-item-collapse {
+  50% {
+    opacity: 0;
+    transform: scale(0.98);
+    block-size: auto;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.98);
+    block-size: 0;
+    margin-block: -0.375rem;
+  }
+}
+
 @keyframes pulpe-item-leave {
   to {
     opacity: 0;
@@ -431,7 +454,8 @@ body {
     animation-name: pulpe-fade-in;
   }
 
-  .pulpe-item-leave {
+  .pulpe-item-leave,
+  .pulpe-item-collapse {
     animation-name: pulpe-fade-out;
   }
 }

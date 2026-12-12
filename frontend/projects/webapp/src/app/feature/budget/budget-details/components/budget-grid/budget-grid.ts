@@ -132,6 +132,8 @@ export function budgetDetailPanelLayout(
       <div class="flex flex-col gap-3">
         @for (item of budgetLineItems(); track item.data.id) {
           <pulpe-budget-grid-mobile-card
+            animate.enter="pulpe-item-enter"
+            animate.leave="pulpe-item-collapse"
             [item]="item"
             [currency]="currency()"
             [linkedGoalName]="
@@ -186,6 +188,8 @@ export function budgetDetailPanelLayout(
               >
                 @for (item of category.items; track item.data.id) {
                   <pulpe-budget-grid-card
+                    animate.enter="pulpe-item-enter"
+                    animate.leave="pulpe-item-collapse"
                     [item]="item"
                     [currency]="currency()"
                     [linkedGoalName]="

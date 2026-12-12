@@ -509,9 +509,9 @@ describe('DashboardUncheckedForecasts', () => {
       let rows = fixture.debugElement.queryAll(By.css('.checking'));
       expect(rows.length).toBe(1);
 
-      // Advance past animation duration + buffer (500ms + 100ms) without
+      // Advance past animation duration + buffer (700ms + 100ms) without
       // dispatching `animationend` — simulates iOS Safari skipping the event.
-      await vi.advanceTimersByTimeAsync(650);
+      await vi.advanceTimersByTimeAsync(850);
       fixture.detectChanges();
 
       rows = fixture.debugElement.queryAll(By.css('.checking'));
