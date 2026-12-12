@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -83,6 +84,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
   imports: [
     FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -156,30 +158,25 @@ export function summarizeRows(rows: readonly AccountRow[]) {
             </button>
           </div>
           @if (row.account.kind === 'free') {
-            <div
-              role="radiogroup"
-              class="ph-no-capture amounts-visible flex gap-1 rounded-corner-medium border border-solid border-outline-variant p-1"
+            <mat-button-toggle-group
+              class="ph-no-capture amounts-visible w-full"
+              [value]="row.side"
               [attr.aria-label]="
                 'currentMonth.reconcile.accounts.side' | transloco: { name }
               "
+              (change)="update(row.id, { side: $event.value })"
             >
               @for (side of sides; track side) {
-                <label
-                  class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-corner-small text-sm font-medium text-on-surface-variant has-focus-visible:outline-2 has-focus-visible:outline-primary"
-                  [class]="segmentClass(side)"
+                <mat-button-toggle
+                  [value]="side"
+                  class="flex-1"
+                  [attr.data-testid]="'reconcile-side-' + side + '-radio'"
+                  >{{
+                    'currentMonth.reconcile.accounts.' + side | transloco
+                  }}</mat-button-toggle
                 >
-                  <input
-                    type="radio"
-                    class="sr-only"
-                    [name]="'side-' + row.id"
-                    [checked]="row.side === side"
-                    (change)="update(row.id, { side })"
-                    [attr.data-testid]="'reconcile-side-' + side + '-radio'"
-                  />
-                  {{ 'currentMonth.reconcile.accounts.' + side | transloco }}
-                </label>
               }
-            </div>
+            </mat-button-toggle-group>
           }
           <mat-form-field
             appearance="outline"
@@ -280,12 +277,6 @@ export class ReconcileAccountsStep {
     return side === 'own'
       ? 'bg-secondary-container text-on-secondary-container'
       : 'bg-financial-expense-light text-on-financial-light';
-  }
-
-  protected segmentClass(side: AccountSide): string {
-    return side === 'own'
-      ? 'has-checked:bg-secondary-container has-checked:text-on-secondary-container'
-      : 'has-checked:bg-financial-expense-light has-checked:text-on-financial-light';
   }
 
   protected update(id: number, changes: Partial<Omit<AccountRow, 'id'>>): void {

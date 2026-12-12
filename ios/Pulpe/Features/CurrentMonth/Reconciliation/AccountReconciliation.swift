@@ -296,10 +296,12 @@ extension AccountReconciliation {
         case moreOnAccounts
     }
 
-    /// Which step-2 screen shows; first matching row wins (spec.md §4.3). Twin of `comparisonScreen`.
+    /// Which step-2 screen shows; first matching row wins (spec.md §4.3). While the person is on the
+    /// list (`onList`), checks and unchecks never change the screen. Twin of `comparisonScreen`.
     static func comparisonScreen(
-        gap: Decimal, candidateCount: Int, dismissed: Bool, salaryMaybeEarly: Bool
+        gap: Decimal, candidateCount: Int, dismissed: Bool, salaryMaybeEarly: Bool, onList: Bool = false
     ) -> Screen {
+        if onList { return .suggestions }
         if gap == 0 { return .matched }
         if candidateCount > 0, !dismissed { return .suggestions }
         if gap > 0, salaryMaybeEarly { return .salaryEarly }

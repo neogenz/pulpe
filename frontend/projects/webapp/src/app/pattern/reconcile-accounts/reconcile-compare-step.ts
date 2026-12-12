@@ -1,6 +1,5 @@
 import { formatNumber, NgTemplateOutlet } from '@angular/common';
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,7 +8,6 @@ import {
   LOCALE_ID,
   output,
   viewChild,
-  viewChildren,
   type ElementRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -74,6 +72,41 @@ export interface SuggestionRow {
   readonly settles: boolean;
   /** The earlier month a separated account's item belongs to; `null` for the compared month. */
   readonly month: { readonly month: number; readonly year: number } | null;
+  /** Its real state: a row touched in this comparison stays listed, checked or not. */
+  readonly checked: boolean;
+}
+
+/** A row tapped in this comparison, with the place it held at the first tap. */
+export interface TouchedRow {
+  readonly row: SuggestionRow;
+  readonly index: number;
+}
+
+/**
+ * The ranked suggestions, where each touched row keeps its place and the
+ * others fill the remaining ones in their order, without duplicates.
+ */
+export function suggestionList(
+  ranked: readonly SuggestionRow[],
+  touched: readonly TouchedRow[],
+): SuggestionRow[] {
+  const touchedIds = new Set(touched.map(({ row }) => row.id));
+  const fill = ranked.filter((row) => !touchedIds.has(row.id));
+  const placed = [...touched].sort((a, b) => a.index - b.index);
+  const list: SuggestionRow[] = [];
+  let t = 0;
+  let f = 0;
+  while (t < placed.length || f < fill.length) {
+    if (
+      t < placed.length &&
+      (placed[t].index <= list.length || f >= fill.length)
+    ) {
+      list.push(placed[t++].row);
+    } else {
+      list.push(fill[f++]);
+    }
+  }
+  return list;
 }
 
 export interface Comparison {
@@ -129,6 +162,9 @@ export interface ComparisonInput {
   readonly comparedBefore: number | null;
   readonly realizedBefore: number | null;
   readonly isDismissed: boolean;
+  /** The person is on the suggestions: no check or uncheck changes the screen. */
+  readonly isOnList: boolean;
+  readonly touched: readonly TouchedRow[];
   readonly payDayOfMonth: number | null;
   readonly today: Date;
 }
@@ -166,18 +202,19 @@ export function buildComparison(input: ComparisonInput): Comparison {
     baseCurrency: input.currency,
     now: input.today.toISOString(),
   };
-  const suggestions = rankedPointingCandidates(
+  const findItem = (source: SuggestionRow['source'], id: string) =>
+    source === 'budgetLine'
+      ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
+      : [...transactions, ...separatedTransactions].find(
+          (transaction) => transaction.id === id,
+        );
+  const ranked = rankedPointingCandidates(
     gap,
     budgetLines,
     transactions,
     input.chosen.length > 0 ? separated : undefined,
   ).flatMap(({ source, id, remainingGap }): SuggestionRow[] => {
-    const item =
-      source === 'budgetLine'
-        ? [...budgetLines, ...separatedLines].find((line) => line.id === id)
-        : [...transactions, ...separatedTransactions].find(
-            (transaction) => transaction.id === id,
-          );
+    const item = findItem(source, id);
     if (!item) return [];
     const date = 'transactionDate' in item ? item.transactionDate : null;
     return [
@@ -194,9 +231,22 @@ export function buildComparison(input: ComparisonInput): Comparison {
           remainingGap === 0 &&
           moneyDifference(item.amount, Math.abs(gap)) === 0,
         month: earlierMonthOf.get(id) ?? null,
+        checked: false,
       },
     ];
   });
+  // A page row reads its real state; an earlier month's row, which the server
+  // no longer lists once checked, keeps the last write that went through.
+  const suggestions = suggestionList(
+    ranked,
+    input.touched.map(({ row, index }) => {
+      const live = findItem(row.source, row.id);
+      return {
+        index,
+        row: { ...row, checked: live ? live.checkedAt != null : row.checked },
+      };
+    }),
+  );
   // The budget's « À pointer » list: a checked prévision hides its movements.
   // Only the compared month's own movements: « Voir les autres » opens its list.
   const chosenUnchecked = chosenUncheckedMovements({
@@ -272,8 +322,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
     ),
     screen: comparisonScreen({
       gap,
-      candidateCount: suggestions.length,
+      candidateCount: suggestions.filter((row) => !row.checked).length,
       dismissed: input.isDismissed,
+      onList: input.isOnList,
       salaryMaybeEarly: isSalaryMaybeEarly({
         gap,
         payDayOfMonth: input.payDayOfMonth,
@@ -518,27 +569,26 @@ export function buildComparison(input: ComparisonInput): Comparison {
           <ul
             class="m-0 list-none overflow-hidden rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-0"
           >
-            @for (row of view.suggestions; track row.id; let index = $index) {
+            @for (row of view.suggestions; track row.id) {
               <li class="border-b border-outline-variant last:border-b-0">
                 <button
                   #suggestion
                   type="button"
                   role="checkbox"
-                  class="flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-default"
-                  [attr.aria-checked]="checkingId() === row.id"
-                  [disabled]="isBusy()"
-                  (click)="pick(row, index)"
+                  class="flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-on-surface hover:bg-surface-container-high focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-default"
+                  [attr.aria-checked]="row.checked"
+                  [attr.aria-disabled]="isBusy()"
+                  (click)="pick(row)"
                   data-testid="reconcile-suggestion"
                 >
-                  @let isChecking = checkingId() === row.id;
                   <span
                     class="flex shrink-0"
-                    [class.text-primary]="isChecking"
-                    [class.text-on-surface-variant]="!isChecking"
+                    [class.text-primary]="row.checked"
+                    [class.text-on-surface-variant]="!row.checked"
                     aria-hidden="true"
                   >
-                    <mat-icon [class.icon-filled]="isChecking">{{
-                      isChecking ? 'check_circle' : 'radio_button_unchecked'
+                    <mat-icon [class.icon-filled]="row.checked">{{
+                      row.checked ? 'check_circle' : 'radio_button_unchecked'
                     }}</mat-icon>
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
@@ -571,7 +621,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
                   <span
                     class="ph-no-capture shrink-0 rounded-corner-small px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
                     [class]="
-                      row.settles
+                      row.settles && !row.checked
                         ? 'bg-primary-container text-on-primary-container'
                         : ''
                     "
@@ -778,6 +828,7 @@ export class ReconcileCompareStep {
   readonly isBusy = input(false);
 
   readonly check = output<SuggestionRow>();
+  readonly uncheck = output<SuggestionRow>();
   /** « Oui, le retirer »: the separated account whose money is on the compared account. */
   readonly takeGapMatch = output<string>();
   readonly removeOwe = output<void>();
@@ -787,31 +838,16 @@ export class ReconcileCompareStep {
 
   private readonly heading =
     viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly suggestionButtons =
-    viewChildren<ElementRef<HTMLElement>>('suggestion');
-  // Where the picked row stood: it goes disabled, then leaves, taking the focus with it.
-  #refocusAt: number | null = null;
-
-  constructor() {
-    // Once the check has settled: the row now at that place, else the verdict.
-    afterRenderEffect(() => {
-      const buttons = this.suggestionButtons();
-      if (this.checkingId() !== null || this.#refocusAt === null) return;
-      const next = buttons.at(Math.min(this.#refocusAt, buttons.length - 1));
-      this.#refocusAt = null;
-      (next ?? this.heading()).nativeElement.focus();
-    });
-  }
-
   // The button leaves with the match: the heading takes the focus, as after a pick.
   protected take(id: string): void {
     this.takeGapMatch.emit(id);
     this.heading().nativeElement.focus();
   }
 
-  protected pick(row: SuggestionRow, index: number): void {
-    this.#refocusAt = index;
-    this.check.emit(row);
+  // aria-disabled keeps the focus on the row: a disabled button would lose it.
+  protected pick(row: SuggestionRow): void {
+    if (this.isBusy()) return;
+    (row.checked ? this.uncheck : this.check).emit(row);
   }
 
   protected readonly AMOUNT_SLOT = AMOUNT_SLOT;

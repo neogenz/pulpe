@@ -401,6 +401,17 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     },
   );
 
+  it('le bouton Comparer avec mes comptes est centré à la largeur de son contenu', async () => {
+    TestBed.resetTestingModule();
+    await setup(3, '11111111-1111-4111-8111-111111111111');
+    isViewingCurrentPeriod.set(true);
+    fixture.detectChanges();
+
+    expect(query('budget-reconcile-button')!.classList).toContain(
+      'self-center',
+    );
+  });
+
   it.each([1, 10, 12])(
     'reconciles the current period of month %s and refuses writes after navigation',
     async (month) => {
@@ -422,6 +433,12 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       await data.checkItem({ source: 'budgetLine', id: 'line-1' });
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-1');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-1');
+      store.toggleTransactionCheck.mockClear();
+      store.toggleCheck.mockClear();
+      await data.uncheckItem({ source: 'transaction', id: 'tx-2' });
+      await data.uncheckItem({ source: 'budgetLine', id: 'line-2' });
+      expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-2');
+      expect(store.toggleCheck).toHaveBeenCalledWith('line-2');
       const adjustment = { name: 'Écart', amount: 10, kind: 'income' as const };
       store.createAllocatedTransaction.mockResolvedValueOnce('Réessaie');
       expect(await data.recordAdjustment(adjustment)).toBe(false);

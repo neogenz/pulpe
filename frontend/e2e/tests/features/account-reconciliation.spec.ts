@@ -590,9 +590,13 @@ async function mockMonthToCheck(page: Page): Promise<void> {
   for (const item of [...lines, ...transactions]) {
     const path = 'transactionDate' in item ? 'transactions' : 'budget-lines';
     await page.route(`**/api/v1/${path}/${item.id}/toggle-check`, (route) => {
-      checked.add(item.id);
+      // The route is a toggle, like the server's.
+      if (!checked.delete(item.id)) checked.add(item.id);
       return route.fulfill({
-        json: { success: true, data: { ...item, checkedAt: today } },
+        json: {
+          success: true,
+          data: { ...item, checkedAt: checked.has(item.id) ? today : null },
+        },
       });
     });
   }
@@ -607,7 +611,7 @@ async function compareWith(page: Page, ...amounts: string[]): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`suggests the items that explain the gap, then ends matched once they are checked (${viewport.name})`, async ({
+  test(`suggests the items that explain the gap, unchecks one, then ends matched on the explicit button (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
   }) => {
@@ -644,8 +648,25 @@ for (const viewport of VIEWPORTS) {
       'Voir 1 autre à cocher',
     );
 
-    await suggestions.filter({ hasText: 'Pharmacie' }).click();
+    const pharmacie = suggestions.filter({ hasText: 'Pharmacie' });
+    await pharmacie.click();
     await expect(heading).toHaveText('Pareil des deux côtés');
+    await expect(pharmacie).toHaveAttribute('aria-checked', 'true');
+    // The screen no longer changes on its own: the list stays until a button leaves it.
+    await expect(page.getByTestId('reconcile-finish-button')).toBeHidden();
+
+    await pharmacie.click();
+    await expect(pharmacie).toHaveAttribute('aria-checked', 'false');
+    await expect(heading).toHaveText(
+      'Tes comptes ont 40.00 CHF de moins que Pulpe',
+    );
+
+    await pharmacie.click();
+    await expect(heading).toHaveText('Pareil des deux côtés');
+    const sameBothSides = page.getByTestId('reconcile-continue-button');
+    await expect(sameBothSides).toHaveText("C'est bon, pareil des deux côtés");
+    await expect(sameBothSides).toBeInViewport({ ratio: 1 });
+    await sameBothSides.click();
     await expect(page.getByTestId('reconcile-finish-button')).toBeInViewport({
       ratio: 1,
     });

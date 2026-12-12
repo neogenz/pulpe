@@ -513,6 +513,7 @@ describe('Dashboard (TestBed)', () => {
       checkBudgetLine: vi.fn().mockResolvedValue(null),
       uncheckBudgetLine: vi.fn().mockResolvedValue(null),
       checkTransaction: vi.fn().mockResolvedValue(null),
+      uncheckTransaction: vi.fn().mockResolvedValue(null),
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
@@ -866,6 +867,25 @@ describe('Dashboard (TestBed)', () => {
 
       expect(mockStore.checkTransaction).toHaveBeenCalledWith('tx-1');
       expect(mockStore.checkBudgetLine).toHaveBeenCalledWith('line-1');
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        'Refusé',
+        expect.any(String),
+        expect.objectContaining({ verticalPosition: 'top' }),
+      );
+    });
+
+    it('should uncheck a movement or a prévision of the month and toast a refusal', async () => {
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
+      component['openReconcileAccounts']();
+      const { data } = openedWith(mockReconcileDialog);
+
+      await data.uncheckItem({ source: 'transaction', id: 'tx-1' });
+      mockStore.uncheckBudgetLine.mockResolvedValueOnce('Refusé');
+      await data.uncheckItem({ source: 'budgetLine', id: 'line-1' });
+
+      expect(mockStore.uncheckTransaction).toHaveBeenCalledWith('tx-1');
+      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Refusé',
         expect.any(String),

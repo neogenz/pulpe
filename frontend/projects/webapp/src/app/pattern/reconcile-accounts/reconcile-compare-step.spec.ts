@@ -13,6 +13,7 @@ import {
   buildComparison,
   money,
   ReconcileCompareStep,
+  suggestionList,
   type ComparisonInput,
 } from './reconcile-compare-step';
 
@@ -52,6 +53,8 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
     comparedBefore: null,
     realizedBefore: null,
     isDismissed: false,
+    isOnList: false,
+    touched: [],
     payDayOfMonth: null,
     today: new Date(2026, 10, 23),
     ...overrides,
@@ -114,7 +117,80 @@ const SEPARATED = {
 // Accounts 6 000.00 above Pulpe: no expense of the month can explain money that came in.
 const SIX_THOUSAND_MORE = { onAccountsCents: 705_000 };
 
+describe('suggestionList', () => {
+  const row = (id: string, checked = false) => ({
+    id,
+    source: 'transaction' as const,
+    kind: 'expense' as const,
+    name: id,
+    amount: 10,
+    date: null,
+    settles: false,
+    month: null,
+    checked,
+  });
+  const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id);
+
+  it('should keep a touched row at its place and fill the others in order', () => {
+    const list = suggestionList(
+      [row('a'), row('c'), row('d')],
+      [{ row: row('b', true), index: 1 }],
+    );
+
+    expect(ids(list)).toEqual(['a', 'b', 'c', 'd']);
+    expect(list[1].checked).toBe(true);
+  });
+
+  it('should list a touched row once even when it is ranked again unchecked', () => {
+    const list = suggestionList(
+      [row('a'), row('b'), row('c')],
+      [{ row: row('b'), index: 2 }],
+    );
+
+    expect(ids(list)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('should keep an unchecked touched row when nothing else is ranked', () => {
+    expect(ids(suggestionList([], [{ row: row('a'), index: 3 }]))).toEqual([
+      'a',
+    ]);
+  });
+});
+
 describe('buildComparison', () => {
+  it('should never list an item checked before the comparison opened', () => {
+    const view = buildComparison(
+      input({
+        transactions: [{ ...ESSENCE, checkedAt: '2026-11-19T10:00:00Z' }],
+      }),
+    );
+
+    expect(view.suggestions.map(({ name }) => name)).toEqual(['Assurance']);
+  });
+
+  it('should stay on the list while on it, whatever the gap', () => {
+    const touched = [
+      {
+        row: buildComparison(input()).suggestions[1],
+        index: 1,
+      },
+    ];
+    const view = buildComparison(
+      input({
+        onAccountsCents: 105_000,
+        transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+        isOnList: true,
+        touched,
+      }),
+    );
+
+    expect(view.gap).toBe(0);
+    expect(view.screen).toBe('suggestions');
+    expect(view.suggestions.find((r) => r.id === 'tx-essence')?.checked).toBe(
+      true,
+    );
+  });
+
   it('should rank the month items that close a gap of 100.00', () => {
     const view = buildComparison(input());
 
@@ -561,49 +637,73 @@ describe('ReconcileCompareStep', () => {
     expect(masked(matched.host)).toEqual([]);
   });
 
-  // A keyboard user keeps their place: the checked row goes disabled, then leaves.
-  it('should hand the focus to the next suggestion once a check settles, else to the verdict', async () => {
+  // A keyboard user keeps their place: a touched row stays under the focus, checked or not.
+  it('should keep the focus on a row after it is checked and unchecked', async () => {
     const fixture = TestBed.createComponent(ReconcileCompareStep);
-    fixture.componentRef.setInput('comparison', buildComparison(input()));
+    const checked: string[] = [];
+    fixture.componentInstance.check.subscribe((row) => checked.push(row.id));
+    fixture.componentInstance.uncheck.subscribe((row) =>
+      checked.push(`un-${row.id}`),
+    );
+    const first = buildComparison(input());
+    fixture.componentRef.setInput('comparison', first);
     fixture.componentRef.setInput('currency', 'CHF');
     fixture.componentRef.setInput('hasOwe', false);
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
-    const settle = async (comparisonInput: ComparisonInput) => {
-      fixture.componentRef.setInput('checkingId', 'tx-essence');
-      await fixture.whenStable();
-      fixture.componentRef.setInput(
-        'comparison',
-        buildComparison(comparisonInput),
-      );
-      fixture.componentRef.setInput('checkingId', null);
-      await fixture.whenStable();
-    };
-    const suggestion = (name: string) =>
+    const rows = () =>
       Array.from(
         host.querySelectorAll<HTMLElement>(
           '[data-testid="reconcile-suggestion"]',
         ),
-      ).find((row) => row.textContent?.includes(name));
-
-    suggestion('Essence')?.click();
-    await settle(
-      input({
-        realizedBalance: 990,
-        transactions: [
-          { ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' },
-          PHARMACIE,
-        ],
-        comparedBefore: 1050,
-      }),
+      );
+    const essenceAt = rows().findIndex((row) =>
+      row.textContent?.includes('Essence'),
     );
-    expect(document.activeElement).toBe(suggestion('Pharmacie'));
+    rows()[essenceAt].focus();
+    rows()[essenceAt].click();
+    expect(checked).toEqual(['tx-essence']);
 
-    suggestion('Pharmacie')?.click();
-    await settle(input({ onAccountsCents: 105_000 }));
-    expect(document.activeElement?.getAttribute('data-testid')).toBe(
-      'reconcile-step-heading',
+    const touched = [{ row: first.suggestions[essenceAt], index: essenceAt }];
+    fixture.componentRef.setInput(
+      'comparison',
+      buildComparison(
+        input({
+          realizedBalance: 1110,
+          transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          comparedBefore: 1050,
+          isOnList: true,
+          touched,
+        }),
+      ),
     );
+    await fixture.whenStable();
+
+    expect(rows()[essenceAt].getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(rows()[essenceAt]);
+
+    rows()[essenceAt].click();
+    expect(checked).toEqual(['tx-essence', 'un-tx-essence']);
+    expect(document.activeElement).toBe(rows()[essenceAt]);
+  });
+
+  it('should keep a touched row out of the click while a write is out', async () => {
+    const fixture = TestBed.createComponent(ReconcileCompareStep);
+    let emitted = 0;
+    fixture.componentInstance.check.subscribe(() => emitted++);
+    fixture.componentRef.setInput('comparison', buildComparison(input()));
+    fixture.componentRef.setInput('currency', 'CHF');
+    fixture.componentRef.setInput('hasOwe', false);
+    fixture.componentRef.setInput('isBusy', true);
+    await fixture.whenStable();
+
+    (
+      fixture.nativeElement.querySelector(
+        '[data-testid="reconcile-suggestion"]',
+      ) as HTMLElement
+    ).click();
+
+    expect(emitted).toBe(0);
   });
 
   // posthog-privacy: wrap the amount, never the label or the sentence around it.

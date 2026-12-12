@@ -358,6 +358,7 @@ extension AccountReconciliationTests {
         var candidates = 0
         var dismissed = false
         var salaryEarly = false
+        var onList = false
         let expected: AccountReconciliation.Screen
     }
 
@@ -372,11 +373,16 @@ extension AccountReconciliationTests {
         ScreenCase(gap: -6_000, salaryEarly: true, expected: .largeGap),
         ScreenCase(gap: -100, candidates: 1, dismissed: true, expected: .largeGap),
         ScreenCase(gap: 3, salaryEarly: true, expected: .salaryEarly),
+        ScreenCase(gap: 0, onList: true, expected: .suggestions),
+        ScreenCase(gap: -100, onList: true, expected: .suggestions),
+        ScreenCase(gap: -100, candidates: 2, dismissed: true, onList: true, expected: .suggestions),
+        ScreenCase(gap: 0, candidates: 2, onList: false, expected: .matched),
+        ScreenCase(gap: -100, onList: false, expected: .largeGap),
     ])
     private func comparisonScreen_followsTheTable(_ row: ScreenCase) {
         #expect(AccountReconciliation.comparisonScreen(
             gap: row.gap, candidateCount: row.candidates, dismissed: row.dismissed,
-            salaryMaybeEarly: row.salaryEarly
+            salaryMaybeEarly: row.salaryEarly, onList: row.onList
         ) == row.expected)
     }
 

@@ -1258,6 +1258,7 @@
         "cardQuestion": "Tu as payé par carte de crédit, PayPal ou Klarna ?",
         "toSpend": "À dépenser ce mois",
         "finish": "Terminer",
+        "sameBothSides": "C'est bon, pareil des deux côtés",
         "entryName": "Écart avec mes comptes",
         "seeOtherReasons": "Voir les autres raisons",
         "atBank": "À la banque",

@@ -106,9 +106,9 @@
     [hasOwe]="summary().hasOwe"
     [balanceRows]="balanceRows()"
     [oweTotal]="oweTotal()"
-    [checkingId]="checkingId()"
     [isBusy]="isBusy()"
     (check)="check($event)"
+    (uncheck)="uncheck($event)"
     (takeGapMatch)="takeGapMatch($event)"
     (removeOwe)="removeOwe()"
     (viewOthers)="viewItemsToCheck()"
@@ -218,6 +218,11 @@
     >
       {{ 'currentMonth.reconcile.compare.leaveAsIs' | transloco }}
     </button>
+    @let nothingMatches = (view.gap > 0 ?
+    'currentMonth.reconcile.compare.noIncomeMatches' : view.hasSaving ?
+    'currentMonth.reconcile.compare.nothingMatches' :
+    'currentMonth.reconcile.compare.noExpenseMatches') | transloco; @if
+    (!hasTouched()) {
     <button
       matButton="outlined"
       class="primary-action"
@@ -225,11 +230,38 @@
       [disabled]="isBusy()"
       data-testid="reconcile-dismiss-button"
     >
-      {{ (view.gap > 0 ? 'currentMonth.reconcile.compare.noIncomeMatches' :
-      view.hasSaving ? 'currentMonth.reconcile.compare.nothingMatches' :
-      'currentMonth.reconcile.compare.noExpenseMatches') | transloco }}
+      {{ nothingMatches }}
     </button>
-    } @case ('salaryEarly') {
+    } @else if (view.gap === 0) {
+    <button
+      matButton="filled"
+      class="primary-action"
+      (click)="dismiss()"
+      [disabled]="isBusy()"
+      data-testid="reconcile-continue-button"
+    >
+      {{ 'currentMonth.reconcile.compare.sameBothSides' | transloco }}
+    </button>
+    } @else {
+    <div class="primary-action note-action">
+      <button
+        matButton="filled"
+        (click)="dismiss()"
+        [disabled]="isBusy()"
+        data-testid="reconcile-continue-button"
+      >
+        {{ 'common.continue' | transloco }}
+      </button>
+      <button
+        matButton
+        (click)="dismiss()"
+        [disabled]="isBusy()"
+        data-testid="reconcile-dismiss-button"
+      >
+        {{ nothingMatches }}
+      </button>
+    </div>
+    } } @case ('salaryEarly') {
     <button
       matButton="outlined"
       (click)="showReasons()"

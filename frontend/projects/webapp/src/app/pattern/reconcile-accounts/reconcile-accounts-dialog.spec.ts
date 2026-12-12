@@ -112,6 +112,7 @@ async function setup(
     /** What the server answers after a pointing, for the next read of the accounts. */
     reread?: () => Asset[];
     checkItem?: ReconcileAccountsDialogData['checkItem'];
+    uncheckItem?: ReconcileAccountsDialogData['uncheckItem'];
     /** What the server says about past comparisons; `'error'` refuses it. */
     recordAdjustment?: ReconcileAccountsDialogData['recordAdjustment'];
     /** My accounts in « Mon patrimoine »; left out, the feature is off. */
@@ -170,6 +171,7 @@ async function setup(
     realized,
     ledger,
     checkItem: options.checkItem ?? vi.fn().mockResolvedValue(undefined),
+    uncheckItem: options.uncheckItem ?? vi.fn().mockResolvedValue(undefined),
     currency: signal('CHF'),
     budgetId: BUDGET_ID,
     period: { month: 11, year: 2026 },
@@ -545,10 +547,11 @@ describe('ReconcileAccountsDialog', () => {
       const names = view.allByTestId('reconcile-label-input');
       expect(names).toHaveLength(2);
       expect(document.activeElement).toBe(names[1]);
-      expect(view.allByTestId('reconcile-side-owe-radio')[1]).toHaveProperty(
-        'checked',
-        true,
-      );
+      expect(
+        view
+          .allByTestId('reconcile-side-owe-radio')[1]
+          .classList.contains('mat-button-toggle-checked'),
+      ).toBe(true);
     });
 
     it('should remove a row through a button that names it, leaving Mon patrimoine alone', async () => {
@@ -821,6 +824,230 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.byTestId('reconcile-found')?.textContent).toContain(
         `${money(100, 'CHF')} trouvés`,
       );
+    });
+
+    // The page applies each toggle to its own figures, as its store does.
+    describe('reversible checks', () => {
+      const PHARMACIE = {
+        ...ESSENCE,
+        id: 'tx-pharmacie',
+        name: 'Pharmacie',
+        amount: 40,
+      };
+      const ASSURANCE_TX = {
+        ...ESSENCE,
+        id: 'tx-assurance',
+        name: 'Assurance',
+        amount: 100,
+      };
+      const CHECKED_AT = '2026-11-20T10:00:00Z';
+
+      async function setupPage(
+        bank: string,
+        options: {
+          refuse?: boolean;
+          checked?: (typeof ESSENCE)[];
+          payDayOfMonth?: number;
+        } = {},
+      ) {
+        const state = {
+          transactions: [
+            ASSURANCE_TX,
+            ESSENCE,
+            PHARMACIE,
+            ...(options.checked ?? []).map((t) => ({
+              ...t,
+              checkedAt: CHECKED_AT,
+            })),
+          ],
+          balance: 1050,
+        };
+        const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+        const toggle = (isChecked: boolean) =>
+          vi.fn(async ({ id }: { id: string }) => {
+            if (options.refuse) return;
+            const item = state.transactions.find((t) => t.id === id)!;
+            state.transactions = state.transactions.map((t) =>
+              t.id === id
+                ? { ...t, checkedAt: isChecked ? CHECKED_AT : null }
+                : t,
+            );
+            state.balance += isChecked ? -item.amount : item.amount;
+            holder.view!.realized.set({ ...REALIZED, balance: state.balance });
+            holder.view!.ledger.set({
+              budgetLines: [],
+              transactions: state.transactions,
+            });
+          });
+        const view = await setup({
+          realized: { ...REALIZED, balance: state.balance },
+          ledger: { budgetLines: [], transactions: state.transactions },
+          checkItem: toggle(true),
+          uncheckItem: toggle(false),
+          payDayOfMonth: options.payDayOfMonth,
+        });
+        holder.view = view;
+        await compare(view, bank);
+        return view;
+      }
+
+      const rows = (view: Awaited<ReturnType<typeof setup>>) =>
+        view.allByTestId('reconcile-suggestion').map((row) => ({
+          name: row.textContent?.match(/Assurance|Essence|Pharmacie/)?.[0],
+          checked: row.getAttribute('aria-checked'),
+        }));
+      const tap = (view: Awaited<ReturnType<typeof setup>>, name: string) =>
+        view.click(
+          view
+            .allByTestId('reconcile-suggestion')
+            .find((row) => row.textContent?.includes(name)),
+        );
+
+      it('should keep a checked row in its place, checked, and recalculate the figures (CA5)', async () => {
+        const view = await setupPage('950');
+        const before = rows(view).map(({ name }) => name);
+        const place = before.indexOf('Essence');
+
+        await tap(view, 'Essence');
+
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view)[place]).toEqual({ name: 'Essence', checked: 'true' });
+        expect(view.byTestId('reconcile-found')?.textContent).toContain(
+          `${money(60, 'CHF')} trouvés`,
+        );
+      });
+
+      it('should uncheck the row on a second tap and recalculate the figures (CA6)', async () => {
+        const view = await setupPage('950');
+        await tap(view, 'Essence');
+
+        await tap(view, 'Essence');
+
+        expect(view.data.uncheckItem).toHaveBeenCalledTimes(1);
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
+          'false',
+        );
+        expect(view.byTestId('reconcile-compared')?.textContent).toBe(
+          money(1050, 'CHF'),
+        );
+        expect(view.byTestId('reconcile-found')).toBeNull();
+      });
+
+      it('should never list an item checked before the dialog opened (CA7)', async () => {
+        const view = await setupPage('950', {
+          checked: [{ ...ESSENCE, id: 'tx-old', name: 'Loyer', amount: 5 }],
+        });
+
+        expect(view.host.textContent).not.toContain('Loyer');
+        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+      });
+
+      it('should stay on the list at a gap of 0, then end matched on the explicit button (CA8, CA9)', async () => {
+        const view = await setupPage('950');
+        expect(view.byTestId('reconcile-continue-button')).toBeNull();
+
+        await tap(view, 'Assurance');
+
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
+        expect(view.byTestId('reconcile-finish-button')).toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
+        const button = view.byTestId('reconcile-continue-button');
+        expect(button?.textContent).toContain(
+          "C'est bon, pareil des deux côtés",
+        );
+        expect(view.byTestId('reconcile-leave-button')).not.toBeNull();
+
+        await view.click(button);
+
+        expect(view.byTestId('reconcile-finish-button')).not.toBeNull();
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(0);
+      });
+
+      it('should offer Continuer as the one filled button once a row is checked, with « Aucun… » as text (CA9)', async () => {
+        const view = await setupPage('950');
+        const dismissBefore = view.byTestId('reconcile-dismiss-button');
+        expect(dismissBefore?.className).toContain('mat-mdc-outlined-button');
+
+        await tap(view, 'Essence');
+
+        const continueButton = view.byTestId('reconcile-continue-button');
+        expect(continueButton?.textContent).toContain('Continuer');
+        expect(continueButton?.className).toContain(
+          'mat-mdc-unelevated-button',
+        );
+        expect(
+          view.byTestId('reconcile-dismiss-button')?.className,
+        ).not.toContain('mat-mdc-outlined-button');
+      });
+
+      it.each([
+        ['smallGap', '945', 'Assurance', null, 'reconcile-small-gap'],
+        ['largeGap', '950', 'Essence', null, 'reconcile-large-gap'],
+        // The page moved on its own while the list was open.
+        ['moreOnAccounts', '950', 'Pharmacie', 850, 'reconcile-large-gap'],
+      ])(
+        'should go to %s on Continuer once the list is left (CA9)',
+        async (_screen, bank, name, laterBalance, testId) => {
+          const view = await setupPage(bank);
+          await tap(view, name);
+          if (laterBalance !== null) {
+            view.realized.set({ ...REALIZED, balance: laterBalance });
+            await view.render();
+            expect(view.allByTestId('reconcile-suggestion')).not.toHaveLength(
+              0,
+            );
+          }
+
+          await view.click(view.byTestId('reconcile-continue-button'));
+
+          expect(view.allByTestId('reconcile-suggestion')).toHaveLength(0);
+          expect(view.byTestId(testId)).not.toBeNull();
+        },
+      );
+
+      it('should go to salaryEarly on Continuer when the pay day is close (CA9)', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 10, 23));
+        try {
+          const view = await setupPage('950', { payDayOfMonth: 25 });
+          await tap(view, 'Pharmacie');
+          view.realized.set({ ...REALIZED, balance: 850 });
+          await view.render();
+
+          await view.click(view.byTestId('reconcile-continue-button'));
+
+          expect(view.byTestId('reconcile-salary-early')).not.toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('should give the displayed state back when the page refuses the check (CA10)', async () => {
+        const view = await setupPage('950', { refuse: true });
+
+        await tap(view, 'Essence');
+
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
+          'false',
+        );
+        expect(view.byTestId('reconcile-compared')?.textContent).toBe(
+          money(1050, 'CHF'),
+        );
+      });
+
+      it('should keep the checks on the page when the dialog closes (CA10)', async () => {
+        const view = await setupPage('950');
+        await tap(view, 'Essence');
+
+        view.byTestId('reconcile-close-button')?.click();
+
+        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+      });
     });
 
     it('should open the items still to check', async () => {
@@ -1375,6 +1602,7 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '25000');
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      await view.click(view.byTestId('reconcile-continue-button'));
 
       expect(view.byTestId('reconcile-separated-stale')?.textContent).toContain(
         "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
@@ -1410,6 +1638,7 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '25000');
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      await view.click(view.byTestId('reconcile-continue-button'));
       expect(recordButton(view)?.disabled).toBe(false);
 
       const read = new Subject<never>();
@@ -2732,6 +2961,45 @@ describe('ReconcileAccountsDialog', () => {
           1,
         );
         expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+      });
+
+      it('should keep an earlier row listed, checked, then unchecked by a second tap (CA12)', async () => {
+        const state = { checked: false };
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: () => (state.checked ? [] : withCarreleur),
+          reread: () => [
+            { ...CHANTIER, latestValue: state.checked ? 17_000 : 20_000 },
+          ],
+          realized: pointed,
+        });
+        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+          state.checked = !state.checked;
+          return of({ success: true as const });
+        });
+        await compare(view, '22000');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(suggestions(view)).toEqual([
+          expect.stringContaining('Carreleur, octobre'),
+        ]);
+        expect(
+          view
+            .allByTestId('reconcile-suggestion')[0]
+            .getAttribute('aria-checked'),
+        ).toBe('true');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledTimes(2);
+        expect(
+          view
+            .allByTestId('reconcile-suggestion')[0]
+            .getAttribute('aria-checked'),
+        ).toBe('false');
+        expect(text(view, 'reconcile-deduction')).toContain('20’000.00');
       });
 
       it('should point an earlier prévision through the budget line route', async () => {
