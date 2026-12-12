@@ -615,6 +615,7 @@
     "exportJsonAriaLabel": "Exporter en JSON",
     "exportExcelTooltip": "Exporter tous les budgets en Excel",
     "exportExcelAriaLabel": "Exporter en Excel",
+    "exportMenuAriaLabel": "Exporter les budgets",
     "searchTooltip": "Rechercher dans tes budgets",
     "searchAriaLabel": "Rechercher",
     "addShort": "Ajouter",

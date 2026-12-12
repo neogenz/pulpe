@@ -6,12 +6,15 @@ import {
   DestroyRef,
   effect,
   inject,
+  Injector,
   signal,
+  afterNextRender,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -51,6 +54,7 @@ import { UserSettingsStore } from '@core/user-settings';
   imports: [
     MatIconModule,
     MatButtonModule,
+    MatMenuModule,
     MatTooltipModule,
     BaseLoading,
     MonthsError,
@@ -67,6 +71,34 @@ import { UserSettingsStore } from '@core/user-settings';
         <div class="flex gap-2 items-center shrink-0 ml-auto">
           <button
             matIconButton
+            class="md:hidden!"
+            [matMenuTriggerFor]="exportMenu"
+            [attr.aria-label]="'budget.exportMenuAriaLabel' | transloco"
+            data-testid="export-menu-btn"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #exportMenu="matMenu">
+            <button
+              mat-menu-item
+              (click)="onExportBudgets()"
+              [disabled]="isExporting()"
+            >
+              <mat-icon>download</mat-icon>
+              <span>{{ 'budget.exportJsonTooltip' | transloco }}</span>
+            </button>
+            <button
+              mat-menu-item
+              (click)="onExportBudgetsAsExcel()"
+              [disabled]="isExportingExcel()"
+            >
+              <mat-icon>table_view</mat-icon>
+              <span>{{ 'budget.exportExcelTooltip' | transloco }}</span>
+            </button>
+          </mat-menu>
+          <button
+            matIconButton
+            class="max-md:hidden!"
             (click)="onExportBudgets()"
             [disabled]="isExporting()"
             [matTooltip]="'budget.exportJsonTooltip' | transloco"
@@ -81,6 +113,7 @@ import { UserSettingsStore } from '@core/user-settings';
           </button>
           <button
             matIconButton
+            class="max-md:hidden!"
             (click)="onExportBudgetsAsExcel()"
             [disabled]="isExportingExcel()"
             [matTooltip]="'budget.exportExcelTooltip' | transloco"
@@ -190,6 +223,7 @@ export default class BudgetListPage {
   readonly #fileDownload = inject(FileDownloadService);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
+  readonly #injector = inject(Injector);
 
   protected readonly currency = this.#userSettingsStore.currency;
   protected readonly currencyLocale = computed(
@@ -255,6 +289,21 @@ export default class BudgetListPage {
 
   onCreateMonth(event: { month: number; year: number }): void {
     this.openCreateBudgetDialogForMonth(event.month, event.year);
+  }
+
+  // The new tile can sit in another year tab or far down a phone screen.
+  #showCreatedMonth(monthYear: Date): void {
+    this.state.setSelectedYear(monthYear.getFullYear());
+    afterNextRender(
+      () => {
+        const tile = document.querySelector<HTMLElement>(
+          `[data-year="${monthYear.getFullYear()}"] [data-testid="month-tile-${monthYear.getMonth() + 1}"]`,
+        );
+        tile?.scrollIntoView({ block: 'center' });
+        tile?.classList.add('pulpe-item-enter');
+      },
+      { injector: this.#injector },
+    );
   }
 
   async openCreateBudgetDialog(): Promise<void> {
@@ -336,7 +385,8 @@ export default class BudgetListPage {
       });
 
       // Store auto-refreshes via cache invalidation when budget is created
-      await firstValueFrom(dialogRef.afterClosed());
+      const result = await firstValueFrom(dialogRef.afterClosed());
+      if (result?.success) this.#showCreatedMonth(result.data.monthYear);
     } catch (error) {
       this.#logger.error('Error opening create budget dialog', error);
       this.#snackBar.open(

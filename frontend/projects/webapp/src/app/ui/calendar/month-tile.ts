@@ -61,6 +61,7 @@ interface MonthTileViewModel {
   host: {
     class: 'block h-full',
     '[class]': 'hostClasses()',
+    '[attr.data-current-month]': 'isCurrentMonth() || null',
     '[attr.data-testid]': "'month-tile-' + month().month",
     '[attr.aria-label]': 'vm().ariaLabel',
     '(click)': 'tileClick.emit(month())',

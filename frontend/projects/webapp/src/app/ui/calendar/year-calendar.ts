@@ -1,6 +1,10 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  inject,
   input,
   output,
   computed,
@@ -43,7 +47,7 @@ import {
 
       <!-- Calendar Grid -->
       <div
-        class="calendar-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-5 md:gap-6"
+        class="calendar-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-4 md:gap-6"
         data-tour="calendar-grid"
       >
         @for (month of displayMonths(); track month.id) {
@@ -68,6 +72,19 @@ import {
   `,
 })
 export class YearCalendar {
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // On a phone the tiles stack in one tall column and December sits far down.
+    const isHandset = inject(BreakpointObserver).isMatched(Breakpoints.Handset);
+    afterNextRender(() => {
+      if (!isHandset) return;
+      this.#host.nativeElement
+        .querySelector('[data-current-month]')
+        ?.scrollIntoView({ block: 'center' });
+    });
+  }
+
   readonly calendarYear = input.required<CalendarYear>();
 
   // Optional inputs

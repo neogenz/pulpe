@@ -34,6 +34,7 @@ describe('BudgetListPage', () => {
     currentDate: ReturnType<typeof signal<{ month: number; year: number }>>;
     refreshData: ReturnType<typeof vi.fn>;
     exportAllBudgets: ReturnType<typeof vi.fn>;
+    setSelectedYear: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -43,6 +44,7 @@ describe('BudgetListPage', () => {
       budgets: { status: signal('resolved') },
       currentDate: signal({ month: 9, year: 2026 }),
       refreshData: vi.fn(),
+      setSelectedYear: vi.fn(),
       exportAllBudgets: vi.fn().mockResolvedValue({
         success: true,
         data: { exportDate: '2026-01-01', totalBudgets: 0, budgets: [] },
@@ -126,6 +128,27 @@ describe('BudgetListPage', () => {
         expect.anything(),
         'pulpe-export-2026-01-01',
       );
+    });
+  });
+
+  describe('openCreateBudgetDialogForMonth', () => {
+    it('opens the year tab of the budget that was just created', async () => {
+      dialogOpen.mockReturnValue({
+        afterClosed: () =>
+          of({ success: true, data: { monthYear: new Date(2027, 5, 1) } }),
+      });
+
+      await component.openCreateBudgetDialogForMonth(6, 2026);
+
+      expect(mockStore.setSelectedYear).toHaveBeenCalledWith(2027);
+    });
+
+    it('keeps the current tab when the dialog is dismissed', async () => {
+      dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
+
+      await component.openCreateBudgetDialogForMonth(6, 2026);
+
+      expect(mockStore.setSelectedYear).not.toHaveBeenCalled();
     });
   });
 
