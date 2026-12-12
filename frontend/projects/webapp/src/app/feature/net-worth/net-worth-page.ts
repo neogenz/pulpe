@@ -598,7 +598,10 @@ export default class NetWorthPage {
           name: asset.name,
         }),
         this.#transloco.translate('common.undo'),
-        { duration: ARCHIVE_UNDO_MS, panelClass: ['ph-no-capture'] },
+        {
+          duration: ARCHIVE_UNDO_MS,
+          panelClass: ['ph-no-capture', 'amounts-visible'],
+        },
       )
       .onAction()
       .subscribe(() => void this.#undoArchive(asset, wasDefault));

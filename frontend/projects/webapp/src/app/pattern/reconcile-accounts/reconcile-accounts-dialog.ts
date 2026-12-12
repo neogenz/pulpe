@@ -541,6 +541,9 @@ export class ReconcileAccountsDialog {
     const view = this.comparison();
     if (!view || this.isBusy()) return;
     this.checkingId.set(row.id);
+    const isFirstTouch = !this.#touched().some(
+      (entry) => entry.row.id === row.id,
+    );
     this.#beforeChecks.update((before) => ({
       compared: before?.compared ?? view.compared,
       realized: before?.realized ?? view.realized,
@@ -560,13 +563,25 @@ export class ReconcileAccountsDialog {
           ],
     );
     try {
+      let isApplied: boolean;
       if (row.month !== null) {
-        if (!(await this.#toggleEarlier(row, isChecked))) return;
+        isApplied = await this.#toggleEarlier(row, isChecked);
       } else {
         await (isChecked
           ? this.data.checkItem(row)
           : this.data.uncheckItem(row));
+        // The page answers a refusal by settling: the row still in its old state tells.
+        isApplied =
+          this.comparison()?.suggestions.find(({ id }) => id === row.id)
+            ?.checked !== !isChecked;
       }
+      // A refused first tap checked nothing: the footer must not read as « a line was checked ».
+      if (!isApplied && isFirstTouch) {
+        this.#touched.update((touched) =>
+          touched.filter((entry) => entry.row.id !== row.id),
+        );
+      }
+      if (row.month !== null && !isApplied) return;
       await this.#readSeparated();
     } finally {
       this.checkingId.set(null);
@@ -642,6 +657,7 @@ export class ReconcileAccountsDialog {
   // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
   protected async takeGapMatch(id: string): Promise<void> {
     if (this.isBusy() || this.#chosenIds().includes(id)) return;
+    this.#isOnList.set(false);
     this.#chosenIds.update((ids) => [...ids, id]);
     await this.#readSeparated();
   }
@@ -713,6 +729,8 @@ export class ReconcileAccountsDialog {
   }
 
   protected removeOwe(): void {
+    // The gap moves by this button, not by a check: the list no longer holds the screen.
+    this.#isOnList.set(false);
     this.accounts.update((rows) => rows.filter((row) => row.side !== 'owe'));
     // The accounts total moved: what was found no longer measures against it.
     this.#forgetFound();

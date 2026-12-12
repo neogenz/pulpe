@@ -595,7 +595,10 @@ describe('NetWorthPage', () => {
       expect(snackBar.open).toHaveBeenCalledWith(
         'UBS est dans les archives.',
         'Annuler',
-        expect.anything(),
+        // Masked amounts blur the toast: « Annuler » must stay clickable.
+        expect.objectContaining({
+          panelClass: ['ph-no-capture', 'amounts-visible'],
+        }),
       );
       expect(store.setArchived).toHaveBeenCalledTimes(1);
 

@@ -123,7 +123,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
         <button
           matButton
           class="back"
-          (click)="step.set(step() - 1)"
+          (click)="back()"
           [attr.data-testid]="testIdPrefix() + '-back'"
         >
           <mat-icon>arrow_back</mat-icon>
@@ -365,8 +365,15 @@ export class StepGuide {
     });
   }
 
+  // The focused button leaves the page (Rejouer hides while the scene replays, Retour on step 1): the title keeps the focus.
   protected replay(): void {
     this.#run.update((run) => run + 1);
+    this.titleElement().nativeElement.focus();
+  }
+
+  protected back(): void {
+    this.step.update((step) => step - 1);
+    if (this.step() === 0) this.titleElement().nativeElement.focus();
   }
 
   protected onPrimary(): void {

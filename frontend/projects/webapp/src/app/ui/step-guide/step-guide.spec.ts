@@ -139,6 +139,29 @@ describe('StepGuide', () => {
     expect(byTestId('replay')).not.toBeNull();
   });
 
+  it('should keep the keyboard focus on the title when Rejouer or Retour leaves the page', async () => {
+    // Focus only lands on an element that is in the document.
+    document.body.append(host);
+    finishAnimations();
+    await settle();
+    byTestId('replay')?.focus();
+    await press('replay');
+    expect(document.activeElement).toBe(byTestId('title'));
+
+    await press('primary');
+    byTestId('back')?.focus();
+    await press('back');
+    expect(byTestId('back')).toBeNull();
+    expect(document.activeElement).toBe(byTestId('title'));
+
+    await press('primary');
+    await press('primary');
+    byTestId('back')?.focus();
+    await press('back');
+    expect(document.activeElement).toBe(byTestId('back'));
+    host.remove();
+  });
+
   it('should keep Rejouer hidden when the animations were cancelled by a replay', async () => {
     cancelAnimations();
     await settle();

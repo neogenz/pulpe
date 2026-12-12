@@ -1052,6 +1052,9 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-compared')?.textContent).toBe(
           money(1050, 'CHF'),
         );
+        // Nothing was checked: the footer still offers « Rien ne correspond », not « Continuer ».
+        expect(view.byTestId('reconcile-continue-button')).toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).not.toBeNull();
       });
 
       it('should keep the checks on the page when the dialog closes (CA10)', async () => {
@@ -1119,6 +1122,9 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
         'Tes comptes ont 700.00 CHF de plus que Pulpe',
       );
+      // Not the emptied suggestions list: its actions are gone, the large-gap screen answers.
+      expect(view.byTestId('reconcile-large-gap')).not.toBeNull();
+      expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
       // The button left with the focus: the heading takes it.
       expect(document.activeElement).toBe(
         view.byTestId('reconcile-step-heading'),
@@ -1605,7 +1611,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           if (read.fails) throw new Error('offline');
@@ -1645,7 +1654,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
       });
       holder.view = view;
@@ -1679,7 +1691,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           throw new Error('offline');
@@ -1737,7 +1752,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           if (read.fails) throw new Error('offline');
@@ -2785,8 +2803,21 @@ describe('ReconcileAccountsDialog', () => {
           accounts: [PRO],
           separated: [UNLINKED],
           realized: pointed,
+          ledger: {
+            budgetLines: [],
+            transactions: [
+              {
+                ...ESSENCE,
+                id: 'tx-refund',
+                name: 'Remboursement',
+                kind: 'income',
+              },
+            ],
+          },
         });
         await compare(view, '25000');
+        // A suggestion is listed beside the question, so the list holds the screen.
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
 
         expect(text(view, 'reconcile-gap-match')).toContain(
           'Chantier Dupont vaut 20’000.00 CHF : son argent est sur ce compte ?',
@@ -2799,6 +2830,9 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
+        // The matched screen ends the comparison: no emptied suggestions list.
+        expect(view.byTestId('reconcile-finish-button')).not.toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       });
 
