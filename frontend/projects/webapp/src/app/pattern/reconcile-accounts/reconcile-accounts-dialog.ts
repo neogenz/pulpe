@@ -570,7 +570,7 @@ export class ReconcileAccountsDialog {
         await (isChecked
           ? this.data.checkItem(row)
           : this.data.uncheckItem(row));
-        // The page answers a refusal by settling: the row still in its old state tells.
+        // On a refusal the page rolls the row back before resolving, so a row still in its old state means nothing was applied.
         isApplied =
           this.comparison()?.suggestions.find(({ id }) => id === row.id)
             ?.checked !== !isChecked;
