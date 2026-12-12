@@ -27,12 +27,12 @@ function render(month: Partial<CalendarMonth>) {
 }
 
 describe('MonthTile', () => {
-  it('should label a deficit month with a minus sign and the deficit wording', async () => {
+  it('should label a deficit month with the deficit wording and the absolute amount', async () => {
     const el = await render({ value: -5824.98, status: 'negative' });
 
     expect(el.textContent).toContain('Déficit');
     expect(el.textContent).not.toContain('Disponible');
-    expect(el.textContent).toContain('−5');
+    expect(el.textContent).toContain('5,825');
     expect(el.getAttribute('aria-label')).toBe(
       'Décembre 2026, Déficit 5,825 CHF',
     );
@@ -51,6 +51,6 @@ describe('MonthTile', () => {
   it('should not round a tiny deficit down to zero', async () => {
     const el = await render({ value: -0.2, status: 'negative' });
 
-    expect(el.textContent).toContain('−0.2');
+    expect(el.textContent).toContain('0.20');
   });
 });

@@ -24,7 +24,7 @@ function getAmountFormatter(
   let formatter = AMOUNT_FORMATTERS.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 0,
+      minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
     });
     AMOUNT_FORMATTERS.set(key, formatter);
@@ -191,7 +191,7 @@ export class MonthTile {
       isCurrent,
       hasContent: month.hasContent,
       monthName: month.displayName.split(' ')[0],
-      formattedAmount: isDeficit ? `−${formattedAmount}` : formattedAmount,
+      formattedAmount,
       isDeficit,
       period: month.period,
       ariaLabel: month.hasContent

@@ -69,7 +69,7 @@ import { TemplateLineStore } from './services/template-line-store';
             variant="error"
             [title]="errorTitle"
             [message]="loadingError"
-            [actionLabel]="retryLoadingLabel"
+            [actionLabel]="retryLabel"
             (action)="templateDetailsStore.reloadTemplateDetails()"
             testId="template-details-error"
           />
@@ -308,9 +308,7 @@ export default class TemplateDetail implements OnInit {
   protected readonly loadingError = this.#transloco.translate(
     'template.loadingError',
   );
-  protected readonly retryLoadingLabel = this.#transloco.translate(
-    'template.retryLoading',
-  );
+  protected readonly retryLabel = this.#transloco.translate('common.retry');
   protected readonly errorTitle = this.#transloco.translate('common.error');
   protected readonly backLabel =
     this.#transloco.translate('template.backLabel');
