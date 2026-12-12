@@ -423,7 +423,7 @@ export default class AssetDetailPage {
     });
   });
 
-  /** « Fin novembre : 8’000.00 CHF », or nothing when nothing is to come this month. */
+  /** « Fin novembre : 8’000 CHF », or nothing when nothing is to come this month. */
   protected readonly monthEnd = computed(() => {
     const asset = this.asset();
     const projection = this.history.monthEndProjection();

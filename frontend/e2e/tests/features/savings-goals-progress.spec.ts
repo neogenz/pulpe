@@ -494,7 +494,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           .evaluate((element) => getComputedStyle(element).backgroundColor),
         targetLegend.evaluate((element) => {
           const probe = document.createElement('span');
-          probe.style.backgroundColor = 'var(--pulpe-financial-expense)';
+          probe.style.backgroundColor = 'var(--mat-sys-on-surface-variant)';
           element.parentElement?.appendChild(probe);
           const color = getComputedStyle(probe).backgroundColor;
           probe.remove();
