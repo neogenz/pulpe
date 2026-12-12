@@ -359,7 +359,7 @@ type UndoableAction =
             }
 
             <!-- Paired metrics: Savings Summary + Next Month -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 lg:items-start gap-6">
               <pulpe-dashboard-savings-summary
                 [totalPlanned]="store.totalSavingsPlanned()"
                 [totalRealized]="store.totalSavingsRealized()"

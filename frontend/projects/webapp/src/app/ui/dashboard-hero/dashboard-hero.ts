@@ -484,6 +484,8 @@ let heroInstanceCount = 0;
         line-height: var(--mat-sys-body-medium-line-height);
         font-weight: 700;
         margin-bottom: 0.75rem;
+        max-inline-size: 65ch;
+        text-wrap: pretty;
       }
 
       /* The evidence, not the claim: same line so the two are read together,

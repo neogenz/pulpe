@@ -116,7 +116,7 @@ import { ListSettleDirective } from '@ui/list-settle';
                 </div>
                 <div class="flex-1 min-w-0">
                   <p
-                    class="text-body-medium font-medium text-on-surface truncate ph-no-capture"
+                    class="text-body-medium font-medium text-on-surface line-clamp-2 text-pretty sm:line-clamp-none sm:truncate ph-no-capture"
                   >
                     {{ tx.name }}
                   </p>

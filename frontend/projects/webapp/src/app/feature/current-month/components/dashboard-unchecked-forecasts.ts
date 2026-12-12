@@ -248,7 +248,7 @@ interface AnimatingForecast {
                   </span>
                 </button>
                 <span
-                  class="text-body-medium font-bold text-on-surface truncate flex-1 min-w-0 ph-no-capture"
+                  class="text-body-medium font-bold text-on-surface line-clamp-2 text-pretty sm:line-clamp-none sm:truncate flex-1 min-w-0 ph-no-capture"
                   [id]="'forecast-name-' + forecast.id"
                   data-testid="dashboard-forecasts-name"
                 >
