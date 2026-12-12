@@ -97,9 +97,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </p>
         </div>
 
-        <div
-          class="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-low p-5 sm:p-6 space-y-6"
-        >
+        <div class="min-w-0 pulpe-content-card space-y-6">
           <div class="space-y-4">
             <!-- Currency Selector -->
             <div class="flex flex-col gap-2">
@@ -282,7 +280,7 @@ import { SettingsDialogService } from './settings-dialog.service';
         <div class="space-y-3">
           <button
             type="button"
-            class="flex w-full items-center gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5 text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="tags-settings-link"
             (click)="openTagCatalog()"
           >
@@ -306,7 +304,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </button>
           <button
             type="button"
-            class="flex w-full items-center gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5 text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="connections-settings-link"
             (click)="openConnections()"
           >
@@ -346,7 +344,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </div>
 
           <div
-            class="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-low px-5 sm:px-6 divide-y divide-outline-variant"
+            class="min-w-0 pulpe-content-card py-0! sm:py-0! divide-y divide-outline-variant"
           >
             @if (!isOAuthOnly()) {
               <!-- Mot de passe -->
@@ -446,9 +444,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </p>
         </div>
 
-        <div
-          class="flex items-center justify-between gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5"
-        >
+        <div class="flex items-center justify-between gap-4 pulpe-content-card">
           <span class="text-body-medium">
             {{ 'settings.diagnosticSharingLabel' | transloco }}
           </span>
@@ -478,9 +474,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </div>
 
           <div class="min-w-0">
-            <div
-              class="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col items-start gap-4"
-            >
+            <div class="pulpe-content-card flex flex-col items-start gap-4">
               <div class="space-y-1">
                 <h3 class="text-title-medium">
                   {{ 'settings.deleteAccount' | transloco }}

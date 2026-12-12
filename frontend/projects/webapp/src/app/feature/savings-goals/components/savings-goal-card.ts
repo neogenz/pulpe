@@ -30,13 +30,13 @@ import { UserSettingsStore } from '@core/user-settings';
   template: `
     <a
       [routerLink]="['/', routes.SAVINGS_GOALS, goal().id]"
-      class="savings-goal-link block h-full ph-no-capture amounts-visible"
+      class="pulpe-link-card-link block h-full ph-no-capture amounts-visible"
       [attr.data-testid]="'savings-goal-' + goal().id"
     >
       <mat-card
         appearance="outlined"
-        class="savings-goal-card h-full cursor-pointer"
-        [class.savings-goal-card--completed]="isCompleted()"
+        class="pulpe-link-card h-full cursor-pointer"
+        [class.pulpe-link-card--tinted]="isCompleted()"
       >
         <mat-card-content class="flex min-h-48 flex-col p-5!">
           <div class="flex items-start justify-between gap-3">
@@ -126,7 +126,7 @@ import { UserSettingsStore } from '@core/user-settings';
             class="mt-auto flex items-center justify-between gap-3 pt-5 text-label-large text-primary"
           >
             <span>{{ 'savingsGoals.openGoal' | transloco }}</span>
-            <mat-icon aria-hidden="true" class="savings-goal-card__arrow"
+            <mat-icon aria-hidden="true" class="pulpe-link-card__arrow"
               >arrow_forward</mat-icon
             >
           </div>
@@ -138,65 +138,6 @@ import { UserSettingsStore } from '@core/user-settings';
     :host {
       display: block;
       height: 100%;
-    }
-
-    .savings-goal-link {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .savings-goal-link:focus-visible {
-      outline: 3px solid var(--mat-sys-primary);
-      outline-offset: 3px;
-      border-radius: var(--mat-sys-corner-large);
-    }
-
-    .savings-goal-card {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container-low) 18%,
-        var(--mat-sys-surface)
-      );
-      transition:
-        background-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        border-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .savings-goal-card--completed {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-primary-container) 22%,
-        var(--mat-sys-surface)
-      );
-    }
-
-    .savings-goal-link:hover .savings-goal-card {
-      background: var(--mat-sys-surface-container-low);
-      border-color: var(--mat-sys-outline);
-      transform: translateY(-1px);
-    }
-
-    .savings-goal-card__arrow {
-      transition: transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .savings-goal-link:hover .savings-goal-card__arrow,
-    .savings-goal-link:focus-visible .savings-goal-card__arrow {
-      transform: translateX(4px);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .savings-goal-card,
-      .savings-goal-card__arrow {
-        transition: none;
-      }
-
-      .savings-goal-link:hover .savings-goal-card,
-      .savings-goal-link:hover .savings-goal-card__arrow,
-      .savings-goal-link:focus-visible .savings-goal-card__arrow {
-        transform: none;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

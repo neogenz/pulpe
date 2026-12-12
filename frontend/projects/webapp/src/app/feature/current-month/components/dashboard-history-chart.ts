@@ -9,11 +9,11 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { BaseChartDirective } from 'ng2-charts';
-import { MatIconModule } from '@angular/material/icon';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
@@ -33,24 +33,18 @@ import {
 
 @Component({
   selector: 'pulpe-dashboard-history-chart',
-  imports: [BaseChartDirective, MatIconModule, TranslocoPipe, StateCard],
+  imports: [SectionHeader, BaseChartDirective, TranslocoPipe, StateCard],
   template: `
     <div class="flex flex-col w-full h-full">
-      <div class="mb-4 px-1 flex items-center gap-3">
-        <div
-          class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-        >
-          <mat-icon aria-hidden="true">bar_chart</mat-icon>
-        </div>
-        <div>
-          <h2 class="text-title-medium font-bold text-on-surface leading-tight">
-            {{ 'currentMonth.historyTitle' | transloco }}
-          </h2>
-          <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
-            {{ 'currentMonth.historySubtitle' | transloco }}
-          </p>
-        </div>
-      </div>
+      <pulpe-section-header
+        class="mb-4"
+        icon="bar_chart"
+        [title]="'currentMonth.historyTitle' | transloco"
+      >
+        <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
+          {{ 'currentMonth.historySubtitle' | transloco }}
+        </p>
+      </pulpe-section-header>
 
       <div
         class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center min-h-[300px]"

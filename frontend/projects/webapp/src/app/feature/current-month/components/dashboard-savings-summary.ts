@@ -9,12 +9,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { moneyDifference, type SupportedCurrency } from 'pulpe-shared';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { AppCurrencyPipe } from '@core/currency';
 import { StateCard } from '@ui/state-card/state-card';
 
 @Component({
   selector: 'pulpe-dashboard-savings-summary',
   imports: [
+    SectionHeader,
     AppCurrencyPipe,
     MatIconModule,
     MatButtonModule,
@@ -33,65 +35,53 @@ import { StateCard } from '@ui/state-card/state-card';
            variant and its flag icon went the same way: 189px of trailing
            action against the siblings' 117, on three cards built from one
            recipe. -->
-      <div
-        class="mb-4 px-1 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
+      <pulpe-section-header
+        class="mb-4"
+        icon="savings"
+        [title]="'currentMonth.savingsSectionTitle' | transloco"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <div
-            class="w-10 h-10 rounded-full bg-financial-savings/10 text-financial-savings flex items-center justify-center shrink-0"
-          >
-            <mat-icon aria-hidden="true">savings</mat-icon>
-          </div>
-          <div>
-            <h2
-              class="text-title-medium font-bold text-on-surface leading-tight"
-            >
-              {{ 'currentMonth.savingsSectionTitle' | transloco }}
-            </h2>
-            <p
-              class="text-body-small text-on-surface-variant font-medium mt-0.5"
-            >
-              <!-- The count is about the plan, so it needs a plan to be about.
+        <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
+          <!-- The count is about the plan, so it needs a plan to be about.
                    A transfer recorded from the page's FAB carries no line: with
                    no saving prévision at all it moved the amount below and left
                    this reading "0 sur 0 mises de côté", the same empty tally the
                    forecasts card beside it was just taught to refuse. -->
-              @if (isComplete()) {
-                {{ 'currentMonth.savingsAllDone' | transloco }}
-              } @else if (hasPlan()) {
-                <!-- No plural resolver is configured for transloco, so a count
+          @if (isComplete()) {
+            {{ 'currentMonth.savingsAllDone' | transloco }}
+          } @else if (hasPlan()) {
+            <!-- No plural resolver is configured for transloco, so a count
                      of one renders literally: "0 sur 1 mises de côté". -->
-                @if (totalCount() === 1) {
-                  {{
-                    'dashboard.savingsSummarySingular'
-                      | transloco: { count: checkedCount() }
-                  }}
-                } @else {
-                  {{
-                    'dashboard.savingsSummary'
-                      | transloco
-                        : { count: checkedCount(), total: totalCount() }
-                  }}
-                }
-              } @else if (hasSavings()) {
-                {{ 'currentMonth.savingsUnplanned' | transloco }}
-              } @else {
-                {{ 'currentMonth.savingsNone' | transloco }}
-              }
-            </p>
-          </div>
-        </div>
-        <!-- Gated the way the card sharing this grid row gates its own header
+            @if (totalCount() === 1) {
+              {{
+                'dashboard.savingsSummarySingular'
+                  | transloco: { count: checkedCount() }
+              }}
+            } @else {
+              {{
+                'dashboard.savingsSummary'
+                  | transloco: { count: checkedCount(), total: totalCount() }
+              }}
+            }
+          } @else if (hasSavings()) {
+            {{ 'currentMonth.savingsUnplanned' | transloco }}
+          } @else {
+            {{ 'currentMonth.savingsNone' | transloco }}
+          }
+        </p>
+
+        <ng-container ngProjectAs="[action]">
+          <!-- Gated the way the card sharing this grid row gates its own header
              button. Without savings the panel below already offers "Fixe ton
              premier objectif", and both controls emit the same output to the
              same route: an empty state that presents two buttons is offering a
              choice it does not have. -->
-        @if (hasSavings()) {
-          <button matButton (click)="viewSavingsGoals.emit()">
-            {{ 'currentMonth.savingsViewGoals' | transloco }}
-          </button>
-        }
-      </div>
+          @if (hasSavings()) {
+            <button matButton (click)="viewSavingsGoals.emit()">
+              {{ 'currentMonth.savingsViewGoals' | transloco }}
+            </button>
+          }
+        </ng-container>
+      </pulpe-section-header>
 
       <div
         class="bg-surface-container-low rounded-3xl p-5 flex-1 flex flex-col justify-center"

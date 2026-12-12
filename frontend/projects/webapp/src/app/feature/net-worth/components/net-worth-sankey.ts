@@ -120,6 +120,11 @@ const LABEL_HEIGHT = 32;
       display: block;
       min-width: 0;
     }
+
+    /* An empty host still takes a flex gap in the page above it. */
+    :host:empty {
+      display: none;
+    }
   `,
 })
 export class NetWorthSankey {

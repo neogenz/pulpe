@@ -18,6 +18,7 @@ import { MatRipple } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { StateCard } from '@ui/state-card/state-card';
 import {
@@ -43,6 +44,7 @@ interface AnimatingForecast {
   selector: 'pulpe-dashboard-unchecked-forecasts',
   hostDirectives: [ListSettleDirective],
   imports: [
+    SectionHeader,
     MatButtonModule,
     MatRipple,
     MatIconModule,
@@ -66,24 +68,13 @@ interface AnimatingForecast {
            by 2px there, and it clears at all because "Prévisions à pointer"
            happens to wrap; one copy edit to a single long word and it would
            read like its twin. -->
-      <div
-        class="px-1 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
+      <pulpe-section-header
         [class.mb-4]="!showsPointerHint()"
         [class.mb-2]="showsPointerHint()"
+        icon="checklist"
+        [title]="'currentMonth.uncheckedForecasts.title' | transloco"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <div
-            class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-          >
-            <mat-icon aria-hidden="true">checklist</mat-icon>
-          </div>
-          <div>
-            <h2
-              class="text-title-medium font-bold text-on-surface leading-tight"
-            >
-              {{ 'currentMonth.uncheckedForecasts.title' | transloco }}
-            </h2>
-            <!-- "Pointer" is this page's central verb and the one house word
+        <!-- "Pointer" is this page's central verb and the one house word
                  left undefined on the surface that runs on it — the tour says
                  what it means, and the tour is a screen most people see once,
                  months before they need the answer. At zero the count is the
@@ -96,32 +87,31 @@ interface AnimatingForecast {
                  congratulating the user for finishing work that never existed.
                  A month funded entirely from savings goals reaches this, since
                  those lines are filtered out upstream. -->
-            @if (totalCount() > 0 && !showsPointerHint()) {
-              <p
-                class="text-body-small text-on-surface-variant font-medium mt-0.5"
-                data-testid="dashboard-forecasts-subtitle"
-              >
-                @if (totalCount() === 1) {
-                  {{
-                    'currentMonth.uncheckedForecasts.countSingular'
-                      | transloco: { checked: checkedCount() }
-                  }}
-                } @else {
-                  {{
-                    'currentMonth.uncheckedForecasts.count'
-                      | transloco
-                        : { checked: checkedCount(), total: totalCount() }
-                  }}
-                }
-              </p>
+        @if (totalCount() > 0 && !showsPointerHint()) {
+          <p
+            class="text-body-small text-on-surface-variant font-medium mt-0.5"
+            data-testid="dashboard-forecasts-subtitle"
+          >
+            @if (totalCount() === 1) {
+              {{
+                'currentMonth.uncheckedForecasts.countSingular'
+                  | transloco: { checked: checkedCount() }
+              }}
+            } @else {
+              {{
+                'currentMonth.uncheckedForecasts.count'
+                  | transloco: { checked: checkedCount(), total: totalCount() }
+              }}
             }
-          </div>
-        </div>
-        <!-- Unconditional, like the twin block beside it. Hiding the way out
+          </p>
+        }
+
+        <ng-container ngProjectAs="[action]">
+          <!-- Unconditional, like the twin block beside it. Hiding the way out
              once five or fewer remained made two cards built from one header
              recipe behave differently side by side, and the escape hatch costs
              nothing when the list is short. -->
-        <!-- The distinction belongs in the visible label, not only in the
+          <!-- The distinction belongs in the visible label, not only in the
              aria-label. Both cards used to read "Voir le budget" and carry
              different accessible names, which fails Label in Name (WCAG 2.5.3,
              level A): a voice-control user saying the words on screen matched
@@ -129,7 +119,7 @@ interface AnimatingForecast {
              buttons at the same optical height in a two-column grid, and the
              answer to "which one do I want" was "either". The aria-label keeps
              the destination the label has no room for. -->
-        <!-- The header asks for more width than 375px has, and until now the
+          <!-- The header asks for more width than 375px has, and until now the
              button was one of the two things that gave: at 375 its label wrapped
              to two lines inside a control whose height is fixed at 40, so the
              text measured 42 tall and started a pixel above the button that owns
@@ -138,15 +128,16 @@ interface AnimatingForecast {
              is how a shared header recipe ended up with two different rhythms —
              the squeeze lands on whichever card carries the longer title, not on
              whichever carries the longer label. -->
-        <button
-          matButton
-          class="shrink-0"
-          [attr.aria-label]="'currentMonth.viewForecastsInBudget' | transloco"
-          (click)="viewBudget.emit()"
-        >
-          {{ 'currentMonth.viewForecasts' | transloco }}
-        </button>
-      </div>
+          <button
+            matButton
+            class="shrink-0"
+            [attr.aria-label]="'currentMonth.viewForecastsInBudget' | transloco"
+            (click)="viewBudget.emit()"
+          >
+            {{ 'currentMonth.viewForecasts' | transloco }}
+          </button>
+        </ng-container>
+      </pulpe-section-header>
 
       <!-- Full width, below the row rather than inside it. As the subtitle it
            shared the header's text column with a button pinned at shrink-0, so

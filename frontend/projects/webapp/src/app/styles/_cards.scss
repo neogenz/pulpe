@@ -20,3 +20,91 @@
     )
   );
 }
+
+// Link card of the template and goal lists: the hover darkens the card's own
+// tint (default template, reached goal) instead of replacing it.
+.pulpe-link-card-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 3px solid var(--mat-sys-primary);
+    outline-offset: 3px;
+    border-radius: var(--pulpe-surface-radius-panel);
+  }
+}
+
+.pulpe-link-card {
+  --pulpe-link-card-base: color-mix(
+    in srgb,
+    var(--mat-sys-surface-container-low) 18%,
+    var(--mat-sys-surface)
+  );
+  --pulpe-link-card-bg: var(--pulpe-link-card-base);
+  @include mat.card-overrides(
+    (
+      outlined-container-shape: var(--pulpe-surface-radius-panel),
+      outlined-container-color: var(--pulpe-link-card-bg),
+    )
+  );
+  transition:
+    background-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
+    border-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
+    transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
+}
+
+.pulpe-link-card--tinted {
+  --pulpe-link-card-base: color-mix(
+    in srgb,
+    var(--mat-sys-primary-container) 22%,
+    var(--mat-sys-surface)
+  );
+}
+
+.pulpe-link-card-link:hover .pulpe-link-card {
+  --pulpe-link-card-bg: color-mix(
+    in srgb,
+    var(--pulpe-link-card-base) 94%,
+    var(--mat-sys-on-surface)
+  );
+  @include mat.card-overrides(
+    (
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
+  transform: translateY(-1px);
+}
+
+.pulpe-link-card__arrow {
+  transition: transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
+}
+
+.pulpe-link-card-link:hover .pulpe-link-card__arrow,
+.pulpe-link-card-link:focus-visible .pulpe-link-card__arrow {
+  transform: translateX(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulpe-link-card,
+  .pulpe-link-card__arrow {
+    transition: none;
+  }
+
+  .pulpe-link-card-link:hover .pulpe-link-card,
+  .pulpe-link-card-link:hover .pulpe-link-card__arrow,
+  .pulpe-link-card-link:focus-visible .pulpe-link-card__arrow {
+    transform: none;
+  }
+}
+
+// Tonal card holding settings sections and rows: one radius, one inner padding.
+.pulpe-content-card {
+  border-radius: var(--pulpe-surface-radius-panel);
+  border: var(--pulpe-surface-border-subtle);
+  background-color: var(--mat-sys-surface-container-low);
+  padding: 1rem;
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}

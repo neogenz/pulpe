@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { StateCard } from '@ui/state-card/state-card';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
@@ -18,6 +19,7 @@ import { AppCurrencyPipe } from '@core/currency';
 @Component({
   selector: 'pulpe-dashboard-next-month',
   imports: [
+    SectionHeader,
     MatIconModule,
     MatButtonModule,
     TranslocoPipe,
@@ -27,44 +29,35 @@ import { AppCurrencyPipe } from '@core/currency';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <div
-        class="mb-4 px-1 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
+      <pulpe-section-header
+        class="mb-4"
+        icon="event_upcoming"
+        [title]="'currentMonth.nextMonthTitle' | transloco"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <div
-            class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0!"
-          >
-            <mat-icon aria-hidden="true">event_upcoming</mat-icon>
-          </div>
-          <div class="min-w-0">
-            <h2
-              class="text-title-medium font-bold text-on-surface leading-tight"
-            >
-              {{ 'currentMonth.nextMonthTitle' | transloco }}
-            </h2>
-            <p
-              class="text-body-small text-on-surface-variant font-medium mt-0.5 capitalize"
-            >
-              {{ monthName() }} {{ forecast().year }}
-            </p>
-          </div>
-        </div>
-        <!-- The no-budget branch below has always offered a way forward; the
+        <p
+          class="text-body-small text-on-surface-variant font-medium mt-0.5 capitalize"
+        >
+          {{ monthName() }} {{ forecast().year }}
+        </p>
+
+        <ng-container ngProjectAs="[action]">
+          <!-- The no-budget branch below has always offered a way forward; the
              branch that found one left the reader at a dead end — a sentence
              about next month with nothing to do about it, in a row of cards
              that all carry a trailing action. The list is the honest target:
              the forecast knows the month, not the budget's id. -->
-        @if (hasBudget() && !hasError()) {
-          <button
-            matButton
-            class="shrink-0"
-            [attr.aria-label]="'currentMonth.viewNextMonthBudget' | transloco"
-            (click)="navigateToBudgets.emit()"
-          >
-            {{ 'currentMonth.viewBudgets' | transloco }}
-          </button>
-        }
-      </div>
+          @if (hasBudget() && !hasError()) {
+            <button
+              matButton
+              class="shrink-0"
+              [attr.aria-label]="'currentMonth.viewNextMonthBudget' | transloco"
+              (click)="navigateToBudgets.emit()"
+            >
+              {{ 'currentMonth.viewBudgets' | transloco }}
+            </button>
+          }
+        </ng-container>
+      </pulpe-section-header>
 
       <div
         class="bg-surface-container-low rounded-3xl p-5 flex-1 flex flex-col justify-center"

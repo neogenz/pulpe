@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
@@ -34,6 +35,7 @@ import {
 @Component({
   selector: 'pulpe-dashboard-future-projection-chart',
   imports: [
+    SectionHeader,
     MatIconModule,
     MatTooltipModule,
     BaseChartDirective,
@@ -46,21 +48,15 @@ import {
       <!-- Same header string as the chart stacked directly under it: the two
            badges started 4px apart horizontally and their panels aligned
            exactly, so the misalignment read as a rendering fault. -->
-      <div class="mb-4 px-1 flex items-center gap-3">
-        <div
-          class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-        >
-          <mat-icon aria-hidden="true">trending_up</mat-icon>
-        </div>
-        <div>
-          <h2 class="text-title-medium font-bold text-on-surface mb-0">
-            {{ 'currentMonth.projectionTitle' | transloco }}
-          </h2>
-          <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
-            {{ 'currentMonth.projectionSubtitle' | transloco }}
-          </p>
-        </div>
-      </div>
+      <pulpe-section-header
+        class="mb-4"
+        icon="trending_up"
+        [title]="'currentMonth.projectionTitle' | transloco"
+      >
+        <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
+          {{ 'currentMonth.projectionSubtitle' | transloco }}
+        </p>
+      </pulpe-section-header>
 
       <div
         class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center"
