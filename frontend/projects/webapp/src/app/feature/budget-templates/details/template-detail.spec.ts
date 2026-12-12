@@ -418,6 +418,9 @@ describe('TemplateDetail', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[role="alert"]')).toBeTruthy();
+      expect(
+        el.querySelector('[data-testid="template-details-error"]'),
+      ).toBeTruthy();
     });
 
     it('should render delete button when data is loaded', async () => {
