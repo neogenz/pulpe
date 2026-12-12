@@ -2615,8 +2615,8 @@
     "sending": "Wird gesendet…",
     "cancel": "Abbrechen",
     "sent": "Danke! Deine Nachricht ist angekommen. Ich antworte dir per E-Mail.",
-    "error": "Deine Nachricht wurde nicht gesendet. Versuche es erneut.",
-    "limit": "Du hast heute schon 5 Nachrichten gesendet. Versuche es morgen erneut."
+    "error": "Deine Nachricht wurde nicht gesendet. Versuch es noch einmal.",
+    "limit": "Du hast heute schon 5 Nachrichten gesendet. Versuch es morgen wieder."
   },
   "androidBetaInvite": {
     "title": "Pulpe kommt auf Android",

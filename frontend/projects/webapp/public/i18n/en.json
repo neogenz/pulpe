@@ -41,7 +41,7 @@
     "savingsGoalsShort": "Goals",
     "settings": "Settings",
     "about": "About",
-    "suggestion": "An idea? An issue?",
+    "suggestion": "An idea? A problem?",
     "suggestionSubtitle": "Write to me, I read everything",
     "discoverPage": "Help on this page",
     "dashboardTooltip": "Your overview of the month",
@@ -1927,7 +1927,7 @@
           "financial": "Financial information (income, expenses and savings)",
           "preferences": "Application preferences and settings",
           "feedback": "Ratings and optional comment sent through “Share feedback”",
-          "suggestion": "Messages sent through “An idea? An issue?”, with the platform, app version and screen you wrote from"
+          "suggestion": "Messages sent through “An idea? A problem?”, with the platform, app version and screen you wrote from"
         },
         "automaticTitle": "Data collected automatically:",
         "automatic": {
@@ -1947,7 +1947,7 @@
           "communication": "Communicate important information about the service",
           "security": "Keep your account secure",
           "feedback": "Analyse your feedback to improve Pulpe and prioritise changes",
-          "suggestion": "Read your messages and reply to you by email"
+          "suggestion": "Read your messages and reply by email"
         }
       },
       "analytics": {
@@ -1992,7 +1992,7 @@
         "vercel": " (global CDN): web interface",
         "posthog": " (Europe): analytics",
         "cloudflare": " : anti-bot verification used only in demo mode (no cookie stored)",
-        "linear": " : tracking of messages sent through “An idea? An issue?” (message, email, platform, app version)",
+        "linear": " : tracking of messages sent through “An idea? A problem?” (message, email, platform, app version)",
         "google": " (OAuth): sign-in with your Google account (if you choose this sign-up method)",
         "noteTitle": "Note:",
         "noteBody": "your data is primarily stored in Europe (Supabase). The Railway backend only passes data through and does not store it permanently."
@@ -2604,8 +2604,8 @@
     "thanks": "Thanks. Your feedback helps Pulpe improve."
   },
   "suggestion": {
-    "title": "An idea? An issue?",
-    "intro": "Maxime, creator of Pulpe. I read every message and reply to you by email.",
+    "title": "An idea? A problem?",
+    "intro": "Maxime, creator of Pulpe. I read every message and reply by email.",
     "categoryIdea": "An idea",
     "categoryProblem": "A problem",
     "categoryQuestion": "A question",
@@ -2614,7 +2614,7 @@
     "send": "Send",
     "sending": "Sending…",
     "cancel": "Cancel",
-    "sent": "Thank you! Your message has arrived. I'll reply to you by email.",
+    "sent": "Thanks! Your message got through. I'll reply by email.",
     "error": "Your message wasn't sent. Try again.",
     "limit": "You've already sent 5 messages today. Try again tomorrow."
   },

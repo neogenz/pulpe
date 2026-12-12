@@ -52193,13 +52193,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maxime, creator of Pulpe. I read every message and I reply to you by email."
+            "value" : "Maxime, creator of Pulpe. I read every message and reply by email."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via e-mail."
+            "value" : "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via email."
           }
         }
       }
@@ -52303,13 +52303,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thank you! Your message arrived. I'll reply to you by email."
+            "value" : "Thanks! Your message got through. I'll reply by email."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grazie! Il tuo messaggio è arrivato. Ti rispondo via e-mail."
+            "value" : "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email."
           }
         }
       }
@@ -52353,7 +52353,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tuo messaggio non è stato inviato. Riprova."
+            "value" : "Il tuo messaggio non è partito. Riprova."
           }
         }
       }

@@ -1967,7 +1967,7 @@
     },
     "suggestion": {
       "title": "Un'idea? Un problema?",
-      "intro": "Maxime, il creatore di Pulpe. Leggo ogni messaggio e ti rispondo via e-mail.",
+      "intro": "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via email.",
       "categories": {
         "idea": "Un'idea",
         "problem": "Un problema",
@@ -1976,7 +1976,7 @@
       "messageLabel": "Il tuo messaggio",
       "messagePlaceholder": "Scrivimi, leggo tutto",
       "send": "Invia",
-      "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via e-mail.",
+      "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email.",
       "error": "Il tuo messaggio non è partito. Riprova.",
       "limitReached": "Hai già inviato 5 messaggi oggi. Riprova domani."
     },

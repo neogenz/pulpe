@@ -1947,7 +1947,7 @@
           "communication": "Comunicare informazioni importanti sul servizio",
           "security": "Garantire la sicurezza del tuo account",
           "feedback": "Analizzare il tuo feedback per migliorare Pulpe e dare priorità agli sviluppi",
-          "suggestion": "Leggere i tuoi messaggi e risponderti via e-mail"
+          "suggestion": "Leggere i tuoi messaggi e risponderti via email"
         }
       },
       "analytics": {
@@ -1992,7 +1992,7 @@
         "vercel": " (CDN globale): interfaccia web",
         "posthog": " (Europa): analisi",
         "cloudflare": " : verifica anti-bot utilizzata solo in modalità demo (nessun cookie memorizzato)",
-        "linear": " : gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, e-mail, piattaforma, versione dell'app)",
+        "linear": " : gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, email, piattaforma, versione dell'app)",
         "google": " (OAuth): accesso tramite il tuo account Google (se scegli questo metodo di registrazione)",
         "noteTitle": "Nota:",
         "noteBody": "i tuoi dati sono archiviati principalmente in Europa (Supabase). Il backend Railway si limita a farli transitare, senza archiviarli in modo permanente."
@@ -2605,7 +2605,7 @@
   },
   "suggestion": {
     "title": "Un'idea? Un problema?",
-    "intro": "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via e-mail.",
+    "intro": "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via email.",
     "categoryIdea": "Un'idea",
     "categoryProblem": "Un problema",
     "categoryQuestion": "Una domanda",
@@ -2614,7 +2614,7 @@
     "send": "Invia",
     "sending": "Invio in corso…",
     "cancel": "Annulla",
-    "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via e-mail.",
+    "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email.",
     "error": "Il tuo messaggio non è partito. Riprova.",
     "limit": "Hai già inviato 5 messaggi oggi. Riprova domani."
   },

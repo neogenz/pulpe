@@ -43,8 +43,8 @@ const cases = [
       'Analyse your feedback',
       'Submitted feedback: retained with your account',
       'including submitted feedback',
-      'Read your messages and reply to you by email',
-      'tracking of messages sent through “An idea? An issue?” (message, email, platform, app version)',
+      'Read your messages and reply by email',
+      'tracking of messages sent through “An idea? A problem?” (message, email, platform, app version)',
     ],
   ],
   [
@@ -77,8 +77,8 @@ const cases = [
       'Analizzare il tuo feedback',
       'Feedback inviato: conservato insieme al tuo account',
       'feedback inviato incluso',
-      'Leggere i tuoi messaggi e risponderti via e-mail',
-      "gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, e-mail, piattaforma, versione dell'app)",
+      'Leggere i tuoi messaggi e risponderti via email',
+      "gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, email, piattaforma, versione dell'app)",
     ],
   ],
 ] as const;
