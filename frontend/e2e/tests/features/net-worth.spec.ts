@@ -298,7 +298,7 @@ test.describe('Mon patrimoine', () => {
     );
     await page.getByTestId('asset-default-action').click();
     await expect(page.getByTestId('default-account-explanation')).toHaveText(
-      'Quand tu ajoutes une dépense ou une épargne, Pulpe met ce compte dans Pris sur. Tu peux toujours le changer.',
+      'Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.',
     );
     await expect(page.getByTestId('default-account-field')).toHaveText('UBS');
     await page.getByTestId('default-account-confirm-button').click();
