@@ -162,7 +162,7 @@ import { ErrorAlert } from '@ui/error-alert';
       }
     </mat-dialog-content>
 
-    <mat-dialog-actions align="end" class="gap-2">
+    <mat-dialog-actions align="end" class="pulpe-button-48 gap-2">
       <button matButton mat-dialog-close>
         {{ 'common.cancel' | transloco }}
       </button>

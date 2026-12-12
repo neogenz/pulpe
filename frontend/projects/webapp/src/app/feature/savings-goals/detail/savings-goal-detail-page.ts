@@ -1359,7 +1359,6 @@ export default class SavingsGoalDetailPage {
 
   #openSnackBar(message: string): void {
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      duration: 5000,
       panelClass: ['bg-error-container', 'text-on-error-container'],
     });
   }

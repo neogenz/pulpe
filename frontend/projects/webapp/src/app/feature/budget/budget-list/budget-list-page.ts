@@ -305,7 +305,6 @@ export default class BudgetListPage {
         messages.join(' · '),
         this.#transloco.translate('common.close'),
         {
-          duration: 5000,
           panelClass: ['!bg-primary', '!text-on-primary'],
         },
       );

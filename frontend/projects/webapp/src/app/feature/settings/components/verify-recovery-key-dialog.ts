@@ -83,7 +83,7 @@ import { ErrorAlert } from '@ui/error-alert';
       </form>
     </mat-dialog-content>
 
-    <mat-dialog-actions align="end">
+    <mat-dialog-actions align="end" class="pulpe-button-48">
       <button
         matButton
         mat-dialog-close

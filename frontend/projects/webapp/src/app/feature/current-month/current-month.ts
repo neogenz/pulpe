@@ -989,7 +989,9 @@ export default class Dashboard {
     this.#snackBar.open(
       message,
       this.#transloco.translate('currentMonth.close'),
-      { duration: 5000, ...(verticalPosition ? { verticalPosition } : {}) },
+      verticalPosition === 'top'
+        ? { verticalPosition, panelClass: 'pulpe-snackbar-top' }
+        : {},
     );
   }
 

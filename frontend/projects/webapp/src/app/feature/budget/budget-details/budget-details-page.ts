@@ -233,7 +233,7 @@ export default class BudgetDetailsPage {
           this.#snackBar.open(
             error ?? this.#transloco.translate('budget.transactionAdded'),
             this.#transloco.translate('common.close'),
-            { duration: 5000, verticalPosition: 'top' },
+            { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
           );
           return error === null;
         },

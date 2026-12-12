@@ -598,18 +598,10 @@ interface NavigationItem {
         --mat-tonal-button-container-shape: 50%;
       }
 
-      /* Smooth transition for icon fill and scale */
+      /* Smooth transition for icon fill */
       mat-icon {
-        transition:
-          font-variation-settings var(--pulpe-motion-base)
-            var(--pulpe-ease-standard),
-          transform var(--pulpe-motion-base) var(--pulpe-ease-standard);
-      }
-
-      /* Prevent layout shift on scale */
-      .group:hover mat-icon,
-      .active mat-icon {
-        will-change: transform;
+        transition: font-variation-settings var(--pulpe-motion-base)
+          var(--pulpe-ease-standard);
       }
 
       /* Shadow on scroll - projects onto content below */

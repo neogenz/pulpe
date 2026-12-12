@@ -508,11 +508,14 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
 }
 
 // Material components get their focus ring from mat.strong-focus-indicators():
-// buttons through a child element, menu items, options, chips and tabs on the
-// host. Plain links and native buttons are not Material, so this rule keeps a ring
-// on them; the Chrome default would draw a hairline in the "dépense" amber on
-// controls unrelated to spending.
-:is(button, a):not(.mat-focus-indicator, .mat-mdc-button-base):focus-visible {
+// buttons, list items, switches, chips and calendar cells through a child
+// element, menu items, options and tabs on the host. Plain links and native buttons
+// are not Material, so this rule keeps a ring on them; the Chrome default would draw
+// a hairline in the "dépense" amber on controls unrelated to spending.
+:is(button, a):not(
+    .mat-focus-indicator,
+    :has(.mat-focus-indicator)
+  ):focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
 }

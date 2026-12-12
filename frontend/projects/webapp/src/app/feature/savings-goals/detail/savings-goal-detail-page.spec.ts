@@ -660,7 +660,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         expected,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
       expect(snackBarOpen).not.toHaveBeenCalledWith(
         'Raw server message',
@@ -685,7 +685,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Une erreur est survenue — réessaie',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 
@@ -944,7 +944,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         localizedMessage,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     },
   );
@@ -1007,7 +1007,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         localizedMessage,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     },
   );
@@ -1583,7 +1583,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Le plan a changé entre-temps. Actualisation en cours — relance la simulation.',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
     expect(snackBarOpen).not.toHaveBeenCalledWith(
       'Ton plan est à jour',
@@ -1653,7 +1653,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Les éléments rattachés ont changé entre-temps — vérifie le nouvel impact avant de confirmer',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 
@@ -1700,7 +1700,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       "L'objectif et les éléments choisis ont bien été supprimés, mais les soldes n'ont pas pu être actualisés — recharge les budgets sans relancer la suppression",
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 

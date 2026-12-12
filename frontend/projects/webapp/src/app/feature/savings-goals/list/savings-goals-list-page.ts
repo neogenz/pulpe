@@ -130,7 +130,6 @@ export default class SavingsGoalsListPage {
       ? this.#errorLocalizer.localizeApiError(error)
       : this.#transloco.translate('common.error');
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      duration: 5000,
       panelClass: ['bg-error-container', 'text-on-error-container'],
     });
   }

@@ -216,7 +216,7 @@ import { SettingsDialogService } from './settings-dialog.service';
             </details>
 
             @if (hasChanges()) {
-              <div class="flex justify-end gap-3 pt-2">
+              <div class="pulpe-button-48 flex justify-end gap-3 pt-2">
                 <button
                   matButton
                   data-testid="cancel-settings-button"
@@ -406,7 +406,9 @@ import { SettingsDialogService } from './settings-dialog.service';
                   {{ 'settings.recoveryKeyDescription' | transloco }}
                 </p>
               </div>
-              <div class="flex flex-wrap gap-3 items-center shrink-0">
+              <div
+                class="pulpe-button-48 flex flex-wrap gap-3 items-center shrink-0"
+              >
                 <pulpe-loading-button
                   [fullWidth]="false"
                   variant="outlined"

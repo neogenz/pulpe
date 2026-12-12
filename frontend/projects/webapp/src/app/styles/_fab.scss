@@ -31,8 +31,11 @@ button.pulpe-fab {
 }
 
 // A bottom snackbar would sit right over the FAB on a phone for its whole duration.
-@media (max-width: 599.98px) {
-  body:has(.mat-mdc-snack-bar-container) button.pulpe-fab {
+// Same range as the Handset layout; `pulpe-snackbar-top` marks the top ones.
+@media (max-width: 599.98px) and (orientation: portrait),
+  (max-width: 959.98px) and (orientation: landscape) {
+  body:has(.mat-mdc-snack-bar-container:not(.pulpe-snackbar-top))
+    button.pulpe-fab {
     translate: 0 -72px;
   }
 }

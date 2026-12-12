@@ -22,7 +22,6 @@ const SNACKBAR_CONFIG = {
     duration: 3000,
   },
   ERROR: {
-    duration: 5000,
     panelClass: ['error-snackbar'] as string[],
   },
 };
