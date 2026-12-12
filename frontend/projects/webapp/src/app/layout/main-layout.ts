@@ -282,6 +282,7 @@ interface NavigationItem {
             [class.toolbar-desktop]="!isHandset()"
             class="shrink-0"
             [class.scrolled]="showToolbarShadow()"
+            [class.toolbar-tonal]="isScrolled()"
           >
             @if (isHandset() && !isFocusMode()) {
               <button
@@ -638,10 +639,16 @@ interface NavigationItem {
       }
 
       /* The tonal step keeps the scrolled bar readable in dark mode, where the
-         shadow is invisible. */
+         shadow is invisible. Container-low, because surface-container is the
+         desktop frame colour and the bar would merge into it. The whole mobile
+         header takes the tone, even when only the breadcrumb casts the shadow. */
+      mat-toolbar.toolbar-tonal,
+      .breadcrumb-mobile.scrolled {
+        background-color: var(--mat-sys-surface-container-low);
+      }
+
       mat-toolbar.scrolled,
       .breadcrumb-mobile.scrolled {
-        background-color: var(--mat-sys-surface-container);
         box-shadow: var(--mat-sys-level2);
 
         /* Coupe tout ce qui dépasse en HAUT (0), mais laisse passer le reste (-20px) */
