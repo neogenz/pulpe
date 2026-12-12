@@ -22,11 +22,15 @@ const NAV_ITEMS = [
 export function Header({
   dict,
   locale,
+  home,
 }: {
   dict: Dictionary["header"];
   locale: Locale;
+  home?: boolean;
 }) {
-  const navLinks = NAV_ITEMS.map((item) => ({
+  const navLinks = NAV_ITEMS.filter(
+    (item) => !home || item.id !== "platforms",
+  ).map((item) => ({
     href: localizedPath(locale, item.href),
     label: dict.nav[item.id],
   }));
@@ -34,14 +38,16 @@ export function Header({
 
   return (
     <>
-      <header className="fixed left-[calc(env(safe-area-inset-left)+0.625rem)] right-[calc(env(safe-area-inset-right)+0.625rem)] top-[calc(env(safe-area-inset-top)+0.625rem)] z-50">
+      {/* Pas d'encart du haut ici : sur iPad et iPhone Duo, Safari le fait
+          varier par paliers pendant que sa barre se replie, et le header
+          sautait de quelques pixels en plein défilement. */}
+      <header className="fixed left-[calc(env(safe-area-inset-left)+0.625rem)] right-[calc(env(safe-area-inset-right)+0.625rem)] top-[0.625rem] z-50">
         <nav
-          // `backdrop-filter` est volontairement hors de la transition : Safari
-          // interpolerait le rayon de flou sur 500 ms, plein écran, au moment
-          // précis où le défilement démarre. Les deux états gardent leur flou,
-          // seul le fondu du rayon disparaît — et il était de toute façon
-          // masqué par le fond qui se fond sur la même durée.
-          className="relative z-20 flex h-14 items-center justify-between gap-3 rounded-2xl bg-white/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none transition-[background-color,box-shadow] duration-500 scrolled:bg-surface/80 scrolled:shadow-[0_4px_30px_rgba(0,0,0,0.1)] scrolled:ring-white/60 scrolled:backdrop-blur-[14px] scrolled:backdrop-saturate-150 lg:h-[72px] motion-reduce:transition-none"
+          className={
+            home
+              ? "relative z-20 mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 rounded-full bg-surface pl-4 pr-14 shadow-organic ring-1 ring-black/5 sm:pl-6 lg:h-16 lg:pr-2.5"
+              : "relative z-20 flex h-14 items-center justify-between gap-3 rounded-2xl bg-white/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none transition-[background-color,box-shadow] duration-500 scrolled:bg-surface/80 scrolled:shadow-[0_4px_30px_rgba(0,0,0,0.1)] scrolled:ring-white/60 scrolled:backdrop-blur-[14px] scrolled:backdrop-saturate-150 lg:h-[72px] motion-reduce:transition-none"
+          }
           aria-label={dict.navAriaLabel}
         >
           <Link
@@ -73,6 +79,19 @@ export function Header({
           </div>
 
           <div className="relative z-10 flex items-center gap-2">
+            {home && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2 sm:px-4"
+                href={angularUrl("/login", "header_login", locale)}
+                data-cta-name="se_connecter"
+                data-cta-location="header"
+                data-cta-destination="/login"
+              >
+                {dict.login}
+              </Button>
+            )}
             <div className="hidden lg:block">
               <Button
                 href={angularUrl("/signup", "header_commencer", locale)}
@@ -98,7 +117,7 @@ export function Header({
           <summary
             aria-label={dict.menuLabel}
             aria-controls={MOBILE_NAV_PANEL_ID}
-            className="absolute right-6 top-0 z-30 grid h-14 min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-lg text-text-secondary transition-[color,background-color,scale] duration-200 hover:bg-primary/8 hover:text-text active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 lg:hidden motion-reduce:transition-none motion-reduce:scale-100 [&::-webkit-details-marker]:hidden"
+            className={`absolute ${home ? "right-2" : "right-6"} top-0 z-30 grid h-14 min-h-11 min-w-11 cursor-pointer list-none place-items-center rounded-lg text-text-secondary transition-[color,background-color,scale] duration-200 hover:bg-primary/8 hover:text-text active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 lg:hidden motion-reduce:transition-none motion-reduce:scale-100 [&::-webkit-details-marker]:hidden`}
           >
             {/* `blur-none` et non `blur-0` : cette dernière est une classe
                 Tailwind v3, que la v4 ne génère plus. Elle échouait en silence
@@ -127,7 +146,7 @@ export function Header({
           aria-label={dict.mobileNavAriaLabel}
           aria-hidden="true"
           inert
-          className="pointer-events-none fixed inset-x-0 top-0 z-10 hidden h-dvh overflow-y-auto bg-surface pt-24 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] opacity-0 transition-[opacity,display] transition-discrete duration-300 peer-open:pointer-events-auto peer-open:opacity-100 peer-open:starting:opacity-0 max-lg:peer-open:flex lg:hidden motion-reduce:transition-none"
+          className="pointer-events-none fixed inset-x-0 top-0 z-10 hidden h-dvh overflow-y-auto bg-surface pt-[calc(6rem+env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] opacity-0 transition-[opacity,display] transition-discrete duration-300 peer-open:pointer-events-auto peer-open:opacity-100 peer-open:starting:opacity-0 max-lg:peer-open:flex lg:hidden motion-reduce:transition-none"
         >
           {/* Les liens s'ancrent sous la barre, le CTA au bas de l'écran, à
               portée de pouce. Centré, le bloc flottait au milieu d'un plein

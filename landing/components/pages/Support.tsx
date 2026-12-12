@@ -131,7 +131,7 @@ export function Support({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(9rem+env(safe-area-inset-top))] md:pb-16 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[9rem] md:pb-16 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-3xl">
               <h1 className="text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-text sm:text-5xl lg:text-6xl">

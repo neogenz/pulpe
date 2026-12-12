@@ -23,18 +23,9 @@ import type { PostHog } from "posthog-js/dist/module.slim";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Testimonials } from "../components/sections/Testimonials";
-import { TESTIMONIAL_SIGNATURES } from "../components/sections/testimonialSignatures";
-import {
-  FULL_MONTH,
-  INCOME,
-  MONTH_AVAILABLE,
-  ONE_OFFS,
-  RECURRING,
-  SAVING,
-} from "../lib/yearPlan";
+import { FULL_MONTH, MONTH_AVAILABLE, ONE_OFFS } from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
 import { SignupCta } from "../components/ui/SignupCta";
-import { AndroidBetaBanner } from "../components/android/AndroidBetaBanner";
 // Nommés `…Dict` : `it` importé nu masquerait le `it` de `node:test`, et la
 // suite entière se charge alors sans exécuter un seul bloc.
 import frDict from "../content/dictionaries/fr";
@@ -96,7 +87,7 @@ const nextImageMock = {
 };
 mock.module("next/image", nextImageMock);
 const { Footer } = await import("../components/sections/Footer");
-const { YearBoard } = await import("../components/ui/YearBoard");
+const { Home } = await import("../components/pages/Home");
 
 const globalsCss = readFileSync(
   new URL("./globals.css", import.meta.url),
@@ -114,6 +105,10 @@ const componentSources = {
   ),
   hero: readFileSync(
     new URL("../components/sections/Hero.tsx", import.meta.url),
+    "utf8",
+  ),
+  mountain: readFileSync(
+    new URL("../components/sections/HeroMountain.tsx", import.meta.url),
     "utf8",
   ),
   page: readFileSync(
@@ -147,14 +142,6 @@ const componentSources = {
     new URL("../components/guides/ArticleLayout.tsx", import.meta.url),
     "utf8",
   ),
-  solution: readFileSync(
-    new URL("../components/sections/Solution.tsx", import.meta.url),
-    "utf8",
-  ),
-  features: readFileSync(
-    new URL("../components/sections/Features.tsx", import.meta.url),
-    "utf8",
-  ),
   section: readFileSync(
     new URL("../components/ui/Section.tsx", import.meta.url),
     "utf8",
@@ -163,24 +150,12 @@ const componentSources = {
     new URL("../components/sections/HowItWorks.tsx", import.meta.url),
     "utf8",
   ),
-  howItWorksVisuals: readFileSync(
-    new URL("../components/sections/HowItWorksVisuals.tsx", import.meta.url),
-    "utf8",
-  ),
   accordionItem: readFileSync(
     new URL("../components/ui/AccordionItem.tsx", import.meta.url),
     "utf8",
   ),
   fadeIn: readFileSync(
     new URL("../components/ui/FadeIn.tsx", import.meta.url),
-    "utf8",
-  ),
-  yearBoard: readFileSync(
-    new URL("../components/ui/YearBoard.tsx", import.meta.url),
-    "utf8",
-  ),
-  money: readFileSync(
-    new URL("../components/ui/Money.tsx", import.meta.url),
     "utf8",
   ),
   whyFree: readFileSync(
@@ -205,10 +180,6 @@ const componentSources = {
   ),
   arrowNote: readFileSync(
     new URL("../components/ui/ArrowNote.tsx", import.meta.url),
-    "utf8",
-  ),
-  faq: readFileSync(
-    new URL("../components/sections/FAQ.tsx", import.meta.url),
     "utf8",
   ),
   footer: readFileSync(
@@ -253,23 +224,6 @@ const rootDocuments = {
   ),
 };
 
-// La source des trois visuels de planification, ses constantes remplacées par
-// leur valeur. Le hero et les visuels lisent la même année dans `lib/yearPlan` ;
-// les tests additionnent les nombres que chaque visuel dessine, donc ils
-// résolvent les noms plutôt que d'en garder une copie qui ne suivrait pas.
-assert.match(
-  componentSources.howItWorksVisuals,
-  /from "@\/lib\/yearPlan"/,
-  "HowItWorksVisuals ne lit plus l'année de lib/yearPlan",
-);
-const fullMonth = String(FULL_MONTH);
-const planningVisuals = componentSources.howItWorksVisuals
-  .replace(/\bJULY_TAX\b/g, String(ONE_OFFS[6]?.amount ?? 0))
-  .replace(/\bJULY_AVAILABLE\b/g, String(MONTH_AVAILABLE[6]))
-  .replace(/\bFULL_MONTH\b/g, fullMonth)
-  .replace(/\bRECURRING\b/g, String(RECURRING))
-  .replace(/\bSAVING\b/g, String(SAVING));
-
 function getDeclarations(selector: string): string {
   const ruleStart = globalsCss.indexOf(`${selector} {`);
   assert.notEqual(ruleStart, -1, `Missing CSS rule: ${selector}`);
@@ -307,92 +261,106 @@ describe("landing accessibility contracts", () => {
     assert.match(globalsCss, /--color-text-secondary:\s*#454744;/);
   });
 
-  it("uses Borumi-style section fields instead of the page gradient on mobile", () => {
-    const sectionFields = globalsCss.match(
-      /\.hero-mesh::before,[\s\S]*?\.testimonials-mesh::after\s*\{([\s\S]*?)\}/,
-    )?.[1];
-
+  it("fades the landscape into the same cream canvas as the reviews", () => {
+    assert.match(componentSources.page, /<div className="bg-background">/);
     assert.match(
-      globalsCss,
-      /@media \(max-width: 767px\)[\s\S]*body\s*\{[\s\S]*background-image:\s*none;/,
-    );
-    assert.match(
-      globalsCss,
-      /\.hero-mesh,\s*\.testimonials-mesh\s*\{[\s\S]*isolation:\s*isolate;/,
-    );
-    assert.match(
-      globalsCss,
-      /@media \(max-width: 767px\)[\s\S]*#main-content\s*\{[\s\S]*overflow:\s*clip;/,
-    );
-    assert.match(
-      globalsCss,
-      /@media \(max-width: 767px\)[\s\S]*\.hero-mesh,\s*\.testimonials-mesh\s*\{[\s\S]*overflow:\s*visible;/,
-    );
-    assert.ok(sectionFields, "The shared mobile section field is missing");
-    // Le fondu Borumi est conservé, mais dessiné en dégradé : un `blur(150px)`
-    // sur une boîte plus étroite que son rayon forçait une couche hors écran
-    // d'environ 52 Mo par halo, quatre fois par page.
-    assert.match(sectionFields, /width:\s*calc\(40vw \+ 600px\);/);
-    assert.match(sectionFields, /height:\s*calc\(60vh \+ 600px\);/);
-    assert.match(
-      sectionFields,
-      /transform:\s*translateY\(-50%\) rotate\(-30deg\);/,
-    );
-    assert.doesNotMatch(sectionFields, /filter:\s*blur/);
-    assert.match(sectionFields, /radial-gradient\([\s\S]*var\(--halo\)/);
-    assert.match(sectionFields, /opacity:\s*0\.07;/);
-    assert.match(globalsCss, /--ambient-mobile-leaf:\s*oklch\(70% 0\.2 145\);/);
-    assert.match(
-      globalsCss,
-      /--ambient-mobile-mint:\s*oklch\(75% 0\.18 164\);/,
-    );
-    assert.match(
-      globalsCss,
-      /--ambient-mobile-lime:\s*oklch\(82% 0\.19 121\);/,
-    );
-    // Les ancrages compensent l'agrandissement de la boîte pour que le centre
-    // de chaque halo reste là où le flou le plaçait.
-    assert.match(
-      globalsCss,
-      /\.hero-mesh::before,[\s\S]*?\.testimonials-mesh::before\s*\{(?=[\s\S]*?left:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*90%;)/,
-    );
-    assert.match(
-      globalsCss,
-      /\.hero-mesh::after,[\s\S]*?\.testimonials-mesh::after\s*\{(?=[\s\S]*?right:\s*calc\(-10% - 300px\);)(?=[\s\S]*?top:\s*10%;)/,
-    );
-    assert.match(
-      globalsCss,
-      /\.hero-mesh::before,[\s\S]*?--halo:\s*var\(--ambient-mobile-leaf\);/,
-    );
-    assert.match(
-      globalsCss,
-      /\.hero-mesh::after,[\s\S]*?--halo:\s*var\(--ambient-mobile-mint\);/,
+      getDeclarations(".hero-sky"),
+      /var\(--color-background\) 85%\s*\)/,
     );
     assert.doesNotMatch(
+      componentSources.hero + componentSources.testimonials,
+      /hero-mesh|testimonials-mesh/,
+    );
+    assert.match(globalsCss, /--color-background:\s*#f7f6f3/);
+  });
+
+  it("keeps the light mobile halos on secondary pages without blur", () => {
+    const field = getDeclarations(".hero-mesh::after");
+    assert.doesNotMatch(field, /filter:\s*blur/);
+    assert.match(field, /radial-gradient\([\s\S]*var\(--halo\)/);
+    assert.match(field, /opacity:\s*0\.07;/);
+    assert.match(
       globalsCss,
-      /\.testimonials-mesh::after\s*\{[^}]*--halo:\s*var\(--ambient-mobile-leaf\);/,
+      /@media \(max-width: 767px\)[\s\S]*body \{\s*background-image: none;/,
     );
-    assert.match(componentSources.testimonials, /testimonials-mesh/);
   });
 
-  it("lets the year board pick one month like a radio group", () => {
-    const html = renderToStaticMarkup(
-      <YearBoard dict={frDict.home.yearBoard} locale="fr" />,
-    );
-    assert.match(html, /role="radiogroup"/);
-    const months = [...html.matchAll(/<button[^>]*role="radio"[^>]*>/g)].map(
-      ([tag]) => tag,
-    );
-    assert.equal(months.length, 12);
-    const checked = months.filter((tag) => /aria-checked="true"/.test(tag));
-    assert.equal(checked.length, 1);
-    assert.match(checked[0], /aria-label="Juillet, 500 CHF"/);
-    assert.match(checked[0], /tabindex="0"/);
-    assert.equal(months.filter((tag) => /tabindex="-1"/.test(tag)).length, 11);
-    assert.match(html, /aria-live="polite" aria-atomic="true"/);
+  it("goes straight from the trail to reviews, setup, the creator and signup", () => {
+    for (const locale of LOCALES) {
+      const dict = CATALOGS[locale];
+      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const main = html.split("</main>")[0];
+      assert.deepEqual(
+        [...main.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]),
+        ["hero", "testimonials", "how-it-works", "why-free", "final-cta"],
+      );
+      assert.doesNotMatch(main, /role="radiogroup"|FAQPage/);
+      assert.equal((main.match(/<figure\b/g) ?? []).length, 1);
+      assert.ok(!main.includes(`>${dict.home.yearBoard.title}<`));
+      assert.equal((main.match(/<blockquote/g) ?? []).length, 3);
+      assert.equal((main.match(/<ol\b/g) ?? []).length, 1);
+      assert.equal(dict.home.howItWorks.steps.length, 3);
+      for (const step of dict.home.howItWorks.steps)
+        assert.ok(main.includes(step.title));
+      assert.equal(dict.home.whyFree.promises.length, 3);
+      for (const check of dict.home.whyFree.promises)
+        assert.ok(main.includes(check));
+      assert.match(
+        main,
+        /id="final-cta"[\s\S]*bg-primary[\s\S]*data-cta-location="final_cta"/,
+      );
+      assert.match(html, /<\/main><footer[\s\S]*id="platforms"/);
+      assert.ok(
+        html.includes(
+          "/login?utm_source=landing&amp;utm_medium=cta&amp;utm_content=header_login&amp;lang=" +
+            locale,
+        ),
+      );
+    }
   });
 
-  it("tracks the demo CTA in the hero and the final CTA", () => {
+  it("keeps both expenses readable without the year chart", () => {
+    assert.equal(FULL_MONTH, 1400);
+    for (const [month, left] of [
+      [6, 500],
+      [11, 200],
+    ]) {
+      assert.equal(MONTH_AVAILABLE[month], left);
+      assert.equal(left + ONE_OFFS[month]!.amount, FULL_MONTH);
+    }
+    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const trail = html.slice(
+      html.indexOf('class="hero-scene"'),
+      html.indexOf('id="testimonials"'),
+    );
+    assert.doesNotMatch(
+      trail,
+      /aria-hidden="true"[^>]*>\s*<div class="hero-pin/,
+    );
+    assert.match(
+      trail,
+      /Juillet[\s\S]*Impôts[\s\S]*500[\s\S]*Décembre[\s\S]*Noël[\s\S]*200/,
+    );
+  });
+
+  it("keeps all five amounts visible in both trail formats", () => {
+    for (const locale of LOCALES) {
+      const dict = CATALOGS[locale];
+      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const trail = html
+        .split('class="hero-pin hero-pin-start"')[1]
+        .split("</section>")[0];
+      assert.ok(trail.includes(dict.home.hero.trailStartShort));
+      const [start, july, december] = trail
+        .replace(/<span class="hero-(?:long|short)[^"]*">.*?<\/span>/g, "")
+        .split('class="hero-pin"');
+      assert.match(start, /1’400\sCHF/);
+      assert.match(july, /900\sCHF[\s\S]*500\sCHF/);
+      assert.match(december, /1’200\sCHF[\s\S]*200\sCHF/);
+    }
+  });
+
+  it("tracks the demo in the hero and in the support CTA", () => {
     for (const [source, location] of [
       [componentSources.hero, "hero"],
       [componentSources.finalCta, "final_cta"],
@@ -407,7 +375,8 @@ describe("landing accessibility contracts", () => {
   });
 
   it("keeps the hero to one dominant CTA without competing proof", () => {
-    assert.match(componentSources.hero, /\bpb-6\b/);
+    assert.match(componentSources.hero, /\btext-center\b/);
+    assert.match(componentSources.hero, /\bjustify-center\b/);
     // La citation de Julie vit dans Testimonials. La re-servir ici mettait les
     // mêmes mots deux fois sur la page, et poussait la preuve produit sous la
     // ligne de flottaison d'un portable en 900px de haut.
@@ -422,24 +391,168 @@ describe("landing accessibility contracts", () => {
         /prévoir nos vacances sur l’année/.test(testimonial.highlight),
       ),
     );
-    // Le surligneur porte la fin de la promesse, et rien d'autre.
-    assert.match(
-      componentSources.hero,
-      /<mark className="marker-highlight marker-highlight-strong">\s*\{dict\.headlineHighlight\}\s*<\/mark>/,
-    );
-    assert.equal(frDict.home.hero.headlineHighlight, "combien il te restera.");
-    assert.doesNotMatch(
-      componentSources.hero,
-      /marker-highlight[\s\S]*?<span className="text-primary">/,
+    // The short promise stands on its own: no highlighter, no bold, so the
+    // buttons and the picture fit on a phone's first screen.
+    assert.doesNotMatch(componentSources.hero, /marker-highlight|<strong/);
+    assert.equal(
+      frDict.home.hero.headline,
+      "Tes grosses dépenses, tu les vois venir.",
     );
     assert.match(
-      componentSources.hero,
-      /\{dict\.subheadLead\}[\s\S]*<strong className="font-semibold text-text">\s*\{dict\.subheadEmphasis\}\s*<\/strong>\s*\{dict\.subheadTail\}/,
+      frDict.home.hero.subhead,
+      /budget.*année.*reste à dépenser chaque mois/,
     );
-    assert.match(frDict.home.hero.subheadLead, /^Planifie ton budget /);
-    assert.equal(frDict.home.hero.subheadEmphasis, "sur l’année");
-    assert.match(frDict.home.hero.subheadTail, /Impôts, vacances, gros achats/);
     assert.doesNotMatch(componentSources.hero, /href="#how-it-works"/);
+  });
+
+  it("keeps the mountain and clouds flush with the screen edges", () => {
+    for (const layer of [".hero-scene", ".hero-clouds"]) {
+      assert.doesNotMatch(getDeclarations(layer), /max-width:/);
+    }
+    assert.doesNotMatch(
+      globalsCss,
+      /linear-gradient\(90deg, transparent, #000 7%/,
+    );
+  });
+
+  it("limits native hero parallax to visitors who allow motion", () => {
+    assert.doesNotMatch(
+      componentSources.mountain,
+      /scrollY|style\.translate|addEventListener\("scroll"/,
+    );
+    assert.match(componentSources.mountain, /IntersectionObserver/);
+
+    const pin = getDeclarations(".hero-pin");
+    assert.match(pin, /width: 1px/);
+    assert.match(pin, /height: 1px/);
+
+    const motion = globalsCss
+      .split("@media (prefers-reduced-motion: no-preference) {")[1]
+      ?.split("\n}")[0];
+    assert.ok(motion);
+    assert.match(motion, /#hero-copy \{[^}]*position: sticky/);
+    assert.match(motion, /100svh/);
+    assert.doesNotMatch(motion, /animation-timeline:|min-height:/);
+    assert.match(componentSources.hero, /relative overflow-clip/);
+  });
+
+  it("keeps covered hero buttons out of the Tab order, not out of reach", () => {
+    assert.match(componentSources.hero, /className="hero-cover"/);
+    assert.match(componentSources.stickyCta, /skip\(pinned && heroGone\)/);
+    assert.match(
+      componentSources.stickyCta,
+      /setAttribute\("tabindex", "-1"\)[\s\S]*removeAttribute\("tabindex"\)/,
+    );
+    assert.doesNotMatch(componentSources.stickyCta, /\.inert\b/);
+    assert.match(globalsCss, /clip-path: var\(--shield-wide\)/);
+    assert.match(globalsCss, /clip-path: var\(--shield-phone\)/);
+    // A missing property leaves clip-path at none: the shield then covers the
+    // whole picture and the buttons stop taking taps before any scroll.
+    assert.match(
+      componentSources.mountain,
+      /"--shield-wide": trail\.wide\.shield/,
+    );
+    assert.match(
+      componentSources.mountain,
+      /"--shield-phone": trail\.phone\.shield/,
+    );
+  });
+
+  it("keeps the home capsule solid as the mountain passes behind it", () => {
+    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const bar = html.match(/<header[^>]*><nav[^>]*>/)?.[0] ?? "";
+    assert.match(bar, /rounded-full/);
+    assert.match(bar, /bg-surface/);
+    assert.doesNotMatch(bar, /scrolled:|backdrop-blur/);
+    assert.doesNotMatch(globalsCss, /header\[data-home/);
+  });
+
+  it("links to the app preview from both menus and keeps sign-up in the header", () => {
+    for (const locale of LOCALES) {
+      const html = renderToStaticMarkup(
+        <Home dict={CATALOGS[locale]} locale={locale} />,
+      );
+      const header = html.split("</header>")[0];
+      const path = locale === "fr" ? "/" : "/" + locale;
+      assert.equal(
+        header.split('href="' + path + '#how-it-works"').length - 1,
+        2,
+      );
+      assert.match(header, /<details[^>]*><summary/);
+      assert.ok(header.includes("utm_content=header_commencer"));
+      assert.ok(header.includes("utm_content=mobile_menu_commencer"));
+    }
+  });
+
+  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", () => {
+    const source = componentSources.howItWorks;
+    assert.match(
+      source,
+      /src="\/screenshots\/ios-accueil\.webp"[^/]*className=\{`not-ios:hidden \$\{PHONE_FRAME\}`\}/,
+    );
+    assert.match(
+      source,
+      /src="\/screenshots\/web-accueil-mobile\.webp"[^/]*className=\{`ios:hidden lg:hidden \$\{PHONE_FRAME\}`\}/,
+    );
+    assert.match(
+      source,
+      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp[^/]*className="absolute /,
+    );
+    assert.match(
+      source,
+      /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
+    );
+    for (const file of ["ios-accueil", "web-accueil", "web-accueil-mobile"]) {
+      assert.ok(existsSync(`public/screenshots/${file}.webp`));
+    }
+    for (const locale of LOCALES) {
+      const dict = CATALOGS[locale];
+      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const setup = html
+        .split('<section id="how-it-works"')[1]
+        .split("</section>")[0];
+      const figure = setup.split("<figure")[1]?.split("</figure>")[0];
+      assert.ok(figure);
+      assert.match(setup, /<\/ol>[\s\S]*<figure/);
+      const { howItWorks } = dict.home;
+      // One caption and one picture per platform, switched by the flags the
+      // head script sets before first paint: the iPhone app on an iPhone, the
+      // web app in a phone frame on a narrow screen, and in a window with the
+      // iPhone in front from lg up.
+      const caption = figure.split("</figcaption>")[0];
+      assert.match(
+        caption,
+        new RegExp(`class="not-ios:hidden">${howItWorks.screenCaption}<`),
+      );
+      assert.match(
+        caption,
+        new RegExp(
+          `class="ios:hidden lg:hidden">${howItWorks.webPhoneCaption}<`,
+        ),
+      );
+      assert.match(
+        caption,
+        new RegExp(
+          `class="hidden lg:not-ios:inline">${howItWorks.webScreenCaption}<`,
+        ),
+      );
+      const alts = [
+        ...figure.matchAll(/<img src="[^"]*\/([\w-]+)\.webp" alt="([^"]*)"/g),
+      ].map(([, file, alt]) => `${file}: ${alt}`);
+      assert.deepEqual(alts, [
+        `ios-accueil: ${howItWorks.screenAlt}`,
+        `web-accueil-mobile: ${howItWorks.webScreenAlt}`,
+        `web-accueil: ${howItWorks.webScreenAlt}`,
+        `ios-accueil: ${howItWorks.screenAlt}`,
+      ]);
+      assert.ok(
+        setup.includes(
+          '<mark class="marker-highlight">' +
+            dict.home.howItWorks.steps[2].title +
+            "</mark>",
+        ),
+      );
+    }
   });
 
   it("keeps the liquid-glass navbar readable over page content", () => {
@@ -512,38 +625,13 @@ describe("landing accessibility contracts", () => {
     assert.match(appStore, />Download on the App Store</);
   });
 
-  it("invites Android visitors to the closed test without touching sign-up", () => {
-    // Flagged before first paint, with a past dismissal, so the banner never
-    // flashes for anyone else and never comes back once closed.
-    assert.match(
-      globalsCss,
-      /@custom-variant android-beta-invite \(html\[data-android\]:not\(\[data-android-beta-dismissed\]\) &\);/,
-    );
-    assert.match(
-      componentSources.layout,
-      /if\(\/Android\/\.test\(navigator\.userAgent\)\)\{/,
-    );
-    assert.match(
-      componentSources.layout,
-      /try\{if\(localStorage\.getItem\('\$\{ANDROID_BETA_DISMISSED_KEY\}'\)\)/,
-    );
-
-    const html = renderToStaticMarkup(
-      <AndroidBetaBanner dict={enDict.androidBeta.banner} locale="en" />,
-    );
-    // Hidden in the prerendered HTML: without JavaScript nobody sees it.
-    assert.match(
-      html,
-      /^<aside [^>]*class="[^"]*\bhidden\b[^"]*\bandroid-beta-invite:flex\b/,
-    );
-    assert.match(
-      html,
-      /data-cta-name="android_beta_banner"[^>]*href="\/en\/android"/,
-    );
-    assert.match(html, /data-cta-name="android_beta_banner_dismiss"/);
-    // The banner sits beside the sign-up button, it does not replace it.
-    assert.match(componentSources.hero, /<AndroidBetaBanner/);
+  it("leaves the hero to sign-up, with /android a footer link away", () => {
+    // The closed test reads as a developer thing to newcomers: Android
+    // visitors get the web app from the hero. "keeps the app and assistant
+    // links in every language" checks the footer link to /android.
+    assert.doesNotMatch(componentSources.hero, /android/i);
     assert.match(componentSources.hero, /<SignupCta/);
+    assert.match(componentSources.page, /<Footer[\s\S]*<Platforms /);
   });
 
   it("tags App Store links with the arrival campaign", () => {
@@ -583,13 +671,18 @@ describe("landing accessibility contracts", () => {
       getDeclarations("body"),
       /padding-top:\s*env\(safe-area-inset-top\)/,
     );
+    // Sur iPad et iPhone Duo, Safari fait varier l'encart du haut par paliers
+    // pendant que sa barre se replie : le header, l'accroche épinglée et la
+    // marge du hero qui le suivraient sauteraient en plein défilement.
+    assert.doesNotMatch(componentSources.hero, /--intro-top:[^\]]*env\(/);
+    assert.doesNotMatch(globalsCss, /--pin-top:[^;]*env\(/);
     assert.match(
-      componentSources.hero,
-      /pt-\[calc\(9rem\+env\(safe-area-inset-top\)\)\]/,
+      getDeclarations(".hero-sky"),
+      /padding-top: var\(--intro-top\)/,
     );
     assert.match(
       componentSources.header,
-      /top-\[calc\(env\(safe-area-inset-top\)\+0\.625rem\)\]/,
+      /<header className="fixed [^"]*top-\[0\.625rem\]/,
     );
     assert.match(
       globalsCss,
@@ -603,239 +696,6 @@ describe("landing accessibility contracts", () => {
       componentSources.header,
       /pl-\[max\(1rem,env\(safe-area-inset-left\)\)\][^"]*pr-\[max\(1rem,env\(safe-area-inset-right\)\)\]/,
     );
-  });
-
-  it("frames the current alternatives as pills above the three steps", () => {
-    assert.equal(frDict.home.solution.spreadsheet.tag, "Tableur");
-    assert.equal(
-      frDict.home.solution.spreadsheet.title,
-      "Tu dois tout tenir à jour.",
-    );
-    assert.equal(
-      frDict.home.solution.tracking.title,
-      "Le suivi commence une fois l’argent dépensé.",
-    );
-    assert.match(
-      componentSources.solution,
-      /\[dict\.spreadsheet, dict\.tracking, dict\.pulpe\][\s\S]*<HowItWorks\b/,
-    );
-    // Proof right under the year board, then how it works.
-    assert.match(
-      componentSources.page,
-      /<Hero\b[\s\S]*<Testimonials\b[\s\S]*<Solution dict=\{home\.solution\}/,
-    );
-  });
-
-  it("turns future planning into a concrete tax scenario", () => {
-    assert.match(
-      joined(frDict.home.solution),
-      /Les impôts tombent en juillet[\s\S]*Dès janvier, ton budget en tient compte/,
-    );
-  });
-
-  it("shows how one typical month becomes a projected year", () => {
-    // L'ordre des étapes et le visuel de chacune sont structurels ; leur titre
-    // vient du catalogue.
-    assert.match(
-      componentSources.howItWorks,
-      /STEP_IDS = \["template", "year", "month"\]/,
-    );
-    assert.match(
-      componentSources.howItWorks,
-      /template: MonthTemplateVisual,[\s\S]*year: YearSpreadVisual,[\s\S]*month: MonthAvailableVisual,/,
-    );
-    assert.equal(frDict.home.howItWorks.visuals.templateTitle, "Ton mois type");
-    assert.equal(frDict.home.howItWorks.visuals.yearTitle, "Ton année");
-    assert.match(componentSources.solution, /<HowItWorks dict=\{[^}]+\} \/>/);
-  });
-
-  it("gives the three planning visuals one shared frame", () => {
-    assert.equal(
-      componentSources.howItWorksVisuals.match(/<StepFrame /g)?.length,
-      3,
-    );
-    assert.equal(
-      componentSources.howItWorksVisuals.match(/function StepFrame\(/g)?.length,
-      1,
-    );
-    assert.doesNotMatch(componentSources.howItWorks, /<Screenshot/);
-  });
-
-  it("keeps one arithmetic across the three planning visuals", () => {
-    // Les trois visuels racontent le même mois : les parts de chaque barre
-    // doivent redonner le revenu, et le juillet du graphe doit valoir le
-    // disponible de l'étape 3. Éditer un nombre sans l'autre rendrait la démo
-    // fausse pour un visiteur qui additionne.
-    const body = (name: string) =>
-      planningVisuals.match(
-        new RegExp(`export function ${name}[\\s\\S]*?\\n}`),
-      )?.[0] ?? "";
-    const segmentTotal = (source: string) =>
-      [...source.matchAll(/amount: (\d+)/g)].reduce(
-        (total, [, amount]) => total + Number(amount),
-        0,
-      );
-    assert.equal(INCOME, 3500);
-    assert.equal(segmentTotal(body("MonthTemplateVisual")), 3500);
-    assert.equal(segmentTotal(body("MonthAvailableVisual")), 3500);
-    assert.match(
-      body("MonthTemplateVisual"),
-      new RegExp(`<Payoff value=\\{${fullMonth}\\}`),
-    );
-    assert.match(body("MonthAvailableVisual"), /<Payoff value=\{500\}/);
-    // Trois catégories annoncées par la copie, donc trois mois qui décrochent,
-    // aux rangs de juillet, août et décembre, et la légende sous le graphe les
-    // nomme toutes les trois.
-    assert.deepEqual(
-      MONTH_AVAILABLE,
-      [1400, 1400, 1400, 1400, 1400, 1400, 500, 700, 1400, 1400, 1400, 200],
-    );
-    const dips = MONTH_AVAILABLE.filter(
-      (amount) => amount !== Number(fullMonth),
-    );
-    assert.equal(dips.length, 3);
-    assert.equal(new Set(dips).size, 3);
-    assert.equal(
-      frDict.home.howItWorks.visuals.yearLegend,
-      "Juillet, impôts · Août, vacances · Décembre, gros achat",
-    );
-  });
-
-  it("makes the sr-only captions announce the amounts the visuals draw", () => {
-    // Les figcaption énoncent en chiffres nus ce que les barres dessinent, et
-    // rien ne les reliait : changer `INCOME` laissait la légende annoncer aux
-    // lecteurs d'écran un montant que l'écran n'affiche plus. Les deux sources
-    // sont comparées en ensembles, parce qu'une légende répète un montant que
-    // le visuel ne porte qu'une fois.
-    const amounts = (source: string, pattern: RegExp) =>
-      [...source.matchAll(pattern)].map(([, amount]) => Number(amount));
-    const body = (name: string) =>
-      planningVisuals.match(
-        new RegExp(`export function ${name}[\\s\\S]*?\\n}`),
-      )?.[0] ?? "";
-    const income = [INCOME];
-    const composition = (name: string) => [
-      ...income,
-      ...amounts(body(name), /amount: (\d+)/g),
-      ...amounts(body(name), /<Payoff value=\{(\d+)\}/g),
-    ];
-    const drawn = [
-      composition("MonthTemplateVisual"),
-      MONTH_AVAILABLE,
-      composition("MonthAvailableVisual"),
-    ];
-
-    // La légende est coupée autour de l'unité monétaire, qui suit le visiteur et
-    // non la langue de la page : les deux morceaux se recollent pour être lus.
-    // Les montants y sont écrits à la française, `3 500`, avec une espace.
-    const steps = frDict.home.howItWorks.steps;
-    const announced = (["template", "year", "month"] as const).map((id) =>
-      amounts(
-        `${steps[id].captionLead}${steps[id].captionTail}`.replace(
-          /(\d)\s+(?=\d)/g,
-          "$1",
-        ),
-        /(\d+)/g,
-      ),
-    );
-    assert.match(
-      componentSources.howItWorks,
-      /captionLead\}\s*<CurrencyUnit \/>\s*\{dict\.steps\[id\]\.captionTail/,
-    );
-
-    const sorted = (values: number[]) =>
-      [...new Set(values)].sort((left, right) => left - right);
-    assert.equal(announced.length, 3);
-    announced.forEach((caption, step) => {
-      assert.deepEqual(
-        sorted(caption),
-        sorted(drawn[step]),
-        `étape ${step + 1} : la légende annonce ${sorted(caption).join(", ")}, le visuel dessine ${sorted(drawn[step]).join(", ")}`,
-      );
-    });
-  });
-
-  it("presents the three setup steps as one scannable ordered process", () => {
-    assert.match(
-      componentSources.howItWorks,
-      /<ol[\s\S]*md:grid-cols-3[\s\S]*steps\.map/,
-    );
-    assert.match(
-      componentSources.howItWorks,
-      /<li[\s\S]*<StepCopy[\s\S]*<figure[\s\S]*step\.visual/,
-    );
-    assert.match(
-      componentSources.howItWorks,
-      /inline-flex size-8[\s\S]*rounded-full[\s\S]*bg-primary/,
-    );
-    assert.doesNotMatch(componentSources.howItWorks, /md:grid-cols-12/);
-    assert.doesNotMatch(componentSources.howItWorks, /lg:space-y-20/);
-  });
-
-  it("labels each step above its visual on mobile, below it on desktop", () => {
-    // Le contrat est la bascule d'ordre, pas la liste de classes complète :
-    // figer le littéral faisait échouer ce test sur l'ajout de `md:row-span-2`,
-    // qui ne touche pas l'ordre de lecture.
-    const stepCopyTag =
-      componentSources.howItWorks.match(/<StepCopy[\s\S]*?\/>/)?.[0];
-    assert.ok(stepCopyTag, "StepCopy is missing from HowItWorks");
-    for (const token of [
-      /md:order-2/,
-      /\bmb-5\b/,
-      /md:mb-0/,
-      /md:mt-5/,
-      /md:text-center/,
-    ]) {
-      assert.match(stepCopyTag, token);
-    }
-    const figureTag = componentSources.howItWorks.match(/<figure[^>]*>/)?.[0];
-    assert.ok(figureTag, "The step figure is missing from HowItWorks");
-    assert.match(figureTag, /md:order-1/);
-    assert.match(
-      componentSources.howItWorks,
-      /flex items-center gap-3 md:flex-col/,
-    );
-    assert.match(componentSources.howItWorks, /\bpl-11\b/);
-    assert.match(componentSources.howItWorks, /\bmd:pl-0\b/);
-  });
-
-  it("keeps accented display lines clear of descenders", () => {
-    assert.match(componentSources.solution, /<h2[^>]*leading-\[1\.12\][^>]*>/);
-  });
-
-  it("keeps the ambient page gradient continuous across full-width sections", () => {
-    for (const source of [
-      componentSources.howItWorks,
-      componentSources.testimonials,
-      componentSources.whyFree,
-    ]) {
-      assert.doesNotMatch(source, /<Section[\s\S]*?background="surface"/);
-    }
-  });
-
-  it("avoids stacked full-width separators around social proof", () => {
-    assert.doesNotMatch(
-      componentSources.howItWorks,
-      /<ol className="[^"]*border-y/,
-    );
-    assert.doesNotMatch(
-      componentSources.testimonials,
-      /<Section[\s\S]*?className="border-y/,
-    );
-    assert.doesNotMatch(
-      componentSources.testimonials,
-      /className="mt-6 grid border-y/,
-    );
-    assert.doesNotMatch(
-      componentSources.whyFree,
-      /<Section[\s\S]*?className="border-y/,
-    );
-  });
-
-  it("keeps the desktop dashboard attached to the hero", () => {
-    // The testimonials strip sits right under the board, so the hero keeps
-    // almost no bottom padding.
-    assert.match(componentSources.hero, /\blg:pb-8\b/);
   });
 
   it("treats section spacing as a shared boundary instead of doubling it", () => {
@@ -919,17 +779,19 @@ describe("landing accessibility contracts", () => {
       componentSources.finalCta,
       componentSources.platforms,
       componentSources.hero,
-      componentSources.features,
       componentSources.howItWorks,
-      componentSources.howItWorksVisuals,
     ]) {
       assert.doesNotMatch(source, /use client/);
     }
-    // Ceux-là gardent React : tableau de l’année cliquable, montants du visiteur, observateur
-    // de défilement.
-    assert.match(componentSources.yearBoard, /use client/);
-    assert.match(componentSources.money, /use client/);
     assert.match(componentSources.stickyCta, /use client/);
+  });
+
+  it("keeps the sticky button off the footer after the signup panel scrolls away", () => {
+    assert.match(componentSources.stickyCta, /observer\.observe\(footer\)/);
+    assert.match(
+      componentSources.stickyCta,
+      /heroGone && !finalVisible && !footerVisible/,
+    );
   });
 
   it("animates the sticky CTA translation and respects reduced motion", () => {
@@ -1025,6 +887,7 @@ describe("landing accessibility contracts", () => {
 
     // The CTA must stay above Safari's expanded toolbar, not at 100vh's
     // larger, toolbar-collapsed edge where its green fills the scroll pocket.
+    assert.ok(panelHas("pt-[calc(6rem+env(safe-area-inset-top))]"));
     assert.ok(panelHas("fixed") && panelHas("h-dvh"));
     assert.ok(!panelHas("h-screen"));
     // Replié, le panneau vaut `display: none`. `opacity: 0` le laisserait dans
@@ -1250,14 +1113,6 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.header, /motion-reduce:transition-none/);
   });
 
-  it("adds inset neutral outlines to the product surfaces", () => {
-    // Le contrat survit à la disparition des captures : la surface qui tient
-    // lieu de preuve produit ne flotte pas sans bord, qu'elle soit le tableau
-    // de bord du hero ou les visuels de la section « comment ça marche ».
-    assert.match(componentSources.yearBoard, /outline-black\/10/);
-    assert.match(componentSources.howItWorksVisuals, /outline-black\/5/);
-  });
-
   it("keeps the mobile navigation non-modal and the page scrollable", () => {
     assert.doesNotMatch(componentSources.header, /lockBodyScroll/);
     assert.doesNotMatch(componentSources.header, /aria-modal/);
@@ -1293,7 +1148,6 @@ describe("landing accessibility contracts", () => {
       componentSources.fadeIn,
       /js-scroll-hidden|fade-in-view/,
     );
-    assert.doesNotMatch(componentSources.yearBoard, /animate-fade-in-scale/);
     assert.doesNotMatch(
       globalsCss,
       /feTurbulence|cubic-bezier\(0\.34,\s*1\.56/,
@@ -1317,43 +1171,7 @@ describe("landing accessibility contracts", () => {
     assert.match(globalsCss, /@media \(prefers-reduced-motion: reduce\)/);
   });
 
-  it("pairs each of the three static setup steps with its own visual", () => {
-    // Le numéro se dérive du rang dans `STEP_IDS` : trois étapes déclarées, donc
-    // trois numéros, et aucun quatrième à oublier de renuméroter.
-    assert.deepEqual(Object.keys(frDict.home.howItWorks.steps), [
-      "template",
-      "year",
-      "month",
-    ]);
-    assert.match(componentSources.howItWorks, /number: String\(index \+ 1\)/);
-    assert.doesNotMatch(componentSources.howItWorks, /IntersectionObserver/);
-    for (const visual of [
-      /template: MonthTemplateVisual/,
-      /year: YearSpreadVisual/,
-      /month: MonthAvailableVisual/,
-    ]) {
-      assert.equal(componentSources.howItWorks.match(visual)?.length, 1);
-    }
-    // Les visuels illustrent la phrase imprimée à côté d'eux : le figcaption
-    // sr-only porte le contenu pour les lecteurs d'écran, le mock est masqué.
-    assert.equal(
-      componentSources.howItWorksVisuals.match(/aria-hidden="true"/g)?.length,
-      1,
-    );
-    assert.equal(
-      componentSources.howItWorks.match(/figcaption className="sr-only"/g)
-        ?.length,
-      1,
-    );
-    assert.match(componentSources.solution, /id="how-it-works"/);
-  });
-
-  it("places authentic testimonials right after the product proof with quote semantics", () => {
-    assert.match(
-      componentSources.page,
-      /<Hero\b[\s\S]*<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Solution dict=\{[^}]+\}[^>]*\/>/,
-    );
-    assert.doesNotMatch(componentSources.page, /<HowItWorks\b/);
+  it("keeps the names and dates of the three testimonials", () => {
     assert.match(componentSources.testimonials, /<blockquote/);
     // Person names are not works: no <cite>, plain styled text instead.
     assert.doesNotMatch(componentSources.testimonials, /<cite/);
@@ -1382,8 +1200,6 @@ describe("landing accessibility contracts", () => {
       globalsCss,
       /\.marker-highlight\s*\{[\s\S]*?background-image:\s*linear-gradient\(/,
     );
-    assert.match(componentSources.solution, /marker-highlight/);
-    assert.match(componentSources.solution, /marker-highlight-strong/);
     assert.match(globalsCss, /--color-marker-highlight:\s*#c2f3b5/);
     assert.match(globalsCss, /--color-marker-highlight-strong:\s*#aaec96/);
     assert.match(globalsCss, /--color-marker-highlight-proof:\s*#f4df8a/);
@@ -1409,8 +1225,6 @@ describe("landing accessibility contracts", () => {
     );
     // Un seul extrait mis en avant par témoignage, dans les quatre langues :
     // la traduction ne peut ni en ajouter un second ni laisser la marque vide.
-    // Le glyphe de citation dessiné porte le code du genre : la copie ne
-    // double pas les guillemets.
     for (const catalog of Object.values(CATALOGS)) {
       assert.equal(catalog.home.testimonials.items.length, 3);
       assert.ok(catalog.home.testimonials.heading.trim().length > 0);
@@ -1426,72 +1240,17 @@ describe("landing accessibility contracts", () => {
       )?.length,
       3,
     );
-    assert.match(componentSources.testimonials, /grid[\s\S]*md:grid-cols-3/);
-    assert.match(
-      componentSources.testimonials,
-      /dict\.items\.map[\s\S]*marker-highlight[\s\S]*font-semibold/,
-    );
-    // Les codes du genre — carte éditoriale, glyphe de citation,
-    // pied identité — dans la grammaire de la page : porcelaine + filet du
-    // reste du site, glyphe dessiné à la main (jamais le caractère Poppins,
-    // qui lit comme des barres en grand), pas de médaillon d'initiale, et la
-    // signature manuscrite à la place de l'avatar, nom porté par l'aria-label.
-    // Sous le tableau, le bandeau garde un titre pour les lecteurs d'écran
-    // sans redevenir une section visible.
     assert.match(
       testimonialMarkup,
-      new RegExp(`<h2 class="sr-only">${frDict.home.testimonials.heading}`),
+      /snap-x[\s\S]*overflow-x-auto[\s\S]*lg:grid-cols-3/,
     );
-    assert.match(
-      componentSources.testimonials,
-      /rounded-\[var\(--radius-card\)\] bg-surface[\s\S]*outline-black\/5/,
-    );
-    assert.match(componentSources.testimonials, /border-t border-text\/10/);
-    assert.equal(testimonialMarkup.match(/class="quote-doodle/g)?.length, 3);
-    assert.match(
-      globalsCss,
-      /\.quote-doodle path\s*\{[\s\S]*?stroke:\s*var\(--color-marker-highlight-proof\);/,
-    );
-    assert.equal(testimonialMarkup.match(/class="signature\b/g)?.length, 3);
-    assert.equal(testimonialMarkup.match(/role="img"/g)?.length, 3);
+    assert.match(testimonialMarkup, /<h2 id="reviews-title" class="sr-only">/);
+    assert.ok(testimonialMarkup.includes(frDict.home.testimonials.hint));
     for (const item of frDict.home.testimonials.items) {
-      assert.match(testimonialMarkup, new RegExp(`aria-label="${item.name}"`));
-      // Chaque personne du catalogue a sa signature ; un nom sans tracé
-      // retomberait silencieusement sur du texte imprimé.
-      assert.ok(TESTIMONIAL_SIGNATURES[item.name]);
+      assert.ok(testimonialMarkup.includes(item.name));
+      assert.ok(testimonialMarkup.includes(item.since));
+      assert.ok(testimonialMarkup.includes(item.highlight));
     }
-    // L'écriture est un vrai tracé (pathLength + dashoffset), jamais un fade :
-    // chaque lettre part non encrée et se dessine, décalée par --signature-order.
-    assert.match(testimonialMarkup, /pathLength="1"/);
-    assert.match(
-      globalsCss,
-      /\.signature-ready path\s*\{\s*stroke-dashoffset:\s*1;/,
-    );
-    assert.match(
-      globalsCss,
-      /\.signature-ready\.signature-drawn path\s*\{[\s\S]*?animation:\s*signature-draw[\s\S]*?--signature-order/,
-    );
-    assert.match(
-      globalsCss,
-      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.signature-ready path\s*\{\s*stroke-dashoffset:\s*0;/,
-    );
-    // En bandeau sous le tableau, la citation reste à la taille du corps de
-    // texte : la présence de la carte vient du glyphe, du feutre preuve et de
-    // la signature, pas d'un pavé typographique.
-    assert.doesNotMatch(componentSources.testimonials, /text-(?:lg|xl|2xl)/);
-    assert.doesNotMatch(componentSources.testimonials, /testimonial-glyph/);
-    assert.doesNotMatch(componentSources.testimonials, /charAt\(0\)/);
-    assert.doesNotMatch(componentSources.testimonials, /text-\[[0-9.]+rem\]/);
-    assert.doesNotMatch(globalsCss, /testimonial-glyph/);
-    assert.doesNotMatch(componentSources.testimonials, /leadTestimonial/);
-    assert.doesNotMatch(
-      componentSources.testimonials,
-      /supportingTestimonials/,
-    );
-    assert.doesNotMatch(
-      joined(frDict.home.testimonials),
-      /Trois usages différents, un même résultat/,
-    );
   });
 
   it("ships a fresh large social preview for Open Graph and X", () => {
@@ -1554,119 +1313,17 @@ describe("landing accessibility contracts", () => {
     assert.match(componentSources.whyFree, /import Image from "next\/image"/);
     assert.match(componentSources.whyFree, /src="\/maxime-portrait\.webp"/);
     assert.equal(frDict.home.whyFree.portraitAlt, "Maxime, créateur de Pulpe");
-  });
-
-  it("keeps secondary planning tools after social proof", () => {
-    assert.doesNotMatch(componentSources.page, /<Roadmap\b/);
+    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const story = html.split('id="why-free"')[1].split("</section>")[0];
+    assert.match(story, /Maxime.*tableurs.*gratuite.*sans pub ni abonnement/);
     assert.match(
-      componentSources.page,
-      /<Testimonials dict=\{[^}]+\} \/>[\s\S]*<Features dict=\{[^}]+\} \/>[\s\S]*<Platforms\s+dict=\{[^}]+\}[^>]*\/>/,
-    );
-    assert.match(
-      joined(frDict.home.features),
-      /Pulpe recalcule la suite[\s\S]*Répartis une grosse dépense[\s\S]*Avance vers ton objectif, même si un mois change/,
-    );
-    assert.doesNotMatch(componentSources.features, /ADJUSTMENTS/);
-    assert.doesNotMatch(componentSources.features, /adjustments-heading/);
-  });
-
-  it("explains how savings goals adapt without implying silent changes", () => {
-    const goal = frDict.home.features.goal;
-    assert.match(
-      goal.body,
-      /Fixe une cible et une date[\s\S]*Tu vois les épargnes qui y contribuent[\s\S]*et peux répartir le reste sur les mois suivants/,
-    );
-    assert.equal(goal.mockDeadline, "Pour septembre");
-    assert.doesNotMatch(joined(frDict.home.features), /Prévision liée/);
-    assert.doesNotMatch(componentSources.features, /Juil\. · 0 CHF/);
-    assert.equal(goal.mockRemaining, "Reste réparti");
-    // Les parts viennent du même reste divisé par le nombre de mois affichés, et
-    // ce nombre est écrit ici plutôt que lu du catalogue : une traduction qui
-    // listerait trois mois ne peut plus fausser la part en silence. Le tuple du
-    // catalogue oblige les quatre langues à en fournir exactement deux.
-    assert.equal(goal.mockMonths.length, 2);
-    assert.match(componentSources.features, /GOAL_MONTH_COUNT = 2/);
-    assert.match(
-      componentSources.features,
-      /GOAL_REMAINING_SHARE = \(GOAL_TARGET - GOAL_SAVED\) \/ GOAL_MONTH_COUNT/,
-    );
-    assert.match(
-      componentSources.features,
-      /dict\.goal\.mockMonths\.map\([\s\S]*\{month\}[\s\S]*<Money value=\{GOAL_REMAINING_SHARE\} \/>/,
-    );
-    // La barre et son libellé disaient 65 % de leur côté, sans lien avec les
-    // deux montants au-dessus d'eux.
-    assert.match(
-      componentSources.features,
-      /GOAL_PROGRESS = Math\.round\(\(GOAL_SAVED \/ GOAL_TARGET\) \* 100\)/,
-    );
-    assert.match(
-      componentSources.features,
-      /width: `\$\{GOAL_PROGRESS\}%`[\s\S]*\{GOAL_PROGRESS\} %/,
-    );
-    assert.doesNotMatch(componentSources.features, /w-\[65%\]|>\s*65 %/);
-    assert.match(
-      componentSources.features,
-      /<div className="mt-4 border-t border-primary\/15 pt-3">/,
-    );
-    assert.doesNotMatch(
-      componentSources.features,
-      /rounded-xl bg-surface px-3 py-3|bg-primary\/6 px-2\.5 py-2/,
-    );
-    assert.doesNotMatch(
-      componentSources.features,
-      /Pulpe (redistribue|répartit) automatiquement/,
-    );
-  });
-
-  it("keeps the two primary planning tools side by side for faster scanning", () => {
-    assert.doesNotMatch(
-      componentSources.features,
-      /mt-12 overflow-hidden rounded-\[var\(--radius-large\)\]/,
-    );
-    assert.match(
-      componentSources.features,
-      /mt-12 grid gap-5 md:grid-cols-\[1\.08fr_0\.92fr\]/,
-    );
-    assert.equal(
-      componentSources.features.match(
-        /<article className="flex h-full flex-col overflow-hidden rounded-\[var\(--radius-large\)\]/g,
-      )?.length,
-      2,
-    );
-    assert.doesNotMatch(
-      componentSources.features,
-      /aria-labelledby="adjustments-heading"/,
-    );
-  });
-
-  it("keeps the planning-tools heading concise on every viewport", () => {
-    assert.doesNotMatch(
-      componentSources.features,
-      /<header className="grid[^"]*lg:grid-cols-12/,
-    );
-    assert.doesNotMatch(
-      componentSources.features,
-      /Tu ajustes une dépense ou un projet\. Les mois suivants restent à jour/,
-    );
-    assert.match(
-      componentSources.features,
-      /text-\[clamp\(2rem,9vw,3rem\)\][\s\S]*sm:text-5xl/,
-    );
-    assert.match(
-      componentSources.features,
-      /grid grid-cols-2[\s\S]*min-\[360px\]:grid-cols-4/,
+      story,
+      /href="https:\/\/github\.com\/neogenz\/pulpe"[^>]*>le code est public<\/a>/,
     );
   });
 
   it("keeps final conversion copy factual and aligned with metadata", () => {
     assert.doesNotMatch(componentSources.finalCta, /Julie|blockquote/);
-    assert.match(joined(frDict.home.whyFree), /AES-256-GCM/);
-    // L'algorithme est un fait technique, pas de la copie : les quatre langues
-    // le nomment à l'identique.
-    for (const catalog of Object.values(CATALOGS)) {
-      assert.match(joined(catalog.home.whyFree), /AES-256-GCM/);
-    }
     assert.match(frDict.site.titleDefault, /App de budget/i);
     assert.match(frDict.site.titleDefault, /combien il te restera/i);
     for (const catalog of Object.values(CATALOGS)) {
@@ -1684,7 +1341,6 @@ describe("landing accessibility contracts", () => {
   it("uses concrete, natural wording for the future available amount", () => {
     for (const slice of [
       frDict.home.hero,
-      frDict.home.solution,
       frDict.home.howItWorks,
       frDict.home.finalCta,
       frDict.site,
@@ -1692,23 +1348,27 @@ describe("landing accessibility contracts", () => {
       assert.doesNotMatch(joined(slice), /ce qu(?:’|')il te restera/i);
     }
 
-    // The headline owns the promise; repeating it in every section wore it out.
+    // The promise is said once at most; repeating it in every section wore it
+    // out.
     const promiseCount = [
       frDict.home.hero,
-      frDict.home.solution,
       frDict.home.howItWorks,
       frDict.home.finalCta,
     ]
       .map(joined)
       .join(" ")
       .match(/combien il te restera/gi)?.length;
-    assert.equal(promiseCount, 1);
+    assert.ok((promiseCount ?? 0) <= 1);
 
-    assert.equal(
-      frDict.home.howItWorks.steps.month.title,
-      "Vérifie chaque mois à l’avance",
+    const [template, exceptions, tracking] = frDict.home.howItWorks.steps;
+    assert.match(joined(template), /modèle/i);
+    assert.match(
+      exceptions.description,
+      /dépense ponctuelle.*impôts.*juillet/i,
     );
-    assert.equal(frDict.home.faq.heading, "Questions fréquentes.");
+    assert.match(joined([template, exceptions]), /objectif d’épargne/i);
+    assert.match(tracking.title, /te reste à dépenser/);
+    assert.match(tracking.description, /note.*pointe.*compte/i);
   });
 
   it("reuses the landing composition and accordion on the support page", () => {
@@ -1739,28 +1399,26 @@ describe("landing accessibility contracts", () => {
     assert.doesNotMatch(componentSources.supportGuide, /<Image|next\/image/);
   });
 
-  it("tells a reader what an assistant may do before how to plug it in", async () => {
+  it("keeps the app and assistant links in every language", async () => {
     const { Platforms } = await import("../components/sections/Platforms");
     for (const locale of LOCALES) {
-      const dict = CATALOGS[locale].assistant;
       const html = renderToStaticMarkup(
-        <Platforms
-          dict={CATALOGS[locale].home.platforms}
-          assistantDict={dict.promo}
-          locale={locale}
-        />,
+        <Platforms dict={CATALOGS[locale].home.platforms} locale={locale} />,
       );
-      assert.ok(html.includes(dict.promo.heading));
-      assert.ok(html.includes(dict.promo.status));
+      assert.ok(html.includes(IOS_APP_URL));
+      assert.ok(
+        html.includes(
+          locale === "fr"
+            ? 'href="/android"'
+            : 'href="/' + locale + '/android"',
+        ),
+      );
+      assert.ok(html.includes("/welcome?utm_source=landing"));
       assert.match(
         html,
         new RegExp(
           `data-cta-name="decouvrir_assistant" data-cta-location="platforms" data-cta-destination="${ASSISTANT_ROUTE}"`,
         ),
-      );
-      // What the assistant may do comes before the link that explains how.
-      assert.ok(
-        html.indexOf(dict.promo.intro) < html.indexOf(`${ASSISTANT_ROUTE}"`),
       );
       assert.ok(
         html.includes(
@@ -1769,7 +1427,7 @@ describe("landing accessibility contracts", () => {
       );
     }
     // The data-sharing notice sits on the guide, in the consent block right
-    // before the authorization steps; the home card only links there.
+    // before the authorization steps.
     assert.match(
       componentSources.supportAssistant,
       /\{assistant\.dataSharing\}/,
@@ -1972,33 +1630,27 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("keeps support answers factual and aligned with the landing FAQ", () => {
+  it("keeps the support FAQ factual", () => {
     assert.equal(supportFaq(frDict).length, 9);
 
-    // La FAQ de la page d'accueil et celle du support répondent la même chose :
-    // les deux catalogues portent les mêmes faits, mot pour mot.
-    for (const source of [
-      joined(frDict.support.faq),
-      joined(frDict.home.faq),
-    ]) {
-      assert.match(source, /prestataires externes/);
-      assert.match(source, /contraintes réglementaires/);
-      assert.match(source, /coût est trop élevé/);
-      assert.match(source, /saisie reste manuelle/);
-      assert.match(source, /deux clés conservées séparément/);
-      assert.match(source, /dérivée de (?:ton|votre) code PIN/);
-      assert.match(source, /fuite de la base seule/);
-      assert.match(source, /AES-256-GCM/);
-      assert.match(source, /déchiffrés côté serveur/);
-      assert.match(
-        source,
-        /montants et libellés financiers ne sont ni transmis à des fins publicitaires ni revendus/,
-      );
-      assert.doesNotMatch(
-        source,
-        /choix délibéré|banques et les armées|zero-knowledge|—|–/,
-      );
-    }
+    const source = joined(frDict.support.faq);
+    assert.match(source, /prestataires externes/);
+    assert.match(source, /contraintes réglementaires/);
+    assert.match(source, /coût est trop élevé/);
+    assert.match(source, /saisie reste manuelle/);
+    assert.match(source, /deux clés conservées séparément/);
+    assert.match(source, /dérivée de (?:ton|votre) code PIN/);
+    assert.match(source, /fuite de la base seule/);
+    assert.match(source, /AES-256-GCM/);
+    assert.match(source, /déchiffrés côté serveur/);
+    assert.match(
+      source,
+      /montants et libellés financiers ne sont ni transmis à des fins publicitaires ni revendus/,
+    );
+    assert.doesNotMatch(
+      source,
+      /choix délibéré|banques et les armées|zero-knowledge|—|–/,
+    );
 
     assert.match(componentSources.support, /mainEntity: faqs\.map/);
     assert.match(componentSources.support, /text: faq\.plainAnswer/);
@@ -2280,20 +1932,8 @@ describe("landing accessibility contracts", () => {
       }
     }
 
-    const platformImageSrc = componentSources.platforms.match(
-      /src="(\/[^"]+\.webp)"/,
-    )?.[1];
-    assert.ok(platformImageSrc, "Platforms iOS screenshot src is missing");
     assert.ok(
-      existsSync(new URL(`../public${platformImageSrc}`, import.meta.url)),
-      `Platforms screenshot ${platformImageSrc} is missing in public/`,
+      existsSync(new URL("../public/maxime-portrait.webp", import.meta.url)),
     );
-    for (const { source, regex } of routePatterns) {
-      assert.equal(
-        regex.test(platformImageSrc),
-        false,
-        `Platforms screenshot ${platformImageSrc} is shadowed by Vercel rule ${source}`,
-      );
-    }
   });
 });

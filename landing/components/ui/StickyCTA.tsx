@@ -2,18 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { SignupCta } from "./SignupCta";
+import { HERO_CTA_ID } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
-/**
- * Persistent CTA below the desktop header breakpoint: appears once the hero
- * has scrolled out of view and steps aside when the final CTA is on screen.
- * Shown up to `lg` because the header's own CTA only appears at `lg` —
- * without it, tablets (768–1023px) would have no persistent way to sign up.
- * Hidden with visibility (not just opacity) so it never grabs focus or taps.
- * The opaque shell is load-bearing, not decoration: the bar travels over
- * `#platforms`, whose card is `bg-primary`, and a bare green button on green
- * loses its boundary entirely.
- */
 export function StickyCTA({
   label,
   appStoreLabel,
@@ -26,28 +17,71 @@ export function StickyCTA({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const hero = document.getElementById("hero");
+    const heroCta = document.getElementById(HERO_CTA_ID);
     const finalCta = document.getElementById("final-cta");
-    if (!hero) return;
+    const footer = document.querySelector("main + footer");
+    const header = document.querySelector("header");
+    const cover = document.querySelector<HTMLElement>(".hero-cover");
+    const actions = document.getElementById("hero-actions");
+    const copy = document.getElementById("hero-copy");
+    if (!heroCta || !header || !cover || !actions || !copy) return;
+    const horizon = copy.closest<HTMLElement>(".hero-horizon")!;
+    const sky = copy.closest<HTMLElement>(".hero-sky")!;
+    // Covered buttons leave the Tab order only: a click still reaches the part
+    // of a button the mountain leaves visible, and the shield cut to the
+    // painted outline takes the rest.
+    const skip = (covered: boolean) =>
+      actions
+        .querySelectorAll("a")
+        .forEach((button) =>
+          covered
+            ? button.setAttribute("tabindex", "-1")
+            : button.removeAttribute("tabindex"),
+        );
 
-    let heroVisible = true;
-    let finalVisible = false;
-    const update = () => setVisible(!heroVisible && !finalVisible);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.target === hero) heroVisible = entry.isIntersecting;
-          else finalVisible = entry.isIntersecting;
-        }
-        update();
-      },
-      { threshold: 0 },
-    );
-
-    observer.observe(hero);
-    if (finalCta) observer.observe(finalCta);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | undefined;
+    const resize = new ResizeObserver(() => {
+      observer?.disconnect();
+      const start = horizon.offsetTop;
+      const height = copy.offsetHeight;
+      // A narrow phone may stack the buttons, which puts the first one higher up the slope.
+      const depth = height - actions.offsetTop;
+      sky.style.setProperty("--copy-height", `${height}px`);
+      cover.style.setProperty("--actions-depth", `${start + depth}px`);
+      const pinned = cover.offsetHeight > 0;
+      const trigger = pinned ? cover : heroCta;
+      const top = pinned ? 0 : header.getBoundingClientRect().bottom;
+      let heroGone = false;
+      // On short screens the signup panel can scroll past the header before the language links appear.
+      let finalVisible = false;
+      let footerVisible = false;
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.target === trigger) {
+              heroGone = !entry.isIntersecting;
+              skip(pinned && heroGone);
+            } else if (entry.target === finalCta)
+              finalVisible = entry.isIntersecting;
+            else footerVisible = entry.isIntersecting;
+          }
+          setVisible(heroGone && !finalVisible && !footerVisible);
+        },
+        { rootMargin: `-${top}px 0px 0px` },
+      );
+      observer.observe(trigger);
+      if (finalCta) observer.observe(finalCta);
+      if (footer) observer.observe(footer);
+    });
+    resize.observe(header);
+    resize.observe(cover);
+    resize.observe(copy);
+    resize.observe(sky);
+    return () => {
+      resize.disconnect();
+      skip(false);
+      observer?.disconnect();
+    };
   }, []);
 
   return (

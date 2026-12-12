@@ -13,11 +13,9 @@
    à l’App Store. Avant le premier rendu, donc aucun bouton ne change à l’écran. */
 @custom-variant ios (html[data-ios] &);
 
-/* Posées par le même script : un téléphone Android, l'invitation au test
-   qu'il n'a pas encore fermée, et le navigateur intégré d'Instagram ou de
-   Facebook. Sans JavaScript, aucune n'existe et ces éléments restent cachés. */
+/* Posées par le même script : un téléphone Android et le navigateur intégré
+   d'Instagram ou de Facebook. Sans JavaScript, aucune n'existe et ces éléments restent cachés. */
 @custom-variant android (html[data-android] &);
-@custom-variant android-beta-invite (html[data-android]:not([data-android-beta-dismissed]) &);
 @custom-variant in-app (html[data-in-app] &);
 
 @theme {
@@ -64,7 +62,6 @@
   --ambient-lime: oklch(93% 0.078 121);
   --ambient-leaf: oklch(88% 0.09 145);
   --ambient-mint: oklch(90% 0.072 164);
-  --ambient-mobile-lime: oklch(82% 0.19 121);
   --ambient-mobile-leaf: oklch(70% 0.2 145);
   --ambient-mobile-mint: oklch(75% 0.18 164);
   --gradient-interpolation: ;
@@ -304,76 +301,6 @@ h3,
   }
 }
 
-/* Signature manuscrite des témoignages : chaque lettre est un tracé de stylo
-   (pathLength=1) encré de gauche à droite, l'une après l'autre, comme une
-   main qui signe la feuille. Par défaut la signature est entière — le JS ne
-   pose `signature-ready` qu'une fois le bloc confirmé à l'écran, donc sans
-   JavaScript ou avec réduction de mouvement rien ne disparaît. */
-.signature {
-  display: block;
-  height: 52px;
-  width: auto;
-  overflow: visible;
-  transform: rotate(-4deg);
-  transform-origin: left center;
-  color: var(--color-text);
-}
-
-@media (min-width: 768px) {
-  .signature {
-    height: 58px;
-  }
-}
-
-.signature path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-
-.signature-ready path {
-  stroke-dashoffset: 1;
-}
-
-.signature-ready.signature-drawn path {
-  animation: signature-draw 0.3s cubic-bezier(0.4, 0, 0.6, 1) both;
-  animation-delay: calc(
-    var(--signature-delay, 0s) + 0.2s + var(--signature-order, 0) * 0.11s
-  );
-}
-
-@keyframes signature-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .signature-ready path {
-    stroke-dashoffset: 0;
-    animation: none;
-  }
-}
-
-/* Glyphe de citation des cartes témoignage : deux virgules au feutre dans le
-   jaune preuve, statiques — l'encre animée reste réservée à la signature. */
-.quote-doodle path {
-  fill: none;
-  stroke: var(--color-marker-highlight-proof);
-  stroke-width: 6.5;
-  stroke-linecap: round;
-}
-
-/* Desktop shares one ambient field. Mobile scopes its halos to the opening sections. */
-.hero-mesh,
-.testimonials-mesh {
-  background: transparent;
-}
-
 @media (max-width: 767px) {
   body {
     background-image: none;
@@ -383,8 +310,7 @@ h3,
     overflow: clip;
   }
 
-  .hero-mesh,
-  .testimonials-mesh {
+  .hero-mesh {
     isolation: isolate;
     overflow: visible;
   }
@@ -406,9 +332,7 @@ h3,
      rendu flouté, pas déduites : l'écart moyen résiduel tient sous 1,7/255 avec
      un maximum de 8/255. */
   .hero-mesh::before,
-  .hero-mesh::after,
-  .testimonials-mesh::before,
-  .testimonials-mesh::after {
+  .hero-mesh::after {
     position: absolute;
     z-index: -1;
     width: calc(40vw + 600px);
@@ -435,22 +359,414 @@ h3,
     transform: translateY(-50%) rotate(-30deg);
   }
 
-  .hero-mesh::before,
-  .testimonials-mesh::before {
+  .hero-mesh::before {
     top: 90%;
     left: calc(-10% - 300px);
     --halo: var(--ambient-mobile-leaf);
   }
 
-  .hero-mesh::after,
-  .testimonials-mesh::after {
+  .hero-mesh::after {
     top: 10%;
     right: calc(-10% - 300px);
     --halo: var(--ambient-mobile-mint);
   }
+}
 
-  .testimonials-mesh::before {
-    --halo: var(--ambient-mobile-lime);
+.hero-sky {
+  background: linear-gradient(
+    #f1ebe1,
+    #f7f4ef 42%,
+    var(--color-background) 85%
+  );
+  padding-top: var(--intro-top);
+  --hero-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The clouds share the picture's box, pulled up under the text: its zero
+   height lets the scene start right under the reassurance line. */
+.hero-clouds {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  margin-top: calc(20px - 22.4% - var(--rise, 0px));
+  pointer-events: none;
+}
+
+.hero-clouds > div {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1536 / 864;
+  overflow: hidden;
+}
+
+.hero-glow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 22%;
+  height: 46%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 208 166 / 0.42),
+    rgb(255 208 166 / 0)
+  );
+}
+
+/* Backgrounds rather than images: a phone shows only the first cloud, and the
+   browser does not download the background of a hidden element. */
+.hero-cloud {
+  position: absolute;
+  background: var(--cloud) 0 0 / 100% 100% no-repeat;
+  animation: hero-cloud-drift var(--drift-time) ease-in-out infinite alternate;
+}
+
+.hero-cloud-1 {
+  --cloud: url("/hero/nuage-long-1.webp");
+  aspect-ratio: 1448 / 151;
+  left: -3%;
+  top: 47%;
+  width: 36%;
+  --drift-time: 46s;
+  --drift: 7vw;
+}
+
+.hero-cloud-2 {
+  --cloud: url("/hero/nuage-long-2.webp");
+  aspect-ratio: 1222 / 68;
+  left: 58%;
+  top: 53%;
+  width: 30%;
+  --drift-time: 58s;
+  --drift: -6vw;
+}
+
+.hero-cloud-3 {
+  --cloud: url("/hero/nuage-petit.webp");
+  aspect-ratio: 582 / 96;
+  left: 68%;
+  top: 40%;
+  width: 13%;
+  --drift-time: 38s;
+  --drift: -4vw;
+}
+
+@keyframes hero-cloud-drift {
+  to {
+    translate: var(--drift) 0;
+  }
+}
+
+.hero-scene {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.hero-scene img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hero-scene svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* The line blends into the painted path. The blend sits on the svg: on the
+     masked path it would not blend with the picture. */
+  mix-blend-mode: multiply;
+}
+
+.hero-trail-phone {
+  display: none;
+}
+
+.hero-trail-ink {
+  fill: #1f7a35;
+  fill-opacity: 0.9;
+}
+
+/* With pathLength="1", a dash of 1 offset by 1 hides the whole line before
+   hydration; the script moves the offset along, or sets it to 0 at once. The
+   gap of 2 pushes the next dash past the end of the path, where its round cap
+   would otherwise show a dot of line in December. */
+.hero-trail-stroke {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+}
+
+/* WebKit can miss a zero-size pin entering the viewport. */
+.hero-pin {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+
+.hero-dot {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 4px var(--color-accent),
+    0 2px 6px rgb(0 30 10 / 0.3);
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+  transition-property: opacity, scale, filter;
+  transition-duration: 300ms;
+  transition-timing-function: var(--hero-ease);
+}
+
+.hero-stem {
+  position: absolute;
+  left: -1px;
+  bottom: 0;
+  width: 2px;
+  height: var(--stem);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px rgb(0 30 10 / 0.08);
+  transform-origin: bottom;
+  scale: 1 0;
+  transition: scale 350ms var(--hero-ease) 80ms;
+}
+
+.hero-tag {
+  position: absolute;
+  bottom: var(--stem);
+  left: 0;
+  transform: translateX(calc(-50% + var(--dx, 0px)));
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow:
+    0 14px 28px -14px rgb(0 40 15 / 0.45),
+    0 1px 3px rgb(0 40 15 / 0.1);
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  opacity: 0;
+  translate: 0 10px;
+  transition-property: opacity, translate;
+  transition-duration: 400ms;
+  transition-timing-function: var(--hero-ease);
+  transition-delay: 220ms;
+}
+
+.hero-tag b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.hero-tag strong {
+  display: block;
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.hero-tag strong span {
+  color: var(--color-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-pin.on .hero-dot {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+}
+
+.hero-pin.on .hero-stem {
+  scale: 1 1;
+}
+
+.hero-pin.on .hero-tag {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.hero-short {
+  display: none;
+}
+
+/* Under 760px of scene, the labels switch to their short wording. */
+.hero-scene.compact .hero-long {
+  display: none;
+}
+
+.hero-scene.compact .hero-short {
+  display: inline;
+}
+
+.hero-tag strong .hero-short-left {
+  color: inherit;
+  font-weight: 600;
+}
+
+.hero-scene.compact .hero-tag {
+  padding: 7px 10px;
+  border-radius: 12px;
+}
+
+.hero-scene.compact .hero-tag strong {
+  font-size: 14px;
+}
+
+.hero-pin-start .hero-tag {
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background: rgb(255 254 250 / 0.92);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.hero-pin-start .hero-stem {
+  display: none;
+}
+
+/* A hidden tag still needs a width when the scene grows again. */
+.hero-pin.crowded .hero-tag,
+.hero-pin.crowded .hero-stem {
+  visibility: hidden;
+}
+
+/* The bottom bend needs a shorter fade than the surrounding landscape. */
+.hero-scene svg {
+  --fade-start: 95%;
+}
+
+.hero-scene img,
+.hero-scene svg {
+  -webkit-mask-image: linear-gradient(#000 var(--fade-start, 89%), transparent);
+  mask-image: linear-gradient(#000 var(--fade-start, 89%), transparent);
+}
+
+@media (max-width: 560px) {
+  .hero-trail-wide {
+    display: none;
+  }
+
+  .hero-trail-phone {
+    display: block;
+  }
+
+  /* On a phone the clouds line up on the Matterhorn's summit, whose height
+     changes from one season to the next. */
+  .hero-clouds {
+    margin-top: calc(14px - var(--summit) * 100% - var(--rise, 0px));
+  }
+
+  .hero-clouds > div {
+    aspect-ratio: 864 / 1536;
+  }
+
+  .hero-cloud-2,
+  .hero-cloud-3 {
+    display: none;
+  }
+
+  .hero-cloud-1 {
+    left: -22%;
+    top: 45%;
+    width: 84%;
+    --drift: 14vw;
+  }
+
+  .hero-glow {
+    left: 0;
+    right: 0;
+    top: 24%;
+    height: 30%;
+  }
+
+  .hero-scene img,
+  .hero-scene svg {
+    --fade-start: 92%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (height: 100svh) {
+    .hero-sky {
+      --rise: calc(var(--copy-height, 0px) + 26vw);
+      --slope: min(9vw, 136px);
+      --pin-top: min(var(--intro-top), 100svh - var(--copy-height, 0px) - 24px);
+    }
+
+    /* Clip the copy behind the forest so it cannot reappear through the bottom fade. */
+    .hero-horizon {
+      clip-path: inset(0 0 calc(var(--rise) - 19vw));
+    }
+
+    /* Let the whole heading pass behind the ridge even on a short, wide painting. */
+    .hero-horizon::after {
+      content: "";
+      display: block;
+      height: var(--rise);
+    }
+
+    #hero-copy {
+      position: sticky;
+      top: var(--pin-top);
+    }
+
+    /* The buttons stay on screen behind the ridge, so the floating button follows this marker. */
+    .hero-cover {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 1px;
+      height: calc(var(--actions-depth) - var(--pin-top) + var(--slope));
+      pointer-events: none;
+    }
+
+    /* The already covered part of each button must not receive taps through the mountains. */
+    .hero-scene::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+      clip-path: var(--shield-wide);
+    }
+
+    @media (max-width: 560px) {
+      .hero-sky {
+        --slope: 18vw;
+        --rise: calc(var(--copy-height, 0px) + 38vw);
+      }
+      .hero-horizon {
+        clip-path: inset(0 0 max(0px, var(--rise) - 61vw));
+      }
+      .hero-scene::after {
+        clip-path: var(--shield-phone);
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cloud {
+    animation: none;
+  }
+
+  .hero-dot,
+  .hero-stem,
+  .hero-tag {
+    transition: none;
+  }
+
+  .hero-trail-stroke {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -799,8 +1115,6 @@ h3,
   }
 }
 
-/* Two soft green glows on the closing card echo the hero's mesh, so the page
-   ends where it started instead of on a bare section. */
 .final-cta-card {
   background:
     radial-gradient(60% 80% at 50% 0%, rgb(205 236 196 / 0.9), transparent 70%),

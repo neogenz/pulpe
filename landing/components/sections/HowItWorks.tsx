@@ -1,114 +1,104 @@
-import type { ReactNode } from "react";
-import { CurrencyUnit } from "@/components/ui";
+import Image from "next/image";
+import { Container } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
-import {
-  MonthAvailableVisual,
-  MonthTemplateVisual,
-  YearSpreadVisual,
-} from "./HowItWorksVisuals";
 
-// Les montants des `caption` ne passent pas par `formatMoney` : ce sont les
-// figcaption sr-only, et une synthèse vocale lit `1’400` de façon imprévisible
-// selon le lecteur. Le chiffre nu reste le plus sûr à l'oreille. Seule la devise
-// suit le visiteur, pour qu'un lecteur d'écran n'annonce pas des francs pendant
-// que l'écran affiche des euros.
-//
-// These three visuals are built in code, like the hero dashboard, rather than
-// captured from the app. This section's column caps at 341px, and a screenshot
-// of an app screen arrives there at a quarter scale with its interface text
-// under 4px. Cropping only traded that for amputated cards and dimmed past
-// months, because the captures were framed for a different purpose. Drawn
-// instead, they stay sharp at any density and carry one consistent arithmetic.
-// L'ordre des étapes, leur numéro et le visuel de chacune sont structurels et
-// restent ici. Seuls le titre, la phrase et la légende changent de langue.
-const STEP_IDS = ["template", "year", "month"] as const;
+const PHONE_FRAME =
+  "w-60 max-w-[clamp(13rem,30svh,15rem)] rounded-[2.25rem] ring-2 ring-text/55 shadow-screenshot md:w-full md:max-w-none";
 
-const STEP_VISUALS = {
-  template: MonthTemplateVisual,
-  year: YearSpreadVisual,
-  month: MonthAvailableVisual,
-} as const;
-
-interface Step {
-  number: string;
-  title: string;
-  description: string;
-  caption: ReactNode;
-  visual: ReactNode;
-}
-
+// The picture shows the app the visitor's sign-up button opens: the iPhone app
+// on an iPhone, the web app everywhere else.
 export function HowItWorks({
   dict,
 }: {
   dict: Dictionary["home"]["howItWorks"];
 }) {
-  const steps: Step[] = STEP_IDS.map((id, index) => {
-    const Visual = STEP_VISUALS[id];
-    return {
-      number: String(index + 1),
-      title: dict.steps[id].title,
-      description: dict.steps[id].description,
-      // L'unité monétaire suit le visiteur, pas la langue de la page : la
-      // légende est donc coupée autour d'elle plutôt qu'écrite d'un bloc.
-      caption: (
-        <>
-          {dict.steps[id].captionLead}
-          <CurrencyUnit />
-          {dict.steps[id].captionTail}
-        </>
-      ),
-      visual: <Visual dict={dict.visuals} />,
-    };
-  });
-
-  // Desktop runs on three shared rows: visual, title, paragraph. Each li is a
-  // subgrid of those rows, so a title that wraps to two lines at 834px pushes
-  // all three paragraphs down together instead of only its own column's.
   return (
-    <ol className="mx-auto mt-12 grid max-w-6xl gap-y-12 sm:mt-16 md:grid-cols-3 md:grid-rows-[auto_auto_auto] md:gap-x-6 md:gap-y-0 lg:gap-x-8">
-      {steps.map((step) => (
-        <li
-          key={step.number}
-          className="flex min-w-0 flex-col md:row-span-3 md:grid md:grid-rows-subgrid"
-        >
-          {/* Mobile reads label-then-proof: the copy sits above its visual
-              so the next step's card never bleeds into the previous step's
-              text. Desktop keeps the visual-first row, where the three columns
-              align on their own. */}
-          <StepCopy
-            step={step}
-            className="mb-5 md:order-2 md:mb-0 md:mt-5 md:row-span-2 md:grid md:grid-rows-subgrid md:text-center"
+    <section id="how-it-works">
+      <Container className="grid justify-center gap-y-6 md:grid-cols-[minmax(0,28rem)_16rem] md:items-center md:gap-x-12 lg:gap-x-24 lg:not-ios:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:not-ios:gap-x-16">
+        <div className="max-w-md">
+          <h2 className="text-center text-[clamp(1.5rem,3vw,2.25rem)] font-bold leading-[1.12] tracking-[-0.035em] md:text-left">
+            {dict.heading}
+          </h2>
+          <ol className="mt-6 divide-y divide-text/10 border-t border-text/10">
+            {dict.steps.map((step, index) => (
+              <li key={step.title} className="flex items-start gap-3 py-4">
+                <span
+                  aria-hidden="true"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white"
+                >
+                  {index + 1}
+                </span>
+                <div className="pt-0.5">
+                  <h3 className="font-semibold tracking-[-0.015em] lg:text-lg">
+                    {index === 2 ? (
+                      <mark className="marker-highlight">{step.title}</mark>
+                    ) : (
+                      step.title
+                    )}
+                  </h3>
+                  <p className="pretty mt-1 text-[0.9375rem] leading-relaxed text-text-secondary lg:text-base">
+                    {step.description}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <figure className="grid justify-items-center gap-4">
+          <figcaption className="text-center text-sm text-text-secondary">
+            <span className="not-ios:hidden">{dict.screenCaption}</span>
+            <span className="ios:hidden lg:hidden">{dict.webPhoneCaption}</span>
+            <span className="hidden lg:not-ios:inline">
+              {dict.webScreenCaption}
+            </span>
+          </figcaption>
+          <Image
+            src="/screenshots/ios-accueil.webp"
+            alt={dict.screenAlt}
+            width={540}
+            height={1174}
+            className={`not-ios:hidden ${PHONE_FRAME}`}
           />
-          <figure className="mx-auto w-full max-w-sm md:order-1 md:h-full md:max-w-none">
-            <figcaption className="sr-only">{step.caption}</figcaption>
-            {step.visual}
-          </figure>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function StepCopy({
-  step,
-  className = "",
-}: {
-  step: Step;
-  className?: string;
-}) {
-  return (
-    <div className={className}>
-      <div className="flex items-center gap-3 md:flex-col">
-        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
-          {step.number}
-        </span>
-        <h3 className="text-xl font-semibold tracking-[-0.02em] text-text">
-          {step.title}
-        </h3>
-      </div>
-      <p className="pretty mt-3 pl-11 text-base leading-relaxed text-text-secondary sm:text-lg md:pl-0 md:text-sm lg:text-base">
-        {step.description}
-      </p>
-    </div>
+          <Image
+            src="/screenshots/web-accueil-mobile.webp"
+            alt={dict.webScreenAlt}
+            width={540}
+            height={1169}
+            className={`ios:hidden lg:hidden ${PHONE_FRAME}`}
+          />
+          {/* The iPhone hangs below the window, over the list of entries,
+            and leaves the amount left to spend in view. */}
+          <div className="relative hidden w-full pb-12 lg:not-ios:block">
+            <div className="overflow-hidden rounded-xl bg-surface shadow-screenshot ring-2 ring-text/55">
+              <div
+                aria-hidden="true"
+                className="relative flex h-8 items-center gap-1.5 border-b border-text/55 bg-background px-3"
+              >
+                <i className="size-2.5 rounded-full bg-text/15" />
+                <i className="size-2.5 rounded-full bg-text/15" />
+                <i className="size-2.5 rounded-full bg-text/15" />
+                <span className="absolute left-1/2 -translate-x-1/2 rounded-full bg-surface px-3 py-0.5 text-xs text-text-secondary">
+                  app.pulpe.app
+                </span>
+              </div>
+              <Image
+                src="/screenshots/web-accueil.webp"
+                alt={dict.webScreenAlt}
+                width={1600}
+                height={1000}
+                className="block w-full"
+              />
+            </div>
+            <Image
+              src="/screenshots/ios-accueil.webp"
+              alt={dict.screenAlt}
+              width={540}
+              height={1174}
+              className="absolute -right-4 bottom-0 w-[30%] rounded-[1.5rem] shadow-screenshot ring-2 ring-text/55"
+            />
+          </div>
+        </figure>
+      </Container>
+    </section>
   );
 }

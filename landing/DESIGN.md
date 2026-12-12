@@ -18,10 +18,10 @@ colors:
 typography:
   display:
     fontFamily: "Poppins, system-ui, sans-serif"
-    fontSize: "clamp(2.35rem, 5vw, 4.5rem)"
+    fontSize: "clamp(2rem, 4.6vw, 3.6rem)"
     fontWeight: 800
-    lineHeight: 0.98
-    letterSpacing: "-0.04em"
+    lineHeight: 1.06
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "Poppins, system-ui, sans-serif"
     fontSize: "clamp(2rem, 9vw, 3rem)"
@@ -107,7 +107,7 @@ La précision suisse reste chaleureuse. Les alignements, contrastes, transitions
 
 - Une seule famille, Poppins, modulée par l'échelle, le poids et l'espacement.
 - Un champ atmosphérique vert très diffus sur desktop, remplacé par des halos locaux performants sur mobile.
-- Un tableau de l'année large et cliquable comme preuve principale, visible dès le rendu serveur.
+- Le chemin de l’année sur le Cervin, avec les montants disponibles en juillet et en décembre.
 - Des surfaces éditoriales plates ou légèrement soulevées, jamais une grille de cartes génériques.
 - Un surligneur feutre animé comme signature narrative, toujours décoratif et compatible avec la réduction de mouvement.
 - Un CTA dominant par moment de conversion, avec retour tactile précis ; la démo n'y apparaît qu'en action secondaire.
@@ -157,7 +157,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Hierarchy
 
-- **Display** : promesse du héros, échelle fluide jusqu'à `4.5rem`, graisse 800, interlettrage `-0.04em`.
+- **Display** : promesse du héros, échelle fluide jusqu'à `3.6rem`, graisse 800, interligne `1.06`, interlettrage `-0.03em`.
 - **Headline** : titres de sections, échelle fluide jusqu'à `3rem`, graisse 700.
 - **Title** : titres des cartes de preuve et plateformes, autour de `1.875rem`, graisse 600.
 - **Body** : récit et explications, généralement `1rem` à `1.25rem`, interligne relâché.
@@ -175,11 +175,11 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros tient en une bande : la promesse à gauche, le sous-titre, le CTA dominant et le bouton démo secondaire à droite. Le tableau de l'année occupe ensuite toute la largeur du canevas et doit tenir dans le premier écran d'un écran de 1280 px de large sur 900 px de haut. Les trois témoignages suivent directement en bandeau, sans titre visible, pour que la preuve reste à côté de l'action. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages ou les cartes navigateur, Android et assistants. La comparaison tableur, app de suivi et Pulpe tient en quelques pastilles sous le titre de « Comment ça marche », la pastille Pulpe en vert plein.
+Le héros reste centré. La promesse, le sous-titre, les deux actions et la réassurance précèdent le Cervin en pleine largeur. Les avis suivent directement l’image, puis les trois étapes, le mot de Maxime et une seule action sur fond vert.
 
-Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et le bandeau de témoignages qui le suit. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
+L’illustration se fond dans le crème du canevas `#f7f6f3` jusqu’au pied de page, à toute largeur. Les dégradés verts et les halos mobiles restent réservés aux pages secondaires.
 
-La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` après la sortie du héros et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
+La navigation respecte les zones sûres de l’écran. Sous `1024px`, le bouton persistant apparaît dès que le Cervin ou la navigation recouvre les boutons du héros. Il se retire quand le panneau final ou le pied de page est visible.
 
 ### Named Rules
 
@@ -196,7 +196,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 ### Shadow Vocabulary
 
 - **Organic** : deux niveaux verts diffus pour les cartes éditoriales qui doivent se détacher du champ ambiant.
-- **Screenshot** : profondeur plus nette pour le tableau de l'année, traité comme preuve tangible et non comme carte ordinaire.
+- **Screenshot** donne de la profondeur aux captures de produit.
 - **Glass** : ombre large et légère pour la coque du CTA mobile flottant.
 - **Scrolled navigation** : ombre neutre courte sous la barre translucide, active uniquement après le seuil de scroll.
 
@@ -208,7 +208,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 
 ## Shapes
 
-Les cartes éditoriales emploient `16px`, les grandes preuves et panneaux `20px`, les deux bandes pleine largeur (plateformes et CTA final) `32px`, les actions et badges une capsule complète. Les petits contrôles natifs utilisent des angles de `8–12px`. Les formes restent douces mais nettes, sans blobs décoratifs répétés.
+Les témoignages ont un rayon de `20px` et le panneau final un rayon de `24px` sur téléphone, puis de `32px`. Les boutons gardent leur forme de capsule.
 
 Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concentriques. Une carte combine au maximum un filet et une ombre courte ; elle n'empile pas bordure forte, halo et verre.
 
@@ -224,7 +224,7 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 
 ### Navigation
 
-La barre mesure `56px` sur mobile et `72px` sur desktop. Avant scroll elle se fond dans le champ ambiant ; après `20px`, elle devient porcelaine translucide, saturée et floutée. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
+Sur l’accueil, la navigation reste dans une capsule opaque et fixe pendant que le Cervin passe devant le titre. La connexion reste visible. La création du budget se trouve dans la capsule sur grand écran et dans le menu natif sur téléphone. Sur les autres pages, la barre devient translucide après `20px` de défilement.
 
 ### Badges
 
@@ -232,15 +232,19 @@ Les badges sont des capsules petites et informatives, en vert ou bleu à faible 
 
 ### Editorial Cards
 
-Les cartes associent un récit et une micro-maquette utile. Les panneaux pairs alignent leurs rangées de texte et de preuve avec subgrid ; les surfaces alternent porcelaine et menthe selon le rôle, pas pour créer un damier.
+Le texte de chaque avis est suivi de l’initiale, du nom et de la date. Les trois étapes se lisent directement sur le fond crème.
 
 ### FAQ
 
 `AccordionItem` utilise `<details>` et `<summary>` natifs. La réponse est présente au rendu serveur, la cible conserve son focus visible, et l'animation de hauteur est supprimée avec `prefers-reduced-motion`.
 
-### Year Board
+### Avis et prise en main
 
-Le tableau de l'année est la signature visuelle principale : douze barres de disponible, la part hachurée des dépenses ponctuelles, et le détail du mois choisi avec son grand montant. Il s'ouvre sur juillet, le mois des impôts. Son rayon de `20px` et son ombre screenshot le font lire comme un produit réel. Ses chiffres viennent de `lib/yearPlan.ts`, partagé avec les visuels « comment ça marche », et la devise s'adapte au visiteur. La section plateformes montre une vraie capture iPhone, prise sur un compte de test dédié.
+Les trois témoignages gardent leur auteur, leur date et un extrait surligné en jaune. Sous `1024px`, le début de la carte suivante invite au balayage. La flèche permet aussi de passer d’un avis à l’autre au clavier. La capture de Pulpe sur iPhone suit les trois étapes sur téléphone et les accompagne à droite sur grand écran. La légende au-dessus de la capture précise qu’il s’agit d’un autre budget. Le surligneur vert souligne le résultat de la troisième étape.
+
+### Hero au Cervin
+
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le texte reste en place pendant que la silhouette du Cervin recouvre progressivement la réassurance, les boutons puis le titre. Sur un écran court, le texte défile d’abord assez pour rendre les boutons et la réassurance visibles. Le trait et ses étiquettes suivent le paysage. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre. Le départ indique le disponible habituel. Les étiquettes de juillet et décembre montrent la dépense ponctuelle et ce qui reste, même en format court. Les montants viennent de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 
@@ -254,7 +258,7 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 - **Do** conserver une seule action dominante par moment de conversion.
 - **Do** utiliser Poppins, les chiffres tabulaires et des lignes équilibrées sur toute la page.
 - **Do** préserver le rendu serveur, les safe areas, le focus visible et la réduction de mouvement.
-- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, tableau de l'année, navigation.
+- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, chemin de l’année, navigation.
 
 ### Don't:
 

@@ -84,7 +84,7 @@ export function AndroidBeta({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(8rem+env(safe-area-inset-top))] md:pb-14 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[8rem] md:pb-14 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-4xl">
               <h1 className="balance text-[clamp(2.5rem,7vw,4.25rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-text">
