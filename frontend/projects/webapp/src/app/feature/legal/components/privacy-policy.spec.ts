@@ -15,7 +15,7 @@ import italian from '../../../../../public/i18n/it.json';
 const cases = [
   [
     'fr',
-    '1 septembre 2026',
+    '12 décembre 2026',
     '9. Tes droits (RGPD/LPD)',
     'le replay est désactivé en production',
     'sans stockage permanent',
@@ -26,11 +26,13 @@ const cases = [
       'Analyser tes avis',
       'Avis envoyés : conservés avec ton compte',
       'avis envoyés compris',
+      'Lire tes messages et te répondre par e-mail',
+      "suivi des messages envoyés depuis « Une idée ? Un souci ? » (message, e-mail, plateforme, version de l'app)",
     ],
   ],
   [
     'en',
-    'September 1, 2026',
+    'December 12, 2026',
     '9. Your rights (GDPR/FADP)',
     'replay is disabled in production',
     'does not store it permanently',
@@ -41,11 +43,13 @@ const cases = [
       'Analyse your feedback',
       'Submitted feedback: retained with your account',
       'including submitted feedback',
+      'Read your messages and reply to you by email',
+      'tracking of messages sent through “An idea? An issue?” (message, email, platform, app version)',
     ],
   ],
   [
     'de',
-    '1. September 2026',
+    '12. Dezember 2026',
     '9. Deine Rechte (DSGVO/DSG)',
     'Wiedergabe ist in der Produktion deaktiviert',
     'speichert sie nicht dauerhaft',
@@ -56,11 +60,13 @@ const cases = [
       'Dein Feedback auszuwerten',
       'Gesendetes Feedback: wird zusammen mit deinem Konto aufbewahrt',
       'einschliesslich deines Feedbacks',
+      'Deine Nachrichten zu lesen und dir per E-Mail zu antworten',
+      'Verwaltung der Nachrichten aus „Eine Idee? Ein Problem?“ (Nachricht, E-Mail, Plattform, App-Version)',
     ],
   ],
   [
     'it',
-    '1 settembre 2026',
+    '12 dicembre 2026',
     '9. I tuoi diritti (GDPR/LPD)',
     'replay è disattivato in produzione',
     'senza archiviarli in modo permanente',
@@ -71,6 +77,8 @@ const cases = [
       'Analizzare il tuo feedback',
       'Feedback inviato: conservato insieme al tuo account',
       'feedback inviato incluso',
+      'Leggere i tuoi messaggi e risponderti via e-mail',
+      "gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, e-mail, piattaforma, versione dell'app)",
     ],
   ],
 ] as const;
@@ -81,6 +89,7 @@ const providers = [
   'Vercel',
   'PostHog',
   'Cloudflare Turnstile',
+  'Linear',
   'Google',
 ];
 

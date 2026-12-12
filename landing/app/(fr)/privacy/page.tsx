@@ -111,10 +111,13 @@ export default async function PrivacyPage() {
                 <p className="mt-4">
                   Le service s’appuie notamment sur Supabase pour le stockage et
                   l’authentification, Railway pour l’API, Vercel pour le site
-                  web et PostHog pour les diagnostics. Selon ta situation, tu
-                  peux demander l’accès, la rectification, l’effacement, la
-                  portabilité ou exercer ton droit d’opposition. Pour toute
-                  question ou demande, écris à{" "}
+                  web et PostHog pour les diagnostics. Quand tu m’écris depuis
+                  « Une idée ? Un souci ? », Linear reçoit ton message, ton
+                  e-mail, la plateforme et la version de l’app pour que je
+                  puisse te répondre. Selon ta situation, tu peux demander
+                  l’accès, la rectification, l’effacement, la portabilité ou
+                  exercer ton droit d’opposition. Pour toute question ou
+                  demande, écris à{" "}
                   <a
                     href={`mailto:${CONTACT_EMAIL}`}
                     className="rounded-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
