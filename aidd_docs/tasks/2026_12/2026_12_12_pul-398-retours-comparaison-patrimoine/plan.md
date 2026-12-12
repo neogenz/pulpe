@@ -148,6 +148,13 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 
 **Textes du guide Comptes séparés changés sur le web après la validation (2026-12-12).** iOS et Android les reprennent dans les phases 7 et 8 : titre de la scène 2 « Le loyer ne touche pas ton disponible » (EN « Rent doesn't touch your available to spend », DE « Die Miete berührt dein Verfügbares nicht », IT « L'affitto non tocca il tuo disponibile »), l'ancien titre étant bloqué par slopcheck ; espace insécable avant « : » dans « l'argent d'un chantier : je le suis ici ». Scène 3 de la comparaison : « mais il n'est pas encore sorti de ton compte en banque » remplace « ta banque ne l'a pas encore débité », que le test du vocabulaire attrape désormais.
 
+**Retours du test de la preview web (2026-12-12), à reprendre sur iOS et Android dans les phases 7 et 8.**
+
+- L'avis « Je ne recopie plus tes soldes dans Mon patrimoine » est retiré : la comparaison se ferme dès qu'elle est finie. iOS retire `ReconcileValuesNotice` et sa clé « déjà vu », Android `reconcile-values-notice` et la sienne.
+- « Voir les N autres à cocher » ne ferme plus la comparaison : les autres lignes à pointer s'ajoutent sous les suggestions, dans la même fenêtre, et les soldes saisis restent. La navigation vers le budget qui ouvrait sa liste « À pointer » disparaît.
+- La question des comptes séparés nomme les comptes : « Tu gardes Épargne vacances ou Pilier 3a sur un de ces comptes ? » (EN « Do you keep … on one of these accounts? », DE « Liegt … auf einem dieser Konten? », IT « Tieni … su uno di questi conti? »), noms joints par une liste disjonctive de la langue.
+- Une prévision liée à un compte de Mon patrimoine l'affiche sur sa carte, sa ligne du tableau et son détail : « Versée sur · Pilier 3a » pour une dépense ou une épargne vers un avoir, « Dette remboursée · Crédit auto » vers une dette, « Pris sur · Livret » pour un revenu.
+
 **Questions Q1 à Q4, tranchées par Maxime le 2026-12-12** (avant la phase 1, reportées dans CA9, CA16, CA27 et CA30) :
 
 - **Q1 (CA9)** « Continuer » apparaît dès qu'une ligne a été cochée pendant la comparaison, seul bouton rempli (`frontend/DESIGN.md:177`, « The One Primary Action Rule ») ; « Aucun … ne correspond » passe en bouton texte et disparaît à écart 0, où restent « C'est bon, pareil des deux côtés » et « Laisser comme ça ». Avant toute coche, boutons inchangés.

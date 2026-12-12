@@ -31,6 +31,7 @@ import {
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { SegmentedBudgetProgress } from '../segmented-budget-progress';
 import { BudgetActionMenu } from '../budget-action-menu';
+import { CounterpartLine } from '../counterpart-line';
 
 /**
  * Desktop forecast card.
@@ -41,6 +42,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
 @Component({
   selector: 'pulpe-budget-grid-card',
   imports: [
+    CounterpartLine,
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
@@ -134,6 +136,11 @@ import { BudgetActionMenu } from '../budget-action-menu';
               >
                 {{ linkedGoalName() }}
               </span>
+            } @else if (item().metadata.counterpart; as counterpart) {
+              <pulpe-counterpart-line
+                class="max-w-full"
+                [counterpart]="counterpart"
+              />
             }
           </div>
         </div>

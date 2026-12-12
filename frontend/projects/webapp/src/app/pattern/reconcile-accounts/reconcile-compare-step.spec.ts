@@ -55,6 +55,7 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
     isDismissed: false,
     isOnList: false,
     touched: [],
+    isShowingOthers: false,
     payDayOfMonth: null,
     today: new Date(2026, 10, 23),
     ...overrides,
@@ -253,6 +254,23 @@ describe('buildComparison', () => {
     expect(view.suggestions).toEqual([]);
     // Assurance and Essence: the 120 on the checked Loyer and the realized withdrawal stay hidden.
     expect(view.othersCount).toBe(2);
+  });
+
+  it('should list the other items to check after the suggestions once « Voir les autres » is pressed', () => {
+    const view = buildComparison(
+      input({ onAccountsCents: 120_000, isShowingOthers: true }),
+    );
+
+    expect(view.suggestions.map((row) => row.id).sort()).toEqual(
+      [ASSURANCE.id, ESSENCE.id].sort(),
+    );
+    expect(view.suggestions.every((row) => !row.checked && !row.settles)).toBe(
+      true,
+    );
+    expect(view.othersCount).toBe(0);
+    expect(view.screen).toBe(
+      buildComparison(input({ onAccountsCents: 120_000 })).screen,
+    );
   });
 
   it('should keep the figure before the first check and rank what is left', () => {

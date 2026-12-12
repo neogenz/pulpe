@@ -1213,7 +1213,7 @@
           "fromNetWorth": "From My net worth"
         },
         "separated": {
-          "question": "Is part of this money in a separate account?",
+          "question": "Do you keep {{ accounts }} on one of these accounts?",
           "choose": "Choose",
           "title": "Separate accounts",
           "hint": "Tick the ones whose money sits in an account you're comparing.",
@@ -1291,11 +1291,6 @@
         "savingsSample": "Savings account",
         "toRemove": "To remove",
         "reviewAccounts": "Review my accounts"
-      },
-      "valuesNotice": {
-        "withDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
-        "withoutDefault": "I no longer copy your balances into My net worth when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My net worth.",
-        "done": "Got it"
       }
     }
   },

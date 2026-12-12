@@ -116,6 +116,7 @@ async function setup(
           hasNextMonthBudget: signal(false),
           nextMonthLabel: signal('septembre 2026'),
           savingsWithdrawalOriginLabel: signal('juillet 2026'),
+          linkedAssets: signal(new Map()),
           savingsGoalNameById: signal(new Map()),
           spreadOccurrenceViewModels: signal([]),
           spreadTracker: signal(null),

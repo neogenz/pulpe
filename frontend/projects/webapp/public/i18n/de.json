@@ -1213,7 +1213,7 @@
           "fromNetWorth": "Aus Mein Vermögen"
         },
         "separated": {
-          "question": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
+          "question": "Liegt {{ accounts }} auf einem dieser Konten?",
           "choose": "Auswählen",
           "title": "Getrennte Konten",
           "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
@@ -1291,11 +1291,6 @@
         "savingsSample": "Sparkonto",
         "toRemove": "Entfernen",
         "reviewAccounts": "Meine Konten prüfen"
-      },
-      "valuesNotice": {
-        "withDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
-        "withoutDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
-        "done": "Verstanden"
       }
     }
   },

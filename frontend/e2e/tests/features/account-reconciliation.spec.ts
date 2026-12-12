@@ -10,35 +10,20 @@ import {
 import { enableFeatureFlags } from '../../utils/feature-flags';
 
 const GUIDE_SEEN_KEY = 'pulpe-reconcile-guide-seen';
-const VALUES_NOTICE_SEEN_KEY = 'pulpe-reconcile-values-notice-seen';
 
 // The guide opens by itself on a first open: only the flows that start on step 1
-// call this. First-open scenarios start with no key at all. The values notice
-// that ends a first comparison with a followed account is seen too, unless the
-// scenario is about it.
-async function markGuideSeen(
-  page: Page,
-  { valuesNotice = true }: { valuesNotice?: boolean } = {},
-): Promise<void> {
-  await page.addInitScript(
-    ([keys]) => {
-      for (const key of keys) {
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            data: true,
-            updatedAt: new Date().toISOString(),
-          }),
-        );
-      }
-    },
-    [
-      valuesNotice
-        ? [GUIDE_SEEN_KEY, VALUES_NOTICE_SEEN_KEY]
-        : [GUIDE_SEEN_KEY],
-    ],
-  );
+// call this. First-open scenarios start with no key at all.
+async function markGuideSeen(page: Page): Promise<void> {
+  await page.addInitScript((key) => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        version: 1,
+        data: true,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+  }, GUIDE_SEEN_KEY);
 }
 
 // The comparison calls no reconciliation endpoint: each call sent is
@@ -871,9 +856,7 @@ test('reads the accounts once after a pointing, with a separated account', async
   expect(reads - before).toBe(1);
 });
 
-// The page scrolls under a sticky toolbar on a phone: the title must land in
-// view and uncovered, not just somewhere in the document.
-test('lands on the items still to check from home, title in view and focused, on a phone', async ({
+test('lists the items still to check inside the comparison and keeps the typed balance, on a phone', async ({
   authenticatedPage: page,
   currentMonthPage,
 }) => {
@@ -887,26 +870,17 @@ test('lands on the items still to check from home, title in view and focused, on
     .getByTestId('reconcile-suggestion')
     .filter({ hasText: 'Essence' })
     .click();
-  await page.getByTestId('reconcile-view-items-button').click();
-  // Closing hands the home's scroll position back: judge the title after it.
-  await expect(page.locator('.cdk-overlay-pane')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/budget\//);
+  const rows = page.getByTestId('reconcile-suggestion');
+  const shownBefore = await rows.count();
 
-  const title = page.locator('#budget-items-title');
-  await expect(title).toBeFocused();
-  await expect(title).toBeInViewport({ ratio: 1 });
-  // Polled: the route's view transition covers the page for a moment.
-  await expect
-    .poll(() =>
-      title.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.left + 4, box.top + 4);
-        return element.contains(hit);
-      }),
-    )
-    .toBe(true);
-  await expect(page.getByTestId('unchecked-filter-chip')).toHaveClass(
-    /mat-button-toggle-checked/,
+  await page.getByTestId('reconcile-view-items-button').click();
+
+  await expect(page.getByTestId('reconcile-view-items-button')).toHaveCount(0);
+  await expect(page.getByTestId('reconcile-compare-step')).toBeVisible();
+  expect(await rows.count()).toBeGreaterThan(shownBefore);
+  await page.getByTestId('reconcile-back-button').click();
+  await expect(page.getByTestId('reconcile-amount-input').first()).toHaveValue(
+    /3.?100/,
   );
 });
 
@@ -1065,11 +1039,11 @@ for (const viewport of VIEWPORTS) {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`says once that the comparison no longer changes the accounts' values, after a first comparison with a followed account (${viewport.name})`, async ({
+  test(`closes right after a first comparison with a followed account (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
   }) => {
-    await markGuideSeen(page, { valuesNotice: false });
+    await markGuideSeen(page);
     await mockNetWorth(page);
     await watchReconciliationCalls(page);
     await page.clock.setFixedTime(new Date());
@@ -1083,21 +1057,7 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByTestId('reconcile-finish-button').click();
 
-    const notice = page.getByTestId('reconcile-values-notice');
-    await expect(notice).toContainText(
-      'Je ne recopie plus tes soldes dans Mon patrimoine',
-    );
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    await page.getByTestId('reconcile-values-notice-done').click();
-    await expect(notice).toBeHidden();
-    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
-
-    await page.getByTestId('hero-reconcile-button').click();
-    await page.getByTestId('reconcile-amount-input').first().fill('900');
-    await page.getByTestId('reconcile-next-button').click();
-    await page.getByTestId('reconcile-finish-button').click();
-    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
   });
 }
 

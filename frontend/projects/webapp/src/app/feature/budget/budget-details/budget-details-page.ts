@@ -7,8 +7,6 @@ import {
   computed,
   effect,
   isDevMode,
-  viewChild,
-  afterRenderEffect,
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
@@ -21,13 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDialog } from '@angular/material/dialog';
-import { take } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
-import { REVEAL_ITEMS_TO_CHECK, ROUTES } from '@core/routing/routes-constants';
+import { ROUTES } from '@core/routing/routes-constants';
 import { formatDate } from 'date-fns';
 import { dateFnsLocaleFor } from '@core/locale';
 import { BaseLoading } from '@ui/loading';
@@ -148,11 +144,6 @@ export default class BudgetDetailsPage {
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpoints = inject(BreakpointObserver);
-  readonly #dialog = inject(MatDialog);
-  private readonly itemsList = viewChild(BudgetItemsContainer);
-  // Read once: the page is built while the navigation that opens it is current.
-  #revealItemsToCheck =
-    this.#router.currentNavigation()?.extras.info === REVEAL_ITEMS_TO_CHECK;
   #isDeletingMonth = false;
 
   protected readonly currencyLocale = computed(
@@ -202,14 +193,6 @@ export default class BudgetDetailsPage {
 
     this.#destroyRef.onDestroy(() => {
       this.#loadingIndicator.setLoading(false);
-    });
-
-    // Home's « Voir les autres à cocher » lands on the list once it has rendered.
-    afterRenderEffect(() => {
-      const list = this.itemsList();
-      if (!list || !this.#revealItemsToCheck) return;
-      this.#revealItemsToCheck = false;
-      list.revealItemsToCheck();
     });
 
     effect((onCleanup) => {
@@ -296,12 +279,6 @@ export default class BudgetDetailsPage {
             { duration: 5000, verticalPosition: 'top' },
           );
           return error === null;
-        },
-        viewItemsToCheck: () => {
-          // Once the dialog is gone: closing hands the focus back to its button first.
-          this.#dialog.afterAllClosed
-            .pipe(take(1))
-            .subscribe(() => this.itemsList()?.revealItemsToCheck());
         },
       },
       this.#breakpoints.isMatched(Breakpoints.Handset),

@@ -1,22 +1,5 @@
 @if (guideSource(); as source) {
 <pulpe-reconcile-guide [source]="source" (finished)="leaveGuide()" />
-} @if (valuesNotice(); as notice) {
-<section class="values-notice" data-testid="reconcile-values-notice">
-  <h2 mat-dialog-title class="reconcile-title">
-    {{ 'currentMonth.reconcile.title' | transloco }}
-  </h2>
-  <p #noticeText tabindex="-1" class="values-notice-text">
-    {{ 'currentMonth.reconcile.valuesNotice.' + notice | transloco }}
-  </p>
-  <button
-    matButton="filled"
-    class="values-notice-done"
-    (click)="close()"
-    data-testid="reconcile-values-notice-done"
-  >
-    {{ 'currentMonth.reconcile.valuesNotice.done' | transloco }}
-  </button>
-</section>
 }
 
 <header class="reconcile-header" [class.has-back]="step() === 2">
@@ -120,7 +103,7 @@
     (uncheck)="uncheck($event)"
     (takeGapMatch)="takeGapMatch($event)"
     (removeOwe)="removeOwe()"
-    (viewOthers)="viewItemsToCheck()"
+    (viewOthers)="showOthers()"
     (addOwe)="addOwe()"
     data-testid="reconcile-compare-step"
   />
@@ -168,9 +151,11 @@
     data-testid="reconcile-separated"
   >
     <div class="flex min-w-0 flex-col">
-      <span class="text-sm text-pretty"
-        >{{ 'currentMonth.reconcile.accounts.separated.question' | transloco
-        }}</span
+      <span
+        class="ph-no-capture text-sm text-pretty"
+        data-testid="reconcile-separated-question"
+        >{{ 'currentMonth.reconcile.accounts.separated.question' | transloco: {
+        accounts: separatedNames() } }}</span
       >
       @if (chosen().length > 0) {
       <span

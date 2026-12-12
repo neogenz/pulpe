@@ -1,3 +1,4 @@
+import type { LinkedAssets } from '../view-models/budget-item-data-builder';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,6 +81,7 @@ interface MockStore {
   hasNextMonthBudget: ReturnType<typeof signal<boolean>>;
   nextMonthLabel: ReturnType<typeof signal<string>>;
   savingsWithdrawalOriginLabel: ReturnType<typeof signal<string>>;
+  linkedAssets: ReturnType<typeof signal<LinkedAssets>>;
   savingsWithdrawalDeficit: ReturnType<typeof signal<number>>;
   savingsGoalNameById: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
   setSearchText: ReturnType<typeof vi.fn>;
@@ -120,6 +122,7 @@ function createMockStore(): MockStore {
     hasNextMonthBudget: signal(false),
     nextMonthLabel: signal(''),
     savingsWithdrawalOriginLabel: signal(''),
+    linkedAssets: signal<LinkedAssets>(new Map()),
     savingsWithdrawalDeficit: signal(0),
     savingsGoalNameById: signal<ReadonlyMap<string, string>>(new Map()),
     setSearchText: vi.fn(),
@@ -448,27 +451,6 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     const nativeEl: HTMLElement = fixture.nativeElement;
     expect(nativeEl.textContent).toContain('Aucune prévision trouvée');
     expect(nativeEl.textContent).not.toContain('Tout est pointé');
-  });
-});
-
-// « Voir les autres à cocher » of the comparison announces items a search or a
-// tag could hide: the list shows them all, title in view and focused.
-describe('BudgetItemsContainer — revealing the items still to check', () => {
-  it('turns on « À pointer », clears the search and the tags, and focuses the title', () => {
-    const mockStore = createMockStore();
-    mockStore.searchText.set('Loyer');
-    const fixture = setupComponent(mockStore, createMockDialogService(), {
-      open: vi.fn(),
-    });
-    fixture.componentInstance.selectedTagIds.set(['tag-1']);
-    fixture.detectChanges();
-
-    fixture.componentInstance.revealItemsToCheck();
-
-    expect(mockStore.setIsShowingOnlyUnchecked).toHaveBeenCalledWith(true);
-    expect(mockStore.setSearchText).toHaveBeenCalledWith('');
-    expect(fixture.componentInstance.selectedTagIds()).toEqual([]);
-    expect(document.activeElement?.id).toBe('budget-items-title');
   });
 });
 

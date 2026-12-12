@@ -7,6 +7,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  LOCALE_ID,
   Injector,
   signal,
   untracked,
@@ -49,11 +50,10 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
 import { readNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
-import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
-import { valuesNoticeOutcome } from './reconcile-values-notice';
 import { ReconcileGuide } from './reconcile-guide';
 import {
   isEmptyPlan,
@@ -155,7 +155,6 @@ export interface ReconcileAccountsDialogData {
   readonly recordAdjustment: (
     adjustment: ReconciliationAdjustment,
   ) => Promise<boolean>;
-  readonly viewItemsToCheck: () => void;
   /**
    * Resolved before the dialog opens: its rows are built once from the
    * followed accounts, never re-read. `null` when the feature is off.
@@ -187,7 +186,6 @@ type Step = 1 | 2;
   host: {
     class: 'pulpe-reconcile-dialog',
     '[class.guide-open]': 'guideSource() !== null',
-    '[class.notice-open]': 'valuesNotice() !== null',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -201,6 +199,7 @@ export class ReconcileAccountsDialog {
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
   readonly #sheet = inject(ReconcileSheet);
   readonly #injector = inject(Injector);
   readonly #destroyRef = inject(DestroyRef);
@@ -210,8 +209,6 @@ export class ReconcileAccountsDialog {
   private readonly scrollContent =
     viewChild<ElementRef<HTMLElement>>('scrollContent');
   private readonly accountsStep = viewChild(ReconcileAccountsStep);
-  private readonly noticeText =
-    viewChild<ElementRef<HTMLElement>>('noticeText');
 
   protected readonly step = signal<Step>(1);
   // The guide is a view of this dialog, not another one: the steps below keep
@@ -219,10 +216,6 @@ export class ReconcileAccountsDialog {
   protected readonly guideSource = signal<GuideSource | null>(
     this.data.showGuide ? 'auto' : null,
   );
-  // Last page of the first comparison on this device, for who followed an account before it.
-  protected readonly valuesNotice = signal<
-    'withDefault' | 'withoutDefault' | null
-  >(null);
   readonly #items = this.data.netWorth?.items ?? [];
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
   // Read again after each pointing or choice: a separated account's value moves with it.
@@ -244,6 +237,12 @@ export class ReconcileAccountsDialog {
   );
   protected readonly isSeparatedOffered = computed(
     () => this.#separated().length > 0,
+  );
+  // « Épargne vacances ou Pilier 3a »: the question names the accounts it is about.
+  protected readonly separatedNames = computed(() =>
+    new Intl.ListFormat(this.#locale, { type: 'disjunction' }).format(
+      this.#separated().map(({ name }) => name),
+    ),
   );
   // Mon patrimoine's followed items, then the free names remembered on this
   // device (amounts empty), else one blank row to type in.
@@ -292,6 +291,8 @@ export class ReconcileAccountsDialog {
   // Rows tapped in this comparison, with the place they held at the first tap.
   readonly #touched = signal<readonly TouchedRow[]>([]);
   protected readonly hasTouched = computed(() => this.#touched().length > 0);
+  // « Voir les autres » lists the rest of the month's items to check here, so the typed balances stay.
+  readonly #isShowingOthers = signal(false);
 
   protected readonly comparison = computed(() => {
     const totalCents = this.summary().totalCents;
@@ -315,6 +316,7 @@ export class ReconcileAccountsDialog {
       isDismissed: this.#isDismissed(),
       isOnList: this.#isOnList(),
       touched: this.#touched(),
+      isShowingOthers: this.#isShowingOthers(),
       payDayOfMonth: this.#userSettings.payDayOfMonth(),
       today: new Date(),
     });
@@ -468,6 +470,7 @@ export class ReconcileAccountsDialog {
     this.#isDismissed.set(false);
     this.#isOnList.set(false);
     this.#touched.set([]);
+    this.#isShowingOthers.set(false);
     this.#goTo(2);
   }
 
@@ -821,28 +824,6 @@ export class ReconcileAccountsDialog {
     );
     // Once, behind #isDone: a second plan would read links the first one already changed.
     void this.#saveLinks();
-    const outcome = valuesNoticeOutcome({
-      hasSeen:
-        this.#storage.get<boolean>(
-          STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN,
-        ) === true,
-      followedBefore:
-        this.data.netWorth === null ? null : this.#followed.length > 0,
-    });
-    if (outcome !== 'none') {
-      this.#storage.set(STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN, true);
-    }
-    if (outcome === 'show') {
-      afterNextRender(() => this.noticeText()?.nativeElement.focus(), {
-        injector: this.#injector,
-      });
-      this.valuesNotice.set(
-        this.#userSettings.defaultAccountId() === null
-          ? 'withoutDefault'
-          : 'withDefault',
-      );
-      return;
-    }
     this.#dialogRef.close();
   }
 
@@ -863,9 +844,8 @@ export class ReconcileAccountsDialog {
     );
   }
 
-  protected viewItemsToCheck(): void {
-    this.close();
-    this.data.viewItemsToCheck();
+  protected showOthers(): void {
+    this.#isShowingOthers.set(true);
   }
 
   protected close(): void {

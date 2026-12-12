@@ -82,12 +82,20 @@ export interface TableItem {
      * `null` sinon. Rend le sous-titre « pris en {mois} ».
      */
     savingsWithdrawalOriginLabel?: string | null;
+    /** The account of Mon patrimoine the line moves money to or from, `null` without one. */
+    counterpart?: LinkedCounterpart | null;
     /**
      * État affiché par la bascule « Pointé » : `checkedAt`, ou pour un retrait
      * annoncé, sa réalisation complète.
      */
     isPointed?: boolean;
   } & TableItemDisplayMetadata;
+}
+
+export interface LinkedCounterpart {
+  /** « Versée sur », « Dette remboursée » or « Pris sur ». */
+  labelKey: string;
+  name: string;
 }
 
 /**

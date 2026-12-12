@@ -1213,7 +1213,7 @@
           "fromNetWorth": "Da Il mio patrimonio"
         },
         "separated": {
-          "question": "Una parte di questi soldi è su un conto separato?",
+          "question": "Tieni {{ accounts }} su uno di questi conti?",
           "choose": "Scegli",
           "title": "Conti separati",
           "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
@@ -1291,11 +1291,6 @@
         "savingsSample": "Conto risparmio",
         "toRemove": "Da togliere",
         "reviewAccounts": "Rivedi i miei conti"
-      },
-      "valuesNotice": {
-        "withDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
-        "withoutDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
-        "done": "Capito"
       }
     }
   },

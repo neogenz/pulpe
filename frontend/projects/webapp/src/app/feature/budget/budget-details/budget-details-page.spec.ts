@@ -32,8 +32,6 @@ import { BudgetDetailsStore } from './store/budget-details-store';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { BudgetItemsContainer } from './components/budget-items-container';
 import { createMockBudget } from '../../../testing/mock-factories';
-import { REVEAL_ITEMS_TO_CHECK } from '@core/routing/routes-constants';
-import { By } from '@angular/platform-browser';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
@@ -184,9 +182,7 @@ describe('BudgetDetailsPage — localized budget period', () => {
     },
   ],
 })
-class BudgetItemsStub {
-  readonly revealItemsToCheck = vi.fn();
-}
+class BudgetItemsStub {}
 
 @Component({
   selector: 'pulpe-budget-financial-overview',
@@ -482,40 +478,6 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     expect(
       store.createAllocatedTransaction.mock.calls[0][0],
     ).not.toHaveProperty('accountId');
-  });
-
-  const itemsList = (): BudgetItemsStub =>
-    fixture.debugElement.query(By.directive(BudgetItemsStub)).componentInstance;
-
-  it('reveals the items still to check once the comparison has closed', async () => {
-    TestBed.resetTestingModule();
-    await setup(11, '11111111-1111-4111-8111-111111111111');
-    let data!: ReconcileAccountsDialogData;
-    vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
-      (_component, config) => {
-        data = config!.data as ReconcileAccountsDialogData;
-        return {} as never;
-      },
-    );
-    query('budget-reconcile-button')!.click();
-    await vi.waitFor(() => expect(data).toBeDefined());
-    expect(itemsList().revealItemsToCheck).not.toHaveBeenCalled();
-
-    // No dialog is left open here, so « all closed » is immediate.
-    data.viewItemsToCheck();
-
-    expect(itemsList().revealItemsToCheck).toHaveBeenCalledOnce();
-  });
-
-  it('reveals the items still to check when the home comparison opened the budget', async () => {
-    TestBed.resetTestingModule();
-    await setup(11, 'budget-1', REVEAL_ITEMS_TO_CHECK);
-
-    expect(itemsList().revealItemsToCheck).toHaveBeenCalledOnce();
-  });
-
-  it('leaves the list where it is on any other way in', () => {
-    expect(itemsList().revealItemsToCheck).not.toHaveBeenCalled();
   });
 
   const openMenuAndDelete = async (): Promise<void> => {

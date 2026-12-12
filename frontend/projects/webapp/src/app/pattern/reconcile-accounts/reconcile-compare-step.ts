@@ -1,13 +1,16 @@
 import { formatNumber, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
+  Injector,
   input,
   LOCALE_ID,
   output,
   viewChild,
+  viewChildren,
   type ElementRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -125,6 +128,8 @@ export interface Comparison {
   readonly realizedBefore: number | null;
   /** A shown suggestion is a saving: « Coche les dépenses et l'épargne ». */
   readonly hasSaving: boolean;
+  /** « Voir les autres » was pressed: the list holds every item still to check. */
+  readonly isShowingOthers: boolean;
   /** How much nearer zero the gap came since the first check: a check that widens it finds nothing. */
   readonly found: number;
   readonly gap: number;
@@ -165,6 +170,8 @@ export interface ComparisonInput {
   /** The person is on the suggestions: no check or uncheck changes the screen. */
   readonly isOnList: boolean;
   readonly touched: readonly TouchedRow[];
+  /** « Voir les autres » was pressed: the month's other items to check join the list. */
+  readonly isShowingOthers: boolean;
   readonly payDayOfMonth: number | null;
   readonly today: Date;
 }
@@ -235,20 +242,8 @@ export function buildComparison(input: ComparisonInput): Comparison {
       },
     ];
   });
-  // A page row reads its real state; an earlier month's row, which the server
-  // no longer lists once checked, keeps the last write that went through.
-  const suggestions = suggestionList(
-    ranked,
-    input.touched.map(({ row, index }) => {
-      const live = findItem(row.source, row.id);
-      return {
-        index,
-        row: { ...row, checked: live ? live.checkedAt != null : row.checked },
-      };
-    }),
-  );
   // The budget's « À pointer » list: a checked prévision hides its movements.
-  // Only the compared month's own movements: « Voir les autres » opens its list.
+  // Only the compared month's own movements: « Voir les autres » lists them here.
   const chosenUnchecked = chosenUncheckedMovements({
     ...separated,
     budgetLines: input.separatedAccounts.flatMap((s) => s.budgetLines),
@@ -277,6 +272,43 @@ export function buildComparison(input: ComparisonInput): Comparison {
       )
       .map((transaction) => transaction.id),
   ]);
+  // A page row reads its real state; an earlier month's row, which the server
+  // no longer lists once checked, keeps the last write that went through.
+  const touchedRows = input.touched.map(({ row, index }) => {
+    const live = findItem(row.source, row.id);
+    return {
+      index,
+      row: { ...row, checked: live ? live.checkedAt != null : row.checked },
+    };
+  });
+  const suggestions = suggestionList(ranked, touchedRows);
+  const rankedIds = new Set(ranked.map((row) => row.id));
+  const others: SuggestionRow[] = [
+    ...shownLines.map((line) => ({
+      source: 'budgetLine' as const,
+      item: line,
+    })),
+    ...shownTransactions.map((transaction) => ({
+      source: 'transaction' as const,
+      item: transaction,
+    })),
+  ]
+    .filter(({ item }) => toCheckIds.has(item.id) && !rankedIds.has(item.id))
+    .map(({ source, item }) => ({
+      source,
+      id: item.id,
+      kind: item.kind,
+      name: item.name,
+      amount: item.amount,
+      date: 'transactionDate' in item ? item.transactionDate : null,
+      settles: false,
+      month: null,
+      checked: false,
+    }));
+  // The screen still reads the ranked list only: the others never decide it.
+  const shown = input.isShowingOthers
+    ? suggestionList([...ranked, ...others], touchedRows)
+    : suggestions;
   // The next period's own start, not the day after this one's end: with a pay
   // day of 31, February ends on the 28th in one helper and March starts on it.
   const current = periodIndex(
@@ -305,6 +337,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
     realized: input.realizedBalance,
     realizedBefore: hasRealizedMoved ? realizedBefore : null,
     hasSaving: suggestions.some((row) => row.kind === 'saving'),
+    isShowingOthers: input.isShowingOthers,
     found:
       comparedBefore === null
         ? 0
@@ -332,10 +365,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
         daysUntilNextPeriod: differenceInCalendarDays(nextStart, input.today),
       }),
     }),
-    suggestions,
+    suggestions: shown,
     othersCount:
-      toCheckIds.size -
-      suggestions.filter((row) => toCheckIds.has(row.id)).length,
+      toCheckIds.size - shown.filter((row) => toCheckIds.has(row.id)).length,
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({
       available: input.available,
@@ -554,8 +586,9 @@ export function buildComparison(input: ComparisonInput): Comparison {
 
       @switch (view.screen) {
         @case ('suggestions') {
-          <!-- At gap 0 the list only stays for unchecking: asking for more checks would contradict « Pareil des deux côtés ». -->
-          @if (view.gap !== 0) {
+          <!-- At gap 0 the list only stays for unchecking: asking for more checks would contradict « Pareil des deux côtés ».
+               Once the others are listed, every nature shows: a lead naming one would be wrong. -->
+          @if (view.gap !== 0 && !view.isShowingOthers) {
             <p
               class="m-0 mb-3 text-body-medium text-pretty"
               data-testid="reconcile-suggestions-lead"
@@ -643,7 +676,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
               matButton
               type="button"
               class="mt-2 -ml-3"
-              (click)="viewOthers.emit()"
+              (click)="showOthers()"
               data-testid="reconcile-view-items-button"
             >
               {{
@@ -817,6 +850,7 @@ export class ReconcileCompareStep {
     () => CURRENCY_CONFIG[this.currency()].numberLocale,
   );
   readonly #locale = inject(LOCALE_ID);
+  readonly #injector = inject(Injector);
   readonly #dayMonth = new Intl.DateTimeFormat(this.#locale, {
     day: 'numeric',
     month: 'short',
@@ -848,6 +882,18 @@ export class ReconcileCompareStep {
   protected take(id: string): void {
     this.takeGapMatch.emit(id);
     this.heading().nativeElement.focus();
+  }
+
+  private readonly suggestionRows =
+    viewChildren<ElementRef<HTMLElement>>('suggestion');
+  // The button leaves once pressed: the focus goes to the first row it added.
+  protected showOthers(): void {
+    const firstAdded = this.suggestionRows().length;
+    this.viewOthers.emit();
+    afterNextRender(
+      () => this.suggestionRows()[firstAdded]?.nativeElement.focus(),
+      { injector: this.#injector },
+    );
   }
 
   // aria-disabled keeps the focus on the row: a disabled button would lose it.

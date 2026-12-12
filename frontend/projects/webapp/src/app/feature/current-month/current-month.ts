@@ -20,7 +20,7 @@ import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { REVEAL_ITEMS_TO_CHECK, ROUTES } from '@core/routing/routes-constants';
+import { ROUTES } from '@core/routing/routes-constants';
 import {
   ProductTourService,
   TOUR_START_DELAY,
@@ -62,7 +62,7 @@ import { CURRENCY_CONFIG } from '@core/currency';
 import { dateFnsLocaleFor } from '@core/locale';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 
-import { firstValueFrom, take } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 
 // Longer than the plain notification below: this toast is not read, it is
 // reached. It has to survive the user noticing the mistake and travelling to
@@ -1100,17 +1100,6 @@ export default class Dashboard {
         period: { month: budget.month, year: budget.year },
         recordAdjustment: (adjustment) =>
           this.#recordAdjustment(budgetId, adjustment),
-        viewItemsToCheck: () => {
-          // After the close: on a phone, closing puts back the home's scroll
-          // position, which would push the budget's list off screen.
-          this.#dialog.afterAllClosed.pipe(take(1)).subscribe(() => {
-            this.#router.navigate(['/budget', budgetId], {
-              info: REVEAL_ITEMS_TO_CHECK,
-              // The budget scrolls itself to the list once it has rendered.
-              scroll: 'manual',
-            });
-          });
-        },
       },
       isHandset,
     );

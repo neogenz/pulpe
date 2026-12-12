@@ -29,7 +29,6 @@ import { MonthRecapDialog } from './components/month-recap-dialog';
 import { PostHogService } from '@core/analytics/posthog';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
-import { REVEAL_ITEMS_TO_CHECK } from '@core/routing/routes-constants';
 import { FirstTransactionTracker } from '@core/transaction';
 
 // Test data factories
@@ -1020,22 +1019,6 @@ describe('Dashboard (TestBed)', () => {
         }),
       ).toBe(false);
       expect(mockStore.addTransaction).not.toHaveBeenCalled();
-    });
-
-    it('should open the active budget to show what is left to check, once the dialog has closed', async () => {
-      const { component, mockDialog, mockReconcileDialog, mockRouter } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
-
-      data.viewItemsToCheck();
-      expect(mockRouter.navigate).not.toHaveBeenCalled();
-
-      mockDialog.afterAllClosed.next();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/budget', budgetId], {
-        info: REVEAL_ITEMS_TO_CHECK,
-        scroll: 'manual',
-      });
     });
   });
 
