@@ -513,6 +513,8 @@ Execute ONLY after user confirms.
      --file .release/manifest.json --product-version X.Y.Z
    ```
 
+7. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
+
 ### Step 7: Quality check
 
 Run the checked-in What's New contracts from the repository root for every release:
@@ -585,6 +587,9 @@ git add ios/project.yml
 
 # Only if a new iOS marketing version is approved:
 git add ios/app-store-release.json
+
+# Only if Step 6.7 regenerated the Play Store screenshots:
+git add android/fastlane/metadata/android/
 ```
 
 Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot, an untracked file `git add .changeset/` accidentally picked up), unstage it before continuing — release commits should be 100% mechanical.
@@ -649,7 +654,7 @@ The Step 5 approval already authorized this handoff. Do not ask again.
 
 5. Read back production SHA, provider identities, annotated tag, exact GitHub notes and—when included—the iOS build and App Review state. Any ambiguity stops automatic mutation; do not rerun upload/submission or invent a replacement build. A failed run is not a completed release.
 
-6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track; the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
+6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track, with the phone screenshots of Step 6.7 (it stops before the build if they show another version); the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
 
    ```bash
    set -euo pipefail
