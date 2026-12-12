@@ -105,7 +105,7 @@ const SKELETON =
 
       @if (visibleEntries().length > 0) {
         <div
-          class="hidden sm:grid gap-x-4 px-5 text-label-small font-semibold uppercase tracking-wide text-on-surface-variant"
+          class="hidden sm:grid gap-x-4 px-5 text-label-small font-semibold text-on-surface-variant"
           [class]="grid()"
         >
           <span>{{ 'savingsGoals.plan.columnPeriod' | transloco }}</span>
@@ -133,7 +133,7 @@ const SKELETON =
           @for (entry of visibleEntries(); track entry.key) {
             @if (entry.showYear) {
               <div
-                class="border-b-2 border-on-surface px-4 py-2 sm:px-5 text-label-large font-bold tabular-nums text-on-surface"
+                class="border-b border-outline-variant bg-surface-container px-4 py-2 sm:px-5 text-label-large font-bold tabular-nums text-on-surface"
                 data-testid="goal-plan-year"
               >
                 {{ entry.year }}
