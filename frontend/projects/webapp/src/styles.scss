@@ -442,6 +442,20 @@ body {
   }
 }
 
+.pulpe-item-expand {
+  overflow: hidden;
+  interpolate-size: allow-keywords;
+  animation: pulpe-item-expand var(--pulpe-motion-base)
+    var(--pulpe-ease-emphasized) both;
+}
+
+@keyframes pulpe-item-expand {
+  from {
+    opacity: 0;
+    block-size: 0;
+  }
+}
+
 @keyframes pulpe-item-leave {
   to {
     opacity: 0;
@@ -450,7 +464,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pulpe-item-enter {
+  .pulpe-item-enter,
+  .pulpe-item-expand {
     animation-name: pulpe-fade-in;
   }
 

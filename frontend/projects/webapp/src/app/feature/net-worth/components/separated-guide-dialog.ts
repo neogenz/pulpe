@@ -18,6 +18,7 @@ import { take } from 'rxjs';
 import { AnalyticsService } from '@core/analytics';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { StableHeightDirective } from '@ui/stable-height';
 import {
   guideAction,
   SEPARATED_GUIDE_SAMPLE,
@@ -39,7 +40,12 @@ export type SeparatedGuideResult = 'completed' | undefined;
  */
 @Component({
   selector: 'pulpe-separated-guide-dialog',
-  imports: [MatDialogModule, MatButtonModule, TranslocoPipe],
+  imports: [
+    MatDialogModule,
+    MatButtonModule,
+    TranslocoPipe,
+    StableHeightDirective,
+  ],
   host: { 'data-testid': 'separated-guide-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -65,7 +71,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
       </button>
     </div>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeStableHeight>
       <div class="scene" aria-hidden="true">
         <!-- One branch per scene: its DOM is rebuilt, so its CSS animations replay. -->
         @switch (sceneName()) {
@@ -202,7 +208,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
   styles: `
     :host {
       display: block;
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease: var(--pulpe-ease-emphasized);
     }
     :host-context(.full-screen-dialog) {
       display: flex;
@@ -235,7 +241,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
       height: 0.5rem;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-outline-variant);
-      transition: width 0.3s var(--ease);
+      transition: width var(--pulpe-motion-fast) var(--ease);
     }
     .step-dot-current {
       width: 1.375rem;

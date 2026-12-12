@@ -542,7 +542,31 @@ type UndoableAction =
       transform: rotate(180deg);
     }
 
+    /* The four blocks open and close by height instead of appearing in one
+       frame. Without interpolate-size support, <details> keeps its instant toggle. */
     @media (prefers-reduced-motion: no-preference) {
+      @supports (interpolate-size: allow-keywords) and
+        selector(::details-content) {
+        .dashboard-outlook {
+          interpolate-size: allow-keywords;
+        }
+
+        .dashboard-outlook::details-content {
+          block-size: 0;
+          opacity: 0;
+          overflow: clip;
+          transition:
+            block-size var(--pulpe-motion-slow) var(--pulpe-ease-standard),
+            opacity var(--pulpe-motion-base) var(--pulpe-ease-standard),
+            content-visibility var(--pulpe-motion-slow) allow-discrete;
+        }
+
+        .dashboard-outlook[open]::details-content {
+          block-size: auto;
+          opacity: 1;
+        }
+      }
+
       .outlook-chevron {
         transition: transform var(--pulpe-motion-base)
           var(--pulpe-ease-standard);

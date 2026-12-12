@@ -18,6 +18,7 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { StableHeightDirective } from '@ui/stable-height';
 import {
   INTRO_SAMPLE,
   INTRO_STEPS,
@@ -46,11 +47,12 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     MatIconModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    StableHeightDirective,
   ],
   host: { 'data-testid': 'net-worth-intro-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mat-dialog-content class="!pt-6">
+    <mat-dialog-content class="!pt-6" pulpeStableHeight>
       <div class="scene" aria-hidden="true">
         <!-- One branch per step: the step's DOM is rebuilt, so its CSS animations replay. -->
         @switch (stepName()) {
@@ -358,7 +360,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       height: 0.5rem;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-outline-variant);
-      transition: width 0.3s var(--ease);
+      transition: width var(--pulpe-motion-fast) var(--ease);
     }
     .step-dot-current {
       width: 1.375rem;
@@ -373,7 +375,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
 
     /* Motion: one keyframe per gesture, delays in steps of 0.15s through --i. */
     :host {
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease: var(--pulpe-ease-emphasized);
     }
     .converge {
       animation: converge 0.7s var(--ease) calc(0.1s + var(--i) * 0.15s) both;

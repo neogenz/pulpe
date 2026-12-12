@@ -121,7 +121,11 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
         }
       </header>
       @if (!collapsed()) {
-        <ul class="m-0 list-none p-0">
+        <ul
+          class="m-0 list-none p-0"
+          animate.enter="pulpe-item-expand"
+          animate.leave="pulpe-item-collapse"
+        >
           @for (asset of assets(); track asset.id) {
             <li
               animate.enter="pulpe-item-enter"
