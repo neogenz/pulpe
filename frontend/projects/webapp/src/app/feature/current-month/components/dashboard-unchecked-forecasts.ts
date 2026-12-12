@@ -58,16 +58,6 @@ interface AnimatingForecast {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <!-- gap-3 + min-w-0 + shrink-0 is the whole recipe, and the third card
-           built from it (dashboard-next-month) already carries all three.
-           Pinning the button without giving the text beside it somewhere to
-           shrink leaves the row with no give at all: below a certain card
-           width it would overflow rather than reflow. -->
-      <!-- Below 360px the button takes its own line — same reason as the twin
-           card, which lost that argument by 36px at 320. This title only clears
-           by 2px there, and it clears at all because "Prévisions à pointer"
-           happens to wrap; one copy edit to a single long word and it would
-           read like its twin. -->
       <pulpe-section-header
         [class.mb-4]="!showsPointerHint()"
         [class.mb-2]="showsPointerHint()"

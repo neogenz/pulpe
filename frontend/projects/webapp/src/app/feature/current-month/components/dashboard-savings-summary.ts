@@ -26,15 +26,6 @@ import { StateCard } from '@ui/state-card/state-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <!-- The header recipe its two siblings use, down to the nesting: badge
-           and text in their own group, the action a separate child of a
-           justify-between row. Flattened into one row with the button pushed
-           by an auto margin, the title was left competing with it for the same
-           343px and lost — "Épargne du mois" broke in two at 375 while the
-           longer "Prévisions à pointer" beside it held one line. The outlined
-           variant and its flag icon went the same way: 189px of trailing
-           action against the siblings' 117, on three cards built from one
-           recipe. -->
       <pulpe-section-header
         class="mb-4"
         icon="savings"

@@ -42,16 +42,6 @@ import { ListSettleDirective } from '@ui/list-settle';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <!-- Same recipe as the twin card and as dashboard-next-month: gap-3 on
-           the row, min-w-0 on the text so it can give, shrink-0 on the button
-           so it cannot.
-           Below 360px the row stops being a row. Giving the column somewhere to
-           shrink only moved the overflow: the column gave, the wrapper inside it
-           kept min-width:auto, and "Transactions" — one unbreakable 103px word —
-           ran 36px under its own button at 320px, which is the width WCAG 1.4.10
-           Reflow asks for (400% zoom on a 1280 screen). Truncating would have
-           cost the label; there is simply no arrangement where a 161px button
-           and a title share 288px, so below that the button takes its own line. -->
       <pulpe-section-header
         class="mb-4"
         icon="receipt_long"
