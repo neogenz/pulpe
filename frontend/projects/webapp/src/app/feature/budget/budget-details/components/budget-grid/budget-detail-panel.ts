@@ -341,12 +341,11 @@ const DETAIL_SEGMENT_COUNT = 12;
             <div class="text-label-medium text-on-surface-variant">
               {{ 'budget.consumedLabel' | transloco }}
             </div>
-            <div class="ph-no-capture text-title-medium font-semibold">
-              {{
-                envelope.consumption?.consumed ?? 0
-                  | appCurrency: currency() : '1.0-2'
-              }}
-            </div>
+            <pulpe-amount
+              class="ph-no-capture text-title-medium font-semibold"
+              [value]="envelope.consumption?.consumed ?? 0"
+              [currency]="currency()"
+            />
           </div>
           <div class="text-center">
             <div class="text-label-medium text-on-surface-variant">

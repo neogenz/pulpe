@@ -30,8 +30,9 @@ import { SearchBar } from '@ui/search-bar';
     TranslocoPipe,
   ],
   template: `
+    <!-- One tone above the dialog surface, which is container-high itself. -->
     <pulpe-search-bar
-      class="mb-2 md:mb-4"
+      class="mb-2 md:mb-4 [&>div]:bg-surface-container-highest"
       [placeholder]="'template.searchLabel' | transloco"
       [value]="searchControl.value"
       (valueChange)="searchControl.setValue($event)"

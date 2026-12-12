@@ -86,6 +86,17 @@ describe('FinancialPills', () => {
       expect(savingsPill.textContent).toContain('300');
     });
 
+    it('should show cents in full or not at all', () => {
+      setTestInput(component.totals, { ...totals, expenses: 6281.5 });
+      fixture.detectChanges();
+
+      const pills: HTMLElement = fixture.nativeElement;
+      const expensePill = pills.querySelector('[data-testid="expense-pill"]');
+      const incomePill = pills.querySelector('[data-testid="income-pill"]');
+      expect(expensePill?.textContent).toMatch(/6[’'\s]?281\.50/);
+      expect(incomePill?.textContent).not.toContain('.');
+    });
+
     it('should render the custom currency symbol when provided', () => {
       setTestInput(component.totals, totals);
       setTestInput(component.currency, 'EUR');
