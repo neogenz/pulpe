@@ -1593,8 +1593,10 @@
       "archive": "Archivieren",
       "unarchive": "Wiederherstellen",
       "delete": "Löschen",
-      "setDefault": "Im Budget als Standard verwenden",
-      "unsetDefault": "Nicht mehr als Standard verwenden"
+      "setDefault": "Als Standard verwenden…",
+      "unsetDefault": "Nicht mehr als Standard verwenden",
+      "archiveHint": "Zählt nicht mehr zu deinem Vermögen. Du findest es im Archiv.",
+      "deleteHint": "Verschwindet mit seinem ganzen Verlauf."
     },
     "type": {
       "menu": "Aktionen für den Typ {{name}}",
@@ -1701,6 +1703,7 @@
       "defaultLabel": "Standardkonto",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
       "defaultBadge": "Standard",
+      "defaultBadgeAction": "Standardkonto, ändern",
       "groupSeparated": "Vom Budget getrennt",
       "labelExpense": "Bezahlt von",
       "labelSaving": "Genommen von",
@@ -1736,6 +1739,12 @@
     "separateTitle": "{{name}} vom Budget trennen?",
     "returnTitle": "{{name}} wieder ins Budget aufnehmen?",
     "archiveInstead": "Stattdessen archivieren",
+    "archivedNotice": "{{name}} ist im Archiv.",
+    "defaultDialog": {
+      "sampleTitle": "Ausgabe hinzufügen",
+      "explanation": "Wenn du eine Ausgabe oder Sparen hinzufügst, setzt Pulpe dieses Konto in Genommen von. Du kannst es jederzeit ändern.",
+      "confirm": "Als Standard verwenden"
+    },
     "transfer": {
       "action": "Überweisung erfassen",
       "title": "Überweisung erfassen",

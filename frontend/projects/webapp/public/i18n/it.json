@@ -1593,8 +1593,10 @@
       "archive": "Archivia",
       "unarchive": "Ripristina",
       "delete": "Elimina",
-      "setDefault": "Usa come predefinito nel budget",
-      "unsetDefault": "Non usare più come predefinito"
+      "setDefault": "Usa come predefinito…",
+      "unsetDefault": "Non usare più come predefinito",
+      "archiveHint": "Non conta più nel tuo patrimonio. Lo ritrovi negli archiviati.",
+      "deleteHint": "Sparisce con tutta la sua cronologia."
     },
     "type": {
       "menu": "Azioni per il tipo {{name}}",
@@ -1701,6 +1703,7 @@
       "defaultLabel": "Conto predefinito",
       "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
       "defaultBadge": "Predefinito",
+      "defaultBadgeAction": "Conto predefinito, cambia",
       "groupSeparated": "Separati dal budget",
       "labelExpense": "Pagato da",
       "labelSaving": "Prelevato da",
@@ -1736,6 +1739,12 @@
     "separateTitle": "Separare {{name}} dal budget?",
     "returnTitle": "Rimettere {{name}} nel budget?",
     "archiveInstead": "Archivia invece",
+    "archivedNotice": "{{name}} è negli archiviati.",
+    "defaultDialog": {
+      "sampleTitle": "Aggiungi una spesa",
+      "explanation": "Quando aggiungi una spesa o un risparmio, Pulpe mette questo conto in Prelevato da. Puoi sempre cambiarlo.",
+      "confirm": "Usa come predefinito"
+    },
     "transfer": {
       "action": "Registra un bonifico",
       "title": "Registra un bonifico",

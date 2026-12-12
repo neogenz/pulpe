@@ -1593,8 +1593,10 @@
       "archive": "Archive",
       "unarchive": "Unarchive",
       "delete": "Delete",
-      "setDefault": "Use as default in the budget",
-      "unsetDefault": "Stop using as default"
+      "setDefault": "Use by default…",
+      "unsetDefault": "Stop using as default",
+      "archiveHint": "No longer counts in your net worth. You'll find it under Archived.",
+      "deleteHint": "Disappears with its whole history."
     },
     "type": {
       "menu": "Actions for the type {{name}}",
@@ -1701,6 +1703,7 @@
       "defaultLabel": "Default account",
       "defaultHint": "Each new entry starts on this account. You can change it each time.",
       "defaultBadge": "Default",
+      "defaultBadgeAction": "Default account, change",
       "groupSeparated": "Separate from budget",
       "labelExpense": "Paid from",
       "labelSaving": "Taken from",
@@ -1736,6 +1739,12 @@
     "separateTitle": "Set {{name}} apart from the budget?",
     "returnTitle": "Put {{name}} back in the budget?",
     "archiveInstead": "Archive instead",
+    "archivedNotice": "{{name}} is in the archive.",
+    "defaultDialog": {
+      "sampleTitle": "Add an expense",
+      "explanation": "When you add an expense or savings, Pulpe puts this account in Taken from. You can always change it.",
+      "confirm": "Use by default"
+    },
     "transfer": {
       "action": "Record a transfer",
       "title": "Record a transfer",

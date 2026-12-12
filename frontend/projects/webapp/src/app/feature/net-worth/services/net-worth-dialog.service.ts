@@ -22,6 +22,10 @@ import {
   type AssetFormDialogData,
 } from '../components/asset-form-dialog';
 import {
+  DefaultAccountDialog,
+  type DefaultAccountDialogData,
+} from '../components/default-account-dialog';
+import {
   NetWorthIntroDialog,
   type NetWorthIntroDialogData,
   type NetWorthIntroResult,
@@ -99,6 +103,21 @@ export class NetWorthDialogService {
       ...this.#size(),
     });
     return firstValueFrom(dialogRef.afterClosed());
+  }
+
+  /** Resolves with `true` when the user confirms. */
+  async confirmDefaultAccount(
+    asset: Asset,
+    mode: DefaultAccountDialogData['mode'],
+  ): Promise<boolean> {
+    const dialogRef = this.#dialog.open(DefaultAccountDialog, {
+      data: {
+        accountName: asset.name,
+        mode,
+      } satisfies DefaultAccountDialogData,
+      ...this.#size(),
+    });
+    return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
 
   // Full screen on a phone: the fields would not fit a centred card above a keyboard.

@@ -13,10 +13,11 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import type { AssetCategory } from 'pulpe-shared';
+import type { Asset, AssetCategory } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TitleDisplay } from '@core/routing';
@@ -40,6 +41,8 @@ import {
 } from './services/net-worth-dialog.service';
 import { NetWorthStore } from './services/net-worth-store';
 import { injectWriteAttempt } from './services/write-attempt';
+
+const ARCHIVE_UNDO_MS = 6000;
 
 @Component({
   selector: 'pulpe-net-worth-page',
@@ -389,6 +392,8 @@ export default class NetWorthPage {
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
   readonly #settings = inject(UserSettingsStore);
+  readonly #snackBar = inject(MatSnackBar);
+  readonly #transloco = inject(TranslocoService);
   protected readonly defaultAccountId = this.#settings.defaultAccountId;
   readonly #attempt = injectWriteAttempt();
   readonly #listFormat = new Intl.ListFormat(inject(LOCALE_ID), {
@@ -539,10 +544,10 @@ export default class NetWorthPage {
         return;
       }
       case 'archive':
+        await this.#archive(asset);
+        return;
       case 'unarchive':
-        await this.#attempt(() =>
-          this.store.setArchived(asset.id, action === 'archive'),
-        );
+        await this.#attempt(() => this.store.setArchived(asset.id, false));
         // The server clears the default account when it goes away (CA35).
         this.#settings.reload();
         return;
@@ -562,13 +567,50 @@ export default class NetWorthPage {
         return;
       }
       case 'setDefault':
-      case 'unsetDefault':
+      case 'unsetDefault': {
+        const mode = action === 'setDefault' ? 'set' : 'unset';
+        let isConfirmed = false;
+        const asked = await this.#attempt(async () => {
+          isConfirmed = await this.#dialogs.confirmDefaultAccount(asset, mode);
+        });
+        if (!asked || !isConfirmed) return;
         await this.#attempt(async () => {
           await this.#settings.setDefaultAccount(
-            action === 'setDefault' ? asset.id : null,
+            mode === 'set' ? asset.id : null,
           );
         });
         return;
+      }
     }
+  }
+
+  /** Archiving removes the default role server-side: « Annuler » puts the account back and gives it back. */
+  async #archive(asset: Asset): Promise<void> {
+    const wasDefault = this.defaultAccountId() === asset.id;
+    const isArchived = await this.#attempt(() =>
+      this.store.setArchived(asset.id, true),
+    );
+    this.#settings.reload();
+    if (!isArchived) return;
+    this.#snackBar
+      .open(
+        this.#transloco.translate('netWorth.archivedNotice', {
+          name: asset.name,
+        }),
+        this.#transloco.translate('common.undo'),
+        { duration: ARCHIVE_UNDO_MS, panelClass: ['ph-no-capture'] },
+      )
+      .onAction()
+      .subscribe(() => void this.#undoArchive(asset, wasDefault));
+  }
+
+  async #undoArchive(asset: Asset, wasDefault: boolean): Promise<void> {
+    const isRestored = await this.#attempt(() =>
+      this.store.setArchived(asset.id, false),
+    );
+    if (!isRestored || !wasDefault) return;
+    await this.#attempt(async () => {
+      await this.#settings.setDefaultAccount(asset.id);
+    });
   }
 }

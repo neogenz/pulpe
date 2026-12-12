@@ -1593,8 +1593,10 @@
       "archive": "Archiver",
       "unarchive": "Désarchiver",
       "delete": "Supprimer",
-      "setDefault": "Utiliser par défaut dans le budget",
-      "unsetDefault": "Ne plus utiliser par défaut"
+      "setDefault": "Utiliser par défaut…",
+      "unsetDefault": "Ne plus utiliser par défaut",
+      "archiveHint": "Ne compte plus dans ta fortune. Tu le retrouves dans Archives.",
+      "deleteHint": "Disparaît avec tout son historique."
     },
     "type": {
       "menu": "Actions pour le type {{name}}",
@@ -1701,6 +1703,7 @@
       "defaultLabel": "Compte par défaut",
       "defaultHint": "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.",
       "defaultBadge": "Par défaut",
+      "defaultBadgeAction": "Compte par défaut, changer",
       "groupSeparated": "Séparés du budget",
       "labelExpense": "Payé depuis",
       "labelSaving": "Pris sur",
@@ -1736,6 +1739,12 @@
     "separateTitle": "Séparer {{name}} du budget ?",
     "returnTitle": "Remettre {{name}} dans le budget ?",
     "archiveInstead": "Archiver plutôt",
+    "archivedNotice": "{{name}} est dans les archives.",
+    "defaultDialog": {
+      "sampleTitle": "Ajouter une dépense",
+      "explanation": "Quand tu ajoutes une dépense ou une épargne, Pulpe met ce compte dans Pris sur. Tu peux toujours le changer.",
+      "confirm": "Utiliser par défaut"
+    },
     "transfer": {
       "action": "Noter un virement",
       "title": "Noter un virement",
