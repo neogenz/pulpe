@@ -140,7 +140,7 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
           <th mat-header-cell *matHeaderCellDef class="text-right!">
             {{ 'budget.tableRemaining' | transloco }}
           </th>
-          <td mat-cell *matCellDef="let line" class="text-right">
+          <td mat-cell *matCellDef="let line" class="text-right!">
             <pulpe-remaining-cell [line]="line" />
           </td>
         </ng-container>
@@ -150,7 +150,7 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
           <th mat-header-cell *matHeaderCellDef class="text-right!">
             {{ 'budget.tableBalance' | transloco }}
           </th>
-          <td mat-cell *matCellDef="let line" class="text-right">
+          <td mat-cell *matCellDef="let line" class="text-right!">
             <pulpe-balance-cell [line]="line" />
           </td>
         </ng-container>

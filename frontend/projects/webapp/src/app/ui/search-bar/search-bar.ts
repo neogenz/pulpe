@@ -14,7 +14,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   host: { class: 'block' },
   template: `
     <div
-      class="flex items-center gap-3 rounded-full bg-surface-container-high px-4 h-14"
+      class="flex items-center gap-3 rounded-full bg-surface-container-highest px-4 h-14"
     >
       <mat-icon class="text-on-surface-variant">search</mat-icon>
       <input

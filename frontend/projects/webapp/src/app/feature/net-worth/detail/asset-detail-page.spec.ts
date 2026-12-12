@@ -125,7 +125,7 @@ describe('AssetDetailPage', () => {
     expect(text('asset-detail-type')).toBe('Comptes');
     expect(text('asset-detail-value')).toBe('9’420 CHF');
     expect(text('asset-detail-last-entry')).toMatch(
-      /^Ta dernière saisie : 5’000\.00 CHF, le 1er novembre/,
+      /^Ta dernière saisie : 5’000 CHF, le 1er novembre/,
     );
   });
 
@@ -146,12 +146,12 @@ describe('AssetDetailPage', () => {
     await render();
 
     expect(column('asset-history-amount')).toEqual([
-      '+6’000.00 CHF',
-      '−80.00 CHF',
-      '−1’500.00 CHF',
-      '5’000.00 CHF',
-      '−300.00 CHF',
-      '4’800.00 CHF',
+      '+6’000 CHF',
+      '−80 CHF',
+      '−1’500 CHF',
+      '5’000 CHF',
+      '−300 CHF',
+      '4’800 CHF',
     ]);
     expect(column('asset-history-date')).toEqual([
       expect.stringMatching(/^10 novembre/),
@@ -233,7 +233,7 @@ describe('AssetDetailPage', () => {
     expect(text('asset-detail-nothing-since')).toMatch(
       /^info Tu n'as rien pointé depuis ta saisie du 1er novembre/,
     );
-    expect(column('asset-history-amount')).toEqual(['10’000.00 CHF']);
+    expect(column('asset-history-amount')).toEqual(['10’000 CHF']);
   });
 
   it('does not say nothing was checked when movements count in the value', async () => {
@@ -319,9 +319,9 @@ describe('AssetDetailPage', () => {
     expect(byTestId('asset-detail-value')!.classList).toContain('amber');
     expect(text('asset-detail-type')).toBe('Dettes');
     expect(column('asset-history-amount').slice(0, 3)).toEqual([
-      '+100.00 CHF',
-      '−200.00 CHF',
-      '0.00 CHF',
+      '+100 CHF',
+      '−200 CHF',
+      '0 CHF',
     ]);
   });
 
@@ -338,9 +338,9 @@ describe('AssetDetailPage', () => {
     );
 
     const [restaurant, loyer, entry] = column('asset-history-amount');
-    expect(restaurant).toMatch(/^−80,00 €$/);
+    expect(restaurant).toMatch(/^−80 €$/);
     expect(loyer).toBe('—');
-    expect(entry).toMatch(/^5\s000,00 €$/);
+    expect(entry).toMatch(/^5\s000 €$/);
   });
 
   it('writes a negative value with the real minus sign, as the rows do', async () => {
@@ -352,7 +352,7 @@ describe('AssetDetailPage', () => {
     );
 
     expect(text('asset-detail-value')).toBe('−150 CHF');
-    expect(column('asset-history-amount')).toEqual(['−150.00 CHF']);
+    expect(column('asset-history-amount')).toEqual(['−150 CHF']);
   });
 
   // Large text (200 %) cut the title to « Comp… » and the labels to one letter.
@@ -385,9 +385,9 @@ describe('AssetDetailPage', () => {
       'Valeur enregistrée',
     ]);
     expect(column('asset-history-amount')).toEqual([
-      '−120.00 CHF',
-      '−90.00 CHF',
-      '4’800.00 CHF',
+      '−120 CHF',
+      '−90 CHF',
+      '4’800 CHF',
     ]);
   });
 
@@ -450,11 +450,11 @@ describe('AssetDetailPage', () => {
         ?.querySelector('.sr-only')
         ?.textContent?.trim() ?? null;
 
-    it('CA1: shows « Fin novembre : 8’000.00 CHF » between the value and my last entry', async () => {
+    it('CA1: shows « Fin novembre : 8’000 CHF » between the value and my last entry', async () => {
       await render(projected(NOVEMBER));
 
       expect(text('asset-detail-value')).toBe('3’800 CHF');
-      expect(shown()).toBe('Fin novembre : 8’000.00 CHF');
+      expect(shown()).toBe('Fin novembre : 8’000 CHF');
       const summary = [
         ...byTestId('asset-detail-summary')!.querySelectorAll(
           ':scope > [data-testid]',
@@ -472,7 +472,7 @@ describe('AssetDetailPage', () => {
       await render(projected(NOVEMBER));
 
       expect(spoken()).toBe(
-        'Fin novembre : 8’000.00 CHF, si tout se passe comme prévu ce mois-ci',
+        'Fin novembre : 8’000 CHF, si tout se passe comme prévu ce mois-ci',
       );
     });
 
@@ -499,12 +499,12 @@ describe('AssetDetailPage', () => {
     it('writes a negative projection with the real minus sign', async () => {
       await render(projected({ ...NOVEMBER, value: -250 }));
 
-      expect(shown()).toBe('Fin novembre : −250.00 CHF');
+      expect(shown()).toBe('Fin novembre : −250 CHF');
     });
 
     it.each([
-      ['de', 'de-CH', 'Ende Dezember: 8’000.00 CHF'],
-      ['en', 'en-GB', 'End of December: 8’000.00 CHF'],
+      ['de', 'de-CH', 'Ende Dezember: 8’000 CHF'],
+      ['en', 'en-GB', 'End of December: 8’000 CHF'],
     ])(
       'names the month in the interface language (%s)',
       async (lang, locale, expected) => {

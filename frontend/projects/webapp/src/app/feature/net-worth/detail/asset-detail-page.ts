@@ -568,6 +568,6 @@ export default class AssetDetailPage {
     withPlus: boolean,
   ): string {
     const sign = value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.2-2')}`;
+    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.0-2')}`;
   }
 }

@@ -177,7 +177,7 @@ describe('NetWorthAssetRow', () => {
 
       expect(text('asset-row-value')).toContain('10’500 CHF');
       expect(text('asset-row-meta')).toBe(
-        '+500.00 CHF depuis ta saisie du 3 novembre',
+        '+500 CHF depuis ta saisie du 3 novembre',
       );
       // The date never wraps between the day and the month on a phone.
       expect(
@@ -193,7 +193,7 @@ describe('NetWorthAssetRow', () => {
       });
 
       expect(text('asset-row-meta')).toBe(
-        '+500.00 CHF depuis ta saisie du 1er novembre',
+        '+500 CHF depuis ta saisie du 1er novembre',
       );
     });
 
@@ -209,7 +209,7 @@ describe('NetWorthAssetRow', () => {
       );
 
       expect(text('asset-row-meta')).toBe(
-        'Leasing · −300.00 CHF depuis ta saisie du 3 novembre',
+        'Leasing · −300 CHF depuis ta saisie du 3 novembre',
       );
     });
 
@@ -217,7 +217,7 @@ describe('NetWorthAssetRow', () => {
       render({ ...livret, latestRecordedAt: '2020-11-03T10:00:00.000Z' });
 
       expect(text('asset-row-meta')).toBe(
-        '+500.00 CHF depuis ta saisie du 3 novembre 2020',
+        '+500 CHF depuis ta saisie du 3 novembre 2020',
       );
     });
 
@@ -225,7 +225,7 @@ describe('NetWorthAssetRow', () => {
       render({ ...livret, inPulpe: true });
 
       expect(text('asset-row-meta')).toBe(
-        '+500.00 CHF depuis ta saisie du 3 novembre · à la comparaison',
+        '+500 CHF depuis ta saisie du 3 novembre · à la comparaison',
       );
     });
 

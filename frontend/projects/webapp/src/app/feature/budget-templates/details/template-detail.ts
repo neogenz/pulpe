@@ -304,7 +304,7 @@ export default class TemplateDetail implements OnInit {
     amount: this.#currencyPipe.transform(
       this.absNetBalance(),
       this.currency(),
-      '1.0-0',
+      '1.0-2',
     ),
   }));
 

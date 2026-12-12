@@ -340,7 +340,7 @@ export class NetWorthAssetRow {
     const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
       Math.abs(deltaCents) / 100,
       currency,
-      '1.2-2',
+      '1.0-2',
     )}`;
     const date = formatEntryDate(latestRecordedAt, this.#locale);
     return { amount, date };

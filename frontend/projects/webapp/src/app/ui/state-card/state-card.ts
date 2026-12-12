@@ -76,6 +76,8 @@ export type StateCardVariant = 'error' | 'empty' | 'loading';
 
     .state-content.compact {
       padding: var(--pulpe-section-gap-lg) var(--pulpe-section-gap-sm);
+      background: transparent;
+      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
