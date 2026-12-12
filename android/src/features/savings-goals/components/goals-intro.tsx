@@ -57,6 +57,7 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
             mode="text"
             onPress={() => onComplete(false)}
             accessibilityLabel={t("goals.intro.skipAccessibility")}
+            testID="goals-intro-skip"
           >
             {t("goals.intro.skip")}
           </Button>

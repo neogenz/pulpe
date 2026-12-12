@@ -16,6 +16,9 @@ expo-env.d.ts
 *.keystore
 *.mobileprovision
 
+# Raw Play Store captures, before framing (scripts/store-screenshots.sh)
+/store-screenshots/
+
 # Metro
 .metro-health-check*
 

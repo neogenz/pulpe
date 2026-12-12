@@ -289,9 +289,9 @@ labels are exercised on the exact candidate head.
 
 - **Title** Pulpe · **Category** Finance · **Copy** French
 - Icon: `assets/images/adaptive-icon.png` (adaptive, `#C6F0BA` background)
-- Feature graphic and screenshots: no Android sources exist yet. The iOS store
-  slides live in `~/Desktop/pulpe-marketing/slides/` (a Next.js project) and
-  are the obvious starting point, at Android's aspect ratios.
+- Feature graphic: edited in the Play Console.
+- Phone screenshots: generated from the real app, never edited in the Play
+  Console (see [Store screenshots](#store-screenshots)).
 - **Data safety**: internal-only releases are currently exempt from publishing
   the form, but complete it before any closed, open or production track. Audit
   the current build and privacy policy against this inventory — do not reduce
@@ -315,6 +315,51 @@ labels are exercised on the exact candidate head.
 Once the listing is published, its URL becomes `ANDROID_STORE_URL` on the
 backend (item 7). Until that variable is set, the force-update gate has no
 destination: it will still block the app, but its button has nowhere to go.
+
+## Store screenshots
+
+The six phone screenshots of the listing are the App Store ones on Android:
+the same headlines, around captures of the real app taken on every release
+that ships Android changes.
+
+```bash
+pnpm --filter pulpe-android store:screenshots
+```
+
+It needs this workspace's backend on port 3000 and the local Supabase with its
+seed; it starts neither. It builds a release APK against them, boots the
+dedicated `Pulpe_Play_Captures` emulator without a window, signs in to
+`demo@pulpe.test`, and runs `maestro/store-screenshots.yaml` once per language
+folder of `fastlane/metadata/android/`, with a fixed status bar (9:41, full
+battery). `landing/scripts/generate-store-screenshots.ts` then frames each
+capture under its headline and writes
+`fastlane/metadata/android/<language>/images/phoneScreenshots/`, and
+`fastlane/metadata/android/screenshots-version` records the app version they
+show. Look at every image before committing them: a loading state, a toast, a
+text cut off or figures that differ from the App Store visuals (a negative
+year-end balance) is a reason to run it again, not to ship it. The script runs
+on macOS only and needs the `system-images;android-36;google_apis_playstore;arm64-v8a`
+image installed.
+
+- **Upload.** The `internal` lane uploads these screenshots with the AAB, in the
+  same Play edit, so `validate_only` checks both. Leading images already
+  identical on Play stay; from the first one that changed, the rest are sent
+  again in order. The listing text and the feature graphic stay in the Play
+  Console.
+- **Freshness.** The `internal` job of `android-distribute.yml` stops before
+  the build when `screenshots-version` differs from `app.json`'s version.
+- **Languages.** Each folder is a Play listing language and must already exist
+  in the Play Console, because the upload never writes listing text (a folder
+  without a listing would publish an empty translation). Today: `fr-FR`. After
+  adding a translation in the Play Console, generate its folder once with
+  `pnpm --filter pulpe-android store:screenshots de-DE` (or `it-IT`, `en-US`);
+  it then joins every refresh. Headlines live in the generator, French first.
+- **Seed.** The seed only holds 2026 budgets, so the emulator clock is pinned
+  to Saturday 7 November 2026, the day the App Store captures show. Every row
+  a test or a hand edit adds to `demo@pulpe.test` lands in the captures too
+  (a few transfers in December are enough to turn the year-end balance
+  negative): capture from a freshly seeded database (`bun run supabase:reset`
+  in `backend-nest`).
 
 ## Release notes
 
