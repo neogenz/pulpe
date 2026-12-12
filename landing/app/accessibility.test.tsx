@@ -492,7 +492,7 @@ describe("landing accessibility contracts", () => {
     );
     assert.match(
       source,
-      /src="\/screenshots\/web-accueil-mobile\.webp"[^/]*className=\{`ios:hidden lg:hidden \$\{PHONE_FRAME\}`\}/,
+      /"contents ios:hidden lg:hidden">\s*<ThemedImage\s+src="\/screenshots\/web-accueil-mobile\.webp"\s+darkSrc="\/screenshots\/web-accueil-mobile-sombre\.webp"[^/]*className=\{PHONE_FRAME\}/,
     );
     assert.match(
       source,
@@ -502,7 +502,13 @@ describe("landing accessibility contracts", () => {
       source,
       /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
     );
-    for (const file of ["ios-accueil", "web-accueil", "web-accueil-mobile"]) {
+    for (const file of [
+      "ios-accueil",
+      "web-accueil",
+      "web-accueil-sombre",
+      "web-accueil-mobile",
+      "web-accueil-mobile-sombre",
+    ]) {
       assert.ok(existsSync(`public/screenshots/${file}.webp`));
     }
     for (const locale of LOCALES) {
@@ -539,10 +545,13 @@ describe("landing accessibility contracts", () => {
       const alts = [
         ...figure.matchAll(/<img src="[^"]*\/([\w-]+)\.webp" alt="([^"]*)"/g),
       ].map(([, file, alt]) => `${file}: ${alt}`);
+      // The web app pictures come in pairs, light then dark.
       assert.deepEqual(alts, [
         `ios-accueil: ${howItWorks.screenAlt}`,
         `web-accueil-mobile: ${howItWorks.webScreenAlt}`,
+        `web-accueil-mobile-sombre: ${howItWorks.webScreenAlt}`,
         `web-accueil: ${howItWorks.webScreenAlt}`,
+        `web-accueil-sombre: ${howItWorks.webScreenAlt}`,
         `ios-accueil: ${howItWorks.screenAlt}`,
       ]);
       assert.ok(

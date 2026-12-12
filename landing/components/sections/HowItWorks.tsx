@@ -5,6 +5,38 @@ import type { Dictionary } from "@/content/dictionary";
 const PHONE_FRAME =
   "w-60 max-w-[clamp(13rem,30svh,15rem)] rounded-[2.25rem] ring-2 ring-text/55 shadow-screenshot md:w-full md:max-w-none";
 
+// The web app follows the system theme, and so do its pictures. Both stay
+// lazy, so the browser downloads only the one on screen.
+function ThemedImage({
+  darkSrc,
+  alt,
+  className,
+  ...props
+}: {
+  src: string;
+  darkSrc: string;
+  alt: string;
+  width: number;
+  height: number;
+  className: string;
+}) {
+  return (
+    <>
+      <Image
+        {...props}
+        alt={alt}
+        className={`block dark:hidden ${className}`}
+      />
+      <Image
+        {...props}
+        alt={alt}
+        src={darkSrc}
+        className={`hidden dark:block ${className}`}
+      />
+    </>
+  );
+}
+
 // The picture shows the app the visitor's sign-up button opens: the iPhone app
 // on an iPhone, the web app everywhere else.
 export function HowItWorks({
@@ -59,13 +91,16 @@ export function HowItWorks({
             height={1174}
             className={`not-ios:hidden ${PHONE_FRAME}`}
           />
-          <Image
-            src="/screenshots/web-accueil-mobile.webp"
-            alt={dict.webScreenAlt}
-            width={540}
-            height={1169}
-            className={`ios:hidden lg:hidden ${PHONE_FRAME}`}
-          />
+          <div className="contents ios:hidden lg:hidden">
+            <ThemedImage
+              src="/screenshots/web-accueil-mobile.webp"
+              darkSrc="/screenshots/web-accueil-mobile-sombre.webp"
+              alt={dict.webScreenAlt}
+              width={540}
+              height={1169}
+              className={PHONE_FRAME}
+            />
+          </div>
           {/* The iPhone hangs below the window, over the list of entries,
             and leaves the amount left to spend in view. */}
           <div className="relative hidden w-full pb-12 lg:not-ios:block">
@@ -81,12 +116,13 @@ export function HowItWorks({
                   app.pulpe.app
                 </span>
               </div>
-              <Image
+              <ThemedImage
                 src="/screenshots/web-accueil.webp"
+                darkSrc="/screenshots/web-accueil-sombre.webp"
                 alt={dict.webScreenAlt}
                 width={1600}
                 height={1000}
-                className="block w-full"
+                className="w-full"
               />
             </div>
             <Image
