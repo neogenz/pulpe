@@ -91,9 +91,8 @@ body {
     height: 100%;
     overflow-y: hidden;
   }
-  font-family:
-    var(--mat-sys-typescale-body-medium-font-family-name), "DM Sans",
-    "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-typescale-body-medium-size);
