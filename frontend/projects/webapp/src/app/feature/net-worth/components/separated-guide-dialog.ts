@@ -248,6 +248,8 @@ export type SeparatedGuideResult = 'completed' | undefined;
       background: var(--mat-sys-primary);
     }
     .scene {
+      // Height of the tallest scene ('spend'), so stepping forward never grows the dialog.
+      min-height: 17.75rem;
       display: flex;
       flex-direction: column;
       gap: 0.5rem;

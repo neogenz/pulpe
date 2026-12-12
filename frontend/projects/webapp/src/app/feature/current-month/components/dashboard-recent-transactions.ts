@@ -20,9 +20,11 @@ import {
 } from '@ui/transaction-display';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-dashboard-recent-transactions',
+  hostDirectives: [ListSettleDirective],
   imports: [
     AppCurrencyPipe,
     DatePipe,
@@ -112,7 +114,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
               <div
                 class="flex items-center gap-3 p-3 rounded-2xl"
                 animate.enter="pulpe-item-enter"
-                animate.leave="pulpe-item-leave"
               >
                 <div
                   class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"

@@ -105,8 +105,6 @@ export function provideCore({ routes }: CoreOptions) {
     // global error handling for zoneless apps
     provideBrowserGlobalErrorListeners(),
 
-    // reasonable default for most applications
-
     // Snackbars last 5s unless a call sets its own (undo window, long errors)
     { provide: MAT_SNACK_BAR_DEFAULT_OPTIONS, useValue: { duration: 5000 } },
 

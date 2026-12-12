@@ -27,6 +27,7 @@ import {
 import type { BudgetLineConsumption } from '@core/budget';
 import type { BudgetLine, SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { ListSettleDirective } from '@ui/list-settle';
 
 const MAX_VISIBLE_FORECASTS = 5;
 const EXIT_ANIMATION_NAME = 'forecast-check-exit';
@@ -40,6 +41,7 @@ interface AnimatingForecast {
 
 @Component({
   selector: 'pulpe-dashboard-unchecked-forecasts',
+  hostDirectives: [ListSettleDirective],
   imports: [
     MatButtonModule,
     MatRipple,
@@ -199,6 +201,7 @@ interface AnimatingForecast {
               <div
                 class="relative overflow-hidden flex items-center gap-3 p-3 rounded-2xl"
                 [class.checking]="isChecking"
+                [class.folds]="isChecking && forecasts().length < maxVisible"
                 animate.enter="pulpe-item-enter"
                 (animationend)="onExitAnimationEnd(forecast.id, $event)"
                 data-testid="dashboard-forecasts-row"
@@ -240,7 +243,10 @@ interface AnimatingForecast {
                        The worry that a column of rings reads as "choose one"
                        is real but cheap — it costs one tap to disprove, and
                        these rings carry a name and an amount, not a choice. -->
-                  <span class="forecast-mark relative flex">
+                  <span
+                    class="forecast-mark relative flex"
+                    [class.pulpe-check-reward-halo]="isChecking"
+                  >
                     <mat-icon
                       [class.icon-filled]="isChecking"
                       aria-hidden="true"
@@ -420,10 +426,18 @@ interface AnimatingForecast {
       100% {
         opacity: 0;
         transform: translateX(1rem);
-        block-size: 0;
-        padding-block: 0;
-        margin-block: -0.125rem;
+        block-size: var(--exit-block-size, auto);
+        padding-block: var(--exit-padding-block, 0.75rem);
+        margin-block: var(--exit-margin-block, 0);
       }
+    }
+
+    // With more forecasts than fit, the next one replaces the leaving row when
+    // it goes: the row keeps its height so the card does not bounce.
+    .folds {
+      --exit-block-size: 0;
+      --exit-padding-block: 0;
+      --exit-margin-block: -0.125rem;
     }
 
     .checking {
@@ -432,27 +446,8 @@ interface AnimatingForecast {
       pointer-events: none;
     }
 
-    // Same halo and mark as the budget toggles (keyframes in styles.scss),
-    // sized to stay inside the 44px round button.
-    .checking .forecast-mark::before,
-    .checking .forecast-mark::after {
-      position: absolute;
-      inset: -5px;
-      border-radius: 999px;
-      content: '';
-      pointer-events: none;
-    }
-
-    .checking .forecast-mark::before {
-      background: color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
-      animation: pulpe-check-reward-bloom 520ms var(--pulpe-ease-emphasized);
-    }
-
-    .checking .forecast-mark::after {
-      border: 2px solid var(--mat-sys-primary);
-      animation: pulpe-check-reward-ring 520ms var(--pulpe-ease-emphasized);
-    }
-
+    // The halo comes from .pulpe-check-reward-halo (styles.scss); the mark
+    // animation is the budget toggles' too.
     .checking mat-icon {
       animation: pulpe-check-reward-mark 360ms 60ms var(--pulpe-ease-emphasized)
         both;
@@ -464,8 +459,6 @@ interface AnimatingForecast {
         opacity: 0.5;
       }
 
-      .checking .forecast-mark::before,
-      .checking .forecast-mark::after,
       .checking mat-icon {
         animation: none;
       }
@@ -559,6 +552,8 @@ export class DashboardUncheckedForecasts {
       this.#ghostTimers.clear();
     });
   }
+
+  protected readonly maxVisible = MAX_VISIBLE_FORECASTS;
 
   protected readonly displayedForecasts = computed(() => {
     const list = this.forecasts();

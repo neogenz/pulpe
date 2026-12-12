@@ -16,6 +16,7 @@ import type {
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { TemplateLineCard } from './template-line-card';
 import { TemplateEmptyState } from './template-empty-state';
+import { ListSettleDirective } from '@ui/list-settle';
 
 interface TemplateLineGroup {
   kind: TransactionKind;
@@ -26,6 +27,7 @@ interface TemplateLineGroup {
 
 @Component({
   selector: 'pulpe-template-lines-grid',
+  hostDirectives: [ListSettleDirective],
   imports: [
     MatIconModule,
     TranslocoPipe,

@@ -8,9 +8,11 @@ import { TranslocoService } from '@jsverse/transloco';
 import { type BudgetTemplate } from 'pulpe-shared';
 import { StateCard } from '@ui/state-card/state-card';
 import { TemplateCard } from './template-card';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-template-list',
+  hostDirectives: [ListSettleDirective],
   imports: [TemplateCard, StateCard],
   template: `
     @if (templates().length === 0) {

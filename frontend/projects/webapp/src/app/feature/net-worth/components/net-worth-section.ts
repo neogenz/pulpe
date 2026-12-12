@@ -12,10 +12,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
+import { ListSettleDirective } from '@ui/list-settle';
 
 /** A tonal card of asset rows: one per Type on each side, plus the archives. */
 @Component({
   selector: 'pulpe-net-worth-section',
+  hostDirectives: [ListSettleDirective],
   imports: [
     NgTemplateOutlet,
     MatButtonModule,

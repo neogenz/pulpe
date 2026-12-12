@@ -11,9 +11,11 @@ import { StateCard } from '@ui/state-card/state-card';
 import { SavingsGoalStore } from '../services/savings-goals-store';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
 import { SavingsGoalCard } from '../components/savings-goal-card';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-savings-goals-list-page',
+  hostDirectives: [ListSettleDirective],
   imports: [
     MatButtonModule,
     MatIconModule,
