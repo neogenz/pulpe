@@ -256,8 +256,8 @@ describe('NetWorthPage', () => {
     render(populated);
 
     expect(text('net-worth-net')).toContain('6’700');
-    expect(text('net-worth-gross')).toContain('10’000');
-    expect(text('net-worth-debts')).toContain('3’300');
+    expect(text('net-worth-gross')).toMatch(/[^>]10’000 CHF$/);
+    expect(text('net-worth-debts')).toMatch(/[^>]3’300 CHF$/);
     expect(byTestId('net-worth-hero')!.classList.contains('hero-warning')).toBe(
       false,
     );

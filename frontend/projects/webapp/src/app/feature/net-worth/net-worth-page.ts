@@ -167,7 +167,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     }}</span>
                     <span
                       class="ph-no-capture text-title-medium font-bold tabular-nums"
-                      >><pulpe-amount
+                      ><pulpe-amount
                         [value]="totals.gross"
                         [currency]="totals.baseCurrency"
                     /></span>
@@ -183,7 +183,7 @@ import { injectWriteAttempt } from './services/write-attempt';
                     }}</span>
                     <span
                       class="ph-no-capture amber text-title-medium font-bold tabular-nums"
-                      >><pulpe-amount
+                      ><pulpe-amount
                         [value]="totals.debts"
                         [currency]="totals.baseCurrency"
                     /></span>

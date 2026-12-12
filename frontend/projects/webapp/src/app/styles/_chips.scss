@@ -27,7 +27,7 @@
 .pulpe-filter-chips {
   @include mat.chips-overrides(
     (
-      container-shape-radius: 9999px,
+      container-shape-radius: var(--mat-sys-corner-full),
     )
   );
 }

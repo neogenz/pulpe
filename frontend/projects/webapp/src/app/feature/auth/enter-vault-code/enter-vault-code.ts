@@ -82,7 +82,7 @@ import { PostHogService } from '@core/analytics';
           <mat-label>{{ 'auth.vaultCode.pinLabel' | transloco }}</mat-label>
           <input
             matInput
-            class="tabular-nums text-title-large tracking-[0.3em]"
+            class="tabular-nums! text-title-large! tracking-[0.3em]!"
             [type]="isCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
             [attr.maxlength]="VAULT_CODE_LENGTH"

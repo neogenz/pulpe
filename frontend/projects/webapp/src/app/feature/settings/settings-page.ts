@@ -280,7 +280,7 @@ import { SettingsDialogService } from './settings-dialog.service';
         <div class="space-y-3">
           <button
             type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="tags-settings-link"
             (click)="openTagCatalog()"
           >
@@ -304,7 +304,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </button>
           <button
             type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="connections-settings-link"
             (click)="openConnections()"
           >
@@ -344,7 +344,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </div>
 
           <div
-            class="min-w-0 pulpe-content-card py-0! sm:py-0! divide-y divide-outline-variant"
+            class="min-w-0 pulpe-content-card py-0! divide-y divide-outline-variant"
           >
             @if (!isOAuthOnly()) {
               <!-- Mot de passe -->

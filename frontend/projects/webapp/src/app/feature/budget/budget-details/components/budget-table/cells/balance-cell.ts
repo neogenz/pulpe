@@ -5,7 +5,7 @@ import {
   input,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 
 import type {
@@ -15,7 +15,7 @@ import type {
 
 @Component({
   selector: 'pulpe-balance-cell',
-  imports: [AppCurrencyPipe, MatIconModule],
+  imports: [Amount, MatIconModule],
   template: `
     <div class="inline-flex h-8 items-center gap-1">
       <mat-icon
@@ -36,9 +36,10 @@ import type {
         [class.text-on-surface]="line().metadata.cumulativeBalance >= 0"
         [class.text-financial-negative]="line().metadata.cumulativeBalance < 0"
       >
-        {{
-          line().metadata.cumulativeBalance | appCurrency: currency() : '1.0-0'
-        }}
+        <pulpe-amount
+          [value]="line().metadata.cumulativeBalance"
+          [currency]="currency()"
+        />
       </span>
     </div>
   `,

@@ -138,3 +138,7 @@ Les ajustements propres à un écran, une fois les fondations en place.
 ## Non vérifié pendant l'audit
 
 Parcours OAuth Apple/Google réels, consentement MCP avec une vraie demande, formulaire de nouveau mot de passe avec un lien valide, erreur et blocage du PIN, mode maintenance réel, largeurs tablette 600 à 960 px, Safari et Firefox (Chromium headless seulement), profil de performance image par image, dialog de fusion des tags (elle n'existe pas : la page tags est en lecture seule). La cause du retour en haut de page après un pointage n'a pas été reproduite (constat réfuté, à surveiller).
+
+## Reportés après revue de la phase 4
+
+Non traités en phase 4, à reprendre dans une phase suivante : précision des montants du panneau de détail, de la méta des lignes patrimoine et de la page détail d'un compte (4.1) ; avertissement « modèle utilisé » avant suppression (4.4) ; états vides patrimoine et connexions, mcp sans demande, lien de réinitialisation invalide, double retour forgot-password, spinner enter-vault (4.2) ; flèches natives d'amount-input, dialogue de recherche globale, sélecteur de langue /welcome (4.5, ENTRY-14 à décider par Maxime) ; ordre des champs et aide des tags de l'édition de ligne (4.7) ; icône de menu et style des lignes pointées (budget-6) ; helper partagé de précision des montants.

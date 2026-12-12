@@ -27,7 +27,6 @@ import {
   type BudgetPeriod,
   type Transaction,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { ActionsCell, BalanceCell, NameCell, RemainingCell } from './cells';
@@ -53,7 +52,6 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
     MatChipsModule,
     MatTooltipModule,
     TranslocoPipe,
-    AppCurrencyPipe,
     Amount,
     FinancialKindDirective,
     RecurrenceLabelPipe,
@@ -126,9 +124,12 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
                 "
               >
                 <mat-icon class="text-base! mr-1">receipt_long</mat-icon>
-                <span class="ph-no-capture">{{
-                  line.consumption.consumed | appCurrency: currency() : '1.0-2'
-                }}</span>
+                <span class="ph-no-capture"
+                  ><pulpe-amount
+                    [value]="line.consumption.consumed"
+                    [currency]="currency()"
+                  />
+                </span>
               </button>
             }
           </td>
