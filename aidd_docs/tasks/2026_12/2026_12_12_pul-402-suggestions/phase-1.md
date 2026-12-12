@@ -65,7 +65,7 @@ status: pending
 | Edge case  | message `"   "`, 2001 code points, unknown category, unknown field | 400 | api |
 | Edge case  | 2000 code points with emoji | 201 | api |
 | Edge case  | 6th message the same Zurich day; 23:59 then 00:01 Zurich | 429 and no row; two different days | api |
-| Edge case  | Linear error or timeout | 201, row kept with `linear_issue_id` null, `captureException` once | api |
+| Edge case  | Linear error or timeout | 201, row kept with `linear_issue_id` null, error logged once and `captureException` once | api |
 | Edge case  | no `LINEAR_API_KEY` | 201, row, Linear not called, nothing captured, app boots | api |
 | Edge case  | authenticated client SELECT / UPDATE / DELETE, even own row; foreign insert; anon | denied | system |
 | Teardown   | SQL suite in `BEGIN … ROLLBACK` | local DB unchanged | system |
@@ -106,7 +106,7 @@ status: pending
 
 > 403 → 429 → insert → Linear (best effort) → ticket number.
 
-1. Use case: demo → `SUGGESTION_DEMO_FORBIDDEN`; `countSince(userId, startOfZurichDay(clock()))` ≥ 5 → `SUGGESTION_DAILY_LIMIT`; id from `randomUUID()`; insert; if Linear enabled, `createIssue` then `setLinearIssueId`; any Linear failure → `captureException`, still 201.
+1. Use case: demo → `SUGGESTION_DEMO_FORBIDDEN`; `countSince(userId, startOfZurichDay(clock()))` ≥ 5 → `SUGGESTION_DAILY_LIMIT`; id from `randomUUID()`; insert; if Linear enabled, `createIssue` then `setLinearIssueId`; any Linear failure → error log + `captureException`, still 201.
 2. Clock injected through a provider token (default `() => new Date()`).
 3. `HttpLinearIssueAdapter`: disabled (returns `null`, no HTTP) without `LINEAR_API_KEY`; `Authorization: <key>` without `Bearer`; mutation `issueCreate(input: {teamId, stateId, labelIds, title, description}) { success issue { identifier } }`; throws on non-2xx, GraphQL `errors`, `success: false`, timeout.
 4. Error reporter adapter per decision D1.

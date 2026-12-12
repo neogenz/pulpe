@@ -3098,6 +3098,36 @@ export type FeedbackStatusResponse = z.infer<
   typeof feedbackStatusResponseSchema
 >;
 
+/**
+ * SUGGESTION — free-text message to the maker (idea, problem or question)
+ *
+ * Authenticated clients send it from the "Une idée ? Un souci ?" entry; the
+ * backend stores it and opens a Linear ticket. Identity comes from the token.
+ */
+export const suggestionCategorySchema = z.enum(['idea', 'problem', 'question']);
+export type SuggestionCategory = z.infer<typeof suggestionCategorySchema>;
+
+const maximumSuggestionMessageCodePointCount = 2_000;
+
+export const suggestionCreateSchema = z.strictObject({
+  category: suggestionCategorySchema.optional(),
+  message: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (value) =>
+        Array.from(value).length <= maximumSuggestionMessageCodePointCount,
+      {
+        message: `Too big: expected string to have <=${maximumSuggestionMessageCodePointCount} Unicode code points`,
+      },
+    ),
+  platform: z.enum(['web', 'ios', 'android']),
+  appVersion: z.string().trim().min(1).max(32),
+  screen: z.string().trim().min(1).max(200),
+});
+export type SuggestionCreate = z.infer<typeof suggestionCreateSchema>;
+
 // ============================================================================
 // MCP agent connector — consent page (OAuth 2.1 authorization on Supabase)
 // ============================================================================

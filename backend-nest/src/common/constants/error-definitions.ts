@@ -973,6 +973,23 @@ export const ERROR_DEFINITIONS = {
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
 
+  // Suggestion Errors
+  SUGGESTION_DEMO_FORBIDDEN: {
+    code: API_ERROR_CODES.SUGGESTION_DEMO_FORBIDDEN,
+    message: () => 'Demo accounts cannot send suggestions',
+    httpStatus: HttpStatus.FORBIDDEN,
+  },
+  SUGGESTION_DAILY_LIMIT: {
+    code: API_ERROR_CODES.SUGGESTION_DAILY_LIMIT,
+    message: () => 'Daily suggestion limit reached',
+    httpStatus: HttpStatus.TOO_MANY_REQUESTS,
+  },
+  SUGGESTION_SUBMIT_FAILED: {
+    code: API_ERROR_CODES.SUGGESTION_SUBMIT_FAILED,
+    message: () => 'Failed to submit suggestion',
+    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
+  },
+
   // Validation Errors
   VALIDATION_FAILED: {
     code: API_ERROR_CODES.VALIDATION_FAILED,
