@@ -344,15 +344,17 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("shows the usual allowance, cost and remainder on every trail", () => {
+  it("keeps all five amounts visible in both trail formats", () => {
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
       const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
       const trail = html
         .split('class="hero-pin hero-pin-start"')[1]
         .split("</section>")[0];
-      const [start, july, december] = trail.split('class="hero-pin"');
-      assert.ok(start.includes(dict.home.hero.trailStartShort));
+      assert.ok(trail.includes(dict.home.hero.trailStartShort));
+      const [start, july, december] = trail
+        .replace(/<span class="hero-(?:long|short)[^"]*">.*?<\/span>/g, "")
+        .split('class="hero-pin"');
       assert.match(start, /1’400\sCHF/);
       assert.match(july, /900\sCHF[\s\S]*500\sCHF/);
       assert.match(december, /1’200\sCHF[\s\S]*200\sCHF/);
