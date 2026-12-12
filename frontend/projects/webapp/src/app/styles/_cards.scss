@@ -108,3 +108,14 @@
     padding: 1.5rem;
   }
 }
+
+// Collapsible section of the budget grid: transparent, flat, large corner.
+.pulpe-budget-grid-section .mat-expansion-panel {
+  @include mat.expansion-overrides(
+    (
+      container-background-color: transparent,
+      container-elevation-shadow: none,
+      container-shape: var(--mat-sys-corner-large),
+    )
+  );
+}

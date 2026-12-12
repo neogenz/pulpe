@@ -29,7 +29,6 @@ import { BudgetDetailsStore } from '../../store/budget-details-store';
       [expanded]="expanded()"
       (opened)="store.setSectionExpanded(title(), true)"
       (closed)="store.setSectionExpanded(title(), false)"
-      class="!bg-transparent !shadow-none !rounded-corner-large"
     >
       <mat-expansion-panel-header
         class="!bg-surface-container !rounded-corner-large hover:!bg-surface-container-high"

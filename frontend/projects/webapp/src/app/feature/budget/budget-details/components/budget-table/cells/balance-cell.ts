@@ -33,7 +33,7 @@ import type {
       </mat-icon>
       <span
         class="ph-no-capture text-body-medium font-medium"
-        [class.text-financial-income]="line().metadata.cumulativeBalance >= 0"
+        [class.text-on-surface]="line().metadata.cumulativeBalance >= 0"
         [class.text-financial-negative]="line().metadata.cumulativeBalance < 0"
       >
         {{
