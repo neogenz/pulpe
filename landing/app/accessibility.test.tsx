@@ -846,6 +846,7 @@ describe("landing accessibility contracts", () => {
 
     // The CTA must stay above Safari's expanded toolbar, not at 100vh's
     // larger, toolbar-collapsed edge where its green fills the scroll pocket.
+    assert.ok(panelHas("pt-[calc(6rem+env(safe-area-inset-top))]"));
     assert.ok(panelHas("fixed") && panelHas("h-dvh"));
     assert.ok(!panelHas("h-screen"));
     // Replié, le panneau vaut `display: none`. `opacity: 0` le laisserait dans
