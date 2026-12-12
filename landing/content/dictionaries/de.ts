@@ -109,6 +109,10 @@ const de: Dictionary = {
       screenAlt:
         "Pulpe auf Französisch. Im Dezember sind noch 1’289.50 CHF verfügbar und fünf Buchungen zu prüfen.",
       screenCaption: "Ein anderes Budget auf dem iPhone",
+      webScreenCaption: "Ein anderes Budget, am Computer und auf dem iPhone",
+      webPhoneCaption: "Ein anderes Budget in der Web-App",
+      webScreenAlt:
+        "Pulpe auf Französisch im Browser. Im Dezember sind noch 8’760.49 CHF verfügbar, und drei von fünfzehn geplanten Buchungen sind geprüft.",
       steps: [
         {
           title: "Erstelle deinen Standardmonat",
@@ -459,13 +463,6 @@ const de: Dictionary = {
   },
 
   androidBeta: {
-    banner: {
-      ariaLabel: "Test der Android-App",
-      title: "Die Android-App kommt.",
-      text: "Hilf mir, sie vor dem Start zu testen.",
-      cta: "Ich teste",
-      dismiss: "Einladung schliessen",
-    },
     metaTitle: "Pulpe auf Android testen",
     metaDescription:
       "Mach in zwei Schritten beim Test der Pulpe-App für Android mit. Kostenlos, zwei Minuten, und du kannst jederzeit aussteigen.",

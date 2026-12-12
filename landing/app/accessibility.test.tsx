@@ -26,7 +26,6 @@ import { Testimonials } from "../components/sections/Testimonials";
 import { FULL_MONTH, MONTH_AVAILABLE, ONE_OFFS } from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
 import { SignupCta } from "../components/ui/SignupCta";
-import { AndroidBetaBanner } from "../components/android/AndroidBetaBanner";
 // Nommés `…Dict` : `it` importé nu masquerait le `it` de `node:test`, et la
 // suite entière se charge alors sans exécuter un seul bloc.
 import frDict from "../content/dictionaries/fr";
@@ -485,8 +484,27 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("shows the iPhone screen with a localized description and marks the result", () => {
-    assert.ok(existsSync("public/screenshots/ios-accueil.webp"));
+  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", () => {
+    const source = componentSources.howItWorks;
+    assert.match(
+      source,
+      /src="\/screenshots\/ios-accueil\.webp"[^/]*className=\{`not-ios:hidden \$\{PHONE_FRAME\}`\}/,
+    );
+    assert.match(
+      source,
+      /src="\/screenshots\/web-accueil-mobile\.webp"[^/]*className=\{`ios:hidden lg:hidden \$\{PHONE_FRAME\}`\}/,
+    );
+    assert.match(
+      source,
+      /"relative hidden w-full pb-12 lg:not-ios:block"[\s\S]*web-accueil\.webp[\s\S]*ios-accueil\.webp[^/]*className="absolute /,
+    );
+    assert.match(
+      source,
+      /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
+    );
+    for (const file of ["ios-accueil", "web-accueil", "web-accueil-mobile"]) {
+      assert.ok(existsSync(`public/screenshots/${file}.webp`));
+    }
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
       const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
@@ -496,13 +514,37 @@ describe("landing accessibility contracts", () => {
       const figure = setup.split("<figure")[1]?.split("</figure>")[0];
       assert.ok(figure);
       assert.match(setup, /<\/ol>[\s\S]*<figure/);
-      assert.ok(figure.includes(dict.home.howItWorks.screenCaption));
-      assert.match(figure, /<figcaption[^>]*>[^<]+<\/figcaption>\s*<img/);
-      const preview =
-        figure.match(/<img [^>]*ios-accueil\.webp[^>]*>/)?.[0] ?? "";
-      assert.ok(
-        preview.includes('alt="' + dict.home.howItWorks.screenAlt + '"'),
+      const { howItWorks } = dict.home;
+      // One caption and one picture per platform, switched by the flags the
+      // head script sets before first paint: the iPhone app on an iPhone, the
+      // web app in a phone frame on a narrow screen, and in a window with the
+      // iPhone in front from lg up.
+      const caption = figure.split("</figcaption>")[0];
+      assert.match(
+        caption,
+        new RegExp(`class="not-ios:hidden">${howItWorks.screenCaption}<`),
       );
+      assert.match(
+        caption,
+        new RegExp(
+          `class="ios:hidden lg:hidden">${howItWorks.webPhoneCaption}<`,
+        ),
+      );
+      assert.match(
+        caption,
+        new RegExp(
+          `class="hidden lg:not-ios:inline">${howItWorks.webScreenCaption}<`,
+        ),
+      );
+      const alts = [
+        ...figure.matchAll(/<img src="[^"]*\/([\w-]+)\.webp" alt="([^"]*)"/g),
+      ].map(([, file, alt]) => `${file}: ${alt}`);
+      assert.deepEqual(alts, [
+        `ios-accueil: ${howItWorks.screenAlt}`,
+        `web-accueil-mobile: ${howItWorks.webScreenAlt}`,
+        `web-accueil: ${howItWorks.webScreenAlt}`,
+        `ios-accueil: ${howItWorks.screenAlt}`,
+      ]);
       assert.ok(
         setup.includes(
           '<mark class="marker-highlight">' +
@@ -583,38 +625,13 @@ describe("landing accessibility contracts", () => {
     assert.match(appStore, />Download on the App Store</);
   });
 
-  it("invites Android visitors to the closed test without touching sign-up", () => {
-    // Flagged before first paint, with a past dismissal, so the banner never
-    // flashes for anyone else and never comes back once closed.
-    assert.match(
-      globalsCss,
-      /@custom-variant android-beta-invite \(html\[data-android\]:not\(\[data-android-beta-dismissed\]\) &\);/,
-    );
-    assert.match(
-      componentSources.layout,
-      /if\(\/Android\/\.test\(navigator\.userAgent\)\)\{/,
-    );
-    assert.match(
-      componentSources.layout,
-      /try\{if\(localStorage\.getItem\('\$\{ANDROID_BETA_DISMISSED_KEY\}'\)\)/,
-    );
-
-    const html = renderToStaticMarkup(
-      <AndroidBetaBanner dict={enDict.androidBeta.banner} locale="en" />,
-    );
-    // Hidden in the prerendered HTML: without JavaScript nobody sees it.
-    assert.match(
-      html,
-      /^<aside [^>]*class="[^"]*\bhidden\b[^"]*\bandroid-beta-invite:flex\b/,
-    );
-    assert.match(
-      html,
-      /data-cta-name="android_beta_banner"[^>]*href="\/en\/android"/,
-    );
-    assert.match(html, /data-cta-name="android_beta_banner_dismiss"/);
-    // The banner sits beside the sign-up button, it does not replace it.
-    assert.match(componentSources.hero, /<AndroidBetaBanner/);
+  it("leaves the hero to sign-up, with /android a footer link away", () => {
+    // The closed test reads as a developer thing to newcomers: Android
+    // visitors get the web app from the hero. "keeps the app and assistant
+    // links in every language" checks the footer link to /android.
+    assert.doesNotMatch(componentSources.hero, /android/i);
     assert.match(componentSources.hero, /<SignupCta/);
+    assert.match(componentSources.page, /<Footer[\s\S]*<Platforms /);
   });
 
   it("tags App Store links with the arrival campaign", () => {

@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { AndroidBetaBanner } from "@/components/android/AndroidBetaBanner";
 import { Button, SignupCta } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { angularUrl, HERO_CTA_ID } from "@/lib/config";
@@ -15,13 +14,11 @@ const PHONE_BUTTON =
 export function Hero({
   dict,
   yearBoardDict,
-  androidBetaDict,
   appStoreLabel,
   locale,
 }: {
   dict: Dictionary["home"]["hero"];
   yearBoardDict: Dictionary["home"]["yearBoard"];
-  androidBetaDict: Dictionary["androidBeta"]["banner"];
   appStoreLabel: string;
   locale: Locale;
 }) {
@@ -36,9 +33,6 @@ export function Hero({
         className="hero-sky relative isolate [--intro-top:calc(4.875rem+env(safe-area-inset-top))] md:[--intro-top:calc(9rem+env(safe-area-inset-top))] lg:[--intro-top:calc(7rem+env(safe-area-inset-top))]"
         style={{ "--summit": (trail.pm * 1536) / 864 } as CSSProperties}
       >
-        <div className="relative z-2 flow-root px-4 md:px-6">
-          <AndroidBetaBanner dict={androidBetaDict} locale={locale} />
-        </div>
         <div className="hero-horizon relative z-2">
           <div
             id="hero-copy"

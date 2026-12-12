@@ -13,11 +13,9 @@
    à l’App Store. Avant le premier rendu, donc aucun bouton ne change à l’écran. */
 @custom-variant ios (html[data-ios] &);
 
-/* Posées par le même script : un téléphone Android, l'invitation au test
-   qu'il n'a pas encore fermée, et le navigateur intégré d'Instagram ou de
-   Facebook. Sans JavaScript, aucune n'existe et ces éléments restent cachés. */
+/* Posées par le même script : un téléphone Android et le navigateur intégré
+   d'Instagram ou de Facebook. Sans JavaScript, aucune n'existe et ces éléments restent cachés. */
 @custom-variant android (html[data-android] &);
-@custom-variant android-beta-invite (html[data-android]:not([data-android-beta-dismissed]) &);
 @custom-variant in-app (html[data-in-app] &);
 
 @theme {

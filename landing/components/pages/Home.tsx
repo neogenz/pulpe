@@ -29,7 +29,6 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
         <Hero
           dict={home.hero}
           yearBoardDict={home.yearBoard}
-          androidBetaDict={dict.androidBeta.banner}
           appStoreLabel={dict.common.appStoreCta}
           locale={locale}
         />

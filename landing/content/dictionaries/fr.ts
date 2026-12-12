@@ -150,6 +150,10 @@ const fr = {
       screenAlt:
         "En décembre, il reste 1’289.50 CHF à dépenser et cinq opérations à pointer.",
       screenCaption: "Un autre budget sur iPhone",
+      webScreenCaption: "Un autre budget, sur ordinateur et sur iPhone",
+      webPhoneCaption: "Un autre budget dans l’app web",
+      webScreenAlt:
+        "Pulpe dans le navigateur. En décembre, il reste 8’760.49 CHF à dépenser et trois prévisions sur quinze sont pointées.",
       steps: [
         {
           title: "Crée ton mois type",
@@ -480,13 +484,6 @@ const fr = {
   },
 
   androidBeta: {
-    banner: {
-      ariaLabel: "Test de l’app Android",
-      title: "L’app Android arrive.",
-      text: "Aide-moi à la tester avant sa sortie.",
-      cta: "Je teste",
-      dismiss: "Fermer l’invitation",
-    },
     metaTitle: "Tester Pulpe sur Android",
     metaDescription:
       "Rejoins le test de l’app Pulpe pour Android en deux étapes. Gratuit, deux minutes, et tu le quittes quand tu veux.",
