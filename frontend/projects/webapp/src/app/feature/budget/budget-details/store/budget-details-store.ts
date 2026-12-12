@@ -252,6 +252,11 @@ export class BudgetDetailsStore {
   readonly #searchText = signal('');
   readonly searchText = this.#searchText.asReadonly();
 
+  // Kept here, not in the section: the grid is rebuilt on each month switch and
+  // a category the user folded would otherwise reopen.
+  readonly #collapsedSections = signal<ReadonlySet<string>>(new Set());
+  readonly collapsedSections = this.#collapsedSections.asReadonly();
+
   constructor() {
     effect(() => {
       this.#storage.set(
@@ -774,6 +779,15 @@ export class BudgetDetailsStore {
 
   setIsShowingOnlyUnchecked(value: boolean): void {
     this.#isShowingOnlyUnchecked.set(value);
+  }
+
+  setSectionExpanded(title: string, expanded: boolean): void {
+    this.#collapsedSections.update((current) => {
+      const next = new Set(current);
+      if (expanded) next.delete(title);
+      else next.add(title);
+      return next;
+    });
   }
 
   setSearchText(value: string): void {

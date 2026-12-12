@@ -201,7 +201,6 @@ interface AnimatingForecast {
               <div
                 class="relative overflow-hidden flex items-center gap-3 p-3 rounded-2xl"
                 [class.checking]="isChecking"
-                [class.folds]="isChecking && forecasts().length < maxVisible"
                 animate.enter="pulpe-item-enter"
                 (animationend)="onExitAnimationEnd(forecast.id, $event)"
                 data-testid="dashboard-forecasts-row"
@@ -417,27 +416,23 @@ interface AnimatingForecast {
         opacity: 1;
         transform: translateX(0);
         block-size: auto;
+        padding-block: 0.75rem;
+        margin-block: 0;
       }
       70% {
         opacity: 0;
         transform: translateX(1rem);
         block-size: auto;
+        padding-block: 0.75rem;
+        margin-block: 0;
       }
       100% {
         opacity: 0;
         transform: translateX(1rem);
-        block-size: var(--exit-block-size, auto);
-        padding-block: var(--exit-padding-block, 0.75rem);
-        margin-block: var(--exit-margin-block, 0);
+        block-size: 0;
+        padding-block: 0;
+        margin-block: -0.125rem;
       }
-    }
-
-    // With more forecasts than fit, the next one replaces the leaving row when
-    // it goes: the row keeps its height so the card does not bounce.
-    .folds {
-      --exit-block-size: 0;
-      --exit-padding-block: 0;
-      --exit-margin-block: -0.125rem;
     }
 
     .checking {
@@ -553,8 +548,6 @@ export class DashboardUncheckedForecasts {
     });
   }
 
-  protected readonly maxVisible = MAX_VISIBLE_FORECASTS;
-
   protected readonly displayedForecasts = computed(() => {
     const list = this.forecasts();
     const animating = this.#animatingOut();
@@ -638,7 +631,8 @@ export class DashboardUncheckedForecasts {
     event: AnimationEvent,
   ): void {
     if (event.target !== event.currentTarget) return;
-    if (event.animationName !== EXIT_ANIMATION_NAME) return;
+    // Angular scopes component keyframes: the runtime name is prefixed.
+    if (!event.animationName.endsWith(EXIT_ANIMATION_NAME)) return;
     this.#removeGhost(forecastId);
   }
 

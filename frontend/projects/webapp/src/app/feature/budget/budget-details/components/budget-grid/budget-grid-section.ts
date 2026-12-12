@@ -1,6 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 
 /**
  * Collapsible section group for budget categories
@@ -19,7 +26,9 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatExpansionModule, MatIconModule],
   template: `
     <mat-expansion-panel
-      [expanded]="true"
+      [expanded]="expanded()"
+      (opened)="store.setSectionExpanded(title(), true)"
+      (closed)="store.setSectionExpanded(title(), false)"
       class="!bg-transparent !shadow-none !rounded-corner-large"
     >
       <mat-expansion-panel-header
@@ -58,4 +67,9 @@ export class BudgetGridSection {
   readonly title = input.required<string>();
   readonly icon = input.required<string>();
   readonly itemCount = input.required<number>();
+
+  protected readonly store = inject(BudgetDetailsStore);
+  protected readonly expanded = computed(
+    () => !this.store.collapsedSections().has(this.title()),
+  );
 }

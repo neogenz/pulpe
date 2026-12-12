@@ -15,7 +15,6 @@ import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-savings-goals-list-page',
-  hostDirectives: [ListSettleDirective],
   imports: [
     MatButtonModule,
     MatIconModule,
@@ -23,6 +22,7 @@ import { ListSettleDirective } from '@ui/list-settle';
     BaseLoading,
     StateCard,
     SavingsGoalCard,
+    ListSettleDirective,
   ],
   template: `
     <div
@@ -83,6 +83,7 @@ import { ListSettleDirective } from '@ui/list-settle';
             />
           } @else {
             <div
+              pulpeListSettle
               class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
               data-testid="savings-goals-list"
               data-tour="savings-goals-list"
