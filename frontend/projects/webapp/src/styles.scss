@@ -407,6 +407,41 @@ body {
   }
 }
 
+// Rows added or removed in place: applied through animate.enter / animate.leave.
+// Reduced motion keeps the fade and drops the movement.
+.pulpe-item-enter {
+  animation: pulpe-fade-rise var(--pulpe-motion-base)
+    var(--pulpe-ease-emphasized) both;
+}
+
+.pulpe-item-leave {
+  animation: pulpe-item-leave var(--pulpe-motion-fast) var(--pulpe-ease-exit)
+    both;
+}
+
+@keyframes pulpe-item-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulpe-item-enter {
+    animation-name: pulpe-fade-in;
+  }
+
+  .pulpe-item-leave {
+    animation-name: pulpe-fade-out;
+  }
+}
+
+@keyframes pulpe-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

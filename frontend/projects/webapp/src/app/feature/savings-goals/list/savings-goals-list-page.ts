@@ -86,7 +86,11 @@ import { SavingsGoalCard } from '../components/savings-goal-card';
               data-tour="savings-goals-list"
             >
               @for (goal of store.goals(); track goal.id) {
-                <pulpe-savings-goal-card [goal]="goal" />
+                <pulpe-savings-goal-card
+                  [goal]="goal"
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
+                />
               }
             </div>
           }

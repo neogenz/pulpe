@@ -28,6 +28,8 @@ import { TemplateCard } from './template-card';
         @for (template of templates(); track template.id) {
           <pulpe-template-card
             [template]="template"
+            animate.enter="pulpe-item-enter"
+            animate.leave="pulpe-item-leave"
             data-testid="template-card"
           />
         }

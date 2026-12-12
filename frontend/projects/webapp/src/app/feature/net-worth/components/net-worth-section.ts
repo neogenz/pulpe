@@ -123,7 +123,10 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
       @if (!collapsed()) {
         <ul class="m-0 list-none p-0">
           @for (asset of assets(); track asset.id) {
-            <li>
+            <li
+              animate.enter="pulpe-item-enter"
+              animate.leave="pulpe-item-leave"
+            >
               <pulpe-net-worth-asset-row
                 [asset]="asset"
                 [baseCurrency]="baseCurrency()"
