@@ -8,6 +8,7 @@ export const ANGULAR_APP_URL = process.env.NEXT_PUBLIC_ANGULAR_APP_URL || "";
 export const SCROLL_SENTINEL_ID = "scroll-sentinel";
 export const MOBILE_NAV_ID = "mobile-nav";
 export const MOBILE_NAV_PANEL_ID = "mobile-nav-panel";
+export const HERO_CTA_ID = "hero-cta";
 export const DESKTOP_BREAKPOINT_PX = 1024;
 export const GITHUB_URL = "https://github.com/neogenz/pulpe";
 export const IOS_APP_URL = "https://apps.apple.com/app/pulpe/id6758464920";
@@ -24,8 +25,6 @@ export const ANDROID_BETA_OPT_IN_URL =
   "https://play.google.com/apps/testing/app.pulpe.android";
 export const ANDROID_PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=app.pulpe.android";
-// Read by the head script before first paint, written by the banner's close button.
-export const ANDROID_BETA_DISMISSED_KEY = "pulpe-android-beta-dismissed";
 // L'adresse du serveur MCP, celle qu'un assistant reçoit telle quelle. Le
 // tutoriel l'affiche et la commande du terminal la reprend : une seule source
 // évite qu'un des deux reste sur une ancienne adresse.

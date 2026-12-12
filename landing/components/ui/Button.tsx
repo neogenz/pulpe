@@ -38,13 +38,13 @@ const SIZE_STYLES = {
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-white shadow-[0_4px_14px_rgba(0,110,37,0.28)] active:shadow-[0_2px_8px_rgba(0,110,37,0.24)] active:scale-[0.96] md:hover:-translate-y-0.5 md:hover:bg-primary-hover",
+    "bg-primary text-on-primary shadow-[0_4px_14px_rgba(0,110,37,0.28)] active:shadow-[0_2px_8px_rgba(0,110,37,0.24)] active:scale-[0.96] md:hover:-translate-y-0.5 md:hover:bg-primary-hover",
   secondary:
     "bg-surface text-text border border-text/10 hover:bg-surface-alt active:scale-[0.96]",
   ghost:
     "bg-transparent text-primary hover:bg-primary/5 underline-offset-4 hover:underline",
   inverse:
-    "bg-white text-primary shadow-[0_4px_18px_rgba(0,60,20,0.16)] active:scale-[0.96] md:hover:-translate-y-0.5 md:hover:bg-white/90",
+    "bg-on-panel text-panel shadow-[0_4px_18px_rgba(0,60,20,0.16)] active:scale-[0.96] md:hover:-translate-y-0.5 md:hover:bg-on-panel/90",
 };
 
 export const Button = memo(function Button({

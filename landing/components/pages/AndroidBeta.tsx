@@ -35,13 +35,13 @@ function Step({
   visual: ReactNode;
 }) {
   return (
-    <li className="grid items-center gap-10 rounded-[var(--radius-large)] bg-surface p-6 shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-black/5 sm:p-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-12">
+    <li className="grid items-center gap-10 rounded-[var(--radius-large)] bg-surface p-6 shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-text/5 sm:p-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-12">
       <div>
         <div className="flex items-start gap-4">
           {/* The `ol` already announces the number. */}
           <span
             aria-hidden="true"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-white"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-on-primary"
           >
             {number}
           </span>
@@ -76,7 +76,7 @@ export function AndroidBeta({
     <>
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
       >
         {dict.common.skipToContent}
       </a>
@@ -84,7 +84,7 @@ export function AndroidBeta({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(8rem+env(safe-area-inset-top))] md:pb-14 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[8rem] md:pb-14 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-4xl">
               <h1 className="balance text-[clamp(2.5rem,7vw,4.25rem)] font-extrabold leading-[1.02] tracking-[-0.04em] text-text">
