@@ -6,18 +6,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { StepGuide } from '@ui/step-guide';
 import {
   INTRO_SAMPLE,
   INTRO_STEPS,
@@ -40,20 +36,28 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
  */
 @Component({
   selector: 'pulpe-net-worth-intro-dialog',
-  imports: [
-    MatDialogModule,
-    MatButtonModule,
-    MatIconModule,
-    TranslocoPipe,
-    AppCurrencyPipe,
-  ],
+  imports: [StepGuide, MatIconModule, TranslocoPipe, AppCurrencyPipe],
   host: { 'data-testid': 'net-worth-intro-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mat-dialog-content class="!pt-6">
-      <div class="scene" aria-hidden="true">
-        <!-- One branch per step: the step's DOM is rebuilt, so its CSS animations replay. -->
-        @switch (stepName()) {
+    <pulpe-step-guide
+      [(step)]="step"
+      [count]="steps.length"
+      [primaryLabel]="'netWorth.intro.actions.' + action() | transloco"
+      [skipLabel]="
+        action() === 'next' ? ('netWorth.intro.later' | transloco) : null
+      "
+      [description]="
+        'netWorth.intro.steps.' + stepName() + '.scene'
+          | transloco: sceneParams()
+      "
+      testIdPrefix="net-worth-intro"
+      [focusPrimary]="true"
+      (completed)="onCompleted()"
+      (skipped)="close(undefined)"
+    >
+      <ng-template #scene let-index>
+        @switch (steps[index]) {
           @case ('overview') {
             <div class="flex items-center justify-between gap-2">
               <span class="text-label-large text-on-surface-variant">{{
@@ -183,92 +187,24 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             </p>
           }
         }
-      </div>
-      <p class="sr-only">
-        {{
-          'netWorth.intro.steps.' + stepName() + '.scene'
-            | transloco: sceneParams()
-        }}
-      </p>
-
-      <h2
-        id="net-worth-intro-title"
-        class="rise m-0 mt-6 text-headline-small font-bold"
-        style="--i: 2"
-      >
-        {{ 'netWorth.intro.steps.' + stepName() + '.title' | transloco }}
-      </h2>
-      <p
-        class="rise m-0 mt-2 text-body-large text-on-surface-variant"
-        style="--i: 2"
-      >
-        {{ 'netWorth.intro.steps.' + stepName() + '.body' | transloco }}
-      </p>
-    </mat-dialog-content>
-
-    <mat-dialog-actions class="flex-wrap !px-6 !pb-6 gap-2">
-      <div class="step-dots mr-auto flex gap-1.5" aria-hidden="true">
-        @for (name of steps; track name; let i = $index) {
-          <span class="step-dot" [class.step-dot-current]="i === step()"></span>
-        }
-      </div>
-      @if (action() === 'next') {
-        <button
-          matButton
-          (click)="close(undefined)"
-          data-testid="net-worth-intro-later-button"
-        >
-          {{ 'netWorth.intro.later' | transloco }}
-        </button>
-      }
-      <button
-        matButton="filled"
-        cdkFocusInitial
-        (click)="onPrimary()"
-        data-testid="net-worth-intro-primary-button"
-      >
-        {{ 'netWorth.intro.actions.' + action() | transloco }}
-      </button>
-    </mat-dialog-actions>
+      </ng-template>
+      <ng-template #title let-index>
+        {{ 'netWorth.intro.steps.' + steps[index] + '.title' | transloco }}
+      </ng-template>
+      <ng-template #body let-index>
+        {{ 'netWorth.intro.steps.' + steps[index] + '.body' | transloco }}
+      </ng-template>
+    </pulpe-step-guide>
   `,
   styles: `
     :host {
       display: block;
+      /* Flat: the dialog already floats, so the card sets itself apart by tone, not by a shadow */
+      --step-guide-scene-background: var(--mat-sys-surface-container-lowest);
+      --step-guide-scene-border: var(--mat-sys-outline-variant);
     }
-    /* Full screen on a phone: the content takes the height, so the actions sit at the bottom */
     :host-context(.full-screen-dialog) {
-      position: relative;
-      display: flex;
-      flex-direction: column;
       height: 100%;
-      padding-top: 2.5rem;
-      box-sizing: border-box;
-      mat-dialog-content {
-        flex: 1;
-        max-height: none;
-      }
-      /* Same layout as the phone apps: the dots centred above a full-width primary button,
-         « Plus tard » at the top so the bottom does not move when it goes away */
-      mat-dialog-actions {
-        position: static;
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .step-dots {
-        margin: 0 auto 0.5rem;
-      }
-      [data-testid='net-worth-intro-later-button'] {
-        position: absolute;
-        top: 0.5rem;
-        right: 0.5rem;
-      }
-    }
-    /* Flat: the dialog already floats, so the card sets itself apart by tone, not by a shadow */
-    .scene {
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--pulpe-surface-radius-card);
-      background: var(--mat-sys-surface-container-lowest);
-      padding: 1.25rem;
     }
     .example {
       border-radius: var(--mat-sys-corner-small);
@@ -352,17 +288,6 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       border: 1px dashed var(--mat-sys-outline);
       border-radius: var(--mat-sys-corner-medium);
       padding: 0.625rem 0.75rem;
-    }
-    .step-dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: var(--mat-sys-corner-full);
-      background: var(--mat-sys-outline-variant);
-      transition: width 0.3s var(--ease);
-    }
-    .step-dot-current {
-      width: 1.375rem;
-      background: var(--mat-sys-primary);
     }
     .swap {
       display: grid;
@@ -475,9 +400,6 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       .swap-out {
         animation: fade-out 0.01s forwards;
       }
-      .step-dot {
-        transition: none;
-      }
     }
   `,
 })
@@ -542,13 +464,8 @@ export class NetWorthIntroDialog {
     });
   }
 
-  protected onPrimary(): void {
-    const action = this.action();
-    if (action === 'next') {
-      this.step.update((step) => step + 1);
-      return;
-    }
-    this.close(action === 'add' ? 'add' : 'close');
+  protected onCompleted(): void {
+    this.close(this.action() === 'add' ? 'add' : 'close');
   }
 
   protected close(result: NetWorthIntroResult): void {

@@ -49,7 +49,7 @@ describe('NetWorthIntroDialog', () => {
 
   async function tapPrimary(times = 1): Promise<void> {
     for (let i = 0; i < times; i++) {
-      byTestId('net-worth-intro-primary-button')?.click();
+      byTestId('net-worth-intro-primary')?.click();
       fixture.detectChanges();
       await fixture.whenStable();
     }
@@ -71,11 +71,11 @@ describe('NetWorthIntroDialog', () => {
 
   it('should walk the three steps and drop « Plus tard » on the last one', async () => {
     await setup({ source: 'auto', isEmpty: false });
-    expect(byTestId('net-worth-intro-later-button')).not.toBeNull();
+    expect(byTestId('net-worth-intro-skip')).not.toBeNull();
 
     await tapPrimary(2);
 
-    expect(byTestId('net-worth-intro-later-button')).toBeNull();
+    expect(byTestId('net-worth-intro-skip')).toBeNull();
     expect(close).not.toHaveBeenCalled();
   });
 

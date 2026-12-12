@@ -122,7 +122,7 @@ describe('SeparatedGuideDialog', () => {
 
     for (const [index, [title, body, primary, dots]] of expected.entries()) {
       expect(text(fixture.nativeElement.querySelector('h2'))).toBe(title);
-      expect(text(fixture.nativeElement.querySelector('p.body-text'))).toBe(
+      expect(text(fixture.nativeElement.querySelector('p.sentence'))).toBe(
         body,
       );
       expect(text(byTestId('separated-guide-primary'))).toBe(primary);

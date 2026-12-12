@@ -4,6 +4,8 @@
     "cancel": "Annulla",
     "close": "Chiudi",
     "back": "Indietro",
+    "replayAnimation": "Riproduci di nuovo l'animazione",
+    "stepOf": "Passo {{ step }} di {{ total }}",
     "delete": "Elimina",
     "edit": "Modifica",
     "more": "Altre opzioni",
@@ -1148,7 +1150,6 @@
         "skip": "Salta",
         "next": "Avanti",
         "start": "Confronta ora",
-        "stepOf": "Passo {{ step }} di 3",
         "scenes": {
           "compare": {
             "title": "Verifica che Pulpe e la tua banca dicano la stessa cosa",
@@ -1777,7 +1778,6 @@
       "next": "Avanti",
       "skip": "Salta",
       "done": "Capito",
-      "stepOf": "Passo {{ step }} di 3",
       "help": "Come funziona?",
       "sample": {
         "account": "Conto cointestato",

@@ -13,4 +13,5 @@ export * from './financial-summary/financial-summary';
 export * from './language-selector';
 export * from './loading-button';
 export * from './search-bar';
+export * from './step-guide';
 export * from './transaction-display';

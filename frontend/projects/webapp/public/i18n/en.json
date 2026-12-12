@@ -4,6 +4,8 @@
     "cancel": "Cancel",
     "close": "Close",
     "back": "Back",
+    "replayAnimation": "Replay the animation",
+    "stepOf": "Step {{ step }} of {{ total }}",
     "delete": "Delete",
     "edit": "Edit",
     "more": "More options",
@@ -1148,7 +1150,6 @@
         "skip": "Skip",
         "next": "Next",
         "start": "Compare now",
-        "stepOf": "Step {{ step }} of 3",
         "scenes": {
           "compare": {
             "title": "Check that Pulpe and your bank say the same thing",
@@ -1777,7 +1778,6 @@
       "next": "Next",
       "skip": "Skip",
       "done": "Got it",
-      "stepOf": "Step {{ step }} of 3",
       "help": "How does it work?",
       "sample": {
         "account": "Joint account",

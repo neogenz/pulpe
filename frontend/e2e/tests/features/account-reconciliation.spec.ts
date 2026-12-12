@@ -145,8 +145,16 @@ const VIEWPORTS = [
 const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
 // About what Safari leaves on an iPhone SE once its bars are drawn.
 const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
+// The sizes PUL-398 requires the guide to fit.
+const GUIDE_VIEWPORTS = [
+  ...VIEWPORTS,
+  { name: 'laptop', width: 1280, height: 720 },
+  { name: 'phone 560', width: 375, height: 560 },
+  SHORT_DESKTOP,
+  SHORT_PHONE,
+];
 
-for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
+for (const viewport of GUIDE_VIEWPORTS) {
   test(`guides the first comparison, then goes straight to step 1 (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -172,6 +180,14 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
       await expect(page.getByTestId('reconcile-guide-primary')).toBeInViewport({
         ratio: 1,
       });
+      // Retour comes from scene 2 on and stays in view with the main button.
+      if (scene === 0) {
+        await expect(page.getByTestId('reconcile-guide-back')).toHaveCount(0);
+      } else {
+        await expect(page.getByTestId('reconcile-guide-back')).toBeInViewport({
+          ratio: 1,
+        });
+      }
       const [frameBox, drawingBox] = await Promise.all([
         frame.boundingBox(),
         frame.locator(':scope > *').boundingBox(),
@@ -226,6 +242,35 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
   });
 }
 
+test('goes back a scene and replays it, with Rejouer once the animation is done', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 2 sur 3',
+  );
+
+  await page.getByTestId('reconcile-guide-back').click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 1 sur 3',
+  );
+  await expect(page.getByTestId('reconcile-guide-back')).toHaveCount(0);
+
+  const replay = page.getByRole('button', { name: "Rejouer l'animation" });
+  await expect(replay).toBeVisible();
+  await replay.click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 1 sur 3',
+  );
+  await expect(replay).toBeVisible();
+});
+
 test('shows each guide scene at its final state at once under reduced motion', async ({
   authenticatedPage: page,
   currentMonthPage,
@@ -234,6 +279,9 @@ test('shows each guide scene at its final state at once under reduced motion', a
   await currentMonthPage.goto();
   await page.getByTestId('hero-reconcile-button').click();
   const scene = page.getByTestId('reconcile-guide-scene');
+  await expect(
+    page.getByRole('button', { name: "Rejouer l'animation" }),
+  ).toHaveCount(0);
   await expect(scene.locator('.differs')).toHaveCSS('animation-name', 'none');
   await page.getByTestId('reconcile-guide-primary').click();
   await page.getByTestId('reconcile-guide-primary').click();

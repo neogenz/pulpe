@@ -4,6 +4,8 @@
     "cancel": "Abbrechen",
     "close": "Schliessen",
     "back": "Zurück",
+    "replayAnimation": "Animation wiederholen",
+    "stepOf": "Schritt {{ step }} von {{ total }}",
     "delete": "Löschen",
     "edit": "Ändern",
     "more": "Weitere Optionen",
@@ -1148,7 +1150,6 @@
         "skip": "Überspringen",
         "next": "Weiter",
         "start": "Jetzt vergleichen",
-        "stepOf": "Schritt {{ step }} von 3",
         "scenes": {
           "compare": {
             "title": "Prüfe, ob Pulpe und deine Bank dasselbe sagen",
@@ -1777,7 +1778,6 @@
       "next": "Weiter",
       "skip": "Überspringen",
       "done": "Verstanden",
-      "stepOf": "Schritt {{ step }} von 3",
       "help": "Wie funktioniert das?",
       "sample": {
         "account": "Gemeinschaftskonto",
