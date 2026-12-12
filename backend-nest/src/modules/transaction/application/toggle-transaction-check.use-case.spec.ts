@@ -19,6 +19,7 @@ const checkedEntity: Transaction = {
   budgetId: 'budget-1',
   budgetLineId: null,
   accountId: null,
+  assetId: null,
   name: 'Restaurant',
   amount: 50,
   originalAmount: null,

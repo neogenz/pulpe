@@ -299,6 +299,7 @@ describe('SupabaseAssetRepository', () => {
             id: 'restaurant',
             name: 'restaurant',
             accountId: 'compte-courant',
+            assetId: null,
             kind: 'expense',
             amount: 80,
             checkedAt: CHECKED,
@@ -307,6 +308,35 @@ describe('SupabaseAssetRepository', () => {
       });
       expect(rpc.argsOf('rpc')).toEqual([
         [{ p_since: SINCE, p_asset_id: undefined }],
+      ]);
+    });
+
+    it('keeps free movements linked by asset_id alone (account_id null) (PUL-396)', async () => {
+      const rpc = query(() => ({
+        data: [
+          movementRow('free', 'versement', 500, {
+            kind: 'saving',
+            account_id: null,
+            asset_id: 'pilier-3a',
+          }),
+        ],
+        error: null,
+      }));
+      const { repo } = createRepository({
+        'rpc:list_asset_movements_for': [rpc],
+      });
+
+      const result = await repo.findMovementsSince(SINCE, 'pilier-3a');
+      expect(result.freeMovements).toEqual([
+        {
+          id: 'versement',
+          name: 'versement',
+          accountId: null,
+          assetId: 'pilier-3a',
+          kind: 'saving',
+          amount: 500,
+          checkedAt: CHECKED,
+        },
       ]);
     });
 
@@ -513,6 +543,16 @@ describe('SupabaseAssetRepository', () => {
             id: 'pharmacie',
             kind: 'expense',
             amount: 'enc:40',
+            account_id: 'cc',
+            asset_id: null,
+            checked_at: null,
+          },
+          {
+            id: 'versement',
+            kind: 'saving',
+            amount: 'enc:500',
+            account_id: null,
+            asset_id: 'cc',
             checked_at: null,
           },
         ],
@@ -548,7 +588,20 @@ describe('SupabaseAssetRepository', () => {
           },
         ],
         freeMovements: [
-          { kind: 'expense', amount: 40, accountId: 'cc', checkedAt: null },
+          {
+            kind: 'expense',
+            amount: 40,
+            accountId: 'cc',
+            assetId: null,
+            checkedAt: null,
+          },
+          {
+            kind: 'saving',
+            amount: 500,
+            accountId: null,
+            assetId: 'cc',
+            checkedAt: null,
+          },
         ],
       });
     });
@@ -575,7 +628,8 @@ describe('SupabaseAssetRepository', () => {
       expect(free.argsOf('select')[0]?.[0]).toContain(innerBudget);
       expect(lines.argsOf('eq')).toEqual(period);
       expect(lines.argsOf('or')).toEqual([['account_id.eq.cc,asset_id.eq.cc']]);
-      expect(free.argsOf('eq')).toEqual([...period, ['account_id', 'cc']]);
+      expect(free.argsOf('eq')).toEqual(period);
+      expect(free.argsOf('or')).toEqual([['account_id.eq.cc,asset_id.eq.cc']]);
       expect(free.argsOf('is')).toEqual([['budget_line_id', null]]);
       expect(lines.argsOf('order')).toEqual([['id', { ascending: true }]]);
       expect(free.argsOf('order')).toEqual([['id', { ascending: true }]]);

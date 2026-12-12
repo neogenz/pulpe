@@ -53,6 +53,7 @@ import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-sour
 import {
   injectBaseAmount,
   injectMovementEffect,
+  injectSeparatedAccountName,
   MOVEMENT_EFFECT_BLOCK_ID,
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
@@ -199,6 +200,7 @@ interface EditBudgetLineModel {
             />
           }
           <pulpe-account-picker-field
+            [kind]="model().kind"
             [value]="model().accountId"
             [counterpartId]="model().kind === 'income' ? model().assetId : null"
             [linkedId]="model().assetId"
@@ -207,6 +209,7 @@ interface EditBudgetLineModel {
           <pulpe-movement-effect-block
             [effect]="effect()"
             [isIncome]="model().kind === 'income'"
+            [separatedAccountName]="separatedAccountName()"
           />
           <pulpe-tag-picker [control]="editForm.tagIds" />
           <!--
@@ -324,6 +327,9 @@ export class EditBudgetLineDialog {
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   readonly #month = inject(BudgetDetailsStore, { optional: true });
+  protected readonly separatedAccountName = injectSeparatedAccountName(
+    () => this.model().accountId,
+  );
   protected readonly amount = injectBaseAmount(() => this.model().money);
   protected readonly effect = injectMovementEffect(() => {
     const month = this.#month?.movementEffectMonth();

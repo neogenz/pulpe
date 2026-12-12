@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -19,24 +20,41 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { TranslocoPipe } from '@jsverse/transloco';
-import { isSameDay, startOfDay } from 'date-fns';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { formatDate, isSameDay, startOfDay } from 'date-fns';
+import { cachedResource } from 'ngx-ziflux';
+import { map } from 'rxjs';
 import {
+  getBudgetPeriodForDate,
+  isCrossSideTransfer,
   keptTransferTo,
+  movementEffect,
   nameStartsWithVowel,
+  separatedAccountIds,
   transferEffect,
   transferToHint,
   type AccountListRequest,
   type AssetHistoryTransfer,
   type AssetTransferCreate,
   type AssetTransferUpdate,
+  type TransactionCreate,
+  type TransactionKind,
   type TransferItem,
 } from 'pulpe-shared';
 import { injectNetWorthResource } from '@core/asset/net-worth';
+import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
+import {
+  CurrencyConverterService,
+  injectLiveConversionPreview,
+  StaleRateNotifier,
+  type CurrencyMetadata,
+} from '@core/currency';
+import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { MovementEffectBlock } from '@pattern/movement-effect/movement-effect-block';
 import { CurrencyInput } from '@ui/currency-input';
+import { TransactionLabelPipe } from '@ui/transaction-display';
 import { transferLabelKey } from './transfer-label';
 import type { TransferWrite } from '../services/net-worth-store';
 
@@ -62,9 +80,11 @@ export type TransferFormDialogData = {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDatepickerModule,
     MatIconModule,
     TranslocoPipe,
+    TransactionLabelPipe,
     CurrencyInput,
     AccountPickerField,
     MovementEffectBlock,
@@ -180,7 +200,7 @@ export type TransferFormDialogData = {
               emptyKey="netWorth.transfer.empty"
               labelKey="netWorth.transfer.to"
               testId="transfer-to"
-              (valueChanged)="toChoice.set($event)"
+              (valueChanged)="setTo($event)"
             />
             @if (hint(); as hint) {
               <p
@@ -192,7 +212,116 @@ export type TransferFormDialogData = {
             }
           }
 
-          <pulpe-movement-effect-block [effect]="effect()" />
+          @if (isCrossSide()) {
+            @if (isBudgetToSeparated()) {
+              <div class="flex flex-col gap-2">
+                <span class="text-body-small text-on-surface-variant">
+                  {{ 'netWorth.transfer.countedAs' | transloco }}
+                </span>
+                <mat-button-toggle-group
+                  [value]="crossSideKind()"
+                  (change)="crossSideKind.set($event.value)"
+                  hideSingleSelectionIndicator
+                  [attr.aria-label]="'netWorth.transfer.countedAs' | transloco"
+                  class="w-full"
+                  data-testid="transfer-kind-toggle"
+                >
+                  <mat-button-toggle
+                    value="saving"
+                    class="flex-1"
+                    data-testid="transfer-kind-saving"
+                  >
+                    {{ 'saving' | transactionLabel }}
+                  </mat-button-toggle>
+                  <mat-button-toggle
+                    value="expense"
+                    class="flex-1"
+                    data-testid="transfer-kind-expense"
+                  >
+                    {{ 'expense' | transactionLabel }}
+                  </mat-button-toggle>
+                </mat-button-toggle-group>
+              </div>
+            }
+
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="w-full"
+            >
+              <mat-label>{{
+                'netWorth.transfer.description' | transloco
+              }}</mat-label>
+              <input
+                matInput
+                [attr.maxlength]="descriptionMaxLength"
+                class="ph-no-capture"
+                [value]="description()"
+                (input)="onDescriptionInput($event)"
+                data-testid="transfer-description-input"
+              />
+              @if (isDescriptionTooLong()) {
+                <mat-hint
+                  class="text-error"
+                  data-testid="transfer-description-too-long"
+                >
+                  {{ 'budget.descriptionMaxLength' | transloco }}
+                </mat-hint>
+              }
+            </mat-form-field>
+
+            @if (isBudgetsLoadError()) {
+              <div
+                role="alert"
+                class="flex items-center justify-between gap-2"
+                data-testid="transfer-budgets-load-error"
+              >
+                <p class="m-0 text-body-small text-error">
+                  {{ 'budget.loadBudgetsError' | transloco }}
+                </p>
+                <button
+                  matButton
+                  type="button"
+                  (click)="reloadBudgets()"
+                  data-testid="transfer-budgets-retry-button"
+                >
+                  {{ 'common.retry' | transloco }}
+                </button>
+              </div>
+            }
+            @if (isMissingBudget()) {
+              <p
+                role="alert"
+                class="m-0 text-body-small text-error"
+                data-testid="transfer-missing-budget-error"
+              >
+                {{
+                  'netWorth.transfer.missingBudget'
+                    | transloco: { month: targetMonthLabel() }
+                }}
+              </p>
+            }
+            @if (isFxUnavailable() || fxSubmitError()) {
+              <p
+                role="alert"
+                class="m-0 text-body-small text-error"
+                data-testid="transfer-fx-error"
+              >
+                {{
+                  'netWorth.transfer.fxUnavailable'
+                    | transloco: { from: currency(), to: baseCurrency() }
+                }}
+              </p>
+            }
+          }
+
+          <pulpe-movement-effect-block
+            [effect]="effect()"
+            [isIncome]="isCrossSide() && !isBudgetToSeparated()"
+            [monthLabel]="
+              isCrossSide() && targetBudget() ? targetMonthLabel() : null
+            "
+          />
         }
       </div>
     </mat-dialog-content>
@@ -277,7 +406,12 @@ export class TransferFormDialog {
   readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #netWorth = injectNetWorthResource();
-  readonly #baseCurrency = inject(UserSettingsStore).currency;
+  readonly #budgetApi = inject(BudgetApi);
+  readonly #settings = inject(UserSettingsStore);
+  readonly #converter = inject(CurrencyConverterService);
+  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #transloco = inject(TranslocoService);
+  protected readonly baseCurrency = this.#settings.currency;
 
   protected readonly isFullScreen = this.#data.isFullScreen === true;
   readonly #stored = this.#data.transfer ?? null;
@@ -300,8 +434,14 @@ export class TransferFormDialog {
   protected readonly toChoice = signal<string | null | undefined>(
     this.#stored ? this.#stored.toAssetId : undefined,
   );
+  protected readonly crossSideKind = signal<'saving' | 'expense'>('saving');
+  readonly #customDescription = signal<string | null>(null);
+  protected readonly fxSubmitError = signal(false);
   protected readonly isConfirmingDelete = signal(false);
   protected readonly isSaving = signal(false);
+  protected readonly descriptionMaxLength = 100;
+  // One per dialog and reused on retry: a write whose answer was lost lands only once.
+  readonly #crossSideTransactionId = crypto.randomUUID();
   readonly #injector = inject(Injector);
   private readonly deleteConfirm = viewChild('deleteConfirm', {
     read: ElementRef,
@@ -330,6 +470,7 @@ export class TransferFormDialog {
           fromId: this.fromId(),
           toId: null,
           previousFromId: null,
+          allowCrossSide: !this.isEdit,
         });
   });
 
@@ -352,8 +493,143 @@ export class TransferFormDialog {
         this.fromId() === this.#storedPair?.fromId
           ? this.#storedPair?.toId
           : undefined,
+      allowCrossSide: !this.isEdit,
     }),
   );
+
+  protected readonly isCrossSide = computed(
+    () =>
+      !this.isEdit &&
+      isCrossSideTransfer(this.#assets(), this.fromId(), this.toId()),
+  );
+
+  protected readonly isBudgetToSeparated = computed(() => {
+    if (!this.isCrossSide()) return false;
+    const from = this.#assets().find((asset) => asset.id === this.fromId());
+    return from !== undefined && !from.separatedFromBudget;
+  });
+
+  readonly #effectiveCrossSideKind = computed<TransactionKind>(() =>
+    this.isBudgetToSeparated() ? this.crossSideKind() : 'income',
+  );
+
+  // An account name may be as long as a movement name: the prefix alone can overflow it.
+  readonly #defaultDescription = computed(() => {
+    const assets = this.#assets();
+    if (this.isBudgetToSeparated()) {
+      const toName =
+        assets.find((asset) => asset.id === this.toId())?.name ?? '';
+      return toName
+        ? this.#transloco
+            .translate('netWorth.transfer.label.to', { name: toName })
+            .slice(0, this.descriptionMaxLength)
+        : '';
+    }
+    const fromName =
+      assets.find((asset) => asset.id === this.fromId())?.name ?? '';
+    if (!fromName) return '';
+    const key = nameStartsWithVowel(fromName)
+      ? 'netWorth.transfer.label.fromElided'
+      : 'netWorth.transfer.label.from';
+    return this.#transloco
+      .translate(key, { name: fromName })
+      .slice(0, this.descriptionMaxLength);
+  });
+
+  protected readonly description = computed(
+    () => this.#customDescription() ?? this.#defaultDescription(),
+  );
+
+  protected readonly isDescriptionTooLong = computed(
+    () => this.description().trim().length > this.descriptionMaxLength,
+  );
+
+  readonly #targetPeriod = computed(() =>
+    getBudgetPeriodForDate(this.date(), this.#settings.payDayOfMonth()),
+  );
+
+  protected readonly targetMonthLabel = computed(() => {
+    const { year, month } = this.#targetPeriod();
+    return formatDate(new Date(year, month - 1, 1), 'MMMM yyyy', {
+      locale: dateFnsLocaleFor(this.#settings.locale(), this.baseCurrency()),
+    });
+  });
+
+  readonly #budgetsResource = cachedResource({
+    cache: this.#budgetApi.cache,
+    cacheKey: ['budget', 'list'],
+    params: () => (this.isCrossSide() ? {} : undefined),
+    loader: () => this.#budgetApi.getAllBudgets$(),
+  });
+
+  protected readonly targetBudget = computed(() => {
+    if (!this.isCrossSide()) return null;
+    const { month, year } = this.#targetPeriod();
+    return (
+      this.#budgetsResource
+        .value()
+        ?.find((budget) => budget.month === month && budget.year === year) ??
+      null
+    );
+  });
+
+  protected readonly isMissingBudget = computed(
+    () =>
+      this.isCrossSide() &&
+      this.#budgetsResource.hasValue() &&
+      this.targetBudget() === null,
+  );
+
+  protected readonly isBudgetsLoadError = computed(
+    () =>
+      this.isCrossSide() &&
+      !this.#budgetsResource.hasValue() &&
+      this.#budgetsResource.error() !== undefined,
+  );
+
+  protected reloadBudgets(): void {
+    this.#budgetsResource.reload();
+  }
+
+  readonly #targetBudgetDetails = cachedResource({
+    cache: this.#budgetApi.cache,
+    cacheKey: ({ id }: { id: string }) => ['budget', 'details', id],
+    params: () => {
+      const budget = this.targetBudget();
+      return this.isCrossSide() && budget ? { id: budget.id } : undefined;
+    },
+    loader: ({ params }) =>
+      this.#budgetApi
+        .getBudgetWithDetails$(params.id)
+        .pipe(map(toBudgetDetailsViewModel)),
+  });
+
+  readonly #fxPreview = injectLiveConversionPreview(
+    computed(() => (this.isCrossSide() ? this.amount() : null)),
+    computed(() => (this.isCrossSide() ? this.currency() : null)),
+    this.baseCurrency,
+  );
+
+  readonly #needsFx = computed(
+    () => this.isCrossSide() && this.currency() !== this.baseCurrency(),
+  );
+
+  protected readonly isFxUnavailable = computed(
+    () =>
+      this.#needsFx() &&
+      (this.amount() ?? 0) > 0 &&
+      this.#fxPreview().status === 'error',
+  );
+
+  readonly #crossSideBaseAmount = computed(() => {
+    const amount = this.amount();
+    if (amount === null || amount <= 0) return null;
+    if (!this.#needsFx()) return amount;
+    const preview = this.#fxPreview();
+    return preview.status === 'ready' || preview.status === 'fallback'
+      ? (preview.convertedAmount ?? null)
+      : null;
+  });
 
   /** A creation line, or one whose other account was deleted, only changes its amount and date. */
   protected readonly areAccountsLocked = computed(
@@ -386,7 +662,7 @@ export class TransferFormDialog {
     () =>
       this.#assets().find(
         (asset) => asset.id === (this.fromId() ?? this.toId()),
-      )?.currency ?? this.#baseCurrency(),
+      )?.currency ?? this.baseCurrency(),
   );
 
   protected readonly title = computed(() => {
@@ -406,7 +682,7 @@ export class TransferFormDialog {
 
   protected readonly hint = computed(() => {
     if (this.areAccountsLocked()) return null;
-    const hint = transferToHint(this.#assets(), this.fromId());
+    const hint = transferToHint(this.#assets(), this.fromId(), !this.isEdit);
     if (hint === null) return null;
     const from = this.#assets().find((asset) => asset.id === this.fromId());
     const elided =
@@ -459,10 +735,50 @@ export class TransferFormDialog {
     if (!worth || amount === null || (toId === null && !this.#stored)) {
       return null;
     }
+    if (this.isCrossSide()) {
+      const details = this.#targetBudgetDetails.value();
+      const baseAmount = this.#crossSideBaseAmount();
+      if (!details || baseAmount === null) return null;
+      const sections = details.separatedAccounts;
+      const fromId = this.fromId();
+      if (!fromId || !toId) return null;
+      const budgetAccountId = this.isBudgetToSeparated() ? fromId : toId;
+      const separatedAccountId = this.isBudgetToSeparated() ? toId : fromId;
+      return movementEffect({
+        ledger: {
+          budgetLines: [
+            ...details.budgetLines,
+            ...sections.flatMap((section) => section.budgetLines),
+          ],
+          transactions: [
+            ...details.transactions,
+            ...sections.flatMap((section) => section.transactions),
+          ],
+          rollover: details.rollover ?? 0,
+        },
+        separatedIds: new Set([
+          ...sections.map((section) => section.accountId),
+          ...separatedAccountIds(worth.assets),
+        ]),
+        accounts: worth.assets,
+        rates: worth.rates,
+        baseCurrency: this.baseCurrency(),
+        before: null,
+        after: {
+          type: 'transaction',
+          kind: this.#effectiveCrossSideKind(),
+          amount: baseAmount,
+          accountId: budgetAccountId,
+          assetId: separatedAccountId,
+          checkedAt: this.#instant(),
+        },
+        now: this.#instant(),
+      });
+    }
     return transferEffect({
       accounts: worth.assets,
       rates: worth.rates,
-      baseCurrency: this.#baseCurrency(),
+      baseCurrency: this.baseCurrency(),
       before: this.#storedItem(),
       after: {
         id: this.#stored?.id,
@@ -481,7 +797,7 @@ export class TransferFormDialog {
     return transferEffect({
       accounts: worth.assets,
       rates: worth.rates,
-      baseCurrency: this.#baseCurrency(),
+      baseCurrency: this.baseCurrency(),
       before: this.#storedItem(),
       after: null,
     });
@@ -489,13 +805,36 @@ export class TransferFormDialog {
 
   protected readonly canSubmit = computed(() => {
     const amount = this.amount();
-    return (
-      amount !== null &&
-      amount > 0 &&
-      (this.areAccountsLocked() ||
-        (this.fromId() !== null && this.toId() !== null))
-    );
+    if (amount === null || amount <= 0) return false;
+    if (
+      !this.areAccountsLocked() &&
+      (this.fromId() === null || this.toId() === null)
+    ) {
+      return false;
+    }
+    if (this.isCrossSide()) {
+      if (this.targetBudget() === null) return false;
+      if (this.description().trim().length === 0) return false;
+      if (this.isDescriptionTooLong()) return false;
+      if (this.isFxUnavailable()) return false;
+      if (this.#needsFx() && this.#crossSideBaseAmount() === null) {
+        return false;
+      }
+    }
+    return true;
   });
+
+  protected onDescriptionInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.#customDescription.set(value);
+  }
+
+  protected setTo(next: string | null): void {
+    this.toChoice.set(next);
+    // A typed description stays across account changes; an emptied one gives the prefilled text back.
+    this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
+    this.fxSubmitError.set(false);
+  }
 
   /** « De » changed: « Vers » follows (swap, kept or the only account offered). */
   protected setFrom(next: string | null): void {
@@ -507,9 +846,13 @@ export class TransferFormDialog {
         toId: this.toId(),
         previousFromId: previous,
         stored: this.#storedPair ?? undefined,
+        allowCrossSide: !this.isEdit,
       }),
     );
     this.fromId.set(next);
+    // A typed description stays across account changes; an emptied one gives the prefilled text back.
+    this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
+    this.fxSubmitError.set(false);
   }
 
   protected async submit(): Promise<void> {
@@ -520,6 +863,64 @@ export class TransferFormDialog {
       ? undefined
       : startOfDay(this.date()).toISOString();
     if (!stored) {
+      if (this.isCrossSide()) {
+        const budget = this.targetBudget();
+        const fromId = this.fromId();
+        const toId = this.toId();
+        if (!budget || !fromId || !toId) return;
+        this.fxSubmitError.set(false);
+        let finalAmount = amount;
+        let fxMetadata: CurrencyMetadata | null = null;
+        if (this.#needsFx()) {
+          this.isSaving.set(true);
+          this.#dialogRef.disableClose = true;
+          try {
+            const conversion = await this.#converter.convertWithMetadata(
+              amount,
+              this.currency(),
+              this.baseCurrency(),
+            );
+            finalAmount = conversion.convertedAmount;
+            fxMetadata = conversion.metadata;
+            if (conversion.fromFallback && conversion.cachedDate) {
+              this.#staleRateNotifier.notify({
+                status: 'ok',
+                value: finalAmount,
+                rateInfo: {
+                  fromFallback: true,
+                  cachedDate: conversion.cachedDate,
+                },
+              });
+            }
+          } catch {
+            this.isSaving.set(false);
+            this.#dialogRef.disableClose = false;
+            this.fxSubmitError.set(true);
+            return;
+          }
+          this.isSaving.set(false);
+          this.#dialogRef.disableClose = false;
+        }
+        const instant = this.#isToday()
+          ? new Date().toISOString()
+          : startOfDay(this.date()).toISOString();
+        const budgetAccountId = this.isBudgetToSeparated() ? fromId : toId;
+        const separatedAccountId = this.isBudgetToSeparated() ? toId : fromId;
+        const transaction: TransactionCreate = {
+          id: this.#crossSideTransactionId,
+          budgetId: budget.id,
+          name: this.description().trim(),
+          amount: finalAmount,
+          kind: this.#effectiveCrossSideKind(),
+          accountId: budgetAccountId,
+          assetId: separatedAccountId,
+          transactionDate: instant,
+          checkedAt: instant,
+          ...(fxMetadata ?? {}),
+        };
+        await this.#save({ kind: 'createCrossSide', transaction });
+        return;
+      }
       const transfer: AssetTransferCreate = {
         fromAssetId: this.fromId() as string,
         toAssetId: this.toId() as string,

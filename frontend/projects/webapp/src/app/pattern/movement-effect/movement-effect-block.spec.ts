@@ -230,5 +230,79 @@ describe('MovementEffectBlock', () => {
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       );
     });
+
+    it('renders the target month context when monthLabel is provided', () => {
+      render({
+        monthLabel: 'novembre 2026',
+        effect: {
+          available: available(6000, 1500),
+          accounts: [
+            accountLine('Compte courant', 5000, 500),
+            accountLine('3ème pilier', 20000, 24500),
+          ],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+      expect(text('[data-testid="movement-effect-month"]')).toBe(
+        'Budget · novembre 2026',
+      );
+    });
+  });
+
+  describe('separated account hors-budget note (PUL-396)', () => {
+    it('shows the explicit hors-budget note for an expense/saving on a separated account, visually and for screen readers', () => {
+      render({
+        separatedAccountName: '3ème pilier',
+        effect: {
+          available: available(6000, 6000),
+          accounts: [accountLine('3ème pilier', 20000, 19500)],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+
+      const note = text('[data-testid="movement-effect-separated-note"]');
+      expect(note).toContain('3ème pilier est séparé de ton budget');
+      expect(text('[data-testid="movement-effect-reading"]')).toContain(note);
+    });
+
+    it('shows the income-specific hors-budget note guiding towards Épargne/Dépense + Versée sur', () => {
+      render({
+        isIncome: true,
+        separatedAccountName: '3ème pilier',
+        effect: {
+          available: available(6000, 6000),
+          accounts: [accountLine('3ème pilier', 20000, 24500)],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+
+      const note = text('[data-testid="movement-effect-separated-note"]');
+      expect(note).toContain('3ème pilier est séparé de ton budget');
+      expect(note).toContain('Versée sur');
+      expect(text('[data-testid="movement-effect-reading"]')).toContain(note);
+    });
+
+    it('shows the note as soon as the separated account is chosen, before any amount, with no verdict', () => {
+      render({ separatedAccountName: '3ème pilier', effect: null });
+
+      const note = text('[data-testid="movement-effect-separated-note"]');
+      expect(note).toContain('3ème pilier est séparé de ton budget');
+      expect(text('[data-testid="movement-effect-reading"]')).toBe(note);
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-verdict"]',
+        ),
+      ).toBeNull();
+    });
+
+    it('stays empty with no amount and no separated account', () => {
+      render({ separatedAccountName: null, effect: null });
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-block"]',
+        ),
+      ).toBeNull();
+    });
   });
 });

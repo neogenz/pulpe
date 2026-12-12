@@ -46,9 +46,16 @@ final class AssetStore: StoreProtocol {
     // MARK: - Services
 
     private let service: any AssetServicing
+    private let createTransaction: @Sendable (TransactionCreate) async throws -> Transaction
 
-    init(service: any AssetServicing = AssetService.shared) {
+    init(
+        service: any AssetServicing = AssetService.shared,
+        createTransaction: @escaping @Sendable (TransactionCreate) async throws -> Transaction = {
+            try await TransactionService.shared.createTransaction($0)
+        }
+    ) {
         self.service = service
+        self.createTransaction = createTransaction
     }
 
     // MARK: - Reads
@@ -92,6 +99,21 @@ final class AssetStore: StoreProtocol {
               AccountSides.isAccountOffered(netWorth?.assets ?? [], request: .defaultAccount, accountId: id)
         else { return nil }
         return id
+    }
+
+    /// Name of `accountId` when it is separated from the budget; `nil` otherwise.
+    func separatedAccountName(for accountId: String?) -> String? {
+        guard let accountId,
+              let asset = netWorth?.assets.first(where: { $0.id == accountId }),
+              asset.separatedFromBudget
+        else { return nil }
+        return asset.name
+    }
+
+    /// Explicit « hors budget » note for a movement whose primary account is separated.
+    func separatedAccountNote(for accountId: String?, kind: TransactionKind, flagEnabled: Bool) -> String? {
+        guard flagEnabled, let name = separatedAccountName(for: accountId) else { return nil }
+        return MovementImpact.separatedAccountNote(accountName: name, kind: kind)
     }
 
     // MARK: - Smart Loading (StoreProtocol)
@@ -219,6 +241,15 @@ final class AssetStore: StoreProtocol {
 
     func createTransfer(_ data: AssetTransferCreate) async throws {
         try await write { _ = try await self.service.createTransfer(data) }
+    }
+
+    /// Records a cross-side transfer (`Budget ↔ Séparé`) as a checked free movement and refreshes
+    /// both « Mon patrimoine » and every budget store (PUL-396).
+    func createCrossSideTransfer(_ data: TransactionCreate) async throws {
+        try await write {
+            _ = try await self.createTransaction(data)
+            self.notifyBudgetDataMutation()
+        }
     }
 
     func updateTransfer(id: String, _ data: AssetTransferUpdate) async throws {

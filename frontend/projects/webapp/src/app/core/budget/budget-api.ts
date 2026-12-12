@@ -68,6 +68,25 @@ export interface CreateBudgetApiResponse {
   readonly budget: Budget;
 }
 
+/** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
+export type BudgetDetailsViewModel = {
+  transactions: Transaction[];
+  budgetLines: BudgetLine[];
+  separatedAccounts: SeparatedAccountMovements[];
+} & Budget;
+
+/** The only shape cached under `['budget', 'details', id]`: every loader of that key maps through here. */
+export function toBudgetDetailsViewModel({
+  data,
+}: BudgetDetailsResponse): BudgetDetailsViewModel {
+  return {
+    ...data.budget,
+    budgetLines: data.budgetLines,
+    transactions: data.transactions,
+    separatedAccounts: data.separatedAccounts,
+  };
+}
+
 @Service()
 export class BudgetApi {
   readonly #api = inject(ApiClient);

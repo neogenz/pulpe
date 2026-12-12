@@ -20,6 +20,8 @@ export interface Transaction {
   budgetLineId: string | null;
   /** PUL-378 : toujours nul sur un mouvement rattaché, qui suit sa prévision. */
   accountId: string | null;
+  /** PUL-396 : compte d'en face d'un mouvement libre, toujours nul si rattaché. */
+  assetId: string | null;
   name: string;
   amount: number;
   originalAmount: number | null;
@@ -56,6 +58,7 @@ export interface SpreadSourceTransaction {
   userId: string;
   budgetLineId: string | null;
   accountId: string | null;
+  assetId: string | null;
   month: number;
   year: number;
   name: string;
@@ -75,6 +78,7 @@ export interface TransactionCreateInput {
   budgetId: string;
   budgetLineId?: string | null;
   accountId?: string | null;
+  assetId?: string | null;
   name: string;
   amount: number;
   originalAmount?: number | null;
@@ -101,6 +105,7 @@ export interface TransactionCreateInput {
  */
 export interface TransactionUpdatePatch {
   accountId?: string | null;
+  assetId?: string | null;
   name?: string;
   amount?: number;
   originalAmount?: number | null;
@@ -128,6 +133,7 @@ export interface TransactionMutationContext {
   budgetId: string;
   budgetLineId: string | null;
   accountId: string | null;
+  assetId: string | null;
   kind: TransactionKind;
   amount: number;
   sourceSavingsGoalId: string | null;

@@ -12,6 +12,8 @@ struct MovementImpact: Equatable {
         let lineId: String?
         /// The « Compte » field; `nil` when the movement has none or follows its prévision's.
         var accountId: String?
+        /// The « Versée sur / Dette remboursée / Tiré de » counterpart; `nil` on allocated movements.
+        var assetId: String?
         var isChecked = false
     }
 
@@ -76,6 +78,26 @@ struct MovementImpact: Equatable {
         }
     }
 
+    /// Explicit « hors budget » note when a movement's primary account is separated (PUL-396).
+    static func separatedAccountNote(
+        accountName: String,
+        kind: TransactionKind,
+        language: SupportedLocale = AppLocale.current
+    ) -> String {
+        let locale = AppLocale.uiLocale(for: language)
+        if kind == .income {
+            return AppLocale.string(
+                // swiftlint:disable:next line_length
+                "\(accountName) est séparé de ton budget — ce mouvement reste hors budget. Pour mettre de l'argent de côté depuis ton budget, ajoute une épargne ou une dépense « Versée sur ».",
+                locale: locale
+            )
+        }
+        return AppLocale.string(
+            "\(accountName) est séparé de ton budget — ce mouvement reste hors budget.",
+            locale: locale
+        )
+    }
+
     /// What a movement typed in a form does, judged by the shared effect: `nil` when nothing is
     /// announced (no amount, or an edit that changes nothing the effect reads). `editing` is the
     /// stored movement being changed.
@@ -84,7 +106,7 @@ struct MovementImpact: Equatable {
     ) -> MovementImpact? {
         let after = MovementEffect.Item(
             type: .transaction, id: editing?.id, kind: draft.kind, amount: draft.amount,
-            accountId: draft.accountId, assetId: nil, budgetLineId: draft.lineId,
+            accountId: draft.accountId, assetId: draft.assetId, budgetLineId: draft.lineId,
             checkedAt: draft.isChecked ? (editing?.checkedAt ?? now) : nil
         )
         let drafted = ledger.storedTransactions.filter { $0.id != editing?.id } + [draftTransaction(draft, now: now)]

@@ -1699,7 +1699,10 @@
       "defaultLabel": "Compte par défaut",
       "defaultHint": "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.",
       "defaultBadge": "Par défaut",
-      "groupSeparated": "Séparés du budget"
+      "groupSeparated": "Séparés du budget",
+      "labelExpense": "Payé depuis",
+      "labelSaving": "Pris sur",
+      "labelIncome": "Reçu sur"
     },
     "detail": {
       "back": "Retour à Mon patrimoine",
@@ -1763,7 +1766,11 @@
         "fromDeleted": "Virement d'un compte supprimé",
         "creationDeleted": "Création d'un compte supprimé"
       },
-      "subtitle": "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent."
+      "subtitle": "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent.",
+      "countedAs": "Compté dans le budget comme",
+      "description": "Description",
+      "missingBudget": "Aucun budget pour {{month}} — crée ce budget ou choisis une autre date.",
+      "fxUnavailable": "Taux de change indisponible pour convertir {{from}} en {{to}} — réessaie plus tard."
     },
     "separatedGuide": {
       "next": "Suivant",
@@ -2619,6 +2626,11 @@
       "account": "{{name}}, avant {{before}}, après {{after}}.",
       "debt": "Reste dû sur {{name}}, avant {{before}}, après {{after}}."
     },
-    "included": "{{name}} : déjà compris dans ta saisie du {{date}}"
+    "included": "{{name}} : déjà compris dans ta saisie du {{date}}",
+    "monthContext": "Budget · {{month}}",
+    "separatedNote": {
+      "other": "{{name}} est séparé de ton budget — ce mouvement reste hors budget.",
+      "income": "{{name}} est séparé de ton budget — ce mouvement reste hors budget. Pour mettre de l'argent de côté depuis ton budget, ajoute une épargne ou une dépense avec « Versée sur »."
+    }
   }
 }

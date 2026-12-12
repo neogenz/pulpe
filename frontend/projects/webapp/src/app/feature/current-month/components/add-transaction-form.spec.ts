@@ -604,6 +604,54 @@ describe('AddTransactionForm', () => {
       expect(lines('movement-effect-account')).toEqual([
         'Chantier Dupont : 20’000 → 19’920',
       ]);
+      expect(lines('movement-effect-separated-note')[0]).toContain(
+        'Chantier Dupont est séparé de ton budget',
+      );
+    });
+
+    it('offers « Versée sur » for free saving/expense, hides it for income creation, and submits assetId', async () => {
+      const { fixture, component, createdSpy } = configureForm({
+        defaultAccountId: COMPTE_COURANT.id,
+        assets: [COMPTE_COURANT, CHANTIER_DUPONT],
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="counterpart-picker-select"]',
+        ),
+      ).not.toBeNull();
+
+      component['model'].update((m) => ({
+        ...m,
+        name: 'Versement 3ème pilier',
+        kind: 'saving',
+        money: { ...m.money, amount: 4500 },
+        assetId: CHANTIER_DUPONT.id,
+      }));
+      await component.submit();
+
+      expect(createdSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'saving',
+          accountId: COMPTE_COURANT.id,
+          assetId: CHANTIER_DUPONT.id,
+        }),
+      );
+
+      // Switching to income hides the counterpart picker on creation and drops assetId
+      component['model'].update((m) => ({ ...m, kind: 'income' }));
+      component['onKindChange']('income');
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="counterpart-picker-select"]',
+        ),
+      ).toBeNull();
+      expect(component['model']().assetId).toBeNull();
     });
   });
 });

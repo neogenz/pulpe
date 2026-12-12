@@ -59,6 +59,8 @@ export const transactionUpdateFromFormSchema = z
     ...baseFormFields,
     /** Absent quand le champ « Compte » n'est pas affiché : le compte est gardé. */
     accountId: z.uuid().nullable().optional(),
+    /** Absent quand le champ compte d'en face n'est pas affiché (mouvement rattaché ou retrait d'objectif). */
+    assetId: z.uuid().nullable().optional(),
   })
   .transform(
     (input): TransactionUpdate => ({
@@ -68,6 +70,7 @@ export const transactionUpdateFromFormSchema = z
       transactionDate: input.transactionDate,
       tagIds: input.tagIds,
       ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
+      ...(input.assetId !== undefined ? { assetId: input.assetId } : {}),
       ...(input.conversion ?? {}),
     }),
   );

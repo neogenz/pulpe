@@ -32,6 +32,11 @@ struct Transaction: Codable, Identifiable, Hashable, Sendable {
     /// feature, and for a movement allocated to a prévision, which follows its prévision's.
     var accountId: String?
 
+    /// Counterpart net-worth account of a free movement (« Versée sur », « Dette remboursée »,
+    /// « Tiré de », PUL-396). Absent in payloads served before the feature, and always `nil`
+    /// for a movement allocated to a prévision.
+    var assetId: String?
+
     // MARK: - Computed Properties
 
     var isChecked: Bool {
@@ -73,7 +78,8 @@ struct Transaction: Codable, Identifiable, Hashable, Sendable {
             exchangeRate: exchangeRate,
             sourceSavingsGoalId: sourceSavingsGoalId,
             sourceSavingsGoalName: sourceSavingsGoalName,
-            accountId: accountId
+            accountId: accountId,
+            assetId: assetId
         )
     }
 }
@@ -105,6 +111,8 @@ struct TransactionCreate: Encodable {
     /// Tri-state (PUL-378): `.none` omits the key (the server applies the default account),
     /// `.some(nil)` sends `null` (« Aucun »), `.some(id)` sets it.
     let accountId: String??
+    /// Counterpart net-worth account of a free movement (PUL-396).
+    let assetId: String?
 
     init(
         budgetId: String,
@@ -121,7 +129,8 @@ struct TransactionCreate: Encodable {
         exchangeRate: Decimal? = nil,
         tagIds: [String]? = nil,
         sourceSavingsGoalId: String? = nil,
-        accountId: String?? = nil
+        accountId: String?? = nil,
+        assetId: String? = nil
     ) {
         self.budgetId = budgetId
         self.budgetLineId = budgetLineId
@@ -138,6 +147,7 @@ struct TransactionCreate: Encodable {
         self.tagIds = tagIds
         self.sourceSavingsGoalId = sourceSavingsGoalId
         self.accountId = accountId
+        self.assetId = assetId
     }
 }
 
@@ -154,4 +164,6 @@ struct TransactionUpdate: Encodable {
     var tagIds: [String]?
     /// Tri-state net-worth account, same contract as `BudgetLineUpdate.assetId`.
     var accountId: String??
+    /// Tri-state counterpart account on a free movement (PUL-396).
+    var assetId: String??
 }

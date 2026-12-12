@@ -1699,7 +1699,10 @@
       "defaultLabel": "Standardkonto",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
       "defaultBadge": "Standard",
-      "groupSeparated": "Vom Budget getrennt"
+      "groupSeparated": "Vom Budget getrennt",
+      "labelExpense": "Bezahlt von",
+      "labelSaving": "Genommen von",
+      "labelIncome": "Eingegangen auf"
     },
     "detail": {
       "back": "Zurück zu Mein Vermögen",
@@ -1763,7 +1766,11 @@
         "fromDeleted": "Überweisung von einem gelöschten Konto",
         "creationDeleted": "Eröffnung eines gelöschten Kontos"
       },
-      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld."
+      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld.",
+      "countedAs": "Im Budget gezählt als",
+      "description": "Beschreibung",
+      "missingBudget": "Kein Budget für {{month}} — erstelle dieses Budget oder wähle ein anderes Datum.",
+      "fxUnavailable": "Wechselkurs zum Umrechnen von {{from}} in {{to}} nicht verfügbar — versuche es später erneut."
     },
     "separatedGuide": {
       "next": "Weiter",
@@ -2619,6 +2626,11 @@
       "account": "{{name}}, vorher {{before}}, nachher {{after}}.",
       "debt": "Noch geschuldet auf {{name}}, vorher {{before}}, nachher {{after}}."
     },
-    "included": "{{name}}: bereits in deiner Eingabe vom {{date}} enthalten"
+    "included": "{{name}}: bereits in deiner Eingabe vom {{date}} enthalten",
+    "monthContext": "Budget · {{month}}",
+    "separatedNote": {
+      "other": "{{name}} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
+      "income": "{{name}} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
+    }
   }
 }

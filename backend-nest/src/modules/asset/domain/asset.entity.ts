@@ -75,7 +75,8 @@ export interface MonthLine {
 export interface MonthFreeMovement {
   kind: TransactionKind;
   amount: number;
-  accountId: string;
+  accountId: string | null;
+  assetId?: string | null;
   checkedAt: string | null;
 }
 

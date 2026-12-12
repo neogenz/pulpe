@@ -39,11 +39,12 @@ export interface MovementLine {
   checkedReals: CheckedReal[];
 }
 
-/** A checked movement outside any prévision, with an account. */
+/** A checked movement outside any prévision, linked by its account, its counterpart, or both. */
 export interface FreeMovement {
   id: string;
   name: string;
-  accountId: string;
+  accountId: string | null;
+  assetId?: string | null;
   kind: TransactionKind;
   amount: number;
   checkedAt: string;
@@ -74,7 +75,7 @@ export interface RetainedMove {
 }
 
 /**
- * How a checked prévision moves the asset it is linked to by `assetId`: an
+ * How a checked movement moves the asset it is linked to by `assetId`: an
  * Épargne or a Dépense paid into what I own adds to it, a Revenu drawn from it
  * subtracts, a Dépense repays what I owe. Any other pairing (the database
  * refuses to link them) moves nothing.

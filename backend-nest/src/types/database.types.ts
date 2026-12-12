@@ -427,19 +427,25 @@ isOneToOne: false
                   ]
                 },"transaction": {
                   Row: {
-                    "account_id": string | null,"amount": string | null,"budget_id": string,"budget_line_id": string | null,"checked_at": string | null,"created_at": string,"exchange_rate": number | null,"id": string,"import_fingerprint": string | null,"kind": Database["public"]['Enums']["transaction_kind"],"name": string,"original_amount": string | null,"original_currency": string | null,"source_savings_goal_id": string | null,"source_savings_goal_name": string | null,"target_currency": string | null,"transaction_date": string,"updated_at": string
+                    "account_id": string | null,"amount": string | null,"asset_id": string | null,"budget_id": string,"budget_line_id": string | null,"checked_at": string | null,"created_at": string,"exchange_rate": number | null,"id": string,"import_fingerprint": string | null,"kind": Database["public"]['Enums']["transaction_kind"],"name": string,"original_amount": string | null,"original_currency": string | null,"source_savings_goal_id": string | null,"source_savings_goal_name": string | null,"target_currency": string | null,"transaction_date": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"amount"?: string | null,"budget_id": string,"budget_line_id"?: string | null,"checked_at"?: string | null,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"import_fingerprint"?: string | null,"kind": Database["public"]['Enums']["transaction_kind"],"name": string,"original_amount"?: string | null,"original_currency"?: string | null,"source_savings_goal_id"?: string | null,"source_savings_goal_name"?: string | null,"target_currency"?: string | null,"transaction_date"?: string,"updated_at"?: string
+                    "account_id"?: string | null,"amount"?: string | null,"asset_id"?: string | null,"budget_id": string,"budget_line_id"?: string | null,"checked_at"?: string | null,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"import_fingerprint"?: string | null,"kind": Database["public"]['Enums']["transaction_kind"],"name": string,"original_amount"?: string | null,"original_currency"?: string | null,"source_savings_goal_id"?: string | null,"source_savings_goal_name"?: string | null,"target_currency"?: string | null,"transaction_date"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "account_id"?: string | null,"amount"?: string | null,"budget_id"?: string,"budget_line_id"?: string | null,"checked_at"?: string | null,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"import_fingerprint"?: string | null,"kind"?: Database["public"]['Enums']["transaction_kind"],"name"?: string,"original_amount"?: string | null,"original_currency"?: string | null,"source_savings_goal_id"?: string | null,"source_savings_goal_name"?: string | null,"target_currency"?: string | null,"transaction_date"?: string,"updated_at"?: string
+                    "account_id"?: string | null,"amount"?: string | null,"asset_id"?: string | null,"budget_id"?: string,"budget_line_id"?: string | null,"checked_at"?: string | null,"created_at"?: string,"exchange_rate"?: number | null,"id"?: string,"import_fingerprint"?: string | null,"kind"?: Database["public"]['Enums']["transaction_kind"],"name"?: string,"original_amount"?: string | null,"original_currency"?: string | null,"source_savings_goal_id"?: string | null,"source_savings_goal_name"?: string | null,"target_currency"?: string | null,"transaction_date"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "transaction_account_id_fkey"
       columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "asset"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transaction_asset_id_fkey"
+      columns: ["asset_id"]
 isOneToOne: false
       referencedRelation: "asset"
       referencedColumns: ["id"]
@@ -704,6 +710,7 @@ isOneToOne: false
 { Args: { "p_budget_line_id": string }; Returns: {
               "account_id": string | null,
 "amount": string | null,
+"asset_id": string | null,
 "budget_id": string,
 "budget_line_id": string | null,
 "checked_at": string | null,
@@ -791,6 +798,7 @@ isOneToOne: false
 { Args: { "p_expected_revision": number,"p_goal_id": string,"p_tag_ids"?: (string)[],"p_transaction": Json }; Returns: {
               "account_id": string | null,
 "amount": string | null,
+"asset_id": string | null,
 "budget_id": string,
 "budget_line_id": string | null,
 "checked_at": string | null,
@@ -920,6 +928,7 @@ isOneToOne: false
 { Args: { "p_transaction_id": string }; Returns: {
               "account_id": string | null,
 "amount": string | null,
+"asset_id": string | null,
 "budget_id": string,
 "budget_line_id": string | null,
 "checked_at": string | null,
@@ -979,6 +988,7 @@ isOneToOne: false
 { Args: { "p_expected_revision": number,"p_patch": Json,"p_tag_ids"?: (string)[],"p_transaction_id": string }; Returns: {
               "account_id": string | null,
 "amount": string | null,
+"asset_id": string | null,
 "budget_id": string,
 "budget_line_id": string | null,
 "checked_at": string | null,
@@ -1031,6 +1041,7 @@ isOneToOne: false
 { Args: { "p_patch": Json,"p_tag_ids": (string)[],"p_transaction_id": string }; Returns: {
               "account_id": string | null,
 "amount": string | null,
+"asset_id": string | null,
 "budget_id": string,
 "budget_line_id": string | null,
 "checked_at": string | null,

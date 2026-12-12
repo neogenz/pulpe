@@ -18,7 +18,11 @@ import {
   TRANSACTION_REPOSITORY,
   type TransactionRepositoryPort,
 } from '../domain/ports/transaction-repository.port';
-import { assertAccountChoice } from '@common/utils/side-accounts';
+import { assetIdPatchForKind } from '@common/utils/asset-link';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -37,6 +41,27 @@ function accountPatch(
 ): Pick<TransactionUpdatePatch, 'accountId'> {
   if (accountId === undefined || context?.budgetLineId) return {};
   return { accountId };
+}
+
+/**
+ * PUL-396: absent keeps `assetId` (unless kind changed without an explicit
+ * replacement); allocated movements and savings-goal withdrawals never carry
+ * one (the withdrawal RPC payload schema is strict and rejects `asset_id`).
+ */
+function assetPatch(
+  dto: Pick<TransactionUpdate, 'kind' | 'assetId'>,
+  context: TransactionMutationContext | null,
+): Pick<TransactionUpdatePatch, 'assetId'> {
+  if (
+    !context ||
+    context.budgetLineId ||
+    context.sourceSavingsGoalId ||
+    context.sourceSavingsGoalName
+  ) {
+    return {};
+  }
+  const ruledAssetId = assetIdPatchForKind(dto.kind, context.kind, dto.assetId);
+  return ruledAssetId !== undefined ? { assetId: ruledAssetId } : {};
 }
 
 @Injectable()
@@ -92,6 +117,7 @@ export class UpdateTransactionUseCase {
 
     const patch: TransactionUpdatePatch = {
       ...accountPatch(withRate.accountId, context),
+      ...assetPatch(withRate, context),
       ...(withRate.amount !== undefined && { amount: withRate.amount }),
       ...(withRate.name !== undefined && { name: withRate.name }),
       ...(withRate.kind !== undefined && { kind: withRate.kind }),
@@ -112,6 +138,30 @@ export class UpdateTransactionUseCase {
         exchangeRate: withRate.exchangeRate,
       }),
     };
+
+    if (
+      context &&
+      !context.budgetLineId &&
+      !context.sourceSavingsGoalId &&
+      !context.sourceSavingsGoalName
+    ) {
+      await assertCounterpartChoice(
+        () => this.userRepo.findSideAccounts(),
+        {
+          kind: patch.kind ?? context.kind,
+          accountId:
+            patch.accountId !== undefined ? patch.accountId : context.accountId,
+          assetId:
+            patch.assetId !== undefined ? patch.assetId : context.assetId,
+        },
+        {
+          kind: context.kind,
+          accountId: context.accountId,
+          assetId: context.assetId,
+        },
+        { operation: 'transaction.update', userId: user.id, entityId: id },
+      );
+    }
 
     const entity = await this.updateUnderPolicy(id, patch, context, user);
 

@@ -42,9 +42,15 @@ struct AccountSidesTransferTests {
     }
 
     private func transferTo(
-        from: String?, selected: String? = nil, in accounts: [Asset] = AccountSidesTransferTests.book
+        from: String?,
+        selected: String? = nil,
+        allowCrossSide: Bool = false,
+        in accounts: [Asset] = AccountSidesTransferTests.book
     ) -> AccountChoices {
-        AccountSides.accountChoices(accounts, request: .transferTo(fromId: from, selectedId: selected))
+        AccountSides.accountChoices(
+            accounts,
+            request: .transferTo(fromId: from, selectedId: selected, allowCrossSide: allowCrossSide)
+        )
     }
 
     private func isOffered(_ accounts: [Asset], from: String, selected: String) -> Bool {
@@ -143,6 +149,48 @@ struct AccountSidesTransferTests {
         #expect(isOffered(Self.book, from: "compte-courant", selected: "ancien"))
         #expect(!isOffered(Self.book, from: "compte-courant", selected: "chantier-lyon"))
         #expect(!isOffered(Self.book, from: "compte-courant", selected: "compte-courant"))
+    }
+
+    @Test
+    func pul396_allowCrossSideOffersActiveOwnAccountsOfSameCurrencyOnBothSides() {
+        let fromBudget = transferTo(from: "compte-courant", allowCrossSide: true)
+        #expect(ids(fromBudget.own) == ["revolut"])
+        #expect(fromBudget.owe.isEmpty)
+        #expect(ids(fromBudget.separated) == ["chantier-dupont", "chantier-martin"])
+        #expect(AccountSides.transferToHint(Self.book, fromId: "compte-courant", allowCrossSide: true) == nil)
+
+        let fromSeparated = transferTo(from: "chantier-dupont", allowCrossSide: true)
+        #expect(ids(fromSeparated.own) == ["compte-courant", "revolut"])
+        #expect(fromSeparated.owe.isEmpty)
+        #expect(ids(fromSeparated.separated) == ["chantier-martin"])
+        #expect(AccountSides.transferToHint(Self.book, fromId: "chantier-dupont", allowCrossSide: true) == nil)
+
+        #expect(
+            AccountSides.transferToHint(Self.book, fromId: "chantier-lyon", allowCrossSide: true)
+                == .noOtherInCurrency(.eur)
+        )
+    }
+
+    @Test
+    func pul396_allowCrossSideKeepsCrossSideDestinationAndSwapsAcrossSides() {
+        let keptCross = AccountSides.keptTransferTo(
+            Self.book, fromId: "chantier-dupont", toId: "compte-courant",
+            previousFromId: "compte-courant", storedFromId: nil, storedToId: nil,
+            allowCrossSide: true
+        )
+        #expect(keptCross == "compte-courant")
+
+        let swappedCross = AccountSides.keptTransferTo(
+            Self.book, fromId: "chantier-dupont", toId: "chantier-dupont",
+            previousFromId: "compte-courant", storedFromId: nil, storedToId: nil,
+            allowCrossSide: true
+        )
+        #expect(swappedCross == "compte-courant")
+
+        #expect(AccountSides.isCrossSideTransfer(Self.book, fromId: "compte-courant", toId: "chantier-dupont"))
+        #expect(!AccountSides.isCrossSideTransfer(Self.book, fromId: "compte-courant", toId: "revolut"))
+        #expect(!AccountSides.isCrossSideTransfer(Self.book, fromId: "chantier-dupont", toId: "chantier-martin"))
+        #expect(!AccountSides.isCrossSideTransfer(Self.book, fromId: "compte-courant", toId: nil))
     }
 
     // MARK: - keptTransferTo

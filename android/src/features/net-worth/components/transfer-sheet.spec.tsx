@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { Asset, AssetHistoryTransfer, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
@@ -15,12 +15,76 @@ import {
 import { TransferSheet } from "./transfer-sheet";
 
 const mockCreate = { mutateAsync: jest.fn() };
+const mockCreateCrossSide = { mutateAsync: jest.fn() };
 const mockUpdate = { mutateAsync: jest.fn() };
 const mockDelete = { mutateAsync: jest.fn() };
+interface MockRead<T> {
+  isSuccess?: boolean;
+  isError?: boolean;
+  data: T | undefined;
+  refetch?: () => Promise<unknown>;
+}
+let mockPeriods: MockRead<{ id: string; month: number; year: number }[]> = {
+  isSuccess: true,
+  data: [{ id: "budget-nov", month: 11, year: 2026 }],
+};
+let mockSettings: MockRead<{ payDayOfMonth: number | null }> = {
+  data: { payDayOfMonth: 1 },
+};
+const CROSS_SIDE_ID = "00000000-0000-4000-8000-0000000000aa";
+let mockBudgetDetails = {
+  data: {
+    budget: { id: "budget-nov", rollover: 0 },
+    budgetLines: [
+      {
+        id: "line-salary",
+        budgetId: "budget-nov",
+        name: "Salaire",
+        amount: 6000,
+        kind: "income",
+        recurrence: "fixed",
+        isManuallyAdjusted: false,
+        checkedAt: null,
+        accountId: COMPTE_COURANT,
+        assetId: null,
+      },
+    ],
+    transactions: [],
+    separatedAccounts: [],
+  },
+};
+let mockRate: { data?: { rate: number }; isError: boolean } = {
+  data: { rate: 0.94 },
+  isError: false,
+};
+
 jest.mock("../net-worth-queries", () => ({
   useCreateTransfer: () => mockCreate,
+  useCreateCrossSideTransfer: () => mockCreateCrossSide,
   useUpdateTransfer: () => mockUpdate,
   useDeleteTransfer: () => mockDelete,
+}));
+jest.mock("@/core/user-settings/user-settings-queries", () => ({
+  useUserSettings: () => mockSettings,
+}));
+const mockRandomUUID = jest.fn(() => CROSS_SIDE_ID);
+jest.mock("react-native-quick-crypto", () => ({
+  randomUUID: () => mockRandomUUID(),
+}));
+const mockIsUnsavedCreate = jest.fn((_error: unknown) => false);
+jest.mock("@/features/transactions/transaction-mutations", () => ({
+  isUnsavedCreate: (error: unknown) => mockIsUnsavedCreate(error),
+}));
+jest.mock("@/features/budgets/budget-queries", () => ({
+  // Like the API, a year's read holds only that year's budgets.
+  useBudgetPeriods: (year: number | null) => ({
+    ...mockPeriods,
+    data: mockPeriods.data?.filter((budget) => budget.year === year),
+  }),
+  useBudgetDetails: () => mockBudgetDetails,
+}));
+jest.mock("@/features/account/currency-queries", () => ({
+  useCurrencyRate: () => mockRate,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
@@ -107,17 +171,33 @@ async function open(props: Partial<Parameters<typeof TransferSheet>[0]> = {}) {
 const amountField = (view: Awaited<ReturnType<typeof open>>["view"]) =>
   view.getByLabelText(/^Montant/);
 
+const twoBudgetChf = () =>
+  netWorth(
+    transferAccounts().filter(
+      (a) => a.id === COMPTE_COURANT || a.id === REVOLUT,
+    ),
+  );
+
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   mockCreate.mutateAsync.mockReset().mockResolvedValue({});
+  mockCreateCrossSide.mutateAsync.mockReset().mockResolvedValue({});
+  mockRandomUUID.mockReset().mockReturnValue(CROSS_SIDE_ID);
   mockUpdate.mutateAsync.mockReset().mockResolvedValue({});
   mockDelete.mutateAsync.mockReset().mockResolvedValue({});
+  mockPeriods = {
+    isSuccess: true,
+    data: [{ id: "budget-nov", month: 11, year: 2026 }],
+  };
+  mockSettings = { data: { payDayOfMonth: 1 } };
+  mockIsUnsavedCreate.mockReset().mockReturnValue(false);
+  mockRate = { data: { rate: 0.94 }, isError: false };
 });
 afterEach(() => jest.useRealTimers());
 
 describe("noting a transfer (CA2)", () => {
-  it("starts on the account it was noted from, with Revolut as Vers", async () => {
-    const { view } = await open();
+  it("starts on the account it was noted from, with Revolut as Vers when it is the only other CHF account", async () => {
+    const { view } = await open({ netWorth: twoBudgetChf() });
 
     expect(view.getAllByText("Noter un virement").length).toBeGreaterThan(0);
     expect(
@@ -128,7 +208,7 @@ describe("noting a transfer (CA2)", () => {
   });
 
   it("announces the two accounts and leaves the disponible alone, then sends no instant", async () => {
-    const { view, onDismiss } = await open();
+    const { view, onDismiss } = await open({ netWorth: twoBudgetChf() });
 
     await fireEvent.changeText(amountField(view), "600");
 
@@ -147,7 +227,7 @@ describe("noting a transfer (CA2)", () => {
   });
 
   it("cannot be saved without an amount", async () => {
-    const { view } = await open();
+    const { view } = await open({ netWorth: twoBudgetChf() });
 
     await fireEvent.press(view.getByText("Noter le virement"));
 
@@ -156,12 +236,19 @@ describe("noting a transfer (CA2)", () => {
 });
 
 describe("the lists and their sentences (CA4 to CA7)", () => {
-  it("CA4 swaps the two accounts when De takes the Vers, and says why the others are missing", async () => {
+  it("CA4 offers both sides on creation with no side-restriction hint, and swaps when De takes Vers", async () => {
     const { view } = await open();
     expect(
-      view.getByText(/Les comptes séparés du budget ne sont pas proposés/),
-    ).toBeTruthy();
+      view.queryByText(/Les comptes séparés du budget ne sont pas proposés/),
+    ).toBeNull();
+    expect(view.getByRole("button", { name: "Vers, Choisir" })).toBeTruthy();
+    expect(view.queryByText("Compte supprimé")).toBeNull();
 
+    await fireEvent.changeText(amountField(view), "600");
+    expect(view.queryByText("Ton disponible ne bouge pas")).toBeNull();
+
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
     await fireEvent.press(
       view.getByRole("button", { name: "De, Compte courant" }),
     );
@@ -173,9 +260,9 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
     ).toBeTruthy();
   });
 
-  it("CA5 offers no account and no way to save when nothing else shares the side", async () => {
+  it("CA5 offers no account and no way to save when nothing else shares the currency", async () => {
     const alone = transferAccounts().filter(
-      (account) => ![REVOLUT, MARTIN].includes(account.id),
+      (account) => account.id === COMPTE_COURANT || account.id === LYON,
     );
     const { view } = await open({ netWorth: netWorth(alone) });
     await fireEvent.changeText(amountField(view), "600");
@@ -184,21 +271,9 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
       name: "Vers, Aucun compte possible",
     });
     expect(field.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(view.getByText("Aucun autre compte en CHF.")).toBeTruthy();
     await fireEvent.press(view.getByText("Noter le virement"));
     expect(mockCreate.mutateAsync).not.toHaveBeenCalled();
-  });
-
-  it("CA6 names the account to draw an income from, and offers Chantier Martin", async () => {
-    const { view } = await open({ fromId: DUPONT });
-
-    expect(
-      view.getByRole("button", { name: "Vers, Chantier Martin" }),
-    ).toBeTruthy();
-    expect(
-      view.getByText(
-        "Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré de Chantier Dupont.",
-      ),
-    ).toBeTruthy();
   });
 
   it("CA7 says there is no other account in the currency", async () => {
@@ -211,9 +286,317 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
   });
 });
 
+describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
+  it("Budget → Separated: defaults to saving, switches to expense, previews month impact and creates a checked transaction", async () => {
+    const { view, onDismiss } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "4500");
+
+    expect(view.getByText("Compté comme")).toBeTruthy();
+    expect(
+      view.getByDisplayValue("Virement vers Chantier Dupont"),
+    ).toBeTruthy();
+    expect(view.getByText("Budget · novembre 2026")).toBeTruthy();
+    expect(view.getByText("Ton disponible baisse de 4’500.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 5’000.00 → 500.00")).toBeTruthy();
+    expect(
+      view.getByText("Chantier Dupont : 20’000.00 → 24’500.00"),
+    ).toBeTruthy();
+
+    await fireEvent.press(view.getByText("Dépense"));
+    await fireEvent.changeText(
+      view.getByTestId("transfer-description"),
+      "Versement 3ème pilier",
+    );
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith({
+      id: CROSS_SIDE_ID,
+      budgetId: "budget-nov",
+      name: "Versement 3ème pilier",
+      amount: 4500,
+      kind: "expense",
+      accountId: COMPTE_COURANT,
+      assetId: DUPONT,
+      transactionDate: NOW.toISOString(),
+      checkedAt: NOW.toISOString(),
+    });
+  });
+
+  it("blocks submit with an explicit message when no budget exists for the period", async () => {
+    mockPeriods = { isSuccess: true, data: [] };
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.getByText(/Aucun budget pour novembre 2026/)).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+    expect(mockCreateCrossSide.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("blocks submit with an explicit FX error when rate is unavailable for EUR accounts", async () => {
+    mockRate = { data: undefined, isError: true };
+    const eurBudget: Asset = {
+      ...transferAccounts()[0],
+      id: "eur-budget",
+      name: "Compte EUR",
+      currency: "EUR",
+      separatedFromBudget: false,
+    };
+    const eurSep = transferAccounts().find((a) => a.id === LYON)!;
+    const { view } = await open({
+      fromId: eurBudget.id,
+      netWorth: netWorth([eurBudget, eurSep]),
+    });
+    await fireEvent.changeText(amountField(view), "100");
+
+    expect(view.getByText(/Taux EUR → CHF indisponible/)).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+    expect(mockCreateCrossSide.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("books an EUR transfer in CHF and keeps the typed EUR leg", async () => {
+    const eurBudget: Asset = {
+      ...transferAccounts()[0],
+      id: "00000000-0000-4000-8000-0000000000b1",
+      name: "Compte EUR",
+      currency: "EUR",
+      separatedFromBudget: false,
+    };
+    const eurSep = transferAccounts().find((a) => a.id === LYON)!;
+    const { view, onDismiss } = await open({
+      fromId: eurBudget.id,
+      netWorth: netWorth([eurBudget, eurSep]),
+    });
+    await fireEvent.changeText(amountField(view), "100");
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 94,
+        originalAmount: 100,
+        originalCurrency: "EUR",
+        targetCurrency: "CHF",
+        exchangeRate: 0.94,
+        accountId: eurBudget.id,
+        assetId: LYON,
+      }),
+    );
+  });
+
+  it("replays the same transfer, id included, after an answer that never came", async () => {
+    let loseAnswer: (error: Error) => void = () => {};
+    mockCreateCrossSide.mutateAsync.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          loseAnswer = reject;
+        }),
+    );
+    const { view, onDismiss } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "4500");
+
+    const submit = view.getByText("Noter le virement");
+    await fireEvent.press(submit);
+    await fireEvent.press(submit);
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledTimes(1);
+    await act(async () => loseAnswer(new Error("Network request failed")));
+
+    await waitFor(() => expect(view.getByText("Réessayer")).toBeTruthy());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(view.getByText(/a peut-être déjà été enregistré/)).toBeTruthy();
+    expect(view.queryByTestId("transfer-description")).toBeNull();
+
+    await fireEvent.press(view.getByText("Réessayer"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    const [first, retry] = mockCreateCrossSide.mutateAsync.mock.calls;
+    expect(first[0]).toMatchObject({ id: CROSS_SIDE_ID, amount: 4500 });
+    expect(retry[0]).toBe(first[0]);
+  });
+
+  it("keeps a typed description when « Vers » or « De » changes, while the prefilled or emptied one follows the account", async () => {
+    const { view } = await open();
+    const description = () =>
+      view.getByTestId("transfer-description").props.value as string;
+
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${MARTIN}`));
+    expect(description()).toBe("Virement vers Chantier Martin");
+
+    await fireEvent.changeText(
+      view.getByTestId("transfer-description"),
+      "Rachat LPP",
+    );
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.press(view.getByTestId("transfer-from"));
+    await fireEvent.press(view.getByTestId(`account-${REVOLUT}`));
+    expect(description()).toBe("Rachat LPP");
+
+    await fireEvent.changeText(view.getByTestId("transfer-description"), "");
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${MARTIN}`));
+    expect(description()).toBe("Virement vers Chantier Martin");
+  });
+
+  it("gives two transfers noted one after the other two different ids", async () => {
+    mockRandomUUID
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000001")
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000002");
+    const onDismiss = jest.fn();
+    const sheet = (opening: number) => (
+      <PaperProvider>
+        <TransferSheet
+          key={opening}
+          netWorth={netWorth()}
+          fromId={COMPTE_COURANT}
+          onDismiss={onDismiss}
+        />
+      </PaperProvider>
+    );
+    const view = await render(sheet(1));
+    for (const opening of [1, 2]) {
+      // A new key mounts a fresh sheet, as the parents do on each opening.
+      if (opening === 2) await view.rerender(sheet(2));
+      await fireEvent.press(view.getByTestId("transfer-to"));
+      await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+      await fireEvent.changeText(amountField(view), "4500");
+      await fireEvent.press(view.getByText("Noter le virement"));
+      await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(opening));
+    }
+
+    const [first, second] = mockCreateCrossSide.mutateAsync.mock.calls;
+    expect(first[0].id).not.toBe(second[0].id);
+  });
+
+  it("opens the form again when the server refused the transfer and holds nothing", async () => {
+    mockIsUnsavedCreate.mockReturnValue(true);
+    mockCreateCrossSide.mutateAsync.mockRejectedValueOnce(new Error("Refused"));
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "4500");
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() =>
+      expect(
+        view.getByText("L'enregistrement a échoué. Réessaie."),
+      ).toBeTruthy(),
+    );
+    expect(view.getByTestId("transfer-description")).toBeTruthy();
+    expect(view.getByText("Noter le virement")).toBeTruthy();
+  });
+
+  it("says the budget could not be loaded and offers to retry", async () => {
+    const refetch = jest.fn().mockResolvedValue({});
+    mockPeriods = { isError: true, data: undefined, refetch };
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.getByText("On n'a pas pu charger ce budget")).toBeTruthy();
+    expect(view.queryByText(/Aucun budget pour/)).toBeNull();
+
+    await fireEvent.press(view.getByText("Réessayer"));
+
+    expect(refetch).toHaveBeenCalled();
+    await fireEvent.press(view.getByText("Noter le virement"));
+    expect(mockCreateCrossSide.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("waits for the pay day before choosing a month", async () => {
+    mockSettings = { data: undefined };
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.queryByText("Budget · novembre 2026")).toBeNull();
+    await fireEvent.press(view.getByText("Noter le virement"));
+    expect(mockCreateCrossSide.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("writes into the next month's budget on or after a pay day of the 25th", async () => {
+    jest.setSystemTime(new Date(2026, 10, 26, 10));
+    mockSettings = { data: { payDayOfMonth: 25 } };
+    mockPeriods = {
+      isSuccess: true,
+      data: [
+        { id: "budget-nov", month: 11, year: 2026 },
+        { id: "budget-dec", month: 12, year: 2026 },
+      ],
+    };
+    const { view, onDismiss } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.getByText("Budget · décembre 2026")).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ budgetId: "budget-dec" }),
+    );
+  });
+
+  it("writes a transfer of the 26 December into January's budget of the next year with a pay day of the 25th", async () => {
+    jest.setSystemTime(new Date(2026, 11, 26, 10));
+    mockSettings = { data: { payDayOfMonth: 25 } };
+    mockPeriods = {
+      isSuccess: true,
+      data: [
+        { id: "budget-dec", month: 12, year: 2026 },
+        { id: "budget-jan", month: 1, year: 2027 },
+      ],
+    };
+    const { view, onDismiss } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    expect(view.getByText("Budget · janvier 2027")).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ budgetId: "budget-jan" }),
+    );
+  });
+
+  it("cuts a prefilled description at 100 characters for a 100-character account name", async () => {
+    const longName = "N".repeat(100);
+    const accounts = transferAccounts().map((account) =>
+      account.id === DUPONT ? { ...account, name: longName } : account,
+    );
+    const { view, onDismiss } = await open({ netWorth: netWorth(accounts) });
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "1000");
+
+    const prefilled = `Virement vers ${longName}`.slice(0, 100);
+    expect(view.getByDisplayValue(prefilled)).toBeTruthy();
+    await fireEvent.press(view.getByText("Noter le virement"));
+
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    expect(mockCreateCrossSide.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ name: prefilled }),
+    );
+  });
+});
+
 describe("the day (CA10)", () => {
   it("cannot go past today", async () => {
-    const { view } = await open();
+    const { view } = await open({ netWorth: twoBudgetChf() });
 
     await fireEvent.press(view.getByLabelText(/^Date, /));
 
@@ -221,7 +604,7 @@ describe("the day (CA10)", () => {
   });
 
   it("sends the start of the 10 November and says Revolut's entry already holds it", async () => {
-    const { view } = await open();
+    const { view } = await open({ netWorth: twoBudgetChf() });
     await fireEvent.changeText(amountField(view), "600");
     await fireEvent.press(view.getByLabelText(/^Date, /));
     await fireEvent.press(view.getByText("select-10-november"));
@@ -244,7 +627,7 @@ describe("the day (CA10)", () => {
 });
 
 describe("editing and deleting a transfer (CA8, CA9)", () => {
-  it("elides the name of a separated account that starts with a vowel, never before a y", async () => {
+  it("keeps same-side hint with elision when editing a separated transfer", async () => {
     const renamed = (name: string) =>
       netWorth(
         transferAccounts().map((a) => (a.id === DUPONT ? { ...a, name } : a)),
@@ -253,11 +636,16 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
       `Les comptes de ton budget ne sont pas proposés. Pour ramener cet argent dans ton budget, ajoute un revenu tiré ${name}.`;
 
     const first = await open({
-      fromId: DUPONT,
+      fromId: undefined,
+      transfer: storedTransfer({ fromAssetId: DUPONT, toAssetId: MARTIN }),
       netWorth: renamed("Épargne projet"),
     });
     expect(first.view.getByText(text("d'Épargne projet"))).toBeTruthy();
-    const second = await open({ fromId: DUPONT, netWorth: renamed("Yuh") });
+    const second = await open({
+      fromId: undefined,
+      transfer: storedTransfer({ fromAssetId: DUPONT, toAssetId: MARTIN }),
+      netWorth: renamed("Yuh"),
+    });
     expect(second.view.getByText(text("de Yuh"))).toBeTruthy();
   });
 

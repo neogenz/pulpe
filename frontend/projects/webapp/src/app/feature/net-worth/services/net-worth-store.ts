@@ -1,21 +1,25 @@
 import { computed, inject, Service } from '@angular/core';
 import { cachedMutation } from 'ngx-ziflux';
 import { firstValueFrom } from 'rxjs';
-import type {
-  Asset,
-  AssetCategory,
-  AssetCreate,
-  AssetTransferCreate,
-  AssetTransferUpdate,
-  AssetUpdate,
-  NetWorthTotals,
+import {
+  API_ERROR_CODES,
+  type Asset,
+  type AssetCategory,
+  type AssetCreate,
+  type AssetTransferCreate,
+  type AssetTransferUpdate,
+  type AssetUpdate,
+  type NetWorthTotals,
+  type TransactionCreate,
 } from 'pulpe-shared';
+import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import {
   resolveAssetCategory,
   type CategoryChoice,
 } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
+import { BudgetApi } from '@core/budget';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
@@ -35,6 +39,7 @@ export interface AssetEditRequest {
 /** What the transfer dialog asks the store to write. */
 export type TransferWrite =
   | { kind: 'create'; transfer: AssetTransferCreate }
+  | { kind: 'createCrossSide'; transaction: TransactionCreate }
   | { kind: 'update'; id: string; updates: AssetTransferUpdate }
   | { kind: 'delete'; id: string };
 
@@ -47,6 +52,7 @@ export type TransferWrite =
 @Service({ autoProvided: false })
 export class NetWorthStore {
   readonly #api = inject(AssetApi);
+  readonly #budgetApi = inject(BudgetApi);
 
   readonly netWorth = injectNetWorthResource();
 
@@ -122,6 +128,8 @@ export class NetWorthStore {
     switch (write.kind) {
       case 'create':
         return this.addTransfer(write.transfer);
+      case 'createCrossSide':
+        return this.addCrossSideTransfer(write.transaction);
       case 'update':
         return this.updateTransfer(write.id, write.updates);
       case 'delete':
@@ -134,6 +142,23 @@ export class NetWorthStore {
       () => firstValueFrom(this.#api.createTransfer$(transfer)),
       true,
     );
+  }
+
+  /** A retry of a write whose answer was lost finds its own id already saved: that is a success. */
+  addCrossSideTransfer(transaction: TransactionCreate): Promise<void> {
+    return this.#run(async () => {
+      try {
+        await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+      } catch (error) {
+        if (
+          !isApiError(error) ||
+          error.code !== API_ERROR_CODES.TRANSACTION_ALREADY_EXISTS
+        ) {
+          throw error;
+        }
+      }
+      this.#budgetApi.cache.invalidate(['budget']);
+    }, true);
   }
 
   updateTransfer(id: string, updates: AssetTransferUpdate): Promise<void> {

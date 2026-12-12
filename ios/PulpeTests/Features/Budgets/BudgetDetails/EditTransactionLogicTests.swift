@@ -249,6 +249,74 @@ struct EditTransactionLogicTests {
         #expect(update.tagIds == [])
     }
 
+    // MARK: - Links (PUL-396)
+
+    private static func linkedBody(
+        _ tx: Transaction, kind: TransactionKind, accountId: String?, assetId: String?
+    ) throws -> [String: Any] {
+        let update = EditTransactionLogic.linking(
+            EditTransactionLogic.buildUpdate(
+                name: tx.name, amount: tx.amount, kind: kind, transactionDate: tx.transactionDate, conversion: nil
+            ),
+            editing: tx,
+            accountId: accountId,
+            assetId: assetId,
+            netWorthEnabled: true
+        )
+        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(update))
+        return try #require(object as? [String: Any])
+    }
+
+    @Test("Épargne → Dépense keeping 3ème pilier states it, so the server does not clear it")
+    func linking_kindChangeKeepingCounterpart_statesIt() throws {
+        let tx = TestDataFactory.createTransaction(kind: .saving, accountId: "courant", assetId: "pilier")
+
+        let body = try Self.linkedBody(tx, kind: .expense, accountId: "courant", assetId: "pilier")
+
+        #expect(body["kind"] as? String == "expense")
+        #expect(body["assetId"] as? String == "pilier")
+        #expect(body["accountId"] == nil)
+    }
+
+    @Test("a change of nature with no counterpart sends an explicit null")
+    func linking_kindChangeWithoutCounterpart_sendsNull() throws {
+        let tx = TestDataFactory.createTransaction(kind: .expense, accountId: "courant")
+
+        let body = try Self.linkedBody(tx, kind: .saving, accountId: "courant", assetId: nil)
+
+        #expect(body["assetId"] is NSNull)
+    }
+
+    @Test("same nature, same counterpart: the link is left out")
+    func linking_unchanged_omitsCounterpart() throws {
+        let tx = TestDataFactory.createTransaction(kind: .saving, accountId: "courant", assetId: "pilier")
+
+        let body = try Self.linkedBody(tx, kind: .saving, accountId: "courant", assetId: "pilier")
+
+        #expect(body["assetId"] == nil)
+        #expect(body["accountId"] == nil)
+    }
+
+    @Test("an edited linked Revenu sends its new origin")
+    func linking_linkedIncome_sendsTheNewOrigin() throws {
+        let tx = TestDataFactory.createTransaction(kind: .income, accountId: "courant", assetId: "pilier")
+
+        let body = try Self.linkedBody(tx, kind: .income, accountId: "courant", assetId: nil)
+
+        #expect(body["assetId"] is NSNull)
+    }
+
+    @Test("an allocated movement never states a counterpart, even across a nature change")
+    func linking_allocated_omitsCounterpart() throws {
+        let tx = TestDataFactory.createTransaction(
+            budgetLineId: "line-1", kind: .saving, accountId: "courant", assetId: "pilier"
+        )
+
+        let body = try Self.linkedBody(tx, kind: .expense, accountId: "courant", assetId: "pilier")
+
+        #expect(body["assetId"] == nil)
+    }
+
     @Test("Case 7: pure helper — repeated calls with stable inputs are deterministic")
     func shouldShowAlternateCurrency_isPure() {
         let tx = Self.makeTransaction(originalCurrency: .eur)

@@ -72,7 +72,7 @@ extension MovementEffect.Item {
     init(transaction: Transaction) {
         self.init(
             type: .transaction, id: transaction.id, kind: transaction.kind, amount: transaction.amount,
-            accountId: transaction.accountId, assetId: nil, budgetLineId: transaction.budgetLineId,
+            accountId: transaction.accountId, assetId: transaction.assetId, budgetLineId: transaction.budgetLineId,
             checkedAt: transaction.checkedAt
         )
     }

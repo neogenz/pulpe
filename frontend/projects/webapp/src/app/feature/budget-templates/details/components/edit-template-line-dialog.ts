@@ -52,6 +52,7 @@ import {
 } from '@pattern/account-picker/account-picker-field';
 import {
   injectBaseAmount,
+  injectSeparatedAccountName,
   injectTemplateLineEffect,
   MOVEMENT_EFFECT_BLOCK_ID,
   MovementEffectBlock,
@@ -197,11 +198,16 @@ interface EditTemplateLineModel {
             />
           }
           <pulpe-account-picker-field
+            [kind]="model().kind"
             [value]="model().accountId"
             [linkedId]="model().assetId"
             (valueChanged)="setAccount($event)"
           />
-          <pulpe-movement-effect-block [templateEffect]="effect()" />
+          <pulpe-movement-effect-block
+            [templateEffect]="effect()"
+            [isIncome]="model().kind === 'income'"
+            [separatedAccountName]="separatedAccountName()"
+          />
           <pulpe-tag-picker [control]="addForm.tagIds" />
         </div>
       </div>
@@ -273,6 +279,9 @@ export class EditTemplateLineDialog {
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   readonly #template = inject(TemplateDetailsStore, { optional: true });
+  protected readonly separatedAccountName = injectSeparatedAccountName(
+    () => this.model().accountId,
+  );
   protected readonly baseAmount = injectBaseAmount(() => this.model().money);
   protected readonly effect = injectTemplateLineEffect(() => {
     const store = this.#template;

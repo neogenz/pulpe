@@ -161,6 +161,7 @@ struct AddBudgetLineSheet: View {
             if !isSavingsWithdrawalMode {
                 AccountPickerField(
                     selection: $accountId,
+                    kind: kind,
                     link: linkedAssetId,
                     didPrefill: $didPrefillAccount
                 )

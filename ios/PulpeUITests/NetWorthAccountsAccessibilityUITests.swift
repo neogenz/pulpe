@@ -87,21 +87,21 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
 
     func testMovementSheetReadsTheAccountField() throws {
         launch("movement")
-        try assertAccountField(value: "Compte courant")
-        try auditAndCapture("movement", ours: ["Compte"])
+        try assertAccountField(label: "Payé depuis", value: "Compte courant")
+        try auditAndCapture("movement", ours: ["Payé depuis"])
     }
 
     func testAddPrevisionSheetReadsTheAccountField() throws {
         launch("addLine")
-        try assertAccountField(value: "Compte courant")
-        try auditAndCapture("add-line", ours: ["Compte"])
+        try assertAccountField(label: "Payé depuis", value: "Compte courant")
+        try auditAndCapture("add-line", ours: ["Payé depuis"])
     }
 
     func testTemplateLineSheetReadsTheAccountField() throws {
         launch("templateLine")
         dismissKeyboard()
-        try assertAccountField(value: "Compte courant")
-        try auditAndCapture("template-line", ours: ["Compte"])
+        try assertAccountField(label: "Pris sur", value: "Compte courant")
+        try auditAndCapture("template-line", ours: ["Pris sur"])
     }
 
     // MARK: - Helpers
@@ -115,9 +115,9 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         app.launch()
     }
 
-    private func assertAccountField(value: String) throws {
+    private func assertAccountField(label: String, value: String) throws {
         dismissKeyboard()
-        let field = app.buttons["Compte"]
+        let field = app.buttons[label]
         scrollUntilHittable(field)
         XCTAssertEqual(field.value as? String, value, app.debugDescription)
     }

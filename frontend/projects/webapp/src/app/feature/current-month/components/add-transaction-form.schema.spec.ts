@@ -168,6 +168,19 @@ describe('transactionCreateFromQuickFormSchema', () => {
     });
 
     expect(result).not.toHaveProperty('sourceSavingsGoalId');
+    expect(result).not.toHaveProperty('assetId');
+  });
+
+  it('should forward assetId when provided on a saving/expense transaction', () => {
+    const ASSET_ID = '00000000-0000-4000-8000-000000000b02';
+    const result = transactionCreateFromQuickFormSchema.parse({
+      ...formData,
+      ...context,
+      kind: 'saving',
+      assetId: ASSET_ID,
+    });
+
+    expect(result.assetId).toBe(ASSET_ID);
   });
 
   it('should reject invalid dashboard context', () => {

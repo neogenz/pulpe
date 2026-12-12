@@ -1,5 +1,16 @@
 import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 
+const ACCOUNT_LABEL_KEYS = {
+  expense: "netWorth.account.labelExpense",
+  saving: "netWorth.account.labelSaving",
+  income: "netWorth.account.labelIncome",
+} as const;
+
+/** Directional label key for a movement's primary account (PUL-396). */
+export function accountLabelKey(kind: TransactionKind) {
+  return ACCOUNT_LABEL_KEYS[kind];
+}
+
 export function isAccountFieldShown(
   isFlagOn: boolean,
   choices: AccountChoices<Asset>,

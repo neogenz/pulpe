@@ -67,5 +67,6 @@ export function initialForm(
     isChecked: true,
     tagIds: [],
     sourceSavingsGoalId: withdrawFromGoalId ?? null,
+    assetId: null,
   };
 }

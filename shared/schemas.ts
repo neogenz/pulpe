@@ -1550,6 +1550,9 @@ export const transactionSchema = z.object({
   // Compte du mouvement (PUL-378), toujours nul sur un mouvement rattaché à une
   // prévision : il suit le compte de sa prévision. Absent = aucun compte.
   accountId: z.uuid().nullable().optional(),
+  // Compte d'en face d'un mouvement libre (« Versée sur », « Dette remboursée »,
+  // « Tiré de », PUL-396). Toujours nul sur un mouvement rattaché à une prévision.
+  assetId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
@@ -1587,6 +1590,8 @@ export const transactionCreateSchema = z
     budgetLineId: z.uuid().nullable().optional(),
     // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
     accountId: z.uuid().nullable().optional(),
+    // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
+    assetId: z.uuid().nullable().optional(),
     name: z.string().min(1).max(100).trim(),
     amount: z.number().positive(),
     kind: transactionKindSchema,
@@ -1646,12 +1651,23 @@ export const transactionCreateSchema = z
           'Un revenu provenant d’un objectif d’épargne ne peut pas être alloué à une prévision.',
       });
     }
+
+    if (value.assetId != null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['assetId'],
+        message:
+          'Un revenu provenant d’un objectif d’épargne ne peut pas aussi être tiré d’un compte.',
+      });
+    }
   });
 export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 
 export const transactionUpdateSchema = z.strictObject({
   // absent = compte gardé ; `null` = aucun ; ignoré sur un mouvement rattaché
   accountId: z.uuid().nullable().optional(),
+  // absent = compte d'en face gardé ; `null` = aucun ; ignoré sur un mouvement rattaché (PUL-396)
+  assetId: z.uuid().nullable().optional(),
   name: z.string().min(1).max(100).trim().optional(),
   amount: z.number().positive().optional(),
   kind: transactionKindSchema.optional(),
