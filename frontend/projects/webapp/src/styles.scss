@@ -35,6 +35,12 @@ html {
       density: 0,
     )
   );
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: 2px,
+    )
+  );
   // The M3 typescale ships every heading at 400; DESIGN.md asks for Display 800,
   // Headline 700 and Title 600. Headline-small is the dialog and section title,
   // so it takes the Title weight.
@@ -492,22 +498,12 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
   gap: var(--pulpe-section-gap-sm);
 }
 
-// Nothing draws a focus ring in this app unless this rule does. Material only
-// paints one where mat.strong-focus-indicators() is included, and it never is,
-// so focusing one of its buttons changed nothing but a 12% ripple tint — 1.20:1
-// against the surface, where WCAG asks 3:1 of a focus indicator, which left the
-// dashboard's primary action with no visible focus at all. Links had it worse:
-// they fell through to Chrome's own hairline in rgb(229, 151, 0), the hue this
-// system reserves for "dépense", on controls that have nothing to do with
-// spending. One ring for every focusable, rather than one rule per component.
-// The doubled class is not a typo. Material ships
-// `.mat-mdc-fab-base:active, .mat-mdc-fab-base:focus { outline: none }` — a
-// reset that assumes the app opted into mat.strong-focus-indicators(), which
-// this one never did — and at (0,2,0) it outranks the selector above. Repeating
-// the class buys the one point of specificity that wins it back, which is
-// cheaper than an !important and cheaper than a rule per component.
-:is(button, a):focus-visible,
-.mat-mdc-fab-base.mat-mdc-fab-base:focus-visible {
+// Material components get their focus ring from mat.strong-focus-indicators():
+// buttons through a child element, menu items, options, chips and tabs on the
+// host. Plain links and native buttons are not Material, so this rule keeps a ring
+// on them; the Chrome default would draw a hairline in the "dépense" amber on
+// controls unrelated to spending.
+:is(button, a):not(.mat-focus-indicator, .mat-mdc-button-base):focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
 }
