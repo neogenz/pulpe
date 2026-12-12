@@ -21,6 +21,7 @@ overrides:
   browserslist@<4.28.7: ^4.28.7
   cross-spawn@<6.0.7: ^6.0.7
   cross-spawn@>=7 <7.1.0: ^7.1.0
+  css-what@<8.1.0: ^8.1.0
   diff@>=4 <4.0.4: ^4.0.4
   fast-copy@>=3 <3.1.0: ^3.1.0
   fast-uri@>=3 <3.1.6: ^3.1.6
@@ -6436,8 +6437,8 @@ packages:
   css-to-react-native@3.2.0:
     resolution: {integrity: sha512-e8RKaLXMOFii+02mOlqwjbD00KSEKqblnpO9e++1aXS1fPQOpS1YoqdVHBqPjHNoxeF2mimzVqawm2KCbEdtHQ==}
 
-  css-what@8.0.0:
-    resolution: {integrity: sha512-DH0Bqq3DNp5tdOReuNyAA+Ev4Y2GS5FMbZpeTLP6C4CDi0h5nL0BmUPChXw3o/qbHLDWHl49sbNqQVY7bMSDdw==}
+  css-what@8.1.0:
+    resolution: {integrity: sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==}
     engines: {node: '>=20.19.0'}
 
   cssom@0.3.8:
@@ -18008,7 +18009,7 @@ snapshots:
   beasties@0.5.4:
     dependencies:
       css-select: 7.0.0
-      css-what: 8.0.0
+      css-what: 8.1.0
       dom-serializer: 3.1.1
       domhandler: 6.0.1
       htmlparser2: 12.0.0
@@ -18494,7 +18495,7 @@ snapshots:
   css-select@7.0.0:
     dependencies:
       boolbase: 2.0.0
-      css-what: 8.0.0
+      css-what: 8.1.0
       domhandler: 6.0.1
       domutils: 4.0.2
       nth-check: 3.0.1
@@ -18505,7 +18506,7 @@ snapshots:
       css-color-keywords: 1.0.0
       postcss-value-parser: 4.2.0
 
-  css-what@8.0.0: {}
+  css-what@8.1.0: {}
 
   cssom@0.3.8: {}
 
