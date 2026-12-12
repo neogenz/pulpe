@@ -284,7 +284,7 @@ import { SettingsDialogService } from './settings-dialog.service';
             data-testid="tags-settings-link"
             (click)="openTagCatalog()"
           >
-            <mat-icon class="text-primary shrink-0" aria-hidden="true"
+            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
               >sell</mat-icon
             >
             <span class="min-w-0 flex-1">
@@ -297,7 +297,7 @@ import { SettingsDialogService } from './settings-dialog.service';
               >
             </span>
             <mat-icon
-              class="text-on-surface-variant shrink-0"
+              class="text-on-surface-variant! shrink-0"
               aria-hidden="true"
               >chevron_right</mat-icon
             >
@@ -308,7 +308,7 @@ import { SettingsDialogService } from './settings-dialog.service';
             data-testid="connections-settings-link"
             (click)="openConnections()"
           >
-            <mat-icon class="text-primary shrink-0" aria-hidden="true"
+            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
               >smart_toy</mat-icon
             >
             <span class="min-w-0 flex-1">
@@ -321,7 +321,7 @@ import { SettingsDialogService } from './settings-dialog.service';
               >
             </span>
             <mat-icon
-              class="text-on-surface-variant shrink-0"
+              class="text-on-surface-variant! shrink-0"
               aria-hidden="true"
               >chevron_right</mat-icon
             >

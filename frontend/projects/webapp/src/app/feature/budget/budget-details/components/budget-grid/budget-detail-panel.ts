@@ -544,7 +544,7 @@ const DETAIL_SEGMENT_COUNT = 12;
         @if (envelope.data.spreadGroupId) {
           <div class="p-5 border-t border-outline-variant">
             <div class="flex items-center gap-2 mb-4">
-              <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+              <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
               <h3 class="text-title-medium font-semibold">
                 {{
                   'budgetLine.spread.sectionTitle'

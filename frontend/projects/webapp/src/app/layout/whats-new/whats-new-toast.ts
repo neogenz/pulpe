@@ -23,7 +23,9 @@ import { featuresForLocale, LATEST_RELEASE } from './whats-new-releases';
     @if (isVisible()) {
       <div class="toast" data-testid="whats-new-toast">
         <div class="flex items-start gap-3">
-          <mat-icon class="text-primary shrink-0 mt-0.5">auto_awesome</mat-icon>
+          <mat-icon class="text-primary! shrink-0 mt-0.5"
+            >auto_awesome</mat-icon
+          >
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
               <span class="text-title-small font-medium text-on-surface">{{

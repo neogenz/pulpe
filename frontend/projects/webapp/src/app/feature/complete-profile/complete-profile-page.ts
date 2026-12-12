@@ -317,7 +317,7 @@ import {
                   ></div>
                   <button
                     matButton="filled"
-                    class="w-full h-14 text-title-medium rounded-2xl"
+                    class="w-full pulpe-button-48"
                     [disabled]="!store.isStep1Valid()"
                     data-testid="next-step-button"
                     (click)="nextStep()"
@@ -334,7 +334,7 @@ import {
                 <div
                   class="mt-4 inline-flex self-center items-center gap-2 px-4 py-2 rounded-full border border-outline-variant/20"
                 >
-                  <mat-icon class="text-tertiary !text-lg">shield</mat-icon>
+                  <mat-icon class="text-tertiary! !text-lg">shield</mat-icon>
                   <span class="text-label-medium text-on-surface-variant">
                     {{ 'completeProfile.privateData' | transloco }}
                   </span>
@@ -749,7 +749,7 @@ import {
                       <!-- Add custom (dialog) -->
                       <button
                         matButton="outlined"
-                        class="w-full h-12 rounded-2xl"
+                        class="w-full pulpe-button-48"
                         [disabled]="store.customTransactionsLimitReached()"
                         (click)="openAddCustomDialog()"
                         data-testid="add-custom-expense-button"

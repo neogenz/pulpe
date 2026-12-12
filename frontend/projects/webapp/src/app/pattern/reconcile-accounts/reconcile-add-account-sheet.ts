@@ -58,7 +58,7 @@ export interface AddAccountSheetData {
           (click)="choose({ kind: 'free', side: option.side })"
           [attr.data-testid]="option.testId"
         >
-          <mat-icon class="shrink-0 text-primary" aria-hidden="true">{{
+          <mat-icon class="shrink-0 text-primary!" aria-hidden="true">{{
             option.icon
           }}</mat-icon>
           <span class="flex flex-col">
@@ -105,7 +105,7 @@ export interface AddAccountSheetData {
                   }}</span
                 >
                 <mat-icon
-                  class="ml-auto shrink-0 text-primary"
+                  class="ml-auto shrink-0 text-primary!"
                   aria-hidden="true"
                   >add</mat-icon
                 >

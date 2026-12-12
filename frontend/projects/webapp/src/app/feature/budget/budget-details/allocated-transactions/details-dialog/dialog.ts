@@ -261,7 +261,7 @@ export interface AllocatedTransactionsDialogResult {
         @if (data.budgetLine.spreadGroupId) {
           <mat-divider />
           <div class="flex items-center gap-2">
-            <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+            <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
             <h3 class="text-title-small font-semibold">
               {{
                 'budgetLine.spread.sectionTitle'
