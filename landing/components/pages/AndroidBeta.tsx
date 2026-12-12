@@ -35,13 +35,13 @@ function Step({
   visual: ReactNode;
 }) {
   return (
-    <li className="grid items-center gap-10 rounded-[var(--radius-large)] bg-surface p-6 shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-black/5 sm:p-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-12">
+    <li className="grid items-center gap-10 rounded-[var(--radius-large)] bg-surface p-6 shadow-[var(--shadow-organic)] outline outline-1 -outline-offset-1 outline-text/5 sm:p-9 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-12">
       <div>
         <div className="flex items-start gap-4">
           {/* The `ol` already announces the number. */}
           <span
             aria-hidden="true"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-white"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-on-primary"
           >
             {number}
           </span>
@@ -76,7 +76,7 @@ export function AndroidBeta({
     <>
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
       >
         {dict.common.skipToContent}
       </a>

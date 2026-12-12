@@ -19,7 +19,7 @@ export function Testimonials({
         {dict.items.map((testimonial) => (
           <blockquote
             key={testimonial.name}
-            className="flex snap-start flex-col rounded-[20px] bg-surface p-5 shadow-organic outline outline-1 -outline-offset-1 outline-black/5 sm:p-6"
+            className="flex snap-start flex-col rounded-[20px] bg-surface p-5 shadow-organic outline outline-1 -outline-offset-1 outline-text/5 sm:p-6"
           >
             <p className="pretty mb-5 leading-relaxed tracking-[-0.01em] text-text">
               {dict.openQuote}

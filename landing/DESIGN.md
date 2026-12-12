@@ -147,6 +147,12 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 **The Contrast-before-Atmosphere Rule.** Un effet ambiant est supprimé ou affaibli dès qu'il dégrade la lisibilité d'un texte, d'une preuve ou d'une action.
 
+### Thème sombre
+
+Le landing suit le réglage clair ou sombre de l'appareil, comme l'app web. En sombre, les mêmes tokens prennent les valeurs de la **Nuit alpine** : fond `#0d131a`, surfaces `#151d26`, texte `#e4e9ee` et `#a9b5c0`. Le bleu nuit prolonge le ciel des illustrations de nuit. Les verts sont ceux du thème sombre de l'app : `#7edb83` pour le vert principal, avec une encre `on-primary` vert foncé sur les boutons, car le blanc n'atteint pas le contraste AA sur un vert clair. Le grand panneau vert passe en vert profond (`panel` / `on-panel`) pour ne pas éblouir. Le Cervin passe de nuit, dans la même saison, et les captures de l'app web et de l'app iPhone passent en sombre. Les deux versions d'une capture montrent le même compte, le même jour.
+
+**The Same-Path Rule.** Une illustration de nuit garde le cadrage, la silhouette et le chemin de son image de jour, au pixel près, pour réutiliser les mesures de `lib/heroTrails.json`. Une image qui s'en écarte est refusée ou remesurée.
+
 ## Typography
 
 **Display Font:** Poppins, avec repli système.
@@ -177,7 +183,7 @@ Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24
 
 Le héros reste centré. La promesse, le sous-titre, les deux actions et la réassurance précèdent le Cervin en pleine largeur. Les avis suivent directement l’image, puis les trois étapes, le mot de Maxime et une seule action sur fond vert.
 
-L’illustration se fond dans le crème du canevas `#f7f6f3` jusqu’au pied de page, à toute largeur. Les dégradés verts et les halos mobiles restent réservés aux pages secondaires.
+L’illustration se fond dans le fond du canevas, crème `#f7f6f3` ou bleu nuit `#0d131a`, jusqu’au pied de page, à toute largeur. Les dégradés verts et les halos mobiles restent réservés aux pages secondaires.
 
 La navigation respecte les zones sûres de l’écran. Sous `1024px`, le bouton persistant apparaît dès que le Cervin ou la navigation recouvre les boutons du héros. Il se retire quand le panneau final ou le pied de page est visible.
 
@@ -219,7 +225,7 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 - **Primary** : capsule Forêt Pulpe, texte clair, hauteur minimale `48px` et `56px` sur grand desktop.
 - **Secondary** : porcelaine chaude, filet d'encre à 10 %, texte principal.
 - **Ghost** : texte vert sur fond transparent, soulignement au hover.
-- **Inverse** : blanc sur fond vert, réservé aux surfaces primaires.
+- **Inverse** : couleurs du panneau vert inversées, réservé au panneau vert.
 - L'état pressé réduit l'échelle à `0.96`; le hover desktop monte de `2px` au maximum. La réduction de mouvement supprime ces transformations.
 
 ### Navigation
@@ -244,7 +250,7 @@ Les trois témoignages gardent leur auteur, leur date et un extrait surligné en
 
 ### Hero au Cervin
 
-Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le texte reste en place pendant que la silhouette du Cervin recouvre progressivement la réassurance, les boutons puis le titre. Sur un écran court, le texte défile d’abord assez pour rendre les boutons et la réassurance visibles. Le trait et ses étiquettes suivent le paysage. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre. Le départ indique le disponible habituel. Les étiquettes de juillet et décembre montrent la dépense ponctuelle et ce qui reste, même en format court. Les montants viennent de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le texte reste en place pendant que la silhouette du Cervin recouvre progressivement la réassurance, les boutons puis le titre. Sur un écran court, le texte défile d’abord assez pour rendre les boutons et la réassurance visibles. Le trait et ses étiquettes suivent le paysage. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre. Le départ indique le disponible habituel. Les étiquettes de juillet et décembre montrent la dépense ponctuelle et ce qui reste, même en format court. Les montants viennent de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur, et passe de nuit en thème sombre. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 
@@ -265,6 +271,7 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 - **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll.
 - **Don't** transformer chaque section en grille de cartes égales avec badge et icône.
 - **Don't** utiliser de verre, grain, grande ombre noire ou gradient saturé sur les cartes de contenu.
-- **Don't** ajouter une deuxième famille typographique ou un thème sombre au landing.
+- **Don't** ajouter une deuxième famille typographique au landing.
+- **Don't** écrire une couleur en dur dans un composant : un token ou une variable de `globals.css` porte ses deux valeurs, claire et sombre. Seules exceptions : les couleurs de marque d'autres entreprises (Apple, Google, Android) et les maquettes de pages tierces, qui restent claires sous `.theme-light`.
 - **Don't** employer le surligneur jaune pour une affirmation marketing non prouvée.
 - **Don't** introduire une grande couche floutée sur mobile lorsque des gradients locaux produisent le même résultat.

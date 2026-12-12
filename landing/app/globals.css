@@ -23,6 +23,9 @@
 
   --color-primary: #006e25;
   --color-primary-hover: #2b883b;
+  --color-on-primary: #ffffff;
+  --color-panel: #006e25;
+  --color-on-panel: #ffffff;
   --color-background: #f7f6f3;
   --color-surface: #fffefa;
   --color-surface-alt: #eaf6e6;
@@ -65,6 +68,67 @@
   --ambient-mobile-leaf: oklch(70% 0.2 145);
   --ambient-mobile-mint: oklch(75% 0.18 164);
   --gradient-interpolation: ;
+  --hero-sky-top: #f1ebe1;
+  --hero-sky-mid: #f7f4ef;
+  --hero-glow: rgb(255 208 166 / 0.42);
+  --hero-trail: #1f7a35;
+  --hero-start-tag: rgb(255 254 250 / 0.92);
+  --cta-glow-top: rgb(205 236 196 / 0.9);
+  --cta-glow-corner: rgb(196 232 214 / 0.8);
+}
+
+/* The dark theme follows the system setting, like the web app. Its navy
+   carries on the moonlit sky of the night pictures, and the greens are the web
+   app's dark ones. On a light green, white text fails contrast, so buttons
+   switch to the dark green `on-primary` ink, and the large green panel turns
+   deep green so it does not glare. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-primary: #7edb83;
+    --color-primary-hover: #99f89d;
+    --color-on-primary: #00390f;
+    --color-panel: #14451f;
+    --color-on-panel: #cdeec9;
+    --color-background: #0d131a;
+    --color-surface: #151d26;
+    --color-surface-alt: #14251d;
+    --color-text: #e4e9ee;
+    --color-text-secondary: #a9b5c0;
+    --color-accent: #9cc8ff;
+    --color-marker-highlight: #25492e;
+    --color-marker-highlight-strong: #2f5a2c;
+    --color-marker-highlight-proof: #5a4c12;
+
+    --ambient-lime: oklch(22% 0.03 230);
+    --ambient-leaf: oklch(22% 0.035 200);
+    --ambient-mint: oklch(23% 0.03 170);
+
+    --hero-sky-top: #050912;
+    --hero-sky-mid: #0a1019;
+    --hero-glow: rgb(150 180 230 / 0.1);
+    --hero-trail: #6fd47a;
+    --hero-start-tag: rgb(21 29 38 / 0.92);
+    --cta-glow-top: rgb(37 73 46 / 0.9);
+    --cta-glow-corner: rgb(24 54 70 / 0.8);
+  }
+
+  /* The cream clouds of the day would glow against the night sky. */
+  .hero-cloud {
+    filter: brightness(0.4) saturate(0.5);
+  }
+
+  /* A picture of a light Google page keeps its light colours. */
+  .theme-light {
+    color-scheme: light;
+    --color-text: #1a1c19;
+    --color-text-secondary: #454744;
+    --color-primary: #006e25;
+    --color-surface-alt: #eaf6e6;
+    --color-accent: #0061a6;
+    --color-marker-highlight-strong: #aaec96;
+  }
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
@@ -374,8 +438,8 @@ h3,
 
 .hero-sky {
   background: linear-gradient(
-    #f1ebe1,
-    #f7f4ef 42%,
+    var(--hero-sky-top),
+    var(--hero-sky-mid) 42%,
     var(--color-background) 85%
   );
   padding-top: var(--intro-top);
@@ -405,11 +469,7 @@ h3,
   right: 18%;
   top: 22%;
   height: 46%;
-  background: radial-gradient(
-    closest-side,
-    rgb(255 208 166 / 0.42),
-    rgb(255 208 166 / 0)
-  );
+  background: radial-gradient(closest-side, var(--hero-glow), transparent);
 }
 
 /* Backgrounds rather than images: a phone shows only the first cloud, and the
@@ -484,7 +544,7 @@ h3,
 }
 
 .hero-trail-ink {
-  fill: #1f7a35;
+  fill: var(--hero-trail);
   fill-opacity: 0.9;
 }
 
@@ -626,7 +686,7 @@ h3,
 .hero-pin-start .hero-tag {
   padding: 5px 10px;
   border-radius: 9999px;
-  background: rgb(255 254 250 / 0.92);
+  background: var(--hero-start-tag);
   font-weight: 600;
   color: var(--color-primary);
 }
@@ -779,9 +839,9 @@ h3,
   outline: none;
 }
 
-/* White focus ring for any future action placed on a dark surface. */
+/* Focus ring for an action placed on the green panel, in the panel's ink. */
 .focus-on-dark:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--color-on-panel);
   outline-offset: 3px;
 }
 
@@ -969,7 +1029,7 @@ h3,
 
 /* A button-styled link inside an article keeps its button colours. */
 .guide-prose a.guide-download {
-  color: white;
+  color: var(--color-on-primary);
   text-decoration: none;
   border-radius: 9999px;
 }
@@ -1117,10 +1177,10 @@ h3,
 
 .final-cta-card {
   background:
-    radial-gradient(60% 80% at 50% 0%, rgb(205 236 196 / 0.9), transparent 70%),
+    radial-gradient(60% 80% at 50% 0%, var(--cta-glow-top), transparent 70%),
     radial-gradient(
       50% 70% at 90% 100%,
-      rgb(196 232 214 / 0.8),
+      var(--cta-glow-corner),
       transparent 70%
     ),
     var(--color-surface);

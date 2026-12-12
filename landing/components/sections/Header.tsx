@@ -45,8 +45,8 @@ export function Header({
         <nav
           className={
             home
-              ? "relative z-20 mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 rounded-full bg-surface pl-4 pr-14 shadow-organic ring-1 ring-black/5 sm:pl-6 lg:h-16 lg:pr-2.5"
-              : "relative z-20 flex h-14 items-center justify-between gap-3 rounded-2xl bg-white/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none transition-[background-color,box-shadow] duration-500 scrolled:bg-surface/80 scrolled:shadow-[0_4px_30px_rgba(0,0,0,0.1)] scrolled:ring-white/60 scrolled:backdrop-blur-[14px] scrolled:backdrop-saturate-150 lg:h-[72px] motion-reduce:transition-none"
+              ? "relative z-20 mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 rounded-full bg-surface pl-4 pr-14 shadow-organic ring-1 ring-text/5 sm:pl-6 lg:h-16 lg:pr-2.5"
+              : "relative z-20 flex h-14 items-center justify-between gap-3 rounded-2xl bg-surface/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none transition-[background-color,box-shadow] duration-500 scrolled:bg-surface/80 scrolled:shadow-[0_4px_30px_rgba(0,0,0,0.1)] scrolled:ring-surface/60 scrolled:backdrop-blur-[14px] scrolled:backdrop-saturate-150 lg:h-[72px] motion-reduce:transition-none"
           }
           aria-label={dict.navAriaLabel}
         >

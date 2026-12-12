@@ -26,6 +26,7 @@ type Trail = {
 };
 
 const PHONE = "(max-width: 560px)";
+const NIGHT = "(prefers-color-scheme: dark)";
 const MONTHS = [6, 11] as const;
 
 export function HeroMountain({
@@ -252,21 +253,27 @@ export function HeroMountain({
           } as CSSProperties
         }
       >
-        {/* AVIF weighs 40% less at the same fidelity; webp stays for iOS 15. */}
+        {/* AVIF weighs 40% less at the same fidelity; webp stays for iOS 15.
+          The night pictures keep the day silhouette and path, so the same
+          measures apply. The browser takes the first source that matches. */}
         <picture>
-          <source
-            media={PHONE}
-            type="image/avif"
-            srcSet={`/hero/${season}-mobile.avif`}
-            width={864}
-            height={1536}
-          />
-          <source
-            media={PHONE}
-            srcSet={`/hero/${season}-mobile.webp`}
-            width={864}
-            height={1536}
-          />
+          {(
+            [
+              [`${PHONE} and ${NIGHT}`, "mobile-nuit"],
+              [PHONE, "mobile"],
+              [NIGHT, "desktop-nuit"],
+            ] as const
+          ).flatMap(([media, file]) =>
+            (["avif", "webp"] as const).map((type) => (
+              <source
+                key={`${file}.${type}`}
+                media={media}
+                type={`image/${type}`}
+                srcSet={`/hero/${season}-${file}.${type}`}
+                {...(file.startsWith("mobile") && { width: 864, height: 1536 })}
+              />
+            )),
+          )}
           <source type="image/avif" srcSet={`/hero/${season}-desktop.avif`} />
           <img
             src={`/hero/${season}-desktop.webp`}
