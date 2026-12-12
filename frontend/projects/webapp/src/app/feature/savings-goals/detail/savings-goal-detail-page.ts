@@ -251,12 +251,12 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="savings-goal-progress-bar"
                 >
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-700"
+                    class="absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="projectedPercent()"
                     data-testid="progress-projected-layer"
                   ></div>
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-700"
+                    class="absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="p.achievementPercent"
                     data-testid="progress-confirmed-layer"
                   ></div>

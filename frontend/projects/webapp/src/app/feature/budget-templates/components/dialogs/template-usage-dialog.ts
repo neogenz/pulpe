@@ -86,7 +86,7 @@ interface BudgetUsage {
                 @for (budget of budgets(); track budget.id) {
                   <mat-card
                     appearance="outlined"
-                    class="cursor-pointer transition-all hover:bg-surface-container-highest focus-visible:outline-primary"
+                    class="cursor-pointer transition-colors hover:bg-surface-container-highest focus-visible:outline-primary"
                     (click)="navigateToBudget(budget)"
                     role="button"
                     tabindex="0"

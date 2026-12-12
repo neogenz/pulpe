@@ -262,6 +262,11 @@
     Liberation Mono, Courier New, monospace;
   --font-display: var(--mat-sys-display-large-font), sans-serif;
 
+  /* Pulpe motion curves (--pulpe-* tokens in styles.scss); a duration is set with duration-(--pulpe-motion-base) */
+  --ease-standard: var(--pulpe-ease-standard);
+  --ease-emphasized: var(--pulpe-ease-emphasized);
+  --ease-exit: var(--pulpe-ease-exit);
+
   /* angular material radiuses */
   --radius-corner-extra-large: var(--mat-sys-corner-extra-large);
   --radius-corner-extra-small: var(--mat-sys-corner-extra-small);

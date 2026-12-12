@@ -206,19 +206,19 @@ let heroInstanceCount = 0;
           <div class="progress-segments">
             @if (spentShare() > 0) {
               <div
-                class="segment segment-spent motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-spent motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="spentShare()"
               ></div>
             }
             @if (engagedShare() > 0) {
               <div
-                class="segment segment-engaged motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-engaged motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="engagedShare()"
               ></div>
             }
             @if (freeShare() > 0) {
               <div
-                class="segment segment-free motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-free motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="freeShare()"
               ></div>
             }

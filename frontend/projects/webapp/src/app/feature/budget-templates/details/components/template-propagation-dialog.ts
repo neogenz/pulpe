@@ -104,7 +104,8 @@ interface TemplatePropagationDialogData {
     mat-radio-button {
       padding: 0.75rem;
       border-radius: 0.75rem;
-      transition: background-color 0.2s ease;
+      transition: background-color var(--pulpe-motion-base)
+        var(--pulpe-ease-standard);
     }
 
     mat-radio-button:hover {

@@ -126,7 +126,7 @@ import {
                   ></div>
                 }
                 <div
-                  class="stepper-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full transition-all duration-500"
+                  class="stepper-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full transition-colors duration-(--pulpe-motion-base) ease-standard"
                   [class.bg-primary]="currentStep() === step.number"
                   [class.text-on-primary]="currentStep() === step.number"
                   [class.bg-surface-container]="currentStep() !== step.number"
@@ -191,7 +191,7 @@ import {
                         @let meta = currencyMetadata[currency];
                         @let isSelected = selectedCurrency() === currency;
                         <label
-                          class="currency-tile group flex items-center gap-3 px-4 py-3 rounded-2xl border-2 text-left transition-all duration-300 ease-emphasized focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+                          class="currency-tile group flex items-center gap-3 px-4 py-3 rounded-2xl border-2 text-left transition-colors duration-(--pulpe-motion-base) ease-emphasized focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
                           [class.border-primary]="isSelected"
                           [class.bg-primary-container]="isSelected"
                           [class.text-on-primary-container]="isSelected"
@@ -223,7 +223,7 @@ import {
                             >
                           </span>
                           <mat-icon
-                            class="currency-tile-check ml-auto shrink-0 transition-opacity duration-300"
+                            class="currency-tile-check ml-auto shrink-0 transition-opacity duration-(--pulpe-motion-base)"
                             [class.opacity-100]="isSelected"
                             [class.opacity-0]="!isSelected"
                             aria-hidden="true"
@@ -858,7 +858,7 @@ import {
                 "
               >
                 <div
-                  class="onboarding-summary-desktop relative p-6 rounded-2xl border transition-colors duration-500 ease-emphasized"
+                  class="onboarding-summary-desktop relative p-6 rounded-2xl border transition-colors duration-(--pulpe-motion-slow) ease-emphasized"
                   [class.border-outline-variant]="isSurplus"
                   [class.bg-surface-container-high]="!isSurplus"
                   [class.border-outline]="!isSurplus"
@@ -900,7 +900,7 @@ import {
                       class="absolute inset-0 rounded-full bg-outline-variant/40"
                     ></div>
                     <div
-                      class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-emphasized"
+                      class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-(--pulpe-motion-slow) ease-emphasized"
                       [class.bg-primary]="isSurplus"
                       [class.bg-on-surface-variant]="!isSurplus"
                       [style.width.%]="committedPercent()"

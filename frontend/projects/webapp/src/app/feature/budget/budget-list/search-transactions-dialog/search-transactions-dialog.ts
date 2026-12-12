@@ -124,7 +124,7 @@ import { StateCard } from '@ui/state-card/state-card';
 
       @if (searchResults().length > 0) {
         <div
-          class="overflow-auto transition-opacity duration-150"
+          class="overflow-auto transition-opacity duration-(--pulpe-motion-fast)"
           [class.opacity-60]="searchResource.isLoading()"
         >
           <table
@@ -233,7 +233,8 @@ import { StateCard } from '@ui/state-card/state-card';
     }
 
     tr.mat-mdc-row {
-      transition: background-color 0.15s ease;
+      transition: background-color var(--pulpe-motion-fast)
+        var(--pulpe-ease-standard);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

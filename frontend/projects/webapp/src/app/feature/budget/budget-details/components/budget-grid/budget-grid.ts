@@ -349,7 +349,7 @@ export function budgetDetailPanelLayout(
       <div
         class="rounded-corner-large border border-dashed border-outline-variant p-5
                min-h-[120px] h-full flex flex-col bg-surface
-               transition-all duration-200"
+               transition-opacity duration-(--pulpe-motion-fast) ease-standard"
         [class.opacity-60]="item.metadata.isLoading"
         [attr.data-testid]="'transaction-card-' + item.data.id"
       >
