@@ -25,12 +25,7 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
   const dialogRef = { close: vi.fn(), disableClose: false };
   const snackBar = { open: vi.fn() };
   const api = { send: vi.fn(apiSend) };
-  // The real PostHogService drops events when diagnostics are off; the mock
-  // does not, so mirror that gate here to prove the dialog's wiring.
   const posthog = createMockPostHogService();
-  posthog.captureEvent.mockImplementation((...args: unknown[]) => {
-    if (posthog.diagnosticSharingEnabled()) posthog.capture(...args);
-  });
   TestBed.configureTestingModule({
     imports: [SuggestionDialog],
     providers: [
@@ -160,8 +155,8 @@ describe('SuggestionDialog', () => {
       'OK',
       expect.anything(),
     );
-    expect(posthog.capture).toHaveBeenCalledTimes(1);
-    expect(posthog.capture).toHaveBeenCalledWith(
+    expect(posthog.captureEvent).toHaveBeenCalledTimes(1);
+    expect(posthog.captureEvent).toHaveBeenCalledWith(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       { category: 'idea' },
       undefined,
@@ -174,14 +169,16 @@ describe('SuggestionDialog', () => {
     await type('Bonjour');
     await send();
 
-    expect(posthog.capture).toHaveBeenCalledWith(
+    expect(posthog.captureEvent).toHaveBeenCalledWith(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       {},
       undefined,
     );
   });
 
-  it('should still send but capture nothing when diagnostics are off', async () => {
+  // PostHogService drops the event itself when diagnostics are off
+  // (posthog.spec.ts); the message must still go out.
+  it('should still send when diagnostics are off', async () => {
     const { api, posthog, dialogRef, type, send } = await setup();
     posthog.diagnosticSharingEnabled.set(false);
 
@@ -190,7 +187,6 @@ describe('SuggestionDialog', () => {
 
     expect(api.send).toHaveBeenCalledTimes(1);
     expect(dialogRef.close).toHaveBeenCalled();
-    expect(posthog.capture).not.toHaveBeenCalled();
   });
 
   it('should stay open and keep the text and category when the send fails', async () => {
@@ -212,7 +208,7 @@ describe('SuggestionDialog', () => {
 
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(snackBar.open).not.toHaveBeenCalled();
-    expect(posthog.capture).not.toHaveBeenCalled();
+    expect(posthog.captureEvent).not.toHaveBeenCalled();
     expect(pressed()).toEqual(['question']);
     expect(byId<HTMLTextAreaElement>('message-input').value).toBe(
       'Comment faire ?',

@@ -8,6 +8,7 @@ import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import { CLOCK, type Clock } from '../domain/ports/clock.port';
 import {
   ERROR_REPORTER,
+  type ErrorReportContext,
   type ErrorReporterPort,
 } from '../domain/ports/error-reporter.port';
 import {
@@ -82,22 +83,43 @@ export class SubmitSuggestionUseCase {
     suggestionId: string,
     email: string,
   ): Promise<void> {
+    let identifier: string | null;
     try {
-      const identifier = await this.linear.createIssue(
+      identifier = await this.linear.createIssue(
         suggestionIssueInput(suggestion, suggestionId, email),
       );
-      if (identifier) {
-        await this.repository.setLinearIssueId(suggestionId, identifier);
-      }
     } catch (error) {
       // The message is already saved: no retry, the SQL query in the
       // migration header finds rows left without a ticket.
-      const context = { operation: 'suggestion.linear_issue', suggestionId };
-      this.logger.warn(
-        { ...context, err: error },
-        'Linear issue not created for suggestion',
-      );
-      await this.errorReporter.captureException(error, context);
+      await this.#report(error, 'Linear issue not created for suggestion', {
+        operation: 'suggestion.linear_issue',
+        suggestionId,
+      });
+      return;
     }
+    if (!identifier) return;
+
+    try {
+      await this.repository.setLinearIssueId(suggestionId, identifier);
+    } catch (error) {
+      // The ticket exists: logging its number keeps the recovery query from
+      // sending someone to create a duplicate by hand.
+      await this.#report(
+        error,
+        'Linear issue number not saved on suggestion',
+        { operation: 'suggestion.linear_issue_id', suggestionId },
+        { linearIssueId: identifier },
+      );
+    }
+  }
+
+  async #report(
+    error: unknown,
+    message: string,
+    context: ErrorReportContext,
+    logDetails: Record<string, string> = {},
+  ): Promise<void> {
+    this.logger.warn({ ...context, ...logDetails, err: error }, message);
+    await this.errorReporter.captureException(error, context);
   }
 }

@@ -207,4 +207,30 @@ describe('SubmitSuggestionUseCase', () => {
     expect(logger.warn).not.toHaveBeenCalled();
     expect(errorReporter.captured).toEqual([]);
   });
+
+  it('logs the ticket number when it cannot be saved on the row', async () => {
+    const { useCase, repository, logger, errorReporter } = setup();
+    repository.setLinearIssueId = () =>
+      Promise.reject(new Error('update failed'));
+
+    await useCase.execute(suggestion, testUser());
+
+    const { id } = repository.rows[0];
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      {
+        err: expect.any(Error),
+        operation: 'suggestion.linear_issue_id',
+        suggestionId: id,
+        linearIssueId: 'PUL-500',
+      },
+      'Linear issue number not saved on suggestion',
+    );
+    expect(errorReporter.captured).toEqual([
+      {
+        error: expect.any(Error),
+        context: { operation: 'suggestion.linear_issue_id', suggestionId: id },
+      },
+    ]);
+  });
 });
