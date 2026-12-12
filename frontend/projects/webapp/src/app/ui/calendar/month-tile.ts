@@ -16,14 +16,18 @@ import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
 
 const AMOUNT_FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-function getAmountFormatter(locale: string): Intl.NumberFormat {
-  let formatter = AMOUNT_FORMATTERS.get(locale);
+function getAmountFormatter(
+  locale: string,
+  fractionDigits: number,
+): Intl.NumberFormat {
+  const key = `${locale}:${fractionDigits}`;
+  let formatter = AMOUNT_FORMATTERS.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      maximumFractionDigits: fractionDigits,
     });
-    AMOUNT_FORMATTERS.set(locale, formatter);
+    AMOUNT_FORMATTERS.set(key, formatter);
   }
   return formatter;
 }
@@ -42,6 +46,7 @@ interface MonthTileViewModel {
   hasContent: boolean;
   monthName: string;
   formattedAmount: string;
+  isDeficit: boolean;
   period: string | undefined;
   ariaLabel: string;
   backgroundStyle: BackgroundStyle;
@@ -94,11 +99,11 @@ interface MonthTileViewModel {
       @if (vm().hasContent) {
         <div class="text-center space-y-1">
           <p class="text-label-small text-on-surface-variant uppercase">
-            {{ labels().available }}
+            {{ vm().isDeficit ? labels().deficit : labels().available }}
           </p>
           <div class="flex items-baseline justify-center gap-1">
             <span
-              class="text-headline-medium md:text-display-small font-bold tracking-tight ph-no-capture"
+              class="text-headline-medium md:text-display-small font-bold tracking-tight tabular-nums ph-no-capture"
               [class.text-financial-savings]="vm().statusColor === 'positive'"
               [class.text-error]="vm().statusColor === 'negative'"
               [class.text-on-surface]="vm().statusColor === 'neutral'"
@@ -175,6 +180,7 @@ export class MonthTile {
     const isCurrent = this.isCurrentMonth();
     const currentDate = this.currentDate();
     const status = month.status ?? 'neutral';
+    const isDeficit = status === 'negative';
     const formattedAmount = this.#formatAmount(month.value);
 
     return {
@@ -185,10 +191,13 @@ export class MonthTile {
       isCurrent,
       hasContent: month.hasContent,
       monthName: month.displayName.split(' ')[0],
-      formattedAmount,
+      formattedAmount: isDeficit ? `−${formattedAmount}` : formattedAmount,
+      isDeficit,
       period: month.period,
       ariaLabel: month.hasContent
-        ? `${month.displayName}, ${formattedAmount} ${this.currency()} ${this.labels().availableSuffixAriaLabel}`
+        ? isDeficit
+          ? `${month.displayName}, ${this.labels().deficit} ${formattedAmount} ${this.currency()}`
+          : `${month.displayName}, ${formattedAmount} ${this.currency()} ${this.labels().availableSuffixAriaLabel}`
         : `${month.displayName}, ${this.labels().createBudgetAriaLabel}`,
       backgroundStyle: month.hasContent ? status : 'empty',
       statusColor: status,
@@ -225,6 +234,9 @@ export class MonthTile {
 
   #formatAmount(value?: number): string {
     if (value === undefined) return '0';
-    return getAmountFormatter(this.locale()).format(Math.abs(value));
+    const amount = Math.abs(value);
+    // A tiny non-zero amount must not round to "0" (Stable Amount Rule).
+    const fractionDigits = amount > 0 && amount < 0.5 ? 2 : 0;
+    return getAmountFormatter(this.locale(), fractionDigits).format(amount);
   }
 }

@@ -7,6 +7,7 @@ import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
 const labels: MonthTileLabels = {
   current: 'Actuel',
   available: 'Disponible',
+  deficit: 'Déficit',
   create: 'Créer',
   availableSuffixAriaLabel: 'disponible',
   createBudgetAriaLabel: 'créer un budget',

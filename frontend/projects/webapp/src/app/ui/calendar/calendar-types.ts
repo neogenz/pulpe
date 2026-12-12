@@ -52,6 +52,8 @@ export interface MonthTileLabels {
   current: string;
   /** Header above the amount on a month with content (e.g., "Disponible"). */
   available: string;
+  /** Header above the amount on a month in deficit (e.g., "Déficit"). */
+  deficit: string;
   /** Label below the plus icon on an empty month (e.g., "Créer"). */
   create: string;
   /** Suffix appended to the aria-label of months with content (e.g., "disponible"). */
