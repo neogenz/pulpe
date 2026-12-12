@@ -554,18 +554,24 @@ export function buildComparison(input: ComparisonInput): Comparison {
 
       @switch (view.screen) {
         @case ('suggestions') {
-          <p class="m-0 mb-3 text-body-medium text-pretty">
-            {{
-              (view.gap > 0
-                ? 'currentMonth.reconcile.compare.leadIncome'
-                : hasOwe()
-                  ? 'currentMonth.reconcile.compare.leadCard'
-                  : view.hasSaving
-                    ? 'currentMonth.reconcile.compare.leadExpenseSaving'
-                    : 'currentMonth.reconcile.compare.leadExpense'
-              ) | transloco
-            }}
-          </p>
+          <!-- At gap 0 the list only stays for unchecking: asking for more checks would contradict « Pareil des deux côtés ». -->
+          @if (view.gap !== 0) {
+            <p
+              class="m-0 mb-3 text-body-medium text-pretty"
+              data-testid="reconcile-suggestions-lead"
+            >
+              {{
+                (view.gap > 0
+                  ? 'currentMonth.reconcile.compare.leadIncome'
+                  : hasOwe()
+                    ? 'currentMonth.reconcile.compare.leadCard'
+                    : view.hasSaving
+                      ? 'currentMonth.reconcile.compare.leadExpenseSaving'
+                      : 'currentMonth.reconcile.compare.leadExpense'
+                ) | transloco
+              }}
+            </p>
+          }
           <ul
             class="m-0 list-none overflow-hidden rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-0"
           >

@@ -195,6 +195,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
       }
       .primary {
         flex: 1;
+        /* Beside Retour a long label wraps: the button grows with it instead of letting the text spill out. */
+        white-space: normal;
+        height: auto;
+        --mat-button-filled-container-height: auto;
+        min-height: 2.5rem;
+        padding-block: 0.5rem;
       }
     }
     .top {
@@ -268,7 +274,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
     }
     .bottom {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      /* A long main button (« Ajouter mon premier compte ») widens its column instead of covering the dots. */
+      grid-template-columns: minmax(max-content, 1fr) auto minmax(
+          max-content,
+          1fr
+        );
       align-items: center;
       gap: 1rem;
       margin-top: 1.5rem;
@@ -286,6 +296,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     .primary {
       grid-column: 3;
       justify-self: end;
+      white-space: nowrap;
     }
     .step-dot {
       width: 0.5rem;

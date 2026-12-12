@@ -960,6 +960,7 @@ describe('ReconcileAccountsDialog', () => {
       it('should stay on the list at a gap of 0, then end matched on the explicit button (CA8, CA9)', async () => {
         const view = await setupPage('950');
         expect(view.byTestId('reconcile-continue-button')).toBeNull();
+        expect(view.byTestId('reconcile-suggestions-lead')).not.toBeNull();
 
         await tap(view, 'Assurance');
 
@@ -967,6 +968,7 @@ describe('ReconcileAccountsDialog', () => {
           'Pareil des deux côtés',
         );
         expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
+        expect(view.byTestId('reconcile-suggestions-lead')).toBeNull();
         expect(view.byTestId('reconcile-finish-button')).toBeNull();
         expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
         const button = view.byTestId('reconcile-continue-button');
