@@ -104,6 +104,8 @@
     --ambient-lime: oklch(22% 0.03 230);
     --ambient-leaf: oklch(22% 0.035 200);
     --ambient-mint: oklch(23% 0.03 170);
+    --ambient-mobile-leaf: oklch(58% 0.1 190);
+    --ambient-mobile-mint: oklch(60% 0.09 165);
 
     --hero-sky-top: #050912;
     --hero-sky-mid: #0a1019;
