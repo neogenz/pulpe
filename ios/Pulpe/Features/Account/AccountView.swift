@@ -12,6 +12,7 @@ struct AccountView: View {
     @State private var debugToggleTrigger = false
     @State private var showEditFirstName = false
     @State private var showFeedback = false
+    @State private var showSuggestion = false
     @State private var whatsNew: WhatsNewPresentation?
     @State private var connectionCount: Int?
     private let feedbackPromptPreferences = FeedbackPromptPreferences()
@@ -54,6 +55,9 @@ struct AccountView: View {
         }
         .sheet(isPresented: $showEditFirstName) {
             EditFirstNameSheet(initialFirstName: appState.currentUser?.firstName)
+        }
+        .sheet(isPresented: $showSuggestion) {
+            SuggestionSheet()
         }
         .sheet(isPresented: $showFeedback) {
             FeedbackSheet(source: .settings) {
@@ -195,6 +199,16 @@ extension AccountView {
 
     private var helpGroup: some View {
         SettingsGroup(header: AppLocale.string("Aide")) {
+            Button { showSuggestion = true } label: {
+                SettingsRow(
+                    systemImage: "lightbulb",
+                    title: AppLocale.string("Une idée ? Un souci ?"),
+                    subtitle: AppLocale.string("Écris-moi, je lis tout")
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openSuggestion")
+            FormRowDivider()
             Link(destination: AppURLs.support) {
                 SettingsRow(
                     systemImage: "questionmark.circle",
@@ -204,6 +218,7 @@ extension AccountView {
                 )
             }
             .tint(.primary)
+            .accessibilityIdentifier("openSupport")
             FormRowDivider()
             Button { showFeedback = true } label: {
                 SettingsRow(
@@ -237,6 +252,7 @@ extension AccountView {
                 )
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("openWhatsNew")
         }
     }
 

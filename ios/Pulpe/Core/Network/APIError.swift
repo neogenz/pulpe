@@ -239,6 +239,7 @@ enum APIError: LocalizedError {
         "User already registered": .userAlreadyExists,
         "weak_password": .weakPassword,
         "over_request_rate_limit": .rateLimited,
+        "ERR_SUGGESTION_DAILY_LIMIT": .rateLimited,
         "MAINTENANCE": .maintenance,
         // Nest's route-not-found 404: its "Cannot GET …" message is plumbing, not copy.
         "HTTP_404": .notFound,
