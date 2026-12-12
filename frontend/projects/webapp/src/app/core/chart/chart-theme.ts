@@ -43,11 +43,6 @@ Chart.register(
   Tooltip,
 );
 
-export function registerChartPlugins(): void {
-  // No-op: registration now happens at module load (above). Kept so existing
-  // call sites compile unchanged.
-}
-
 export const CHART_FONT_FAMILY = 'DM Sans, sans-serif';
 
 // Chart.js runs a 1000ms draw by default, and the two dashboard charts were the

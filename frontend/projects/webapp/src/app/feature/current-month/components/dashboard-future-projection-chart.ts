@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -25,7 +24,6 @@ import type { UpcomingMonthForecast } from '../services/dashboard-state';
 import {
   type ChartThemeColors,
   resolveChartThemeColors,
-  registerChartPlugins,
   formatShortMonth,
   formatCurrencyForAria,
 } from '@core/chart/chart-theme';
@@ -191,9 +189,6 @@ export class DashboardFutureProjectionChart {
   readonly #theme = signal<ChartThemeColors | null>(null);
 
   constructor() {
-    afterNextRender(() => {
-      registerChartPlugins();
-    });
     // The class on <html> flips when the OS theme changes, so the colours
     // read from it must be resolved again, not only once at first render.
     afterRenderEffect(() => {

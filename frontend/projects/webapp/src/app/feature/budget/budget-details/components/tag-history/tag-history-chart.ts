@@ -17,7 +17,6 @@ import {
   colorWithAlpha,
   formatCurrency,
   formatShortMonth,
-  registerChartPlugins,
   resolveChartThemeColors,
   type ChartThemeColors,
 } from '@core/chart/chart-theme';
@@ -201,7 +200,6 @@ export class TagHistoryChart {
 
   constructor() {
     afterNextRender(() => {
-      registerChartPlugins();
       this.#reducedMotion.set(
         this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
           .matches ?? false,

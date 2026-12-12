@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +22,6 @@ import { StateCard } from '@ui/state-card/state-card';
 import {
   type ChartThemeColors,
   resolveChartThemeColors,
-  registerChartPlugins,
   colorWithAlpha,
   formatShortMonth,
   formatCurrency,
@@ -141,9 +139,6 @@ export class DashboardHistoryChart {
   readonly #theme = signal<ChartThemeColors | null>(null);
 
   constructor() {
-    afterNextRender(() => {
-      registerChartPlugins();
-    });
     // The class on <html> flips when the OS theme changes, so the colours
     // read from it must be resolved again, not only once at first render.
     afterRenderEffect(() => {

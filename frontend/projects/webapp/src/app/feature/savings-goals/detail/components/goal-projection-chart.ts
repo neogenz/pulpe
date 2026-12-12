@@ -23,7 +23,6 @@ import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visib
 import {
   type ChartThemeColors,
   formatCurrency,
-  registerChartPlugins,
   resolveChartThemeColors,
 } from '@core/chart/chart-theme';
 import {
@@ -172,7 +171,6 @@ export class GoalProjectionChart {
 
   constructor() {
     afterNextRender(() => {
-      registerChartPlugins();
       this.#reducedMotion.set(
         this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
           .matches ?? false,
