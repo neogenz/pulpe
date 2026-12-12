@@ -1737,7 +1737,7 @@
     "archivedNotice": "{{name}} est dans les archives.",
     "defaultDialog": {
       "sampleTitle": "Ajouter une dépense",
-      "explanation": "Quand tu ajoutes une dépense ou une épargne, Pulpe met ce compte dans Pris sur. Tu peux toujours le changer.",
+      "explanation": "Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.",
       "confirm": "Utiliser par défaut"
     },
     "transfer": {

@@ -1737,7 +1737,7 @@
     "archivedNotice": "{{name}} is in the archive.",
     "defaultDialog": {
       "sampleTitle": "Add an expense",
-      "explanation": "When you add an expense or savings, Pulpe puts this account in Taken from. You can always change it.",
+      "explanation": "When you add an expense or savings, Pulpe picks this account to start with. You can always change it.",
       "confirm": "Use by default"
     },
     "transfer": {

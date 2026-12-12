@@ -44,17 +44,17 @@ describe('DefaultAccountDialog', () => {
     render('set');
 
     expect(text('default-account-explanation')).toBe(
-      'Quand tu ajoutes une dépense ou une épargne, Pulpe met ce compte dans Pris sur. Tu peux toujours le changer.',
+      'Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.',
     );
   });
 
-  it('CA29: the illustration is hidden from assistive tech and already shows « Pris sur » filled with the account', () => {
+  it('CA29: the illustration is hidden from assistive tech and already shows « Payé depuis » filled with the account', () => {
     render('set');
 
     const illustration = byTestId('default-account-illustration')!;
     expect(illustration.getAttribute('aria-hidden')).toBe('true');
     expect(illustration.textContent).toContain('Ajouter une dépense');
-    expect(illustration.textContent).toContain('Pris sur');
+    expect(illustration.textContent).toContain('Payé depuis');
     // The DOM holds the final frame; reduced motion only drops the CSS animations.
     expect(text('default-account-field')).toBe('Compte courant');
   });

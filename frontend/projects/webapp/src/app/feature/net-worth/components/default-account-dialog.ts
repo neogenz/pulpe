@@ -36,7 +36,7 @@ export type DefaultAccountDialogResult = true | undefined;
         }}</span>
         <span class="bar"></span>
         <span class="field-label">{{
-          'netWorth.account.labelSaving' | transloco
+          'netWorth.account.labelExpense' | transloco
         }}</span>
         <span class="field" data-testid="default-account-field">
           <span class="ph-no-capture value">{{ data.accountName }}</span>
