@@ -61,6 +61,7 @@ import { injectWriteAttempt } from './services/write-attempt';
   template: `
     <div
       class="flex h-full min-w-0 flex-col gap-6"
+      [class.pb-24]="isHandset()"
       data-testid="net-worth-page"
     >
       <header class="pulpe-page-header" data-testid="page-header">

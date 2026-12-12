@@ -1,10 +1,6 @@
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  inject,
   input,
   output,
   computed,
@@ -72,19 +68,6 @@ import {
   `,
 })
 export class YearCalendar {
-  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  constructor() {
-    // On a phone the tiles stack in one tall column and December sits far down.
-    const isHandset = inject(BreakpointObserver).isMatched(Breakpoints.Handset);
-    afterNextRender(() => {
-      if (!isHandset) return;
-      this.#host.nativeElement
-        .querySelector('[data-current-month]')
-        ?.scrollIntoView({ block: 'center' });
-    });
-  }
-
   readonly calendarYear = input.required<CalendarYear>();
 
   // Optional inputs

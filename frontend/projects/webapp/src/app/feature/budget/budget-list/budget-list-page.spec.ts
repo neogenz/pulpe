@@ -3,9 +3,9 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router, Scroll } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, type Subject } from 'rxjs';
 import {
   type BudgetExportResponse,
   type BudgetGenerateResponse,
@@ -29,6 +29,7 @@ describe('BudgetListPage', () => {
   let component: BudgetListPage;
   const dialogOpen = vi.fn();
   const snackBarOpen = vi.fn();
+  let isHandset = false;
   let mockStore: {
     budgets: { status: ReturnType<typeof signal<string>> };
     currentDate: ReturnType<typeof signal<{ month: number; year: number }>>;
@@ -50,6 +51,7 @@ describe('BudgetListPage', () => {
         data: { exportDate: '2026-01-01', totalBudgets: 0, budgets: [] },
       } satisfies BudgetExportResponse),
     };
+    isHandset = false;
     dialogOpen.mockReset();
     snackBarOpen.mockReset();
 
@@ -65,7 +67,7 @@ describe('BudgetListPage', () => {
         { provide: MatDialog, useValue: { open: dialogOpen } },
         {
           provide: BreakpointObserver,
-          useValue: { observe: () => of({ matches: false }) },
+          useValue: { observe: () => of({ matches: isHandset }) },
         },
         { provide: MatSnackBar, useValue: { open: snackBarOpen } },
         { provide: Logger, useValue: { error: vi.fn() } },
@@ -128,6 +130,51 @@ describe('BudgetListPage', () => {
         expect.anything(),
         'pulpe-export-2026-01-01',
       );
+    });
+  });
+
+  describe('current month scroll on a phone', () => {
+    const scrollIntoView = vi.fn();
+
+    function emitRouterScroll(position: [number, number] | null): void {
+      const events = TestBed.inject(Router).events as Subject<unknown>;
+      events.next(new Scroll({} as never, position, null));
+    }
+
+    beforeEach(() => {
+      scrollIntoView.mockReset();
+      HTMLElement.prototype.scrollIntoView = scrollIntoView;
+      document.body.innerHTML = '<div data-current-month></div>';
+      isHandset = true;
+      Object.assign(mockStore, {
+        calendarYears: signal([]),
+        selectedYearIndex: signal(0),
+      });
+      Object.assign(mockStore.budgets, {
+        isInitialLoading: () => false,
+        error: () => undefined,
+      });
+      fixture = TestBed.createComponent(BudgetListPage);
+    });
+
+    it('scrolls once the router has reset the scroll', async () => {
+      fixture.detectChanges();
+      emitRouterScroll(null);
+      fixture.detectChanges();
+      TestBed.tick();
+      TestBed.tick();
+      await fixture.whenStable();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    });
+
+    it('leaves a restored scroll position alone', async () => {
+      fixture.detectChanges();
+      emitRouterScroll([0, 480]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
   });
 

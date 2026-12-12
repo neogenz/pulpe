@@ -221,6 +221,6 @@ export function openMutationErrorSnackbar(
   transloco: TranslocoService,
 ): void {
   snackBar.open(message, transloco.translate('common.close'), {
-    panelClass: ['bg-error-container', 'text-on-error-container'],
+    panelClass: ['pulpe-snackbar-error'],
   });
 }

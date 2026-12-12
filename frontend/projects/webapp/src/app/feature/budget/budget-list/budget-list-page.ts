@@ -18,7 +18,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
+import { Router, Scroll } from '@angular/router';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { FileDownloadService } from '@core/file-download';
@@ -29,7 +29,7 @@ import {
   YearCalendar,
 } from '@ui/calendar';
 import { BaseLoading } from '@ui/loading';
-import { firstValueFrom, map, shareReplay } from 'rxjs';
+import { filter, firstValueFrom, map, shareReplay, take } from 'rxjs';
 import { MonthsError } from './ui/budget-error';
 import { BudgetListStore } from './budget-list-store';
 import { CreateBudgetDialogComponent } from './create-budget/budget-creation-dialog';
@@ -258,7 +258,38 @@ export default class BudgetListPage {
     this.#destroyRef.onDestroy(() => {
       this.#loadingIndicator.setLoading(false);
     });
+
+    // On a phone December sits far down the column. The router resets the scroll
+    // after navigation, so we only scroll once it has, and not when it restores a position.
+    let hasScrolledToCurrentMonth = false;
+    effect(() => {
+      if (
+        hasScrolledToCurrentMonth ||
+        !this.#isHandset() ||
+        !this.#routerResetScroll() ||
+        this.state.budgets.status() !== 'resolved'
+      ) {
+        return;
+      }
+      hasScrolledToCurrentMonth = true;
+      afterNextRender(
+        () =>
+          document
+            .querySelector('[data-current-month]')
+            ?.scrollIntoView({ block: 'center' }),
+        { injector: this.#injector },
+      );
+    });
   }
+
+  readonly #routerResetScroll = toSignal(
+    this.#router.events.pipe(
+      filter((event): event is Scroll => event instanceof Scroll),
+      take(1),
+      map((event) => !event.position),
+    ),
+    { initialValue: false },
+  );
 
   readonly #isHandset = toSignal(
     this.#breakpointObserver.observe(Breakpoints.Handset).pipe(
