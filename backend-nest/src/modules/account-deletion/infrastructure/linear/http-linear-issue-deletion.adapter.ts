@@ -9,10 +9,10 @@ import type {
 const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql';
 const LINEAR_TIMEOUT_MS = 5000;
 
-// `permanentlyDelete` skips Linear's 30-day trash, which would outlast the
-// 3-day erasure promised in the privacy policy.
+// No `permanentlyDelete`: it needs an Admin key. Linear empties its trash after
+// 30 days, the delay the privacy policy states for these tickets.
 const ISSUE_DELETE_MUTATION = `mutation IssueDelete($id: String!) {
-  issueDelete(id: $id, permanentlyDelete: true) { success }
+  issueDelete(id: $id) { success }
 }`;
 
 /**

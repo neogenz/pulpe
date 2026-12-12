@@ -2022,7 +2022,7 @@
           "deletion": "After account deletion: erased within 3 days, including submitted feedback",
           "demo": "Demo session data: automatically deleted after 24 hours",
           "feedback": "Submitted feedback: retained with your account",
-          "suggestion": "Sent messages: retained with your account; the Linear ticket holding a copy is archived one month after it is closed"
+          "suggestion": "Sent messages: retained with your account; the Linear ticket holding a copy is archived one month after it is closed, then permanently erased within 30 days after your account is deleted"
         },
         "analyticsDeletionTitle": "Analytics deletion:",
         "analyticsDeletionBody": "deleting your Pulpe account automatically triggers deletion of your PostHog profile, including events and session recordings. Deletion by PostHog is asynchronous and completed within a few days after your account grace period ends."

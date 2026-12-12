@@ -2022,7 +2022,7 @@
           "deletion": "Nach der Kontolöschung: Löschung innerhalb von 3 Tagen, einschliesslich deines Feedbacks",
           "demo": "Daten einer Demo-Sitzung: automatische Löschung nach 24 Stunden",
           "feedback": "Gesendetes Feedback: wird zusammen mit deinem Konto aufbewahrt",
-          "suggestion": "Gesendete Nachrichten: werden zusammen mit deinem Konto aufbewahrt; das Linear-Ticket mit einer Kopie wird einen Monat nach seinem Abschluss archiviert"
+          "suggestion": "Gesendete Nachrichten: werden zusammen mit deinem Konto aufbewahrt; das Linear-Ticket mit einer Kopie wird einen Monat nach seinem Abschluss archiviert und innerhalb von 30 Tagen nach der Löschung deines Kontos endgültig gelöscht"
         },
         "analyticsDeletionTitle": "Löschung von Analysedaten:",
         "analyticsDeletionBody": "wenn du dein Pulpe-Konto löschst, wird automatisch auch dein PostHog-Profil einschliesslich Ereignissen und Sitzungsaufzeichnungen gelöscht. Die Löschung bei PostHog erfolgt asynchron und wird innerhalb weniger Tage nach Ablauf der Schonfrist deines Kontos abgeschlossen."

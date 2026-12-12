@@ -38,7 +38,7 @@ describe('HttpLinearIssueDeletionAdapter', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('permanently deletes each issue with the raw key', async () => {
+  it('moves each issue to the trash with the raw key', async () => {
     const { adapter } = adapterWith({ LINEAR_API_KEY: 'linear-test-key' });
 
     expect(await adapter.deleteIssues(['PUL-500', 'PUL-501'])).toEqual({
@@ -53,7 +53,8 @@ describe('HttpLinearIssueDeletionAdapter', () => {
       'Content-Type': 'application/json',
     });
     const body = JSON.parse(init.body as string);
-    expect(body.query).toContain('permanentlyDelete: true');
+    expect(body.query).toContain('issueDelete(id: $id)');
+    expect(body.query).not.toContain('permanentlyDelete');
     expect(body.variables).toEqual({ id: 'PUL-500' });
     const [, second] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(JSON.parse(second.body as string).variables).toEqual({

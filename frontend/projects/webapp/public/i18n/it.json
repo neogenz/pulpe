@@ -2022,7 +2022,7 @@
           "deletion": "Dopo l'eliminazione dell'account: cancellazione entro 3 giorni, feedback inviato incluso",
           "demo": "Dati della sessione demo: eliminati automaticamente dopo 24 ore",
           "feedback": "Feedback inviato: conservato insieme al tuo account",
-          "suggestion": "Messaggi inviati: conservati insieme al tuo account; il ticket Linear che ne conserva una copia viene archiviato un mese dopo la chiusura"
+          "suggestion": "Messaggi inviati: conservati insieme al tuo account; il ticket Linear che ne conserva una copia viene archiviato un mese dopo la chiusura e cancellato definitivamente entro 30 giorni dall'eliminazione del tuo account"
         },
         "analyticsDeletionTitle": "Eliminazione dei dati di analisi:",
         "analyticsDeletionBody": "l'eliminazione del tuo account Pulpe avvia automaticamente l'eliminazione del tuo profilo PostHog, inclusi gli eventi e le registrazioni delle sessioni. La cancellazione da PostHog è asincrona e viene completata entro alcuni giorni dal termine del periodo di tolleranza del tuo account."

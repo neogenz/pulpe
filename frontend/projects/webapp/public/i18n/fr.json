@@ -2022,7 +2022,7 @@
           "deletion": "Après suppression du compte : effacement sous 3 jours, avis envoyés compris",
           "demo": "Données de session démo : supprimées automatiquement après 24 heures",
           "feedback": "Avis envoyés : conservés avec ton compte",
-          "suggestion": "Messages envoyés : conservés avec ton compte ; le ticket Linear qui en garde une copie est archivé un mois après sa clôture"
+          "suggestion": "Messages envoyés : conservés avec ton compte ; le ticket Linear qui en garde une copie est archivé un mois après sa clôture, puis effacé définitivement sous 30 jours après la suppression de ton compte"
         },
         "analyticsDeletionTitle": "Suppression des données d'analyse :",
         "analyticsDeletionBody": "la suppression de ton compte Pulpe déclenche automatiquement celle de ton profil PostHog, événements et enregistrements de session inclus. L'effacement chez PostHog est asynchrone et finalisé sous quelques jours après la fin du délai de grâce de ton compte."
