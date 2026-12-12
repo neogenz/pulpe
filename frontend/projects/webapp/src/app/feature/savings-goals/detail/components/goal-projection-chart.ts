@@ -37,8 +37,8 @@ import {
 
 /**
  * « Ta trajectoire » (docs/SAVINGS.md §10.1). Read-only cumulated
- * chart: confirmed savings in green, planned projection in tertiary blue, and an
- * amber target. Switches its data source to the simulation sandbox when
+ * chart: confirmed savings in green, planned projection in a fainter green, and
+ * a neutral target line. Switches its data source to the simulation sandbox when
  * `draft` is provided. The canvas is paired with an offscreen `aria-live`
  * sentence so screen readers get the trajectory without the visual.
  */
@@ -71,7 +71,7 @@ import {
             @switch (item.series) {
               @case ('target') {
                 <span
-                  class="h-px w-5 shrink-0 bg-financial-expense"
+                  class="h-px w-5 shrink-0 bg-on-surface-variant"
                   aria-hidden="true"
                   data-testid="goal-projection-target-legend"
                 ></span>
@@ -84,7 +84,7 @@ import {
               }
               @case ('projection') {
                 <span
-                  class="w-5 shrink-0 border-t-2 border-dashed border-tertiary"
+                  class="w-5 shrink-0 border-t-2 border-dashed border-financial-savings/55"
                   aria-hidden="true"
                 ></span>
               }

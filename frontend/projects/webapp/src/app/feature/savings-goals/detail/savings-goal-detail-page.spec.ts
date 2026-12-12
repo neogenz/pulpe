@@ -445,7 +445,9 @@ describe('SavingsGoalDetailPage', () => {
     expect(confirmed.nativeElement.classList).toContain('bg-financial-savings');
     // Projected balance layer uses the server endpoint: 2400/3000 = 80%.
     expect(projected.nativeElement.style.width).toBe('80%');
-    expect(projected.nativeElement.classList).toContain('bg-tertiary');
+    expect(projected.nativeElement.classList).toContain(
+      'bg-financial-savings/35',
+    );
 
     const bar = query('savings-goal-progress-bar');
     expect(bar.attributes['aria-valuenow']).toBe('30');

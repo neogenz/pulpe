@@ -252,7 +252,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="savings-goal-progress-bar"
                 >
                   <div
-                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
+                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-financial-savings/35 motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="projectedPercent()"
                     data-testid="progress-projected-layer"
                   ></div>
@@ -322,7 +322,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   >
                     @if (p.projected === null) {
                       <span
-                        class="inline-block size-2.5 rounded-full bg-tertiary"
+                        class="inline-block size-2.5 rounded-full bg-financial-savings/35"
                         aria-hidden="true"
                         data-testid="stat-planned-projection-legend"
                       ></span>
@@ -343,7 +343,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                       class="flex items-center gap-1.5 text-body-small text-on-surface-variant"
                     >
                       <span
-                        class="inline-block size-2.5 rounded-full bg-tertiary"
+                        class="inline-block size-2.5 rounded-full bg-financial-savings/35"
                         aria-hidden="true"
                       ></span>
                       {{ 'savingsGoals.detail.projected' | transloco }}
