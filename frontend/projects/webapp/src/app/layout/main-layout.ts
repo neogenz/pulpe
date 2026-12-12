@@ -153,8 +153,6 @@ interface NavigationItem {
                 routerLinkActive
                 #rla="routerLinkActive"
                 [activated]="rla.isActive"
-                [class.pointer-events-none]="isNavigating()"
-                [class.opacity-50]="isNavigating()"
                 (click)="closeDrawerOnMobile(drawer)"
               >
                 <mat-icon matListItemIcon [class.icon-filled]="rla.isActive">{{
@@ -176,14 +174,12 @@ interface NavigationItem {
                 [routerLink]="item.route"
                 routerLinkActive
                 #rla="routerLinkActive"
-                class="flex flex-col items-center mb-4 group transition-opacity"
-                [class.pointer-events-none]="isNavigating()"
-                [class.opacity-50]="isNavigating()"
+                class="flex flex-col items-center mb-4 group"
                 [matTooltip]="item.tooltipKey ?? item.labelKey | transloco"
                 matTooltipPosition="right"
               >
                 <div
-                  class="w-16 h-9 flex items-center justify-center rounded-full transition-all duration-200"
+                  class="w-16 h-9 flex items-center justify-center rounded-full transition-colors duration-(--pulpe-motion-fast) ease-standard"
                   [class.bg-secondary-container]="rla.isActive"
                   [class.text-on-secondary-container]="rla.isActive"
                   [class.text-on-surface-variant]="!rla.isActive"
@@ -192,10 +188,8 @@ interface NavigationItem {
                   "
                 >
                   <mat-icon
-                    class="text-2xl transition-all duration-200 transform"
+                    class="text-2xl"
                     [class.icon-filled]="rla.isActive"
-                    [class.group-hover:icon-filled]="!rla.isActive"
-                    [class.group-hover:scale-110]="!rla.isActive"
                     >{{ item.icon }}</mat-icon
                   >
                 </div>
