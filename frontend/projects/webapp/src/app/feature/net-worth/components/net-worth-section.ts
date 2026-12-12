@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 import { ListSettleDirective } from '@ui/list-settle';
 
@@ -24,7 +24,7 @@ import { ListSettleDirective } from '@ui/list-settle';
     MatIconModule,
     MatMenuModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
     PercentPipe,
     NetWorthAssetRow,
   ],
@@ -80,7 +80,7 @@ import { ListSettleDirective } from '@ui/list-settle';
                   [class.text-on-surface-variant]="!isDebts()"
                   data-testid="net-worth-section-total"
                 >
-                  {{ total() | appCurrency: baseCurrency() : '1.0-0' }}
+                  <pulpe-amount [value]="total()" [currency]="baseCurrency()" />
                 </span>
                 @if (ownedShare() | percent: '1.0-0'; as share) {
                   <span

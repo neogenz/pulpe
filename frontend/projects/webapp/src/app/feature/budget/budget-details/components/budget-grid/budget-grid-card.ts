@@ -14,6 +14,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { type BudgetLine, type SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { OriginalAmountLine } from '@ui/original-amount-line';
@@ -48,6 +49,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
     MatTooltipModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     OriginalAmountLine,
     FormatConversionPipe,
@@ -158,7 +160,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
                  truncate leading-tight"
           [pulpeFinancialKind]="item().data.kind"
         >
-          {{ remaining | appCurrency: currency() : '1.0-2' }}
+          <pulpe-amount [value]="remaining" [currency]="currency()" />
         </p>
         <pulpe-original-amount-line
           [originalAmount]="item().data.originalAmount"

@@ -5,6 +5,26 @@ import { hasCents, type SupportedCurrency } from 'pulpe-shared';
 
 import { CURRENCY_CONFIG, DEFAULT_DIGITS_INFO } from './currency-config';
 
+/** The formatted number and its symbol, kept apart so a template can style the unit on its own. */
+export function formatCurrencyParts(
+  value: number | string | null | undefined,
+  currency: SupportedCurrency,
+  digitsInfo: string = DEFAULT_DIGITS_INFO,
+): { number: string; symbol: string } | null {
+  if (value == null || value === '') return null;
+  const amount = typeof value === 'string' ? Number(value) : value;
+  if (Number.isNaN(amount)) return null;
+
+  const { numberLocale, symbol } = CURRENCY_CONFIG[currency];
+  const digits =
+    digitsInfo === '1.0-2'
+      ? hasCents(amount)
+        ? '1.2-2'
+        : '1.0-0'
+      : digitsInfo;
+  return { number: formatNumber(amount, numberLocale, digits), symbol };
+}
+
 /**
  * Formats a monetary value as `<number> <symbol>` with the symbol in suffix
  * position — `1’234.56 CHF` / `1 234,56 €`. The number uses the currency's
@@ -27,17 +47,7 @@ export class AppCurrencyPipe implements PipeTransform {
     currency: SupportedCurrency,
     digitsInfo: string = DEFAULT_DIGITS_INFO,
   ): string | null {
-    if (value == null || value === '') return null;
-    const amount = typeof value === 'string' ? Number(value) : value;
-    if (Number.isNaN(amount)) return null;
-
-    const { numberLocale, symbol } = CURRENCY_CONFIG[currency];
-    const digits =
-      digitsInfo === '1.0-2'
-        ? hasCents(amount)
-          ? '1.2-2'
-          : '1.0-0'
-        : digitsInfo;
-    return `${formatNumber(amount, numberLocale, digits)} ${symbol}`;
+    const parts = formatCurrencyParts(value, currency, digitsInfo);
+    return parts && `${parts.number} ${parts.symbol}`;
   }
 }

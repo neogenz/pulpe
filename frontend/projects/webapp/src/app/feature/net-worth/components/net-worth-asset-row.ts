@@ -22,6 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =
@@ -56,7 +57,7 @@ const DAYS_PER_YEAR = 365;
     MatIconModule,
     MatMenuModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,7 +110,10 @@ const DAYS_PER_YEAR = 365;
           [class.amber]="isDebt()"
           data-testid="asset-row-value"
         >
-          {{ asset().latestValue | appCurrency: asset().currency : '1.2-2' }}
+          <pulpe-amount
+            [value]="asset().latestValue"
+            [currency]="asset().currency"
+          />
         </span>
         @if (asset().currency !== baseCurrency()) {
           <span
@@ -118,9 +122,10 @@ const DAYS_PER_YEAR = 365;
           >
             @if (asset().convertedValue !== null) {
               ≈
-              {{
-                asset().convertedValue | appCurrency: baseCurrency() : '1.2-2'
-              }}
+              <pulpe-amount
+                [value]="asset().convertedValue"
+                [currency]="baseCurrency()"
+              />
             } @else if (!asset().archivedAt) {
               {{ 'netWorth.excluded' | transloco }}
             }

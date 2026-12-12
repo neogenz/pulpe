@@ -25,6 +25,7 @@ import {
   CURRENCY_CONFIG,
   FormatConversionPipe,
 } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
@@ -94,6 +95,7 @@ const DETAIL_SEGMENT_COUNT = 12;
     MatSlideToggleModule,
     MatTooltipModule,
     AppCurrencyPipe,
+    Amount,
     FormatConversionPipe,
     TranslocoPipe,
     DatePipe,
@@ -323,7 +325,10 @@ const DETAIL_SEGMENT_COUNT = 12;
               class="ph-no-capture text-title-medium font-bold"
               [pulpeFinancialKind]="envelope.data.kind"
             >
-              {{ envelope.data.amount | appCurrency: currency() : '1.2-2' }}
+              <pulpe-amount
+                [value]="envelope.data.amount"
+                [currency]="currency()"
+              />
             </div>
             <pulpe-original-amount-line
               [originalAmount]="envelope.data.originalAmount"
@@ -361,7 +366,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                 envelope.consumption?.consumptionState === 'over-budget'
               "
             >
-              {{ remaining | appCurrency: currency() : '1.0-2' }}
+              <pulpe-amount [value]="remaining" [currency]="currency()" />
             </div>
           </div>
         </div>

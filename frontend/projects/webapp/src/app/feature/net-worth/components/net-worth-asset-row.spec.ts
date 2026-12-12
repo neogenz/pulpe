@@ -101,7 +101,7 @@ describe('NetWorthAssetRow', () => {
     render({ latestValue: -300, convertedValue: -300 });
 
     expect(text('asset-overdraft-chip')).toBe('Découvert');
-    expect(text('asset-row-value')).toContain('-300.00');
+    expect(text('asset-row-value')).toContain('-300 CHF');
   });
 
   it('does not flag an owe asset as an overdraft', () => {
@@ -142,7 +142,7 @@ describe('NetWorthAssetRow', () => {
 
   it('shows the converted value of a foreign asset, or says it is left out of the total', () => {
     render({ currency: 'EUR', latestValue: 1000, convertedValue: 950 });
-    expect(text('asset-row-converted')).toContain('950.00');
+    expect(text('asset-row-converted')).toContain('950 CHF');
 
     render({ currency: 'EUR', convertedValue: null });
     expect(text('asset-row-converted')).toBe('Hors total');
@@ -175,7 +175,7 @@ describe('NetWorthAssetRow', () => {
     it('replaces « Mis à jour » with the signed amount and the date of my entry', () => {
       render(livret);
 
-      expect(text('asset-row-value')).toContain('10’500.00');
+      expect(text('asset-row-value')).toContain('10’500 CHF');
       expect(text('asset-row-meta')).toBe(
         '+500.00 CHF depuis ta saisie du 3 novembre',
       );

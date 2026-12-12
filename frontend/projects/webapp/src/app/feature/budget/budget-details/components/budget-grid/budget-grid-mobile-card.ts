@@ -19,6 +19,7 @@ import { SavingsWithdrawalBadge } from '@ui/savings-withdrawal-badge';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
+import { Amount } from '@pattern/amount';
 import { FinancialLineCard } from '@pattern/financial-line-card';
 import { OriginalAmountLine } from '@ui/original-amount-line';
 import { TagStore } from '@core/tag';
@@ -39,6 +40,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
     MatTooltipModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     FinancialLineCard,
     OriginalAmountLine,
@@ -118,44 +120,30 @@ import { BudgetActionMenu } from '../budget-action-menu';
         />
       </ng-container>
 
-      @if (item().consumption?.hasTransactions) {
-        @let remaining = item().data.amount - item().consumption!.consumed;
-        <ng-container ngProjectAs="[amount]">
-          <div
-            class="ph-no-capture text-headline-medium font-bold"
-            [pulpeFinancialKind]="item().data.kind"
-            [class.text-financial-warning]="
-              item().consumption!.consumptionState === 'near-limit'
-            "
-            [class.text-financial-over-budget]="
-              item().consumption!.consumptionState === 'over-budget'
-            "
-          >
-            {{ remaining | appCurrency: currency() : '1.0-2' }}
-          </div>
-          <span class="text-label-small text-on-surface-variant">{{
-            'budgetLine.available.' + item().data.kind | transloco
-          }}</span>
-        </ng-container>
-      } @else {
-        <ng-container ngProjectAs="[amount]">
-          <div
-            class="ph-no-capture text-headline-medium font-bold"
-            [pulpeFinancialKind]="item().data.kind"
-          >
-            {{ item().data.amount | appCurrency: currency() : '1.2-2' }}
-          </div>
-          <span class="text-label-small text-on-surface-variant">{{
-            'budgetLine.planned' | transloco
-          }}</span>
-          <pulpe-original-amount-line
-            [originalAmount]="item().data.originalAmount"
-            [originalCurrency]="item().data.originalCurrency"
-            [displayCurrency]="currency()"
-            [tooltipText]="item().data | formatConversion"
-          />
-        </ng-container>
-      }
+      @let remaining = item().data.amount - (item().consumption?.consumed ?? 0);
+      <ng-container ngProjectAs="[amount]">
+        <div
+          class="ph-no-capture text-headline-medium font-bold"
+          [pulpeFinancialKind]="item().data.kind"
+          [class.text-financial-warning]="
+            item().consumption?.consumptionState === 'near-limit'
+          "
+          [class.text-financial-over-budget]="
+            item().consumption?.consumptionState === 'over-budget'
+          "
+        >
+          <pulpe-amount [value]="remaining" [currency]="currency()" />
+        </div>
+        <span class="text-label-small text-on-surface-variant">{{
+          'budgetLine.available.' + item().data.kind | transloco
+        }}</span>
+        <pulpe-original-amount-line
+          [originalAmount]="item().data.originalAmount"
+          [originalCurrency]="item().data.originalCurrency"
+          [displayCurrency]="currency()"
+          [tooltipText]="item().data | formatConversion"
+        />
+      </ng-container>
 
       <ng-container ngProjectAs="[footer]">
         @if (linkedGoalName()) {

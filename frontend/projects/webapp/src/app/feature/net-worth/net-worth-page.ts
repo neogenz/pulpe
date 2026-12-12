@@ -17,7 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { AssetCategory } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TitleDisplay } from '@core/routing';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
@@ -48,7 +48,7 @@ import { injectWriteAttempt } from './services/write-attempt';
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
     BaseLoading,
     StateCard,
     NetWorthFxNotes,
@@ -141,7 +141,10 @@ import { injectWriteAttempt } from './services/write-attempt';
                   [class.amber]="totals.net < 0"
                   data-testid="net-worth-net"
                 >
-                  {{ totals.net | appCurrency: totals.baseCurrency : '1.0-0' }}
+                  <pulpe-amount
+                    [value]="totals.net"
+                    [currency]="totals.baseCurrency"
+                  />
                 </p>
                 <p class="m-0 mt-3 text-body-medium">
                   @if (totals.net < 0) {
@@ -164,11 +167,10 @@ import { injectWriteAttempt } from './services/write-attempt';
                     }}</span>
                     <span
                       class="ph-no-capture text-title-medium font-bold tabular-nums"
-                      >{{
-                        totals.gross
-                          | appCurrency: totals.baseCurrency : '1.0-0'
-                      }}</span
-                    >
+                      >><pulpe-amount
+                        [value]="totals.gross"
+                        [currency]="totals.baseCurrency"
+                    /></span>
                   </span>
                 </div>
                 <div class="pill pill-debts" data-testid="net-worth-debts">
@@ -181,11 +183,10 @@ import { injectWriteAttempt } from './services/write-attempt';
                     }}</span>
                     <span
                       class="ph-no-capture amber text-title-medium font-bold tabular-nums"
-                      >{{
-                        totals.debts
-                          | appCurrency: totals.baseCurrency : '1.0-0'
-                      }}</span
-                    >
+                      >><pulpe-amount
+                        [value]="totals.debts"
+                        [currency]="totals.baseCurrency"
+                    /></span>
                   </span>
                 </div>
               </div>

@@ -49,7 +49,7 @@
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
         {{ currentImpact.summary.templateLineTotal | appCurrency: data.currency
-        : '1.0-0' }}
+        : '1.0-2' }}
       </p>
     </div>
     <div class="rounded-panel bg-surface-container px-3 py-2">
@@ -62,7 +62,7 @@
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
         {{ currentImpact.summary.budgetLineTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        '1.0-2' }}
       </p>
     </div>
     <div class="rounded-panel bg-surface-container px-3 py-2">
@@ -74,7 +74,7 @@
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
         {{ currentImpact.summary.transactionTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        '1.0-2' }}
       </p>
     </div>
     @if (currentImpact.withdrawals.length > 0) {
@@ -90,7 +90,7 @@
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
         {{ -currentImpact.summary.withdrawalTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        '1.0-2' }}
       </p>
     </div>
     }
@@ -164,7 +164,7 @@
             </span>
           </span>
           <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-            {{ line.amount | appCurrency: data.currency : '1.2-2' }}
+            {{ line.amount | appCurrency: data.currency : '1.0-2' }}
           </span>
         </li>
         }
@@ -186,7 +186,7 @@
               {{ line.name }}
             </span>
             <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-              {{ line.amount | appCurrency: data.currency : '1.2-2' }}
+              {{ line.amount | appCurrency: data.currency : '1.0-2' }}
             </span>
           </div>
           @if (line.transactions.length > 0) {
@@ -201,7 +201,7 @@
                 {{ transaction.name }}
               </span>
               <span class="ph-no-capture shrink-0 tabular-nums">
-                {{ transaction.amount | appCurrency: data.currency : '1.2-2' }}
+                {{ transaction.amount | appCurrency: data.currency : '1.0-2' }}
               </span>
             </li>
             }
@@ -241,7 +241,7 @@
           </span>
         </span>
         <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-          {{ -withdrawal.amount | appCurrency: data.currency : '1.2-2' }}
+          {{ -withdrawal.amount | appCurrency: data.currency : '1.0-2' }}
         </span>
       </li>
       }
@@ -255,7 +255,7 @@
         data-testid="goal-deletion-withdrawals-total"
       >
         {{ -currentImpact.summary.withdrawalTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        '1.0-2' }}
       </span>
     </p>
   </section>

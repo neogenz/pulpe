@@ -14,7 +14,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
+import { FormatConversionPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
@@ -107,7 +108,7 @@ export function budgetDetailPanelLayout(
   selector: 'pulpe-budget-grid',
   hostDirectives: [ListSettleDirective],
   imports: [
-    AppCurrencyPipe,
+    Amount,
     DatePipe,
     NgTemplateOutlet,
     MatButtonModule,
@@ -298,7 +299,10 @@ export function budgetDetailPanelLayout(
                 [pulpeFinancialKind]="item.data.kind"
                 [attr.data-testid]="'transaction-amount-' + item.data.id"
               >
-                {{ item.data.amount | appCurrency: currency() : '1.2-2' }}
+                <pulpe-amount
+                  [value]="item.data.amount"
+                  [currency]="currency()"
+                />
               </div>
               <pulpe-original-amount-line
                 [originalAmount]="item.data.originalAmount"
@@ -390,7 +394,7 @@ export function budgetDetailPanelLayout(
             [pulpeFinancialKind]="item.data.kind"
             [attr.data-testid]="'transaction-amount-' + item.data.id"
           >
-            {{ item.data.amount | appCurrency: currency() : '1.2-2' }}
+            <pulpe-amount [value]="item.data.amount" [currency]="currency()" />
           </div>
           <pulpe-original-amount-line
             [originalAmount]="item.data.originalAmount"

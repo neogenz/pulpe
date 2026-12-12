@@ -123,7 +123,7 @@ describe('AssetDetailPage', () => {
     expect(getHistory$).toHaveBeenCalledWith(HISTORY_ACCOUNT.id);
     expect(text('page-title')).toBe('Compte courant');
     expect(text('asset-detail-type')).toBe('Comptes');
-    expect(text('asset-detail-value')).toBe('9’420.00 CHF');
+    expect(text('asset-detail-value')).toBe('9’420 CHF');
     expect(text('asset-detail-last-entry')).toMatch(
       /^Ta dernière saisie : 5’000\.00 CHF, le 1er novembre/,
     );
@@ -211,7 +211,7 @@ describe('AssetDetailPage', () => {
       }),
     );
 
-    expect(text('asset-detail-value')).toBe('9’000.00 CHF');
+    expect(text('asset-detail-value')).toBe('9’000 CHF');
     expect(column('asset-history-label').slice(0, 4)).toEqual([
       'Valeur enregistrée',
       'Salaire',
@@ -351,7 +351,7 @@ describe('AssetDetailPage', () => {
       }),
     );
 
-    expect(text('asset-detail-value')).toBe('−150.00 CHF');
+    expect(text('asset-detail-value')).toBe('−150 CHF');
     expect(column('asset-history-amount')).toEqual(['−150.00 CHF']);
   });
 
@@ -453,7 +453,7 @@ describe('AssetDetailPage', () => {
     it('CA1: shows « Fin novembre : 8’000.00 CHF » between the value and my last entry', async () => {
       await render(projected(NOVEMBER));
 
-      expect(text('asset-detail-value')).toBe('3’800.00 CHF');
+      expect(text('asset-detail-value')).toBe('3’800 CHF');
       expect(shown()).toBe('Fin novembre : 8’000.00 CHF');
       const summary = [
         ...byTestId('asset-detail-summary')!.querySelectorAll(

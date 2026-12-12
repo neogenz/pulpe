@@ -22,6 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -49,6 +50,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     TranslocoPipe,
     BaseLoading,
     StateCard,
+    Amount,
   ],
   providers: [AssetHistoryStore, AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -169,7 +171,13 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
               [class.amber]="isDebt()"
               data-testid="asset-detail-value"
             >
-              {{ value() }}
+              @if (heroValue(); as hero) {
+                {{ hero.sign
+                }}<pulpe-amount
+                  [value]="hero.amount"
+                  [currency]="hero.currency"
+                />
+              }
             </p>
             @if (monthEnd(); as monthEnd) {
               <!-- A paragraph cannot carry an aria-label: the spoken sentence adds the condition. -->
@@ -393,9 +401,14 @@ export default class AssetDetailPage {
     return !!asset && (asset.direction === 'owe' || asset.latestValue < 0);
   });
 
-  protected readonly value = computed(() => {
+  protected readonly heroValue = computed(() => {
     const asset = this.asset();
-    return asset ? this.#signed(asset.latestValue, asset.currency, false) : '';
+    if (!asset) return null;
+    return {
+      sign: asset.latestValue < 0 ? '−' : '',
+      amount: Math.abs(asset.latestValue),
+      currency: asset.currency,
+    };
   });
 
   protected readonly lastEntryDate = computed(() => {

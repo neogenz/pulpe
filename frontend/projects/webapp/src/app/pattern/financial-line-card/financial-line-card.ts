@@ -6,7 +6,7 @@ import type {
   TransactionKind,
   TransactionRecurrence,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '../amount';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { RecurrenceLabelPipe } from '@ui/transaction-display';
@@ -16,7 +16,7 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
   imports: [
     MatCardModule,
     MatChipsModule,
-    AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     FinancialKindIndicator,
     RecurrenceLabelPipe,
@@ -52,7 +52,7 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
                 class="ph-no-capture text-headline-medium font-bold"
                 [pulpeFinancialKind]="kind()"
               >
-                {{ amount() | appCurrency: currency() : '1.2-2' }}
+                <pulpe-amount [value]="amount()" [currency]="currency()" />
               </div>
             </ng-content>
           </div>

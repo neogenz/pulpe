@@ -21,6 +21,7 @@ import {
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { Amount } from '@pattern/amount';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
@@ -40,7 +41,7 @@ import { TemplateLineStore } from './services/template-line-store';
 @Component({
   selector: 'pulpe-template-detail',
   imports: [
-    AppCurrencyPipe,
+    Amount,
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
@@ -150,7 +151,10 @@ import { TemplateLineStore } from './services/template-line-store';
                 [class.text-on-error-container]="!isPositiveBalance()"
                 data-testid="template-hero-amount"
               >
-                {{ absNetBalance() | appCurrency: currency() : '1.0-0' }}
+                <pulpe-amount
+                  [value]="absNetBalance()"
+                  [currency]="currency()"
+                />
               </div>
               <p
                 class="text-body-medium mt-3"
