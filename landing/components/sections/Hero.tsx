@@ -30,7 +30,7 @@ export function Hero({
   return (
     <section id="hero" className="relative overflow-clip">
       <div
-        className="hero-sky relative isolate [--intro-top:calc(4.875rem+env(safe-area-inset-top))] md:[--intro-top:calc(9rem+env(safe-area-inset-top))] lg:[--intro-top:calc(7rem+env(safe-area-inset-top))]"
+        className="hero-sky relative isolate [--intro-top:4.875rem] md:[--intro-top:9rem] lg:[--intro-top:7rem]"
         style={{ "--summit": (trail.pm * 1536) / 864 } as CSSProperties}
       >
         <div className="hero-horizon relative z-2">

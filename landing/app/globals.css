@@ -701,7 +701,12 @@ h3,
     .hero-sky {
       --rise: calc(var(--copy-height, 0px) + 26vw);
       --slope: min(9vw, 136px);
-      --pin-top: min(var(--intro-top), 100svh - var(--copy-height, 0px) - 24px);
+      /* Safari grows the top inset while its toolbar folds away mid-scroll: only the pinned copy
+         follows it, because padding that followed it would shove the whole page down a few pixels. */
+      --pin-top: min(
+        var(--intro-top) + env(safe-area-inset-top),
+        100svh - var(--copy-height, 0px) - 24px
+      );
     }
 
     /* Clip the copy behind the forest so it cannot reappear through the bottom fade. */

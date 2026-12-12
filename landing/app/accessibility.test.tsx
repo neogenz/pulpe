@@ -671,9 +671,12 @@ describe("landing accessibility contracts", () => {
       getDeclarations("body"),
       /padding-top:\s*env\(safe-area-inset-top\)/,
     );
+    // Safari change l'encart du haut pendant que sa barre se replie : une
+    // marge qui le suivrait ferait sauter toute la page en plein défilement.
+    assert.doesNotMatch(componentSources.hero, /--intro-top:[^\]]*env\(/);
     assert.match(
-      componentSources.hero,
-      /md:\[--intro-top:calc\(9rem\+env\(safe-area-inset-top\)\)\]/,
+      globalsCss,
+      /--pin-top: min\(\s*var\(--intro-top\) \+ env\(safe-area-inset-top\),/,
     );
     assert.match(
       getDeclarations(".hero-sky"),
