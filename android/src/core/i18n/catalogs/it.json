@@ -1712,6 +1712,10 @@
         "title": "Il tuo profilo"
       },
       "rows": {
+        "suggestion": {
+          "title": "Un'idea? Un problema?",
+          "description": "Scrivimi, leggo tutto"
+        },
         "faq": {
           "description": "Aiuto e domande frequenti",
           "title": "FAQ e assistenza"
@@ -1960,6 +1964,21 @@
         "futurePlanning": "Pianificazione dei prossimi mesi",
         "homeClarity": "Chiarezza della schermata iniziale"
       }
+    },
+    "suggestion": {
+      "title": "Un'idea? Un problema?",
+      "intro": "Maxime, il creatore di Pulpe. Leggo ogni messaggio e ti rispondo via e-mail.",
+      "categories": {
+        "idea": "Un'idea",
+        "problem": "Un problema",
+        "question": "Una domanda"
+      },
+      "messageLabel": "Il tuo messaggio",
+      "messagePlaceholder": "Scrivimi, leggo tutto",
+      "send": "Invia",
+      "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via e-mail.",
+      "error": "Il tuo messaggio non è partito. Riprova.",
+      "limitReached": "Hai già inviato 5 messaggi oggi. Riprova domani."
     },
     "connections": {
       "title": "Connessioni",

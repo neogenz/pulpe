@@ -1712,6 +1712,10 @@
         "title": "Dein Profil"
       },
       "rows": {
+        "suggestion": {
+          "title": "Eine Idee? Ein Problem?",
+          "description": "Schreib mir, ich lese alles"
+        },
         "faq": {
           "description": "Hilfe und häufige Fragen",
           "title": "FAQ und Support"
@@ -1960,6 +1964,21 @@
         "futurePlanning": "Planung der kommenden Monate",
         "homeClarity": "Klarheit der Startseite"
       }
+    },
+    "suggestion": {
+      "title": "Eine Idee? Ein Problem?",
+      "intro": "Maxime, Entwickler von Pulpe. Ich lese jede Nachricht und antworte dir per E-Mail.",
+      "categories": {
+        "idea": "Eine Idee",
+        "problem": "Ein Problem",
+        "question": "Eine Frage"
+      },
+      "messageLabel": "Deine Nachricht",
+      "messagePlaceholder": "Schreib mir, ich lese alles",
+      "send": "Senden",
+      "sent": "Danke! Deine Nachricht ist angekommen. Ich antworte dir per E-Mail.",
+      "error": "Deine Nachricht wurde nicht gesendet. Versuch es noch einmal.",
+      "limitReached": "Du hast heute schon 5 Nachrichten gesendet. Versuch es morgen wieder."
     },
     "connections": {
       "title": "Verbindungen",

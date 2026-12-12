@@ -1,4 +1,4 @@
-import { ANALYTICS_EVENTS } from "pulpe-shared";
+import { ANALYTICS_EVENTS, type SuggestionCategory } from "pulpe-shared";
 
 import { AUTH_ISSUE_CODES } from "@/core/auth/auth-error";
 
@@ -176,6 +176,14 @@ export function captureFeedbackSubmitted(
     has_comment: summary.hasComment,
     has_details: summary.hasDetails,
   });
+}
+
+/** The category only, never the message text; omitted when none was chosen. */
+export function captureSuggestionSent(category?: SuggestionCategory): void {
+  captureEvent(
+    ANALYTICS_EVENTS.SUGGESTION_SENT,
+    category === undefined ? {} : { category },
+  );
 }
 
 /** Where a store rating was asked for; mirrors the `source` values on iOS. */
