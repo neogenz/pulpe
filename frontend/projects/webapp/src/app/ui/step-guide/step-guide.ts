@@ -49,7 +49,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
       >
         <div class="scene-content">
           <!-- One key per step and per replay: the scene's DOM is rebuilt, so its CSS animations play again. -->
-          @for (key of [sceneKey()]; track key) {
+          <!-- Tracked by a property: with identity tracking Angular warns (NG0956) on every rebuild. -->
+          @for (scene of [{ key: sceneKey() }]; track scene.key) {
             <ng-container
               [ngTemplateOutlet]="sceneTemplate()"
               [ngTemplateOutletContext]="{ $implicit: step() }"

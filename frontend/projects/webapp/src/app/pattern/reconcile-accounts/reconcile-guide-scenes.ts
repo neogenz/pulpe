@@ -100,10 +100,6 @@ const SCENE_STYLES = `
       font-weight: 700;
       font-size: 1.25rem;
     }
-    .ne {
-      background: var(--pulpe-amber-container);
-      color: var(--pulpe-amber);
-    }
     .eq {
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
@@ -129,6 +125,44 @@ const SCENE_STYLES = `
       border-radius: 50%;
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
+    }
+    .rise {
+      animation: rise 420ms var(--pulpe-ease-emphasized) calc(var(--i, 0) * var(--beat)) both;
+    }
+    .pop {
+      animation: pop 420ms var(--pulpe-ease-emphasized) calc(var(--i, 0) * var(--beat)) both;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+      }
+    }
+    @keyframes pop {
+      0% {
+        opacity: 0;
+        transform: scale(0.4);
+      }
+      60% {
+        opacity: 1;
+        transform: scale(1.15);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+      }
+      .out {
+        opacity: 0;
+      }
+    }
+`;
+
+/** Rows checked off and amounts that change: the gap and card scenes. */
+const MOVE_STYLES = `
+    .ne {
+      background: var(--pulpe-amber-container);
+      color: var(--pulpe-amber);
     }
     .line {
       display: flex;
@@ -194,13 +228,6 @@ const SCENE_STYLES = `
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
     }
-    .tap {
-      position: absolute;
-      inset: -0.625rem;
-      border-radius: 50%;
-      background: var(--mat-sys-primary);
-      opacity: 0;
-    }
     .swap {
       display: inline-grid;
       justify-items: start;
@@ -214,12 +241,6 @@ const SCENE_STYLES = `
       padding: 0 0.25rem;
       border-radius: 6px;
     }
-    .rise {
-      animation: rise 420ms var(--pulpe-ease-emphasized) calc(var(--i, 0) * var(--beat)) both;
-    }
-    .pop {
-      animation: pop 420ms var(--pulpe-ease-emphasized) calc(var(--i, 0) * var(--beat)) both;
-    }
     .in {
       animation: fadein 300ms ease calc(var(--i, 0) * var(--beat)) both;
     }
@@ -228,25 +249,6 @@ const SCENE_STYLES = `
     }
     .flash {
       animation: flash 900ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
-    .tap {
-      animation: ripple 500ms ease calc(var(--i, 0) * var(--beat)) both;
-    }
-    @keyframes rise {
-      from {
-        opacity: 0;
-        transform: translateY(0.5rem);
-      }
-    }
-    @keyframes pop {
-      0% {
-        opacity: 0;
-        transform: scale(0.4);
-      }
-      60% {
-        opacity: 1;
-        transform: scale(1.15);
-      }
     }
     @keyframes fadein {
       from {
@@ -269,6 +271,20 @@ const SCENE_STYLES = `
         background: transparent;
       }
     }
+`;
+
+/** The tap ripple on a checkbox: the gap scene only. */
+const TAP_STYLES = `
+    .tap {
+      position: absolute;
+      inset: -0.625rem;
+      border-radius: 50%;
+      background: var(--mat-sys-primary);
+      opacity: 0;
+    }
+    .tap {
+      animation: ripple 500ms ease calc(var(--i, 0) * var(--beat)) both;
+    }
     @keyframes ripple {
       0% {
         opacity: 0;
@@ -281,14 +297,6 @@ const SCENE_STYLES = `
       100% {
         opacity: 0;
         transform: scale(1.8);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      * {
-        animation: none !important;
-      }
-      .out {
-        opacity: 0;
       }
     }
 `;
@@ -415,7 +423,7 @@ export class GuideSameScene extends GuideScene {}
       }}</span>
     </div>
   `,
-  styles: SCENE_STYLES,
+  styles: [SCENE_STYLES, MOVE_STYLES, TAP_STYLES],
 })
 export class GuideGapScene extends GuideScene {}
 
@@ -506,6 +514,6 @@ export class GuideGapScene extends GuideScene {}
       }}</span>
     </div>
   `,
-  styles: SCENE_STYLES,
+  styles: [SCENE_STYLES, MOVE_STYLES],
 })
 export class GuideCardScene extends GuideScene {}
