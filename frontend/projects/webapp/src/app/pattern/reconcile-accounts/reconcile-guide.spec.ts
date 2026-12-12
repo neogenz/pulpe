@@ -85,7 +85,7 @@ describe('ReconcileGuide', () => {
       ],
       [
         'Carte de crédit : le débit arrive plus tard',
-        "Tu as coché un achat payé par carte, mais ta banque ne l'a pas encore débité. Ajoute ta carte en Je dois avec ce montant.",
+        "Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
         'Comparer maintenant',
         'Étape 3 sur 3',
       ],

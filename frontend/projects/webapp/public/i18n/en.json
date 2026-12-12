@@ -1800,7 +1800,7 @@
           "example": "Example: available to spend {{ available }}, joint account {{ account }}, separate from budget."
         },
         "spend": {
-          "title": "Its expenses only touch it",
+          "title": "Rent doesn't touch your available to spend",
           "body": "Pick the joint account for your {{ rent }} rent: it goes down, your available to spend doesn't move.",
           "example": "Example: the {{ rent }} rent takes the joint account from {{ from }} to {{ to }}, your available to spend doesn't move."
         },

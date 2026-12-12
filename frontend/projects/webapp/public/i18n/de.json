@@ -1800,7 +1800,7 @@
           "example": "Beispiel: verfügbar zum Ausgeben {{ available }}, Gemeinschaftskonto {{ account }}, vom Budget getrennt."
         },
         "spend": {
-          "title": "Seine Ausgaben betreffen nur dieses Konto",
+          "title": "Die Miete berührt dein Verfügbares nicht",
           "body": "Wähle das Gemeinschaftskonto für deine Miete von {{ rent }}: Es sinkt, dein Verfügbares bleibt gleich.",
           "example": "Beispiel: Die Miete von {{ rent }} senkt das Gemeinschaftskonto von {{ from }} auf {{ to }}, dein Verfügbares bleibt gleich."
         },

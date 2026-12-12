@@ -113,7 +113,7 @@ describe('SeparatedGuideDialog', () => {
         'Étape 1 sur 3',
       ],
       [
-        'Ses dépenses ne touchent que lui',
+        'Le loyer ne touche pas ton disponible',
         `Choisis le compte commun pour ton loyer de ${fmt(2000)} : il baisse, ton disponible ne bouge pas.`,
         'Suivant',
         'Étape 2 sur 3',
@@ -125,6 +125,10 @@ describe('SeparatedGuideDialog', () => {
         'Étape 3 sur 3',
       ],
     ];
+
+    expect(
+      fixture.nativeElement.querySelector('p.sentence')?.textContent,
+    ).toContain('chantier\u00a0:');
 
     for (const [index, [title, body, primary, dots]] of expected.entries()) {
       expect(text(fixture.nativeElement.querySelector('h2'))).toBe(title);

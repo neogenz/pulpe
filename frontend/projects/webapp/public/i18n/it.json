@@ -1800,7 +1800,7 @@
           "example": "Esempio: disponibile da spendere {{ available }}, conto cointestato {{ account }}, separato dal budget."
         },
         "spend": {
-          "title": "Le sue spese toccano solo questo conto",
+          "title": "L'affitto non tocca il tuo disponibile",
           "body": "Scegli il conto cointestato per il tuo affitto di {{ rent }}: scende, il tuo disponibile non si muove.",
           "example": "Esempio: l'affitto di {{ rent }} porta il conto cointestato da {{ from }} a {{ to }}, il tuo disponibile non si muove."
         },

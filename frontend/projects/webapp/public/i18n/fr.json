@@ -1163,7 +1163,7 @@
           },
           "card": {
             "title": "Carte de crédit : le débit arrive plus tard",
-            "body": "Tu as coché un achat payé par carte, mais ta banque ne l'a pas encore débité. Ajoute ta carte en Je dois avec ce montant.",
+            "body": "Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
             "example": "Exemple : tu as coché le restaurant de {{ restaurant }} payé par carte. Pulpe affiche {{ afterRestaurant }}, ta banque {{ afterEssence }}. Tu ajoutes ta carte de crédit en Je dois, {{ restaurant }} : {{ afterRestaurant }} des deux côtés."
           }
         },
@@ -1796,11 +1796,11 @@
       "scenes": {
         "separate": {
           "title": "De l'argent à suivre, pas à dépenser",
-          "body": "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.",
+          "body": "Un compte commun, l'argent d'un chantier\u00a0: je le suis ici, mais il ne compte pas dans ton disponible.",
           "example": "Exemple : disponible à dépenser {{ available }}, compte commun {{ account }}, séparé du budget."
         },
         "spend": {
-          "title": "Ses dépenses ne touchent que lui",
+          "title": "Le loyer ne touche pas ton disponible",
           "body": "Choisis le compte commun pour ton loyer de {{ rent }} : il baisse, ton disponible ne bouge pas.",
           "example": "Exemple : le loyer de {{ rent }} fait passer le compte commun de {{ from }} à {{ to }}, ton disponible ne bouge pas."
         },

@@ -64,7 +64,7 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 
 * **CA20** Scène 1, titre « Pulpe et ta banque doivent dire pareil ». Illustration : Banque 1'000, Pulpe coché 1'000, coche verte. Texte : « Tout ce que tu coches dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux. »
 * **CA21** Scène 2, titre « Un écart ? Pulpe te montre d'où il vient ». Illustration : Banque 900, Pulpe coché 1'000 ; « Essence 100 », non cochée, apparaît puis se coche ; 900 des deux côtés. Texte : « Souvent, c'est une dépense pas encore cochée. Tu la coches ici, c'est réglé. »
-* **CA22** Scène 3, titre « Carte de crédit : le débit arrive plus tard ». Illustration : « Restaurant 100 » payé par carte et coché, Pulpe 800, Banque 900 ; une ligne « Carte de crédit · Je dois 100 » s'ajoute ; 800 des deux côtés. Texte : « Tu as coché un achat payé par carte, mais ta banque ne l'a pas encore débité. Ajoute ta carte en Je dois avec ce montant. » Bouton final « Comparer maintenant ».
+* **CA22** Scène 3, titre « Carte de crédit : le débit arrive plus tard ». Illustration : « Restaurant 100 » payé par carte et coché, Pulpe 800, Banque 900 ; une ligne « Carte de crédit · Je dois 100 » s'ajoute ; 800 des deux côtés. Texte : « Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant. » Bouton final « Comparer maintenant ».
 * **CA23** Étape 1, sous « Combien as-tu aujourd'hui ? » : « Le plus simple : compare le jour de ta paie, juste après le débit de ta carte. »
 
 **Contenu du guide Patrimoine**
@@ -145,6 +145,8 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 | CA26 | Tests (`catalog-parity`, `test:lexicon`, slopcheck) ; EN, DE, IT non relus par un natif |
 | CA28 à CA32 | Main, Réglages relus après le choix et après « Annuler » |
 | CA33 | Main pour pointage budget et Accueil, Réglages, Pris sur ; écran « salaire en avance » et suppression d'un compte séparé avec mouvements par les tests seuls |
+
+**Textes du guide Comptes séparés changés sur le web après la validation (2026-12-12).** iOS et Android les reprennent dans les phases 7 et 8 : titre de la scène 2 « Le loyer ne touche pas ton disponible » (EN « Rent doesn't touch your available to spend », DE « Die Miete berührt dein Verfügbares nicht », IT « L'affitto non tocca il tuo disponibile »), l'ancien titre étant bloqué par slopcheck ; espace insécable avant « : » dans « l'argent d'un chantier : je le suis ici ». Scène 3 de la comparaison : « mais il n'est pas encore sorti de ton compte en banque » remplace « ta banque ne l'a pas encore débité », que le test du vocabulaire attrape désormais.
 
 **Questions Q1 à Q4, tranchées par Maxime le 2026-12-12** (avant la phase 1, reportées dans CA9, CA16, CA27 et CA30) :
 
