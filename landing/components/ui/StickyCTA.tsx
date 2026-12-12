@@ -25,8 +25,8 @@ export function StickyCTA({
     const actions = document.getElementById("hero-actions");
     const copy = document.getElementById("hero-copy");
     if (!heroCta || !header || !cover || !actions || !copy) return;
-    const horizon = copy.parentElement!;
-    const sky = horizon.parentElement!;
+    const horizon = copy.closest<HTMLElement>(".hero-horizon")!;
+    const sky = copy.closest<HTMLElement>(".hero-sky")!;
     // Covered buttons leave the Tab order only: a click still reaches the part
     // of a button the mountain leaves visible, and the shield cut to the
     // painted outline takes the rest.

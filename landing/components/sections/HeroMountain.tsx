@@ -47,7 +47,7 @@ export function HeroMountain({
     const copy = document.getElementById("hero-copy");
     if (!scene || !copy) return;
 
-    const horizon = copy.parentElement!;
+    const horizon = copy.closest<HTMLElement>(".hero-horizon")!;
     const phone = matchMedia(PHONE);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const [startPin, ...monthPins] =
