@@ -114,6 +114,11 @@
     --cta-glow-corner: rgb(24 54 70 / 0.8);
   }
 
+  /* The cream clouds of the day would glow against the night sky. */
+  .hero-cloud {
+    filter: brightness(0.4) saturate(0.5);
+  }
+
   /* A picture of a light Google page keeps its light colours. */
   .theme-light {
     color-scheme: light;
