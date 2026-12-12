@@ -186,6 +186,7 @@ export function budgetDetailPanelLayout(
             @if (category.items.length > 0) {
               <pulpe-budget-grid-section
                 [title]="category.titleKey | transloco"
+                [foldKey]="foldScope() + ':' + category.titleKey"
                 icon="{{ category.icon }}"
                 [itemCount]="category.items.length"
               >
@@ -215,6 +216,7 @@ export function budgetDetailPanelLayout(
           @if (freeTransactionItems().length > 0) {
             <pulpe-budget-grid-section
               [title]="'budget.freeTransactions' | transloco"
+              [foldKey]="foldScope() + ':budget.freeTransactions'"
               icon="receipt_long"
               [itemCount]="freeTransactionItems().length"
               data-testid="free-transactions-section"
@@ -470,6 +472,8 @@ export class BudgetGrid {
   >();
   readonly transactions = input.required<TransactionViewModel[]>();
   readonly isMobile = input.required<boolean>();
+  /** Separates the folded sections of the shared grid from those of each separated account. */
+  readonly foldScope = input<string>('shared');
   /** Next calendar month's budget exists — gates free-tx postpone enablement (PUL-22 CA5) */
   readonly hasNextMonthBudget = input<boolean>(false);
   /** Target month label for free-tx postpone tooltip (PUL-22) */

@@ -27,8 +27,8 @@ import { BudgetDetailsStore } from '../../store/budget-details-store';
   template: `
     <mat-expansion-panel
       [expanded]="expanded()"
-      (opened)="store.setSectionExpanded(title(), true)"
-      (closed)="store.setSectionExpanded(title(), false)"
+      (opened)="store.setSectionExpanded(foldKey(), true)"
+      (closed)="store.setSectionExpanded(foldKey(), false)"
     >
       <mat-expansion-panel-header
         class="!bg-surface-container !rounded-corner-large hover:!bg-surface-container-high"
@@ -64,11 +64,13 @@ import { BudgetDetailsStore } from '../../store/budget-details-store';
 })
 export class BudgetGridSection {
   readonly title = input.required<string>();
+  /** Identifies this fold state in the store; the same title can appear in several grids. */
+  readonly foldKey = input.required<string>();
   readonly icon = input.required<string>();
   readonly itemCount = input.required<number>();
 
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly expanded = computed(
-    () => !this.store.collapsedSections().has(this.title()),
+    () => !this.store.collapsedSections().has(this.foldKey()),
   );
 }

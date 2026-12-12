@@ -300,6 +300,7 @@ import {
                 lines: budgetLineItems(),
                 transactionItems: transactionItems(),
                 transactions: store.filteredTransactions(),
+                foldScope: 'shared',
               }"
             />
           } @else {
@@ -327,8 +328,10 @@ import {
           let-lines="lines"
           let-transactionItems="transactionItems"
           let-transactions="transactions"
+          let-foldScope="foldScope"
         >
           <pulpe-budget-grid
+            [foldScope]="foldScope"
             [currency]="currency()"
             [budgetLineItems]="lines"
             [savingsGoalNameById]="store.savingsGoalNameById()"
@@ -367,6 +370,7 @@ import {
                 lines: row.lines,
                 transactionItems: row.transactionItems,
                 transactions: row.section.transactions,
+                foldScope: row.section.accountId,
               }"
             />
           </pulpe-separated-account-section>
