@@ -24,7 +24,7 @@ export function HowItWorks({
               <li key={step.title} className="flex items-start gap-3 py-4">
                 <span
                   aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-on-primary"
                 >
                   {index + 1}
                 </span>

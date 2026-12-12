@@ -9,7 +9,10 @@ import { OPEN_GRAPH_LOCALE } from "@/lib/routes";
 
 const PLATFORM_STYLES: Record<string, { label: string; className: string }> = {
   web: { label: "Web", className: "bg-accent/10 text-accent" },
-  ios: { label: "iOS", className: "bg-[#007AFF]/10 text-[#007AFF]" },
+  ios: {
+    label: "iOS",
+    className: "bg-[#007AFF]/10 text-[#007AFF] dark:text-[#4da3ff]",
+  },
   android: { label: "Android", className: "bg-[#34A853]/10 text-[#34A853]" },
 };
 

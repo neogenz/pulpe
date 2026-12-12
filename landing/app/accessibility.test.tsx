@@ -307,7 +307,7 @@ describe("landing accessibility contracts", () => {
         assert.ok(main.includes(check));
       assert.match(
         main,
-        /id="final-cta"[\s\S]*bg-primary[\s\S]*data-cta-location="final_cta"/,
+        /id="final-cta"[\s\S]*bg-panel[\s\S]*data-cta-location="final_cta"/,
       );
       assert.match(html, /<\/main><footer[\s\S]*id="platforms"/);
       assert.ok(
@@ -558,11 +558,11 @@ describe("landing accessibility contracts", () => {
   it("keeps the liquid-glass navbar readable over page content", () => {
     assert.match(
       componentSources.header,
-      /scrolled:bg-surface\/80 scrolled:shadow-\[0_4px_30px_rgba\(0,0,0,0\.1\)\] scrolled:ring-white\/60 scrolled:backdrop-blur-\[14px\] scrolled:backdrop-saturate-150/,
+      /scrolled:bg-surface\/80 scrolled:shadow-\[0_4px_30px_rgba\(0,0,0,0\.1\)\] scrolled:ring-surface\/60 scrolled:backdrop-blur-\[14px\] scrolled:backdrop-saturate-150/,
     );
     assert.match(
       componentSources.header,
-      /bg-white\/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none/,
+      /bg-surface\/40 px-6 shadow-none ring-1 ring-transparent backdrop-blur-none/,
     );
     assert.match(
       componentSources.header,
@@ -656,7 +656,7 @@ describe("landing accessibility contracts", () => {
   it("extends the landing into the iOS safe area without hiding the header", () => {
     assert.match(
       componentSources.metadata,
-      /export const rootViewport: Viewport = \{[\s\S]*themeColor: "#eaf6e6"[\s\S]*viewportFit: "cover"/,
+      /export const rootViewport: Viewport = \{[\s\S]*themeColor: \[[\s\S]*"#eaf6e6"[\s\S]*"#14251d"[\s\S]*\],[\s\S]*viewportFit: "cover"/,
     );
     // Les trois documents racines partagent la même fenêtre. Celui qui
     // l'oublierait ne se trahirait que sur un appareil à encoche.
