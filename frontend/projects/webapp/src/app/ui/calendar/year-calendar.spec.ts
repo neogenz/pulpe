@@ -59,7 +59,7 @@ describe('YearCalendar budget period classification', () => {
       fixture.nativeElement.querySelector('pulpe-month-tile');
     expect(tile.textContent).toContain('Actuel');
     expect(tile.classList.contains('ring-2')).toBe(true);
-    expect(tile.classList.contains('opacity-60')).toBe(false);
+    expect(tile.classList.contains('bg-surface-container-low')).toBe(false);
   });
 
   it.each<[number, number, number, number | null, number, number]>([
@@ -92,14 +92,16 @@ describe('YearCalendar budget period classification', () => {
         await fixture.whenStable();
         const tile: HTMLElement =
           fixture.nativeElement.querySelector('pulpe-month-tile');
-        expect(tile.classList.contains('opacity-60')).toBe(offset < 0);
+        expect(tile.classList.contains('bg-surface-container-low')).toBe(
+          offset < 0,
+        );
         expect(tile.classList.contains('ring-2')).toBe(offset === 0);
         expect(tile.textContent?.includes('Actuel')).toBe(offset === 0);
       }
     },
   );
 
-  it('should update opacity and the current badge when the period changes', async () => {
+  it('should update the past tone and the current badge when the period changes', async () => {
     const fixture = createCalendar([monthFor(2026, 7), monthFor(2026, 8)], {
       year: 2026,
       month: 7,
@@ -107,14 +109,14 @@ describe('YearCalendar budget period classification', () => {
     await fixture.whenStable();
     const tiles: NodeListOf<HTMLElement> =
       fixture.nativeElement.querySelectorAll('pulpe-month-tile');
-    expect(tiles[0].classList.contains('opacity-60')).toBe(false);
+    expect(tiles[0].classList.contains('bg-surface-container-low')).toBe(false);
     expect(tiles[0].textContent).toContain('Actuel');
 
     fixture.componentRef.setInput('currentDate', { year: 2026, month: 8 });
     await fixture.whenStable();
-    expect(tiles[0].classList.contains('opacity-60')).toBe(true);
+    expect(tiles[0].classList.contains('bg-surface-container-low')).toBe(true);
     expect(tiles[0].textContent).not.toContain('Actuel');
-    expect(tiles[1].classList.contains('opacity-60')).toBe(false);
+    expect(tiles[1].classList.contains('bg-surface-container-low')).toBe(false);
     expect(tiles[1].textContent).toContain('Actuel');
   });
 });

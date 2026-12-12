@@ -206,28 +206,30 @@ export class MonthTile {
 
   protected readonly hostClasses = computed(() => {
     const vm = this.vm();
+    // Past months sit back through a calmer surface, never through opacity,
+    // which would drop their text under AA contrast.
+    const style = vm.isPast ? 'empty' : vm.backgroundStyle;
     const classes: Record<string, boolean> = {
       group: true,
-      'opacity-60': vm.isPast,
       'ring-2': vm.isCurrent,
       'ring-primary': vm.isCurrent && vm.backgroundStyle !== 'negative',
       'ring-error': vm.isCurrent && vm.backgroundStyle === 'negative',
       // Positive
-      'bg-primary-container/20': vm.backgroundStyle === 'positive',
-      'border-primary/30': vm.backgroundStyle === 'positive',
-      'hover:border-primary/50': vm.backgroundStyle === 'positive',
+      'bg-primary-container/20': style === 'positive',
+      'border-primary/30': style === 'positive',
+      'hover:border-primary/50': style === 'positive',
       // Negative
-      'bg-error-container/20': vm.backgroundStyle === 'negative',
-      'border-error/30': vm.backgroundStyle === 'negative',
-      'hover:border-error/50': vm.backgroundStyle === 'negative',
+      'bg-error-container/20': style === 'negative',
+      'border-error/30': style === 'negative',
+      'hover:border-error/50': style === 'negative',
       // Neutral
-      'bg-surface-container': vm.backgroundStyle === 'neutral',
-      'border-outline-variant/50': vm.backgroundStyle === 'neutral',
-      'hover:border-outline-variant': vm.backgroundStyle === 'neutral',
+      'bg-surface-container': style === 'neutral',
+      'border-outline-variant/50': style === 'neutral',
+      'hover:border-outline-variant': style === 'neutral',
       // Empty
-      'bg-surface-container-low': vm.backgroundStyle === 'empty',
-      'border-outline-variant/30': vm.backgroundStyle === 'empty',
-      'hover:border-outline-variant/60': vm.backgroundStyle === 'empty',
+      'bg-surface-container-low': style === 'empty',
+      'border-outline-variant/30': style === 'empty',
+      'hover:border-outline-variant/60': style === 'empty',
     };
     return classes;
   });
