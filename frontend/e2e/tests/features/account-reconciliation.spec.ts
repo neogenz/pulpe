@@ -166,7 +166,7 @@ for (const viewport of GUIDE_VIEWPORTS) {
     await expect(page.getByTestId('reconcile-guide')).toBeVisible();
     await expect(
       page.getByTestId('reconcile-guide').getByRole('heading'),
-    ).toHaveText('Vérifie que Pulpe et ta banque disent la même chose');
+    ).toHaveText('Pulpe et ta banque doivent dire pareil');
     await expect(page.getByTestId('reconcile-guide-scene')).toHaveAttribute(
       'aria-hidden',
       'true',
@@ -282,17 +282,15 @@ test('shows each guide scene at its final state at once under reduced motion', a
   await expect(
     page.getByRole('button', { name: "Rejouer l'animation" }),
   ).toHaveCount(0);
-  await expect(scene.locator('.differs')).toHaveCSS('animation-name', 'none');
-  await page.getByTestId('reconcile-guide-primary').click();
+  await expect(scene.locator('.eq')).toHaveCSS('animation-name', 'none');
   await page.getByTestId('reconcile-guide-primary').click();
   await expect(scene.locator('.tick')).toHaveCSS('animation-name', 'none');
+  await page.getByTestId('reconcile-guide-primary').click();
   await expect(scene.getByText('Pareil des deux côtés')).toHaveCSS(
     'opacity',
     '1',
   );
-  await expect(
-    scene.getByText("Tu vois cette dépense dans l'app de ta banque ?"),
-  ).toHaveCSS('opacity', '0');
+  await expect(scene.getByText('≠')).toHaveCSS('opacity', '0');
 });
 
 test('keeps the live account total visible while editing several accounts on a short mobile viewport', async ({

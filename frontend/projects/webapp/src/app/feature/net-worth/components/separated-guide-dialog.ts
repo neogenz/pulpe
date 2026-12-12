@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { take } from 'rxjs';
@@ -35,7 +36,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
  */
 @Component({
   selector: 'pulpe-separated-guide-dialog',
-  imports: [StepGuide, TranslocoPipe],
+  imports: [StepGuide, MatIconModule, TranslocoPipe],
   host: { 'data-testid': 'separated-guide-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -84,15 +85,9 @@ export type SeparatedGuideResult = 'completed' | undefined;
                   'dashboard.availableToSpend' | transloco
                 }}</span>
                 <span class="figure">{{ format(sample.available) }}</span>
-                <span class="still rise" style="--i: 3">{{
+                <span class="still rise" style="--i: 6">{{
                   'movementEffect.available.same' | transloco
                 }}</span>
-              </div>
-              <div class="flow rise" style="--i: 1">
-                <span class="pill out"
-                  >{{ 'netWorth.separatedGuide.sample.rent' | transloco }}
-                  {{ format(sample.rent) }}</span
-                >
               </div>
               <div class="card account">
                 <span class="label">
@@ -103,12 +98,27 @@ export type SeparatedGuideResult = 'completed' | undefined;
                     >{{ 'budget.separatedAccount.badge' | transloco }}</span
                   >
                 </span>
-                <span class="figure"
-                  >{{ format(sample.account) }} →
-                  <span class="arrive" style="--i: 2">{{
-                    format(figures.accountAfterRent)
-                  }}</span></span
-                >
+                <span class="figure">
+                  <span class="flash" style="--i: 4"
+                    ><span class="swap"
+                      ><span class="out" style="--i: 4">{{
+                        format(sample.account)
+                      }}</span
+                      ><span class="in" style="--i: 4">{{
+                        format(figures.accountAfterRent)
+                      }}</span></span
+                    ></span
+                  >
+                </span>
+                <div class="rent rise" style="--i: 2">
+                  <span class="flex min-w-0 flex-1 items-center gap-1"
+                    ><mat-icon>home</mat-icon
+                    >{{
+                      'netWorth.separatedGuide.sample.rent' | transloco
+                    }}</span
+                  >
+                  <span class="tabular-nums">−{{ format(sample.rent) }}</span>
+                </div>
               </div>
             }
             @case ('share') {
@@ -116,17 +126,24 @@ export type SeparatedGuideResult = 'completed' | undefined;
                 <span class="label">{{
                   'dashboard.availableToSpend' | transloco
                 }}</span>
-                <span class="figure"
-                  >{{ format(sample.available) }} →
-                  <span class="arrive" style="--i: 1">{{
-                    format(figures.availableAfterShare)
-                  }}</span></span
-                >
+                <span class="figure">
+                  <span class="flash" style="--i: 3"
+                    ><span class="swap"
+                      ><span class="out" style="--i: 3">{{
+                        format(sample.available)
+                      }}</span
+                      ><span class="in" style="--i: 3">{{
+                        format(figures.availableAfterShare)
+                      }}</span></span
+                    ></span
+                  >
+                </span>
               </div>
               <div class="flow rise" style="--i: 1">
-                <span class="pill in"
+                <span class="pill"
                   >{{ 'netWorth.separatedGuide.sample.share' | transloco }}
-                  {{ format(sample.share) }}</span
+                  {{ format(sample.share)
+                  }}<mat-icon>arrow_downward</mat-icon></span
                 >
               </div>
               <div class="card account">
@@ -138,12 +155,18 @@ export type SeparatedGuideResult = 'completed' | undefined;
                     >{{ 'budget.separatedAccount.badge' | transloco }}</span
                   >
                 </span>
-                <span class="figure"
-                  >{{ format(figures.accountAfterRent) }} →
-                  <span class="arrive" style="--i: 3">{{
-                    format(figures.accountAfterShare)
-                  }}</span></span
-                >
+                <span class="figure">
+                  <span class="flash" style="--i: 5"
+                    ><span class="swap"
+                      ><span class="out" style="--i: 5">{{
+                        format(figures.accountAfterRent)
+                      }}</span
+                      ><span class="in" style="--i: 5">{{
+                        format(figures.accountAfterShare)
+                      }}</span></span
+                    ></span
+                  >
+                </span>
               </div>
             }
           }
@@ -214,34 +237,85 @@ export type SeparatedGuideResult = 'completed' | undefined;
       font: var(--mat-sys-label-large);
       font-variant-numeric: tabular-nums;
       padding: 0.375rem 0.875rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
     }
-    .rise {
-      animation: rise 0.55s var(--ease) calc(var(--i, 0) * 0.25s) both;
+    mat-icon {
+      width: 1rem;
+      height: 1rem;
+      font-size: 1rem;
     }
-    .arrive {
+    .rent {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--mat-sys-outline-variant);
+      font: var(--mat-sys-body-medium);
+    }
+    .rent mat-icon {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .swap {
+      display: inline-grid;
+      justify-items: start;
+    }
+    .swap > * {
+      grid-area: 1 / 1;
+    }
+    .flash {
       display: inline-block;
-      animation: arrive 0.6s var(--ease) calc(0.4s + var(--i, 0) * 0.3s) both;
+      margin: 0 -0.25rem;
+      padding: 0 0.25rem;
+      border-radius: 6px;
+      animation: flash 900ms ease calc(var(--i, 0) * var(--beat)) both;
+    }
+    /* Delays are --i beats of the shared guide frame; the final frame is the element's own style. */
+    .rise {
+      animation: rise 420ms var(--ease) calc(var(--i, 0) * var(--beat)) both;
+    }
+    .in {
+      animation: fade-in 300ms ease calc(var(--i, 0) * var(--beat)) both;
+    }
+    .out {
+      animation: fade-out 300ms ease calc(var(--i, 0) * var(--beat)) forwards;
     }
     @keyframes rise {
       from {
         opacity: 0;
-        transform: translateY(0.875rem);
+        transform: translateY(0.5rem);
       }
     }
-    @keyframes arrive {
-      0% {
+    @keyframes fade-in {
+      from {
         opacity: 0;
-        transform: scale(0.85);
       }
-      60% {
-        opacity: 1;
-        transform: scale(1.06);
+    }
+    @keyframes fade-out {
+      to {
+        opacity: 0;
+      }
+    }
+    @keyframes flash {
+      0%,
+      100% {
+        background: transparent;
+      }
+      30% {
+        background: color-mix(in srgb, var(--mat-sys-primary) 22%, transparent);
       }
     }
     @media (prefers-reduced-motion: reduce) {
       .rise,
-      .arrive {
+      .in,
+      .out,
+      .flash {
         animation: none;
+      }
+      .out {
+        opacity: 0;
       }
     }
   `,

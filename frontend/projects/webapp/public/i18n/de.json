@@ -1151,31 +1151,32 @@
         "next": "Weiter",
         "start": "Jetzt vergleichen",
         "scenes": {
-          "compare": {
-            "title": "Prüfe, ob Pulpe und deine Bank dasselbe sagen",
-            "body": "So vermeidest du böse Überraschungen: Fehlt ein Betrag, zeigt Pulpe ihn dir."
+          "same": {
+            "title": "Pulpe und deine Bank müssen dasselbe sagen",
+            "body": "Alles, was du in Pulpe abhakst, ist schon über dein Konto gelaufen. Die beiden Summen sind also gleich.",
+            "example": "Beispiel: Deine Bank zeigt {{ start }}, in Pulpe sind {{ start }} abgehakt. Auf beiden Seiten gleich."
           },
-          "type": {
-            "title": "Gib ein, was deine Bank anzeigt",
-            "body": "Öffne die App deiner Bank und übernimm den Betrag deines Kontos."
+          "gap": {
+            "title": "Ein Unterschied? Pulpe zeigt dir, woher er kommt",
+            "body": "Oft ist es eine Ausgabe, die noch nicht abgehakt ist. Du hakst sie hier ab, und alles stimmt.",
+            "example": "Beispiel: Deine Bank zeigt {{ afterEssence }}, Pulpe {{ start }}. Du hakst das Benzin von {{ essence }} ab: {{ afterEssence }} auf beiden Seiten."
           },
-          "check": {
-            "title": "Pulpe zeigt dir, was fehlt",
-            "body": "Hake die Benzinausgabe von 60 ab: Pulpe ist wieder auf dem Stand deiner Bank."
+          "card": {
+            "title": "Kreditkarte: Die Abbuchung kommt später",
+            "body": "Du hast einen Kauf mit Karte abgehakt, aber deine Bank hat ihn noch nicht von deinem Konto abgezogen. Füge deine Karte unter «Ich schulde» mit diesem Betrag hinzu.",
+            "example": "Beispiel: Du hast das Restaurant von {{ restaurant }} abgehakt, mit Karte bezahlt. Pulpe zeigt {{ afterRestaurant }}, deine Bank {{ afterEssence }}. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, {{ restaurant }}: {{ afterRestaurant }} auf beiden Seiten."
           }
         },
         "sample": {
           "bank": "Meine Bank",
-          "checking": "Kontokorrent",
           "pulpe": "Pulpe",
           "checked": "Schon abgehakt",
-          "gap": "{{ amount }} Unterschied",
           "onAccounts": "Auf deinen Konten",
-          "compareButton": "Vergleichen",
-          "question": "Siehst du diese Ausgabe in der App deiner Bank?",
-          "expense": "Benzin · gestern",
-          "pulpeChecked": "In Pulpe, schon abgehakt",
-          "matched": "Auf beiden Seiten gleich"
+          "matched": "Auf beiden Seiten gleich",
+          "essence": "Benzin",
+          "restaurant": "Restaurant",
+          "card": "Kreditkarte",
+          "owe": "Ich schulde {{ amount }}"
         }
       },
       "close": "Vergleich schliessen",
@@ -1217,7 +1218,8 @@
           "title": "Getrennte Konten",
           "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
           "ok": "OK"
-        }
+        },
+        "timingTip": "Am einfachsten: Vergleiche am Zahltag, direkt nach der Abbuchung deiner Karte."
       },
       "balancesNotSaved": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
       "compare": {
@@ -1669,7 +1671,7 @@
         "overview": {
           "title": "Dein ganzes Geld an einem Ort",
           "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt.",
-          "scene": "Beispiel: Bankkonto, Ersparnisse, Anlagen und Auto zusammen, insgesamt {{gross}}."
+          "scene": "Beispiel: Bankkonto {{checking}}, Sparkonto {{savings}} und Auto {{car}}, insgesamt {{gross}}."
         },
         "netWorth": {
           "title": "Deine Lage auf einen Blick",
@@ -1677,22 +1679,20 @@
           "scene": "Beispiel: {{gross}} minus ein Kredit von {{debt}}, Nettovermögen {{net}}."
         },
         "update": {
-          "title": "Mit einem Tipp aktuell halten",
-          "body": "Ein Wert ändert sich? Du aktualisierst ihn. Und wenn du in deinem Budget zur Seite gelegtes Geld abhakst, füge ich es hier hinzu.",
-          "scene": "Beispiel: Die Ersparnisse steigen von {{before}} auf {{after}}, das Nettovermögen auf {{netAfter}}."
+          "title": "Halte es aktuell",
+          "body": "Deine Bank zeigt einen anderen Betrag? Gib den neuen ein. Und wenn du in deinem Budget eine Sparausgabe abhakst, wandert das Geld von einem Konto aufs andere.",
+          "scene": "Beispiel: Du hakst in deinem Budget {{line}} Ersparnisse ab. Das Bankkonto sinkt von {{checking}} auf {{checkingAfter}}, das Sparkonto steigt von {{savings}} auf {{savingsAfter}}."
         }
       },
       "sample": {
         "everything": "Alles, was ich habe",
         "checking": "Bankkonto",
         "savings": "Ersparnisse",
-        "investments": "Anlagen",
         "car": "Auto",
-        "loan": "Kredit"
-      },
-      "updatedLongAgo": "Vor 2 Monaten aktualisiert",
-      "updatedToday": "Heute aktualisiert",
-      "budgetHint": "{{amount}} in deinem Budget zur Seite gelegt und abgehakt → hier +{{amount}}."
+        "loan": "Kredit",
+        "savingsAccount": "Sparkonto",
+        "budget": "Mein Budget"
+      }
     },
     "account": {
       "label": "Konto",

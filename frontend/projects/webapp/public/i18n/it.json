@@ -1151,31 +1151,32 @@
         "next": "Avanti",
         "start": "Confronta ora",
         "scenes": {
-          "compare": {
-            "title": "Verifica che Pulpe e la tua banca dicano la stessa cosa",
-            "body": "Eviti brutte sorprese: se manca un importo, Pulpe te lo mostra."
+          "same": {
+            "title": "Pulpe e la tua banca devono dire la stessa cosa",
+            "body": "Tutto ciò che spunti in Pulpe è già passato sul tuo conto. I due totali sono quindi uguali.",
+            "example": "Esempio: la tua banca mostra {{ start }}, Pulpe ha {{ start }} spuntati. Uguale da entrambe le parti."
           },
-          "type": {
-            "title": "Digita quello che mostra la tua banca",
-            "body": "Apri l'app della tua banca e ricopia l'importo del tuo conto."
+          "gap": {
+            "title": "Una differenza? Pulpe ti mostra da dove viene",
+            "body": "Spesso è una spesa non ancora spuntata. La spunti qui e il conto torna.",
+            "example": "Esempio: la tua banca mostra {{ afterEssence }}, Pulpe {{ start }}. Spunti la benzina da {{ essence }}: {{ afterEssence }} da entrambe le parti."
           },
-          "check": {
-            "title": "Pulpe ti mostra cosa manca",
-            "body": "Spunta la benzina da 60: Pulpe è allineata con la tua banca."
+          "card": {
+            "title": "Carta di credito: l'addebito arriva dopo",
+            "body": "Hai spuntato un acquisto pagato con la carta, ma la tua banca non l'ha ancora prelevato dal tuo conto. Aggiungi la tua carta in Devo con questo importo.",
+            "example": "Esempio: hai spuntato il ristorante da {{ restaurant }} pagato con la carta. Pulpe mostra {{ afterRestaurant }}, la tua banca {{ afterEssence }}. Aggiungi la tua carta di credito in Devo, {{ restaurant }}: {{ afterRestaurant }} da entrambe le parti."
           }
         },
         "sample": {
           "bank": "La mia banca",
-          "checking": "Conto corrente",
           "pulpe": "Pulpe",
           "checked": "Già spuntata",
-          "gap": "{{ amount }} di differenza",
           "onAccounts": "Sui tuoi conti",
-          "compareButton": "Confronta",
-          "question": "Vedi questa spesa nell'app della tua banca?",
-          "expense": "Benzina · ieri",
-          "pulpeChecked": "In Pulpe, già spuntata",
-          "matched": "Uguale da entrambe le parti"
+          "matched": "Uguale da entrambe le parti",
+          "essence": "Benzina",
+          "restaurant": "Ristorante",
+          "card": "Carta di credito",
+          "owe": "Devo {{ amount }}"
         }
       },
       "close": "Chiudi il confronto",
@@ -1217,7 +1218,8 @@
           "title": "Conti separati",
           "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
           "ok": "OK"
-        }
+        },
+        "timingTip": "Il più semplice: confronta il giorno dello stipendio, subito dopo l'addebito della tua carta."
       },
       "balancesNotSaved": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
       "compare": {
@@ -1669,7 +1671,7 @@
         "overview": {
           "title": "Tutti i tuoi soldi, in un unico posto",
           "body": "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi.",
-          "scene": "Esempio: conto corrente, risparmi, investimenti e auto insieme, {{gross}} in tutto."
+          "scene": "Esempio: conto corrente {{checking}}, conto risparmio {{savings}} e auto {{car}}, {{gross}} in tutto."
         },
         "netWorth": {
           "title": "La tua situazione a colpo d'occhio",
@@ -1677,22 +1679,20 @@
           "scene": "Esempio: {{gross}} meno un prestito di {{debt}}, patrimonio netto {{net}}."
         },
         "update": {
-          "title": "Tienilo aggiornato con un tocco",
-          "body": "Un valore cambia? Lo aggiorni. E quando spunti dei soldi messi da parte nel tuo budget, li aggiungo qui.",
-          "scene": "Esempio: i risparmi passano da {{before}} a {{after}}, il patrimonio netto sale a {{netAfter}}."
+          "title": "Tienilo aggiornato",
+          "body": "La tua banca mostra un altro importo? Digita quello nuovo. E quando spunti un risparmio nel tuo budget, i soldi passano da un conto all'altro.",
+          "scene": "Esempio: spunti un risparmio da {{line}} nel tuo budget. Il conto corrente passa da {{checking}} a {{checkingAfter}}, il conto risparmio da {{savings}} a {{savingsAfter}}."
         }
       },
       "sample": {
         "everything": "Tutto ciò che ho",
         "checking": "Conto corrente",
         "savings": "Risparmi",
-        "investments": "Investimenti",
         "car": "Auto",
-        "loan": "Prestito"
-      },
-      "updatedLongAgo": "Aggiornato 2 mesi fa",
-      "updatedToday": "Aggiornato oggi",
-      "budgetHint": "{{amount}} messi da parte e spuntati nel tuo budget → +{{amount}} qui."
+        "loan": "Prestito",
+        "savingsAccount": "Conto risparmio",
+        "budget": "Il mio budget"
+      }
     },
     "account": {
       "label": "Conto",

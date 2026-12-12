@@ -472,6 +472,20 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.data.recordAdjustment).not.toHaveBeenCalled();
     });
 
+    it('should show the timing tip under the heading', async () => {
+      const view = await setup();
+
+      expect(view.byTestId('reconcile-timing-tip')?.textContent).toContain(
+        'Le plus simple : compare le jour de ta paie, juste après le débit de ta carte.',
+      );
+      const heading = view.byTestId('reconcile-step-heading')!;
+      expect(
+        heading.compareDocumentPosition(
+          view.byTestId('reconcile-timing-tip')!,
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it('should start with a single empty amount and keep « Comparer » disabled until it reads', async () => {
       const view = await setup();
 

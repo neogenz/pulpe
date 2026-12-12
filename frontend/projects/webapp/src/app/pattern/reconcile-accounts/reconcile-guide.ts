@@ -1,3 +1,4 @@
+import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,17 +13,21 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
+import { CURRENCY_CONFIG } from '@core/currency';
+import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
 import {
+  GUIDE_SAMPLE,
   GUIDE_SCENES,
   guideAction,
+  guideFigures,
   type GuideOutcome,
   type GuideSource,
 } from './reconcile-guide.model';
 import {
-  GuideCheckScene,
-  GuideCompareScene,
-  GuideTypeScene,
+  GuideCardScene,
+  GuideGapScene,
+  GuideSameScene,
 } from './reconcile-guide-scenes';
 
 /**
@@ -34,9 +39,9 @@ import {
   imports: [
     StepGuide,
     TranslocoPipe,
-    GuideCompareScene,
-    GuideTypeScene,
-    GuideCheckScene,
+    GuideSameScene,
+    GuideGapScene,
+    GuideCardScene,
   ],
   host: { 'data-testid': 'reconcile-guide' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +51,10 @@ import {
       [count]="scenes.length"
       [primaryLabel]="'currentMonth.reconcile.guide.' + action() | transloco"
       [skipLabel]="'currentMonth.reconcile.guide.skip' | transloco"
+      [description]="
+        'currentMonth.reconcile.guide.scenes.' + scenes[step()] + '.example'
+          | transloco: sceneParams()
+      "
       testIdPrefix="reconcile-guide"
       [focusTitle]="true"
       (completed)="finish('completed')"
@@ -53,14 +62,14 @@ import {
     >
       <ng-template #scene let-index>
         @switch (scenes[index]) {
-          @case ('compare') {
-            <pulpe-guide-compare-scene />
+          @case ('same') {
+            <pulpe-guide-same-scene />
           }
-          @case ('type') {
-            <pulpe-guide-type-scene />
+          @case ('gap') {
+            <pulpe-guide-gap-scene />
           }
-          @case ('check') {
-            <pulpe-guide-check-scene />
+          @case ('card') {
+            <pulpe-guide-card-scene />
           }
         }
       </ng-template>
@@ -97,11 +106,26 @@ export class ReconcileGuide implements OnInit {
   readonly finished = output<GuideOutcome>();
 
   readonly #postHog = inject(PostHogService);
+  readonly #currency = inject(UserSettingsStore).currency;
   #outcome: GuideOutcome | null = null;
 
   protected readonly scenes = GUIDE_SCENES;
   protected readonly step = signal(0);
   protected readonly action = computed(() => guideAction(this.step()));
+
+  /** Screen readers get each drawing as one sentence with its amounts. */
+  protected readonly sceneParams = computed(() => {
+    const { numberLocale } = CURRENCY_CONFIG[this.#currency()];
+    const money = (value: number) => formatNumber(value, numberLocale, '1.0-0');
+    const figures = guideFigures(GUIDE_SAMPLE);
+    return {
+      start: money(GUIDE_SAMPLE.start),
+      essence: money(GUIDE_SAMPLE.essence),
+      restaurant: money(GUIDE_SAMPLE.restaurant),
+      afterEssence: money(figures.afterEssence),
+      afterRestaurant: money(figures.afterRestaurant),
+    };
+  });
 
   constructor() {
     // Escape and backdrop close the whole dialog: still exactly one end event.
