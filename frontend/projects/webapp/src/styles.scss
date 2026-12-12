@@ -547,6 +547,26 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
 
   animation: pulpe-slide-in-right var(--pulpe-motion-slow)
     var(--pulpe-ease-standard);
+
+  // Material fades the closing dialog out in 75ms, which would hide it long
+  // before the slide-out ends, so the fade is cancelled here.
+  .mdc-dialog--closing .mat-mdc-dialog-inner-container {
+    opacity: 1;
+    transition: none;
+  }
+
+  .mdc-dialog--closing .mat-mdc-dialog-surface {
+    transform: translateX(100%);
+    transition: transform var(--pulpe-motion-exit) var(--pulpe-ease-exit);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+
+    .mdc-dialog--closing .mat-mdc-dialog-surface {
+      transition: none;
+    }
+  }
 }
 
 // Keyframes - declared at root level with pulpe- prefix to avoid collisions

@@ -38,3 +38,17 @@ html {
     )
   );
 }
+
+// Material only rounds a bottom sheet from the medium size up, so phones got a
+// square top edge, an M2 three-layer shadow and an exit slower than the enter.
+// Material's sheet styles load after this file, so these selectors are given extra
+// weight to win the tie.
+html .mat-bottom-sheet-container {
+  border-top-left-radius: var(--mat-bottom-sheet-container-shape, 28px);
+  border-top-right-radius: var(--mat-bottom-sheet-container-shape, 28px);
+  box-shadow: none;
+}
+
+.mat-bottom-sheet-container.mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-exit {
+  animation-duration: var(--pulpe-motion-exit);
+}
