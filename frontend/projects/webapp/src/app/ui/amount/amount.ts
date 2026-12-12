@@ -18,9 +18,7 @@ import {
   template: `
     @if (parts(); as p) {
       <span class="tabular-nums">{{ p.number }}</span
-      ><span class="text-[0.65em] font-medium opacity-75">{{
-        ' ' + p.symbol
-      }}</span>
+      ><span class="text-[0.65em] font-medium">{{ ' ' + p.symbol }}</span>
     }
   `,
 })
