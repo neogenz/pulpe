@@ -1,4 +1,4 @@
-export { AppCurrencyPipe, formatCurrencyParts } from './app-currency.pipe';
+export { AppCurrencyPipe } from './app-currency.pipe';
 export { CURRENCY_CONFIG, DEFAULT_DIGITS_INFO } from './currency-config';
 
 export { FormatConversionPipe } from './conversion/format-conversion.pipe';

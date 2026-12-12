@@ -22,7 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =

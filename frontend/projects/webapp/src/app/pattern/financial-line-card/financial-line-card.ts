@@ -6,7 +6,7 @@ import type {
   TransactionKind,
   TransactionRecurrence,
 } from 'pulpe-shared';
-import { Amount } from '../amount';
+import { Amount } from '@ui/amount/amount';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { RecurrenceLabelPipe } from '@ui/transaction-display';

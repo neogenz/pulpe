@@ -15,7 +15,7 @@ import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormatConversionPipe } from '@core/currency';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';

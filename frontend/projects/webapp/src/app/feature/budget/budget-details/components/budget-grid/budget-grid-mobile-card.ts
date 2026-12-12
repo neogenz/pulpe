@@ -19,7 +19,7 @@ import { SavingsWithdrawalBadge } from '@ui/savings-withdrawal-badge';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { FinancialLineCard } from '@pattern/financial-line-card';
 import { OriginalAmountLine } from '@ui/original-amount-line';
 import { TagStore } from '@core/tag';

@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 import { ListSettleDirective } from '@ui/list-settle';
 

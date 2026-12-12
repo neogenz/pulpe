@@ -22,7 +22,7 @@ import {
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';

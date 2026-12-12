@@ -17,7 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { AssetCategory } from 'pulpe-shared';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TitleDisplay } from '@core/routing';
 import { STORAGE_KEYS, StorageService } from '@core/storage';

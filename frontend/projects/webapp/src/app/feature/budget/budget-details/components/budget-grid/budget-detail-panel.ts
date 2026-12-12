@@ -25,7 +25,7 @@ import {
   CURRENCY_CONFIG,
   FormatConversionPipe,
 } from '@core/currency';
-import { Amount } from '@pattern/amount';
+import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
