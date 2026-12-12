@@ -12,7 +12,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   type MatSelectChange,
@@ -66,7 +66,7 @@ import { SettingsDialogService } from './settings-dialog.service';
     MatFormFieldModule,
     MatIconModule,
     MatDividerModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     MatSelectModule,
     MatSlideToggleModule,
     MatSnackBarModule,
@@ -225,20 +225,16 @@ import { SettingsDialogService } from './settings-dialog.service';
                 >
                   {{ 'common.cancel' | transloco }}
                 </button>
-                <button
-                  matButton="filled"
-                  color="primary"
-                  data-testid="save-settings-button"
-                  [disabled]="isSaving()"
+                <pulpe-loading-button
+                  [fullWidth]="false"
+                  type="button"
+                  testId="save-settings-button"
+                  [loading]="isSaving()"
+                  [loadingText]="'common.loading' | transloco"
                   (click)="saveSettings()"
                 >
-                  <span class="flex items-center justify-center">
-                    @if (isSaving()) {
-                      <mat-spinner diameter="20" class="mr-2" />
-                    }
-                    {{ 'common.save' | transloco }}
-                  </span>
-                </button>
+                  {{ 'common.save' | transloco }}
+                </pulpe-loading-button>
               </div>
             }
           </div>
@@ -411,19 +407,17 @@ import { SettingsDialogService } from './settings-dialog.service';
                 </p>
               </div>
               <div class="flex flex-wrap gap-3 items-center shrink-0">
-                <button
-                  matButton="outlined"
-                  data-testid="generate-recovery-key-button"
-                  [disabled]="isGeneratingRecoveryKey()"
+                <pulpe-loading-button
+                  [fullWidth]="false"
+                  variant="outlined"
+                  type="button"
+                  testId="generate-recovery-key-button"
+                  [loading]="isGeneratingRecoveryKey()"
+                  [loadingText]="'common.loading' | transloco"
                   (click)="onRegenerateRecoveryKey()"
                 >
-                  <span class="flex items-center justify-center">
-                    @if (isGeneratingRecoveryKey()) {
-                      <mat-spinner diameter="20" class="mr-2" />
-                    }
-                    {{ 'settings.regenerateKey' | transloco }}
-                  </span>
-                </button>
+                  {{ 'settings.regenerateKey' | transloco }}
+                </pulpe-loading-button>
                 <button
                   matButton="outlined"
                   data-testid="verify-recovery-key-button"
@@ -493,20 +487,18 @@ import { SettingsDialogService } from './settings-dialog.service';
                   {{ 'settings.deleteAccountDescription' | transloco }}
                 </p>
               </div>
-              <button
-                matButton="outlined"
-                data-testid="delete-account-button"
-                [disabled]="isDeleting()"
+              <pulpe-loading-button
+                [fullWidth]="false"
+                variant="outlined"
+                type="button"
+                testId="delete-account-button"
+                [loading]="isDeleting()"
+                [loadingText]="'common.loading' | transloco"
                 (click)="onDeleteAccount()"
                 class="warn-theme shrink-0"
               >
-                <span class="flex items-center justify-center">
-                  @if (isDeleting()) {
-                    <mat-spinner diameter="20" class="mr-2" />
-                  }
-                  {{ 'settings.deleteAccountButton' | transloco }}
-                </span>
-              </button>
+                {{ 'settings.deleteAccountButton' | transloco }}
+              </pulpe-loading-button>
             </div>
           </div>
         </section>

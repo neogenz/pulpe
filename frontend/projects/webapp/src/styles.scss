@@ -272,45 +272,53 @@ body {
   }
 }
 
-// Primary CTA — tinted elevation + magnetic lift.
-// Applied both to native <button class="pulpe-primary-cta"> and to the inner
-// filled button of <pulpe-loading-button class="pulpe-demo-primary">, so we
-// keep one tuned source of truth.
-.pulpe-primary-cta,
-.pulpe-demo-primary button[matButton="filled"] {
-  position: relative;
-  transition:
-    transform var(--pulpe-motion-base) var(--pulpe-ease-standard),
-    box-shadow var(--pulpe-motion-base) var(--pulpe-ease-standard);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 24px -10px
-      color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
+// Entry-flow and loading buttons are 48px tall, not Material's 40px
+// (DESIGN.md). Set through the tokens because a Tailwind h-12 loses to them.
+.pulpe-button-48 {
+  @include mat.button-overrides(
+    (
+      filled-container-height: 48px,
+      outlined-container-height: 48px,
+      tonal-container-height: 48px,
+      text-container-height: 48px,
+    )
+  );
 }
 
-.pulpe-primary-cta:hover:not([disabled]),
-.pulpe-demo-primary button[matButton="filled"]:hover:not([disabled]) {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 2px 4px rgba(0, 0, 0, 0.06),
-    0 16px 32px -10px
-      color-mix(in srgb, var(--mat-sys-primary) 42%, transparent);
-}
+// Primary CTA of the welcome page (<pulpe-loading-button class="pulpe-demo-primary">):
+// tinted elevation, 1px lift on hover, and a 52px height that leads the CTA stack.
+.pulpe-demo-primary {
+  @include mat.button-overrides(
+    (
+      filled-container-height: 52px,
+    )
+  );
 
-.pulpe-primary-cta:active:not([disabled]),
-.pulpe-demo-primary button[matButton="filled"]:active:not([disabled]) {
-  transform: translateY(0);
-  transition-duration: 120ms;
-}
+  .mat-mdc-unelevated-button {
+    position: relative;
+    transition:
+      transform var(--pulpe-motion-base) var(--pulpe-ease-standard),
+      box-shadow var(--pulpe-motion-base) var(--pulpe-ease-standard);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(0, 0, 0, 0.04),
+      0 10px 24px -10px
+        color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
 
-// Demo button prominence — slightly taller than the h-12 default so it
-// visually leads the CTA stack as the primary action. !important because
-// LoadingButton applies Tailwind's h-12 utility on the same inner <button>
-// and we need to reliably outrank it regardless of layer ordering.
-.pulpe-demo-primary button[matButton="filled"] {
-  height: 3.25rem !important;
+    &:hover:not([disabled]) {
+      transform: translateY(-1px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 2px 4px rgba(0, 0, 0, 0.06),
+        0 16px 32px -10px
+          color-mix(in srgb, var(--mat-sys-primary) 42%, transparent);
+    }
+
+    &:active:not([disabled]) {
+      transform: translateY(0);
+      transition-duration: 120ms;
+    }
+  }
 }
 
 .pulpe-inline-signin {
@@ -374,8 +382,7 @@ body {
 
   .pulpe-inline-signin,
   .pulpe-inline-signin mat-icon,
-  .pulpe-primary-cta,
-  .pulpe-demo-primary button[matButton="filled"] {
+  .pulpe-demo-primary .mat-mdc-unelevated-button {
     transition: none !important;
   }
 }

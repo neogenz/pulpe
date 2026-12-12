@@ -17,7 +17,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 
@@ -45,7 +45,7 @@ import { createFieldsMatchValidator } from '@core/validators';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     TranslocoPipe,
     ErrorAlert,
   ],
@@ -237,37 +237,27 @@ import { createFieldsMatchValidator } from '@core/validators';
         {{ 'common.cancel' | transloco }}
       </button>
       @if (step() === 1) {
-        <button
-          matButton="filled"
-          color="primary"
-          data-testid="change-pin-submit-button"
-          type="submit"
+        <pulpe-loading-button
+          [fullWidth]="false"
+          testId="change-pin-submit-button"
           form="change-old-pin-form"
-          [disabled]="isSubmitting() || !isOldPinValid()"
+          [loading]="isSubmitting()"
+          [disabled]="!isOldPinValid()"
+          [loadingText]="'common.loading' | transloco"
         >
-          <span class="flex items-center justify-center">
-            @if (isSubmitting()) {
-              <mat-spinner diameter="20" class="mr-2" />
-            }
-            {{ 'settings.changePin.next' | transloco }}
-          </span>
-        </button>
+          {{ 'settings.changePin.next' | transloco }}
+        </pulpe-loading-button>
       } @else {
-        <button
-          matButton="filled"
-          color="primary"
-          data-testid="change-pin-submit-button"
-          type="submit"
+        <pulpe-loading-button
+          [fullWidth]="false"
+          testId="change-pin-submit-button"
           form="change-new-pin-form"
-          [disabled]="isSubmitting() || !isNewPinValid()"
+          [loading]="isSubmitting()"
+          [disabled]="!isNewPinValid()"
+          [loadingText]="'common.loading' | transloco"
         >
-          <span class="flex items-center justify-center">
-            @if (isSubmitting()) {
-              <mat-spinner diameter="20" class="mr-2" />
-            }
-            {{ 'common.confirm' | transloco }}
-          </span>
-        </button>
+          {{ 'common.confirm' | transloco }}
+        </pulpe-loading-button>
       }
     </mat-dialog-actions>
   `,

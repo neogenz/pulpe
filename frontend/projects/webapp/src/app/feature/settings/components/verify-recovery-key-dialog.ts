@@ -9,7 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -32,7 +32,7 @@ import { ErrorAlert } from '@ui/error-alert';
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     ErrorAlert,
     TranslocoPipe,
   ],
@@ -91,21 +91,17 @@ import { ErrorAlert } from '@ui/error-alert';
       >
         {{ 'common.cancel' | transloco }}
       </button>
-      <button
-        matButton="filled"
-        color="primary"
-        data-testid="verify-recovery-key-dialog-submit"
+      <pulpe-loading-button
+        [fullWidth]="false"
+        testId="verify-recovery-key-dialog-submit"
         type="button"
-        [disabled]="verifyRecoveryForm.invalid || isVerifyingRecoveryKey()"
+        [loading]="isVerifyingRecoveryKey()"
+        [disabled]="verifyRecoveryForm.invalid"
+        [loadingText]="'common.loading' | transloco"
         (click)="verifyRecoveryKey()"
       >
-        <span class="flex items-center justify-center">
-          @if (isVerifyingRecoveryKey()) {
-            <mat-spinner diameter="20" class="mr-2" />
-          }
-          {{ 'settings.verifyRecoveryKeySubmit' | transloco }}
-        </span>
-      </button>
+        {{ 'settings.verifyRecoveryKeySubmit' | transloco }}
+      </pulpe-loading-button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

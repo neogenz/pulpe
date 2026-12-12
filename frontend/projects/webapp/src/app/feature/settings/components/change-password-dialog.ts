@@ -12,7 +12,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { AuthSessionService, PASSWORD_MIN_LENGTH } from '@core/auth';
@@ -30,7 +30,7 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     MatDivider,
     ErrorAlert,
     TranslocoPipe,
@@ -151,21 +151,16 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
       <button matButton mat-dialog-close data-testid="cancel-button">
         {{ 'common.cancel' | transloco }}
       </button>
-      <button
-        matButton="filled"
-        color="primary"
-        data-testid="submit-password-button"
-        type="submit"
+      <pulpe-loading-button
+        [fullWidth]="false"
+        testId="submit-password-button"
         form="change-password-form"
-        [disabled]="isSubmitting() || !isFormValid()"
+        [loading]="isSubmitting()"
+        [disabled]="!isFormValid()"
+        [loadingText]="'common.loading' | transloco"
       >
-        <span class="flex items-center justify-center">
-          @if (isSubmitting()) {
-            <mat-spinner diameter="20" class="mr-2" />
-          }
-          {{ 'common.confirm' | transloco }}
-        </span>
-      </button>
+        {{ 'common.confirm' | transloco }}
+      </pulpe-loading-button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

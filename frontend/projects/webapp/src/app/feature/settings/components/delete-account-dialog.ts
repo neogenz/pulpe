@@ -15,7 +15,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { firstValueFrom } from 'rxjs';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
@@ -39,7 +39,7 @@ import { ErrorAlert } from '@ui/error-alert';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     ErrorAlert,
     TranslocoPipe,
   ],
@@ -166,23 +166,18 @@ import { ErrorAlert } from '@ui/error-alert';
       <button matButton mat-dialog-close>
         {{ 'common.cancel' | transloco }}
       </button>
-      <button
-        matButton="filled"
+      <pulpe-loading-button
+        [fullWidth]="false"
         color="warn"
-        data-testid="confirm-delete-account-button"
-        [disabled]="
-          isSubmitting() ||
-          (isOAuthOnly() ? !vaultCodeForm.valid : !deleteForm.valid)
-        "
+        type="button"
+        testId="confirm-delete-account-button"
+        [loading]="isSubmitting()"
+        [disabled]="isOAuthOnly() ? !vaultCodeForm.valid : !deleteForm.valid"
+        [loadingText]="'common.loading' | transloco"
         (click)="onSubmit()"
       >
-        <span class="flex items-center justify-center">
-          @if (isSubmitting()) {
-            <mat-spinner diameter="20" class="mr-2" />
-          }
-          {{ 'settings.deleteAccountConfirm' | transloco }}
-        </span>
-      </button>
+        {{ 'settings.deleteAccountConfirm' | transloco }}
+      </pulpe-loading-button>
     </mat-dialog-actions>
   `,
   styles: `

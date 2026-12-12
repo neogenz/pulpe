@@ -67,7 +67,9 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
       <pulpe-onboarding-progress class="mb-7" [currentStep]="2" />
 
       <div class="text-center mb-8">
-        <mat-icon class="text-6xl! w-auto! h-auto! text-primary">lock</mat-icon>
+        <mat-icon class="text-6xl! w-auto! h-auto! text-primary!"
+          >lock</mat-icon
+        >
         <h1
           class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
         >
