@@ -423,13 +423,16 @@ describe('TemplateDetail', () => {
       ).toBeTruthy();
     });
 
-    it('should render delete button when data is loaded', async () => {
+    it('should keep delete in the actions menu when data is loaded', async () => {
       const fixture = await createFixture();
       const el = fixture.nativeElement as HTMLElement;
 
       expect(
-        el.querySelector('[data-testid="delete-template-detail-button"]'),
+        el.querySelector('[data-testid="template-detail-actions-button"]'),
       ).toBeTruthy();
+      expect(
+        el.querySelector('[data-testid="delete-template-detail-button"]'),
+      ).toBeNull();
     });
 
     it('should render the template-lines-grid', async () => {

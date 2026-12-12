@@ -8,6 +8,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -43,6 +44,7 @@ import { TemplateLineStore } from './services/template-line-store';
   imports: [
     Amount,
     MatButtonModule,
+    MatMenuModule,
     MatIconModule,
     TranslocoPipe,
     TemplateLinesGrid,
@@ -96,28 +98,27 @@ import { TemplateLineStore } from './services/template-line-store';
                 {{ templateData.template.name }}
               </h1>
             </div>
-            <div class="flex items-center gap-1 shrink-0 md:hidden">
+            <div class="shrink-0">
               <button
                 matIconButton
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button-mobile"
+                [matMenuTriggerFor]="actions"
+                [attr.aria-label]="'common.more' | transloco"
+                data-testid="template-detail-actions-button"
               >
-                <mat-icon>delete</mat-icon>
+                <mat-icon>more_vert</mat-icon>
               </button>
-            </div>
-            <div class="hidden md:flex items-center gap-2 shrink-0">
-              <button
-                matButton="filled"
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button"
-              >
-                <mat-icon>delete</mat-icon>
-                {{ deleteLabel }}
-              </button>
+              <mat-menu #actions xPosition="before">
+                <button
+                  mat-menu-item
+                  class="warn-theme"
+                  (click)="deleteTemplate()"
+                  [attr.aria-label]="deleteAriaLabel"
+                  data-testid="delete-template-detail-button"
+                >
+                  <mat-icon matMenuItemIcon>delete</mat-icon>
+                  <span>{{ deleteLabel }}</span>
+                </button>
+              </mat-menu>
             </div>
           </header>
 

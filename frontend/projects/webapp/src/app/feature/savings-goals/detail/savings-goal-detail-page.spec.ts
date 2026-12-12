@@ -391,6 +391,16 @@ describe('SavingsGoalDetailPage', () => {
   // forecast" below — the actual cause is a signal input on a
   // JIT-compiled child staying at its default under a parent template
   // binding, unrelated to a classic `@Input()`.)
+  async function clickDelete() {
+    query('savings-goal-actions-button').nativeElement.click();
+    await fixture.whenStable();
+    (
+      document.querySelector(
+        '[data-testid="delete-savings-goal-button"]',
+      ) as HTMLElement
+    ).click();
+  }
+
   function triggerRepairPreview() {
     fixture.debugElement
       .query(By.directive(StubGoalPlanRepairCallout))
@@ -1601,7 +1611,7 @@ describe('SavingsGoalDetailPage', () => {
     deletionDialogResult = deletionCommand;
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledWith(GoalDeletionDialog, {
@@ -1628,7 +1638,7 @@ describe('SavingsGoalDetailPage', () => {
   it('does not delete when the impact dialog is dismissed', async () => {
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockStore.deleteGoal).not.toHaveBeenCalled();
@@ -1646,7 +1656,7 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledTimes(2);
@@ -1674,7 +1684,7 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockStore.deleteGoal).toHaveBeenCalledTimes(1);
@@ -1693,7 +1703,7 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['/', 'savings-goals']);

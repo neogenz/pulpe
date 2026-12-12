@@ -816,6 +816,7 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
             .url()
             .endsWith(`/api/v1/savings-goals/${scenario.id}/deletion`),
       );
+      await page.getByTestId('savings-goal-actions-button').click();
       await page.getByTestId('delete-savings-goal-button').click();
       await expect(page.getByTestId('goal-deletion-summary')).toBeVisible();
       await page.getByTestId('goal-deletion-confirm').click();
