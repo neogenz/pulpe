@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
+import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { Plugin } from 'chart.js';
 import { TranslocoService } from '@jsverse/transloco';
@@ -137,6 +139,7 @@ import {
 })
 export class GoalProjectionChart {
   readonly #doc = inject(DOCUMENT);
+  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #transloco = inject(TranslocoService);
@@ -170,11 +173,16 @@ export class GoalProjectionChart {
   constructor() {
     afterNextRender(() => {
       registerChartPlugins();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
       this.#reducedMotion.set(
         this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
           .matches ?? false,
       );
+    });
+    // The class on <html> flips when the OS theme changes, so the colours
+    // read from it must be resolved again, not only once at first render.
+    afterRenderEffect(() => {
+      this.#themeService.isDark();
+      this.#theme.set(resolveChartThemeColors(this.#doc));
     });
   }
 

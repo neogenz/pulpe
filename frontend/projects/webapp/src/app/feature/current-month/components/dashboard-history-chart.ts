@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -13,6 +14,7 @@ import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
@@ -112,6 +114,7 @@ import {
 })
 export class DashboardHistoryChart {
   readonly #doc = inject(DOCUMENT);
+  readonly #themeService = inject(ThemeService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
@@ -140,6 +143,11 @@ export class DashboardHistoryChart {
   constructor() {
     afterNextRender(() => {
       registerChartPlugins();
+    });
+    // The class on <html> flips when the OS theme changes, so the colours
+    // read from it must be resolved again, not only once at first render.
+    afterRenderEffect(() => {
+      this.#themeService.isDark();
       this.#theme.set(resolveChartThemeColors(this.#doc));
     });
   }
