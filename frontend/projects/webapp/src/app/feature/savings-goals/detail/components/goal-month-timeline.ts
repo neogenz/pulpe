@@ -511,7 +511,9 @@ const SKELETON =
                   <span
                     class="flex items-center gap-1 text-label-large font-semibold text-(--pulpe-financial-negative-dark)"
                   >
-                    <mat-icon class="mat-icon-sm" aria-hidden="true"
+                    <mat-icon
+                      class="mat-icon-sm text-financial-negative"
+                      aria-hidden="true"
                       >call_made</mat-icon
                     >
                     {{ 'savingsGoals.plan.withdrawalLabel' | transloco }}

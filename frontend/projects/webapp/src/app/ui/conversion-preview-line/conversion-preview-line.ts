@@ -100,7 +100,7 @@ function getRateFormatter(locale: string): Intl.NumberFormat {
             </span>
             @if (status() === 'fallback' && formattedDate(); as date) {
               <span
-                class="rounded-full bg-pulpe-amber-container px-2 py-0.5 text-warning-on-container text-label-small"
+                class="rounded-full bg-(--pulpe-amber-container) px-2 py-0.5 text-warning-on-container text-label-small"
                 data-testid="conversion-preview-fallback-date"
               >
                 {{ 'currency.rateFromDate' | transloco: { date } }}

@@ -39,7 +39,7 @@ describe('CreateTemplatePage', () => {
     });
   });
 
-  it('goes back to the templates list from the root route', () => {
+  it('should navigate to the templates list when going back from the root route', () => {
     TestBed.createComponent(
       CreateTemplatePage,
     ).componentInstance.navigateBack();
@@ -47,7 +47,7 @@ describe('CreateTemplatePage', () => {
     expect(navigate).toHaveBeenCalledWith(['/', 'budget-templates']);
   });
 
-  it('opens the details of the created template from the root route', async () => {
+  it('should open the created template details when creation succeeds from the root route', async () => {
     addTemplate.mockResolvedValue({
       template: { id: 'tpl-1' },
       lines: [],
