@@ -1737,6 +1737,7 @@
     "archivedNotice": "{{name}} ist im Archiv.",
     "defaultDialog": {
       "sampleTitle": "Ausgabe hinzufügen",
+      "sampleDescription": "Einkauf",
       "explanation": "Wenn du eine Ausgabe oder Sparen hinzufügst, wählt Pulpe zuerst dieses Konto. Du kannst es jederzeit ändern.",
       "confirm": "Als Standard verwenden"
     },

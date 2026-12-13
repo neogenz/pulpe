@@ -1737,6 +1737,7 @@
     "archivedNotice": "{{name}} è negli archiviati.",
     "defaultDialog": {
       "sampleTitle": "Aggiungi una spesa",
+      "sampleDescription": "Spesa",
       "explanation": "Quando aggiungi una spesa o un risparmio, Pulpe sceglie questo conto all'inizio. Puoi sempre cambiarlo.",
       "confirm": "Usa come predefinito"
     },

@@ -54,6 +54,9 @@ describe('DefaultAccountDialog', () => {
     const illustration = byTestId('default-account-illustration')!;
     expect(illustration.getAttribute('aria-hidden')).toBe('true');
     expect(illustration.textContent).toContain('Ajouter une dépense');
+    // A sample description, never an empty grey bar, so the mini window reads as the real form.
+    expect(illustration.textContent).toContain('Description');
+    expect(illustration.textContent).toContain('Courses');
     expect(illustration.textContent).toContain('Payé depuis');
     // The DOM holds the final frame; reduced motion only drops the CSS animations.
     expect(text('default-account-field')).toBe('Compte courant');

@@ -34,7 +34,12 @@ export type DefaultAccountDialogResult = true | undefined;
         <span class="window-title">{{
           'netWorth.defaultDialog.sampleTitle' | transloco
         }}</span>
-        <span class="bar"></span>
+        <span class="field-label">{{
+          'currentMonth.addTransactionDescription' | transloco
+        }}</span>
+        <span class="input">{{
+          'netWorth.defaultDialog.sampleDescription' | transloco
+        }}</span>
         <span class="field-label">{{
           'netWorth.account.labelExpense' | transloco
         }}</span>
@@ -99,10 +104,16 @@ export type DefaultAccountDialogResult = true | undefined;
       font: var(--mat-sys-title-medium);
       font-weight: 700;
     }
-    .bar {
-      height: 2.5rem;
+    .input,
+    .field {
+      display: flex;
+      align-items: center;
+      min-height: 2.5rem;
+      min-width: 0;
+      border: 1px solid var(--mat-sys-outline-variant);
       border-radius: var(--mat-sys-corner-small);
-      background: var(--mat-sys-surface-container);
+      padding: 0 0.75rem;
+      font: var(--mat-sys-body-large);
     }
     .field-label {
       font: var(--mat-sys-label-large);
@@ -110,13 +121,7 @@ export type DefaultAccountDialogResult = true | undefined;
     }
     /* The element's own style is the final frame: reduced motion just drops the animations. */
     .field {
-      display: flex;
-      align-items: center;
-      min-height: 2.5rem;
-      min-width: 0;
       border: 2px solid var(--mat-sys-primary);
-      border-radius: var(--mat-sys-corner-small);
-      padding: 0 0.75rem;
       animation: outline var(--pulpe-motion-slow) var(--pulpe-ease-emphasized)
         calc(2 * var(--beat)) both;
     }

@@ -1737,6 +1737,7 @@
     "archivedNotice": "{{name}} est dans les archives.",
     "defaultDialog": {
       "sampleTitle": "Ajouter une dépense",
+      "sampleDescription": "Courses",
       "explanation": "Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.",
       "confirm": "Utiliser par défaut"
     },

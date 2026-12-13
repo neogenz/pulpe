@@ -106,7 +106,7 @@ Aussi modifié, hors de l'arbre parce que le vérificateur du plan refuse les pa
 
 > Le menu Android d'un compte explique le compte par défaut, Archiver et Supprimer, avec annulation.
 
-1. Créer `features/net-worth/components/default-account-dialog.tsx` (même contenu que le web : mini fenêtre animée avec « Payé depuis », texte de CA29, boutons selon le mode, état final sous `useReducedMotion()`) et `default-account-dialog.spec.tsx`.
+1. Créer `features/net-worth/components/default-account-dialog.tsx` (même contenu que le web : mini fenêtre animée avec « Description » remplie (« Courses ») puis « Payé depuis », texte de CA29, boutons selon le mode, état final sous `useReducedMotion()`) et `default-account-dialog.spec.tsx`.
 2. `asset-group-card.tsx` : `Menu.Item` (lignes 285-344) avec « Utiliser par défaut… » sans `star-outline` / `star-off-outline` ni « Ne plus utiliser par défaut » (lignes 305-326) ; sous-textes de CA31 sous « Archiver » et « Supprimer » ; badge `netWorth.account.defaultBadge` (ligne 195) en bouton nommé qui ouvre le dialogue en mode retrait.
 3. `src/app/(main)/(tabs)/(net-worth)/net-worth.tsx:101-124` : choisir / retirer après confirmation (`useUpdateUserSettings`) ; après Archiver, `Notice` (`core/ui/notice.tsx`, `Snackbar` de Paper, prop `action`) « {nom} est dans les archives. » avec « Annuler » qui désarchive (`useUpdateAsset`, `archived: false`) puis rend le compte par défaut s'il l'était, sur le modèle de `features/transactions/use-transaction-removal.ts`.
 4. Tests : `net-worth-default-account.spec.tsx` (CA47 et CA35 adaptés, badge, confirmation, annulation), `net-worth-rows.spec.tsx` (entrées du menu, sous-textes).
