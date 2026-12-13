@@ -286,7 +286,7 @@ export class ReconcileAccountsDialog {
     readonly realized: number;
   } | null>(null);
   readonly #isDismissed = signal(false);
-  // True once the suggestions showed: a check or uncheck then never changes the screen, only a button does.
+  // True once a row of the list is checked or unchecked: from then on only a button changes the screen.
   readonly #isOnList = signal(false);
   // Rows tapped in this comparison, with the place they held at the first tap.
   readonly #touched = signal<readonly TouchedRow[]>([]);
@@ -397,12 +397,6 @@ export class ReconcileAccountsDialog {
     });
 
     if (this.isSeparatedOffered()) void this.#readEarlier();
-
-    effect(() => {
-      if (this.step() === 2 && this.comparison()?.screen === 'suggestions') {
-        this.#isOnList.set(true);
-      }
-    });
 
     // The page no longer holds the month this dialog opened on: nothing is left
     // to hold the accounts against, so it closes — once a write already out
@@ -543,6 +537,7 @@ export class ReconcileAccountsDialog {
   async #toggle(row: SuggestionRow, isChecked: boolean): Promise<void> {
     const view = this.comparison();
     if (!view || this.isBusy()) return;
+    this.#isOnList.set(true);
     this.checkingId.set(row.id);
     const isFirstTouch = !this.#touched().some(
       (entry) => entry.row.id === row.id,
