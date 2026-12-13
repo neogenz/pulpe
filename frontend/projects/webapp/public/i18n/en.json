@@ -1700,6 +1700,7 @@
       "defaultBadge": "Default",
       "defaultBadgeAction": "Default account, change",
       "groupSeparated": "Separate from budget",
+      "inBudgetBadge": "In the budget",
       "labelExpense": "Paid from",
       "labelSaving": "Taken from",
       "labelIncome": "Received on"
@@ -1738,7 +1739,7 @@
     "defaultDialog": {
       "sampleTitle": "Add an expense",
       "sampleDescription": "Groceries",
-      "explanation": "When you add an expense or savings, Pulpe picks this account to start with. You can always change it.",
+      "explanation": "Pulpe will always pick this account by default when you add an expense or savings. You can change it each time.",
       "confirm": "Use by default"
     },
     "transfer": {

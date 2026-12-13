@@ -1700,6 +1700,7 @@
       "defaultBadge": "Par défaut",
       "defaultBadgeAction": "Compte par défaut, changer",
       "groupSeparated": "Séparés du budget",
+      "inBudgetBadge": "Dans le budget",
       "labelExpense": "Payé depuis",
       "labelSaving": "Pris sur",
       "labelIncome": "Reçu sur"
@@ -1738,7 +1739,7 @@
     "defaultDialog": {
       "sampleTitle": "Ajouter une dépense",
       "sampleDescription": "Courses",
-      "explanation": "Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.",
+      "explanation": "Pulpe choisira toujours ce compte par défaut quand tu ajoutes une dépense ou une épargne. Tu peux le changer à chaque fois.",
       "confirm": "Utiliser par défaut"
     },
     "transfer": {

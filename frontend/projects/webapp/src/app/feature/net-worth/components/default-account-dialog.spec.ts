@@ -44,7 +44,7 @@ describe('DefaultAccountDialog', () => {
     render('set');
 
     expect(text('default-account-explanation')).toBe(
-      'Quand tu ajoutes une dépense ou une épargne, Pulpe choisit ce compte au départ. Tu peux toujours le changer.',
+      'Pulpe choisira toujours ce compte par défaut quand tu ajoutes une dépense ou une épargne. Tu peux le changer à chaque fois.',
     );
   });
 

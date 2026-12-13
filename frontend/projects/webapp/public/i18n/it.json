@@ -1700,6 +1700,7 @@
       "defaultBadge": "Predefinito",
       "defaultBadgeAction": "Conto predefinito, cambia",
       "groupSeparated": "Separati dal budget",
+      "inBudgetBadge": "Nel budget",
       "labelExpense": "Pagato da",
       "labelSaving": "Prelevato da",
       "labelIncome": "Ricevuto su"
@@ -1738,7 +1739,7 @@
     "defaultDialog": {
       "sampleTitle": "Aggiungi una spesa",
       "sampleDescription": "Spesa",
-      "explanation": "Quando aggiungi una spesa o un risparmio, Pulpe sceglie questo conto all'inizio. Puoi sempre cambiarlo.",
+      "explanation": "Pulpe sceglierà sempre questo conto come predefinito quando aggiungi una spesa o un risparmio. Puoi cambiarlo ogni volta.",
       "confirm": "Usa come predefinito"
     },
     "transfer": {

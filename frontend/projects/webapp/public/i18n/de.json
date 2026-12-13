@@ -1700,6 +1700,7 @@
       "defaultBadge": "Standard",
       "defaultBadgeAction": "Standardkonto, ändern",
       "groupSeparated": "Vom Budget getrennt",
+      "inBudgetBadge": "Im Budget",
       "labelExpense": "Bezahlt von",
       "labelSaving": "Genommen von",
       "labelIncome": "Eingegangen auf"
@@ -1738,7 +1739,7 @@
     "defaultDialog": {
       "sampleTitle": "Ausgabe hinzufügen",
       "sampleDescription": "Einkauf",
-      "explanation": "Wenn du eine Ausgabe oder Sparen hinzufügst, wählt Pulpe zuerst dieses Konto. Du kannst es jederzeit ändern.",
+      "explanation": "Pulpe wählt immer standardmässig dieses Konto, wenn du eine Ausgabe oder Sparen hinzufügst. Du kannst es jedes Mal ändern.",
       "confirm": "Als Standard verwenden"
     },
     "transfer": {
