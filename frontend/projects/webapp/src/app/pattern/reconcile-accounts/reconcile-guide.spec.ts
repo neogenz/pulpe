@@ -73,19 +73,19 @@ describe('ReconcileGuide', () => {
     const expected = [
       [
         'Pulpe et ta banque doivent dire pareil',
-        'Tout ce que tu coches dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.',
+        'Tout ce que tu pointes dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.',
         'Suivant',
         'Étape 1 sur 3',
       ],
       [
         "Un écart ? Pulpe te montre d'où il vient",
-        "Souvent, c'est une dépense pas encore cochée. Tu la coches ici, c'est réglé.",
+        "Souvent, c'est une dépense pas encore pointée. Tu la pointes ici, c'est réglé.",
         'Suivant',
         'Étape 2 sur 3',
       ],
       [
         'Carte de crédit : le débit arrive plus tard',
-        "Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
+        "Tu as pointé un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
         'Comparer maintenant',
         'Étape 3 sur 3',
       ],
@@ -130,22 +130,23 @@ describe('ReconcileGuide', () => {
     expect(scene()).toContain(n(1000));
     expect(scene()).not.toContain('.00');
     expect(sentence()).toBe(
-      `Exemple : ta banque affiche ${n(1000)}, Pulpe a ${n(1000)} de coché. Pareil des deux côtés.`,
+      `Exemple : ta banque affiche ${n(1000)}, Pulpe a ${n(1000)} de pointé. Pareil des deux côtés.`,
     );
 
     await view.click('reconcile-guide-primary');
     expect(scene()).toContain('Essence');
     expect(arrivals()).toEqual(['900']);
     expect(sentence()).toBe(
-      `Exemple : ta banque affiche 900, Pulpe ${n(1000)}. Tu coches l'essence de 100 : 900 des deux côtés.`,
+      `Exemple : ta banque affiche 900, Pulpe ${n(1000)}. Tu pointes l'essence de 100 : 900 des deux côtés.`,
     );
 
     await view.click('reconcile-guide-primary');
     expect(scene()).toContain('Carte de crédit');
     expect(scene()).toContain('Je dois 100');
+    expect(scene()).toContain('Restaurant, pas encore sorti du compte');
     expect(arrivals()).toEqual(['800']);
     expect(sentence()).toBe(
-      'Exemple : tu as coché le restaurant de 100 payé par carte. Pulpe affiche 800, ta banque 900. Tu ajoutes ta carte de crédit en Je dois, 100 : 800 des deux côtés.',
+      "Exemple : tu as pointé le restaurant de 100 payé par carte. Côté banque, il n'est pas encore sorti du compte : Pulpe affiche 800, ta banque 900. Tu ajoutes ta carte de crédit en Je dois, 100 : 800 des deux côtés.",
     );
   });
 

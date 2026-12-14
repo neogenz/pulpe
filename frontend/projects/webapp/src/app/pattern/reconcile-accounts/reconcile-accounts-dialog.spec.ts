@@ -1071,7 +1071,7 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '950');
 
       const link = view.byTestId('reconcile-view-items-button');
-      expect(link?.textContent).toContain('Voir les 2 autres à cocher');
+      expect(link?.textContent).toContain('Voir les 2 autres à pointer');
       const shownBefore = view.allByTestId('reconcile-suggestion').length;
 
       await view.click(link);
@@ -1118,7 +1118,7 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '1750', '800');
 
       expect(view.byTestId('reconcile-compare-step')?.textContent).toContain(
-        'Coche les achats faits avec ta carte.',
+        'Pointe les achats faits avec ta carte.',
       );
       // From the keyboard: the button holds the focus when it is pressed.
       view.byTestId('reconcile-remove-owe-button')?.focus();
@@ -1199,8 +1199,8 @@ describe('ReconcileAccountsDialog', () => {
   describe('gaps below and the noted entry', () => {
     // A saving is no expense: the button stops naming one, the card lead stays.
     it.each([
-      { owe: false, lead: "Coche les dépenses et l'épargne" },
-      { owe: true, lead: 'Coche les achats faits avec ta carte.' },
+      { owe: false, lead: "Pointe les dépenses et l'épargne" },
+      { owe: true, lead: 'Pointe les achats faits avec ta carte.' },
     ])(
       'should offer « Rien ne correspond » when a saving is suggested (« Je dois » row: $owe)',
       async ({ owe, lead }) => {

@@ -1164,7 +1164,7 @@
           "card": {
             "title": "Kreditkarte: Die Abbuchung kommt später",
             "body": "Du hast einen Kauf mit Karte abgehakt, aber deine Bank hat ihn noch nicht von deinem Konto abgezogen. Füge deine Karte unter «Ich schulde» mit diesem Betrag hinzu.",
-            "example": "Beispiel: Du hast das Restaurant von {{ restaurant }} abgehakt, mit Karte bezahlt. Pulpe zeigt {{ afterRestaurant }}, deine Bank {{ afterEssence }}. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, {{ restaurant }}: {{ afterRestaurant }} auf beiden Seiten."
+            "example": "Beispiel: Du hast das Restaurant von {{ restaurant }} abgehakt, mit Karte bezahlt. Bei der Bank ist es noch nicht vom Konto abgegangen: Pulpe zeigt {{ afterRestaurant }}, deine Bank {{ afterEssence }}. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, {{ restaurant }}: {{ afterRestaurant }} auf beiden Seiten."
           }
         },
         "sample": {
@@ -1176,7 +1176,8 @@
           "essence": "Benzin",
           "restaurant": "Restaurant",
           "card": "Kreditkarte",
-          "owe": "Ich schulde {{ amount }}"
+          "owe": "Ich schulde {{ amount }}",
+          "notYetOut": "Restaurant, noch nicht vom Konto abgegangen"
         }
       },
       "close": "Vergleich schliessen",

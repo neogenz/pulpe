@@ -1164,7 +1164,7 @@
           "card": {
             "title": "Credit card: the debit comes later",
             "body": "You checked off a purchase paid by card, but your bank hasn't taken it from your account yet. Add your card under I owe with that amount.",
-            "example": "Example: you checked off the restaurant bill of {{ restaurant }} paid by card. Pulpe shows {{ afterRestaurant }}, your bank {{ afterEssence }}. You add your credit card under I owe, {{ restaurant }}: {{ afterRestaurant }} on both sides."
+            "example": "Example: you checked off the restaurant bill of {{ restaurant }} paid by card. At the bank, it hasn't left the account yet: Pulpe shows {{ afterRestaurant }}, your bank {{ afterEssence }}. You add your credit card under I owe, {{ restaurant }}: {{ afterRestaurant }} on both sides."
           }
         },
         "sample": {
@@ -1176,7 +1176,8 @@
           "essence": "Gas",
           "restaurant": "Restaurant",
           "card": "Credit card",
-          "owe": "I owe {{ amount }}"
+          "owe": "I owe {{ amount }}",
+          "notYetOut": "Restaurant, not out of the account yet"
         }
       },
       "close": "Close the comparison",
@@ -1216,7 +1217,7 @@
           "question": "Do you keep {{ accounts }} on one of these accounts?",
           "choose": "Choose",
           "title": "Separate accounts",
-          "hint": "Tick the ones whose money sits in an account you're comparing.",
+          "hint": "Choose the ones whose money sits in an account you're comparing.",
           "ok": "OK"
         },
         "timingTip": "Easiest: compare on payday, right after your card payment leaves your account."

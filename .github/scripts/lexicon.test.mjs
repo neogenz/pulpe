@@ -559,6 +559,31 @@ test("aucune traduction ne pointe avec un verbe bancaire", () => {
   );
 });
 
+// Le budget dit « À pointer » et « Pointé » : la comparaison et les guides qui
+// l'expliquent disent donc « pointer » aussi, sinon on apprend deux mots pour un
+// seul geste. L'écran de connexion garde « Si tu coches cette case » : c'est une
+// vraie case, pas un pointage.
+const POINTING_SCREENS = [
+  "currentMonth.reconcile.",
+  "netWorth.intro.",
+  "netWorth.separatedGuide.",
+];
+
+test("la comparaison et les guides disent « pointer », jamais « cocher »", () => {
+  const offenders = flatten(JSON.parse(read(`${I18N_ROOT}/fr.json`)))
+    .filter(([key]) =>
+      POINTING_SCREENS.some((prefix) => key.startsWith(prefix)),
+    )
+    .filter(([, value]) => /coch/i.test(value))
+    .map(([key, value]) => `  fr.json → ${key} = ${value}`);
+
+  assert.equal(
+    offenders.length,
+    0,
+    "Le budget dit « pointer » : ces écrans aussi.\n" + offenders.join("\n"),
+  );
+});
+
 test("l'allemand de Pulpe n'écrit jamais ß", () => {
   const offenders = everyTranslation()
     .filter(({ lang, value }) => lang === "de" && value.includes("ß"))

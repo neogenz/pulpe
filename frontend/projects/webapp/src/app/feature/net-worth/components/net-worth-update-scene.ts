@@ -8,7 +8,7 @@ import { CarryZone } from './net-worth-carry-zone';
 import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 
 /**
- * « Cocher déplace l'argent » slide of the « Mon patrimoine » explainer: the budget and the accounts
+ * « Pointer déplace l'argent » slide of the « Mon patrimoine » explainer: the budget and the accounts
  * are two separate places. Checking the savings line takes its amount from the account in « Pris sur »
  * and pays it into the account in « Versée sur », one step at a time.
  */
@@ -73,61 +73,51 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         <span>{{ 'navigation.netWorth' | transloco }}</span>
       </div>
       <div class="account lit carry-from" style="--d: 1900ms">
-        <span class="icon"
+        <span class="icon row-span-2"
           ><mat-icon>{{ sample.assets[0].icon }}</mat-icon></span
         >
-        <span
-          class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5"
+        <span class="min-w-0">{{ sample.assets[0].labelKey | transloco }}</span>
+        <span class="s-flash justify-self-end" style="--d: 2500ms"
+          ><span class="s-swap tabular-nums"
+            ><span class="s-out" style="--d: 2500ms">{{
+              sample.assets[0].value | appCurrency: currency() : '1.0-0'
+            }}</span
+            ><span class="s-in" style="--d: 2500ms">{{
+              totals.checkingAfter | appCurrency: currency() : '1.0-0'
+            }}</span></span
+          ></span
         >
-          {{ sample.assets[0].labelKey | transloco }}
-          <span
-            class="whitespace-nowrap rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
-            >{{ 'netWorth.account.defaultBadge' | transloco }}</span
-          >
-        </span>
-        <span class="flex flex-col items-end gap-0.5">
-          <span
-            class="delta s-pop whitespace-nowrap rounded-full bg-surface-container-high px-1.5 text-label-medium tabular-nums text-on-surface"
-            style="--d: 2200ms"
-            >−{{ amountOnly(sample.savingsLine) }}</span
-          >
-          <span class="s-flash" style="--d: 2500ms"
-            ><span class="s-swap tabular-nums"
-              ><span class="s-out" style="--d: 2500ms">{{
-                sample.assets[0].value | appCurrency: currency() : '1.0-0'
-              }}</span
-              ><span class="s-in" style="--d: 2500ms">{{
-                totals.checkingAfter | appCurrency: currency() : '1.0-0'
-              }}</span></span
-            ></span
-          >
-        </span>
+        <span
+          class="whitespace-nowrap justify-self-start rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
+          >{{ 'netWorth.account.defaultBadge' | transloco }}</span
+        >
+        <span
+          class="delta s-pop justify-self-end whitespace-nowrap rounded-full px-1.5 text-label-medium tabular-nums border border-on-surface-variant text-on-surface"
+          style="--d: 2200ms"
+          >−{{ amountOnly(sample.savingsLine) }}</span
+        >
       </div>
       <div class="account lit carry-to" style="--d: 4800ms">
-        <span class="icon"
+        <span class="icon row-span-2"
           ><mat-icon>{{ sample.assets[1].icon }}</mat-icon></span
         >
-        <span
-          class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5"
-          >{{ sample.assets[1].labelKey | transloco }}</span
+        <span class="min-w-0">{{ sample.assets[1].labelKey | transloco }}</span>
+        <span class="s-flash justify-self-end" style="--d: 5400ms"
+          ><span class="s-swap tabular-nums"
+            ><span class="s-out" style="--d: 5400ms">{{
+              sample.assets[1].value | appCurrency: currency() : '1.0-0'
+            }}</span
+            ><span class="s-in" style="--d: 5400ms">{{
+              totals.savingsAfter | appCurrency: currency() : '1.0-0'
+            }}</span></span
+          ></span
         >
-        <span class="flex flex-col items-end gap-0.5">
-          <span
-            class="delta s-pop whitespace-nowrap rounded-full bg-primary-container px-1.5 text-label-medium tabular-nums text-on-primary-container"
-            style="--d: 5100ms"
-            >+{{ amountOnly(sample.savingsLine) }}</span
-          >
-          <span class="s-flash" style="--d: 5400ms"
-            ><span class="s-swap tabular-nums"
-              ><span class="s-out" style="--d: 5400ms">{{
-                sample.assets[1].value | appCurrency: currency() : '1.0-0'
-              }}</span
-              ><span class="s-in" style="--d: 5400ms">{{
-                totals.savingsAfter | appCurrency: currency() : '1.0-0'
-              }}</span></span
-            ></span
-          >
-        </span>
+        <span></span>
+        <span
+          class="delta s-pop justify-self-end whitespace-nowrap rounded-full px-1.5 text-label-medium tabular-nums bg-primary-container text-on-primary-container"
+          style="--d: 5100ms"
+          >+{{ amountOnly(sample.savingsLine) }}</span
+        >
       </div>
       <span class="mover tabular-nums" style="--d: 3500ms">{{
         sample.savingsLine | appCurrency: currency() : '1.0-0'
@@ -171,10 +161,12 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
       background: var(--mat-sys-surface-container-lowest);
       padding: 0.25rem 0.5rem;
     }
+    /* Name and balance share the first line; « Par défaut » and the −1'000 / +1'000 tag the second. */
     .account {
-      display: flex;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: 0.625rem;
+      gap: 0.25rem 0.625rem;
       border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface-container-lowest);
       padding: 0.5rem 0.625rem;
@@ -369,8 +361,8 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         padding: 0.125rem 0.5rem;
       }
       .account {
-        gap: 0.5rem;
-        padding: 0.375rem 0.5rem;
+        column-gap: 0.5rem;
+        padding: 0.5rem;
       }
       .account + .account {
         margin-top: 0.375rem;
@@ -401,7 +393,10 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 export class NetWorthUpdateScene {
   readonly currency = input.required<SupportedCurrency>();
 
-  /** The -1'000 / +1'000 tags carry no symbol: the balance under them already shows it. */
+  /**
+   * The −1'000 / +1'000 tags carry no symbol: the balance beside them already shows it.
+   * The −1'000 tag is outlined, not filled grey: a grey fill vanished on the dark theme's near-black tile.
+   */
   protected amountOnly(value: number): string {
     return formatNumber(
       value,

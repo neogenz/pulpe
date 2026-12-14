@@ -1153,30 +1153,31 @@
         "scenes": {
           "same": {
             "title": "Pulpe et ta banque doivent dire pareil",
-            "body": "Tout ce que tu coches dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.",
-            "example": "Exemple : ta banque affiche {{ start }}, Pulpe a {{ start }} de coché. Pareil des deux côtés."
+            "body": "Tout ce que tu pointes dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.",
+            "example": "Exemple : ta banque affiche {{ start }}, Pulpe a {{ start }} de pointé. Pareil des deux côtés."
           },
           "gap": {
             "title": "Un écart ? Pulpe te montre d'où il vient",
-            "body": "Souvent, c'est une dépense pas encore cochée. Tu la coches ici, c'est réglé.",
-            "example": "Exemple : ta banque affiche {{ afterEssence }}, Pulpe {{ start }}. Tu coches l'essence de {{ essence }} : {{ afterEssence }} des deux côtés."
+            "body": "Souvent, c'est une dépense pas encore pointée. Tu la pointes ici, c'est réglé.",
+            "example": "Exemple : ta banque affiche {{ afterEssence }}, Pulpe {{ start }}. Tu pointes l'essence de {{ essence }} : {{ afterEssence }} des deux côtés."
           },
           "card": {
             "title": "Carte de crédit : le débit arrive plus tard",
-            "body": "Tu as coché un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
-            "example": "Exemple : tu as coché le restaurant de {{ restaurant }} payé par carte. Pulpe affiche {{ afterRestaurant }}, ta banque {{ afterEssence }}. Tu ajoutes ta carte de crédit en Je dois, {{ restaurant }} : {{ afterRestaurant }} des deux côtés."
+            "body": "Tu as pointé un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
+            "example": "Exemple : tu as pointé le restaurant de {{ restaurant }} payé par carte. Côté banque, il n'est pas encore sorti du compte : Pulpe affiche {{ afterRestaurant }}, ta banque {{ afterEssence }}. Tu ajoutes ta carte de crédit en Je dois, {{ restaurant }} : {{ afterRestaurant }} des deux côtés."
           }
         },
         "sample": {
           "bank": "Ma banque",
           "pulpe": "Pulpe",
-          "checked": "Déjà coché",
+          "checked": "Déjà pointé",
           "onAccounts": "Sur tes comptes",
           "matched": "Pareil des deux côtés",
           "essence": "Essence",
           "restaurant": "Restaurant",
           "card": "Carte de crédit",
-          "owe": "Je dois {{ amount }}"
+          "owe": "Je dois {{ amount }}",
+          "notYetOut": "Restaurant, pas encore sorti du compte"
         }
       },
       "close": "Fermer la comparaison",
@@ -1216,7 +1217,7 @@
           "question": "Tu gardes {{ accounts }} sur un de ces comptes ?",
           "choose": "Choisir",
           "title": "Comptes séparés",
-          "hint": "Coche ceux dont l'argent est sur un compte que tu compares.",
+          "hint": "Choisis ceux dont l'argent est sur un compte que tu compares.",
           "ok": "OK"
         },
         "timingTip": "Le plus simple : compare le jour de ta paie, juste après le débit de ta carte."
@@ -1228,17 +1229,17 @@
         "more": "Tes comptes ont {{ amount }} de plus que Pulpe",
         "matched": "Pareil des deux côtés",
         "onAccounts": "Sur tes comptes",
-        "inPulpe": "Dans Pulpe, déjà coché",
+        "inPulpe": "Dans Pulpe, déjà pointé",
         "instead": "au lieu de {{ amount }}",
         "found": "{{ amount }} trouvés",
-        "leadExpense": "Coche les dépenses que tu vois dans l'app de ta banque.",
-        "leadExpenseSaving": "Coche les dépenses et l'épargne que tu vois dans l'app de ta banque.",
-        "leadCard": "Coche les achats faits avec ta carte.",
-        "leadIncome": "Coche les revenus que tu vois dans l'app de ta banque.",
+        "leadExpense": "Pointe les dépenses que tu vois dans l'app de ta banque.",
+        "leadExpenseSaving": "Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.",
+        "leadCard": "Pointe les achats faits avec ta carte.",
+        "leadIncome": "Pointe les revenus que tu vois dans l'app de ta banque.",
         "plannedThisMonth": "Prévue ce mois",
-        "othersOne": "Voir {{ count }} autre à cocher",
-        "othersMany": "Voir les {{ count }} autres à cocher",
-        "oweQuestion": "Tu coches tes achats de carte à la facture ?",
+        "othersOne": "Voir {{ count }} autre à pointer",
+        "othersMany": "Voir les {{ count }} autres à pointer",
+        "oweQuestion": "Tu pointes tes achats de carte à la facture ?",
         "removeOwe": "Retirer « Je dois {{ amount }} »",
         "noExpenseMatches": "Aucune dépense ne correspond",
         "noIncomeMatches": "Aucun revenu ne correspond",
@@ -1280,7 +1281,7 @@
         "cardSample": "Habits",
         "bank": "Ta banque",
         "notYetThere": "Pas encore là",
-        "partlySpentQuestion": "Une prévision cochée n'est pas toute dépensée ?",
+        "partlySpentQuestion": "Une prévision pointée n'est pas toute dépensée ?",
         "spent": "{{ amount }} dépensés",
         "left": "{{ amount }} encore là",
         "nothingToDo": "Normal, rien à faire",
@@ -1676,9 +1677,9 @@
           "scene": "Exemple : {{gross}} moins un crédit de {{debt}}, fortune nette {{net}}."
         },
         "update": {
-          "title": "Cocher déplace l'argent",
-          "body": "Ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la coches, Pulpe fait ce mouvement.",
-          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la coches : le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
+          "title": "Pointer déplace l'argent",
+          "body": "Ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.",
+          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
         }
       },
       "sample": {

@@ -608,7 +608,7 @@ describe('ReconcileCompareStep', () => {
     expect(amounts[1].classList).not.toContain('bg-primary-container');
     expect(host.querySelector('[data-testid="reconcile-found"]')).toBeNull();
     expect(host.textContent).toContain(
-      "Coche les dépenses que tu vois dans l'app de ta banque.",
+      "Pointe les dépenses que tu vois dans l'app de ta banque.",
     );
   });
 
@@ -623,7 +623,7 @@ describe('ReconcileCompareStep', () => {
       input({ onAccountsCents: 115_000, budgetLines: [salaire] }),
     );
     expect(more.host.textContent).toContain(
-      "Coche les revenus que tu vois dans l'app de ta banque.",
+      "Pointe les revenus que tu vois dans l'app de ta banque.",
     );
 
     const small = await render(
@@ -891,11 +891,11 @@ describe('ReconcileCompareStep', () => {
     });
 
     expect((await render(withSaving)).host.textContent).toContain(
-      "Coche les dépenses et l'épargne que tu vois dans l'app de ta banque.",
+      "Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.",
     );
     const card = await render(withSaving, { hasOwe: true });
     expect(card.host.textContent).toContain(
-      'Coche les achats faits avec ta carte.',
+      'Pointe les achats faits avec ta carte.',
     );
     expect(card.host.textContent).not.toContain("l'épargne");
   });

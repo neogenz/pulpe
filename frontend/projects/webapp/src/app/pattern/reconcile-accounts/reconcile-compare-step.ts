@@ -122,11 +122,11 @@ export interface Comparison {
   readonly compared: number;
   /** The figure before the first check of this comparison, once a check moved it. */
   readonly comparedBefore: number | null;
-  /** « Dans Pulpe, déjà coché »: the month's realized balance, the Accueil's « Solde pointé ». */
+  /** « Dans Pulpe, déjà pointé »: the month's realized balance, the Accueil's « Solde pointé ». */
   readonly realized: number;
   /** The realized balance at the first check of this comparison, once a check moved it. */
   readonly realizedBefore: number | null;
-  /** A shown suggestion is a saving: « Coche les dépenses et l'épargne ». */
+  /** A shown suggestion is a saving: « Pointe les dépenses et l'épargne ». */
   readonly hasSaving: boolean;
   /** « Voir les autres » was pressed: the list holds every item still to check. */
   readonly isShowingOthers: boolean;
@@ -858,7 +858,7 @@ export class ReconcileCompareStep {
 
   readonly comparison = input.required<Comparison>();
   readonly currency = input.required<SupportedCurrency>();
-  /** « Coche les achats faits avec ta carte » instead of « dépenses ». */
+  /** « Pointe les achats faits avec ta carte » instead of « dépenses ». */
   readonly hasOwe = input.required<boolean>();
   /** What the « Je dois » rows total, when removing them is offered. */
   readonly oweTotal = input<number | null>(null);

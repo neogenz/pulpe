@@ -90,7 +90,7 @@ describe('NetWorthIntroDialog', () => {
     );
     await tapPrimary();
     expect(caption()).toBe(
-      `Exemple : dans ton budget de décembre, ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Tu la coches : le compte courant perd ${chf(1000)} et passe de ${chf(4000)} à ${chf(3000)}, le compte épargne gagne ${chf(1000)} et passe de ${chf(1000)} à ${chf(2000)}.`,
+      `Exemple : dans ton budget de décembre, ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : le compte courant perd ${chf(1000)} et passe de ${chf(4000)} à ${chf(3000)}, le compte épargne gagne ${chf(1000)} et passe de ${chf(1000)} à ${chf(2000)}.`,
     );
   });
 
@@ -140,9 +140,9 @@ describe('NetWorthIntroDialog', () => {
       'Ta banque affiche un autre montant ? Tape le nouveau.',
     );
     await tapPrimary(2);
-    expect(page()).toContain("Cocher déplace l'argent");
+    expect(page()).toContain("Pointer déplace l'argent");
     expect(page()).toContain(
-      `Ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la coches, Pulpe fait ce mouvement.`,
+      `Ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.`,
     );
   });
 

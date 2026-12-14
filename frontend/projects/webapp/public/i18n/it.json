@@ -1164,7 +1164,7 @@
           "card": {
             "title": "Carta di credito: l'addebito arriva dopo",
             "body": "Hai spuntato un acquisto pagato con la carta, ma la tua banca non l'ha ancora prelevato dal tuo conto. Aggiungi la tua carta in Devo con questo importo.",
-            "example": "Esempio: hai spuntato il ristorante da {{ restaurant }} pagato con la carta. Pulpe mostra {{ afterRestaurant }}, la tua banca {{ afterEssence }}. Aggiungi la tua carta di credito in Devo, {{ restaurant }}: {{ afterRestaurant }} da entrambe le parti."
+            "example": "Esempio: hai spuntato il ristorante da {{ restaurant }} pagato con la carta. In banca non è ancora uscito dal conto: Pulpe mostra {{ afterRestaurant }}, la tua banca {{ afterEssence }}. Aggiungi la tua carta di credito in Devo, {{ restaurant }}: {{ afterRestaurant }} da entrambe le parti."
           }
         },
         "sample": {
@@ -1176,7 +1176,8 @@
           "essence": "Benzina",
           "restaurant": "Ristorante",
           "card": "Carta di credito",
-          "owe": "Devo {{ amount }}"
+          "owe": "Devo {{ amount }}",
+          "notYetOut": "Ristorante, non ancora uscito dal conto"
         }
       },
       "close": "Chiudi il confronto",
@@ -1216,7 +1217,7 @@
           "question": "Tieni {{ accounts }} su uno di questi conti?",
           "choose": "Scegli",
           "title": "Conti separati",
-          "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
+          "hint": "Scegli quelli i cui soldi sono su un conto che stai confrontando.",
           "ok": "OK"
         },
         "timingTip": "Il più semplice: confronta il giorno dello stipendio, subito dopo l'addebito della tua carta."

@@ -676,7 +676,7 @@ for (const viewport of VIEWPORTS) {
       'Tes comptes ont 40.00 CHF de moins que Pulpe',
     );
     await expect(page.getByTestId('reconcile-view-items-button')).toHaveText(
-      'Voir 1 autre à cocher',
+      'Voir 1 autre à pointer',
     );
 
     const pharmacie = suggestions.filter({ hasText: 'Pharmacie' });
@@ -790,10 +790,10 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('reconcile-next-button').click();
 
     await expect(page.getByTestId('reconcile-compare-step')).toContainText(
-      'Coche les achats faits avec ta carte.',
+      'Pointe les achats faits avec ta carte.',
     );
     await expect(page.getByTestId('reconcile-owe-box')).toContainText(
-      'Tu coches tes achats de carte à la facture ?',
+      'Tu pointes tes achats de carte à la facture ?',
     );
     await page.getByTestId('reconcile-remove-owe-button').click();
 

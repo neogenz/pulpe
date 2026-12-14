@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 
 /**
- * Measures where the chip of the « Cocher déplace l'argent » slide starts and how far it travels: between
+ * Measures where the chip of the « Pointer déplace l'argent » slide starts and how far it travels: between
  * the centres of the `.carry-from` and `.carry-to` tiles, whose height depends on the badge
  * wrapping and on the loaded font. Writes `--y0` and `--dy` on the zone.
  */

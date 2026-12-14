@@ -469,6 +469,10 @@ export class GuideGapScene extends GuideScene {}
               'currentMonth.reconcile.guide.sample.owe'
                 | transloco: { amount: money(sample.restaurant) }
             }}</span>
+            <!-- Ties the card's debt to the restaurant checked on the Pulpe side. -->
+            <span class="caption rise mt-1 block" style="--i: 5">{{
+              'currentMonth.reconcile.guide.sample.notYetOut' | transloco
+            }}</span>
           </div>
         </div>
       </div>
