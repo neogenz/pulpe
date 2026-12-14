@@ -82,6 +82,8 @@ interface MockStore {
   savingsWithdrawalOriginLabel: ReturnType<typeof signal<string>>;
   savingsWithdrawalDeficit: ReturnType<typeof signal<number>>;
   savingsGoalNameById: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  collapsedSections: ReturnType<typeof signal<ReadonlySet<string>>>;
+  setSectionExpanded: ReturnType<typeof vi.fn>;
   setSearchText: ReturnType<typeof vi.fn>;
   setIsShowingOnlyUnchecked: ReturnType<typeof vi.fn>;
   createBudgetLine: ReturnType<typeof vi.fn>;
@@ -122,6 +124,8 @@ function createMockStore(): MockStore {
     savingsWithdrawalOriginLabel: signal(''),
     savingsWithdrawalDeficit: signal(0),
     savingsGoalNameById: signal<ReadonlyMap<string, string>>(new Map()),
+    collapsedSections: signal<ReadonlySet<string>>(new Set()),
+    setSectionExpanded: vi.fn(),
     setSearchText: vi.fn(),
     setIsShowingOnlyUnchecked: vi.fn(),
     createBudgetLine: vi.fn(),

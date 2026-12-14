@@ -251,12 +251,12 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="savings-goal-progress-bar"
                 >
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
+                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="projectedPercent()"
                     data-testid="progress-projected-layer"
                   ></div>
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
+                    class="goal-bar-layer goal-bar-confirmed absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="p.achievementPercent"
                     data-testid="progress-confirmed-layer"
                   ></div>
@@ -720,6 +720,24 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     :host {
       display: block;
       height: 100%;
+    }
+    /* The bar fills once when the page opens; later changes use the width transition. */
+    .goal-bar-layer {
+      animation: goal-bar-fill var(--pulpe-motion-slow)
+        var(--pulpe-ease-emphasized) backwards;
+    }
+    .goal-bar-confirmed {
+      animation-delay: 80ms;
+    }
+    @keyframes goal-bar-fill {
+      from {
+        width: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .goal-bar-layer {
+        animation: none;
+      }
     }
     .sr-only {
       position: absolute;

@@ -93,15 +93,19 @@ import {
       </div>
 
       <div class="relative h-[220px] min-w-0 w-full sm:h-[260px]">
-        <canvas
-          #chart="base-chart"
-          baseChart
-          aria-hidden="true"
-          [data]="chartData()"
-          [options]="chartOptions()"
-          [plugins]="chartPlugins()"
-          [type]="chartType"
-        ></canvas>
+        <!-- Drawn once the theme is known: building it earlier made the chart
+             redraw from the left as soon as the colours arrived. -->
+        @if (isThemeResolved()) {
+          <canvas
+            #chart="base-chart"
+            baseChart
+            aria-hidden="true"
+            [data]="chartData()"
+            [options]="chartOptions()"
+            [plugins]="chartPlugins()"
+            [type]="chartType"
+          ></canvas>
+        }
       </div>
 
       <p
@@ -146,6 +150,7 @@ export class GoalProjectionChart {
 
   readonly #theme = signal<ChartThemeColors | null>(null);
   readonly #reducedMotion = signal(false);
+  protected readonly isThemeResolved = computed(() => this.#theme() !== null);
   readonly #hiddenSeries = signal<ReadonlySet<GoalProjectionSeries>>(new Set());
 
   readonly chartType = 'line' as const;

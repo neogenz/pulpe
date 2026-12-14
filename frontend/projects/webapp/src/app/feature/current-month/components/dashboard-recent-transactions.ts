@@ -20,9 +20,11 @@ import {
 } from '@ui/transaction-display';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-dashboard-recent-transactions',
+  hostDirectives: [ListSettleDirective],
   imports: [
     AppCurrencyPipe,
     DatePipe,
@@ -109,7 +111,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
               <!-- No hover tint: nothing in this row is clickable at all, so
                    the highlight was pure invitation to a click that goes
                    nowhere. Same reason as the forecasts list beside it. -->
-              <div class="flex items-center gap-3 p-3 rounded-2xl">
+              <div
+                class="flex items-center gap-3 p-3 rounded-2xl"
+                animate.enter="pulpe-item-enter"
+              >
                 <div
                   class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                   [class]="kindClasses(tx.kind)"

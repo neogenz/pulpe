@@ -428,4 +428,14 @@ describe('BudgetDetailsStore - Search Filtering', () => {
       expect(transactions[0].name).toBe('Achat imprévu');
     });
   });
+
+  describe('section expansion', () => {
+    it('remembers a folded category until it is reopened', () => {
+      store.setSectionExpanded('Dépenses', false);
+      expect(store.collapsedSections().has('Dépenses')).toBe(true);
+
+      store.setSectionExpanded('Dépenses', true);
+      expect(store.collapsedSections().has('Dépenses')).toBe(false);
+    });
+  });
 });

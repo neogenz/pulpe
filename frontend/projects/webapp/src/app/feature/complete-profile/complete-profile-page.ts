@@ -6,7 +6,6 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
-import { trigger, transition, style, animate } from '@angular/animations';
 import { ViewportScroller } from '@angular/common';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -64,17 +63,6 @@ import {
   ],
   providers: [CompleteProfileStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  animations: [
-    trigger('fadeInTranslate', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'translateY(16px)' }),
-        animate(
-          '350ms cubic-bezier(0.22, 1, 0.36, 1)',
-          style({ opacity: 1, transform: 'translateY(0)' }),
-        ),
-      ]),
-    ]),
-  ],
   styles: `
     .currency-tile {
       transition:
@@ -154,7 +142,7 @@ import {
           <!-- Step 1: split layout with live preview -->
           @if (currentStep() === 1) {
             <div
-              @fadeInTranslate
+              animate.enter="pulpe-item-enter"
               class="pb-14 sm:pb-20 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-16 lg:items-start"
             >
               <!-- Left column: header + form -->
@@ -384,7 +372,7 @@ import {
           <!-- Step 2 Content -->
           @if (currentStep() === 2) {
             <div
-              @fadeInTranslate
+              animate.enter="pulpe-item-enter"
               class="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:gap-16 lg:items-start"
             >
               <!-- Left column: header + form -->
