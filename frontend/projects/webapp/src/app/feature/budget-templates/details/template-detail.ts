@@ -211,8 +211,10 @@ import { TemplateLineStore } from './services/template-line-store';
                l'appui, sans qu'il faille déduire une intention d'un « + ». Le
                libellé visible tient aussi lieu de nom accessible, il n'y a
                donc plus d'aria-label à tenir en phase avec lui. Sans ligne,
-               le bouton de l'état vide suffit : le FAB le recouvrirait. -->
-          @if (templateDetailsStore.templateLines().length > 0) {
+               le bouton de l'état vide suffit : le FAB le recouvrirait. Les
+               lignes d'un compte séparé comptent : avec elles seules, la
+               grille n'affiche pas d'état vide et le FAB reste le seul accès. -->
+          @if (templateDetailsStore.allLines().length > 0) {
             <button
               matFab
               extended

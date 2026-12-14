@@ -134,6 +134,7 @@ const storeSavingsGoalNameById = signal<ReadonlyMap<string, string>>(new Map());
 const storeTemplateLines = computed(
   () => storeTemplateDetails()?.transactions ?? [],
 );
+const storeSeparatedLines = signal<TemplateLine[]>([]);
 
 const storeTotals = computed(() =>
   storeTemplateLines().reduce(
@@ -160,7 +161,7 @@ const mockStore = {
   template: computed(() => storeTemplateDetails()?.template ?? null),
   templateLines: storeTemplateLines,
   separatedAccounts: signal([]),
-  allLines: storeTemplateLines,
+  allLines: computed(() => [...storeTemplateLines(), ...storeSeparatedLines()]),
   savingsGoalNameById: storeSavingsGoalNameById,
   totals: storeTotals,
   netBalance: storeNetBalance,
@@ -309,6 +310,7 @@ describe('TemplateDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeTemplateDetails.set(mockTemplateDetails);
+    storeSeparatedLines.set([]);
     storeIsLoading.set(false);
     storeError.set(null);
     storeSavingsGoalNameById.set(new Map());
@@ -462,6 +464,17 @@ describe('TemplateDetail', () => {
       expect(
         el.querySelector('[data-testid="add-template-line-fab"]'),
       ).toBeNull();
+    });
+
+    it('should keep the FAB when every line sits on a separated account', async () => {
+      storeTemplateDetails.set({ template: mockTemplate, transactions: [] });
+      storeSeparatedLines.set([mockLines[0]]);
+      const fixture = await createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(
+        el.querySelector('[data-testid="add-template-line-fab"]'),
+      ).not.toBeNull();
     });
   });
 
