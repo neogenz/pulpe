@@ -34,7 +34,7 @@ import { type TemplateViewModel } from './template-view-model';
   template: `
     <mat-card
       appearance="outlined"
-      class="cursor-pointer transition-all hover:shadow-md"
+      class="cursor-pointer transition-[box-shadow,border-color] hover:shadow-md"
       [class.pulpe-template-card-selected]="isSelected()"
       (click)="selectTemplate.emit(templateViewModel().template.id)"
     >

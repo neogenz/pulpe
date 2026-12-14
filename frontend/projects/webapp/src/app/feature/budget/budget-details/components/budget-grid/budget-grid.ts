@@ -34,6 +34,7 @@ import {
 import { BudgetGridCard } from './budget-grid-card';
 import { BudgetGridMobileCard } from './budget-grid-mobile-card';
 import { BudgetGridSection } from './budget-grid-section';
+import { SIDE_SHEET_CONFIG } from '../../side-sheet-config';
 
 /** Filters transactions not allocated to any budget line. */
 export function filterFreeTransactionItems<
@@ -75,6 +76,8 @@ type BudgetDetailPanelLayout = Pick<
   | 'minWidth'
   | 'maxHeight'
   | 'maxWidth'
+  | 'enterAnimationDuration'
+  | 'exitAnimationDuration'
 >;
 
 export function budgetDetailPanelLayout(
@@ -92,13 +95,7 @@ export function budgetDetailPanelLayout(
     };
   }
 
-  return {
-    panelClass: 'side-sheet-panel',
-    position: { right: '0', top: '0' },
-    height: '100vh',
-    width: '480px',
-    maxWidth: '90vw',
-  };
+  return SIDE_SHEET_CONFIG;
 }
 
 /**
@@ -349,7 +346,7 @@ export function budgetDetailPanelLayout(
       <div
         class="rounded-corner-large border border-dashed border-outline-variant p-5
                min-h-[120px] h-full flex flex-col bg-surface
-               transition-all duration-200"
+               transition-opacity duration-(--pulpe-motion-fast) ease-standard"
         [class.opacity-60]="item.metadata.isLoading"
         [attr.data-testid]="'transaction-card-' + item.data.id"
       >

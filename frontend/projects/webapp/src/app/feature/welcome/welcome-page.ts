@@ -157,7 +157,7 @@ import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
 
         <button
           matButton="outlined"
-          class="w-full !h-12"
+          class="w-full pulpe-button-48"
           data-testid="email-signup-button"
           [disabled]="isLoading()"
           [routerLink]="['/', ROUTES.SIGNUP]"

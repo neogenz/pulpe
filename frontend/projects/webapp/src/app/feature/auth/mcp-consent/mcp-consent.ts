@@ -120,7 +120,7 @@ import { McpConsentStore } from './mcp-consent-store';
             <ul class="space-y-3 text-body-medium">
               @for (warning of warnings; track warning.icon) {
                 <li class="flex gap-2">
-                  <mat-icon class="shrink-0 text-primary">{{
+                  <mat-icon class="shrink-0 text-primary!">{{
                     warning.icon
                   }}</mat-icon>
                   <div>

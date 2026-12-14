@@ -61,10 +61,7 @@ import { UserSettingsStore } from '@core/user-settings';
   template: `
     <div class="flex flex-col 2xl:h-full gap-4 2xl:min-h-0 min-w-0">
       <header class="pulpe-page-header" data-testid="page-header">
-        <h1
-          class="text-headline-medium md:text-display-small font-bold truncate min-w-0 shrink"
-          data-testid="page-title"
-        >
+        <h1 class="page-title truncate min-w-0 shrink" data-testid="page-title">
           {{ titleDisplay.currentTitle() }}
         </h1>
         <div class="flex gap-2 items-center shrink-0 ml-auto">
@@ -308,7 +305,6 @@ export default class BudgetListPage {
         messages.join(' · '),
         this.#transloco.translate('common.close'),
         {
-          duration: 5000,
           panelClass: ['!bg-primary', '!text-on-primary'],
         },
       );
@@ -317,7 +313,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }
@@ -347,7 +342,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }
@@ -398,7 +392,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate(options.errorKey),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     } finally {
       options.isLoadingSignal.set(false);
@@ -424,7 +417,6 @@ export default class BudgetListPage {
       this.#snackBar.open(
         this.#transloco.translate('budget.openDialogError'),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     }
   }

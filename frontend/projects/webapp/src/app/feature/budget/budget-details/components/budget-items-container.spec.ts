@@ -707,7 +707,6 @@ describe('BudgetItemsContainer — orchestration', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       expect.stringContaining('septembre 2026'),
       expect.anything(),
-      expect.objectContaining({ duration: 5000 }),
     );
   });
 });
@@ -852,11 +851,10 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
 
       await act();
 
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
+      expect(mockSnackBar.open.mock.calls.at(-1)?.slice(0, 2)).toEqual([
         confirmation,
         'Fermer',
-        expect.anything(),
-      );
+      ]);
     },
   );
 });
@@ -915,7 +913,6 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       'Modification enregistrée',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
     );
   });
 

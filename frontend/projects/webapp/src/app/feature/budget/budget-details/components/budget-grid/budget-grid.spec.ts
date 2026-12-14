@@ -50,6 +50,8 @@ describe('BudgetGrid', () => {
         height: '100vh',
         width: '480px',
         maxWidth: '90vw',
+        enterAnimationDuration: '0ms',
+        exitAnimationDuration: '160ms',
       });
     });
   });

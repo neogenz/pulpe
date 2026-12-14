@@ -59,6 +59,8 @@ Réglages globaux faits une fois (thème Material, jetons, styles partagés). Il
 | 2.9 | Barre d'outils défilée : ombre grise M2 qui disparaît en sombre ; passer à un changement de ton de surface | SHELL-SYSTEM-5 | P3 | S | `layout/main-layout.ts` |
 | 2.10 | Rail de navigation : survol qui remplit et zoome les icônes, toute la navigation qui s'atténue à chaque changement de page, `transition-all` | SHELL-SYSTEM-8 | P2 | S | `layout/main-layout.ts` |
 
+Suite hors phase 2 (balayage à faire en phase 4) : la règle DESIGN.md sur les couleurs de `mat-icon` est encore enfreinte à une quinzaine d'endroits (`text-primary` sans `!` dans `settings-page.ts`, `whats-new-toast.ts`, `tags-settings-page.ts`, panneaux de répartition, `budget-detail-panel`, `create-template-form`), et `complete-profile-page.ts` garde un `h-12` mort sur un `matButton` (à remplacer par `pulpe-button-48`).
+
 ## Phase 3 — Mouvement et satisfaction
 
 Ce qui rend l'app agréable au quotidien : chaque action doit montrer ce qui a changé, vite et sans effet gratuit. Durées 150 à 300 ms, sortie plus rapide que l'entrée, alternative sobre avec « réduire les animations ».

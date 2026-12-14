@@ -56,6 +56,7 @@ import {
   EditTransactionDialog,
   type EditTransactionDialogData,
 } from './components/edit-transaction-form';
+import { SIDE_SHEET_CONFIG } from './side-sheet-config';
 import { SpreadOccurrencesPanel } from './spread-occurrences/spread-occurrences-panel';
 import { SpreadOccurrencesBottomSheet } from './spread-occurrences/spread-occurrences-bottom-sheet';
 import { SpreadExistingDialog } from './budget-line/spread-existing/dialog';
@@ -304,11 +305,7 @@ export class BudgetDetailsDialogService {
 
     this.#dialog.open(SpreadOccurrencesPanel, {
       injector: this.#injector,
-      panelClass: 'side-sheet-panel',
-      position: { right: '0', top: '0' },
-      height: '100vh',
-      width: '480px',
-      maxWidth: '90vw',
+      ...SIDE_SHEET_CONFIG,
       autoFocus: false,
       closeOnNavigation: true,
     });

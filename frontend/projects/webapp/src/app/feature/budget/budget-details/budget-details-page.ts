@@ -75,62 +75,6 @@ import { CURRENCY_CONFIG } from '@core/currency';
       position: relative;
       padding-bottom: 100px;
     }
-
-    /* Material tient la géométrie de la variante étendue (hauteur 56,
-       corner-large), il n'y a donc rien à figer ici. Aplati comme sur la page
-       d'accueil : DESIGN.md réserve le dégradé au hero. */
-    .fab-button {
-      position: fixed;
-      bottom: calc(24px + env(safe-area-inset-bottom));
-      right: 24px;
-      z-index: 100;
-
-      --mat-fab-container-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-
-      box-shadow: var(--mat-sys-level3);
-
-      transition:
-        transform 200ms var(--pulpe-ease-emphasized),
-        box-shadow 200ms var(--pulpe-ease-emphasized);
-
-      animation: fab-scale-in var(--pulpe-motion-base)
-        var(--pulpe-ease-emphasized) both;
-
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: var(--mat-sys-level4);
-      }
-
-      &:active {
-        transform: scale(0.95);
-        box-shadow: var(--mat-sys-level1);
-        transition-duration: 100ms;
-      }
-    }
-
-    @keyframes fab-scale-in {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      70% {
-        transform: scale(1.08);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fab-button {
-        animation: none;
-        transition: none;
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -289,7 +233,7 @@ export default class BudgetDetailsPage {
           this.#snackBar.open(
             error ?? this.#transloco.translate('budget.transactionAdded'),
             this.#transloco.translate('common.close'),
-            { duration: 5000, verticalPosition: 'top' },
+            { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
           );
           return error === null;
         },

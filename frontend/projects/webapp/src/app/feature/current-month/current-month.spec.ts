@@ -958,7 +958,10 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Le serveur a refusé',
         expect.any(String),
-        expect.objectContaining({ duration: 5000, verticalPosition: 'top' }),
+        expect.objectContaining({
+          verticalPosition: 'top',
+          panelClass: 'pulpe-snackbar-top',
+        }),
       );
       expect(mockStore.error()).toBeNull();
     });
@@ -1211,7 +1214,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Impossible d’annuler — la transaction reste enregistrée',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
   });
@@ -1322,7 +1325,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenLastCalledWith(
         expect.stringContaining('2'),
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
 
@@ -1396,7 +1399,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Chiffres à jour',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
 
@@ -1423,7 +1426,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Chiffres à jour',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
 
@@ -1453,7 +1456,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Tes chiffres sont déjà en train de se mettre à jour.',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
       mockSnackBar.open.mockClear();
 
@@ -1476,7 +1479,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Chiffres à jour',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
 
@@ -1524,7 +1527,7 @@ describe('Dashboard (TestBed)', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Chiffres à jour',
         expect.any(String),
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     });
 

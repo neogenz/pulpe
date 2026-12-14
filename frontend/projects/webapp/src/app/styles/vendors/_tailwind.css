@@ -19,6 +19,15 @@
     /* same as `brand-family` in angular material */
     font-family: var(--mat-sys-display-large-font), sans-serif;
   }
+  h1,
+  h2,
+  h3,
+  .mat-mdc-dialog-title {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
 @utility form-field-error-icon {
@@ -87,6 +96,10 @@
   letter-spacing: var(--text-headline-small--letter-spacing);
   font-weight: var(--text-headline-small--font-weight);
   font-family: var(--text-headline-small--font-family);
+}
+
+@utility page-title {
+  @apply text-headline-medium md:text-display-small font-bold;
 }
 
 @utility text-title-large {
@@ -226,7 +239,6 @@
   --color-surface: var(--mat-sys-surface);
   --color-surface-container-highest: var(--mat-sys-surface-container-highest);
   --color-surface-container-high: var(--mat-sys-surface-container-high);
-  --color-surface-container-medium: var(--mat-sys-surface-container-medium);
   --color-surface-container-low: var(--mat-sys-surface-container-low);
   --color-surface-container-lowest: var(--mat-sys-surface-container-lowest);
   --color-surface-container: var(--mat-sys-surface-container);
@@ -258,9 +270,18 @@
     Liberation Mono, Courier New, monospace;
   --font-display: var(--mat-sys-display-large-font), sans-serif;
 
+  /* Pulpe motion curves (--pulpe-* tokens in styles.scss); a duration is set with duration-(--pulpe-motion-base) */
+  --ease-standard: var(--pulpe-ease-standard);
+  --ease-emphasized: var(--pulpe-ease-emphasized);
+  --ease-exit: var(--pulpe-ease-exit);
+
   /* angular material radiuses */
   --radius-corner-extra-large: var(--mat-sys-corner-extra-large);
   --radius-corner-extra-small: var(--mat-sys-corner-extra-small);
+  /* DESIGN.md surface radii: panel 16, card 24, hero 32 (--pulpe-surface-radius-* in styles.scss) */
+  --radius-panel: var(--pulpe-surface-radius-panel);
+  --radius-card: var(--pulpe-surface-radius-card);
+  --radius-hero: var(--pulpe-surface-radius-hero);
   --radius-corner-full: var(--mat-sys-corner-full);
   --radius-corner-large: var(--mat-sys-corner-large);
   --radius-corner-medium: var(--mat-sys-corner-medium);
@@ -359,45 +380,6 @@
   --text-label-large--letter-spacing: var(--mat-sys-label-large-tracking);
   --text-label-large--font-weight: var(--mat-sys-label-large-weight);
   --text-label-large--font-family: var(--mat-sys-label-large-font);
-
-  /* animations */
-  /* fade-in */
-  --animate-fadeIn: fadeIn 300ms ease-in-out forwards
-    var(--animation-delay, 0ms);
-  @keyframes fadeIn {
-    0% {
-      opacity: 0;
-      transform: translateY(-5px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* marquee */
-  --animate-marquee: marquee var(--duration, 40s) linear infinite;
-
-  @keyframes marquee {
-    0% {
-      transform: translateX(0);
-    }
-    100% {
-      transform: translateX(calc(-100% - var(--gap, 1rem)));
-    }
-  }
-
-  --animate-marquee-vertical: marquee-vertical var(--duration, 40s) linear
-    infinite;
-
-  @keyframes marquee-vertical {
-    0% {
-      transform: translateY(0);
-    }
-    100% {
-      transform: translateY(calc(-100% - var(--gap, 1rem)));
-    }
-  }
 }
 
 /* #region: Tailwind X Angular Material fix */

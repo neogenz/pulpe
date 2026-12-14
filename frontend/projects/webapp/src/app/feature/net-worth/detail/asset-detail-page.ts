@@ -64,7 +64,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
           <mat-icon>arrow_back</mat-icon>
         </button>
         <h1
-          class="ph-no-capture min-w-0 flex-shrink break-words hyphens-auto text-headline-medium font-bold md:text-display-small"
+          class="ph-no-capture min-w-0 flex-shrink break-words hyphens-auto page-title"
           data-testid="page-title"
         >
           <!-- Never an empty heading: before the asset loads, or when it is gone. -->

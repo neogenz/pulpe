@@ -131,7 +131,7 @@ import { StateCard } from '@ui/state-card/state-card';
               [attr.aria-label]="'currentMonth.savingsSectionTitle' | transloco"
             >
               <div
-                class="h-full bg-financial-savings rounded-full motion-safe:transition-all motion-safe:duration-700"
+                class="h-full bg-financial-savings rounded-full motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.width.%]="progressPercentage()"
               ></div>
             </div>

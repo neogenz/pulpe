@@ -56,7 +56,7 @@ import { PostHogService } from '@core/analytics';
       <div
         class="flex items-center gap-4 mb-7 pb-5 border-b border-outline-variant"
       >
-        <mat-icon class="text-[40px]! w-10! h-10! leading-none! text-primary"
+        <mat-icon class="text-[40px]! w-10! h-10! leading-none! text-primary!"
           >lock_open</mat-icon
         >
         <div class="min-w-0 flex-1">

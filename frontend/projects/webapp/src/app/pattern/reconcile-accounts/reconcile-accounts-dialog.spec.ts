@@ -2198,7 +2198,6 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.snackBar.open).toHaveBeenCalledWith(
         "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
       );
       expect(view.postHog.captureEvent).toHaveBeenCalledWith(
         'account_reconciliation_completed',

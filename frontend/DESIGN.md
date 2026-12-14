@@ -205,7 +205,7 @@ Les bordures sont fines, continues et sémantiques. Les bandes latérales décor
 ### Buttons
 
 - Les variantes Material 22 sont `filled`, `outlined`, `tonal` et texte ; `pulpe-loading-button` conserve la même géométrie pendant le chargement.
-- Un bouton Material standard mesure `40px` visuellement avec une cible tactile de `48px`. `pulpe-loading-button` force une hauteur visible de `48px` ; le CTA de démonstration atteint `52px`.
+- Un bouton Material standard mesure `40px` visuellement avec une cible tactile de `48px`. `pulpe-loading-button` et les boutons OAuth forcent une hauteur visible de `48px` par la classe `pulpe-button-48` (jetons Material, une classe Tailwind `h-12` perd contre eux) ; le CTA de démonstration atteint `52px`. Un `mat-icon` se colore avec `text-*!` (suffixe `!`) ou un `mat.icon-overrides`, jamais avec un `text-*` seul.
 - Le CTA principal garde le vert primaire et peut recevoir l'élévation dédiée ; au survol il monte d'un pixel et renforce son ombre, puis revient au plan à l'activation.
 - Le focus reste celui de Material et le libellé de chargement est annoncé avec `aria-live`.
 

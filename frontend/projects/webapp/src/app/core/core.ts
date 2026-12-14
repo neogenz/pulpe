@@ -1,3 +1,4 @@
+import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
 import {
   type Routes,
   provideRouter,
@@ -107,6 +108,9 @@ export function provideCore({ routes }: CoreOptions) {
 
     // reasonable default for most applications
     provideAnimationsAsync(),
+
+    // Snackbars last 5s unless a call sets its own (undo window, long errors)
+    { provide: MAT_SNACK_BAR_DEFAULT_OPTIONS, useValue: { duration: 5000 } },
 
     provideRouter(
       routes,

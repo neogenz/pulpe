@@ -153,8 +153,6 @@ interface NavigationItem {
                 routerLinkActive
                 #rla="routerLinkActive"
                 [activated]="rla.isActive"
-                [class.pointer-events-none]="isNavigating()"
-                [class.opacity-50]="isNavigating()"
                 (click)="closeDrawerOnMobile(drawer)"
               >
                 <mat-icon matListItemIcon [class.icon-filled]="rla.isActive">{{
@@ -176,14 +174,12 @@ interface NavigationItem {
                 [routerLink]="item.route"
                 routerLinkActive
                 #rla="routerLinkActive"
-                class="flex flex-col items-center mb-4 group transition-opacity"
-                [class.pointer-events-none]="isNavigating()"
-                [class.opacity-50]="isNavigating()"
+                class="flex flex-col items-center mb-4 group"
                 [matTooltip]="item.tooltipKey ?? item.labelKey | transloco"
                 matTooltipPosition="right"
               >
                 <div
-                  class="w-16 h-9 flex items-center justify-center rounded-full transition-all duration-200"
+                  class="w-16 h-9 flex items-center justify-center rounded-full transition-colors duration-(--pulpe-motion-fast) ease-standard"
                   [class.bg-secondary-container]="rla.isActive"
                   [class.text-on-secondary-container]="rla.isActive"
                   [class.text-on-surface-variant]="!rla.isActive"
@@ -192,10 +188,8 @@ interface NavigationItem {
                   "
                 >
                   <mat-icon
-                    class="text-2xl transition-all duration-200 transform"
+                    class="text-2xl"
                     [class.icon-filled]="rla.isActive"
-                    [class.group-hover:icon-filled]="!rla.isActive"
-                    [class.group-hover:scale-110]="!rla.isActive"
                     >{{ item.icon }}</mat-icon
                   >
                 </div>
@@ -227,7 +221,7 @@ interface NavigationItem {
           [class.flex-1]="isHandset()"
           [class.p-2]="!isHandset()"
           [class.pt-0]="!isHandset() && !isDemoMode()"
-          [class.rounded-xl]="!isHandset()"
+          [class.rounded-panel]="!isHandset()"
         >
           <!-- The bar itself could never say this. It carried an aria-label, but
                a progressbar's label is read when focus reaches it, and nothing
@@ -285,10 +279,10 @@ interface NavigationItem {
           }
           <!-- Top App Bar - Fixed Header -->
           <mat-toolbar
-            color="primary"
             [class.toolbar-desktop]="!isHandset()"
             class="shrink-0"
             [class.scrolled]="showToolbarShadow()"
+            [class.toolbar-tonal]="isScrolled()"
           >
             @if (isHandset() && !isFocusMode()) {
               <button
@@ -605,18 +599,10 @@ interface NavigationItem {
         --mat-tonal-button-container-shape: 50%;
       }
 
-      /* Smooth transition for icon fill and scale */
+      /* Smooth transition for icon fill */
       mat-icon {
-        transition:
-          font-variation-settings var(--pulpe-motion-base)
-            var(--pulpe-ease-standard),
-          transform var(--pulpe-motion-base) var(--pulpe-ease-standard);
-      }
-
-      /* Prevent layout shift on scale */
-      .group:hover mat-icon,
-      .active mat-icon {
-        will-change: transform;
+        transition: font-variation-settings var(--pulpe-motion-base)
+          var(--pulpe-ease-standard);
       }
 
       /* Shadow on scroll - projects onto content below */
@@ -624,6 +610,15 @@ interface NavigationItem {
       .breadcrumb-mobile {
         position: relative;
         z-index: 10;
+        transition: background-color var(--pulpe-motion-base)
+          var(--pulpe-ease-standard);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        mat-toolbar,
+        .breadcrumb-mobile {
+          transition: none;
+        }
       }
 
       /* Mobile (CDK Handset range): sticky header enables body-level scroll while keeping toolbar visible */
@@ -641,6 +636,15 @@ interface NavigationItem {
           z-index: 40;
           background: var(--mat-sys-surface);
         }
+      }
+
+      /* The tonal step keeps the scrolled bar readable in dark mode, where the
+         shadow is invisible. Container-low, because surface-container is the
+         desktop frame colour and the bar would merge into it. The whole mobile
+         header takes the tone, even when only the breadcrumb casts the shadow. */
+      mat-toolbar.toolbar-tonal,
+      .breadcrumb-mobile.scrolled {
+        background-color: var(--mat-sys-surface-container-low);
       }
 
       mat-toolbar.scrolled,

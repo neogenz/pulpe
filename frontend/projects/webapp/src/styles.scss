@@ -35,6 +35,26 @@ html {
       density: 0,
     )
   );
+  @include mat.strong-focus-indicators(
+    (
+      border-color: var(--mat-sys-primary),
+      border-width: 2px,
+    )
+  );
+  // The M3 typescale ships every heading at 400; DESIGN.md asks for Display 800,
+  // Headline 700 and Title 600. Headline-small is the dialog and section title,
+  // so it takes the Title weight.
+  @include mat.theme-overrides(
+    (
+      display-large-weight: 800,
+      display-medium-weight: 800,
+      display-small-weight: 800,
+      headline-large-weight: 700,
+      headline-medium-weight: 700,
+      headline-small-weight: 600,
+      title-large-weight: 600,
+    )
+  );
 }
 
 .add-transaction-dialog {
@@ -71,9 +91,8 @@ body {
     height: 100%;
     overflow-y: hidden;
   }
-  font-family:
-    var(--mat-sys-typescale-body-medium-font-family-name), "DM Sans",
-    "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-typescale-body-medium-size);
@@ -101,8 +120,10 @@ body {
   --pulpe-motion-fast: 150ms;
   --pulpe-motion-base: 220ms;
   --pulpe-motion-slow: 320ms;
+  --pulpe-motion-exit: 160ms;
   --pulpe-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --pulpe-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --pulpe-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* Pre-auth ambient glow strengths (overridden under .dark-theme) */
   --pulpe-ambient-glow-a: 14%;
@@ -251,45 +272,53 @@ body {
   }
 }
 
-// Primary CTA — tinted elevation + magnetic lift.
-// Applied both to native <button class="pulpe-primary-cta"> and to the inner
-// filled button of <pulpe-loading-button class="pulpe-demo-primary">, so we
-// keep one tuned source of truth.
-.pulpe-primary-cta,
-.pulpe-demo-primary button[matButton="filled"] {
-  position: relative;
-  transition:
-    transform 220ms var(--pulpe-ease-standard),
-    box-shadow 220ms var(--pulpe-ease-standard);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 24px -10px
-      color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
+// Entry-flow and loading buttons are 48px tall, not Material's 40px
+// (DESIGN.md). Set through the tokens because a Tailwind h-12 loses to them.
+.pulpe-button-48 {
+  @include mat.button-overrides(
+    (
+      filled-container-height: 48px,
+      outlined-container-height: 48px,
+      tonal-container-height: 48px,
+      text-container-height: 48px,
+    )
+  );
 }
 
-.pulpe-primary-cta:hover:not([disabled]),
-.pulpe-demo-primary button[matButton="filled"]:hover:not([disabled]) {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 2px 4px rgba(0, 0, 0, 0.06),
-    0 16px 32px -10px
-      color-mix(in srgb, var(--mat-sys-primary) 42%, transparent);
-}
+// Primary CTA of the welcome page (<pulpe-loading-button class="pulpe-demo-primary">):
+// tinted elevation, 1px lift on hover, and a 52px height that leads the CTA stack.
+.pulpe-demo-primary {
+  @include mat.button-overrides(
+    (
+      filled-container-height: 52px,
+    )
+  );
 
-.pulpe-primary-cta:active:not([disabled]),
-.pulpe-demo-primary button[matButton="filled"]:active:not([disabled]) {
-  transform: translateY(0);
-  transition-duration: 120ms;
-}
+  .mat-mdc-unelevated-button {
+    position: relative;
+    transition:
+      transform var(--pulpe-motion-base) var(--pulpe-ease-standard),
+      box-shadow var(--pulpe-motion-base) var(--pulpe-ease-standard);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(0, 0, 0, 0.04),
+      0 10px 24px -10px
+        color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
 
-// Demo button prominence — slightly taller than the h-12 default so it
-// visually leads the CTA stack as the primary action. !important because
-// LoadingButton applies Tailwind's h-12 utility on the same inner <button>
-// and we need to reliably outrank it regardless of layer ordering.
-.pulpe-demo-primary button[matButton="filled"] {
-  height: 3.25rem !important;
+    &:hover:not([disabled]) {
+      transform: translateY(-1px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 2px 4px rgba(0, 0, 0, 0.06),
+        0 16px 32px -10px
+          color-mix(in srgb, var(--mat-sys-primary) 42%, transparent);
+    }
+
+    &:active:not([disabled]) {
+      transform: translateY(0);
+      transition-duration: 120ms;
+    }
+  }
 }
 
 .pulpe-inline-signin {
@@ -307,7 +336,8 @@ body {
   background-size: 100% 1px;
   background-position: 0 100%;
   background-repeat: no-repeat;
-  transition: background-size 220ms var(--pulpe-ease-standard);
+  transition: background-size var(--pulpe-motion-base)
+    var(--pulpe-ease-standard);
 }
 
 .pulpe-inline-signin mat-icon {
@@ -316,7 +346,7 @@ body {
   font-size: 14px;
   line-height: 14px;
   margin-left: 2px;
-  transition: transform 220ms var(--pulpe-ease-standard);
+  transition: transform var(--pulpe-motion-base) var(--pulpe-ease-standard);
 }
 
 .pulpe-inline-signin:hover {
@@ -352,8 +382,7 @@ body {
 
   .pulpe-inline-signin,
   .pulpe-inline-signin mat-icon,
-  .pulpe-primary-cta,
-  .pulpe-demo-primary button[matButton="filled"] {
+  .pulpe-demo-primary .mat-mdc-unelevated-button {
     transition: none !important;
   }
 }
@@ -478,22 +507,15 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
   gap: var(--pulpe-section-gap-sm);
 }
 
-// Nothing draws a focus ring in this app unless this rule does. Material only
-// paints one where mat.strong-focus-indicators() is included, and it never is,
-// so focusing one of its buttons changed nothing but a 12% ripple tint — 1.20:1
-// against the surface, where WCAG asks 3:1 of a focus indicator, which left the
-// dashboard's primary action with no visible focus at all. Links had it worse:
-// they fell through to Chrome's own hairline in rgb(229, 151, 0), the hue this
-// system reserves for "dépense", on controls that have nothing to do with
-// spending. One ring for every focusable, rather than one rule per component.
-// The doubled class is not a typo. Material ships
-// `.mat-mdc-fab-base:active, .mat-mdc-fab-base:focus { outline: none }` — a
-// reset that assumes the app opted into mat.strong-focus-indicators(), which
-// this one never did — and at (0,2,0) it outranks the selector above. Repeating
-// the class buys the one point of specificity that wins it back, which is
-// cheaper than an !important and cheaper than a rule per component.
-:is(button, a):focus-visible,
-.mat-mdc-fab-base.mat-mdc-fab-base:focus-visible {
+// Material components get their focus ring from mat.strong-focus-indicators():
+// buttons, list items, switches, chips and calendar cells through a child
+// element, menu items, options and tabs on the host. Plain links and native buttons
+// are not Material, so this rule keeps a ring on them; the Chrome default would draw
+// a hairline in the "dépense" amber on controls unrelated to spending.
+:is(button, a):not(
+    .mat-focus-indicator,
+    :has(.mat-focus-indicator)
+  ):focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
 }
@@ -528,6 +550,26 @@ mat-slide-toggle.pulpe-check-reward .mdc-switch__icon--on {
 
   animation: pulpe-slide-in-right var(--pulpe-motion-slow)
     var(--pulpe-ease-standard);
+
+  // Material fades the closing dialog out in 75ms, which would hide it long
+  // before the slide-out ends, so the fade is cancelled here.
+  .mdc-dialog--closing .mat-mdc-dialog-inner-container {
+    opacity: 1;
+    transition: none;
+  }
+
+  .mdc-dialog--closing .mat-mdc-dialog-surface {
+    transform: translateX(100%);
+    transition: transform var(--pulpe-motion-exit) var(--pulpe-ease-exit);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+
+    .mdc-dialog--closing .mat-mdc-dialog-surface {
+      transition: none;
+    }
+  }
 }
 
 // Keyframes - declared at root level with pulpe- prefix to avoid collisions

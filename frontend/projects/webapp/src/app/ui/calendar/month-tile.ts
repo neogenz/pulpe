@@ -140,15 +140,12 @@ interface MonthTileViewModel {
       min-height: 160px;
       border-radius: 1rem;
       border-width: 1px;
-      transition: all 200ms;
-
-      &:hover {
-        box-shadow: var(--mat-sys-level2);
-        transform: scale(1.02);
-      }
+      transition-property: border-color, background-color, transform;
+      transition-duration: var(--pulpe-motion-fast);
+      transition-timing-function: var(--pulpe-ease-standard);
 
       &:active {
-        transform: scale(1);
+        transform: scale(0.98);
       }
 
       &:focus-visible {
@@ -158,6 +155,10 @@ interface MonthTileViewModel {
 
       @media (min-width: 768px) {
         min-height: 180px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
       }
     }
   `,
