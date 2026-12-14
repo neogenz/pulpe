@@ -76,7 +76,7 @@ import type {
           aria-valuemax="100"
         >
           <div
-            class="h-full rounded-full bg-primary transition-[width] duration-300"
+            class="h-full rounded-full bg-primary transition-[width] duration-(--pulpe-motion-slow) ease-standard"
             [style.width.%]="t.progressPercent"
           ></div>
         </div>

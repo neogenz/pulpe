@@ -189,7 +189,7 @@ export type SeparatedGuideResult = 'completed' | undefined;
   styles: `
     :host {
       display: block;
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease: var(--pulpe-ease-emphasized);
       --step-guide-scene-background: var(--mat-sys-surface-container-lowest);
       --step-guide-scene-border: var(--mat-sys-outline-variant);
     }

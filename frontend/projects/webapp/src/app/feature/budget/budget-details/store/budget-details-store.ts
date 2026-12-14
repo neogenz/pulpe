@@ -204,6 +204,8 @@ const WITHDRAWAL_ERROR_CODES = new Set<string>([
   API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_CONFLICT,
 ]);
 
+const JUST_CHECKED_LISTED_MS = 600;
+
 const BUDGET_DETAIL_INVALIDATION_KEYS: string[][] = [
   ['budget', 'details'],
   ['budget', 'list'],
@@ -243,8 +245,17 @@ export class BudgetDetailsStore {
   );
   readonly isShowingOnlyUnchecked = this.#isShowingOnlyUnchecked.asReadonly();
 
+  // A line just pointed stays listed for a moment: without it the "À pointer"
+  // filter removes it in the same frame and the pointing reward is never seen.
+  readonly #justCheckedIds = signal<ReadonlySet<string>>(new Set());
+
   readonly #searchText = signal('');
   readonly searchText = this.#searchText.asReadonly();
+
+  // Kept here, not in the section: the grid is rebuilt on each month switch and
+  // a category the user folded would otherwise reopen.
+  readonly #collapsedSections = signal<ReadonlySet<string>>(new Set());
+  readonly collapsedSections = this.#collapsedSections.asReadonly();
 
   constructor() {
     effect(() => {
@@ -709,8 +720,11 @@ export class BudgetDetailsStore {
   #filterLines(lines: BudgetLine[], transactions: Transaction[]): BudgetLine[] {
     if (this.#isShowingOnlyUnchecked()) {
       const consumptionMap = calculateAllConsumptions(lines, transactions);
+      const justChecked = this.#justCheckedIds();
       lines = lines.filter(
-        (line) => !isLineEffectivelyChecked(line, consumptionMap),
+        (line) =>
+          justChecked.has(line.id) ||
+          !isLineEffectivelyChecked(line, consumptionMap),
       );
     }
     const search = normalizeText(this.#searchText());
@@ -748,7 +762,9 @@ export class BudgetDetailsStore {
       }
       // Free transaction
       const passesCheckedFilter =
-        !this.#isShowingOnlyUnchecked() || tx.checkedAt === null;
+        !this.#isShowingOnlyUnchecked() ||
+        tx.checkedAt === null ||
+        this.#justCheckedIds().has(tx.id);
       if (!passesCheckedFilter) return false;
       if (!search) return true;
       return (
@@ -758,8 +774,30 @@ export class BudgetDetailsStore {
     });
   }
 
+  #keepListedBriefly(id: string): void {
+    this.#justCheckedIds.update((ids) => new Set(ids).add(id));
+    setTimeout(
+      () =>
+        this.#justCheckedIds.update((ids) => {
+          const next = new Set(ids);
+          next.delete(id);
+          return next;
+        }),
+      JUST_CHECKED_LISTED_MS,
+    );
+  }
+
   setIsShowingOnlyUnchecked(value: boolean): void {
     this.#isShowingOnlyUnchecked.set(value);
+  }
+
+  setSectionExpanded(title: string, expanded: boolean): void {
+    this.#collapsedSections.update((current) => {
+      const next = new Set(current);
+      if (expanded) next.delete(title);
+      else next.add(title);
+      return next;
+    });
   }
 
   setSearchText(value: string): void {
@@ -1438,6 +1476,7 @@ export class BudgetDetailsStore {
     if (!lineExists) return { status: 'skipped' };
 
     this.#mutatingIds.add(id);
+    this.#keepListedBriefly(id);
     try {
       const { error } = await this.#runMutation(this.#toggleCheckMutation, id);
       return error
@@ -1488,6 +1527,7 @@ export class BudgetDetailsStore {
   async toggleTransactionCheck(id: string): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(id)) return { status: 'skipped' };
     this.#mutatingIds.add(id);
+    this.#keepListedBriefly(id);
     try {
       const { error } = await this.#runMutation(
         this.#toggleTransactionCheckMutation,

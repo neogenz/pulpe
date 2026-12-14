@@ -40,7 +40,7 @@
     [attr.aria-label]="'savingsGoals.deletion.summaryLabel' | transloco"
     data-testid="goal-deletion-summary"
   >
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.templateSummary' | transloco }}
       </p>
@@ -52,7 +52,7 @@
         : '1.0-0' }}
       </p>
     </div>
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.budgetSummary' | transloco: { lines:
         currentImpact.summary.budgetLineCount } }}
@@ -65,7 +65,7 @@
         '1.0-0' }}
       </p>
     </div>
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.transactionSummary' | transloco }}
       </p>
@@ -79,7 +79,7 @@
     </div>
     @if (currentImpact.withdrawals.length > 0) {
     <div
-      class="rounded-xl bg-surface-container px-3 py-2"
+      class="rounded-panel bg-surface-container px-3 py-2"
       data-testid="goal-deletion-summary-withdrawals"
     >
       <p class="text-label-small text-on-surface-variant">
@@ -131,7 +131,7 @@
   }
 
   <div
-    class="min-h-32 flex-1 overflow-y-auto rounded-xl border border-outline-variant p-3"
+    class="min-h-32 flex-1 overflow-y-auto rounded-panel border border-outline-variant p-3"
     role="region"
     tabindex="0"
     [attr.aria-label]="
@@ -216,7 +216,7 @@
 
   @if (currentImpact.withdrawals.length > 0) {
   <section
-    class="shrink-0 rounded-xl bg-surface-container-low p-3"
+    class="shrink-0 rounded-panel bg-surface-container-low p-3"
     data-testid="goal-deletion-withdrawals"
   >
     <h3 class="text-title-medium">

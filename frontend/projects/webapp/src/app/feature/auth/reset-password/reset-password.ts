@@ -53,7 +53,9 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
         </div>
       } @else if (!isSessionValid()) {
         <div class="text-center space-y-6" data-testid="invalid-link-message">
-          <mat-icon class="text-6xl warn-theme">link_off</mat-icon>
+          <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
+            >link_off</mat-icon
+          >
           <h1 class="text-2xl font-bold text-on-surface">
             {{ 'auth.resetPassword.invalidLink' | transloco }}
           </h1>
@@ -72,7 +74,9 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
         </div>
       } @else if (isOAuthOnly()) {
         <div class="text-center space-y-6" data-testid="oauth-user-blocked">
-          <mat-icon class="text-6xl warn-theme">block</mat-icon>
+          <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
+            >block</mat-icon
+          >
           <h1 class="text-2xl font-bold text-on-surface">
             {{ 'auth.resetPassword.oauthTitle' | transloco }}
           </h1>

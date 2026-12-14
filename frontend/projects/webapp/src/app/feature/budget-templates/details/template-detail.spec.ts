@@ -418,6 +418,9 @@ describe('TemplateDetail', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[role="alert"]')).toBeTruthy();
+      expect(
+        el.querySelector('[data-testid="template-details-error"]'),
+      ).toBeTruthy();
     });
 
     it('should render delete button when data is loaded', async () => {
@@ -446,6 +449,16 @@ describe('TemplateDetail', () => {
 
       const fab = el.querySelector('[data-testid="add-template-line-fab"]');
       expect(fab?.textContent).toContain('Ajouter une prévision');
+    });
+
+    it('should hide the FAB when the template has no line', async () => {
+      storeTemplateDetails.set({ template: mockTemplate, transactions: [] });
+      const fixture = await createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(
+        el.querySelector('[data-testid="add-template-line-fab"]'),
+      ).toBeNull();
     });
   });
 

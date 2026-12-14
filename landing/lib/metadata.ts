@@ -12,7 +12,10 @@ import {
 // fenêtre. `viewportFit: cover` est ce qui laisse la landing s'étendre sous
 // l'encoche iOS ; l'oublier sur l'un des trois ne se voit que sur l'appareil.
 export const rootViewport: Viewport = {
-  themeColor: "#eaf6e6",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eaf6e6" },
+    { media: "(prefers-color-scheme: dark)", color: "#14251d" },
+  ],
   viewportFit: "cover",
 };
 

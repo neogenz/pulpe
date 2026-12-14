@@ -10,7 +10,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { animate, style, transition, trigger } from '@angular/animations';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -22,43 +21,10 @@ const COUNTER_DURATION_MS = 600;
   selector: 'pulpe-onboarding-live-preview',
   imports: [MatIconModule, TranslocoPipe, AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  animations: [
-    trigger('blockEnter', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'translateY(8px)' }),
-        animate(
-          '280ms cubic-bezier(0.22, 1, 0.36, 1)',
-          style({ opacity: 1, transform: 'translateY(0)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '180ms cubic-bezier(0.22, 1, 0.36, 1)',
-          style({ opacity: 0, transform: 'translateY(-4px)' }),
-        ),
-      ]),
-    ]),
-    trigger('badgeEnter', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'scale(0.85)' }),
-        animate(
-          '320ms cubic-bezier(0.22, 1, 0.36, 1)',
-          style({ opacity: 1, transform: 'scale(1)' }),
-        ),
-      ]),
-      transition(':leave', [
-        animate(
-          '180ms cubic-bezier(0.22, 1, 0.36, 1)',
-          style({ opacity: 0, transform: 'scale(0.92)' }),
-        ),
-      ]),
-    ]),
-  ],
   template: `
     <div
       class="onboarding-live-preview relative overflow-hidden p-8 rounded-3xl bg-surface-container border border-outline-variant/40"
       [class.is-ready]="isReady()"
-      [@.disabled]="prefersReducedMotion()"
       role="region"
       [attr.aria-label]="'completeProfile.preview.ariaLabel' | transloco"
     >
@@ -79,7 +45,8 @@ const COUNTER_DURATION_MS = 600;
       @if (trimmedFirstName()) {
         <p
           class="text-title-medium font-semibold text-on-surface mb-6 ph-no-capture truncate"
-          [@blockEnter]
+          animate.enter="pulpe-item-enter"
+          animate.leave="pulpe-item-leave"
         >
           {{
             'completeProfile.preview.greeting'
@@ -118,7 +85,11 @@ const COUNTER_DURATION_MS = 600;
       </div>
 
       @if (payDayOfMonth() !== null) {
-        <div class="flex items-center gap-3 mb-6" [@blockEnter]>
+        <div
+          class="flex items-center gap-3 mb-6"
+          animate.enter="pulpe-item-enter"
+          animate.leave="pulpe-item-leave"
+        >
           <div
             class="shrink-0 h-9 w-9 rounded-full bg-surface-container-high flex items-center justify-center"
             aria-hidden="true"
@@ -139,7 +110,8 @@ const COUNTER_DURATION_MS = 600;
       @if (isReady()) {
         <div
           class="flex items-center gap-2 text-body-small text-primary mb-4"
-          [@badgeEnter]
+          animate.enter="pulpe-item-enter"
+          animate.leave="pulpe-item-leave"
         >
           <mat-icon class="badge-icon">check_circle</mat-icon>
           <span>{{ 'completeProfile.preview.readyBadge' | transloco }}</span>
@@ -149,7 +121,8 @@ const COUNTER_DURATION_MS = 600;
       @if (shouldShowBottomHint()) {
         <div
           class="mt-4 pt-6 border-t border-outline-variant/40 text-body-small text-on-surface-variant"
-          [@blockEnter]
+          animate.enter="pulpe-item-enter"
+          animate.leave="pulpe-item-leave"
         >
           @if (isReady()) {
             {{ 'completeProfile.preview.nextStepHint' | transloco }}

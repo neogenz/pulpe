@@ -184,6 +184,26 @@ describe('BudgetDetailsStore - separated accounts', () => {
     expect(store.separatedSections()).toEqual([]);
   });
 
+  it('keeps a just-pointed line listed in the unchecked filter, then drops it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      store.setIsShowingOnlyUnchecked(true);
+      toggleBudgetLineCheck$.mockReturnValue(
+        of({ data: { ...salaire, checkedAt: '2026-11-12T10:00:00.000Z' } }),
+      );
+
+      await store.toggleCheck('salaire');
+
+      expect(store.filteredBudgetLines().map((l) => l.id)).toEqual(['salaire']);
+
+      vi.advanceTimersByTime(600);
+
+      expect(store.filteredBudgetLines()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('CA11: checking a line of a section works from the section', async () => {
     toggleBudgetLineCheck$.mockReturnValue(
       of({ data: { ...carreleur, checkedAt: '2026-11-12T10:00:00.000Z' } }),

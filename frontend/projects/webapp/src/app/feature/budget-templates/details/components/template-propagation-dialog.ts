@@ -73,7 +73,7 @@ interface TemplatePropagationDialogData {
 
       @if (selectedMode() === 'propagate') {
         <div
-          class="grid grid-cols-[auto_1fr] gap-2 p-3 bg-tertiary-container text-on-tertiary-container! rounded-xl mt-3"
+          class="grid grid-cols-[auto_1fr] gap-2 p-3 bg-tertiary-container text-on-tertiary-container! rounded-panel mt-3"
         >
           <div class="flex items-center">
             <mat-icon class="">info</mat-icon>
@@ -104,7 +104,8 @@ interface TemplatePropagationDialogData {
     mat-radio-button {
       padding: 0.75rem;
       border-radius: 0.75rem;
-      transition: background-color 0.2s ease;
+      transition: background-color var(--pulpe-motion-base)
+        var(--pulpe-ease-standard);
     }
 
     mat-radio-button:hover {

@@ -67,7 +67,7 @@ const ARCHIVE_UNDO_MS = 6000;
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
           <h1
-            class="min-w-0 flex-shrink truncate text-headline-medium font-bold md:text-display-small"
+            class="min-w-0 flex-shrink truncate page-title"
             data-testid="page-title"
           >
             {{ title.currentTitle() }}

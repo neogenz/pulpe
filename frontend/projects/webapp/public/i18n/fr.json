@@ -2570,6 +2570,7 @@
   "monthTile": {
     "current": "Actuel",
     "available": "Disponible",
+    "deficit": "Déficit",
     "create": "Créer",
     "availableSuffixAriaLabel": "disponible",
     "createBudgetAriaLabel": "créer un budget"

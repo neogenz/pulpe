@@ -127,7 +127,7 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
   styles: `
     :host {
       display: block;
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease: var(--pulpe-ease-emphasized);
     }
     .zone {
       position: relative;

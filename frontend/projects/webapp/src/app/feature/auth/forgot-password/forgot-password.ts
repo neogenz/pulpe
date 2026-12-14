@@ -112,7 +112,9 @@ import { LoadingButton } from '@ui/loading-button';
           class="text-center space-y-6"
           data-testid="forgot-password-success"
         >
-          <mat-icon class="text-6xl text-primary">mark_email_read</mat-icon>
+          <mat-icon class="text-6xl! w-auto! h-auto! text-primary!"
+            >mark_email_read</mat-icon
+          >
           <p class="text-body-large text-on-surface">
             {{ 'auth.forgotPassword.successMessage' | transloco }}
           </p>

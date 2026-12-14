@@ -16,6 +16,7 @@ import type {
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { TemplateLineCard } from './template-line-card';
 import { TemplateEmptyState } from './template-empty-state';
+import { ListSettleDirective } from '@ui/list-settle';
 
 interface TemplateLineGroup {
   kind: TransactionKind;
@@ -26,6 +27,7 @@ interface TemplateLineGroup {
 
 @Component({
   selector: 'pulpe-template-lines-grid',
+  hostDirectives: [ListSettleDirective],
   imports: [
     MatIconModule,
     TranslocoPipe,
@@ -58,6 +60,8 @@ interface TemplateLineGroup {
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               @for (line of group.lines; track line.id) {
                 <pulpe-template-line-card
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
                   [line]="line"
                   [currency]="currency()"
                   [linkedGoalName]="
@@ -93,6 +97,8 @@ interface TemplateLineGroup {
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               @for (line of section.lines; track line.id) {
                 <pulpe-template-line-card
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
                   [line]="line"
                   [currency]="currency()"
                   [linkedGoalName]="

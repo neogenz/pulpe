@@ -97,7 +97,7 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
         </button>
 
         <div class="text-center mb-8">
-          <mat-icon class="text-6xl! w-auto! h-auto! text-primary"
+          <mat-icon class="text-6xl! w-auto! h-auto! text-primary!"
             >key</mat-icon
           >
           <h1

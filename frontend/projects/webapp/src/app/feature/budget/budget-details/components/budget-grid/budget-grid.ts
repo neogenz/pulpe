@@ -34,6 +34,8 @@ import {
 import { BudgetGridCard } from './budget-grid-card';
 import { BudgetGridMobileCard } from './budget-grid-mobile-card';
 import { BudgetGridSection } from './budget-grid-section';
+import { SIDE_SHEET_CONFIG } from '../../side-sheet-config';
+import { ListSettleDirective } from '@ui/list-settle';
 
 /** Filters transactions not allocated to any budget line. */
 export function filterFreeTransactionItems<
@@ -75,6 +77,8 @@ type BudgetDetailPanelLayout = Pick<
   | 'minWidth'
   | 'maxHeight'
   | 'maxWidth'
+  | 'enterAnimationDuration'
+  | 'exitAnimationDuration'
 >;
 
 export function budgetDetailPanelLayout(
@@ -92,13 +96,7 @@ export function budgetDetailPanelLayout(
     };
   }
 
-  return {
-    panelClass: 'side-sheet-panel',
-    position: { right: '0', top: '0' },
-    height: '100vh',
-    width: '480px',
-    maxWidth: '90vw',
-  };
+  return SIDE_SHEET_CONFIG;
 }
 
 /**
@@ -107,6 +105,7 @@ export function budgetDetailPanelLayout(
  */
 @Component({
   selector: 'pulpe-budget-grid',
+  hostDirectives: [ListSettleDirective],
   imports: [
     AppCurrencyPipe,
     DatePipe,
@@ -132,9 +131,11 @@ export function budgetDetailPanelLayout(
   template: `
     @if (isMobile()) {
       <!-- Mobile view -->
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3 [--pulpe-item-gap:0.75rem]">
         @for (item of budgetLineItems(); track item.data.id) {
           <pulpe-budget-grid-mobile-card
+            animate.enter="pulpe-item-enter"
+            animate.leave="pulpe-item-collapse"
             [item]="item"
             [currency]="currency()"
             [linkedGoalName]="
@@ -189,6 +190,8 @@ export function budgetDetailPanelLayout(
               >
                 @for (item of category.items; track item.data.id) {
                   <pulpe-budget-grid-card
+                    animate.enter="pulpe-item-enter"
+                    animate.leave="pulpe-item-collapse"
                     [item]="item"
                     [currency]="currency()"
                     [linkedGoalName]="
@@ -349,7 +352,7 @@ export function budgetDetailPanelLayout(
       <div
         class="rounded-corner-large border border-dashed border-outline-variant p-5
                min-h-[120px] h-full flex flex-col bg-surface
-               transition-all duration-200"
+               transition-opacity duration-(--pulpe-motion-fast) ease-standard"
         [class.opacity-60]="item.metadata.isLoading"
         [attr.data-testid]="'transaction-card-' + item.data.id"
       >

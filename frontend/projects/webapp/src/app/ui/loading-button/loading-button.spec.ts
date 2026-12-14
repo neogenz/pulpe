@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -6,6 +6,7 @@ import { LoadingButton } from './loading-button';
 
 describe('LoadingButton', () => {
   let component: LoadingButton;
+  let fixture: ComponentFixture<LoadingButton>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -13,7 +14,7 @@ describe('LoadingButton', () => {
       providers: [provideZonelessChangeDetection(), provideAnimationsAsync()],
     }).compileComponents();
 
-    const fixture = TestBed.createComponent(LoadingButton);
+    fixture = TestBed.createComponent(LoadingButton);
     fixture.componentRef.setInput('loadingText', 'loading...');
     component = fixture.componentInstance;
   });
@@ -94,10 +95,19 @@ describe('LoadingButton', () => {
     });
   });
 
+  describe('form attribute', () => {
+    it('should bind the form input on the inner button, for submit buttons outside their form', () => {
+      fixture.componentRef.setInput('form', 'my-form');
+      fixture.detectChanges();
+      const button = fixture.nativeElement.querySelector('button');
+      expect(button.getAttribute('form')).toBe('my-form');
+    });
+  });
+
   describe('buttonClass method', () => {
-    it('should include h-12 class', () => {
+    it('should not set a height class, the 48px height comes from the pulpe-button-48 host class', () => {
       const result = component['buttonClass']();
-      expect(result).toContain('h-12');
+      expect(result).not.toMatch(/\bh-/);
     });
 
     it('should include w-full when fullWidth is true (default)', () => {

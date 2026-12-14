@@ -24,6 +24,7 @@ import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
+import { StateCard } from '@ui/state-card/state-card';
 import { firstValueFrom } from 'rxjs';
 import { TemplateLinesGrid } from './components/template-lines-grid';
 import {
@@ -46,6 +47,7 @@ import { TemplateLineStore } from './services/template-line-store';
     TemplateLinesGrid,
     BaseLoading,
     FinancialPills,
+    StateCard,
   ],
   providers: [
     TemplateDetailsStore,
@@ -62,25 +64,15 @@ import { TemplateLineStore } from './services/template-line-store';
           testId="template-details-loading"
         />
       } @else if (templateDetailsStore.error()) {
-        <div
-          class="flex justify-center items-center h-full bg-error rounded-xl p-6"
-          role="alert"
-          aria-live="assertive"
-        >
-          <div class="text-center">
-            <mat-icon class="mb-4 !text-4xl !w-9 !h-9" aria-hidden="true">
-              error_outline
-            </mat-icon>
-            <p class="text-body-large">{{ loadingError }}</p>
-            <button
-              matButton="outlined"
-              (click)="templateDetailsStore.reloadTemplateDetails()"
-              class="mt-4"
-              [attr.aria-label]="retryLoadingLabel"
-            >
-              {{ retryLabel }}
-            </button>
-          </div>
+        <div role="alert" aria-live="assertive">
+          <pulpe-state-card
+            variant="error"
+            [title]="errorTitle"
+            [message]="loadingError"
+            [actionLabel]="retryLoadingLabel"
+            (action)="templateDetailsStore.reloadTemplateDetails()"
+            testId="template-details-error"
+          />
         </div>
       } @else {
         @let templateData = templateDetailsStore.templateDetails();
@@ -96,7 +88,7 @@ import { TemplateLineStore } from './services/template-line-store';
             </button>
             <div class="flex-1 min-w-0">
               <h1
-                class="text-headline-medium md:text-display-small font-bold truncate ph-no-capture"
+                class="page-title truncate ph-no-capture"
                 [title]="templateData.template.name"
                 data-testid="page-title"
               >
@@ -137,7 +129,7 @@ import { TemplateLineStore } from './services/template-line-store';
             </h2>
 
             <div
-              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-3xl"
+              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-hero"
               [class.bg-primary-container]="isPositiveBalance()"
               [class.bg-error-container]="!isPositiveBalance()"
             >
@@ -213,17 +205,20 @@ import { TemplateLineStore } from './services/template-line-store';
           <!-- Étendu comme sur la page d'accueil : le verbe se lit avant
                l'appui, sans qu'il faille déduire une intention d'un « + ». Le
                libellé visible tient aussi lieu de nom accessible, il n'y a
-               donc plus d'aria-label à tenir en phase avec lui. -->
-          <button
-            matFab
-            extended
-            (click)="handleAddLine()"
-            class="fab-button"
-            data-testid="add-template-line-fab"
-          >
-            <mat-icon aria-hidden="true">add</mat-icon>
-            {{ 'template.addLine' | transloco }}
-          </button>
+               donc plus d'aria-label à tenir en phase avec lui. Sans ligne,
+               le bouton de l'état vide suffit : le FAB le recouvrirait. -->
+          @if (templateDetailsStore.templateLines().length > 0) {
+            <button
+              matFab
+              extended
+              (click)="handleAddLine()"
+              class="pulpe-fab"
+              data-testid="add-template-line-fab"
+            >
+              <mat-icon aria-hidden="true">add</mat-icon>
+              {{ 'template.addLine' | transloco }}
+            </button>
+          }
         }
       }
     </div>
@@ -233,62 +228,6 @@ import { TemplateLineStore } from './services/template-line-store';
       display: block;
       position: relative;
       padding-bottom: 100px;
-    }
-
-    /* Material tient la géométrie de la variante étendue (hauteur 56,
-       corner-large), il n'y a donc rien à figer ici. Aplati comme sur la page
-       d'accueil : DESIGN.md réserve le dégradé au hero. */
-    .fab-button {
-      position: fixed;
-      bottom: calc(24px + env(safe-area-inset-bottom));
-      right: 24px;
-      z-index: 100;
-
-      --mat-fab-container-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-
-      box-shadow: var(--mat-sys-level3);
-
-      transition:
-        transform 200ms var(--pulpe-ease-emphasized),
-        box-shadow 200ms var(--pulpe-ease-emphasized);
-
-      animation: fab-scale-in var(--pulpe-motion-base)
-        var(--pulpe-ease-emphasized) both;
-
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: var(--mat-sys-level4);
-      }
-
-      &:active {
-        transform: scale(0.95);
-        box-shadow: var(--mat-sys-level1);
-        transition-duration: 100ms;
-      }
-    }
-
-    @keyframes fab-scale-in {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      70% {
-        transform: scale(1.08);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fab-button {
-        animation: none;
-        transition: none;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -319,7 +258,7 @@ export default class TemplateDetail implements OnInit {
   protected readonly retryLoadingLabel = this.#transloco.translate(
     'template.retryLoading',
   );
-  protected readonly retryLabel = this.#transloco.translate('common.retry');
+  protected readonly errorTitle = this.#transloco.translate('common.error');
   protected readonly backLabel =
     this.#transloco.translate('template.backLabel');
   protected readonly deleteLabel = this.#transloco.translate('common.delete');

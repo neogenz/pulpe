@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
   host: { '[class.hidden]': '!message()' },
   template: `
     <div
-      class="bg-error-container text-on-error-container p-3 rounded-lg flex items-center gap-2 my-4"
+      class="bg-error-container text-on-error-container p-3 rounded-panel flex items-center gap-2 my-4"
       role="alert"
       aria-atomic="true"
     >

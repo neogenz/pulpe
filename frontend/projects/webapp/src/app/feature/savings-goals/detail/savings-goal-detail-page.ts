@@ -95,7 +95,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
           <mat-icon>arrow_back</mat-icon>
         </button>
         <h1
-          class="text-headline-medium md:text-display-small font-bold truncate min-w-0 flex-shrink ph-no-capture"
+          class="page-title truncate min-w-0 flex-shrink ph-no-capture"
           data-testid="page-title"
         >
           {{ goal()?.name }}
@@ -251,12 +251,12 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="savings-goal-progress-bar"
                 >
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-700"
+                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="projectedPercent()"
                     data-testid="progress-projected-layer"
                   ></div>
                   <div
-                    class="absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-700"
+                    class="goal-bar-layer goal-bar-confirmed absolute inset-y-0 left-0 rounded-full bg-financial-savings motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="p.achievementPercent"
                     data-testid="progress-confirmed-layer"
                   ></div>
@@ -566,7 +566,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
 
             @if (simulator.isSimulating()) {
               <div
-                class="flex items-center gap-2 rounded-xl bg-surface-container-low p-3 text-body-small text-on-surface-variant"
+                class="flex items-center gap-2 rounded-panel bg-surface-container-low p-3 text-body-small text-on-surface-variant"
                 data-testid="goal-plan-sim-banner"
               >
                 <mat-icon
@@ -720,6 +720,24 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     :host {
       display: block;
       height: 100%;
+    }
+    /* The bar fills once when the page opens; later changes use the width transition. */
+    .goal-bar-layer {
+      animation: goal-bar-fill var(--pulpe-motion-slow)
+        var(--pulpe-ease-emphasized) backwards;
+    }
+    .goal-bar-confirmed {
+      animation-delay: 80ms;
+    }
+    @keyframes goal-bar-fill {
+      from {
+        width: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .goal-bar-layer {
+        animation: none;
+      }
     }
     .sr-only {
       position: absolute;
@@ -1151,7 +1169,6 @@ export default class SavingsGoalDetailPage {
           { count: affectedCount },
         ),
         this.#transloco.translate('common.close'),
-        { duration: 5000 },
       );
     } catch (error) {
       this.#showLocalizedApiError(error);
@@ -1360,7 +1377,6 @@ export default class SavingsGoalDetailPage {
 
   #openSnackBar(message: string): void {
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      duration: 5000,
       panelClass: ['bg-error-container', 'text-on-error-container'],
     });
   }

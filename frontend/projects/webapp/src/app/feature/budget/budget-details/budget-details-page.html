@@ -21,6 +21,8 @@
   <!-- Header: Month navigation with chevrons -->
   <header class="relative">
     <div class="flex items-center justify-center gap-2 min-w-0">
+      <!-- Mirrors the month menu slot on the right so the title stays centred -->
+      <span class="size-10 shrink-0" aria-hidden="true"></span>
       <!-- Mobile: icon button only -->
       <button
         matIconButton
@@ -46,7 +48,7 @@
       </button>
       <div class="flex-1 min-w-0 text-center">
         <h1
-          class="text-display-small sm:text-display-medium truncate capitalize"
+          class="text-headline-medium sm:text-display-medium font-bold text-balance capitalize grid place-items-center min-h-[2lh] lg:min-h-0"
         >
           {{ displayName() }}
         </h1>
@@ -87,7 +89,7 @@
         <mat-icon iconPositionEnd>chevron_right</mat-icon>
       </button>
       <!-- Future months only: the live and past months cannot be deleted. The
-           placeholder keeps the next button where it is when the menu is absent. -->
+           placeholder keeps the title centred when the menu is absent. -->
       @if (store.isViewedMonthFuture()) {
       <button
         matIconButton
@@ -149,7 +151,7 @@
     matFab
     extended
     (click)="openAddBudgetLineDialog()"
-    class="fab-button"
+    class="pulpe-fab"
     data-testid="add-budget-line-fab"
   >
     <mat-icon aria-hidden="true">add</mat-icon>

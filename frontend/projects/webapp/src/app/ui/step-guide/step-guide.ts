@@ -304,7 +304,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
       height: 0.5rem;
       border-radius: var(--mat-sys-corner-full);
       background: var(--mat-sys-outline-variant);
-      transition: width var(--pulpe-motion-slow) var(--pulpe-ease-emphasized);
+      transition: width var(--pulpe-motion-fast) var(--pulpe-ease-emphasized);
     }
     .step-dot-current {
       width: 1.375rem;

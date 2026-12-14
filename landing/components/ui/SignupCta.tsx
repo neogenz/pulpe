@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { angularUrl, IOS_APP_URL } from "@/lib/config";
 import { cn } from "@/lib/cn";
@@ -23,9 +24,10 @@ export function SignupCta({
   utmContent: string;
   ctaName: string;
   ctaLocation: string;
-  label: string;
-  appStoreLabel: string;
+  label: ReactNode;
+  appStoreLabel: ReactNode;
   className?: string;
+  variant?: "primary" | "inverse";
   glow?: boolean;
   size?: "sm" | "default";
   tabIndex?: number;

@@ -2570,6 +2570,7 @@
   "monthTile": {
     "current": "Attuale",
     "available": "Disponibile",
+    "deficit": "Ammanco",
     "create": "Crea",
     "availableSuffixAriaLabel": "disponibile",
     "createBudgetAriaLabel": "crea un budget"

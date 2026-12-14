@@ -14,23 +14,14 @@ import { type BudgetTemplateCreate } from 'pulpe-shared';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { CreateTemplateForm } from './components/create-template-form';
 import { Logger } from '@core/logging/logger';
+import { ROUTES } from '@core/routing';
 
 // Constants
-const ROUTES = {
-  BUDGET_TEMPLATES: '/app/budget-templates',
-  TEMPLATE_DETAILS: (id: string) => `/app/budget-templates/details/${id}`,
-} as const;
-
 const SNACKBAR_CONFIG = {
   SUCCESS: {
     duration: 3000,
-    horizontalPosition: 'center' as const,
-    verticalPosition: 'bottom' as const,
   },
   ERROR: {
-    duration: 5000,
-    horizontalPosition: 'center' as const,
-    verticalPosition: 'bottom' as const,
     panelClass: ['error-snackbar'] as string[],
   },
 };
@@ -55,10 +46,7 @@ const SNACKBAR_CONFIG = {
         >
           <mat-icon>arrow_back</mat-icon>
         </button>
-        <h1
-          class="text-headline-medium md:text-display-small font-bold"
-          data-testid="page-title"
-        >
+        <h1 class="page-title" data-testid="page-title">
           {{ pageTitle }}
         </h1>
       </header>
@@ -132,7 +120,7 @@ export default class CreateTemplatePage {
       if (response?.template.id) {
         // Pass POST response as router state for SWR (instant display)
         await this.#router.navigate(
-          [ROUTES.TEMPLATE_DETAILS(response.template.id)],
+          ['/', ROUTES.BUDGET_TEMPLATES, 'details', response.template.id],
           {
             state: {
               initialData: {
@@ -143,7 +131,7 @@ export default class CreateTemplatePage {
           },
         );
       } else {
-        await this.#router.navigate([ROUTES.BUDGET_TEMPLATES]);
+        await this.#router.navigate(['/', ROUTES.BUDGET_TEMPLATES]);
       }
     } catch (error) {
       // Only reset isCreating on error (user stays on page to retry)
@@ -153,7 +141,7 @@ export default class CreateTemplatePage {
   }
 
   navigateBack() {
-    this.#router.navigate([ROUTES.BUDGET_TEMPLATES]);
+    this.#router.navigate(['/', ROUTES.BUDGET_TEMPLATES]);
   }
 
   #handleError(error: unknown): void {

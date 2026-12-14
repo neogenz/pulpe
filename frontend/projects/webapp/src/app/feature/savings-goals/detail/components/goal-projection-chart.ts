@@ -58,7 +58,7 @@ import {
         @for (item of summaryItems(); track item.series) {
           <button
             type="button"
-            class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg px-1 text-body-medium text-on-surface-variant transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+            class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full px-2 text-body-medium text-on-surface-variant transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
             [class.opacity-50]="isSeriesHidden(item.series)"
             [class.line-through]="isSeriesHidden(item.series)"
             [attr.aria-pressed]="!isSeriesHidden(item.series)"
@@ -93,15 +93,19 @@ import {
       </div>
 
       <div class="relative h-[220px] min-w-0 w-full sm:h-[260px]">
-        <canvas
-          #chart="base-chart"
-          baseChart
-          aria-hidden="true"
-          [data]="chartData()"
-          [options]="chartOptions()"
-          [plugins]="chartPlugins()"
-          [type]="chartType"
-        ></canvas>
+        <!-- Drawn once the theme is known: building it earlier made the chart
+             redraw from the left as soon as the colours arrived. -->
+        @if (isThemeResolved()) {
+          <canvas
+            #chart="base-chart"
+            baseChart
+            aria-hidden="true"
+            [data]="chartData()"
+            [options]="chartOptions()"
+            [plugins]="chartPlugins()"
+            [type]="chartType"
+          ></canvas>
+        }
       </div>
 
       <p
@@ -146,6 +150,7 @@ export class GoalProjectionChart {
 
   readonly #theme = signal<ChartThemeColors | null>(null);
   readonly #reducedMotion = signal(false);
+  protected readonly isThemeResolved = computed(() => this.#theme() !== null);
   readonly #hiddenSeries = signal<ReadonlySet<GoalProjectionSeries>>(new Set());
 
   readonly chartType = 'line' as const;

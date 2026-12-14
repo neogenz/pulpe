@@ -606,7 +606,7 @@ export class ReconcileAccountsDialog {
           : this.#transloco.translate('apiError.generic'),
         this.#transloco.translate('currentMonth.close'),
         // Top, so the toast stays clear of the full-height dialog's actions.
-        { duration: 5000, verticalPosition: 'top' },
+        { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
       );
       return false;
     }
@@ -835,7 +835,6 @@ export class ReconcileAccountsDialog {
     this.#snackBar.open(
       this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

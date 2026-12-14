@@ -235,7 +235,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     }
     /* Motion: one keyframe per gesture, delays in steps of 0.15s through --i. */
     :host {
-      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --ease: var(--pulpe-ease-emphasized);
     }
     .converge {
       animation: converge 0.7s var(--ease) calc(0.1s + var(--i) * 0.15s) both;
