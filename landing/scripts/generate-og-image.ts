@@ -532,7 +532,7 @@ async function generateOgImage(locale: Locale, dict: Dictionary) {
                     letterSpacing: "-0.04em",
                     lineHeight: 1.08,
                   },
-                  children: dict.home.hero.headlineLead.trim(),
+                  children: dict.site.socialCard.headlineLead.trim(),
                 },
               },
               {
@@ -573,7 +573,7 @@ async function generateOgImage(locale: Locale, dict: Dictionary) {
                           lineHeight: 1.08,
                           position: "relative",
                         },
-                        children: dict.home.hero.headlineHighlight,
+                        children: dict.site.socialCard.headlineHighlight,
                       },
                     },
                   ],

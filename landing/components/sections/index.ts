@@ -1,10 +1,8 @@
 export { Header } from "./Header";
 export { Hero } from "./Hero";
-export { Solution } from "./Solution";
+export { HowItWorks } from "./HowItWorks";
 export { Testimonials } from "./Testimonials";
-export { Features } from "./Features";
 export { Platforms } from "./Platforms";
 export { WhyFree } from "./WhyFree";
-export { FAQ } from "./FAQ";
 export { FinalCTA } from "./FinalCTA";
 export { Footer } from "./Footer";

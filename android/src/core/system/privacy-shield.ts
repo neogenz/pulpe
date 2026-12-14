@@ -1,5 +1,7 @@
 import * as ScreenCapture from "expo-screen-capture";
 
+import { ENV } from "@/core/config/env";
+
 /**
  * Keeps amounts out of the app-switcher thumbnail and out of screenshots.
  *
@@ -16,9 +18,11 @@ import * as ScreenCapture from "expo-screen-capture";
  * Not in development, where the only screens are seeded ones and the flag buys
  * nothing: it blackens `adb screencap` and every screenshot attached to a bug
  * report, so the one thing it protects on a debug build is the app from being
- * looked at.
+ * looked at. The same holds for a release build of the local environment,
+ * which only reaches the seed on localhost and is what the Play Store
+ * screenshots are taken from (scripts/store-screenshots.sh).
  */
 export function armPrivacyShield(): void {
-  if (__DEV__) return;
+  if (__DEV__ || ENV.environment === "local") return;
   void ScreenCapture.preventScreenCaptureAsync();
 }
