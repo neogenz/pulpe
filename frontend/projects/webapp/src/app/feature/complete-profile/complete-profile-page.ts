@@ -17,7 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
-import { Amount } from '@ui/amount/amount';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ErrorAlert } from '@ui/error-alert';
 import { BaseLoading } from '@ui/loading';
@@ -38,7 +38,6 @@ import {
   ANALYTICS_EVENTS,
   CURRENCY_METADATA,
   PAY_DAY_MAX,
-  hasCents,
   SUPPORTED_CURRENCIES,
   moneyDifference,
   type SupportedCurrency,
@@ -948,12 +947,10 @@ export default class CompleteProfilePage {
 
   protected formatAmount(value: number): string {
     if (!Number.isFinite(value)) return '0';
-    const locale = CURRENCY_CONFIG[this.selectedCurrency()].numberLocale;
-    const fractionDigits = hasCents(value) ? 2 : 0;
-    return value.toLocaleString(locale, {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    });
+    return formatAmountNumber(
+      value,
+      CURRENCY_CONFIG[this.selectedCurrency()].numberLocale,
+    );
   }
 
   protected labelKeyForType(type: 'income' | 'expense' | 'saving'): string {
