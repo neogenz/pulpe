@@ -49,7 +49,7 @@ it("repaints a memoized amount once amounts are hidden", async () => {
     { _layout: layoutWith(true), index: MemoizedAmountScreen },
     { initialUrl: "/" },
   );
-  expect(screen.getByTestId("amount")).toHaveTextContent("1’234.00 CHF");
+  expect(screen.getByTestId("amount")).toHaveTextContent("1’234 CHF");
 
   await act(() => toggleAmountVisibility());
 
@@ -64,5 +64,5 @@ it("keeps the stale string without the boundary, which is the bug it fixes", asy
 
   await act(() => toggleAmountVisibility());
 
-  expect(screen.getByTestId("amount")).toHaveTextContent("1’234.00 CHF");
+  expect(screen.getByTestId("amount")).toHaveTextContent("1’234 CHF");
 });

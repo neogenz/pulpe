@@ -73,9 +73,9 @@ struct BudgetLineRow: View {
 
     private var remainingAmountText: String {
         let amount = (line.kind == .expense ? consumption.available : line.amount).rounded(2)
-        guard amount != 0 else { return amount.asAdaptiveAmount(for: userSettingsStore.currency) }
+        guard amount != 0 else { return amount.asAmount(for: userSettingsStore.currency) }
         let sign = line.kind == .income ? "+" : "-"
-        return "\(sign)\(amount.absoluteValue.asAdaptiveAmount(for: userSettingsStore.currency))"
+        return "\(sign)\(amount.absoluteValue.asAmount(for: userSettingsStore.currency))"
     }
 
     private var linkedTransactions: [Transaction] {
@@ -95,10 +95,10 @@ struct BudgetLineRow: View {
         consumption: BudgetFormulas.Consumption,
         currency: SupportedCurrency
     ) -> String {
-        let spent = consumption.allocated.rounded(2).asAdaptiveCurrency(currency)
+        let spent = consumption.allocated.rounded(2).asCurrency(currency)
         let available = consumption.available.rounded(2)
         if available < 0 {
-            let overrun = (-available).asAdaptiveCurrency(currency)
+            let overrun = (-available).asCurrency(currency)
             return AppLocale.string("\(spent) dépensés · Dépassé de \(overrun)")
         }
         return AppLocale.string("\(spent) dépensés · \(Int(consumption.percentage.rounded()))% utilisé")

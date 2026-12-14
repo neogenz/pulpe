@@ -115,7 +115,7 @@ struct CreateTemplateView: View {
 
     // MARK: - Totals
 
-    /// « Disponible de départ 4'110.00 », « 6'200.00 de revenus moins 2'090.00 prévus ».
+    /// « Disponible de départ 4'110 », « 6'200 de revenus moins 2'090 prévus ».
     private var lineTotals: some View {
         let totals = calculateTotals()
         let currency = userSettingsStore.currency

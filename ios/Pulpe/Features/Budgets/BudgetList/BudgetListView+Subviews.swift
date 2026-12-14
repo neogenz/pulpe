@@ -9,7 +9,7 @@ private func availabilityLabel(
 ) -> String {
     if amountsHidden { return AppLocale.string("montant masqué") }
     guard let remaining else { return AppLocale.string("disponible non défini") }
-    return AppLocale.string("disponible \(remaining.rounded(2).asAdaptiveCurrency(currency))")
+    return AppLocale.string("disponible \(remaining.rounded(2).asCurrency(currency))")
 }
 
 // MARK: - Budget Month Row

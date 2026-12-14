@@ -32,8 +32,8 @@ struct HeroFigure: View {
     }
 
     private var figure: Text {
-        let sign = signed && amount > 0 ? "+" : ""
-        let main = Text(verbatim: sign + amount.asAdaptiveAmount(for: currency))
+        let sign = signed && amount.rounded(2) > 0 ? "+" : ""
+        let main = Text(verbatim: sign + amount.asAmount(for: currency))
             .font(PulpeTypography.dashboardHeroAmount)
             .tracking(DesignTokens.Tracking.hero)
             + Text(verbatim: " \(currency.symbol)")

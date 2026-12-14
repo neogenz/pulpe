@@ -46,7 +46,7 @@ extension GoalInfoCard where Detail == EmptyView {
     }
 }
 
-/// The grey fact row inside a state card (« À 300.00 par mois, tu finis fin décembre »).
+/// The grey fact row inside a state card (« À 300 par mois, tu finis fin décembre »).
 private struct GoalCardFactRow: View {
     let text: Text
 

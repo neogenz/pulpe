@@ -53,7 +53,7 @@ extension ReconcileCompareStepView {
     // MARK: - Other reasons
 
     /// The gap and screen the sheet opened on, handed to it as its item: a sheet built from separate
-    /// state could show the values of an earlier body (0.00 CHF on its first opening).
+    /// state could show the values of an earlier body (0 CHF on its first opening).
     struct ReasonsRequest: Identifiable {
         let id = UUID()
         let gap: Decimal

@@ -116,12 +116,12 @@ final class GoalPlanSimulatorViewModel {
     var verdictText: String {
         guard targetAmount != nil else {
             return AppLocale.string(
-                "Avec ce plan, tu auras prévu \(draft.simulatedFinal.asAdaptiveCurrency(currency))."
+                "Avec ce plan, tu auras prévu \(draft.simulatedFinal.asCurrency(currency))."
             )
         }
         guard let attained = draft.attainedPeriod else {
             let gap = draft.gapToTarget ?? 0
-            return AppLocale.string("Avec ce plan, il te manque \(gap.asAdaptiveCurrency(currency)) pour ta cible.")
+            return AppLocale.string("Avec ce plan, il te manque \(gap.asCurrency(currency)) pour ta cible.")
         }
         let label = "\(Formatters.monthNameInText(for: attained.month)) \(attained.year)"
         if let deadlinePeriod,

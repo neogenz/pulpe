@@ -100,7 +100,7 @@ struct NetWorthBreakdownCard: View {
             Text(title(of: frame.kind, name: node?.name))
                 .font(PulpeTypography.metricMini)
                 .foregroundStyle(Color.textPrimary)
-            Text((node?.value ?? 0).asCompactCurrency(currency))
+            Text((node?.value ?? 0).asCurrency(currency))
                 .font(PulpeTypography.metricMini)
                 .foregroundStyle(Color.textSecondary)
                 .sensitiveAmount()
@@ -135,7 +135,7 @@ struct NetWorthBreakdownCard: View {
                 Text(title(of: frame.kind, name: node?.name))
                     .font(PulpeTypography.metricMini)
                     .foregroundStyle(Color.textPrimary)
-                Text((node?.value ?? 0).asCompactCurrency(currency))
+                Text((node?.value ?? 0).asCurrency(currency))
                     .font(PulpeTypography.metricMini)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount()
@@ -171,12 +171,12 @@ struct NetWorthBreakdownCard: View {
     }
 
     private var totalsSentence: String {
-        let gross = totals.gross.asCompactCurrency(currency)
-        let debts = totals.debts.asCompactCurrency(currency)
+        let gross = totals.gross.asCurrency(currency)
+        let debts = totals.debts.asCurrency(currency)
         if graph.hasShortfall {
             return AppLocale.string("Ce que j'ai, \(gross), face à \(debts) dus.")
         }
-        let net = totals.net.asCompactCurrency(currency)
+        let net = totals.net.asCurrency(currency)
         // swiftlint:disable:next line_length
         return AppLocale.string("Répartition de ce que j'ai : fortune brute \(gross), partagée entre \(debts) dus et \(net) de fortune nette.")
     }
@@ -184,7 +184,7 @@ struct NetWorthBreakdownCard: View {
     /// « Ce que j'ai. Comptes, 9’170 CHF. » — the title, then one sentence per node.
     private func nodeLines(_ kind: NetWorthSankey.Kind, title: String) -> [String] {
         let lines = graph.order.compactMap { graph.nodes[$0] }.filter { $0.kind == kind }
-            .map { "\($0.name ?? ""), \($0.value.asCompactCurrency(currency))." }
+            .map { "\($0.name ?? ""), \($0.value.asCurrency(currency))." }
         return lines.isEmpty ? [] : ["\(title)."] + lines
     }
 }

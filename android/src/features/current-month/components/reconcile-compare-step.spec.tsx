@@ -108,14 +108,14 @@ it("lists the happy path's suggestions in order, each with where it comes from",
   const view = await pending;
 
   expect(view.getByTestId("reconcile-step-heading")).toHaveTextContent(
-    "home.reconcile.compare.less:100.00 CHF",
+    "home.reconcile.compare.less:100 CHF",
   );
   const rows = view.getAllByTestId("reconcile-suggestion");
   expect(rows).toHaveLength(2);
   expect(rows[0]).toHaveTextContent(
-    /Assurance.*home\.reconcile\.compare\.plannedThisMonth.*100\.00/,
+    /Assurance.*home\.reconcile\.compare\.plannedThisMonth.*100/,
   );
-  expect(rows[1]).toHaveTextContent(/Essence.*18 novembre.*60\.00/);
+  expect(rows[1]).toHaveTextContent(/Essence.*18 novembre.*60/);
   expect(view.queryByTestId("reconcile-found")).toBeNull();
 
   await fireEvent.press(rows[1]);
@@ -162,7 +162,7 @@ it("puts each amount under its words at a large font, and lets « Voir les autre
   expect(larger.getByText("Essence").props.numberOfLines).toBeUndefined();
   // Assurance, Essence: the amount stays in Essence's row.
   expect(larger.getAllByTestId("reconcile-suggestion")[1]).toHaveTextContent(
-    /Essence.*60\.00\sCHF/,
+    /Essence.*60\sCHF/,
   );
   // Not Paper's one-line button label: « Voir les 11 autres à poi… ».
   expect(
@@ -182,13 +182,13 @@ it("strikes the old figure through and shows what was found after a partial chec
   ).view;
 
   expect(view.getByTestId("reconcile-step-heading")).toHaveTextContent(
-    "home.reconcile.compare.less:40.00 CHF",
+    "home.reconcile.compare.less:40 CHF",
   );
   expect(view.getByTestId("reconcile-compared-before")).toHaveTextContent(
-    "1’050.00 CHF",
+    "1’050 CHF",
   );
   expect(view.getByTestId("reconcile-found")).toHaveTextContent(
-    "home.reconcile.compare.found:60.00 CHF",
+    "home.reconcile.compare.found:60 CHF",
   );
 });
 
@@ -240,10 +240,10 @@ it("writes an amount below zero with a true minus, as on web and iOS", () => {
 
 it("draws the note's arrow in the icon font, which Roboto lacks", async () => {
   const note = await render(
-    <Text testID="note">{arrowed("Disponible : 9.00 → 5.00", 12)}</Text>,
+    <Text testID="note">{arrowed("Disponible : 9 → 5", 12)}</Text>,
   );
   expect(note.getByTestId("note")).toHaveTextContent(
-    "Disponible : 9.00 \u{F0054} 5.00",
+    "Disponible : 9 \u{F0054} 5",
   );
   expect(arrowed("Pas de flèche", 12)).toBe("Pas de flèche");
 });
@@ -303,7 +303,7 @@ describe("more on the accounts", () => {
     ).view;
 
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
-      /^home\.reconcile\.compare\.onAccounts1’020\.00 CHF.*stillPlanned−320\.00 CHF.*toSpend700\.00 CHF$/,
+      /^home\.reconcile\.compare\.onAccounts1’020 CHF.*stillPlanned−320 CHF.*toSpend700 CHF$/,
     );
   });
 });
@@ -379,7 +379,7 @@ it("asks about less on the accounts with a true minus, as on web and iOS", async
   ).view;
 
   expect(view.getByTestId("reconcile-large-gap")).toHaveTextContent(
-    "home.reconcile.compare.largeGapQuestion:−550.00 CHF",
+    "home.reconcile.compare.largeGapQuestion:−550 CHF",
   );
 });
 
@@ -404,7 +404,7 @@ describe("with a separated account chosen", () => {
     const view = await renderStep(buildComparison(onBank)).view;
 
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
-      /^home\.reconcile\.compare\.atBank25’000\.00 CHF.*deduction:Chantier Dupont−20’000\.00 CHF.*forBudget5’000\.00 CHF.*toSpend/,
+      /^home\.reconcile\.compare\.atBank25’000 CHF.*deduction:Chantier Dupont−20’000 CHF.*forBudget5’000 CHF.*toSpend/,
     );
     expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
   });
@@ -415,7 +415,7 @@ describe("with a separated account chosen", () => {
     ).view;
 
     expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
-      /atBank22’000\.00 CHF.*−20’000\.00 CHF.*forBudget2’000\.00 CHF.*inPulpe5’000\.00 CHF/,
+      /atBank22’000 CHF.*−20’000 CHF.*forBudget2’000 CHF.*inPulpe5’000 CHF/,
     );
   });
 
@@ -429,7 +429,7 @@ describe("with a separated account chosen", () => {
     ).view;
 
     expect(view.getByTestId("reconcile-figures")).toHaveTextContent(
-      /deduction:Chantier Dupont\+500\.00 CHF.*forBudget25’500\.00 CHF/,
+      /deduction:Chantier Dupont\+500 CHF.*forBudget25’500 CHF/,
     );
   });
 });
@@ -463,7 +463,7 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
     const view = await pending;
 
     expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
-      /gapMatchesOne:Chantier Dupont\|20’000\.00\sCHF/,
+      /gapMatchesOne:Chantier Dupont\|20’000\sCHF/,
     );
     await fireEvent.press(
       view.getByText("home.reconcile.compare.gapMatchesTake"),

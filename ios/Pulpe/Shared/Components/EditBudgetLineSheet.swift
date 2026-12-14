@@ -191,7 +191,7 @@ struct EditBudgetLineSheet: View {
         budgetPeriod.map { Formatters.monthNameInText(for: $0.month) }
     }
 
-    /// « prévus en novembre · avant 600.00 »: "avant" only once the amount differs.
+    /// « prévus en novembre · avant 600 »: "avant" only once the amount differs.
     private var plannedCaption: String? {
         guard let monthName else { return nil }
         guard let amount, amount != initialAmount else {
@@ -201,7 +201,7 @@ struct EditBudgetLineSheet: View {
         return AppLocale.string("prévus en \(monthName) · avant \(before)")
     }
 
-    /// « Seul novembre change. Ton modèle garde 600.00 et la fréquence se règle là-bas. »
+    /// « Seul novembre change. Ton modèle garde 600 et la fréquence se règle là-bas. »
     private var scopeNote: String? {
         guard let monthName else { return nil }
         guard budgetLine.templateLineId != nil else { return AppLocale.string("Seul \(monthName) change.") }

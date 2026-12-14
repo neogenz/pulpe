@@ -8,8 +8,7 @@ import {
 } from "./weekly-recap";
 
 jest.mock("@/core/ui/amount-format", () => ({
-  formatCompactCurrency: (value: number, currency: string) =>
-    `${value} ${currency}`,
+  formatCurrency: (value: number, currency: string) => `${value} ${currency}`,
 }));
 
 const day = (month: number, date: number, hour = 12) =>

@@ -20,7 +20,7 @@ import { plain } from "../reconciliation";
 import { AmountButton, arrowed, money, signed } from "./reconcile-compare-step";
 
 /**
- * The narrowest a card picture sits beside the other: « ☑ Clothes 350.00 »,
+ * The narrowest a card picture sits beside the other: « ☑ Clothes 350 »,
  * the longest sample, on one line at the normal font size. Scaled with the
  * font, so a column that cannot hold it puts the pictures one under the other.
  */
@@ -289,7 +289,7 @@ export function ReconcileReasonsSheet({
       >
         {t("home.reconcile.reasons.title", {
           // A plain space before the currency: at a large font it goes to the
-          // next line, where the unbreakable « 3’500.00 CHF » would be cut.
+          // next line, where the unbreakable « 3’500 CHF » would be cut.
           amount: formatCurrency(gap, currency),
         })}
       </Text>

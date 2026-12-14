@@ -353,7 +353,6 @@ export function BudgetLineSheet({
 
       <AmountField
         key={generation}
-        isProminent
         label={
           isSpreading && spreadMode === "total"
             ? t("budgets.mutations.forecast.totalAmount")

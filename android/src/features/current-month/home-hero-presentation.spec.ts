@@ -150,7 +150,7 @@ describe("rhythmSentence", () => {
 
   it("sets the landing against what the plan kept", () => {
     expect(sentence()).toMatch(
-      /^À ce rythme, il te restera 935 CHF le 24 août au lieu des 2.?500 CHF prévus\.$/,
+      /^À ce rythme, il te restera 935\.29 CHF le 24 août au lieu des 2.?500 CHF prévus\.$/,
     );
   });
 

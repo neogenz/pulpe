@@ -333,9 +333,9 @@ Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
 ### iOS-Specific Named Rules
 
-**The Two-Decimals Rule (Budget Detail page).** On the iOS Budget Detail page, all currency amounts render with two decimals (`1'234.56 CHF`). `asCompactCurrency` (the rounded compact format) is **prohibited** in this context. Other surfaces apply the dual aggregation/ligne policy from the project's currency-formatting rule.
+**The Stable Amount Rule.** Every displayed amount, totals included, shows its cents only when it has some, all or nothing: `50 CHF`, `1'234.56 CHF`, never `50.00 CHF`, `50.5 CHF` or a total rounded to the franc. `Decimal.asAmount(for:)` decides it at the cent and every `asCurrency` / inline / signed variant builds on it, same rule as the web (`.claude/rules/03-frameworks-and-libraries/webapp-currency-formatting.md`). A condition that shows or hides an amount tests the value at the cent (`rounded(2)`), never rounded to the franc. One exception: the weekly notification's « environ X à dépenser » estimate is rounded to the franc on purpose, and its « épuisé » condition tests that same rounded figure so it never reads « environ 0 CHF », like Android.
 
-**Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount, including a one-cent gap, uses the user's currency with two decimals.
+**Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount uses the user's currency, with its cents whenever it has some, so a one-cent gap reads `0.01`.
 
 **The Hero Flat Rule.** The Budget Detail hero amount is `Manrope ExtraBold` rendered in `Color.textPrimary` (black on neutral). The hero is **flat** on the warm canvas — no surface, no border, no shadow. Color comes from the financial-state pill row beneath it, never from the hero number itself. The savings-goal detail hero obeys the same rule: the confirmed amount is `amountHero` in `Color.textPrimary`, and the only colour on it comes from the progress bar underneath.
 
@@ -482,7 +482,7 @@ families around them.
 - **Don't** write magic numeric values for visual properties. `.padding(16)`, `.cornerRadius(12)`, `.opacity(0.5)`, `lineWidth: 2`, `.easeInOut(duration: 0.3)` — all forbidden. Use the token.
 - **Don't** put `frame(minHeight: 44)` inside a Button's label — it inflates the visible background to 44pt.
 - **Don't** ship a sheet without an explicit `.presentationBackground(...)` — iOS 26 will bleed glass through it.
-- **Don't** use `asCompactCurrency` on the Budget Detail page — two decimals everywhere there.
+- **Don't** format a displayed amount with a fixed precision (`.00` forced, or rounded to the franc) — go through `asAmount` / `asCurrency`.
 - **Don't** use red except for delete and genuine errors. Overruns are ocre.
 - **Don't** use black on a button, chip or disc, dim a pointed row, or draw category icons in rows.
 - **Don't** invent new chip vocabulary — extend `PulpeChip.Style` if a new visual variant is needed.

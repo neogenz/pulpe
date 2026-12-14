@@ -76,13 +76,13 @@ extension MovementSheet {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             SavingsGoalSourceLabel(source: realization.goalSource)
             if let confirmedBalance {
-                Text("Solde actuel · \(confirmedBalance.asAdaptiveCurrency(userSettingsStore.currency))")
+                Text("Solde actuel · \(confirmedBalance.asCurrency(userSettingsStore.currency))")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .sensitiveAmount()
             }
             if let remaining = realization.remainingAmount {
-                Text("Montant restant prévu · \(remaining.asAdaptiveCurrency(userSettingsStore.currency))")
+                Text("Montant restant prévu · \(remaining.asCurrency(userSettingsStore.currency))")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .sensitiveAmount()

@@ -40,7 +40,7 @@ extension SavingsGoalDetailView {
         let changes = recoveryChanges(progress)
         let added = changes.reduce(Decimal.zero) { $0 + $1.simulatedAmount }
         return AppLocale.string(
-            "Projection après création : \((progress.displayedProjection + added).asAdaptiveCurrency(currency))"
+            "Projection après création : \((progress.displayedProjection + added).asCurrency(currency))"
         )
     }
 }

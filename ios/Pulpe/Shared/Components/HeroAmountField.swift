@@ -11,7 +11,7 @@ struct HeroAmountField<Field: Hashable>: View {
     /// Caption under the figure while it is empty ("Quel montant ?").
     var hint: String?
     var currency: SupportedCurrency = .chf
-    /// Caption under the figure once it holds an amount ("prévus en novembre · avant 600.00").
+    /// Caption under the figure once it holds an amount ("prévus en novembre · avant 600").
     var caption: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

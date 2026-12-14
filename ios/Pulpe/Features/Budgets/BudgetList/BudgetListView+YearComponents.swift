@@ -63,7 +63,7 @@ struct YearRecapCard: View {
                 + ", "
                 + (amountsHidden
                     ? AppLocale.string("montant masqué")
-                    : closingBalance.asArithmeticSignedCompactCurrency(currency))
+                    : closingBalance.asArithmeticSignedCurrency(currency))
                 + ", "
                 + sentence
         )

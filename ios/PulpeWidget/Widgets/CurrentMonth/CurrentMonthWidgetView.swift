@@ -131,7 +131,7 @@ struct CurrentMonthWidgetView: View {
                 .font(.caption2)
                 .widgetAccentable()
             if entry.hasData {
-                Text(entry.available.asCompactCurrency(entry.currency))
+                Text(entry.available.asCurrency(entry.currency))
                     .font(.headline)
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
@@ -165,7 +165,7 @@ struct CurrentMonthWidgetView: View {
                     .font(.caption2)
                     .widgetAccentable()
                 if entry.hasData {
-                    Text(entry.available.asCompactAmount(for: entry.currency))
+                    Text(entry.available.asAmount(for: entry.currency))
                         .font(.caption)
                         .fontWeight(.semibold)
                         .minimumScaleFactor(0.5)
@@ -192,7 +192,7 @@ struct CurrentMonthWidgetView: View {
         // and provides the leading icon slot. Content is text + one SF Symbol only.
         Label {
             if entry.hasData {
-                Text("\(entry.available.asCompactCurrency(entry.currency)) dispo")
+                Text("\(entry.available.asCurrency(entry.currency)) dispo")
                     .privacySensitive()
             } else {
                 Text("Ouvre Pulpe")

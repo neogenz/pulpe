@@ -1,14 +1,8 @@
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 
 import {
-  formatAdaptiveAmount,
-  formatAdaptiveCurrency,
   formatAmount,
-  formatCompactAmount,
-  formatCompactCurrency,
   formatCurrency,
-  formatSignedAdaptiveCurrency,
-  formatSignedCompactCurrency,
   formatSignedCurrency,
 } from "./amount-format";
 import {
@@ -27,48 +21,53 @@ describe("amount formatting", () => {
     expect(formatCurrency(1234.5, "CHF")).toBe("1’234.50 CHF");
   });
 
-  it("should show no centimes or both on an adaptive amount, never one", () => {
-    expect(formatSignedAdaptiveCurrency(1960, "CHF")).toBe("+1’960 CHF");
-    expect(formatSignedAdaptiveCurrency(1960.5, "CHF")).toBe("+1’960.50 CHF");
-    expect(formatSignedAdaptiveCurrency(-0.05, "CHF")).toBe("-0.05 CHF");
-  });
-
-  it("should never print a sign before a zero", () => {
-    expect(formatAdaptiveCurrency(0.3 - 0.1 - 0.2, "CHF")).toBe("0 CHF");
-    expect(formatAdaptiveCurrency(-0.004, "CHF")).toBe("0 CHF");
-    expect(formatCurrency(-0.004, "CHF")).toBe("0.00 CHF");
-    expect(formatAdaptiveCurrency(-0.4, "CHF")).toBe("-0.40 CHF");
-    expect(formatCurrency(-0.005, "CHF")).toBe("-0.01 CHF");
-    expect(formatSignedAdaptiveCurrency(0.3 - 0.2 - 0.1 + 1e-16, "CHF")).toBe(
-      "0 CHF",
-    );
-    expect(formatSignedCurrency(0.001, "CHF")).toBe("0.00 CHF");
-    expect(formatSignedCompactCurrency(0.4, "CHF")).toBe("0 CHF");
-    expect(formatSignedCompactCurrency(1e-17, "CHF")).toBe("0 CHF");
-  });
-
-  it("should print the centimes of an adaptive amount only when it has some", () => {
-    expect(formatAdaptiveAmount(4414.34, "CHF")).toBe("4’414.34");
-    expect(formatAdaptiveAmount(1960, "CHF")).toBe("1’960");
-    expect(formatAdaptiveAmount(1960.5, "CHF")).toBe("1’960.50");
-    expect(formatAdaptiveCurrency(1960.5, "CHF")).toBe("1’960.50 CHF");
-  });
-
-  it("should sign only what went up", () => {
-    expect(formatSignedCompactCurrency(120, "CHF")).toBe("+120 CHF");
-    expect(formatSignedCompactCurrency(-120, "CHF")).toBe("-120 CHF");
+  it("should show no centimes or both, never one", () => {
+    expect(formatCurrency(50, "CHF")).toBe("50 CHF");
+    expect(formatCurrency(50.5, "CHF")).toBe("50.50 CHF");
+    expect(formatAmount(1960, "CHF")).toBe("1’960");
+    expect(formatAmount(1960.5, "CHF")).toBe("1’960.50");
+    expect(formatAmount(4414.34, "CHF")).toBe("4’414.34");
+    expect(formatSignedCurrency(1960, "CHF")).toBe("+1’960 CHF");
+    expect(formatSignedCurrency(1960.5, "CHF")).toBe("+1’960.50 CHF");
+    expect(formatSignedCurrency(-0.05, "CHF")).toBe("-0.05 CHF");
   });
 
   /**
-   * The budget detail is the screen a line is edited on, and the compact
-   * formatter turned forty centimes of headroom into a hero reading "+0" — a
-   * sign with nothing after it. iOS has always used the full amount here.
+   * A total rounded to the unit hid real centimes: 3’675.02 printed 3’675, a
+   * carry-over of 0.30 printed `+0`, a hero announcing a sign and then nothing
+   * to put after it.
    */
-  it("should keep the centimes the budget detail is read for", () => {
+  it("should never round a total to the unit", () => {
+    expect(formatCurrency(3675.02, "CHF")).toBe("3’675.02 CHF");
     expect(formatAmount(0.4, "CHF")).toBe("0.40");
-    expect(formatCompactAmount(0.4, "CHF")).toBe("0");
-    expect(formatSignedCurrency(0.4, "CHF")).toBe("+0.40 CHF");
+    expect(formatSignedCurrency(0.3, "CHF")).toBe("+0.30 CHF");
     expect(formatSignedCurrency(-0.4, "CHF")).toBe("-0.40 CHF");
+  });
+
+  it("should decide the centimes at the centime, not on a float residue", () => {
+    expect(formatCurrency(112.229999, "CHF")).toBe("112.23 CHF");
+    expect(formatCurrency(50.001, "CHF")).toBe("50 CHF");
+    expect(formatCurrency(0.1 + 0.2, "CHF")).toBe("0.30 CHF");
+  });
+
+  it("should keep each currency's own separators", () => {
+    expect(formatCurrency(1960.5, "EUR")).toMatch(/^1\s960,50 €$/);
+    expect(formatCurrency(1960, "EUR")).toMatch(/^1\s960 €$/);
+  });
+
+  it("should never print a sign before a zero", () => {
+    expect(formatCurrency(0.3 - 0.1 - 0.2, "CHF")).toBe("0 CHF");
+    expect(formatCurrency(-0.004, "CHF")).toBe("0 CHF");
+    expect(formatCurrency(-0.4, "CHF")).toBe("-0.40 CHF");
+    expect(formatCurrency(-0.005, "CHF")).toBe("-0.01 CHF");
+    expect(formatSignedCurrency(0.3 - 0.2 - 0.1 + 1e-16, "CHF")).toBe("0 CHF");
+    expect(formatSignedCurrency(0.001, "CHF")).toBe("0 CHF");
+    expect(formatSignedCurrency(1e-17, "CHF")).toBe("0 CHF");
+  });
+
+  it("should sign only what went up", () => {
+    expect(formatSignedCurrency(120, "CHF")).toBe("+120 CHF");
+    expect(formatSignedCurrency(-120, "CHF")).toBe("-120 CHF");
   });
 
   it("should mask every shape once amounts are hidden", () => {
@@ -76,21 +75,15 @@ describe("amount formatting", () => {
     toggleAmountVisibility();
 
     expect(formatCurrency(1234.5, "CHF")).toBe(MASK);
-    expect(formatCompactCurrency(1234.5, "CHF")).toBe(MASK);
-    expect(formatCompactAmount(1234.5, "CHF")).toBe(MASK);
-    expect(formatSignedCompactCurrency(1234.5, "CHF")).toBe(MASK);
     expect(formatAmount(1234.5, "CHF")).toBe(MASK);
     expect(formatSignedCurrency(1234.5, "CHF")).toBe(MASK);
-    expect(formatSignedAdaptiveCurrency(1234.5, "CHF")).toBe(MASK);
-    expect(formatAdaptiveAmount(1234.5, "CHF")).toBe(MASK);
-    expect(formatAdaptiveCurrency(1234.5, "CHF")).toBe(MASK);
   });
 
   it("should come back unmasked", () => {
     toggleAmountVisibility();
     toggleAmountVisibility();
 
-    expect(formatCompactCurrency(120, "CHF")).toBe("120 CHF");
+    expect(formatCurrency(120, "CHF")).toBe("120 CHF");
   });
 });
 

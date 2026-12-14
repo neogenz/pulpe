@@ -254,7 +254,7 @@ private struct CompareScene: View {
                     .animation(timeline.animation(at: 2), value: isPlaying)
                 screen(isBank: false, label: "Déjà coché", amount: ReconcileGuideSample.pulpe, beat: 1)
             }
-            Text(AppLocale.string("\(ReconcileGuideSample.gap.asCompactAmount(for: currency)) de différence"))
+            Text(AppLocale.string("\(ReconcileGuideSample.gap.asAmount(for: currency)) de différence"))
                 .font(PulpeTypography.bodyLarge)
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, DesignTokens.Spacing.lg)

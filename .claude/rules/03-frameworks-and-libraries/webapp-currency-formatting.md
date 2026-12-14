@@ -40,7 +40,9 @@ Une clé i18n ne contient jamais `CHF`/`EUR`/`€` à côté de `{{ amount }}` :
 
 ## iOS et Android
 
-iOS garde pour l'instant la double politique (`asCompactAmount` pour les totaux, `asAmount` pour les lignes, `asAdaptiveAmount` seulement pour les états). Un même montant rond peut donc s'écrire `50 CHF` sur le web et `50.00 CHF` sur iOS. L'alignement des clients natifs se fait dans leur propre changement.
+iOS suit la même règle : `Decimal.asAmount(for:)` (`ios/Pulpe/Shared/Extensions/Decimal+Extensions.swift`) décide au centime, et `asCurrency`, `asInlineCurrency` et toutes les variantes signées s'appuient dessus. Il n'existe plus de variante compacte ni adaptative. Une précision fixe ne reste que là où le texte n'est pas un montant affiché : l'indication `0.00` d'un champ de saisie et la clé de recherche par montant (`FiltersStore+Search.swift`), qui passent par `Formatters.amountFormatter` directement. L'estimation « environ X à dépenser » de la notification hebdomadaire reste arrondie au franc, comme sur Android ; sa condition « épuisé » teste ce même chiffre arrondi, pour ne jamais écrire « environ 0 CHF ».
+
+Android suit la même règle : `formatCurrency`, `formatAmount` (sans symbole, pour un héros qui pose l'unité à part) et `formatSignedCurrency` (`android/src/core/ui/amount-format.ts`) sont adaptatifs et sont les seuls formateurs de montants ; il n'existe plus de variante compacte ni à deux décimales fixes. Gardent une précision fixe, parce qu'ils ne sont pas un montant affiché : le texte qui pré-remplit un champ de montant (`seedAmountText`), le taux de change (`toFixed(RATE_DECIMALS)`), les pourcentages et la recherche par montant des filtres du budget (`toFixed(2)`). Les montants d'exemple des guides, jamais masqués, ont leur propre `Intl.NumberFormat` : `plain` (`reconciliation.ts`, adaptatif) et `figure` (`separated-guide-sheet.tsx`, entiers). L'estimation « environ X à dépenser » de la notification hebdomadaire reste arrondie à l'unité, comme sur iOS. Le champ de montant (`AmountField`) garde la taille et la graisse du champ Material, comme le champ de montant du web.
 
 ## Reference
 
