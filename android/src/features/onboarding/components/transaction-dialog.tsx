@@ -72,7 +72,6 @@ export function TransactionDialog({
       }
     >
       <AmountField
-        isProminent
         label={t("onboarding.transaction.monthlyAmount")}
         amount={amount}
         currency={currency}

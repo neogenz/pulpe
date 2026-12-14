@@ -8,7 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCompactAmount } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { HeroFigure, HeroProgress } from "@/core/ui/hero";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
@@ -40,7 +40,7 @@ export function GoalProgressCard({
       <View style={styles.identity}>
         <HeroFigure
           eyebrow={t("goals.progress.saved")}
-          amount={formatCompactAmount(progress.confirmed, currency)}
+          amount={formatAmount(progress.confirmed, currency)}
           currency={CURRENCY_METADATA[currency].symbol}
         />
         {presentation.caption !== null && (

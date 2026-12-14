@@ -67,7 +67,7 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    const line = view.getByText("Chantier Dupont : 20’000.00 → -5’000.00");
+    const line = view.getByText("Chantier Dupont : 20’000 → -5’000");
     expect(inkOf(line)).toBe(FINANCIAL_COLORS.light.overBudget);
   });
 
@@ -82,7 +82,7 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    const line = view.getByText("Chantier Dupont : 20’000.00 → 19’920.00");
+    const line = view.getByText("Chantier Dupont : 20’000 → 19’920");
     expect(inkOf(line)).toBeUndefined();
   });
 
@@ -97,9 +97,7 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expect(
-      view.getByText(/^Chantier Lyon : 1\s000,00\s€ → 790,00\s€$/),
-    ).toBeTruthy();
+    expect(view.getByText(/^Chantier Lyon : 1\s000\s€ → 790\s€$/)).toBeTruthy();
   });
 
   it("CA26 says what is left owed on a debt", async () => {
@@ -113,9 +111,7 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expect(
-      view.getByText("Reste dû sur Carte pro : 0.00 → 300.00"),
-    ).toBeTruthy();
+    expect(view.getByText("Reste dû sur Carte pro : 0 → 300")).toBeTruthy();
   });
 
   it("CA28 is read by the screen reader as one label", async () => {
@@ -131,7 +127,7 @@ describe("the account lines of the impact block", () => {
 
     expect(
       view.getByLabelText(
-        "Ton disponible ne bouge pas. Chantier Dupont, avant 20’000.00, après 19’920.00.",
+        "Ton disponible ne bouge pas. Chantier Dupont, avant 20’000, après 19’920.",
       ).props.accessible,
     ).toBe(true);
   });

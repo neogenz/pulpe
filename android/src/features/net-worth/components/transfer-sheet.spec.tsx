@@ -213,8 +213,8 @@ describe("noting a transfer (CA2)", () => {
     await fireEvent.changeText(amountField(view), "600");
 
     expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000.00 → 4’400.00")).toBeTruthy();
-    expect(view.getByText("Revolut : 200.00 → 800.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 5’000 → 4’400")).toBeTruthy();
+    expect(view.getByText("Revolut : 200 → 800")).toBeTruthy();
 
     await fireEvent.press(view.getByText("Noter le virement"));
 
@@ -298,11 +298,9 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
       view.getByDisplayValue("Virement vers Chantier Dupont"),
     ).toBeTruthy();
     expect(view.getByText("Budget · novembre 2026")).toBeTruthy();
-    expect(view.getByText("Ton disponible baisse de 4’500.00")).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000.00 → 500.00")).toBeTruthy();
-    expect(
-      view.getByText("Chantier Dupont : 20’000.00 → 24’500.00"),
-    ).toBeTruthy();
+    expect(view.getByText("Ton disponible baisse de 4’500")).toBeTruthy();
+    expect(view.getByText("Compte courant : 5’000 → 500")).toBeTruthy();
+    expect(view.getByText("Chantier Dupont : 20’000 → 24’500")).toBeTruthy();
 
     await fireEvent.press(view.getByText("Dépense"));
     await fireEvent.changeText(
@@ -612,7 +610,7 @@ describe("the day (CA10)", () => {
     expect(
       view.getByText("Revolut : déjà compris dans ta saisie du 11 novembre"),
     ).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000.00 → 4’400.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 5’000 → 4’400")).toBeTruthy();
 
     await fireEvent.press(view.getByText("Noter le virement"));
 
@@ -663,8 +661,8 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
     expect(view.getByDisplayValue("600")).toBeTruthy();
     await fireEvent.changeText(amountField(view), "700");
 
-    expect(view.getByText("Compte courant : 4’400.00 → 4’300.00")).toBeTruthy();
-    expect(view.getByText("Revolut : 800.00 → 900.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 4’400 → 4’300")).toBeTruthy();
+    expect(view.getByText("Revolut : 800 → 900")).toBeTruthy();
     await fireEvent.press(view.getByText("Enregistrer"));
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
@@ -687,8 +685,8 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
 
     expect(await view.findByText("Supprimer ce virement ?")).toBeTruthy();
     expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
-    expect(view.getByText("Compte courant : 4’300.00 → 5’000.00")).toBeTruthy();
-    expect(view.getByText("Revolut : 900.00 → 200.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 4’300 → 5’000")).toBeTruthy();
+    expect(view.getByText("Revolut : 900 → 200")).toBeTruthy();
     expect(mockDelete.mutateAsync).not.toHaveBeenCalled();
 
     await fireEvent.press(view.getByText("Supprimer le virement"));
@@ -733,10 +731,8 @@ describe("a « Création de … » line (CA14, CA15)", () => {
       disabled: true,
     });
     await fireEvent.changeText(amountField(view), "3500");
-    expect(view.getByText("Compte courant : 2’000.00 → 1’500.00")).toBeTruthy();
-    expect(
-      view.getByText("Chantier Martin : 3’000.00 → 3’500.00"),
-    ).toBeTruthy();
+    expect(view.getByText("Compte courant : 2’000 → 1’500")).toBeTruthy();
+    expect(view.getByText("Chantier Martin : 3’000 → 3’500")).toBeTruthy();
     await fireEvent.press(view.getByText("Enregistrer"));
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
@@ -756,8 +752,8 @@ describe("a « Création de … » line (CA14, CA15)", () => {
     await fireEvent.press(view.getByText("Supprimer la ligne"));
 
     expect(await view.findByText("Supprimer cette ligne ?")).toBeTruthy();
-    expect(view.getByText("Compte courant : 2’000.00 → 5’000.00")).toBeTruthy();
-    expect(view.getByText("Chantier Martin : 3’000.00 → 0.00")).toBeTruthy();
+    expect(view.getByText("Compte courant : 2’000 → 5’000")).toBeTruthy();
+    expect(view.getByText("Chantier Martin : 3’000 → 0")).toBeTruthy();
   });
 });
 

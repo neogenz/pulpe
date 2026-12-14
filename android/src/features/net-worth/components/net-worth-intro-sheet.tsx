@@ -16,7 +16,7 @@ import Animated, {
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { Card } from "@/core/ui/card";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -164,7 +164,7 @@ function sceneLabel(
   currency: SupportedCurrency,
   t: ReturnType<typeof useTranslation>["t"],
 ): string {
-  const money = (value: number) => formatCompactCurrency(value, currency);
+  const money = (value: number) => formatCurrency(value, currency);
   return t(`netWorth.intro.steps.${step}.scene`, {
     gross: money(TOTALS.gross),
     debt: money(INTRO_SAMPLE.debt),
@@ -248,7 +248,7 @@ function OverviewScene({ currency }: { currency: SupportedCurrency }) {
   const total = useCountUp(0, TOTALS.gross, BEAT_MS * 4);
   return (
     <>
-      <Amount size="hero">{formatCompactCurrency(total, currency)}</Amount>
+      <Amount size="hero">{formatCurrency(total, currency)}</Amount>
       {INTRO_SAMPLE.assets.map((line, index) => (
         <ScatteredRow
           key={line.labelKey}
@@ -285,7 +285,7 @@ function ScatteredRow({
       <Text variant="bodyLarge" style={styles.grow} numberOfLines={1}>
         {t(labelKey)}
       </Text>
-      <Amount size="row">{formatCompactCurrency(value, currency)}</Amount>
+      <Amount size="row">{formatCurrency(value, currency)}</Amount>
     </Animated.View>
   );
 }
@@ -315,9 +315,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
         <Text variant="bodyLarge" style={styles.grow}>
           {t("netWorth.have")}
         </Text>
-        <Amount size="row">
-          {formatCompactCurrency(TOTALS.gross, currency)}
-        </Amount>
+        <Amount size="row">{formatCurrency(TOTALS.gross, currency)}</Amount>
       </Animated.View>
       <Animated.View style={[styles.row, owe]}>
         <View style={[styles.dot, { backgroundColor: financial.overBudget }]} />
@@ -328,7 +326,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           </Text>
         </Text>
         <Amount size="row" tone="overBudget">
-          {`−${formatCompactCurrency(INTRO_SAMPLE.debt, currency)}`}
+          {`−${formatCurrency(INTRO_SAMPLE.debt, currency)}`}
         </Amount>
       </Animated.View>
       <View style={[styles.bar, { backgroundColor: theme.colors.primary }]}>
@@ -354,7 +352,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           variant="headlineMedium"
           style={[styles.netAmount, { color: theme.colors.onPrimary }]}
         >
-          {formatCompactCurrency(net, currency)}
+          {formatCurrency(net, currency)}
         </Text>
       </Animated.View>
     </>
@@ -393,7 +391,7 @@ function UpdateScene({ currency }: { currency: SupportedCurrency }) {
 
   return (
     <>
-      <Amount size="hero">{formatCompactCurrency(net, currency)}</Amount>
+      <Amount size="hero">{formatCurrency(net, currency)}</Amount>
       <View style={[styles.row, styles.updated, { backgroundColor: v2.sunk }]}>
         <SampleIcon icon="piggy-bank-outline" />
         <View style={styles.grow}>
@@ -411,7 +409,7 @@ function UpdateScene({ currency }: { currency: SupportedCurrency }) {
             )}
           </Text>
         </View>
-        <Amount size="row">{formatCompactCurrency(savings, currency)}</Amount>
+        <Amount size="row">{formatCurrency(savings, currency)}</Amount>
         <Animated.View
           style={[
             styles.pencil,
@@ -432,10 +430,7 @@ function UpdateScene({ currency }: { currency: SupportedCurrency }) {
         <Icon source="swap-vertical" size={ICON_SIZE.sm} color={v2.accentInk} />
         <Text variant="bodyMedium" style={styles.grow}>
           {t("netWorth.intro.budgetHint", {
-            amount: formatCompactCurrency(
-              INTRO_SAMPLE.budgetSuggestion,
-              currency,
-            ),
+            amount: formatCurrency(INTRO_SAMPLE.budgetSuggestion, currency),
           })}
         </Text>
       </Animated.View>

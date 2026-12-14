@@ -109,11 +109,11 @@ describe("what moved since my last entry (PUL-377)", () => {
     latestRecordedAt: "2026-11-24T08:00:00.000Z",
   };
 
-  it("CA9 says +500.00 CHF since the entry of the day, signed", async () => {
+  it("CA9 says +500 CHF since the entry of the day, signed", async () => {
     const view = await card([{}, {}, livretMoved]);
 
     expect(
-      view.getByText("+500.00 CHF depuis ta saisie du 24 novembre"),
+      view.getByText("+500 CHF depuis ta saisie du 24 novembre"),
     ).toBeTruthy();
   });
 
@@ -273,7 +273,7 @@ describe("a row at large text", () => {
       mockFontScale = fontScale;
       const view = await card();
       const name = view.getByText("Compte courant");
-      const value = view.getByText(/^5.000\.00 CHF$/);
+      const value = view.getByText(/^5.000 CHF$/);
       const stacked = fontScale >= 1.5;
 
       expect(name.props.numberOfLines).toBe(stacked ? undefined : 2);

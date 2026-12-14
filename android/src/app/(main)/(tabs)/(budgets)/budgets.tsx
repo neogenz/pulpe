@@ -24,10 +24,7 @@ import {
 } from "@/core/user-settings/user-settings-queries";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import {
-  formatAmount,
-  formatSignedAdaptiveCurrency,
-} from "@/core/ui/amount-format";
+import { formatAmount, formatSignedCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
 import {
   ContentZone,
@@ -639,7 +636,7 @@ function BudgetRow({
               { color: amountColor },
             ]}
           >
-            {formatSignedAdaptiveCurrency(remaining, currency)}
+            {formatSignedCurrency(remaining, currency)}
           </Text>
           {/* A closed month is a record, so its amount stands alone. */}
           {!isPast && budget.remaining != null && (

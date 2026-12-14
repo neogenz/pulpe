@@ -126,7 +126,7 @@ describe("row presentation", () => {
     it("says what moved since the entry, signed, with its date", () => {
       expect(movedSinceEntry(asset(livret))).toBe(500);
       expect(entryCaption(asset(livret), "fr", t, undefined, now)).toBe(
-        "+500.00 CHF depuis ta saisie du 24\u00a0novembre",
+        "+500 CHF depuis ta saisie du 24\u00a0novembre",
       );
     });
 
@@ -138,7 +138,7 @@ describe("row presentation", () => {
         latestValue: 7700,
       });
       expect(entryCaption(leasing, "fr", t, "Leasing", now)).toBe(
-        "Leasing · \u2212300.00 CHF depuis ta saisie du 24\u00a0novembre",
+        "Leasing · \u2212300 CHF depuis ta saisie du 24\u00a0novembre",
       );
     });
 
@@ -166,8 +166,8 @@ describe("row presentation", () => {
       expect(formatEntryDate("2025-11-03T10:00:00.000Z", "fr", now)).toBe(
         "3\u00a0novembre\u00a02025",
       );
-      expect(signedAmount(-250, "CHF", false)).toBe("\u2212250.00 CHF");
-      expect(signedAmount(400, "CHF", false)).toBe("400.00 CHF");
+      expect(signedAmount(-250, "CHF", false)).toBe("\u2212250 CHF");
+      expect(signedAmount(400, "CHF", false)).toBe("400 CHF");
     });
   });
 

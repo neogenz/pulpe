@@ -101,9 +101,9 @@ it("lists each account with its current value, unchecked at first", async () => 
   expect(view.getByText("home.reconcile.separated.title")).toBeTruthy();
   expect(view.getByText("home.reconcile.separated.hint")).toBeTruthy();
   expect(view.getByText("Chantier Dupont")).toBeTruthy();
-  expect(view.getByText(/20’000\.00/)).toBeTruthy();
+  expect(view.getByText(/20’000/)).toBeTruthy();
   expect(view.getByText("Compte commun")).toBeTruthy();
-  expect(view.getByText(/3’000\.00/)).toBeTruthy();
+  expect(view.getByText(/3’000/)).toBeTruthy();
   expect(view.getAllByTestId("box:unchecked")).toHaveLength(2);
 });
 
@@ -119,7 +119,7 @@ it("writes an overdrawn account with the true minus of the comparison", async ()
     />,
   );
 
-  expect(view.getByText(/^−500\.00/)).toBeTruthy();
+  expect(view.getByText(/^−500/)).toBeTruthy();
 });
 
 it("checks and unchecks an account, and closes on « OK »", async () => {

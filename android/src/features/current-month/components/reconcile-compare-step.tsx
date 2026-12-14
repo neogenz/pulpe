@@ -447,7 +447,7 @@ export function ReconcileCompareStep({
           <Text variant="titleMedium" textBreakStrategy="balanced">
             {t("home.reconcile.compare.smallGapQuestion")}
           </Text>
-          {/* A café paid 3.80 and noted 3.00, or the reverse: a sample, never masked. */}
+          {/* A café paid 3.80 and noted 3, or the reverse: a sample, never masked. */}
           <Text variant="bodyMedium" style={muted}>
             {t("home.reconcile.compare.smallGapSample", {
               paid: plain(gap < 0 ? 3.8 : 3, currency),

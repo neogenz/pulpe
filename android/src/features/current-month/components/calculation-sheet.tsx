@@ -189,7 +189,7 @@ export function CalculationSheet({
 }
 
 /**
- * `+6’200.00` / `−4’197.00` / `0.00`: a line of a formula, signed by its own
+ * `+6’200` / `−4’197.50` / `0`: a line of a formula, signed by its own
  * value and written without the unit the figure above already carries. No sign
  * while masked: `+•••` still says which way the line goes.
  */

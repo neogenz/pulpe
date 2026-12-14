@@ -4,7 +4,7 @@ import type {
 } from "pulpe-shared";
 import type { TranslateOptions } from "i18n-js";
 
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
 
 import { chartPlan, chartProjection } from "./balance-chart-scale";
@@ -73,7 +73,7 @@ export function scrubEyebrow(
     ? t(`home.hero.scrub.${lead}`, { date })
     : t(`home.hero.scrub.${lead}WithPlan`, {
         date,
-        amount: formatCompactCurrency(reading.plan, currency),
+        amount: formatCurrency(reading.plan, currency),
       });
 }
 

@@ -3,7 +3,7 @@ import type { SupportedCurrency } from "pulpe-shared";
 import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 interface SavingsDoneCardProps {
@@ -24,7 +24,7 @@ export function SavingsDoneCard({
 }: SavingsDoneCardProps) {
   const financial = useFinancialColors();
   const { t } = useTranslation();
-  const formatted = formatCompactCurrency(amount, currency);
+  const formatted = formatCurrency(amount, currency);
 
   return (
     <LedgerCard>

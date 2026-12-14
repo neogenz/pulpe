@@ -622,11 +622,11 @@ describe("Compte d'en face (PUL-392)", () => {
     await fill(view, 1500, "Ma part");
     await pickCounterpart(view, COMPTE_COMMUN);
 
-    const block = view.getByLabelText(/avant 5’000.00, après 3’500.00/);
+    const block = view.getByLabelText(/avant 5’000, après 3’500/);
     const reading = block.props.accessibilityLabel as string;
-    expect(reading).toMatch(/6’000.00, 4’500.00/);
+    expect(reading).toMatch(/6’000, 4’500/);
     expect(reading.indexOf("Compte courant")).toBeLessThan(
-      reading.indexOf("Compte commun, avant 4’000.00, après 5’500.00"),
+      reading.indexOf("Compte commun, avant 4’000, après 5’500"),
     );
   });
 
@@ -731,7 +731,7 @@ describe("Compte d'en face (PUL-392)", () => {
     await pickCounterpart(view, COMPTE_COMMUN);
     expect(
       view.getByText(
-        "Si ces 1’500.00 paient un loyer ou des courses, c'est une Dépense.",
+        "Si ces 1’500 paient un loyer ou des courses, c'est une Dépense.",
       ),
     ).toBeTruthy();
 
