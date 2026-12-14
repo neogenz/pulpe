@@ -1,9 +1,4 @@
-import {
-  DatePipe,
-  formatDate,
-  formatNumber,
-  NgTemplateOutlet,
-} from '@angular/common';
+import { DatePipe, formatDate, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,7 +22,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
   formatBudgetPeriod,
-  hasCents,
   type SavingsGoalContribution,
   type SavingsGoalPlanMonth,
   type SavingsGoalPlannedWithdrawal,
@@ -38,6 +32,7 @@ import {
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import {
   buildGoalMonthTimeline,
   type GoalMonthEntry,
@@ -78,6 +73,7 @@ const SKELETON =
     RouterLink,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
   ],
   providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -179,13 +175,22 @@ const SKELETON =
                     class="ph-no-capture text-right text-body-medium font-semibold tabular-nums sm:hidden max-sm:col-start-2 max-sm:row-start-1"
                   >
                     @if (m.realAmount !== null && m.amount !== null) {
-                      {{ m.realAmount | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="m.realAmount"
+                        [currency]="currency()"
+                      />
                       /
                     }
                     @if (m.amount !== null) {
-                      {{ m.amount | appCurrency: currency() : '1.0-2' }}
+                      <pulpe-amount
+                        [value]="m.amount"
+                        [currency]="currency()"
+                      />
                     } @else if (m.status === 'withdrawnSoFar') {
-                      {{ -m.withdrawn | appCurrency: currency() : '1.0-2' }}
+                      <pulpe-amount
+                        [value]="-m.withdrawn"
+                        [currency]="currency()"
+                      />
                     } @else {
                       &mdash;
                     }
@@ -351,7 +356,10 @@ const SKELETON =
                           class="ph-no-capture text-body-medium font-semibold tabular-nums"
                           [class.text-financial-savings]="m.isAdjusted"
                         >
-                          {{ m.amount | appCurrency: currency() : '1.0-2' }}
+                          <pulpe-amount
+                            [value]="m.amount"
+                            [currency]="currency()"
+                          />
                         </span>
                         <mat-icon
                           class="text-base! w-auto! h-auto! leading-none ml-1"
@@ -364,7 +372,10 @@ const SKELETON =
                         [class.text-financial-savings]="m.isAdjusted"
                         [attr.aria-label]="lockedAmountLabel(m)"
                       >
-                        {{ m.amount | appCurrency: currency() : '1.0-2' }}
+                        <pulpe-amount
+                          [value]="m.amount"
+                          [currency]="currency()"
+                        />
                       </span>
                     }
                   </div>
@@ -374,7 +385,10 @@ const SKELETON =
                     [attr.aria-label]="lockedAmountLabel(m)"
                   >
                     @if (m.amount !== null) {
-                      {{ m.amount | appCurrency: currency() : '1.0-2' }}
+                      <pulpe-amount
+                        [value]="m.amount"
+                        [currency]="currency()"
+                      />
                     } @else {
                       &mdash;
                     }
@@ -384,10 +398,16 @@ const SKELETON =
                   >
                     @if (m.status === 'withdrawnSoFar') {
                       <span data-testid="goal-plan-row-withdrawn">
-                        {{ -m.withdrawn | appCurrency: currency() : '1.0-2' }}
+                        <pulpe-amount
+                          [value]="-m.withdrawn"
+                          [currency]="currency()"
+                        />
                       </span>
                     } @else if (m.realAmount !== null) {
-                      {{ m.realAmount | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="m.realAmount"
+                        [currency]="currency()"
+                      />
                     } @else {
                       <span class="font-normal text-on-surface-variant"
                         >&mdash;</span
@@ -411,7 +431,10 @@ const SKELETON =
                       'savingsGoals.plan.balanceShort' | transloco
                     }}</span>
                     <span class="ph-no-capture">
-                      {{ m.balance | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="m.balance"
+                        [currency]="currency()"
+                      />
                     </span>
                   }
                 </span>
@@ -495,7 +518,10 @@ const SKELETON =
                         <span
                           class="ph-no-capture text-body-medium font-medium tabular-nums"
                         >
-                          {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                          <pulpe-amount
+                            [value]="tx.amount"
+                            [currency]="currency()"
+                          />
                         </span>
                       </div>
                     }
@@ -533,10 +559,10 @@ const SKELETON =
                 <span
                   class="ph-no-capture text-right text-body-medium font-semibold tabular-nums sm:hidden max-sm:col-start-2 max-sm:row-start-1"
                 >
-                  {{
-                    -(w.realized ?? w.planned ?? 0)
-                      | appCurrency: currency() : '1.0-2'
-                  }}
+                  <pulpe-amount
+                    [value]="-(w.realized ?? w.planned ?? 0)"
+                    [currency]="currency()"
+                  />
                 </span>
                 <span
                   class="flex min-w-0 flex-col max-sm:col-start-1 max-sm:row-start-2"
@@ -561,9 +587,7 @@ const SKELETON =
                         'savingsGoals.detail.withdrawalRemainingShort'
                           | transloco
                             : {
-                                amount:
-                                  (w.remaining
-                                  | appCurrency: currency() : '1.0-2'),
+                                amount: (w.remaining | appCurrency: currency()),
                               }
                       }}</span>
                     }
@@ -573,7 +597,10 @@ const SKELETON =
                   class="ph-no-capture hidden sm:block text-right text-body-medium tabular-nums text-on-surface-variant"
                 >
                   @if (w.planned !== null) {
-                    {{ -w.planned | appCurrency: currency() : '1.0-2' }}
+                    <pulpe-amount
+                      [value]="-w.planned"
+                      [currency]="currency()"
+                    />
                   } @else {
                     &mdash;
                   }
@@ -582,7 +609,10 @@ const SKELETON =
                   class="ph-no-capture hidden sm:block text-right text-body-medium font-semibold tabular-nums"
                 >
                   @if (w.realized !== null) {
-                    {{ -w.realized | appCurrency: currency() : '1.0-2' }}
+                    <pulpe-amount
+                      [value]="-w.realized"
+                      [currency]="currency()"
+                    />
                   } @else {
                     <span class="font-normal text-on-surface-variant"
                       >&mdash;</span
@@ -597,7 +627,10 @@ const SKELETON =
                       'savingsGoals.plan.balanceShort' | transloco
                     }}</span>
                     <span class="ph-no-capture">
-                      {{ w.balance | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="w.balance"
+                        [currency]="currency()"
+                      />
                     </span>
                   } @else {
                     &mdash;
@@ -841,11 +874,7 @@ export class GoalMonthTimeline {
       );
     }
     if (!row.isChecked || row.amount === null) return null;
-    const amount = `${formatNumber(
-      row.amount,
-      this.#appLocale,
-      hasCents(row.amount) ? '1.2-2' : '1.0-0',
-    )} ${this.currency()}`;
+    const amount = `${formatAmountNumber(row.amount, this.#appLocale)} ${this.currency()}`;
     return this.#transloco.translate('savingsGoals.detail.lockedAmountAria', {
       amount,
     });
@@ -875,7 +904,7 @@ export class GoalMonthTimeline {
 
   protected withdrawalAria(row: GoalWithdrawalEntry): string {
     const money = (amount: number) =>
-      this.#currencyPipe.transform(amount, this.currency(), '1.2-2') ?? '';
+      this.#currencyPipe.transform(amount, this.currency()) ?? '';
     if (row.source === 'planOnly') {
       return this.#transloco.translate(
         'savingsGoals.detail.withdrawalPlanOnlyAria',

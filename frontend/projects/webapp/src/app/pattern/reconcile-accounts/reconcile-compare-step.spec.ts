@@ -36,7 +36,7 @@ const PHARMACIE = createMockTransaction({
   transactionDate: '2026-11-19T10:00:00+01:00',
 });
 
-// Pulpe holds 1 050.00 checked, the accounts 950.00: 100.00 to find.
+// Pulpe holds 1 050 checked, the accounts 950: 100 to find.
 function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
   return {
     onAccountsCents: 95_000,
@@ -62,8 +62,8 @@ function input(overrides: Partial<ComparisonInput> = {}): ComparisonInput {
   };
 }
 
-// PUL-391: the bank holds 25 000.00, Pulpe has 5 000.00 checked, and Chantier
-// Dupont (20 000.00) sits on the same bank account.
+// PUL-391: the bank holds 25 000, Pulpe has 5 000 checked, and Chantier
+// Dupont (20 000) sits on the same bank account.
 const CHANTIER = {
   id: 'chantier',
   name: 'Chantier Dupont',
@@ -115,7 +115,7 @@ const SEPARATED = {
   available: 5_000,
 } as const;
 
-// Accounts 6 000.00 above Pulpe: no expense of the month can explain money that came in.
+// Accounts 6 000 above Pulpe: no expense of the month can explain money that came in.
 const SIX_THOUSAND_MORE = { onAccountsCents: 705_000 };
 
 describe('suggestionList', () => {
@@ -192,7 +192,7 @@ describe('buildComparison', () => {
     );
   });
 
-  it('should rank the month items that close a gap of 100.00', () => {
+  it('should rank the month items that close a gap of 100', () => {
     const view = buildComparison(input());
 
     expect(view.gap).toBe(-100);
@@ -293,10 +293,10 @@ describe('buildComparison', () => {
     ).toEqual([['Pharmacie', true]]);
   });
 
-  // Same rule as iOS `found(gap:totalCents:)`: accounts 1 000.00, Pulpe 950.00 before the checks.
+  // Same rule as iOS `found(gap:totalCents:)`: accounts 1 000, Pulpe 950 before the checks.
   it.each([
-    { compared: 1100, found: 0 }, // the gap grew from 50.00 to 100.00
-    { compared: 980, found: 30 }, // the gap shrank from 50.00 to 20.00
+    { compared: 1100, found: 0 }, // the gap grew from 50 to 100
+    { compared: 980, found: 30 }, // the gap shrank from 50 to 20
   ])(
     'should count as found only what brought the gap nearer zero ($compared => $found)',
     ({ compared, found }) => {
@@ -371,7 +371,7 @@ describe('buildComparison', () => {
     expect(buildComparison(input({ budgetLines: [epargne] })).hasSaving).toBe(
       true,
     );
-    // 300.00 would cross the 100.00 gap: not shown, so not spoken of.
+    // 300 would cross the 100 gap: not shown, so not spoken of.
     expect(
       buildComparison(input({ budgetLines: [{ ...epargne, amount: 300 }] }))
         .hasSaving,
@@ -595,7 +595,7 @@ describe('ReconcileCompareStep', () => {
     const { host, text } = await render(input());
 
     expect(text('reconcile-step-heading')).toEqual([
-      'Tes comptes ont 100.00 CHF de moins que Pulpe',
+      'Tes comptes ont 100 CHF de moins que Pulpe',
     ]);
     expect(text('reconcile-suggestion-detail')).toEqual([
       'Prévue ce mois',
@@ -630,7 +630,7 @@ describe('ReconcileCompareStep', () => {
       input({ onAccountsCents: 105_240, isDismissed: true }),
     );
     expect(small.text('reconcile-small-gap')[0]).toContain(
-      'Café · payé 3.00 · noté 3.80',
+      'Café · payé 3 · noté 3.80',
     );
   });
 
@@ -765,7 +765,7 @@ describe('ReconcileCompareStep', () => {
       input({ onAccountsCents: 93_000, isDismissed: true }),
     );
     expect(masked(large.host, 'reconcile-large-gap')).toHaveLength(1);
-    expect(masked(large.host, 'reconcile-large-gap')[0]).toContain('120.00');
+    expect(masked(large.host, 'reconcile-large-gap')[0]).toContain('120');
     expect(unmasked(large.host, '[data-testid="reconcile-large-gap"]')).toBe(
       true,
     );
@@ -781,12 +781,12 @@ describe('ReconcileCompareStep', () => {
       }),
     );
 
-    expect(text('reconcile-compared-before')).toEqual(['1’050.00 CHF']);
-    expect(text('reconcile-found')).toEqual(['60.00 CHF trouvés']);
-    expect(text('reconcile-step-heading')[0]).toContain('40.00');
+    expect(text('reconcile-compared-before')).toEqual(['1’050 CHF']);
+    expect(text('reconcile-found')).toEqual(['60 CHF trouvés']);
+    expect(text('reconcile-step-heading')[0]).toContain('40');
   });
 
-  // A screen reader hears « 990.00 CHF au lieu de 1 050.00 CHF », never two bare amounts.
+  // A screen reader hears « 990 CHF au lieu de 1 050 CHF », never two bare amounts.
   it('should read the old figure after the new one, as « au lieu de »', async () => {
     const { host, text } = await render(
       input({
@@ -829,7 +829,7 @@ describe('ReconcileCompareStep', () => {
     });
 
     expect(text('reconcile-remove-owe-button')).toEqual([
-      'Retirer « Je dois 800.00 CHF »',
+      'Retirer « Je dois 800 CHF »',
     ]);
     // Only the amount is masked, inside one inline run: the button's flex
     // layout would otherwise drop the space before it.
@@ -847,11 +847,11 @@ describe('ReconcileCompareStep', () => {
 
     expect(text('reconcile-step-heading')).toEqual(['Pareil des deux côtés']);
     expect(host.querySelector('[data-testid="reconcile-figures"]')).toBeNull();
-    expect(text('reconcile-matched')[0]).toContain('Encore prévu −150.00');
-    expect(text('reconcile-matched')[0]).toContain('À dépenser ce mois 900.00');
+    expect(text('reconcile-matched')[0]).toContain('Encore prévu −150');
+    expect(text('reconcile-matched')[0]).toContain('À dépenser ce mois 900');
   });
 
-  // Accounts 1 020.00 = 1 020.00 checked; 700.00 left to spend.
+  // Accounts 1 020 = 1 020 checked; 700 left to spend.
   it('should start the matched card from the accounts figure, unsigned', async () => {
     const { host } = await render(
       input({
@@ -954,7 +954,7 @@ describe('ReconcileCompareStep', () => {
     );
     expect(
       host.querySelector('[data-testid="reconcile-large-gap"]')?.textContent,
-    ).toContain('Tu vois +800.00');
+    ).toContain('Tu vois +800');
     host
       .querySelector<HTMLElement>('[data-testid="reconcile-card-owe-button"]')
       ?.click();
@@ -1090,7 +1090,7 @@ describe('the gap equals a separated account (PUL-391)', () => {
       const view = await show(1);
 
       expect(view.line).toContain(
-        'Chantier Dupont vaut 20’000.00 CHF : son argent est sur ce compte ? Oui, le retirer',
+        'Chantier Dupont vaut 20’000 CHF : son argent est sur ce compte ? Oui, le retirer',
       );
       view.button?.click();
       expect(view.taken).toEqual(['chantier']);

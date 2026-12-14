@@ -52,6 +52,7 @@ import { readNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
+import { Amount } from '@ui/amount/amount';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
 import { ReconcileGuide } from './reconcile-guide';
@@ -171,6 +172,7 @@ type Step = 1 | 2;
 @Component({
   selector: 'pulpe-reconcile-accounts-dialog',
   imports: [
+    Amount,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,

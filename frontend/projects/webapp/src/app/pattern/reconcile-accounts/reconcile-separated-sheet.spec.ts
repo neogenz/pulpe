@@ -61,14 +61,14 @@ describe('ReconcileSeparatedSheet', () => {
       "Choisis ceux dont l'argent est sur un compte que tu compares.",
     );
     expect(view.host.textContent).toContain('Chantier Dupont');
-    expect(view.host.textContent).toContain('20’000.00');
+    expect(view.host.textContent).toContain('20’000');
     const input = view.options()[0];
     expect(input.getAttribute('aria-label')).toBeNull();
     const amount = view.host.querySelector(
       `#${input.getAttribute('aria-describedby')}`,
     );
     expect(amount?.classList).toContain('ph-no-capture');
-    expect(amount?.textContent).toContain('20’000.00');
+    expect(amount?.textContent).toContain('20’000');
   });
 
   it('should tick and untick, closing with the ticked accounts', async () => {

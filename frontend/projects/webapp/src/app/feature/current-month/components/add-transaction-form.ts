@@ -120,7 +120,7 @@ interface AddTransactionModel {
                 (click)="selectPredefinedAmount(amount)"
                 class="min-h-11 min-w-0 whitespace-nowrap px-2! tabular-nums transition-transform duration-(--pulpe-motion-fast) ease-standard active:scale-[0.96] motion-reduce:transform-none motion-reduce:transition-none"
               >
-                {{ amount | appCurrency: currency() : '1.0-0' }}
+                {{ amount | appCurrency: currency() }}
               </button>
             }
           </div>

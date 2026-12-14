@@ -46,6 +46,7 @@ import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PageActionBar } from '@core/shell/page-action-bar';
+import { Amount } from '@ui/amount/amount';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -74,6 +75,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     MatProgressSpinnerModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     BaseLoading,
     StateCard,
     GoalProjectionChart,
@@ -226,7 +228,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   <span class="text-body-small text-on-surface-variant">
                     {{ 'savingsGoals.detail.target' | transloco }} :
                     <span class="ph-no-capture tabular-nums">{{
-                      g.targetAmount | appCurrency: currency() : '1.0-2'
+                      g.targetAmount | appCurrency: currency()
                     }}</span>
                   </span>
                 </div>
@@ -285,7 +287,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                 <span
                   class="mt-1 text-headline-small font-bold text-financial-savings tabular-nums ph-no-capture"
                 >
-                  {{ p.confirmed | appCurrency: currency() : '1.0-2' }}
+                  <pulpe-amount [value]="p.confirmed" [currency]="currency()" />
                 </span>
                 @if (p.initialAmount > 0) {
                   <span
@@ -293,9 +295,9 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                     data-testid="stat-initial-amount"
                   >
                     {{ 'savingsGoals.detail.initialAmount' | transloco }} ·
-                    <span class="tabular-nums ph-no-capture">
-                      {{ p.initialAmount | appCurrency: currency() : '1.0-0' }}
-                    </span>
+                    <span class="tabular-nums ph-no-capture">{{
+                      p.initialAmount | appCurrency: currency()
+                    }}</span>
                   </span>
                 }
               </div>
@@ -308,9 +310,10 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   <span
                     class="text-title-medium font-semibold tabular-nums ph-no-capture"
                   >
-                    {{
-                      p.plannedCumulative | appCurrency: currency() : '1.0-0'
-                    }}
+                    <pulpe-amount
+                      [value]="p.plannedCumulative"
+                      [currency]="currency()"
+                    />
                   </span>
                 </div>
                 <div
@@ -332,9 +335,10 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   <span
                     class="text-title-medium font-semibold tabular-nums ph-no-capture"
                   >
-                    {{
-                      p.plannedProjection | appCurrency: currency() : '1.0-2'
-                    }}
+                    <pulpe-amount
+                      [value]="p.plannedProjection"
+                      [currency]="currency()"
+                    />
                   </span>
                 </div>
                 @if (p.projected !== null) {
@@ -351,10 +355,10 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                     <span
                       class="text-title-medium font-semibold tabular-nums ph-no-capture"
                     >
-                      {{
-                        displayedProjection()
-                          | appCurrency: currency() : '1.0-2'
-                      }}
+                      <pulpe-amount
+                        [value]="displayedProjection()"
+                        [currency]="currency()"
+                      />
                     </span>
                     @if (paceChip(); as chip) {
                       <span
@@ -385,8 +389,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                           | transloco
                             : {
                                 amount:
-                                  repairAmount()
-                                  | appCurrency: currency() : '1.0-2',
+                                  repairAmount() | appCurrency: currency(),
                               }
                       }}
                     </span>
@@ -1318,11 +1321,7 @@ export default class SavingsGoalDetailPage {
       locale: this.locale,
       payDayOfMonth: this.payDayOfMonth(),
       verdict: this.#transloco.translate('savingsGoals.plan.repairProjection', {
-        amount: this.#currencyPipe.transform(
-          projected,
-          this.currency(),
-          '1.0-2',
-        ),
+        amount: this.#currencyPipe.transform(projected, this.currency()),
       }),
     });
     if (!confirmed) return;

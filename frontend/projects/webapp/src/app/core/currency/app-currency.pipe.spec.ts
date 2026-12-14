@@ -32,14 +32,16 @@ describe('AppCurrencyPipe', () => {
       expect(result).not.toContain('1 234');
     });
 
-    it('should use the apostrophe group separator for aggregations', () => {
-      const result = pipe.transform(1234, 'CHF', '1.0-0');
-      expect(result).toContain('1’234');
+    it('should use the apostrophe group separator on a whole amount', () => {
+      expect(pipe.transform(1234, 'CHF')).toBe('1’234 CHF');
     });
 
-    it('should use default digitsInfo (1.2-2)', () => {
-      const result = pipe.transform(100, 'CHF');
-      expect(result).toContain('100.00');
+    it('should drop the cents of a whole amount by default', () => {
+      expect(pipe.transform(100, 'CHF')).toBe('100 CHF');
+    });
+
+    it('should keep real cents by default', () => {
+      expect(pipe.transform(12.5, 'CHF')).toBe('12.50 CHF');
     });
 
     it('should always use dot decimal for CHF (Swiss banking standard)', () => {
@@ -58,20 +60,11 @@ describe('AppCurrencyPipe', () => {
     });
   });
 
-  describe('custom digitsInfo', () => {
-    it('should apply custom digitsInfo', () => {
-      const result = pipe.transform(1234, 'CHF', '1.0-0');
-      expect(result).toContain('1');
-      expect(result).toContain('234');
-      expect(result).not.toContain('.00');
-    });
-
-    it('should show 0 or 2 decimals for the adaptive 1.0-2, never one', () => {
-      expect(pipe.transform(1960, 'CHF', '1.0-2')).toBe('1’960 CHF');
-      expect(pipe.transform(1960.5, 'CHF', '1.0-2')).toBe('1’960.50 CHF');
-      expect(pipe.transform(112.22999999999999, 'CHF', '1.0-2')).toBe(
-        '112.23 CHF',
-      );
+  describe('adaptive cents', () => {
+    it('should show 0 or 2 decimals, never one', () => {
+      expect(pipe.transform(1960, 'CHF')).toBe('1’960 CHF');
+      expect(pipe.transform(1960.5, 'CHF')).toBe('1’960.50 CHF');
+      expect(pipe.transform(112.22999999999999, 'CHF')).toBe('112.23 CHF');
     });
   });
 
@@ -85,8 +78,7 @@ describe('AppCurrencyPipe', () => {
     });
 
     it('should handle zero', () => {
-      const result = pipe.transform(0, 'CHF');
-      expect(result).toContain('0.00');
+      expect(pipe.transform(0, 'CHF')).toBe('0 CHF');
     });
 
     it('should handle string numbers', () => {

@@ -314,7 +314,7 @@ describe('AssetFormDialog', () => {
 
       expect(value(fixture)).toBe('10500');
       expect(fixture.nativeElement.textContent).toContain(
-        'Ta dernière saisie : 10’000.00 CHF, le 3\u00a0novembre',
+        'Ta dernière saisie : 10’000 CHF, le 3\u00a0novembre',
       );
 
       submitButton(fixture).click();
@@ -638,9 +638,7 @@ describe('AssetFormDialog', () => {
       const hint = fixture.nativeElement
         .querySelector('mat-hint')
         .textContent.replace(/\s+/g, ' ');
-      expect(hint).toContain(
-        'Ta dernière saisie : −250,00 €, le 3 novembre 2020',
-      );
+      expect(hint).toContain('Ta dernière saisie : −250 €, le 3 novembre 2020');
     });
 
     it('recalls a positive entry without a sign once checked lines overdrew the account', async () => {
@@ -662,7 +660,7 @@ describe('AssetFormDialog', () => {
       ).toBe(true);
       expect(
         fixture.nativeElement.querySelector('mat-hint').textContent,
-      ).toContain('Ta dernière saisie : 400.00 CHF, le 3\u00a0novembre');
+      ).toContain('Ta dernière saisie : 400 CHF, le 3\u00a0novembre');
     });
   });
 
@@ -1382,15 +1380,15 @@ describe('AssetFormDialog', () => {
           (byTestId(fixture, 'asset-value-input') as HTMLInputElement).value,
         ).toBe('25000');
         expect(text).toContain('À la banque');
-        expect(text).toContain('Dont Chantier Dupont −20’000.00');
-        expect(forBudget(fixture)).toBe('5’000.00 CHF');
+        expect(text).toContain('Dont Chantier Dupont −20’000');
+        expect(forBudget(fixture)).toBe('5’000 CHF');
       });
 
       it('records 6 000 for 26 000 at the bank', async () => {
         const fixture = await openEdit(COMPTE_PRO, assets);
         type(fixture, 'asset-value-input', '26000');
 
-        expect(forBudget(fixture)).toBe('6’000.00 CHF');
+        expect(forBudget(fixture)).toBe('6’000 CHF');
         submitButton(fixture).click();
         expect(saveRequest).toHaveBeenCalledWith({ value: 6000 });
       });
@@ -1399,7 +1397,7 @@ describe('AssetFormDialog', () => {
         const fixture = await openEdit(COMPTE_PRO, assets);
         type(fixture, 'asset-value-input', '15000');
 
-        expect(forBudget(fixture)).toBe('−5’000.00 CHF');
+        expect(forBudget(fixture)).toBe('−5’000 CHF');
         submitButton(fixture).click();
         expect(saveRequest).toHaveBeenCalledWith({ value: -5000 });
       });
@@ -1507,7 +1505,7 @@ describe('AssetFormDialog', () => {
         ]);
 
         const text = squash(fixture.nativeElement.textContent);
-        expect(text).toContain('Dont Chantier Dupont +500.00');
+        expect(text).toContain('Dont Chantier Dupont +500');
         expect(text).not.toContain('−-');
       });
 

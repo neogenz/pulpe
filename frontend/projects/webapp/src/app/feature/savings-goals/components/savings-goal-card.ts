@@ -11,10 +11,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type SavingsGoal, type SavingsGoalStatus } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-savings-goal-card',
@@ -25,7 +25,7 @@ import { UserSettingsStore } from '@core/user-settings';
     MatIconModule,
     RouterLink,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   template: `
     <a
@@ -91,9 +91,10 @@ import { UserSettingsStore } from '@core/user-settings';
                     class="ph-no-capture mt-0.5 text-headline-small font-bold text-financial-savings"
                     data-testid="savings-goal-target-amount"
                   >
-                    {{
-                      goal().targetAmount | appCurrency: currency() : '1.0-0'
-                    }}
+                    <pulpe-amount
+                      [value]="goal().targetAmount"
+                      [currency]="currency()"
+                    />
                   </dd>
                 </div>
               }

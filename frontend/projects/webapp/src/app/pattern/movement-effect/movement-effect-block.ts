@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +10,6 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   FEATURE_FLAGS,
-  hasCents,
   movementEffect,
   separatedAccountIds,
   templateLineEffect,
@@ -28,6 +26,7 @@ import { injectNetWorthResource } from '@core/asset/net-worth';
 import { CURRENCY_CONFIG, injectLiveConversionPreview } from '@core/currency';
 import { formatEntryDate } from '@core/date/entry-date';
 import { UserSettingsStore } from '@core/user-settings';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 /** The save button names the block with this id (`aria-describedby`). */
 export const MOVEMENT_EFFECT_BLOCK_ID = 'movement-effect-block';
@@ -366,8 +365,7 @@ export function formatEffectFigure(
   base: SupportedCurrency,
 ): string {
   const { numberLocale } = CURRENCY_CONFIG[currency];
-  const digits = hasCents(value) ? '1.2-2' : '1.0-0';
-  const number = formatNumber(Math.abs(value), numberLocale, digits);
+  const number = formatAmountNumber(Math.abs(value), numberLocale);
   const text = currency === base ? number : `${number} ${currency}`;
   return value < 0 ? `−${text}` : text;
 }

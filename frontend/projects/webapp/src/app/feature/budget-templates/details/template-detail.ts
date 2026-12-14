@@ -21,7 +21,7 @@ import {
   type TemplateLinesBulkOperationsResponse,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
@@ -184,7 +184,6 @@ import { TemplateLineStore } from './services/template-line-store';
                 savings: templateDetailsStore.totals().savings,
               }"
               [currency]="currency()"
-              [locale]="locale()"
             />
           </section>
 
@@ -245,9 +244,6 @@ export default class TemplateDetail implements OnInit {
   readonly #budgetTemplatesStore = inject(BudgetTemplatesStore);
   readonly #dialogService = inject(BudgetTemplatesDialogService);
   protected readonly currency = inject(UserSettingsStore).currency;
-  protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
-  );
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
   readonly #titleStrategy = inject(PulpeTitleStrategy);
@@ -303,11 +299,7 @@ export default class TemplateDetail implements OnInit {
   );
 
   protected readonly heroSubtitleParams = computed(() => ({
-    amount: this.#currencyPipe.transform(
-      this.absNetBalance(),
-      this.currency(),
-      '1.0-2',
-    ),
+    amount: this.#currencyPipe.transform(this.absNetBalance(), this.currency()),
   }));
 
   constructor() {

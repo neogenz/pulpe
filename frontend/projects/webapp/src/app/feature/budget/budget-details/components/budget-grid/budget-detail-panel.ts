@@ -403,7 +403,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       : {
                           amount:
                             (progressMessage.params.amount
-                            | appCurrency: currency() : '1.0-2'),
+                            | appCurrency: currency()),
                         }
                 }}
               </span>
@@ -490,7 +490,10 @@ const DETAIL_SEGMENT_COUNT = 12;
                       [class.text-financial-income]="tx.kind === 'income'"
                       [class.text-on-surface-variant]="tx.kind !== 'income'"
                     >
-                      {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                      <pulpe-amount
+                        [value]="tx.amount"
+                        [currency]="currency()"
+                      />
                     </div>
                     <pulpe-original-amount-line
                       [originalAmount]="tx.originalAmount"

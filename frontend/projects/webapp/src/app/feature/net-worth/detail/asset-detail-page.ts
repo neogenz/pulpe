@@ -317,7 +317,10 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
       <span
         class="ph-no-capture ml-auto whitespace-nowrap text-title-small font-semibold tabular-nums"
         data-testid="asset-history-amount"
-        >{{ row.amount }}</span
+        >{{ row.sign
+        }}<pulpe-amount [value]="row.amount" [currency]="row.currency" />{{
+          row.amount === null ? '—' : ''
+        }}</span
       >
     </ng-template>
   `,
@@ -413,7 +416,7 @@ export default class AssetDetailPage {
     return asset ? formatEntryDate(asset.latestRecordedAt, this.#locale) : '';
   });
 
-  /** « Ta dernière saisie : 5’000.00 CHF, le 1er novembre », as the edit sheet says it. */
+  /** « Ta dernière saisie : 5’000 CHF, le 1er novembre », as the edit sheet says it. */
   protected readonly lastEntry = computed(() => {
     const asset = this.asset();
     if (!asset) return '';
@@ -467,7 +470,7 @@ export default class AssetDetailPage {
           label: recorded,
           isRecorded: true,
           date,
-          amount: this.#signed(entry.value, asset.currency, false),
+          ...this.#entryAmount(entry.value, asset.currency, false),
           supersededDate: null,
           transfer: null,
         };
@@ -484,10 +487,7 @@ export default class AssetDetailPage {
         isRecorded: false,
         date,
         // No rate for a foreign currency: the server could not convert it.
-        amount:
-          entry.effect === null
-            ? '—'
-            : this.#signed(entry.effect, asset.currency, true),
+        ...this.#entryAmount(entry.effect, asset.currency, true),
         supersededDate: entry.supersededAt
           ? formatEntryDate(entry.supersededAt, this.#locale)
           : null,
@@ -559,12 +559,28 @@ export default class AssetDetailPage {
   }
 
   /** The real minus sign, as on the rows of « Mon patrimoine ». */
+  #sign(value: number, withPlus: boolean): string {
+    return value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
+  }
+
   #signed(
     value: number,
     currency: SupportedCurrency,
     withPlus: boolean,
   ): string {
-    const sign = value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.0-2')}`;
+    return `${this.#sign(value, withPlus)}${this.#currencyPipe.transform(Math.abs(value), currency)}`;
+  }
+
+  /** The sign stays outside `pulpe-amount`; no rate for a foreign currency gives a null value. */
+  #entryAmount(
+    value: number | null,
+    currency: SupportedCurrency,
+    withPlus: boolean,
+  ) {
+    return {
+      sign: value === null ? '' : this.#sign(value, withPlus),
+      amount: value === null ? null : Math.abs(value),
+      currency,
+    };
   }
 }

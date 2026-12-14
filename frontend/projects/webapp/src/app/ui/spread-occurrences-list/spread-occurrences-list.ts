@@ -7,7 +7,9 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
+import type { SupportedCurrency } from 'pulpe-shared';
+
+import { Amount, formatAmount } from '@ui/amount/amount';
 import type {
   SpreadOccurrenceViewModel,
   SpreadTracker,
@@ -20,15 +22,11 @@ import type {
  * PUL-290 catch-up) followed by the month-by-month occurrence list (past dimmed,
  * viewed-month badged, future normal, checked struck-through).
  *
- * Pure `ui/`: inputs only, NO `@core/` import, NO store. Amounts use
- * `Intl.NumberFormat` with the currency's `numberLocale` + `CURRENCY_METADATA`
- * symbol suffix — same output as `getCurrencyFormatter`/`AppCurrencyPipe`, but
- * hand-rolled because this view needs three variants the fixed-2-decimal
- * `getCurrencyFormatter` can't produce: 0-dec aggregation, 2-dec ligne, and the
- * composite "consommé / prévu" sharing a single symbol (see
- * `webapp-currency-formatting.md`). Dual decimal policy: tracker cumulé/total +
- * the PUL-290 catch-up (reste à provisionner, à prévoir par mois) = aggregation
- * (0 decimals, per CA8); each occurrence amount = ligne (2 decimals).
+ * Pure `ui/`: inputs only, NO `@core/` import, NO store. Every amount follows
+ * the adaptive policy (cents only when it has some, see
+ * `webapp-currency-formatting.md`): an occurrence amount is a `pulpe-amount`,
+ * the amounts inside the tracker sentences and the small struck planned amount
+ * are `formatAmount` strings.
  * `ph-no-capture` wraps every amount span, never the month name or the position
  * label.
  *
@@ -37,7 +35,7 @@ import type {
  */
 @Component({
   selector: 'pulpe-spread-occurrences-list',
-  imports: [MatIconModule, TranslocoPipe, DatePipe],
+  imports: [Amount, MatIconModule, TranslocoPipe, DatePipe],
   template: `
     @if (tracker(); as t) {
       <div
@@ -62,8 +60,8 @@ import type {
               'budgetLine.spread.trackerCumulated'
                 | transloco
                   : {
-                      cumulated: formatAggregation(t.cumulatedAmount),
-                      total: formatAggregation(t.totalAmount),
+                      cumulated: amountText(t.cumulatedAmount),
+                      total: amountText(t.totalAmount),
                     }
             }}
           </span>
@@ -83,7 +81,7 @@ import type {
         <!-- PUL-290 — explicit catch-up: replaces the static "T/N par mois"
              (which forced the user to do the math) with the forward-looking
              amount to provision to hit the objectif. Three serene states. -->
-        @if (t.remainingToProvision === 0) {
+        @if (isZeroAtCent(t.remainingToProvision)) {
           <span
             class="text-body-small font-medium text-primary"
             data-testid="spread-provision-reached"
@@ -97,8 +95,7 @@ import type {
           >
             {{
               'budgetLine.spread.trackerFinalGap'
-                | transloco
-                  : { remaining: formatAggregation(t.remainingToProvision) }
+                | transloco: { remaining: amountText(t.remainingToProvision) }
             }}
           </span>
         } @else {
@@ -108,8 +105,7 @@ import type {
           >
             {{
               'budgetLine.spread.trackerRemaining'
-                | transloco
-                  : { remaining: formatAggregation(t.remainingToProvision) }
+                | transloco: { remaining: amountText(t.remainingToProvision) }
             }}
           </span>
           <span
@@ -118,8 +114,7 @@ import type {
           >
             {{
               'budgetLine.spread.trackerPerRemainingMonth'
-                | transloco
-                  : { perMonth: formatAggregation(t.perRemainingMonth) }
+                | transloco: { perMonth: amountText(t.perRemainingMonth) }
             }}
           </span>
         }
@@ -165,21 +160,23 @@ import type {
           </div>
           @if (vm.occurrence.transactionCount > 0) {
             <!-- Réalisé avec dépense réelle : consommé en avant, prévu barré
-                 (le plan a été remplacé par le réel). Un seul symbole. -->
+                 (le plan a été remplacé par le réel). Le prévu barré est un
+                 texte : à sa petite taille, l'unité réduite de pulpe-amount
+                 deviendrait illisible. -->
             <span
               class="ph-no-capture whitespace-nowrap inline-flex items-baseline gap-1.5"
             >
               <span class="text-body-medium font-semibold">
-                {{ formatNumber(vm.occurrence.consumed) }}
+                <pulpe-amount
+                  [value]="vm.occurrence.consumed"
+                  [currency]="currency()"
+                />
               </span>
               <span class="text-label-small text-on-surface-variant">/</span>
               <span
                 class="text-label-small text-on-surface-variant line-through"
               >
-                {{ formatNumber(vm.occurrence.amount) }}
-              </span>
-              <span class="text-body-medium font-semibold">
-                {{ currencySymbol() }}
+                {{ amountText(vm.occurrence.amount) }}
               </span>
             </span>
           } @else {
@@ -188,7 +185,10 @@ import type {
               [class.line-through]="vm.isChecked"
               [class.text-on-surface-variant]="vm.isChecked"
             >
-              {{ formatLine(vm.occurrence.amount) }}
+              <pulpe-amount
+                [value]="vm.occurrence.amount"
+                [currency]="currency()"
+              />
             </span>
           }
         </div>
@@ -211,26 +211,6 @@ export class SpreadOccurrencesList {
   /** True when the viewed budget IS the live current budget period. */
   readonly isCurrentPeriod = input<boolean>(false);
 
-  readonly #meta = computed(() => CURRENCY_METADATA[this.currency()]);
-  protected readonly currencySymbol = computed(() => this.#meta().symbol);
-
-  // Constructing Intl.NumberFormat is the costly part, so build one per decimal
-  // policy and rebuild only when the currency changes — not per amount per row.
-  readonly #aggregationFormatter = computed(
-    () =>
-      new Intl.NumberFormat(this.#meta().numberLocale, {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }),
-  );
-  readonly #lineFormatter = computed(
-    () =>
-      new Intl.NumberFormat(this.#meta().numberLocale, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }),
-  );
-
   // One stable Date per occurrence, rebuilt only when the list changes — keeps
   // the `date` pipe from re-formatting a fresh ref on every change detection.
   protected readonly monthDates = computed(
@@ -248,23 +228,12 @@ export class SpreadOccurrencesList {
     return index === 1 ? '1er' : `${index}e`;
   });
 
-  /** Aggregation (0 decimals + symbol suffix): tracker cumulé/total. */
-  protected formatAggregation(value: number): string {
-    return `${this.#aggregationFormatter().format(value)} ${this.#meta().symbol}`;
+  protected amountText(value: number): string {
+    return formatAmount(value, this.currency());
   }
 
-  /** Ligne (2 decimals + symbol suffix): per-month + each occurrence amount. */
-  protected formatLine(value: number): string {
-    return `${this.#lineFormatter().format(value)} ${this.#meta().symbol}`;
-  }
-
-  /**
-   * Number only (no symbol), ligne policy (2 dec) — for the composite "réel /
-   * prévu" row where the symbol is rendered once at the end. Both the consommé
-   * and the struck prévu (`budget_line.amount`) follow the ligne policy so a
-   * 24,99 € prévision never shows as a struck "25" next to a 24,99 € réalisé.
-   */
-  protected formatNumber(value: number): string {
-    return this.#lineFormatter().format(value);
+  /** Asked at the cent: a leftover under a cent is "goal reached", not "0 left". */
+  protected isZeroAtCent(value: number): boolean {
+    return Math.round(value * 100) === 0;
   }
 }

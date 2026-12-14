@@ -75,7 +75,7 @@ test.describe('Allocated Transaction Lifecycle', () => {
     );
     await expect(detailTransaction).toBeVisible();
     await expect(detailTransaction).toContainText('Supermarche');
-    await expect(detailTransaction).toContainText('100.00 CHF');
+    await expect(detailTransaction).toContainText('100 CHF');
     const error = await themeColor(authenticatedPage, '--mat-sys-error');
     await expect(
       authenticatedPage.getByTestId(`delete-tx-${TEST_UUIDS.TRANSACTION_1}`),

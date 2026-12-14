@@ -92,9 +92,6 @@ export default class BudgetDetailsPage {
   readonly #breakpoints = inject(BreakpointObserver);
   #isDeletingMonth = false;
 
-  protected readonly currencyLocale = computed(
-    () => CURRENCY_CONFIG[this.userSettingsStore.currency()].numberLocale,
-  );
   protected readonly dateLocale = computed(
     () => CURRENCY_CONFIG[this.userSettingsStore.currency()].locale,
   );

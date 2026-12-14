@@ -118,7 +118,7 @@ describe('ReconcileGuide', () => {
     );
   });
 
-  it('should chain 1000, 900, 800 on the three scenes, whole numbers with the thousands separator', async () => {
+  it('should chain 1000, 900, 800 on the three scenes, round numbers with the thousands separator', async () => {
     const view = setup();
     const scene = () => text(view.byTestId('reconcile-guide-scene'));
     const arrivals = () =>

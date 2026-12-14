@@ -164,7 +164,7 @@ import {
                         : {
                             amount:
                               (store.realizedBalance()
-                              | appCurrency: currency() : '1.0-0'),
+                              | appCurrency: currency()),
                           }
                   }}
                 </strong>
@@ -942,11 +942,7 @@ export class BudgetItemsContainer {
     }
     const [transaction] = allocated;
     const amount =
-      this.#currencyPipe.transform(
-        transaction.amount,
-        this.currency(),
-        '1.2-2',
-      ) ?? '';
+      this.#currencyPipe.transform(transaction.amount, this.currency()) ?? '';
     const confirmed = await this.#dialogService.confirmUnrealizeWithdrawal(
       amount,
       context.goalName,
@@ -1271,7 +1267,7 @@ export class BudgetItemsContainer {
     const incomeLabel = this.#formatMonthName(incomeMonth);
     const savingLabel = this.#formatMonthName(savingMonth);
     const amount =
-      this.#currencyPipe.transform(line.amount, this.currency(), '1.2-2') ?? '';
+      this.#currencyPipe.transform(line.amount, this.currency()) ?? '';
 
     const scope = await this.#dialogService.openLinkedDeleteChoice({
       title: this.#transloco.translate('budget.savingsWithdrawal.deleteTitle'),

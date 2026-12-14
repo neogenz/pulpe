@@ -14,13 +14,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { type TemplateViewModel } from './template-view-model';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-template-list-item',
   imports: [
-    AppCurrencyPipe,
+    Amount,
     MatCardModule,
     MatRadioModule,
     MatIconModule,
@@ -117,9 +117,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().income | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().income"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
 
@@ -137,10 +138,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().expenses
-                    | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().expenses"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
 
@@ -158,10 +159,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().netBalance
-                    | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().netBalance"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
           </mat-list>

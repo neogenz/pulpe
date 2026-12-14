@@ -1,9 +1,9 @@
-import { formatNumber } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { CURRENCY_CONFIG } from '@core/currency';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { CarryZone } from './net-worth-carry-zone';
 import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 
@@ -14,7 +14,7 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
  */
 @Component({
   selector: 'pulpe-net-worth-update-scene',
-  imports: [CarryZone, MatIconModule, TranslocoPipe, AppCurrencyPipe],
+  imports: [CarryZone, MatIconModule, TranslocoPipe, Amount],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="zone zone-budget s-rise" style="--d: 0ms">
@@ -40,9 +40,9 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         <span class="min-w-0 flex-1 truncate">{{
           'netWorth.intro.sample.savings' | transloco
         }}</span>
-        <span class="tabular-nums">{{
-          sample.savingsLine | appCurrency: currency() : '1.0-0'
-        }}</span>
+        <span class="tabular-nums"
+          ><pulpe-amount [value]="sample.savingsLine" [currency]="currency()"
+        /></span>
       </div>
       <div
         class="mt-2 grid grid-cols-2 gap-2 max-[599px]:mt-1.5 max-[599px]:gap-1.5"
@@ -79,14 +79,15 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         <span class="min-w-0">{{ sample.assets[0].labelKey | transloco }}</span>
         <span class="s-flash justify-self-end" style="--d: 2500ms"
           ><span class="s-swap tabular-nums"
-            ><span class="s-out" style="--d: 2500ms">{{
-              sample.assets[0].value | appCurrency: currency() : '1.0-0'
-            }}</span
-            ><span class="s-in" style="--d: 2500ms">{{
-              totals.checkingAfter | appCurrency: currency() : '1.0-0'
-            }}</span></span
-          ></span
-        >
+            ><span class="s-out" style="--d: 2500ms"
+              ><pulpe-amount
+                [value]="sample.assets[0].value"
+                [currency]="currency()" /></span
+            ><span class="s-in" style="--d: 2500ms"
+              ><pulpe-amount
+                [value]="totals.checkingAfter"
+                [currency]="currency()" /></span></span
+        ></span>
         <span
           class="whitespace-nowrap justify-self-start rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
           >{{ 'netWorth.account.defaultBadge' | transloco }}</span
@@ -104,14 +105,15 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         <span class="min-w-0">{{ sample.assets[1].labelKey | transloco }}</span>
         <span class="s-flash justify-self-end" style="--d: 5400ms"
           ><span class="s-swap tabular-nums"
-            ><span class="s-out" style="--d: 5400ms">{{
-              sample.assets[1].value | appCurrency: currency() : '1.0-0'
-            }}</span
-            ><span class="s-in" style="--d: 5400ms">{{
-              totals.savingsAfter | appCurrency: currency() : '1.0-0'
-            }}</span></span
-          ></span
-        >
+            ><span class="s-out" style="--d: 5400ms"
+              ><pulpe-amount
+                [value]="sample.assets[1].value"
+                [currency]="currency()" /></span
+            ><span class="s-in" style="--d: 5400ms"
+              ><pulpe-amount
+                [value]="totals.savingsAfter"
+                [currency]="currency()" /></span></span
+        ></span>
         <span></span>
         <span
           class="delta s-pop justify-self-end whitespace-nowrap rounded-full px-1.5 text-label-medium tabular-nums bg-primary-container text-on-primary-container"
@@ -119,9 +121,9 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
           >+{{ amountOnly(sample.savingsLine) }}</span
         >
       </div>
-      <span class="mover tabular-nums" style="--d: 3500ms">{{
-        sample.savingsLine | appCurrency: currency() : '1.0-0'
-      }}</span>
+      <span class="mover tabular-nums" style="--d: 3500ms"
+        ><pulpe-amount [value]="sample.savingsLine" [currency]="currency()"
+      /></span>
     </div>
   `,
   styles: `
@@ -398,10 +400,9 @@ export class NetWorthUpdateScene {
    * The −1'000 tag is outlined, not filled grey: a grey fill vanished on the dark theme's near-black tile.
    */
   protected amountOnly(value: number): string {
-    return formatNumber(
+    return formatAmountNumber(
       value,
       CURRENCY_CONFIG[this.currency()].numberLocale,
-      '1.0-0',
     );
   }
 

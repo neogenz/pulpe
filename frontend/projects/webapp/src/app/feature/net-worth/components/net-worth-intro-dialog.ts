@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +10,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { CURRENCY_CONFIG } from '@core/currency';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
 import {
@@ -42,7 +42,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     NetWorthUpdateScene,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   host: { 'data-testid': 'net-worth-intro-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +77,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             <p
               class="fade-in late m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
             >
-              {{ totals.gross | appCurrency: currency() : '1.0-0' }}
+              <pulpe-amount [value]="totals.gross" [currency]="currency()" />
             </p>
             <div class="mt-3 grid grid-cols-1 gap-2">
               @for (
@@ -92,9 +92,9 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                   <span class="min-w-0 flex-1 truncate">{{
                     line.labelKey | transloco
                   }}</span>
-                  <span class="tabular-nums">{{
-                    line.value | appCurrency: currency() : '1.0-0'
-                  }}</span>
+                  <span class="tabular-nums"
+                    ><pulpe-amount [value]="line.value" [currency]="currency()"
+                  /></span>
                 </div>
               }
             </div>
@@ -108,9 +108,9 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             <div class="row rise">
               <span class="dot dot-own"></span>
               <span class="flex-1">{{ 'netWorth.gross' | transloco }}</span>
-              <span class="tabular-nums">{{
-                totals.gross | appCurrency: currency() : '1.0-0'
-              }}</span>
+              <span class="tabular-nums"
+                ><pulpe-amount [value]="totals.gross" [currency]="currency()"
+              /></span>
             </div>
             <div class="row rise" style="--i: 1">
               <span class="dot dot-owe"></span>
@@ -121,8 +121,8 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                 >
               </span>
               <span class="amber tabular-nums"
-                >−{{ sample.debt | appCurrency: currency() : '1.0-0' }}</span
-              >
+                >−<pulpe-amount [value]="sample.debt" [currency]="currency()"
+              /></span>
             </div>
             <div class="bar">
               <span class="bar-debt" [style.width.%]="debtShare"></span>
@@ -134,7 +134,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
               <p
                 class="m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
               >
-                {{ totals.net | appCurrency: currency() : '1.0-0' }}
+                <pulpe-amount [value]="totals.net" [currency]="currency()" />
               </p>
             </div>
           }
@@ -332,7 +332,7 @@ export class NetWorthIntroDialog {
     const currency = this.currency();
     const { numberLocale } = CURRENCY_CONFIG[currency];
     const money = (value: number) =>
-      `${formatNumber(value, numberLocale, '1.0-0')} ${currency}`;
+      `${formatAmountNumber(value, numberLocale)} ${currency}`;
     const [checking, savings, car] = INTRO_SAMPLE.assets;
     return {
       checking: money(checking.value),
@@ -351,7 +351,7 @@ export class NetWorthIntroDialog {
   protected readonly bodyParams = computed(() => {
     const { numberLocale, symbol } = CURRENCY_CONFIG[this.currency()];
     return {
-      line: `${formatNumber(INTRO_SAMPLE.savingsLine, numberLocale, '1.0-0')} ${symbol}`,
+      line: `${formatAmountNumber(INTRO_SAMPLE.savingsLine, numberLocale)} ${symbol}`,
     };
   });
 

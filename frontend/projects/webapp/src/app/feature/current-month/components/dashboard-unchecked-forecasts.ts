@@ -28,6 +28,7 @@ import {
 import type { BudgetLineConsumption } from '@core/budget';
 import type { BudgetLine, SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { ListSettleDirective } from '@ui/list-settle';
 
 const MAX_VISIBLE_FORECASTS = 5;
@@ -49,6 +50,7 @@ interface AnimatingForecast {
     MatRipple,
     MatIconModule,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     TransactionIconPipe,
     TransactionLabelPipe,
@@ -165,15 +167,10 @@ interface AnimatingForecast {
                 </p>
               }
               @let displayAmount = remainingToExpect(forecast);
-              <!-- Compared as the row prints them, not as they are held. The
-                   two figures sit at different precisions on purpose — an
-                   aggregation beside a ligne — so 50 centimes off a round 600
-                   made them differ in memory and identical on screen: a row
-                   flagged as partly consumed reading "600 restant sur 600.00",
-                   and a toggle announcing the same contradiction. -->
+              <!-- Compared at the cent, so a row is flagged as partly consumed
+                   only when the two figures it prints really differ. -->
               @let isPartlyConsumed =
-                roundToDisplay(displayAmount) !==
-                roundToDisplay(forecast.amount);
+                toCents(displayAmount) !== toCents(forecast.amount);
               @let isChecking = isExitAnimating(forecast.id);
               <!-- No hover tint on the row: nothing here handles a click. The
                    row lit up under the cursor and then swallowed the click,
@@ -266,7 +263,10 @@ interface AnimatingForecast {
                       [id]="'forecast-amount-' + forecast.id"
                       data-testid="dashboard-forecasts-amount"
                     >
-                      {{ displayAmount | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="displayAmount"
+                        [currency]="currency()"
+                      />
                     </span>
                   </span>
                   <!-- What the row prints is what the envelope still expects,
@@ -293,11 +293,7 @@ interface AnimatingForecast {
                       {{
                         'currentMonth.uncheckedForecasts.ofPlanned' | transloco
                       }}
-                      <!-- A budget_line amount is a LIGNE, so two decimals: at
-                           one, a plan of 1'500.50 was rounded to 1'501 and the
-                           row claimed the household owed a franc it did not.
-                           The figure beside it stays an aggregation. -->
-                      {{ forecast.amount | appCurrency: currency() : '1.2-2' }}
+                      {{ forecast.amount | appCurrency: currency() }}
                     </span>
                   }
                 </span>
@@ -560,9 +556,8 @@ export class DashboardUncheckedForecasts {
     return Math.max(0, consumption?.remaining ?? forecast.amount);
   }
 
-  // What the row's leading figure shows: an aggregation, so no centimes.
-  protected roundToDisplay(amount: number): number {
-    return Math.round(amount);
+  protected toCents(amount: number): number {
+    return Math.round(amount * 100);
   }
 
   protected accountNameOf(forecastId: string | undefined): string | null {

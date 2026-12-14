@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,6 +14,7 @@ import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { formatAmountNumber } from '@ui/amount/amount';
 import { StepGuide } from '@ui/step-guide';
 import {
   GUIDE_SAMPLE,
@@ -116,7 +116,7 @@ export class ReconcileGuide implements OnInit {
   /** Screen readers get each drawing as one sentence with its amounts. */
   protected readonly sceneParams = computed(() => {
     const { numberLocale } = CURRENCY_CONFIG[this.#currency()];
-    const money = (value: number) => formatNumber(value, numberLocale, '1.0-0');
+    const money = (value: number) => formatAmountNumber(value, numberLocale);
     const figures = guideFigures(GUIDE_SAMPLE);
     return {
       start: money(GUIDE_SAMPLE.start),

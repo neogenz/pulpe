@@ -3,7 +3,7 @@ import { Pipe, type PipeTransform } from '@angular/core';
 
 import { hasCents, type SupportedCurrency } from 'pulpe-shared';
 
-import { CURRENCY_CONFIG, DEFAULT_DIGITS_INFO } from './currency-config';
+import { CURRENCY_CONFIG } from './currency-config';
 
 /**
  * Formats a monetary value as `<number> <symbol>` with the symbol in suffix
@@ -14,9 +14,9 @@ import { CURRENCY_CONFIG, DEFAULT_DIGITS_INFO } from './currency-config';
  * Angular's bundled CLDR data, so the apostrophe (U+2019) is stable across
  * environments (unlike native `Intl`, whose ICU varies by platform).
  *
- * `'1.0-2'` is the adaptive policy, not a literal range: 0 decimals on a whole
- * amount, 2 once it carries cents — never the single one `formatNumber` would
- * leave on `1960.5`.
+ * Cents appear only when the amount has some, all or nothing: `12`, `12.50`,
+ * never `12.00` nor `12.5`. No caller can fix another precision (see
+ * webapp-currency-formatting.md).
  */
 @Pipe({
   name: 'appCurrency',
@@ -25,19 +25,20 @@ export class AppCurrencyPipe implements PipeTransform {
   transform(
     value: number | string | null | undefined,
     currency: SupportedCurrency,
-    digitsInfo: string = DEFAULT_DIGITS_INFO,
   ): string | null {
     if (value == null || value === '') return null;
     const amount = typeof value === 'string' ? Number(value) : value;
     if (Number.isNaN(amount)) return null;
-
-    const { numberLocale, symbol } = CURRENCY_CONFIG[currency];
-    const digits =
-      digitsInfo === '1.0-2'
-        ? hasCents(amount)
-          ? '1.2-2'
-          : '1.0-0'
-        : digitsInfo;
-    return `${formatNumber(amount, numberLocale, digits)} ${symbol}`;
+    return formatAppCurrency(amount, currency);
   }
+}
+
+/** The pipe's output for code that builds a string (charts, snackbars). */
+export function formatAppCurrency(
+  amount: number,
+  currency: SupportedCurrency,
+): string {
+  const { numberLocale, symbol } = CURRENCY_CONFIG[currency];
+  const digits = hasCents(amount) ? '1.2-2' : '1.0-0';
+  return `${formatNumber(amount, numberLocale, digits)} ${symbol}`;
 }

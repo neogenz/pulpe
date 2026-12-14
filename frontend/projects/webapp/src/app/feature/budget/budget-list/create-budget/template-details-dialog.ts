@@ -6,8 +6,8 @@ import { MatListModule } from '@angular/material/list';
 import { MatDividerModule } from '@angular/material/divider';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type BudgetTemplate, type TemplateLine } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { Amount } from '@ui/amount/amount';
 
 export interface TemplateDetailsDialogData {
   template: BudgetTemplate;
@@ -18,8 +18,8 @@ export interface TemplateDetailsDialogData {
   selector: 'pulpe-template-details-dialog',
 
   imports: [
+    Amount,
     TranslocoPipe,
-    AppCurrencyPipe,
     MatDialogModule,
     MatButtonModule,
     MatListModule,
@@ -44,13 +44,13 @@ export interface TemplateDetailsDialogData {
           <div class="flex flex-col">
             <div>{{ 'template.totalIncome' | transloco }}</div>
             <div class="ph-no-capture text-financial-income text-label-large">
-              {{ totalIncome | appCurrency: currency() : '1.0-0' }}
+              <pulpe-amount [value]="totalIncome" [currency]="currency()" />
             </div>
           </div>
           <div class="flex flex-col">
             <div>{{ 'template.totalExpenses' | transloco }}</div>
             <div class="ph-no-capture text-financial-negative text-label-large">
-              {{ totalExpenses | appCurrency: currency() : '1.0-0' }}
+              <pulpe-amount [value]="totalExpenses" [currency]="currency()" />
             </div>
           </div>
         </div>
@@ -83,7 +83,7 @@ export interface TemplateDetailsDialogData {
                   [class.text-financial-income]="line.kind === 'income'"
                 >
                   {{ line.kind === 'income' ? '+' : '-' }}
-                  {{ line.amount | appCurrency: currency() : '1.2-2' }}
+                  <pulpe-amount [value]="line.amount" [currency]="currency()" />
                 </div>
               </div>
             </mat-list-item>
@@ -98,7 +98,7 @@ export interface TemplateDetailsDialogData {
         <div class="flex justify-between text-body-medium font-medium">
           <span>{{ 'template.netBalanceLabel' | transloco }}</span>
           <span class="ph-no-capture">
-            {{ netBalance | appCurrency: currency() : '1.0-0' }}
+            <pulpe-amount [value]="netBalance" [currency]="currency()" />
           </span>
         </div>
       } @else {

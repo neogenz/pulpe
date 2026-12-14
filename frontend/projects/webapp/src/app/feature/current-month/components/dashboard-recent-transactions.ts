@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { Transaction, TransactionKind } from 'pulpe-shared';
 import { SectionHeader } from '@ui/section-header/section-header';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { StateCard } from '@ui/state-card/state-card';
@@ -28,7 +28,7 @@ import { ListSettleDirective } from '@ui/list-settle';
   hostDirectives: [ListSettleDirective],
   imports: [
     SectionHeader,
-    AppCurrencyPipe,
+    Amount,
     DatePipe,
     MatButtonModule,
     MatIconModule,
@@ -139,7 +139,7 @@ import { ListSettleDirective } from '@ui/list-settle';
                        the money went. Same two lines as the forecasts list
                        twenty pixels away, which already got this right. -->
                   <span class="sr-only">{{ tx.kind | transactionLabel }}</span>
-                  {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                  <pulpe-amount [value]="tx.amount" [currency]="currency()" />
                 </span>
               </div>
             }

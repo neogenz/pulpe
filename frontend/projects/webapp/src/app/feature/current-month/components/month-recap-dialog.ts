@@ -13,6 +13,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import type { MonthRecap } from '../services/dashboard-state';
 
 export interface MonthRecapDialogData {
@@ -28,7 +29,13 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
 @Component({
   selector: 'pulpe-month-recap-dialog',
   host: { 'data-testid': 'month-recap-dialog' },
-  imports: [MatDialogModule, MatButtonModule, TranslocoPipe, AppCurrencyPipe],
+  imports: [
+    MatDialogModule,
+    MatButtonModule,
+    TranslocoPipe,
+    AppCurrencyPipe,
+    Amount,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>
@@ -47,7 +54,10 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
           <dd
             class="text-body-large font-medium tabular-nums text-financial-income ph-no-capture"
           >
-            {{ data.recap.income | appCurrency: data.currency : '1.0-0' }}
+            <pulpe-amount
+              [value]="data.recap.income"
+              [currency]="data.currency"
+            />
           </dd>
         </div>
         <div class="flex justify-between gap-4">
@@ -57,7 +67,10 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
           <dd
             class="text-body-large font-medium tabular-nums text-financial-expense ph-no-capture"
           >
-            {{ data.recap.expenses | appCurrency: data.currency : '1.0-0' }}
+            <pulpe-amount
+              [value]="data.recap.expenses"
+              [currency]="data.currency"
+            />
           </dd>
         </div>
         <div
@@ -75,9 +88,10 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
             "
             data-testid="month-recap-ending-balance"
           >
-            {{
-              data.recap.endingBalance | appCurrency: data.currency : '1.0-2'
-            }}
+            <pulpe-amount
+              [value]="data.recap.endingBalance"
+              [currency]="data.currency"
+            />
           </dd>
         </div>
       </dl>
@@ -87,14 +101,14 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
         data-testid="month-recap-carry-over"
       >
         <span class="font-bold tabular-nums ph-no-capture">{{
-          data.recap.carriedOver | appCurrency: data.currency : '1.0-0'
+          data.recap.carriedOver | appCurrency: data.currency
         }}</span>
         {{
           'currentMonth.monthRecap.carriedOver'
             | transloco: { month: currentMonthName }
         }}
         <span class="font-bold tabular-nums ph-no-capture">{{
-          data.recap.startingAvailable | appCurrency: data.currency : '1.0-0'
+          data.recap.startingAvailable | appCurrency: data.currency
         }}</span>
       </p>
     </mat-dialog-content>

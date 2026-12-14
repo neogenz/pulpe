@@ -1,12 +1,12 @@
-import { formatNumber } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { GUIDE_SAMPLE, guideFigures } from './reconcile-guide.model';
+import { formatAmountNumber } from '@ui/amount/amount';
 
-/** What every scene drawing shares: the figures, formatted like the board (bare whole numbers). */
+/** What every scene drawing shares: the figures, formatted like the board (bare numbers). */
 abstract class GuideScene {
   readonly #settings = inject(UserSettingsStore);
   protected readonly sample = GUIDE_SAMPLE;
@@ -14,7 +14,7 @@ abstract class GuideScene {
 
   protected money(value: number): string {
     const { numberLocale } = CURRENCY_CONFIG[this.#settings.currency()];
-    return formatNumber(value, numberLocale, '1.0-0');
+    return formatAmountNumber(value, numberLocale);
   }
 }
 
