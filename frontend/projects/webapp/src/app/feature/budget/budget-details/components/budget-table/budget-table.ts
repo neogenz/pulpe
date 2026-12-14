@@ -27,7 +27,7 @@ import {
   type BudgetPeriod,
   type Transaction,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { ActionsCell, BalanceCell, NameCell, RemainingCell } from './cells';
 import {
@@ -52,7 +52,7 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
     MatChipsModule,
     MatTooltipModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     RecurrenceLabelPipe,
     NameCell,
@@ -83,7 +83,7 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
 
         <!-- Planned Column -->
         <ng-container matColumnDef="planned">
-          <th mat-header-cell *matHeaderCellDef class="text-right">
+          <th mat-header-cell *matHeaderCellDef class="text-right!">
             {{ 'budget.tablePlanned' | transloco }}
           </th>
           <td mat-cell *matCellDef="let line" class="text-right">
@@ -92,7 +92,10 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
                 class="text-body-medium font-bold ph-no-capture"
                 [pulpeFinancialKind]="line.data.kind"
               >
-                {{ line.data.amount | appCurrency: currency() : '1.2-2' }}
+                <pulpe-amount
+                  [value]="line.data.amount"
+                  [currency]="currency()"
+                />
               </span>
             </div>
           </td>
@@ -121,9 +124,12 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
                 "
               >
                 <mat-icon class="text-base! mr-1">receipt_long</mat-icon>
-                <span class="ph-no-capture">{{
-                  line.consumption.consumed | appCurrency: currency() : '1.0-2'
-                }}</span>
+                <span class="ph-no-capture"
+                  ><pulpe-amount
+                    [value]="line.consumption.consumed"
+                    [currency]="currency()"
+                  />
+                </span>
               </button>
             }
           </td>
@@ -134,17 +140,17 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
           <th mat-header-cell *matHeaderCellDef class="text-right!">
             {{ 'budget.tableRemaining' | transloco }}
           </th>
-          <td mat-cell *matCellDef="let line" class="text-right">
+          <td mat-cell *matCellDef="let line" class="text-right!">
             <pulpe-remaining-cell [line]="line" />
           </td>
         </ng-container>
 
         <!-- Balance Column -->
         <ng-container matColumnDef="balance">
-          <th mat-header-cell *matHeaderCellDef class="text-right">
+          <th mat-header-cell *matHeaderCellDef class="text-right!">
             {{ 'budget.tableBalance' | transloco }}
           </th>
-          <td mat-cell *matCellDef="let line" class="text-right">
+          <td mat-cell *matCellDef="let line" class="text-right!">
             <pulpe-balance-cell [line]="line" />
           </td>
         </ng-container>
@@ -282,7 +288,11 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
     }
 
     .mat-mdc-row:hover {
-      background-color: var(--mat-sys-surface-container-lowest);
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-surface) 6%,
+        transparent
+      );
     }
 
     .mat-mdc-row:not(.group-header-row) {

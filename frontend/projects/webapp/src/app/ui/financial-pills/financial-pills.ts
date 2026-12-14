@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
+import {
+  CURRENCY_METADATA,
+  hasCents,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 
 export interface FinancialPillsTotals {
   income: number;
@@ -23,6 +27,7 @@ interface PillConfig {
   readonly icon: string;
   readonly bgClass: string;
   readonly colorClass: string;
+  readonly amountClass?: string;
   readonly labelKey: string;
 }
 
@@ -56,10 +61,13 @@ interface PillConfig {
               <span
                 [class]="
                   'text-label-large font-semibold ph-no-capture ' +
-                  pill.colorClass
+                  (pill.amountClass ?? pill.colorClass)
                 "
               >
-                {{ totals()[pill.key] | number: '1.0-0' : locale() }}
+                {{
+                  totals()[pill.key]
+                    | number: digitsFor(totals()[pill.key]) : locale()
+                }}
                 <span class="text-label-small">{{ currencySymbol() }}</span>
               </span>
             </div>
@@ -120,6 +128,11 @@ export class FinancialPills {
   readonly currency = input<SupportedCurrency>('CHF');
   readonly locale = input<string>('de-CH');
 
+  // Cents shown in full or not at all, so 6'281.50 never prints as 6'281.5.
+  protected digitsFor(value: number): string {
+    return hasCents(value) ? '1.2-2' : '1.0-0';
+  }
+
   protected readonly currencySymbol = computed(
     () => CURRENCY_METADATA[this.currency()].symbol,
   );
@@ -139,6 +152,8 @@ export class FinancialPills {
       icon: 'trending_down',
       bgClass: 'bg-(--pulpe-financial-expense-light)',
       colorClass: 'text-financial-expense',
+      // Amber alone is 3.9:1 on the amber container: fine for the icon, too low for text.
+      amountClass: 'text-(--pulpe-financial-expense-dark)',
       labelKey: 'common.financialPills.expenses',
     },
     {

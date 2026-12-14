@@ -51,11 +51,14 @@ test.describe('Template Details View', () => {
       authenticatedPage.getByRole('heading', { name: 'Prévisions du modèle' }),
     ).toBeVisible();
 
-    // Verify delete action is accessible (desktop button)
-    const deleteButton = authenticatedPage.getByTestId(
-      'delete-template-detail-button',
-    );
-    await expect(deleteButton).toBeVisible();
+    // Delete lives in the actions menu, not as a header button
+    await authenticatedPage
+      .getByTestId('template-detail-actions-button')
+      .click();
+    await expect(
+      authenticatedPage.getByTestId('delete-template-detail-button'),
+    ).toBeVisible();
+    await authenticatedPage.keyboard.press('Escape');
 
     // Verify back button exists (without clicking it to avoid navigation issues)
     const backButton = authenticatedPage.getByLabel(

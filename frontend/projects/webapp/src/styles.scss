@@ -208,6 +208,16 @@ body {
   flex-direction: column;
 }
 
+// The darkest tone would sink the card below the halo it sits on; a raised
+// surface is lighter in dark mode, and the hairline separates it from the glow.
+.dark-theme .pulpe-entry-card {
+  background: var(--mat-sys-surface-container-low);
+  box-shadow:
+    0 0 0 1px
+      color-mix(in srgb, var(--mat-sys-outline-variant) 40%, transparent),
+    0 20px 40px -20px rgb(0 0 0 / 0.5);
+}
+
 .pulpe-eyebrow-pill {
   display: inline-flex;
   align-items: center;
@@ -319,6 +329,20 @@ body {
       transition-duration: 120ms;
     }
   }
+}
+
+.pulpe-inline-signin,
+.pulpe-hit-area {
+  position: relative;
+}
+
+// Text links are small on phones: an invisible 44px zone around them keeps
+// the underline where it is and still gives a thumb enough room.
+.pulpe-inline-signin::after,
+.pulpe-hit-area::after {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
 }
 
 .pulpe-inline-signin {

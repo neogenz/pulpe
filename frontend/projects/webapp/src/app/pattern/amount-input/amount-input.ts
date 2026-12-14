@@ -37,6 +37,17 @@ export type AmountInputMode = 'create' | 'edit';
 @Component({
   selector: 'pulpe-amount-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The stepper arrows of a number input crowd the currency suffix.
+  styles: `
+    input[type='number'] {
+      appearance: textfield;
+    }
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+  `,
   imports: [
     MatFormFieldModule,
     MatInputModule,

@@ -8,6 +8,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -21,6 +22,7 @@ import {
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
@@ -40,8 +42,9 @@ import { TemplateLineStore } from './services/template-line-store';
 @Component({
   selector: 'pulpe-template-detail',
   imports: [
-    AppCurrencyPipe,
+    Amount,
     MatButtonModule,
+    MatMenuModule,
     MatIconModule,
     TranslocoPipe,
     TemplateLinesGrid,
@@ -95,28 +98,27 @@ import { TemplateLineStore } from './services/template-line-store';
                 {{ templateData.template.name }}
               </h1>
             </div>
-            <div class="flex items-center gap-1 shrink-0 md:hidden">
+            <div class="shrink-0">
               <button
                 matIconButton
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button-mobile"
+                [matMenuTriggerFor]="actions"
+                [attr.aria-label]="'common.more' | transloco"
+                data-testid="template-detail-actions-button"
               >
-                <mat-icon>delete</mat-icon>
+                <mat-icon>more_vert</mat-icon>
               </button>
-            </div>
-            <div class="hidden md:flex items-center gap-2 shrink-0">
-              <button
-                matButton="filled"
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button"
-              >
-                <mat-icon>delete</mat-icon>
-                {{ deleteLabel }}
-              </button>
+              <mat-menu #actions xPosition="before">
+                <button
+                  mat-menu-item
+                  class="warn-theme"
+                  (click)="deleteTemplate()"
+                  [attr.aria-label]="deleteAriaLabel"
+                  data-testid="delete-template-detail-button"
+                >
+                  <mat-icon matMenuItemIcon>delete</mat-icon>
+                  <span>{{ deleteLabel }}</span>
+                </button>
+              </mat-menu>
             </div>
           </header>
 
@@ -150,7 +152,10 @@ import { TemplateLineStore } from './services/template-line-store';
                 [class.text-on-error-container]="!isPositiveBalance()"
                 data-testid="template-hero-amount"
               >
-                {{ absNetBalance() | appCurrency: currency() : '1.0-0' }}
+                <pulpe-amount
+                  [value]="absNetBalance()"
+                  [currency]="currency()"
+                />
               </div>
               <p
                 class="text-body-medium mt-3"
@@ -206,8 +211,10 @@ import { TemplateLineStore } from './services/template-line-store';
                l'appui, sans qu'il faille déduire une intention d'un « + ». Le
                libellé visible tient aussi lieu de nom accessible, il n'y a
                donc plus d'aria-label à tenir en phase avec lui. Sans ligne,
-               le bouton de l'état vide suffit : le FAB le recouvrirait. -->
-          @if (templateDetailsStore.templateLines().length > 0) {
+               le bouton de l'état vide suffit : le FAB le recouvrirait. Les
+               lignes d'un compte séparé comptent : avec elles seules, la
+               grille n'affiche pas d'état vide et le FAB reste le seul accès. -->
+          @if (templateDetailsStore.allLines().length > 0) {
             <button
               matFab
               extended
@@ -299,7 +306,7 @@ export default class TemplateDetail implements OnInit {
     amount: this.#currencyPipe.transform(
       this.absNetBalance(),
       this.currency(),
-      '1.0-0',
+      '1.0-2',
     ),
   }));
 

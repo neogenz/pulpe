@@ -18,6 +18,7 @@ import {
 } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -67,6 +68,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
   imports: [
     DatePipe,
     MatButtonModule,
+    MatMenuModule,
     MatChipsModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -101,28 +103,27 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
           {{ goal()?.name }}
         </h1>
         @if (viewState() === 'ready' && !simulator.isSimulating()) {
-          <div class="ml-auto flex items-center gap-1 shrink-0 md:hidden">
+          <div class="ml-auto shrink-0">
             <button
               matIconButton
-              class="warn-theme"
-              (click)="onDelete()"
-              [attr.aria-label]="'savingsGoals.detail.delete' | transloco"
-              data-testid="delete-savings-goal-button-mobile"
+              [matMenuTriggerFor]="actions"
+              [attr.aria-label]="'common.more' | transloco"
+              data-testid="savings-goal-actions-button"
             >
-              <mat-icon>delete</mat-icon>
+              <mat-icon>more_vert</mat-icon>
             </button>
-          </div>
-          <div class="ml-auto hidden md:flex items-center gap-2 shrink-0">
-            <button
-              matButton="filled"
-              class="warn-theme"
-              (click)="onDelete()"
-              [attr.aria-label]="'savingsGoals.detail.delete' | transloco"
-              data-testid="delete-savings-goal-button"
-            >
-              <mat-icon>delete</mat-icon>
-              {{ 'common.delete' | transloco }}
-            </button>
+            <mat-menu #actions xPosition="before">
+              <button
+                mat-menu-item
+                class="warn-theme"
+                (click)="onDelete()"
+                [attr.aria-label]="'savingsGoals.detail.delete' | transloco"
+                data-testid="delete-savings-goal-button"
+              >
+                <mat-icon matMenuItemIcon>delete</mat-icon>
+                <span>{{ 'common.delete' | transloco }}</span>
+              </button>
+            </mat-menu>
           </div>
         }
       </header>
@@ -251,7 +252,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="savings-goal-progress-bar"
                 >
                   <div
-                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-tertiary motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
+                    class="goal-bar-layer absolute inset-y-0 left-0 rounded-full bg-financial-savings/35 motion-safe:transition-[width] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                     [style.width.%]="projectedPercent()"
                     data-testid="progress-projected-layer"
                   ></div>
@@ -321,7 +322,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   >
                     @if (p.projected === null) {
                       <span
-                        class="inline-block size-2.5 rounded-full bg-tertiary"
+                        class="inline-block size-2.5 rounded-full bg-financial-savings/35"
                         aria-hidden="true"
                         data-testid="stat-planned-projection-legend"
                       ></span>
@@ -342,7 +343,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                       class="flex items-center gap-1.5 text-body-small text-on-surface-variant"
                     >
                       <span
-                        class="inline-block size-2.5 rounded-full bg-tertiary"
+                        class="inline-block size-2.5 rounded-full bg-financial-savings/35"
                         aria-hidden="true"
                       ></span>
                       {{ 'savingsGoals.detail.projected' | transloco }}
@@ -1377,7 +1378,7 @@ export default class SavingsGoalDetailPage {
 
   #openSnackBar(message: string): void {
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      panelClass: ['bg-error-container', 'text-on-error-container'],
+      panelClass: ['pulpe-snackbar-error'],
     });
   }
 }

@@ -26,6 +26,7 @@ import {
 import { OAuthProviderButton } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 
@@ -41,6 +42,7 @@ import { LoadingButton } from '@ui/loading-button';
     MatDividerModule,
     RouterLink,
     OAuthProviderButton,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     TranslocoPipe,
@@ -57,16 +59,11 @@ import { LoadingButton } from '@ui/loading-button';
         <span>{{ 'auth.login.backToHome' | transloco }}</span>
       </button>
 
-      <div class="text-center mb-8 mt-4">
-        <h1
-          class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-        >
-          {{ 'auth.login.title' | transloco }}
-        </h1>
-        <p class="text-body-large text-on-surface-variant">
-          {{ 'auth.login.subtitle' | transloco }}
-        </p>
-      </div>
+      <pulpe-entry-header
+        class="mt-4"
+        [title]="'auth.login.title' | transloco"
+        [subtitle]="'auth.login.subtitle' | transloco"
+      />
 
       <div class="flex flex-col gap-3">
         <pulpe-oauth-provider-button
@@ -98,7 +95,7 @@ import { LoadingButton } from '@ui/loading-button';
       <form
         [formGroup]="loginForm"
         (ngSubmit)="signIn()"
-        class="space-y-6"
+        class="space-y-4"
         data-testid="login-form"
       >
         <mat-form-field appearance="outline" class="w-full">
@@ -165,10 +162,10 @@ import { LoadingButton } from '@ui/loading-button';
           }
         </mat-form-field>
 
-        <div class="flex justify-end -mt-2">
+        <div class="flex justify-end -mt-4">
           <a
             [routerLink]="['/', ROUTES.FORGOT_PASSWORD]"
-            class="text-body-small text-primary hover:underline"
+            class="pulpe-hit-area text-body-small text-primary hover:underline"
             data-testid="forgot-password-link"
           >
             {{ 'auth.login.forgotPassword' | transloco }}
@@ -191,14 +188,12 @@ import { LoadingButton } from '@ui/loading-button';
       <div class="text-center mt-6">
         <p class="text-body-medium text-on-surface-variant">
           {{ 'auth.login.noAccount' | transloco }}
-          <button
-            matButton
-            color="primary"
-            class="ml-1"
+          <a
             [routerLink]="['/', ROUTES.SIGNUP]"
+            class="pulpe-inline-signin ml-1"
           >
             {{ 'auth.login.createAccount' | transloco }}
-          </button>
+          </a>
         </p>
       </div>
     </div>

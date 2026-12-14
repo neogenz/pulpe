@@ -617,6 +617,7 @@
     "exportJsonAriaLabel": "Als JSON exportieren",
     "exportExcelTooltip": "Alle Budgets als Excel exportieren",
     "exportExcelAriaLabel": "Als Excel exportieren",
+    "exportMenuAriaLabel": "Budgets exportieren",
     "searchTooltip": "In deinen Budgets suchen",
     "searchAriaLabel": "Suchen",
     "addShort": "Hinzufügen",
@@ -649,6 +650,7 @@
     "allChecked": "Alles ist abgehakt",
     "allCheckedFilterEmpty": "Alles ist abgehakt",
     "allCheckedFilterDescription": "Deine Planposten sind alle schon abgehakt.",
+    "showAllForecasts": "Alles anzeigen",
     "checkedSummary": "{{ checked }} von {{ total }} abgehakt",
     "accountBalanceLabel": "Kontostand heute ≈",
     "accountBalance": "{{ amount }}",
@@ -829,7 +831,6 @@
       "income": "zu erhalten",
       "saving": "zu überweisen"
     },
-    "planned": "geplant",
     "spent": {
       "expense": "ausgegeben",
       "income": "erhalten",
@@ -900,7 +901,7 @@
   "template": {
     "createTitle": "Neue Vorlage erstellen",
     "limitReached": "Grenze von {{ max }} Vorlagen erreicht",
-    "counter": "{{ count }} Vorlage(n) von maximal {{ max }}",
+    "counter": "{{ count }} von {{ max }} Vorlagen",
     "refresh": "Aktualisieren",
     "addTemplate": "Vorlage hinzufügen",
     "add": "Hinzufügen",
@@ -956,7 +957,6 @@
     "newTitle": "Neue Budgetvorlage",
     "backLabel": "Zurück zur Vorlagenliste",
     "creating": "Wird erstellt...",
-    "countDisplay": "{{ count }}/{{ max }} Vorlagen erstellt",
     "nameLabel": "Name der Vorlage",
     "descriptionLabel": "Beschreibung (optional)",
     "descriptionAriaLabel": "Beschreibung der Vorlage (optional)",
@@ -1871,8 +1871,6 @@
       "liveDeficitAnnouncement": "Fehlbetrag von {{ amount }} {{ currency }} auszugleichen"
     },
     "stepperAriaLabel": "Schritt {{ current }} von {{ total }}",
-    "stepYou": "Du",
-    "stepYourExpenses": "Deine Fixkosten",
     "step1Intro": "Drei Angaben zum Start. Den Rest übernehmen wir.",
     "currencyLabel": "Deine Währung",
     "currencyHint": "Später in den Einstellungen änderbar",

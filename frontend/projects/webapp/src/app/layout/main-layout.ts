@@ -249,8 +249,7 @@ interface NavigationItem {
               [class.-mx-2]="!isHandset()"
               [class.-mt-2]="!isHandset()"
               class="bg-tertiary-container text-on-tertiary-container px-4 py-3 flex items-center justify-between"
-              role="alert"
-              aria-live="polite"
+              role="status"
             >
               <div class="flex items-center gap-3">
                 <div

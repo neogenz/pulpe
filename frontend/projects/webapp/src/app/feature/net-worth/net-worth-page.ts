@@ -1,3 +1,4 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -10,15 +11,16 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import type { Asset, AssetCategory } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TitleDisplay } from '@core/routing';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
@@ -51,7 +53,7 @@ const ARCHIVE_UNDO_MS = 6000;
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
     BaseLoading,
     StateCard,
     NetWorthFxNotes,
@@ -62,6 +64,7 @@ const ARCHIVE_UNDO_MS = 6000;
   template: `
     <div
       class="flex h-full min-w-0 flex-col gap-6"
+      [class.pb-24]="isHandset()"
       data-testid="net-worth-page"
     >
       <header class="pulpe-page-header" data-testid="page-header">
@@ -84,7 +87,7 @@ const ARCHIVE_UNDO_MS = 6000;
               <mat-icon>help_outline</mat-icon>
             </button>
             <!-- The empty state carries its own action: one way in, not two. -->
-            @if (!store.isEmpty()) {
+            @if (!store.isEmpty() && !isHandset()) {
               <button
                 matButton="filled"
                 (click)="onAdd()"
@@ -97,6 +100,20 @@ const ARCHIVE_UNDO_MS = 6000;
           </div>
         }
       </header>
+
+      <!-- On a phone the title and the help icon already fill the header: the add action moves to the FAB. -->
+      @if (isSettled() && !store.isEmpty() && isHandset()) {
+        <button
+          matFab
+          extended
+          (click)="onAdd()"
+          class="pulpe-fab"
+          data-testid="net-worth-add-button"
+        >
+          <mat-icon aria-hidden="true">add</mat-icon>
+          {{ 'netWorth.addButton' | transloco }}
+        </button>
+      }
 
       @switch (loadState()) {
         @case ('loading') {
@@ -132,7 +149,7 @@ const ARCHIVE_UNDO_MS = 6000;
               [attr.aria-label]="'netWorth.heroTitle' | transloco"
             >
               <div
-                class="hero w-full rounded-[32px] px-6 py-10 text-center"
+                class="hero w-full rounded-(--pulpe-surface-radius-hero) px-6 py-10 text-center"
                 [class.hero-warning]="totals.net < 0"
                 data-testid="net-worth-hero"
               >
@@ -141,10 +158,13 @@ const ARCHIVE_UNDO_MS = 6000;
                 </p>
                 <p
                   class="ph-no-capture m-0 mt-2 text-display-medium font-extrabold tabular-nums sm:text-display-large"
-                  [class.amber]="totals.net < 0"
+                  [class.text-financial-negative]="totals.net < 0"
                   data-testid="net-worth-net"
                 >
-                  {{ totals.net | appCurrency: totals.baseCurrency : '1.0-0' }}
+                  <pulpe-amount
+                    [value]="totals.net"
+                    [currency]="totals.baseCurrency"
+                  />
                 </p>
                 <p class="m-0 mt-3 text-body-medium">
                   @if (totals.net < 0) {
@@ -167,15 +187,14 @@ const ARCHIVE_UNDO_MS = 6000;
                     }}</span>
                     <span
                       class="ph-no-capture text-title-medium font-bold tabular-nums"
-                      >{{
-                        totals.gross
-                          | appCurrency: totals.baseCurrency : '1.0-0'
-                      }}</span
-                    >
+                      ><pulpe-amount
+                        [value]="totals.gross"
+                        [currency]="totals.baseCurrency"
+                    /></span>
                   </span>
                 </div>
                 <div class="pill pill-debts" data-testid="net-worth-debts">
-                  <mat-icon class="amber" aria-hidden="true"
+                  <mat-icon class="text-financial-negative" aria-hidden="true"
                     >credit_card</mat-icon
                   >
                   <span class="flex flex-col">
@@ -183,12 +202,11 @@ const ARCHIVE_UNDO_MS = 6000;
                       'netWorth.debts' | transloco
                     }}</span>
                     <span
-                      class="ph-no-capture amber text-title-medium font-bold tabular-nums"
-                      >{{
-                        totals.debts
-                          | appCurrency: totals.baseCurrency : '1.0-0'
-                      }}</span
-                    >
+                      class="ph-no-capture text-(--pulpe-financial-negative-dark) text-title-medium font-bold tabular-nums"
+                      ><pulpe-amount
+                        [value]="totals.debts"
+                        [currency]="totals.baseCurrency"
+                    /></span>
                   </span>
                 </div>
               </div>
@@ -353,13 +371,13 @@ const ARCHIVE_UNDO_MS = 6000;
       position: relative;
     }
     .hero {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      background: var(--pulpe-financial-savings-light);
+      color: var(--pulpe-financial-savings-dark);
     }
     .hero-warning {
       background: color-mix(
         in srgb,
-        var(--pulpe-amber-container) 55%,
+        var(--pulpe-financial-expense-light) 55%,
         var(--mat-sys-surface)
       );
       color: var(--mat-sys-on-surface-variant);
@@ -372,21 +390,24 @@ const ARCHIVE_UNDO_MS = 6000;
       padding: 0.625rem 1.125rem;
     }
     .pill-gross {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      background: var(--pulpe-financial-savings-light);
+      color: var(--pulpe-financial-savings-dark);
     }
     .pill-debts {
-      background: var(--pulpe-amber-container);
+      background: var(--pulpe-financial-expense-light);
       color: var(--mat-sys-on-surface);
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })
 export default class NetWorthPage {
   protected readonly store = inject(NetWorthStore);
   protected readonly title = inject(TitleDisplay);
+  protected readonly isHandset = toSignal(
+    inject(BreakpointObserver)
+      .observe(Breakpoints.Handset)
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
   readonly #dialogs = inject(NetWorthDialogService);
   readonly #matDialog = inject(MatDialog);
   readonly #router = inject(Router);

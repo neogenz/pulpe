@@ -162,7 +162,7 @@ const SCENE_STYLES = `
 const MOVE_STYLES = `
     .ne {
       background: var(--pulpe-amber-container);
-      color: var(--pulpe-amber);
+      color: var(--pulpe-amber-on-container);
     }
     .line {
       display: flex;

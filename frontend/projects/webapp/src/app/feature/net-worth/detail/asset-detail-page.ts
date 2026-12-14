@@ -22,6 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -49,6 +50,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     TranslocoPipe,
     BaseLoading,
     StateCard,
+    Amount,
   ],
   providers: [AssetHistoryStore, AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -166,10 +168,16 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
             }
             <p
               class="ph-no-capture m-0 text-display-small font-extrabold tabular-nums"
-              [class.amber]="isDebt()"
+              [class.text-financial-negative]="isDebt()"
               data-testid="asset-detail-value"
             >
-              {{ value() }}
+              @if (heroValue(); as hero) {
+                {{ hero.sign
+                }}<pulpe-amount
+                  [value]="hero.amount"
+                  [currency]="hero.currency"
+                />
+              }
             </p>
             @if (monthEnd(); as monthEnd) {
               <!-- A paragraph cannot carry an aria-label: the spoken sentence adds the condition. -->
@@ -352,9 +360,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     .superseded [data-testid='asset-history-amount'] {
       font-weight: 400;
     }
-    .amber {
-      color: var(--pulpe-amber);
-    }
   `,
 })
 export default class AssetDetailPage {
@@ -393,9 +398,14 @@ export default class AssetDetailPage {
     return !!asset && (asset.direction === 'owe' || asset.latestValue < 0);
   });
 
-  protected readonly value = computed(() => {
+  protected readonly heroValue = computed(() => {
     const asset = this.asset();
-    return asset ? this.#signed(asset.latestValue, asset.currency, false) : '';
+    if (!asset) return null;
+    return {
+      sign: asset.latestValue < 0 ? '−' : '',
+      amount: Math.abs(asset.latestValue),
+      currency: asset.currency,
+    };
   });
 
   protected readonly lastEntryDate = computed(() => {
@@ -413,7 +423,7 @@ export default class AssetDetailPage {
     });
   });
 
-  /** « Fin novembre : 8’000.00 CHF », or nothing when nothing is to come this month. */
+  /** « Fin novembre : 8’000 CHF », or nothing when nothing is to come this month. */
   protected readonly monthEnd = computed(() => {
     const asset = this.asset();
     const projection = this.history.monthEndProjection();
@@ -555,6 +565,6 @@ export default class AssetDetailPage {
     withPlus: boolean,
   ): string {
     const sign = value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.2-2')}`;
+    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.0-2')}`;
   }
 }

@@ -7,11 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import type { Asset, NetWorth } from 'pulpe-shared';
-import { of, Subject } from 'rxjs';
+import { BehaviorSubject, map, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TitleDisplay } from '@core/routing';
@@ -171,6 +172,8 @@ describe('NetWorthPage', () => {
       ),
     ] as HTMLElement[];
 
+  const handset = new BehaviorSubject(false);
+
   function render(data: NetWorth | undefined): void {
     value.set(data);
     fixture.detectChanges();
@@ -180,6 +183,7 @@ describe('NetWorthPage', () => {
     vi.clearAllMocks();
     localStorage.clear();
     status.set('resolved');
+    handset.next(false);
     dialogs.openCreate.mockResolvedValue(undefined);
     dialogs.openIntro.mockResolvedValue('close');
     store.setArchived.mockResolvedValue(undefined);
@@ -207,6 +211,12 @@ describe('NetWorthPage', () => {
         { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
         { provide: MatDialog, useValue: matDialog },
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: () => handset.pipe(map((matches) => ({ matches }))),
+          },
+        },
         { provide: MatSnackBar, useValue: snackBar },
         {
           provide: TitleDisplay,
@@ -240,6 +250,15 @@ describe('NetWorthPage', () => {
     expect(store.saveAsset).not.toHaveBeenCalled();
   });
 
+  it('moves the add action from the header to a floating button on a phone', () => {
+    handset.next(true);
+    render(populated);
+
+    const add = byTestId('net-worth-add-button')!;
+    expect(add.classList.contains('pulpe-fab')).toBe(true);
+    expect(add.closest('[data-testid="page-header"]')).toBeNull();
+  });
+
   it('invites to add a first asset when there is none', async () => {
     render({ ...populated, categories: [], assets: [] });
 
@@ -261,8 +280,8 @@ describe('NetWorthPage', () => {
     render(populated);
 
     expect(text('net-worth-net')).toContain('6’700');
-    expect(text('net-worth-gross')).toContain('10’000');
-    expect(text('net-worth-debts')).toContain('3’300');
+    expect(text('net-worth-gross')).toMatch(/[^>]10’000 CHF$/);
+    expect(text('net-worth-debts')).toMatch(/[^>]3’300 CHF$/);
     expect(byTestId('net-worth-hero')!.classList.contains('hero-warning')).toBe(
       false,
     );
@@ -442,7 +461,9 @@ describe('NetWorthPage', () => {
     expect(byTestId('net-worth-hero')!.classList.contains('hero-warning')).toBe(
       true,
     );
-    expect(byTestId('net-worth-net')!.classList.contains('amber')).toBe(true);
+    expect(
+      byTestId('net-worth-net')!.classList.contains('text-financial-negative'),
+    ).toBe(true);
     expect(text('net-worth-hero')).toContain('dépasse');
   });
 

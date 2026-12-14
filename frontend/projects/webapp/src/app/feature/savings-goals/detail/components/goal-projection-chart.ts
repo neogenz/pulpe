@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
+import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { Plugin } from 'chart.js';
 import { TranslocoService } from '@jsverse/transloco';
@@ -21,7 +23,6 @@ import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visib
 import {
   type ChartThemeColors,
   formatCurrency,
-  registerChartPlugins,
   resolveChartThemeColors,
 } from '@core/chart/chart-theme';
 import {
@@ -35,8 +36,8 @@ import {
 
 /**
  * « Ta trajectoire » (docs/SAVINGS.md §10.1). Read-only cumulated
- * chart: confirmed savings in green, planned projection in tertiary blue, and an
- * amber target. Switches its data source to the simulation sandbox when
+ * chart: confirmed savings in green, planned projection in a fainter green, and
+ * a neutral target line. Switches its data source to the simulation sandbox when
  * `draft` is provided. The canvas is paired with an offscreen `aria-live`
  * sentence so screen readers get the trajectory without the visual.
  */
@@ -58,7 +59,7 @@ import {
         @for (item of summaryItems(); track item.series) {
           <button
             type="button"
-            class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full px-2 text-body-medium text-on-surface-variant transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+            class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full px-1 sm:px-2 text-body-medium text-on-surface-variant transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
             [class.opacity-50]="isSeriesHidden(item.series)"
             [class.line-through]="isSeriesHidden(item.series)"
             [attr.aria-pressed]="!isSeriesHidden(item.series)"
@@ -69,7 +70,7 @@ import {
             @switch (item.series) {
               @case ('target') {
                 <span
-                  class="h-px w-5 shrink-0 bg-financial-expense"
+                  class="h-px w-5 shrink-0 bg-on-surface-variant"
                   aria-hidden="true"
                   data-testid="goal-projection-target-legend"
                 ></span>
@@ -82,7 +83,7 @@ import {
               }
               @case ('projection') {
                 <span
-                  class="w-5 shrink-0 border-t-2 border-dashed border-tertiary"
+                  class="w-5 shrink-0 border-t-2 border-dashed border-financial-savings/55"
                   aria-hidden="true"
                 ></span>
               }
@@ -137,6 +138,7 @@ import {
 })
 export class GoalProjectionChart {
   readonly #doc = inject(DOCUMENT);
+  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #transloco = inject(TranslocoService);
@@ -169,12 +171,16 @@ export class GoalProjectionChart {
 
   constructor() {
     afterNextRender(() => {
-      registerChartPlugins();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
       this.#reducedMotion.set(
         this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
           .matches ?? false,
       );
+    });
+    // The class on <html> flips when the OS theme changes, so the colours
+    // read from it must be resolved again, not only once at first render.
+    afterRenderEffect(() => {
+      this.#themeService.isDark();
+      this.#theme.set(resolveChartThemeColors(this.#doc));
     });
   }
 

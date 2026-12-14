@@ -270,7 +270,7 @@ describe('PlanBudgetsDialog', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       "Quelque chose n'a pas fonctionné — réessaie",
       'Fermer',
-      { duration: 8000, panelClass: ['!bg-error', '!text-on-error'] },
+      { duration: 8000, panelClass: ['pulpe-snackbar-error'] },
     );
   });
 });

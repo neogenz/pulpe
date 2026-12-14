@@ -1,6 +1,7 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { inject, Service, Injector } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -92,6 +93,7 @@ const SPREAD_PROCESSING_MIN_VISIBLE_MS = 700;
 export class BudgetDetailsDialogService {
   readonly #dialog = inject(MatDialog);
   readonly #bottomSheet = inject(MatBottomSheet);
+  readonly #breakpoints = inject(BreakpointObserver);
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
   readonly #currencyPipe = new AppCurrencyPipe();
@@ -106,6 +108,21 @@ export class BudgetDetailsDialogService {
     });
   }
 
+  // Add and edit share one frame: full screen on a phone, 600px elsewhere.
+  #lineFormLayout(): MatDialogConfig {
+    if (!this.#breakpoints.isMatched(Breakpoints.Handset)) {
+      return { width: '600px', maxWidth: '90vw' };
+    }
+    return {
+      panelClass: 'full-screen-dialog',
+      width: '100dvw',
+      height: '100dvh',
+      minWidth: '100dvw',
+      maxWidth: '100dvw',
+      maxHeight: '100dvh',
+    };
+  }
+
   async openAddBudgetLineDialog(budget: {
     id: string;
     month: number;
@@ -117,8 +134,7 @@ export class BudgetDetailsDialogService {
         budgetMonth: budget.month,
         budgetYear: budget.year,
       } satisfies BudgetLineDialogData,
-      width: '600px',
-      maxWidth: '90vw',
+      ...this.#lineFormLayout(),
       injector: this.#injector,
     });
 
@@ -235,8 +251,7 @@ export class BudgetDetailsDialogService {
   ): Promise<BudgetLineUpdate | undefined> {
     const dialogRef = this.#dialog.open(EditBudgetLineDialog, {
       data: { budgetLine, budgetPeriod },
-      width: '400px',
-      maxWidth: '90vw',
+      ...this.#lineFormLayout(),
       injector: this.#injector,
     });
 

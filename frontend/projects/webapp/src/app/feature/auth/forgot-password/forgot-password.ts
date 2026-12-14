@@ -18,6 +18,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AuthSessionService } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 
@@ -30,6 +31,7 @@ import { LoadingButton } from '@ui/loading-button';
     MatButtonModule,
     MatIconModule,
     RouterLink,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     TranslocoPipe,
@@ -49,24 +51,19 @@ import { LoadingButton } from '@ui/loading-button';
         <span>{{ 'auth.forgotPassword.backToLogin' | transloco }}</span>
       </button>
 
-      <div class="text-center mb-8 mt-4">
-        <h1
-          class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-        >
-          {{ 'auth.forgotPassword.title' | transloco }}
-        </h1>
-        @if (!isSuccess()) {
-          <p class="text-body-large text-on-surface-variant">
-            {{ 'auth.forgotPassword.subtitle' | transloco }}
-          </p>
-        }
-      </div>
+      <pulpe-entry-header
+        class="mt-4"
+        [title]="'auth.forgotPassword.title' | transloco"
+        [subtitle]="
+          isSuccess() ? '' : ('auth.forgotPassword.subtitle' | transloco)
+        "
+      />
 
       @if (!isSuccess()) {
         <form
           [formGroup]="form"
           (ngSubmit)="onSubmit()"
-          class="space-y-6"
+          class="space-y-4"
           data-testid="forgot-password-form"
         >
           <mat-form-field appearance="outline" class="w-full">

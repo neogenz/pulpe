@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   compareBudgetPeriods,
   CURRENCY_METADATA,
+  hasCents,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
@@ -61,6 +62,7 @@ interface MonthTileViewModel {
   host: {
     class: 'block h-full',
     '[class]': 'hostClasses()',
+    '[attr.data-current-month]': 'isCurrentMonth() || null',
     '[attr.data-testid]': "'month-tile-' + month().month",
     '[attr.aria-label]': 'vm().ariaLabel',
     '(click)': 'tileClick.emit(month())',
@@ -238,8 +240,9 @@ export class MonthTile {
   #formatAmount(value?: number): string {
     if (value === undefined) return '0';
     const amount = Math.abs(value);
-    // A tiny non-zero amount must not round to "0" (Stable Amount Rule).
-    const fractionDigits = amount > 0 && amount < 0.5 ? 2 : 0;
+    // Cents only when the amount has some, as on the month hero: a deficit of
+    // 0.20 must not read "0", and 1.30 must not read "1" beside it.
+    const fractionDigits = hasCents(amount) ? 2 : 0;
     return getAmountFormatter(this.locale(), fractionDigits).format(amount);
   }
 }

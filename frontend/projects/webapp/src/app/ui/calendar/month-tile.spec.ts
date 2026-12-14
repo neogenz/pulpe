@@ -32,9 +32,9 @@ describe('MonthTile', () => {
 
     expect(el.textContent).toContain('Déficit');
     expect(el.textContent).not.toContain('Disponible');
-    expect(el.textContent).toContain('5,825');
+    expect(el.textContent).toContain('5,824.98');
     expect(el.getAttribute('aria-label')).toBe(
-      'Décembre 2026, Déficit 5,825 CHF',
+      'Décembre 2026, Déficit 5,824.98 CHF',
     );
   });
 
@@ -52,5 +52,11 @@ describe('MonthTile', () => {
     const el = await render({ value: -0.2, status: 'negative' });
 
     expect(el.textContent).toContain('0.20');
+  });
+
+  it('should keep the cents of a deficit above one unit', async () => {
+    const el = await render({ value: -1.3, status: 'negative' });
+
+    expect(el.textContent).toContain('1.30');
   });
 });

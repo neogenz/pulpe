@@ -803,7 +803,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
         MOTIVE,
         'Fermer',
         expect.objectContaining({
-          panelClass: ['bg-error-container', 'text-on-error-container'],
+          panelClass: ['pulpe-snackbar-error'],
         }),
       );
     },
@@ -824,7 +824,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
       MOTIVE,
       'Fermer',
       expect.objectContaining({
-        panelClass: ['bg-error-container', 'text-on-error-container'],
+        panelClass: ['pulpe-snackbar-error'],
       }),
     );
   });

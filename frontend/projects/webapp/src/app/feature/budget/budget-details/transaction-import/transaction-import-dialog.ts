@@ -362,7 +362,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                             class="flex min-w-0 items-start gap-2 text-body-medium text-on-surface"
                           >
                             <mat-icon
-                              class="mat-icon-sm shrink-0 text-primary"
+                              class="mat-icon-sm shrink-0 text-primary!"
                               aria-hidden="true"
                               >lightbulb</mat-icon
                             >
@@ -441,7 +441,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                             class="flex min-w-0 items-start gap-2 text-body-medium text-on-surface"
                           >
                             <mat-icon
-                              class="mat-icon-sm icon-filled shrink-0 text-primary"
+                              class="mat-icon-sm icon-filled shrink-0 text-primary!"
                               aria-hidden="true"
                               >check_circle</mat-icon
                             >

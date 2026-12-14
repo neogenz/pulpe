@@ -13,14 +13,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { AuthSessionService, AuthStore, PASSWORD_MIN_LENGTH } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
+import { BaseLoading } from '@ui/loading';
 import { createFieldsMatchValidator } from '@core/validators';
 import { resetPasswordFormSchema } from './reset-password-form.schema';
 
@@ -32,8 +33,9 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
+    BaseLoading,
     RouterLink,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     TranslocoPipe,
@@ -45,18 +47,18 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
       data-testid="reset-password-page"
     >
       @if (isCheckingSession()) {
-        <div class="flex flex-col items-center gap-4 py-8">
-          <mat-spinner diameter="40" />
-          <p class="text-body-medium text-on-surface-variant">
-            {{ 'auth.resetPassword.checkingSession' | transloco }}
-          </p>
-        </div>
+        <pulpe-base-loading
+          [message]="'auth.resetPassword.checkingSession' | transloco"
+          testId="reset-password-loading"
+        />
       } @else if (!isSessionValid()) {
         <div class="text-center space-y-6" data-testid="invalid-link-message">
           <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
             >link_off</mat-icon
           >
-          <h1 class="text-2xl font-bold text-on-surface">
+          <h1
+            class="text-headline-large md:text-display-small font-bold text-on-surface leading-tight"
+          >
             {{ 'auth.resetPassword.invalidLink' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant">
@@ -77,7 +79,9 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
             >block</mat-icon
           >
-          <h1 class="text-2xl font-bold text-on-surface">
+          <h1
+            class="text-headline-large md:text-display-small font-bold text-on-surface leading-tight"
+          >
             {{ 'auth.resetPassword.oauthTitle' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant">
@@ -103,16 +107,11 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <span>{{ 'auth.resetPassword.backToLogin' | transloco }}</span>
         </button>
 
-        <div class="text-center mb-8 mt-4">
-          <h1
-            class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-          >
-            {{ 'auth.resetPassword.title' | transloco }}
-          </h1>
-          <p class="text-body-large text-on-surface-variant">
-            {{ 'auth.resetPassword.subtitle' | transloco }}
-          </p>
-        </div>
+        <pulpe-entry-header
+          class="mt-4"
+          [title]="'auth.resetPassword.title' | transloco"
+          [subtitle]="'auth.resetPassword.subtitle' | transloco"
+        />
 
         <form
           [formGroup]="form"

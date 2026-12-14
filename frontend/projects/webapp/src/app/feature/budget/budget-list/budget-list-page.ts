@@ -6,16 +6,19 @@ import {
   DestroyRef,
   effect,
   inject,
+  Injector,
   signal,
+  afterNextRender,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
+import { Router, Scroll } from '@angular/router';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { FileDownloadService } from '@core/file-download';
@@ -26,7 +29,7 @@ import {
   YearCalendar,
 } from '@ui/calendar';
 import { BaseLoading } from '@ui/loading';
-import { firstValueFrom, map, shareReplay } from 'rxjs';
+import { filter, firstValueFrom, map, shareReplay, take } from 'rxjs';
 import { MonthsError } from './ui/budget-error';
 import { BudgetListStore } from './budget-list-store';
 import { CreateBudgetDialogComponent } from './create-budget/budget-creation-dialog';
@@ -51,6 +54,7 @@ import { UserSettingsStore } from '@core/user-settings';
   imports: [
     MatIconModule,
     MatButtonModule,
+    MatMenuModule,
     MatTooltipModule,
     BaseLoading,
     MonthsError,
@@ -67,6 +71,34 @@ import { UserSettingsStore } from '@core/user-settings';
         <div class="flex gap-2 items-center shrink-0 ml-auto">
           <button
             matIconButton
+            class="md:hidden!"
+            [matMenuTriggerFor]="exportMenu"
+            [attr.aria-label]="'budget.exportMenuAriaLabel' | transloco"
+            data-testid="export-menu-btn"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #exportMenu="matMenu">
+            <button
+              mat-menu-item
+              (click)="onExportBudgets()"
+              [disabled]="isExporting()"
+            >
+              <mat-icon>download</mat-icon>
+              <span>{{ 'budget.exportJsonTooltip' | transloco }}</span>
+            </button>
+            <button
+              mat-menu-item
+              (click)="onExportBudgetsAsExcel()"
+              [disabled]="isExportingExcel()"
+            >
+              <mat-icon>table_view</mat-icon>
+              <span>{{ 'budget.exportExcelTooltip' | transloco }}</span>
+            </button>
+          </mat-menu>
+          <button
+            matIconButton
+            class="max-md:hidden!"
             (click)="onExportBudgets()"
             [disabled]="isExporting()"
             [matTooltip]="'budget.exportJsonTooltip' | transloco"
@@ -81,6 +113,7 @@ import { UserSettingsStore } from '@core/user-settings';
           </button>
           <button
             matIconButton
+            class="max-md:hidden!"
             (click)="onExportBudgetsAsExcel()"
             [disabled]="isExportingExcel()"
             [matTooltip]="'budget.exportExcelTooltip' | transloco"
@@ -190,6 +223,7 @@ export default class BudgetListPage {
   readonly #fileDownload = inject(FileDownloadService);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
+  readonly #injector = inject(Injector);
 
   protected readonly currency = this.#userSettingsStore.currency;
   protected readonly currencyLocale = computed(
@@ -224,7 +258,38 @@ export default class BudgetListPage {
     this.#destroyRef.onDestroy(() => {
       this.#loadingIndicator.setLoading(false);
     });
+
+    // On a phone December sits far down the column. The router resets the scroll
+    // after navigation, so we only scroll once it has, and not when it restores a position.
+    let hasScrolledToCurrentMonth = false;
+    effect(() => {
+      if (
+        hasScrolledToCurrentMonth ||
+        !this.#isHandset() ||
+        !this.#routerResetScroll() ||
+        this.state.budgets.status() !== 'resolved'
+      ) {
+        return;
+      }
+      hasScrolledToCurrentMonth = true;
+      afterNextRender(
+        () =>
+          document
+            .querySelector('[data-current-month]')
+            ?.scrollIntoView({ block: 'center' }),
+        { injector: this.#injector },
+      );
+    });
   }
+
+  readonly #routerResetScroll = toSignal(
+    this.#router.events.pipe(
+      filter((event): event is Scroll => event instanceof Scroll),
+      take(1),
+      map((event) => !event.position),
+    ),
+    { initialValue: false },
+  );
 
   readonly #isHandset = toSignal(
     this.#breakpointObserver.observe(Breakpoints.Handset).pipe(
@@ -255,6 +320,24 @@ export default class BudgetListPage {
 
   onCreateMonth(event: { month: number; year: number }): void {
     this.openCreateBudgetDialogForMonth(event.month, event.year);
+  }
+
+  // The new tile can sit in another year tab or far down a phone screen.
+  // A tab's content is attached a few frames after the selection, so wait for the tile.
+  #showCreatedMonth(monthYear: Date): void {
+    this.state.setSelectedYear(monthYear.getFullYear());
+    const selector = `[data-year="${monthYear.getFullYear()}"] [data-testid="month-tile-${monthYear.getMonth() + 1}"]`;
+    let framesLeft = 60;
+    const reveal = (): void => {
+      const tile = document.querySelector<HTMLElement>(selector);
+      if (!tile) {
+        if (--framesLeft > 0) requestAnimationFrame(reveal);
+        return;
+      }
+      tile.scrollIntoView({ block: 'center' });
+      tile.classList.add('pulpe-item-enter');
+    };
+    requestAnimationFrame(reveal);
   }
 
   async openCreateBudgetDialog(): Promise<void> {
@@ -336,7 +419,8 @@ export default class BudgetListPage {
       });
 
       // Store auto-refreshes via cache invalidation when budget is created
-      await firstValueFrom(dialogRef.afterClosed());
+      const result = await firstValueFrom(dialogRef.afterClosed());
+      if (result?.success) this.#showCreatedMonth(result.data.monthYear);
     } catch (error) {
       this.#logger.error('Error opening create budget dialog', error);
       this.#snackBar.open(
