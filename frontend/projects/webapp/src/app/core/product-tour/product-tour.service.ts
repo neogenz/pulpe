@@ -253,14 +253,18 @@ export class ProductTourService {
       doneBtnText: this.#transloco.translate('productTour.controls.done'),
       allowClose: true,
       overlayColor: '#000',
-      overlayOpacity: 0.55,
+      overlayOpacity: this.#document.documentElement.classList.contains(
+        'dark-theme',
+      )
+        ? 0.7
+        : 0.55,
       smoothScroll: true,
       animate: !this.#document.defaultView?.matchMedia?.(
         '(prefers-reduced-motion: reduce)',
       ).matches,
       disableActiveInteraction: false,
-      stagePadding: 10,
-      stageRadius: 8,
+      stagePadding: 8,
+      stageRadius: 24,
       popoverOffset: 16,
       onPopoverRender: (popover) => {
         popover.closeButton.setAttribute(

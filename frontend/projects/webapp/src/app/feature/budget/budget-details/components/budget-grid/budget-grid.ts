@@ -14,7 +14,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
+import { FormatConversionPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
@@ -107,7 +108,7 @@ export function budgetDetailPanelLayout(
   selector: 'pulpe-budget-grid',
   hostDirectives: [ListSettleDirective],
   imports: [
-    AppCurrencyPipe,
+    Amount,
     DatePipe,
     NgTemplateOutlet,
     MatButtonModule,
@@ -185,6 +186,7 @@ export function budgetDetailPanelLayout(
             @if (category.items.length > 0) {
               <pulpe-budget-grid-section
                 [title]="category.titleKey | transloco"
+                [foldKey]="foldScope() + ':' + category.titleKey"
                 icon="{{ category.icon }}"
                 [itemCount]="category.items.length"
               >
@@ -214,6 +216,7 @@ export function budgetDetailPanelLayout(
           @if (freeTransactionItems().length > 0) {
             <pulpe-budget-grid-section
               [title]="'budget.freeTransactions' | transloco"
+              [foldKey]="foldScope() + ':budget.freeTransactions'"
               icon="receipt_long"
               [itemCount]="freeTransactionItems().length"
               data-testid="free-transactions-section"
@@ -298,7 +301,10 @@ export function budgetDetailPanelLayout(
                 [pulpeFinancialKind]="item.data.kind"
                 [attr.data-testid]="'transaction-amount-' + item.data.id"
               >
-                {{ item.data.amount | appCurrency: currency() : '1.2-2' }}
+                <pulpe-amount
+                  [value]="item.data.amount"
+                  [currency]="currency()"
+                />
               </div>
               <pulpe-original-amount-line
                 [originalAmount]="item.data.originalAmount"
@@ -390,7 +396,7 @@ export function budgetDetailPanelLayout(
             [pulpeFinancialKind]="item.data.kind"
             [attr.data-testid]="'transaction-amount-' + item.data.id"
           >
-            {{ item.data.amount | appCurrency: currency() : '1.2-2' }}
+            <pulpe-amount [value]="item.data.amount" [currency]="currency()" />
           </div>
           <pulpe-original-amount-line
             [originalAmount]="item.data.originalAmount"
@@ -466,6 +472,8 @@ export class BudgetGrid {
   >();
   readonly transactions = input.required<TransactionViewModel[]>();
   readonly isMobile = input.required<boolean>();
+  /** Separates the folded sections of the shared grid from those of each separated account. */
+  readonly foldScope = input<string>('shared');
   /** Next calendar month's budget exists — gates free-tx postpone enablement (PUL-22 CA5) */
   readonly hasNextMonthBudget = input<boolean>(false);
   /** Target month label for free-tx postpone tooltip (PUL-22) */

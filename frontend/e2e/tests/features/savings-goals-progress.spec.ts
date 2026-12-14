@@ -494,7 +494,7 @@ test.describe('Savings goal progression (PUL-8)', () => {
           .evaluate((element) => getComputedStyle(element).backgroundColor),
         targetLegend.evaluate((element) => {
           const probe = document.createElement('span');
-          probe.style.backgroundColor = 'var(--pulpe-financial-expense)';
+          probe.style.backgroundColor = 'var(--mat-sys-on-surface-variant)';
           element.parentElement?.appendChild(probe);
           const color = getComputedStyle(probe).backgroundColor;
           probe.remove();
@@ -816,6 +816,7 @@ test.describe('Savings goal optional interval (PUL-314)', () => {
             .url()
             .endsWith(`/api/v1/savings-goals/${scenario.id}/deletion`),
       );
+      await page.getByTestId('savings-goal-actions-button').click();
       await page.getByTestId('delete-savings-goal-button').click();
       await expect(page.getByTestId('goal-deletion-summary')).toBeVisible();
       await page.getByTestId('goal-deletion-confirm').click();

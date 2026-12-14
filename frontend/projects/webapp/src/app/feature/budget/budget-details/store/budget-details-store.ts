@@ -782,6 +782,9 @@ export class BudgetDetailsStore {
   }
 
   setSectionExpanded(title: string, expanded: boolean): void {
+    // The panels emit (opened) on every render of an expanded section: a write
+    // that changes nothing would still hand every section a new Set.
+    if (this.#collapsedSections().has(title) !== expanded) return;
     this.#collapsedSections.update((current) => {
       const next = new Set(current);
       if (expanded) next.delete(title);

@@ -126,10 +126,9 @@ describe('TemplatesList', () => {
     });
 
     it('should render search field', () => {
-      const searchInput = fixture.nativeElement.querySelector(
-        'input[placeholder="Nom ou description..."]',
-      );
-      expect(searchInput).toBeTruthy();
+      expect(
+        fixture.nativeElement.querySelector('pulpe-search-bar input'),
+      ).toBeTruthy();
     });
   });
 

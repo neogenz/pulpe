@@ -162,7 +162,7 @@ export const SCENE_BASE_STYLES = `
         height: 2.125rem;
         border-radius: 50%;
         background: var(--pulpe-amber-container);
-        color: var(--pulpe-amber);
+        color: var(--pulpe-amber-on-container);
         font-weight: 700;
         font-size: 1.25rem;
       }

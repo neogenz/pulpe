@@ -23,6 +23,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SearchBar } from '@ui/index';
+import { StateCard } from '@ui/state-card/state-card';
 import {
   calculateAllEnrichedConsumptions,
   calculateBudgetLineConsumption,
@@ -109,6 +110,7 @@ import {
     BudgetViewToggle,
     BudgetTableCheckedFilter,
     BudgetTagFilter,
+    StateCard,
   ],
   providers: [BudgetItemDataProvider],
   template: `
@@ -266,11 +268,14 @@ import {
             (store.searchText() || selectedTagIds().length > 0)
           ) {
             @if (!hasSeparatedRows()) {
-              <div class="py-8 px-4 text-center text-on-surface-variant">
-                <p class="text-body-medium">
-                  {{ 'budget.noForecastFound' | transloco }}
-                </p>
-              </div>
+              <pulpe-state-card
+                variant="empty"
+                [compact]="true"
+                [title]="'budget.noForecastFound' | transloco"
+                [actionLabel]="'common.clearSearch' | transloco"
+                (action)="clearSearchAndTags()"
+                testId="budget-no-forecast-found"
+              />
             }
           } @else if (
             budgetTableData().length === 0 &&
@@ -278,21 +283,15 @@ import {
             store.totalBudgetLinesCount() > 0
           ) {
             @if (!hasSeparatedRows()) {
-              <div class="text-center py-12 px-4">
-                <div
-                  class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
-                >
-                  <mat-icon class="text-primary shrink-0"
-                    >check_circle</mat-icon
-                  >
-                </div>
-                <p class="text-body-large text-on-surface mb-2">
-                  {{ 'budget.allCheckedFilterEmpty' | transloco }}
-                </p>
-                <p class="text-body-medium text-on-surface-variant">
-                  {{ 'budget.allCheckedFilterDescription' | transloco }}
-                </p>
-              </div>
+              <pulpe-state-card
+                variant="empty"
+                [compact]="true"
+                [title]="'budget.allCheckedFilterEmpty' | transloco"
+                [message]="'budget.allCheckedFilterDescription' | transloco"
+                [actionLabel]="'budget.showAllForecasts' | transloco"
+                (action)="store.setIsShowingOnlyUnchecked(false)"
+                testId="budget-all-checked"
+              />
             }
           } @else if (isMobile() || viewMode() === 'envelopes') {
             <ng-container
@@ -301,6 +300,7 @@ import {
                 lines: budgetLineItems(),
                 transactionItems: transactionItems(),
                 transactions: store.filteredTransactions(),
+                foldScope: 'shared',
               }"
             />
           } @else {
@@ -328,8 +328,10 @@ import {
           let-lines="lines"
           let-transactionItems="transactionItems"
           let-transactions="transactions"
+          let-foldScope="foldScope"
         >
           <pulpe-budget-grid
+            [foldScope]="foldScope"
             [currency]="currency()"
             [budgetLineItems]="lines"
             [savingsGoalNameById]="store.savingsGoalNameById()"
@@ -368,6 +370,7 @@ import {
                 lines: row.lines,
                 transactionItems: row.transactionItems,
                 transactions: row.section.transactions,
+                foldScope: row.section.accountId,
               }"
             />
           </pulpe-separated-account-section>
@@ -469,11 +472,15 @@ export class BudgetItemsContainer {
    */
   revealItemsToCheck(): void {
     this.store.setIsShowingOnlyUnchecked(true);
-    this.store.setSearchText('');
-    this.selectedTagIds.set([]);
+    this.clearSearchAndTags();
     const title = this.itemsTitle().nativeElement;
     title.focus({ preventScroll: true });
     title.scrollIntoView({ block: 'start' });
+  }
+
+  protected clearSearchAndTags(): void {
+    this.store.setSearchText('');
+    this.selectedTagIds.set([]);
   }
 
   readonly allUserTags = computed(() =>

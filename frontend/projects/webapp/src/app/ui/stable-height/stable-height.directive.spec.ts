@@ -51,4 +51,28 @@ describe('StableHeightDirective', () => {
     await fixture.whenStable();
     expect(box.style.minHeight).toBe('400px');
   });
+
+  it('measures again when the window is resized', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    const box = fixture.nativeElement.querySelector(
+      '[data-testid="box"]',
+    ) as HTMLElement;
+    Object.defineProperty(box, 'offsetHeight', {
+      get: () =>
+        Math.max(
+          fixture.componentInstance.content(),
+          Number.parseInt(box.style.minHeight || '0', 10),
+        ),
+    });
+
+    await fixture.whenStable();
+    fixture.componentInstance.content.set(200);
+    window.dispatchEvent(new Event('resize'));
+    await fixture.whenStable();
+    expect(box.style.minHeight).toBe('200px');
+  });
 });

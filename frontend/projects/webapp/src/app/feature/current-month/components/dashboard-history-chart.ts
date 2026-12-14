@@ -1,5 +1,5 @@
 import {
-  afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,12 +9,12 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { DOCUMENT } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { type ChartConfiguration } from 'chart.js';
 import type { HistoryDataPoint } from '../services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
@@ -22,7 +22,6 @@ import { StateCard } from '@ui/state-card/state-card';
 import {
   type ChartThemeColors,
   resolveChartThemeColors,
-  registerChartPlugins,
   colorWithAlpha,
   formatShortMonth,
   formatCurrency,
@@ -34,37 +33,25 @@ import {
 
 @Component({
   selector: 'pulpe-dashboard-history-chart',
-  imports: [
-    BaseChartDirective,
-    MatButtonModule,
-    MatIconModule,
-    TranslocoPipe,
-    StateCard,
-  ],
+  imports: [SectionHeader, BaseChartDirective, TranslocoPipe, StateCard],
   template: `
     <div class="flex flex-col w-full h-full">
-      <div class="mb-4 px-1 flex items-center gap-3">
-        <div
-          class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-        >
-          <mat-icon aria-hidden="true">bar_chart</mat-icon>
-        </div>
-        <div>
-          <h2 class="text-title-medium font-bold text-on-surface leading-tight">
-            {{ 'currentMonth.historyTitle' | transloco }}
-          </h2>
-          <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
-            {{ 'currentMonth.historySubtitle' | transloco }}
-          </p>
-        </div>
-      </div>
+      <pulpe-section-header
+        class="mb-4"
+        icon="bar_chart"
+        [title]="'currentMonth.historyTitle' | transloco"
+      >
+        <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
+          {{ 'currentMonth.historySubtitle' | transloco }}
+        </p>
+      </pulpe-section-header>
 
       <div
         class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center min-h-[300px]"
       >
         <!-- The failure is asked about first, and the empty state last, on its
              own evidence rather than on the negation of the other two. hasData
-             also waits on the theme, which only resolves in afterNextRender, so
+             also waits on the theme, which only resolves after the first render, so
              a trailing @else claimed "Pas encore d'historique" for one frame to
              every user who has six months of it — "not yet painted" rendered as
              "you have nothing", the exact conflation the error branch below
@@ -76,31 +63,14 @@ import {
                past, a user with six months of it has no reason to retry — and
                no way to, since the page's own reload button lives in a header
                far above this card. -->
-          <div
-            class="flex flex-col items-center justify-center text-center h-full gap-2 p-6"
-          >
-            <div
-              class="w-16 h-16 rounded-full bg-error-container text-on-error-container flex items-center justify-center mb-2"
-            >
-              <mat-icon class="scale-150" aria-hidden="true"
-                >cloud_off</mat-icon
-              >
-            </div>
-            <h3 class="text-title-medium font-medium text-on-surface-variant">
-              {{ 'currentMonth.historyErrorTitle' | transloco }}
-            </h3>
-            <p class="text-body-medium text-on-surface-variant">
-              {{ 'currentMonth.historyErrorMessage' | transloco }}
-            </p>
-            <button
-              matButton="outlined"
-              class="mt-2"
-              data-testid="history-chart-retry"
-              (click)="retry.emit()"
-            >
-              {{ 'common.retry' | transloco }}
-            </button>
-          </div>
+          <pulpe-state-card
+            [compact]="true"
+            testId="history-chart-error"
+            [title]="'currentMonth.historyErrorTitle' | transloco"
+            [message]="'currentMonth.historyErrorMessage' | transloco"
+            [actionLabel]="'common.retry' | transloco"
+            (action)="retry.emit()"
+          />
         } @else if (hasData()) {
           <div class="flex-1 relative w-full h-full">
             <!-- A bare <canvas> is absent from the accessibility tree: the
@@ -142,6 +112,7 @@ import {
 })
 export class DashboardHistoryChart {
   readonly #doc = inject(DOCUMENT);
+  readonly #themeService = inject(ThemeService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
@@ -168,8 +139,10 @@ export class DashboardHistoryChart {
   readonly #theme = signal<ChartThemeColors | null>(null);
 
   constructor() {
-    afterNextRender(() => {
-      registerChartPlugins();
+    // The class on <html> flips when the OS theme changes, so the colours
+    // read from it must be resolved again, not only once at first render.
+    afterRenderEffect(() => {
+      this.#themeService.isDark();
       this.#theme.set(resolveChartThemeColors(this.#doc));
     });
   }

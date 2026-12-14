@@ -7,16 +7,13 @@
     testId="budget-details-loading"
   ></pulpe-base-loading>
   } @else if (store.error()) {
-  <mat-card class="bg-error-container/50 border-0" appearance="outlined">
-    <mat-card-content>
-      <div class="flex items-center gap-3 text-on-error-container py-2">
-        <mat-icon>error_outline</mat-icon>
-        <span class="text-body-large"
-          >{{ 'budget.loadError' | transloco }}</span
-        >
-      </div>
-    </mat-card-content>
-  </mat-card>
+  <pulpe-state-card
+    [title]="'common.error' | transloco"
+    [message]="'budget.loadError' | transloco"
+    [actionLabel]="'common.retry' | transloco"
+    (action)="store.reloadBudgetDetails()"
+    testId="budget-details-error"
+  />
   } @else if (store.budgetDetails()) { @let budget = store.budgetDetails()!;
   <!-- Header: Month navigation with chevrons -->
   <header class="relative">

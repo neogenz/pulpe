@@ -31,6 +31,7 @@ import {
 import { ROUTES } from '@core/routing/routes-constants';
 import { createFieldsMatchValidator } from '@core/validators';
 import { Logger } from '@core/logging/logger';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 import { OnboardingProgress } from '@ui/onboarding-progress';
@@ -53,6 +54,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
     MatButtonModule,
     MatIconModule,
     MatCheckboxModule,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     OnboardingProgress,
@@ -64,20 +66,16 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
       class="pulpe-entry-card w-full max-w-md"
       data-testid="setup-vault-code-page"
     >
-      <pulpe-onboarding-progress class="mb-7" [currentStep]="2" />
+      <!-- Same height as the back link of the signup step, so the stepper does not jump between steps. -->
+      <div class="h-10" aria-hidden="true"></div>
 
-      <div class="text-center mb-8">
-        <mat-icon class="text-6xl! w-auto! h-auto! text-primary!"
-          >lock</mat-icon
-        >
-        <h1
-          class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-        >
-          {{ 'auth.vaultCode.setupTitle' | transloco }}
-        </h1>
-        <p class="text-body-large text-on-surface-variant">
-          {{ 'auth.vaultCode.setupSubtitle' | transloco }}
-        </p>
+      <pulpe-onboarding-progress class="mt-4 mb-7" [currentStep]="2" />
+
+      <pulpe-entry-header
+        icon="lock"
+        [title]="'auth.vaultCode.setupTitle' | transloco"
+        [subtitle]="'auth.vaultCode.setupSubtitle' | transloco"
+      >
         @if (userEmail(); as email) {
           <p
             class="mt-4 inline-flex max-w-full items-center justify-center gap-2 text-label-medium text-on-surface-variant"
@@ -92,7 +90,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
             }}</span>
           </p>
         }
-      </div>
+      </pulpe-entry-header>
 
       <form
         [formGroup]="form"
@@ -106,6 +104,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
           }}</mat-label>
           <input
             matInput
+            class="tabular-nums! text-title-large! tracking-[0.3em]!"
             [type]="isCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
             [attr.maxlength]="VAULT_CODE_LENGTH"
@@ -152,6 +151,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
           }}</mat-label>
           <input
             matInput
+            class="tabular-nums! text-title-large! tracking-[0.3em]!"
             [type]="isConfirmCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
             [attr.maxlength]="VAULT_CODE_LENGTH"

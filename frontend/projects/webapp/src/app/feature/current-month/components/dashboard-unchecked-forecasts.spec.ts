@@ -270,11 +270,12 @@ describe('DashboardUncheckedForecasts', () => {
     let rows = fixture.debugElement.queryAll(By.css('.checking'));
     expect(rows.length).toBe(1);
 
-    // Browser fires animationend after the keyframe completes. Simulate it.
+    // Browser fires animationend after the keyframe completes, under the
+    // name Angular's style scoping gave it. Simulate it.
     const row = rows[0].nativeElement as HTMLElement;
     row.dispatchEvent(
       Object.assign(new Event('animationend'), {
-        animationName: 'forecast-check-exit',
+        animationName: '_ngcontent-ng-c1_forecast-check-exit',
       }),
     );
     fixture.detectChanges();

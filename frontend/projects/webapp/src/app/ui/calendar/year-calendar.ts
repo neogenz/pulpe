@@ -43,7 +43,7 @@ import {
 
       <!-- Calendar Grid -->
       <div
-        class="calendar-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-5 md:gap-6"
+        class="calendar-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-4 md:gap-6"
         data-tour="calendar-grid"
       >
         @for (month of displayMonths(); track month.id) {
