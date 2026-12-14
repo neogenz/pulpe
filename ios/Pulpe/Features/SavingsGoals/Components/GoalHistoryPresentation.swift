@@ -78,7 +78,7 @@ struct GoalHistoryPresentation: Equatable {
     /// Whether the detail offers the « Historique » row at all.
     var hasContent: Bool { !months.isEmpty }
 
-    /// « 300.00 de départ, 2 mois pointés, 1 retrait ».
+    /// « 300 de départ, 2 mois pointés, 1 retrait ».
     func summary(currency: SupportedCurrency) -> String {
         var parts: [String] = []
         if initialAmount > 0 {

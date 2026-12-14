@@ -152,7 +152,7 @@ struct ReconcileAccountRow: View {
             if account.isOwed, !typed.hasPrefix("-"), !typed.hasPrefix("\u{2212}") {
                 Text(verbatim: "\u{2212}")
             }
-            TextField(Decimal.zero.asAmount(for: currency), text: row.amountText)
+            TextField(Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00", text: row.amountText)
                 .keyboardType(.decimalPad)
                 .lineLimit(1)
                 .focused(focus, equals: .amount(account.id))

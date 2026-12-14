@@ -110,12 +110,12 @@ struct GoalProjectionChart: View {
         amountsHidden: Bool
     ) -> String {
         guard !amountsHidden else { return AppLocale.string("Montant masqué") }
-        let confirmed = Decimal(series.confirmed.last?.value ?? 0).asCompactCurrency(currency)
-        let projection = Decimal(series.projection.last?.value ?? 0).asCompactCurrency(currency)
+        let confirmed = Decimal(series.confirmed.last?.value ?? 0).asCurrency(currency)
+        let projection = Decimal(series.projection.last?.value ?? 0).asCurrency(currency)
         guard let target = series.target else {
             return AppLocale.string("Épargné \(confirmed), projection planifiée \(projection)")
         }
-        let targetLabel = Decimal(target).asCompactCurrency(currency)
+        let targetLabel = Decimal(target).asCurrency(currency)
         return AppLocale.string(
             "Épargné \(confirmed), projection planifiée \(projection), cible \(targetLabel)"
         )
@@ -154,9 +154,9 @@ struct GoalTrajectorySection: View {
     static func gapCopy(for gap: Decimal, currency: SupportedCurrency) -> (lead: String, amount: String?) {
         // Le référent est dans le libellé : le hero juge la CIBLE, cette métrique
         // juge le PLAN. Sans le mot, les deux verdicts se lisaient comme un doublon.
-        if gap > 0 { return (AppLocale.string("En retard sur ton plan"), gap.asAdaptiveCurrency(currency)) }
-        if gap < 0 {
-            return (AppLocale.string("En avance sur ton plan"), gap.absoluteValue.asAdaptiveCurrency(currency))
+        if gap.rounded(2) > 0 { return (AppLocale.string("En retard sur ton plan"), gap.asCurrency(currency)) }
+        if gap.rounded(2) < 0 {
+            return (AppLocale.string("En avance sur ton plan"), gap.absoluteValue.asCurrency(currency))
         }
         return (AppLocale.string("Pile sur ton plan"), nil)
     }

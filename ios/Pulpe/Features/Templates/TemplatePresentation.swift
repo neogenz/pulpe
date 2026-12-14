@@ -74,7 +74,7 @@ enum TemplatePresentation {
             : AppLocale.string("Cette prévision est notée ponctuelle dans les mois créés avec \(templateName).")
     }
 
-    /// « Le disponible de départ du modèle baisse de 100.00 », or that it does not move.
+    /// « Le disponible de départ du modèle baisse de 100 », or that it does not move.
     static func impactTitle(_ impact: MovementEffect.Available, currency: SupportedCurrency) -> String {
         let step = abs(impact.delta).asAmount(for: currency)
         if impact.delta == 0 { return AppLocale.string("Le disponible de départ du modèle ne bouge pas") }

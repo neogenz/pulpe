@@ -72,14 +72,17 @@ extension FiltersStore {
         return key.contains(where: \.isNumber) ? key : ""
     }
 
-    /// Matches a needle against the amount **as the user sees it**. Both sides
+    /// Matches a needle against the amount as the user may type it. Both sides
     /// are reduced to `amountSearchKey` form, which strips grouping and locale
-    /// decimal separators — so the displayed value's key is currency-independent
+    /// decimal separators — so the amount key is currency-independent
     /// (`1'500.00` CHF and `1 500,00` EUR both reduce to `1500.00`). We therefore
     /// format with an arbitrary fixed currency. Result: `1500`, `1'500`, `1 500`,
     /// `1500.00` and `1 500,00` all match the `1500` amount.
     private static func amountMatches(_ amount: Decimal, needle: String) -> Bool {
         guard !needle.isEmpty else { return false }
-        return amountSearchKey(amount.asAmount(for: .chf)).contains(needle)
+        // Always 2 decimals, unlike the display: the key of `1500.00` also contains `1500`,
+        // so a user typing either finds the row, while `1500` alone would miss `1500.00`.
+        let fixed = Formatters.amountFormatter(for: .chf).string(from: amount as NSDecimalNumber) ?? ""
+        return amountSearchKey(fixed).contains(needle)
     }
 }

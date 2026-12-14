@@ -13,7 +13,7 @@ struct NetWorthHero: View {
                 .font(PulpeTypography.pageSubtitle)
                 .foregroundStyle(Color.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                Text(sections.net.asCompactAmount(for: sections.baseCurrency))
+                Text(sections.net.asAmount(for: sections.baseCurrency))
                     .font(PulpeTypography.bigAmount)
                 Text(sections.baseCurrency.symbol)
                     .font(PulpeTypography.bigCurrencySuffix)
@@ -24,7 +24,7 @@ struct NetWorthHero: View {
             .minimumScaleFactor(DesignTokens.TextScale.floor)
             // One amount, one VoiceOver stop: apart, the figure was read without its currency.
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(sections.net.asCompactCurrency(sections.baseCurrency))
+            .accessibilityLabel(sections.net.asCurrency(sections.baseCurrency))
             .sensitiveAmount()
 
             HStack(spacing: DesignTokens.Spacing.xl) {
@@ -51,7 +51,7 @@ struct NetWorthHero: View {
             Text(title)
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
-            Text(amount.asCompactCurrency(sections.baseCurrency))
+            Text(amount.asCurrency(sections.baseCurrency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
                 .sensitiveAmount()

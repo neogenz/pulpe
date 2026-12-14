@@ -29,7 +29,7 @@ extension ReconcileCompareStepView {
         }
     }
 
-    /// Under 10.00, an example says what such a gap can be: a café paid 3.80 and noted 3.00, never my own
+    /// Under 10, an example says what such a gap can be: a café paid 3.80 and noted 3, never my own
     /// money, so it is the one amount of the step written without the currency, as on the web.
     func smallGapCard(gap: Decimal) -> some View {
         let cafe: (paid: Decimal, noted: Decimal) = gap < 0 ? (Decimal(380) / 100, 3) : (3, Decimal(380) / 100)
@@ -113,7 +113,7 @@ extension ReconcileCompareStepView {
             available: month.available, compared: comparison.realized
         )
         return FormCard {
-            // The figure the lines below start from, so the card adds up: 4 120.00, −320.00, 3 800.00.
+            // The figure the lines below start from, so the card adds up: 4 120, −320, 3 800.
             bankLines(comparison)
             FormRowDivider()
             if breakdown.stillPlanned != 0 {

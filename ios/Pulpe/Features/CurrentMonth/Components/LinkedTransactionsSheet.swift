@@ -255,7 +255,7 @@ private struct MetricCard: View {
                     .font(PulpeTypography.caption)
                     .foregroundStyle(Color.textSecondary)
 
-                Text(value.asCompactCurrency(userSettingsStore.currency))
+                Text(value.asCurrency(userSettingsStore.currency))
                     .font(PulpeTypography.progressValue)
                     .foregroundStyle(color == .secondary ? .primary : color)
                     .sensitiveAmount()

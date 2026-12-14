@@ -131,8 +131,8 @@ struct SavingsGoalPlannedWithdrawalPicker: View {
         if selection != nil {
             if let projection {
                 let currency = userSettingsStore.currency
-                let after = projection.after.map { " → \($0.asAdaptiveCurrency(currency))" } ?? ""
-                Text("Projection du mois · \(projection.before.asAdaptiveCurrency(currency))\(after)")
+                let after = projection.after.map { " → \($0.asCurrency(currency))" } ?? ""
+                Text("Projection du mois · \(projection.before.asCurrency(currency))\(after)")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .sensitiveAmount()

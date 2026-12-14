@@ -59,8 +59,8 @@ enum AssetBudgetImpactWording {
         guard let available = impact.available else { return nil }
         let title = ReportWording.availableTitle(of: impact.currentMonth.month)
         guard available.before != available.after else { return AppLocale.string("\(title) ne change pas.") }
-        let before = available.before.asAdaptiveAmount(for: currency)
-        let after = available.after.asAdaptiveAmount(for: currency)
+        let before = available.before.asAmount(for: currency)
+        let after = available.after.asAmount(for: currency)
         return AppLocale.string("\(title) passe de \(before) à \(after).")
     }
 }

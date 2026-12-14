@@ -38,8 +38,8 @@ struct ReconcileGuideTests {
     }
 
     @Test func sampleAmountsFollowTheCurrencyLocale() {
-        #expect(ReconcileGuideSample.bank.asAmount(for: .chf) == "890.00")
-        #expect(ReconcileGuideSample.bank.asAmount(for: .eur) == "890,00")
+        #expect(ReconcileGuideSample.bank.asAmount(for: .chf) == "890")
+        #expect(ReconcileGuideSample.bank.asAmount(for: .eur) == "890")
     }
 
     // MARK: Events

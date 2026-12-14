@@ -28,7 +28,7 @@ struct OnboardingSuggestionGrid: View {
                         }
                     }
                     .plainPressedButtonStyle()
-                    .accessibilityLabel("\(suggestion.name), \(suggestion.amount.asCompactCurrency(state.currency))")
+                    .accessibilityLabel("\(suggestion.name), \(suggestion.amount.asCurrency(state.currency))")
                     .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 }
             }

@@ -27,7 +27,7 @@ struct GoalHeroPresentation: Equatable {
     }
 
     let confirmedAmount: Decimal
-    /// « sur 6'000.00 · dont 400.00 de départ ».
+    /// « sur 6'000 · dont 400 de départ ».
     let caption: String?
     let dateLine: DateLine?
     let bar: Bar?
