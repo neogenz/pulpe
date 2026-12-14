@@ -1667,7 +1667,7 @@
       "steps": {
         "overview": {
           "title": "All your money, in one place",
-          "body": "Accounts, savings, investments, and also your car or your flat: add everything you own.",
+          "body": "Accounts, savings, investments, and also your car or your flat: add everything you own. Your bank shows a different amount? Type the new one.",
           "scene": "Example: current account {{checking}}, savings account {{savings}} and car {{car}}, {{gross}} in all."
         },
         "netWorth": {
@@ -1676,9 +1676,9 @@
           "scene": "Example: {{gross}} minus a {{debt}} loan, net worth {{net}}."
         },
         "update": {
-          "title": "Keep it up to date",
-          "body": "Your bank shows a different amount? Type the new one. And when you check off savings in your budget, the money moves from one account to the other.",
-          "scene": "Example: you check off savings of {{line}} in your budget. The current account goes from {{checking}} to {{checkingAfter}}, the savings account from {{savings}} to {{savingsAfter}}."
+          "title": "Checking it off moves the money",
+          "body": "Your savings of {{line}} are taken from your current account and paid into your savings account. When you check them off, Pulpe makes this move.",
+          "scene": "Example: in your December budget, your savings of {{line}} are taken from your current account and paid into your savings account. You check them off: the current account loses {{line}} and goes from {{checking}} to {{checkingAfter}}, the savings account gains {{line}} and goes from {{savings}} to {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1688,7 +1688,7 @@
         "car": "Car",
         "loan": "Loan",
         "savingsAccount": "Savings account",
-        "budget": "My budget"
+        "budgetMonth": "My budget · December"
       }
     },
     "account": {

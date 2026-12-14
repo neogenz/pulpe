@@ -1667,7 +1667,7 @@
       "steps": {
         "overview": {
           "title": "Tutti i tuoi soldi, in un unico posto",
-          "body": "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi.",
+          "body": "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi. La tua banca mostra un altro importo? Digita quello nuovo.",
           "scene": "Esempio: conto corrente {{checking}}, conto risparmio {{savings}} e auto {{car}}, {{gross}} in tutto."
         },
         "netWorth": {
@@ -1676,9 +1676,9 @@
           "scene": "Esempio: {{gross}} meno un prestito di {{debt}}, patrimonio netto {{net}}."
         },
         "update": {
-          "title": "Tienilo aggiornato",
-          "body": "La tua banca mostra un altro importo? Digita quello nuovo. E quando spunti un risparmio nel tuo budget, i soldi passano da un conto all'altro.",
-          "scene": "Esempio: spunti un risparmio da {{line}} nel tuo budget. Il conto corrente passa da {{checking}} a {{checkingAfter}}, il conto risparmio da {{savings}} a {{savingsAfter}}."
+          "title": "Spuntare sposta i soldi",
+          "body": "Il tuo risparmio di {{line}} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Quando lo spunti, Pulpe fa questo movimento.",
+          "scene": "Esempio: nel tuo budget di dicembre, il tuo risparmio di {{line}} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Lo spunti: il conto corrente perde {{line}} e passa da {{checking}} a {{checkingAfter}}, il conto risparmio guadagna {{line}} e passa da {{savings}} a {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1688,7 +1688,7 @@
         "car": "Auto",
         "loan": "Prestito",
         "savingsAccount": "Conto risparmio",
-        "budget": "Il mio budget"
+        "budgetMonth": "Il mio budget · dicembre"
       }
     },
     "account": {

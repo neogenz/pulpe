@@ -90,29 +90,60 @@ describe('NetWorthIntroDialog', () => {
     );
     await tapPrimary();
     expect(caption()).toBe(
-      `Exemple : tu coches une épargne de ${chf(1000)} dans ton budget. Le compte courant passe de ${chf(4000)} à ${chf(3000)}, le compte épargne de ${chf(1000)} à ${chf(2000)}.`,
+      `Exemple : dans ton budget de décembre, ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Tu la coches : le compte courant perd ${chf(1000)} et passe de ${chf(4000)} à ${chf(3000)}, le compte épargne gagne ${chf(1000)} et passe de ${chf(1000)} à ${chf(2000)}.`,
     );
   });
 
-  it('should show on slide 3 the checked line and the two accounts moving, no net worth and no dashed box', async () => {
+  it('should show on slide 3 the budget line taken from one account and paid into the other, with what each one loses and gains', async () => {
     await setup({ source: 'auto', isEmpty: false });
     await tapPrimary(2);
     const scene = byTestId('net-worth-intro-scene') as HTMLElement;
+    const text = (el: Element | null) =>
+      el?.textContent?.replace(/\s+/g, ' ').trim();
     const swaps = [...scene.querySelectorAll('.s-swap')].map((el) =>
-      [el.querySelector('.s-out'), el.querySelector('.s-in')].map((n) =>
-        n?.textContent?.replace(/\s+/g, ' ').trim(),
-      ),
+      [el.querySelector('.s-out'), el.querySelector('.s-in')].map(text),
     );
 
+    expect(text(scene.querySelector('.zone-budget .zone-head'))).toContain(
+      'Mon budget · décembre',
+    );
+    expect(
+      [...scene.querySelectorAll('.field')].map((field) =>
+        [...field.children].map(text),
+      ),
+    ).toEqual([
+      ['Pris sur', 'Compte courant'],
+      ['Versée sur', 'Compte épargne'],
+    ]);
+    expect(text(scene.querySelector('.zone-net-worth .zone-head'))).toBe(
+      'account_balance_walletMon patrimoine',
+    );
+    expect([...scene.querySelectorAll('.delta')].map(text)).toEqual([
+      '−1’000',
+      '+1’000',
+    ]);
     expect(swaps).toEqual([
       [chf(4000), chf(3000)],
       [chf(1000), chf(2000)],
     ]);
-    expect(scene.textContent).toContain('Compte épargne');
     expect(scene.textContent).toContain('Par défaut');
-    expect(scene.querySelector('.mover')?.textContent?.trim()).toBe(chf(1000));
+    expect(text(scene.querySelector('.mover'))).toBe(chf(1000));
     expect(scene.textContent).not.toContain('Ma fortune nette');
-    expect(scene.querySelector('.hint')).toBeNull();
+  });
+
+  it('should explain on slide 3 that checking moves the money, and on slide 1 how to fix a balance', async () => {
+    await setup({ source: 'auto', isEmpty: false });
+    const page = () => text(fixture.nativeElement);
+    const text = (el: Element) => el.textContent?.replace(/\s+/g, ' ');
+
+    expect(page()).toContain(
+      'Ta banque affiche un autre montant ? Tape le nouveau.',
+    );
+    await tapPrimary(2);
+    expect(page()).toContain("Cocher déplace l'argent");
+    expect(page()).toContain(
+      `Ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la coches, Pulpe fait ce mouvement.`,
+    );
   });
 
   it('should walk the three steps and drop « Plus tard » on the last one', async () => {

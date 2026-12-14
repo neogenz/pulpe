@@ -1667,7 +1667,7 @@
       "steps": {
         "overview": {
           "title": "Dein ganzes Geld an einem Ort",
-          "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt.",
+          "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt. Deine Bank zeigt einen anderen Betrag? Gib den neuen ein.",
           "scene": "Beispiel: Bankkonto {{checking}}, Sparkonto {{savings}} und Auto {{car}}, insgesamt {{gross}}."
         },
         "netWorth": {
@@ -1676,9 +1676,9 @@
           "scene": "Beispiel: {{gross}} minus ein Kredit von {{debt}}, Nettovermögen {{net}}."
         },
         "update": {
-          "title": "Halte es aktuell",
-          "body": "Deine Bank zeigt einen anderen Betrag? Gib den neuen ein. Und wenn du in deinem Budget eine Sparausgabe abhakst, wandert das Geld von einem Konto aufs andere.",
-          "scene": "Beispiel: Du hakst in deinem Budget {{line}} Ersparnisse ab. Das Bankkonto sinkt von {{checking}} auf {{checkingAfter}}, das Sparkonto steigt von {{savings}} auf {{savingsAfter}}."
+          "title": "Abhaken bewegt das Geld",
+          "body": "Deine Ersparnis von {{line}} wird von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Wenn du sie abhakst, führt Pulpe diese Bewegung aus.",
+          "scene": "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von {{line}} von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: Das Bankkonto verliert {{line}} und sinkt von {{checking}} auf {{checkingAfter}}, das Sparkonto gewinnt {{line}} und steigt von {{savings}} auf {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1688,7 +1688,7 @@
         "car": "Auto",
         "loan": "Kredit",
         "savingsAccount": "Sparkonto",
-        "budget": "Mein Budget"
+        "budgetMonth": "Mein Budget · Dezember"
       }
     },
     "account": {

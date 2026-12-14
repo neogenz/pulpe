@@ -1667,7 +1667,7 @@
       "steps": {
         "overview": {
           "title": "Tout ton argent, au même endroit",
-          "body": "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes.",
+          "body": "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes. Ta banque affiche un autre montant ? Tape le nouveau.",
           "scene": "Exemple : compte courant {{checking}}, compte épargne {{savings}} et voiture {{car}}, {{gross}} en tout."
         },
         "netWorth": {
@@ -1676,9 +1676,9 @@
           "scene": "Exemple : {{gross}} moins un crédit de {{debt}}, fortune nette {{net}}."
         },
         "update": {
-          "title": "Garde-la à jour",
-          "body": "Ta banque affiche un autre montant ? Tape le nouveau. Et quand tu coches une épargne dans ton budget, l'argent passe d'un compte à l'autre.",
-          "scene": "Exemple : tu coches une épargne de {{line}} dans ton budget. Le compte courant passe de {{checking}} à {{checkingAfter}}, le compte épargne de {{savings}} à {{savingsAfter}}."
+          "title": "Cocher déplace l'argent",
+          "body": "Ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la coches, Pulpe fait ce mouvement.",
+          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la coches : le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1688,7 +1688,7 @@
         "car": "Voiture",
         "loan": "Crédit",
         "savingsAccount": "Compte épargne",
-        "budget": "Mon budget"
+        "budgetMonth": "Mon budget · décembre"
       }
     },
     "account": {

@@ -147,7 +147,10 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
         {{ 'netWorth.intro.steps.' + steps[index] + '.title' | transloco }}
       </ng-template>
       <ng-template #body let-index>
-        {{ 'netWorth.intro.steps.' + steps[index] + '.body' | transloco }}
+        {{
+          'netWorth.intro.steps.' + steps[index] + '.body'
+            | transloco: bodyParams()
+        }}
       </ng-template>
     </pulpe-step-guide>
   `,
@@ -341,6 +344,14 @@ export class NetWorthIntroDialog {
       line: money(INTRO_SAMPLE.savingsLine),
       checkingAfter: money(this.totals.checkingAfter),
       savingsAfter: money(this.totals.savingsAfter),
+    };
+  });
+
+  /** Body text is on screen, so its amount takes the symbol, like every displayed amount. */
+  protected readonly bodyParams = computed(() => {
+    const { numberLocale, symbol } = CURRENCY_CONFIG[this.currency()];
+    return {
+      line: `${formatNumber(INTRO_SAMPLE.savingsLine, numberLocale, '1.0-0')} ${symbol}`,
     };
   });
 
