@@ -18,7 +18,7 @@ import { PAGE_RELOAD } from '@core/page-reload';
   template: `
     @if (isUpdateRequired()) {
       <div
-        class="pulpe-entry-shell pulpe-gradient fixed inset-0 z-[9999]"
+        class="pulpe-entry-shell pulpe-gradient fixed inset-0 z-[9999] overflow-y-auto"
         role="alertdialog"
         aria-modal="true"
         [attr.aria-label]="'forceUpdate.title' | transloco"

@@ -204,6 +204,7 @@ export default class BudgetListPage {
   protected readonly monthTileLabels: MonthTileLabels = {
     current: this.#transloco.translate('monthTile.current'),
     available: this.#transloco.translate('monthTile.available'),
+    deficit: this.#transloco.translate('monthTile.deficit'),
     create: this.#transloco.translate('monthTile.create'),
     availableSuffixAriaLabel: this.#transloco.translate(
       'monthTile.availableSuffixAriaLabel',

@@ -24,6 +24,7 @@ import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
+import { StateCard } from '@ui/state-card/state-card';
 import { firstValueFrom } from 'rxjs';
 import { TemplateLinesGrid } from './components/template-lines-grid';
 import {
@@ -46,6 +47,7 @@ import { TemplateLineStore } from './services/template-line-store';
     TemplateLinesGrid,
     BaseLoading,
     FinancialPills,
+    StateCard,
   ],
   providers: [
     TemplateDetailsStore,
@@ -62,25 +64,15 @@ import { TemplateLineStore } from './services/template-line-store';
           testId="template-details-loading"
         />
       } @else if (templateDetailsStore.error()) {
-        <div
-          class="flex justify-center items-center h-full bg-error rounded-xl p-6"
-          role="alert"
-          aria-live="assertive"
-        >
-          <div class="text-center">
-            <mat-icon class="mb-4 !text-4xl !w-9 !h-9" aria-hidden="true">
-              error_outline
-            </mat-icon>
-            <p class="text-body-large">{{ loadingError }}</p>
-            <button
-              matButton="outlined"
-              (click)="templateDetailsStore.reloadTemplateDetails()"
-              class="mt-4"
-              [attr.aria-label]="retryLoadingLabel"
-            >
-              {{ retryLabel }}
-            </button>
-          </div>
+        <div role="alert" aria-live="assertive">
+          <pulpe-state-card
+            variant="error"
+            [title]="errorTitle"
+            [message]="loadingError"
+            [actionLabel]="retryLoadingLabel"
+            (action)="templateDetailsStore.reloadTemplateDetails()"
+            testId="template-details-error"
+          />
         </div>
       } @else {
         @let templateData = templateDetailsStore.templateDetails();
@@ -319,7 +311,7 @@ export default class TemplateDetail implements OnInit {
   protected readonly retryLoadingLabel = this.#transloco.translate(
     'template.retryLoading',
   );
-  protected readonly retryLabel = this.#transloco.translate('common.retry');
+  protected readonly errorTitle = this.#transloco.translate('common.error');
   protected readonly backLabel =
     this.#transloco.translate('template.backLabel');
   protected readonly deleteLabel = this.#transloco.translate('common.delete');

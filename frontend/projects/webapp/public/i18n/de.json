@@ -2562,6 +2562,7 @@
   "monthTile": {
     "current": "Aktuell",
     "available": "Verfügbar",
+    "deficit": "Fehlbetrag",
     "create": "Anlegen",
     "availableSuffixAriaLabel": "verfügbar",
     "createBudgetAriaLabel": "ein Budget anlegen"
