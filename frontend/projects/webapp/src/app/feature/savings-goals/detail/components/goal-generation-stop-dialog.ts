@@ -21,7 +21,7 @@ import {
   type SavingsGoalStatus,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 
 export type GoalGenerationStopDialogContext =
   | { kind: 'status'; status: SavingsGoalStatus }
@@ -52,7 +52,7 @@ const MAX_LINE_ROWS = 5;
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   template: `
     <h2 mat-dialog-title>{{ titleKey() | transloco }}</h2>
@@ -67,9 +67,9 @@ const MAX_LINE_ROWS = 5;
             <span class="text-on-surface-variant">{{
               formatPeriod(line)
             }}</span>
-            <span class="ph-no-capture shrink-0 tabular-nums font-medium">{{
-              line.amount | appCurrency: data.currency : '1.2-2'
-            }}</span>
+            <span class="ph-no-capture shrink-0 tabular-nums font-medium"
+              ><pulpe-amount [value]="line.amount" [currency]="data.currency"
+            /></span>
           </li>
         }
         @if (hiddenCount() > 0) {
@@ -84,9 +84,9 @@ const MAX_LINE_ROWS = 5;
           class="flex items-center justify-between gap-4 border-t border-outline-variant pt-2 text-body-medium font-semibold"
         >
           <span>{{ 'savingsGoals.generationStop.total' | transloco }}</span>
-          <span class="ph-no-capture shrink-0 tabular-nums">{{
-            totalAmount() | appCurrency: data.currency : '1.0-0'
-          }}</span>
+          <span class="ph-no-capture shrink-0 tabular-nums"
+            ><pulpe-amount [value]="totalAmount()" [currency]="data.currency"
+          /></span>
         </li>
       </ul>
 

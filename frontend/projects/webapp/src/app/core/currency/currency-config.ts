@@ -9,5 +9,3 @@ import { CURRENCY_METADATA, type CurrencyMetadataEntry } from 'pulpe-shared';
  */
 export const CURRENCY_CONFIG = CURRENCY_METADATA;
 export type CurrencyConfigEntry = CurrencyMetadataEntry;
-
-export const DEFAULT_DIGITS_INFO = '1.2-2';

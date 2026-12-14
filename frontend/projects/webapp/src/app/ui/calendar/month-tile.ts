@@ -10,28 +10,10 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   compareBudgetPeriods,
   CURRENCY_METADATA,
-  hasCents,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
-
-const AMOUNT_FORMATTERS = new Map<string, Intl.NumberFormat>();
-
-function getAmountFormatter(
-  locale: string,
-  fractionDigits: number,
-): Intl.NumberFormat {
-  const key = `${locale}:${fractionDigits}`;
-  let formatter = AMOUNT_FORMATTERS.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
-    });
-    AMOUNT_FORMATTERS.set(key, formatter);
-  }
-  return formatter;
-}
 
 type BackgroundStyle =
   | 'positive'
@@ -46,6 +28,7 @@ interface MonthTileViewModel {
   isCurrent: boolean;
   hasContent: boolean;
   monthName: string;
+  amount: number;
   formattedAmount: string;
   isDeficit: boolean;
   period: string | undefined;
@@ -57,7 +40,7 @@ interface MonthTileViewModel {
 @Component({
   selector: 'pulpe-month-tile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
+  imports: [Amount, MatIconModule],
   hostDirectives: [MatRipple],
   host: {
     class: 'block h-full',
@@ -110,12 +93,7 @@ interface MonthTileViewModel {
               [class.text-error]="vm().statusColor === 'negative'"
               [class.text-on-surface]="vm().statusColor === 'neutral'"
             >
-              {{ vm().formattedAmount }}
-            </span>
-            <span
-              class="text-body-medium md:text-body-large text-on-surface-variant"
-            >
-              {{ currencySymbol() }}
+              <pulpe-amount [value]="vm().amount" [currency]="currency()" />
             </span>
           </div>
           @if (vm().period) {
@@ -169,14 +147,9 @@ export class MonthTile {
   readonly month = input.required<CalendarMonth>();
   readonly labels = input.required<MonthTileLabels>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly locale = input<string>('de-CH');
   readonly currentDate = input<{ month: number; year: number }>();
   readonly isCurrentMonth = input<boolean>(false);
   readonly tileClick = output<CalendarMonth>();
-
-  protected readonly currencySymbol = computed(
-    () => CURRENCY_METADATA[this.currency()].symbol,
-  );
 
   protected readonly vm = computed<MonthTileViewModel>(() => {
     const month = this.month();
@@ -184,7 +157,8 @@ export class MonthTile {
     const currentDate = this.currentDate();
     const status = month.status ?? 'neutral';
     const isDeficit = status === 'negative';
-    const formattedAmount = this.#formatAmount(month.value);
+    const amount = Math.abs(month.value ?? 0);
+    const formattedAmount = this.#formatAmount(amount);
 
     return {
       isPast:
@@ -194,6 +168,7 @@ export class MonthTile {
       isCurrent,
       hasContent: month.hasContent,
       monthName: month.displayName.split(' ')[0],
+      amount,
       formattedAmount,
       isDeficit,
       period: month.period,
@@ -237,12 +212,11 @@ export class MonthTile {
     return classes;
   });
 
-  #formatAmount(value?: number): string {
-    if (value === undefined) return '0';
-    const amount = Math.abs(value);
-    // Cents only when the amount has some, as on the month hero: a deficit of
-    // 0.20 must not read "0", and 1.30 must not read "1" beside it.
-    const fractionDigits = hasCents(amount) ? 2 : 0;
-    return getAmountFormatter(this.locale(), fractionDigits).format(amount);
+  // Read aloud with the ISO code, so the number is formatted apart from the symbol.
+  #formatAmount(amount: number): string {
+    return formatAmountNumber(
+      amount,
+      CURRENCY_METADATA[this.currency()].numberLocale,
+    );
   }
 }

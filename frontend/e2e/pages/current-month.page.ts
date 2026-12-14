@@ -103,10 +103,7 @@ export class CurrentMonthPage {
     const parse = async (testId: string) => {
       const element = this.page.getByTestId(testId);
       await expect(element).toBeVisible();
-      const text = this.normalizeSwissNumber(
-        (await element.textContent()) ?? '',
-      );
-      return Number(text.replace(/[^\d-]/g, ''));
+      return this.toCents((await element.textContent()) ?? '');
     };
     // « Dépensé » est toujours rendu, donc le lire en premier établit que le
     // hero a peint — et rend concluante l'absence constatée juste après.
@@ -131,10 +128,14 @@ export class CurrentMonthPage {
   }
 
   async expectExpensesAmount(expectedAmount: string) {
-    const expected = Number(
-      this.normalizeSwissNumber(expectedAmount).replace(/[^\d-]/g, ''),
-    );
+    const expected = this.toCents(expectedAmount);
     await expect.poll(async () => this.readTotalExpenses()).toBe(expected);
+  }
+
+  // Amounts show their cents only when they have some, so both sides are compared in cents.
+  private toCents(text: string): number {
+    const number = this.normalizeSwissNumber(text).replace(/[^\d.-]/g, '');
+    return Math.round(Number(number) * 100);
   }
 
   private normalizeSwissNumber(text: string): string {

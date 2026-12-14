@@ -100,9 +100,6 @@ export default class BudgetDetailsPage {
     this.#router.currentNavigation()?.extras.info === REVEAL_ITEMS_TO_CHECK;
   #isDeletingMonth = false;
 
-  protected readonly currencyLocale = computed(
-    () => CURRENCY_CONFIG[this.userSettingsStore.currency()].numberLocale,
-  );
   protected readonly dateLocale = computed(
     () => CURRENCY_CONFIG[this.userSettingsStore.currency()].locale,
   );

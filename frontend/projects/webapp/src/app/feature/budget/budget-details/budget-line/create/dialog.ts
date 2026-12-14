@@ -31,7 +31,6 @@ import {
 
 import {
   applyAmountValidators,
-  AppCurrencyPipe,
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
@@ -82,6 +81,7 @@ import {
   type SpreadMonth,
 } from './spread.utils';
 import type { AddBudgetLineDialogResult } from './dialog-result';
+import { Amount } from '@ui/amount/amount';
 
 export interface BudgetLineDialogData {
   budgetId: string;
@@ -117,6 +117,7 @@ interface AddBudgetLineModel {
 @Component({
   selector: 'pulpe-budget-line-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -126,7 +127,6 @@ interface AddBudgetLineModel {
     MatIconModule,
     MatSlideToggleModule,
     TranslocoPipe,
-    AppCurrencyPipe,
     TransactionIconPipe,
     TransactionLabelPipe,
     FormField,
@@ -464,7 +464,10 @@ interface AddBudgetLineModel {
                         <span
                           class="text-body-medium font-medium ph-no-capture"
                         >
-                          {{ row.amount | appCurrency: currency() : '1.2-2' }}
+                          <pulpe-amount
+                            [value]="row.amount"
+                            [currency]="currency()"
+                          />
                         </span>
                       </div>
                     }
@@ -481,7 +484,10 @@ interface AddBudgetLineModel {
                     }}
                   </span>
                   <span class="text-title-medium font-medium ph-no-capture">
-                    {{ spreadTotal() | appCurrency: currency() : '1.0-0' }}
+                    <pulpe-amount
+                      [value]="spreadTotal()"
+                      [currency]="currency()"
+                    />
                   </span>
                 </div>
               }

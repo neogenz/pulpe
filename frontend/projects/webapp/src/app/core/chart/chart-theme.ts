@@ -11,9 +11,9 @@ import {
   Legend,
   Tooltip,
 } from 'chart.js';
-import { getCurrencyFormatter, type SupportedCurrency } from 'pulpe-shared';
+import { hasCents, type SupportedCurrency } from 'pulpe-shared';
 
-import { CURRENCY_CONFIG } from '@core/currency';
+import { CURRENCY_CONFIG, formatAppCurrency } from '@core/currency';
 
 // Register Chart.js at module load — BEFORE ng2-charts creates any Chart
 // instance. Doing this lazily from a component's afterNextRender can lose the
@@ -154,8 +154,7 @@ export function formatCurrency(
   value: number,
   currency: SupportedCurrency,
 ): string {
-  const config = CURRENCY_CONFIG[currency];
-  return getCurrencyFormatter(currency, config.numberLocale).format(value);
+  return formatAppCurrency(value, currency);
 }
 
 const ariaFormatterCache = new Map<string, Intl.NumberFormat>();
@@ -170,13 +169,15 @@ export function formatCurrencyForAria(
   currency: SupportedCurrency,
 ): string {
   const locale = CURRENCY_CONFIG[currency].numberLocale;
-  let formatter = ariaFormatterCache.get(locale);
+  const digits = hasCents(value) ? 2 : 0;
+  const key = `${locale}_${digits}`;
+  let formatter = ariaFormatterCache.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
-    ariaFormatterCache.set(locale, formatter);
+    ariaFormatterCache.set(key, formatter);
   }
   return `${formatter.format(value)} ${currency}`;
 }

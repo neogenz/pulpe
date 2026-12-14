@@ -1,4 +1,4 @@
-import { formatNumber, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -50,13 +50,14 @@ import {
   isLineEffectivelyChecked,
 } from '@core/budget';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 /** Stands in for the amount in a translation, which is then split around it to mask the amount alone. */
 export const AMOUNT_SLOT = '\u0000';
 
 /** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {
-  return (new AppCurrencyPipe().transform(value, currency, '1.2-2') ?? '')
+  return (new AppCurrencyPipe().transform(value, currency) ?? '')
     .replaceAll(' ', ' ')
     .replace('-', '−');
 }
@@ -856,7 +857,7 @@ export class ReconcileCompareStep {
   protected sample(gap: number): { paid: string; noted: string } {
     const [paid, noted] = gap < 0 ? [3.8, 3] : [3, 3.8];
     const format = (value: number) =>
-      formatNumber(value, this.#numberLocale(), '1.2-2');
+      formatAmountNumber(value, this.#numberLocale());
     return { paid: format(paid), noted: format(noted) };
   }
 }

@@ -146,11 +146,16 @@
       >
       }
     </div>
+    <!-- The true minus of money(), which pulpe-amount's number would print as a hyphen. -->
+    @let total = (summary().totalCents ?? 0) / 100;
     <strong
       class="ph-no-capture tabular-nums whitespace-nowrap"
       [class.text-on-surface-variant]="summary().totalCents === null"
     >
-      {{ money((summary().totalCents ?? 0) / 100) }}
+      {{ total < 0 ? '−' : '' }}<pulpe-amount
+        [value]="abs(total)"
+        [currency]="data.currency()"
+      />
     </strong>
   </div>
   @if (isSeparatedOffered()) {

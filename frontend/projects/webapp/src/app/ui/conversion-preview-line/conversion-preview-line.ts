@@ -10,10 +10,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
-  getCurrencyFormatter,
   parseIsoDateLocal,
   type SupportedCurrency,
 } from 'pulpe-shared';
+
+import { formatAmount } from '@ui/amount/amount';
 
 /**
  * Live status of the preview — duplicated from `@core/currency`'s
@@ -134,7 +135,7 @@ export class ConversionPreviewLine {
     const value = this.amount();
     const currency = this.displayCurrency();
     if (value == null) return '';
-    return getCurrencyFormatter(currency).format(value);
+    return formatAmount(value, currency);
   });
 
   protected readonly formattedRate = computed(() => {

@@ -58,7 +58,6 @@ import {
 } from './components/month-recap-dialog';
 import type { MonthRecap } from './services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { dateFnsLocaleFor } from '@core/locale';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 
@@ -199,7 +198,6 @@ type UndoableAction =
             [hasRecordedActivity]="store.hasRecordedActivity()"
             [showEngagedHint]="showPointingHints()"
             [currency]="currency()"
-            [locale]="currencyLocale()"
             (heroClick)="navigateToBudgetDetails()"
             (reconcileClick)="openReconcileAccounts()"
             data-testid="dashboard-block-hero"
@@ -579,9 +577,6 @@ export default class Dashboard {
   protected readonly store = inject(DashboardStore);
   protected readonly currency = inject(UserSettingsStore).currency;
   protected readonly locale = inject(UserSettingsStore).locale;
-  protected readonly currencyLocale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
-  );
   readonly #productTourService = inject(ProductTourService);
   readonly #destroyRef = inject(DestroyRef);
   readonly #loadingIndicator = inject(LoadingIndicator);

@@ -57,6 +57,7 @@ import {
   TRANSACTION_IMPORT_MAX_FILE_MEGABYTES,
   type TransactionImportDialogResult,
 } from './transaction-import.view-model';
+import { Amount } from '@ui/amount/amount';
 
 export interface TransactionImportDialogData {
   budgetId: string;
@@ -95,6 +96,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
   selector: 'pulpe-transaction-import-dialog',
   host: { 'data-testid': 'transaction-import-dialog' },
   imports: [
+    Amount,
     AppCurrencyPipe,
     DatePipe,
     LoadingButton,
@@ -334,7 +336,10 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                       "
                       [class.text-on-surface-variant]="!row.isNew"
                     >
-                      {{ row.amount | appCurrency: preview.currency : '1.2-2' }}
+                      <pulpe-amount
+                        [value]="row.amount"
+                        [currency]="preview.currency"
+                      />
                     </span>
                   </div>
 
@@ -573,8 +578,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
                         <span
                           class="ph-no-capture shrink-0 text-body-small tabular-nums text-on-surface-variant"
                           >{{
-                            line.amount
-                              | appCurrency: preview.currency : '1.2-2'
+                            line.amount | appCurrency: preview.currency
                           }}</span
                         >
                       </span>

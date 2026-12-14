@@ -218,10 +218,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
               <span
                 class="ph-no-capture text-body-small text-on-surface-variant"
               >
-                {{
-                  item().consumption!.consumed
-                    | appCurrency: currency() : '1.0-2'
-                }}
+                {{ item().consumption!.consumed | appCurrency: currency() }}
                 {{ 'budgetLine.spent.' + item().data.kind | transloco }}
               </span>
               <span class="text-body-small font-medium">
@@ -232,7 +229,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
                         : {
                             amount:
                               (progressMessage.params.amount
-                              | appCurrency: currency() : '1.0-2'),
+                              | appCurrency: currency()),
                           }
                   }}</span>
                 } @else if (

@@ -87,7 +87,7 @@ import { AppCurrencyPipe } from '@core/currency';
                   : 'text-financial-negative'
               "
             >
-              {{ estimatedRollover() | appCurrency: currency() : '1.0-0' }}
+              {{ estimatedRollover() | appCurrency: currency() }}
             </span>
             <!-- The same franc the hero prints at 57px as "Disponible à
                  dépenser", and the hedge under it named the wrong condition.

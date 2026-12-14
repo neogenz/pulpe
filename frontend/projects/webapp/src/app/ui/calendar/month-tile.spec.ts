@@ -14,7 +14,6 @@ const labels: MonthTileLabels = {
 function render(month: Partial<CalendarMonth>) {
   const fixture = TestBed.createComponent(MonthTile);
   fixture.componentRef.setInput('labels', labels);
-  fixture.componentRef.setInput('locale', 'en-US');
   fixture.componentRef.setInput('month', {
     id: '12-2026',
     month: 12,
@@ -32,9 +31,9 @@ describe('MonthTile', () => {
 
     expect(el.textContent).toContain('Déficit');
     expect(el.textContent).not.toContain('Disponible');
-    expect(el.textContent).toContain('5,824.98');
+    expect(el.textContent).toContain('5’824.98');
     expect(el.getAttribute('aria-label')).toBe(
-      'Décembre 2026, Déficit 5,824.98 CHF',
+      'Décembre 2026, Déficit 5’824.98 CHF',
     );
   });
 

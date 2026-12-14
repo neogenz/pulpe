@@ -116,10 +116,7 @@ import { dateFnsLocaleFor } from '@core/locale';
               <span>{{ option.name }}</span>
               <span class="ph-no-capture text-on-surface-variant">
                 ·
-                {{
-                  option.availableAmount
-                    | appCurrency: option.currency : '1.0-2'
-                }}
+                {{ option.availableAmount | appCurrency: option.currency }}
               </span>
             </mat-option>
           }
@@ -138,9 +135,9 @@ import { dateFnsLocaleFor } from '@core/locale';
           data-testid="savings-goal-withdrawal-preview"
         >
           {{ option.name }} ·
-          {{ option.availableAmount | appCurrency: option.currency : '1.0-2' }}
+          {{ option.availableAmount | appCurrency: option.currency }}
           →
-          {{ remainingAmount() | appCurrency: option.currency : '1.0-2' }}
+          {{ remainingAmount() | appCurrency: option.currency }}
         </p>
         @if (hasInsufficientBalance()) {
           <p
@@ -204,9 +201,9 @@ import { dateFnsLocaleFor } from '@core/locale';
           data-testid="savings-goal-planned-withdrawal-preview"
         >
           {{ 'savingsGoals.plannedWithdrawalProjection' | transloco }} ·
-          {{ preview.before | appCurrency: currency() : '1.0-2' }}
+          {{ preview.before | appCurrency: currency() }}
           →
-          {{ preview.after | appCurrency: currency() : '1.0-2' }}
+          {{ preview.after | appCurrency: currency() }}
         </p>
         @if (hasInsufficientProjection()) {
           <p

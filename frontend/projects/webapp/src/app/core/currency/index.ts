@@ -1,5 +1,5 @@
-export { AppCurrencyPipe } from './app-currency.pipe';
-export { CURRENCY_CONFIG, DEFAULT_DIGITS_INFO } from './currency-config';
+export { AppCurrencyPipe, formatAppCurrency } from './app-currency.pipe';
+export { CURRENCY_CONFIG } from './currency-config';
 
 export { FormatConversionPipe } from './conversion/format-conversion.pipe';
 export { CurrencyConverterService } from './conversion/currency-converter.service';
