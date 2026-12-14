@@ -36,10 +36,6 @@ describe('FinancialPills', () => {
     it('should default currency to CHF', () => {
       expect(component.currency()).toBe('CHF');
     });
-
-    it('should default locale to de-CH', () => {
-      expect(component.locale()).toBe('de-CH');
-    });
   });
 
   describe('Rendering', () => {

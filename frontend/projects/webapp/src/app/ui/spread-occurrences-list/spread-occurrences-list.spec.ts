@@ -19,7 +19,7 @@ registerLocaleData(localeFr);
 /**
  * PUL-17 — the pure presentational cross-month occurrence list. Tests assert
  * the tracker line, one row per occurrence, the dual decimal policy
- * (aggregation 0-dec / ligne 2-dec), `ph-no-capture` on every amount span, and
+ * (adaptive cents), `ph-no-capture` on every amount span, and
  * the viewed-month marker. Domain builders are tested separately in
  * `spread-occurrence.view-model.spec.ts`.
  */
@@ -135,7 +135,7 @@ describe('SpreadOccurrencesList', () => {
     expect(host.querySelector('[data-testid="spread-tracker"]')).toBeNull();
   });
 
-  it('should format tracker cumulé/total as aggregation (0 decimals)', () => {
+  it('should format tracker cumulé/total with cents only when it has some', () => {
     const occurrences = [viewModel(occurrence({ month: 6, year: 2026 }))];
 
     const host = render({
@@ -145,14 +145,13 @@ describe('SpreadOccurrencesList', () => {
 
     const text =
       host.querySelector('[data-testid="spread-tracker"]')?.textContent ?? '';
-    // Aggregation rounds to whole units → "67 € sur 100 €", never "66,67 €".
-    expect(text).toContain('67');
+    // Adaptive: "66,67 € sur 100 €", never "67 €" nor "100,00 €".
+    expect(text).toContain('66,67');
     expect(text).toContain('100');
-    expect(text).not.toContain('66,67');
     expect(text).not.toContain('100,00');
   });
 
-  it('should render the PUL-290 catch-up (reste + à prévoir/mois) as aggregation (0 decimals)', () => {
+  it('should render the PUL-290 catch-up (reste + à prévoir/mois) with cents only when it has some', () => {
     const occurrences = [viewModel(occurrence({ month: 6, year: 2026 }))];
 
     const host = render({
@@ -166,7 +165,7 @@ describe('SpreadOccurrencesList', () => {
     const perMonth = host.querySelector(
       '[data-testid="spread-provision-per-month"]',
     );
-    // Aggregation (0-dec, CA8): "Reste 150 € à provisionner" / "~150 € par mois".
+    // Adaptive: "Reste 150 € à provisionner" / "~150 € par mois".
     expect(remaining?.textContent).toContain('150');
     expect(remaining?.textContent).not.toContain('150,00');
     expect(perMonth?.textContent).toContain('150');
@@ -212,7 +211,7 @@ describe('SpreadOccurrencesList', () => {
     ).toBeNull();
   });
 
-  it('should format each occurrence amount as ligne (2 decimals)', () => {
+  it('should show the cents of an occurrence amount that has some', () => {
     const occurrences = [
       viewModel(occurrence({ month: 6, year: 2026, amount: 33.34 })),
     ];
@@ -308,11 +307,12 @@ describe('SpreadOccurrencesList', () => {
     const row = host.querySelector(
       '[data-testid="spread-occurrence-bl-2026-6"]',
     )!;
-    // Consommé réel + struck prévu both follow the ligne policy (2 decimals).
-    expect(row.textContent).toContain('150,00');
+    expect(row.textContent).toContain('150');
+    expect(row.textContent).not.toContain('150,00');
     const struck = row.querySelectorAll('.line-through');
     expect(struck).toHaveLength(1);
-    expect(struck[0].textContent?.trim()).toBe('204,00');
+    expect(struck[0].textContent).toContain('204');
+    expect(struck[0].textContent).not.toContain('204,00');
   });
 
   it('should show only the prévu (no struck reference) when the occurrence has no sub-transactions', () => {
@@ -329,7 +329,8 @@ describe('SpreadOccurrencesList', () => {
       '[data-testid="spread-occurrence-bl-2026-6"]',
     )!;
     expect(row.querySelectorAll('.line-through')).toHaveLength(0);
-    expect(row.textContent).toContain('204,00');
+    expect(row.textContent).toContain('204');
+    expect(row.textContent).not.toContain('204,00');
   });
 
   it('should mark the viewed-month row with the current marker', () => {

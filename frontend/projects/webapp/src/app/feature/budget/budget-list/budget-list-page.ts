@@ -46,7 +46,6 @@ import {
 } from 'pulpe-shared';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 
 @Component({
@@ -191,7 +190,6 @@ import { UserSettingsStore } from '@core/user-settings';
                 [calendarYear]="budgetsOfYear"
                 [labels]="monthTileLabels"
                 [currency]="currency()"
-                [locale]="currencyLocale()"
                 [currentDate]="state.currentDate()"
                 (monthClick)="navigateToDetails($event)"
                 (createMonth)="onCreateMonth($event)"
@@ -226,9 +224,6 @@ export default class BudgetListPage {
   readonly #injector = inject(Injector);
 
   protected readonly currency = this.#userSettingsStore.currency;
-  protected readonly currencyLocale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
-  );
 
   // FR-only app. Translated once at component init; rebuild this if/when a
   // language switcher lands (use `transloco.langChanges$ \| toSignal()`).

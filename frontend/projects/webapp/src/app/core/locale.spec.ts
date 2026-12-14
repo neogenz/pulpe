@@ -101,7 +101,7 @@ describe('amount formatting', () => {
     // The group separators below are not plain spaces: de-CH groups on U+2019
     // and fr-FR on U+202F. A failure diff between either of those and an
     // ordinary space looks like no difference at all.
-    expect(pipe.transform(1234.5, 'CHF', '1.2-2')).toBe('1’234.50 CHF');
-    expect(pipe.transform(1234.5, 'EUR', '1.2-2')).toBe('1 234,50 €');
+    expect(pipe.transform(1234.5, 'CHF')).toBe('1’234.50 CHF');
+    expect(pipe.transform(1234.5, 'EUR')).toBe('1 234,50 €');
   });
 });

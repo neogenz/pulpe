@@ -10,25 +10,8 @@ import type {
   Transaction,
 } from 'pulpe-shared';
 
-import { AppCurrencyPipe } from '@core/currency';
+import { formatAppCurrency } from '@core/currency';
 import type { MutationOutcome } from '../store/budget-details-store';
-
-const currencyPipe = new AppCurrencyPipe();
-
-/**
- * PUL-149 business rule: all snackbar amounts use aggregation digits
- * (`'1.0-0'`) — the ticket explicitly treats them as totals, not individual
- * budget_line/transaction lines, so a single message never mixes decimal
- * precisions (e.g. "1'574 CHF — 408 CHF prévus", not "... — 408.00 CHF").
- * See webapp-currency-formatting.md. `transform()` only returns `null` for
- * null/undefined/NaN input; `amount` here is always a rounded finite number.
- */
-function formatSnackbarAmount(
-  amount: number,
-  currency: SupportedCurrency,
-): string {
-  return currencyPipe.transform(amount, currency, '1.0-0')!;
-}
 
 /**
  * Success toast for a smoothed expense (PUL-17). Base line counts the created
@@ -180,17 +163,16 @@ export function computeEnvelopeSnackbarMessage(
     .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
 
   const envelopeAmount = Math.abs(budgetLine.amount);
-  const roundedConsumed = Math.round(consumed);
-  const roundedEnvelope = Math.round(envelopeAmount);
+  const toCents = (amount: number) => Math.round(amount * 100);
 
-  if (roundedConsumed > roundedEnvelope) {
+  if (toCents(consumed) > toCents(envelopeAmount)) {
     return transloco.translate('budget.snackbar.envelopeOver', {
-      consumed: formatSnackbarAmount(roundedConsumed, currency),
-      envelope: formatSnackbarAmount(roundedEnvelope, currency),
+      consumed: formatAppCurrency(consumed, currency),
+      envelope: formatAppCurrency(envelopeAmount, currency),
     });
   }
   return transloco.translate('budget.snackbar.envelopeWithin', {
-    envelope: formatSnackbarAmount(roundedEnvelope, currency),
+    envelope: formatAppCurrency(envelopeAmount, currency),
   });
 }
 
@@ -204,10 +186,7 @@ export function computeTransactionSnackbarMessage(
   if (!transaction || transaction.checkedAt == null) return null;
 
   return transloco.translate('budget.snackbar.transactionChecked', {
-    amount: formatSnackbarAmount(
-      Math.round(Math.abs(transaction.amount)),
-      currency,
-    ),
+    amount: formatAppCurrency(Math.abs(transaction.amount), currency),
   });
 }
 

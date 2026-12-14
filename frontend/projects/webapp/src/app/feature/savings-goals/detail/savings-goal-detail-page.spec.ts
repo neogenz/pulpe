@@ -567,7 +567,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(stat.nativeElement.textContent).toContain('5');
   });
 
-  it('keeps target cents visible while leaving the contextual initial amount compact', () => {
+  it('shows the cents of the target and of the initial amount', () => {
     goalSig.set(makeGoal({ targetAmount: 12_345.6 }));
     progressSig.set(
       makeProgress({
@@ -580,7 +580,7 @@ describe('SavingsGoalDetailPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('12’345.60 CHF');
     const stat = query('stat-initial-amount');
-    expect(stat.nativeElement.textContent).toContain('5’001 CHF');
+    expect(stat.nativeElement.textContent).toContain('5’000.60 CHF');
   });
 
   it('shows the D1 overdue block + postpone CTA when isOverdue', () => {

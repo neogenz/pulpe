@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +25,7 @@ import {
   separatedGuideFigures,
   type SeparatedGuideSource,
 } from './separated-guide.model';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 export interface SeparatedGuideDialogData {
   source: SeparatedGuideSource;
@@ -350,10 +350,9 @@ export class SeparatedGuideDialog {
 
   /** The sample is not the user's money: whole numbers in the currency's format, never masked. */
   protected format(value: number): string {
-    return formatNumber(
+    return formatAmountNumber(
       value,
       CURRENCY_CONFIG[this.#currency()].numberLocale,
-      '1.0-0',
     );
   }
 

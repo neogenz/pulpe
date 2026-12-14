@@ -13,13 +13,13 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 
 const COUNTER_DURATION_MS = 600;
 
 @Component({
   selector: 'pulpe-onboarding-live-preview',
-  imports: [MatIconModule, TranslocoPipe, AppCurrencyPipe],
+  imports: [MatIconModule, TranslocoPipe, Amount],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -72,7 +72,10 @@ const COUNTER_DURATION_MS = 600;
             <span
               class="text-display-small font-bold text-on-surface ph-no-capture tabular-nums tracking-tight whitespace-nowrap"
             >
-              {{ displayedAmount() | appCurrency: currencyCode() : '1.0-2' }}
+              <pulpe-amount
+                [value]="displayedAmount()"
+                [currency]="currencyCode()"
+              />
             </span>
           } @else {
             <span
@@ -228,7 +231,10 @@ export class OnboardingLivePreview {
       const tick = (now: number): void => {
         const progress = Math.min((now - start) / COUNTER_DURATION_MS, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
-        this.#displayedAmount.set(from + (target - from) * eased);
+        // Whole francs while counting, so no cents flicker in and out before the exact target.
+        this.#displayedAmount.set(
+          progress < 1 ? Math.round(from + (target - from) * eased) : target,
+        );
         if (progress < 1) {
           rafId = requestAnimationFrame(tick);
         }

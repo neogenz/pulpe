@@ -17,6 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ErrorAlert } from '@ui/error-alert';
 import { BaseLoading } from '@ui/loading';
@@ -37,6 +38,7 @@ import {
   ANALYTICS_EVENTS,
   CURRENCY_METADATA,
   PAY_DAY_MAX,
+  hasCents,
   SUPPORTED_CURRENCIES,
   moneyDifference,
   type SupportedCurrency,
@@ -45,6 +47,7 @@ import {
 @Component({
   selector: 'pulpe-complete-profile-page',
   imports: [
+    AppCurrencyPipe,
     FormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -54,7 +57,7 @@ import {
     MatSelectModule,
     TranslocoPipe,
     FinancialKindDirective,
-    AppCurrencyPipe,
+    Amount,
     CurrencyInput,
     ErrorAlert,
     LoadingButton,
@@ -401,10 +404,10 @@ import {
                     <span
                       class="text-body-medium text-on-surface ph-no-capture tabular-nums"
                     >
-                      {{
-                        summary.income
-                          | appCurrency: selectedCurrency() : '1.0-2'
-                      }}
+                      <pulpe-amount
+                        [value]="summary.income"
+                        [currency]="selectedCurrency()"
+                      />
                     </span>
                   </div>
                   <div class="flex flex-col items-center">
@@ -414,10 +417,10 @@ import {
                     <span
                       class="text-body-medium text-on-surface-variant ph-no-capture tabular-nums"
                     >
-                      {{
-                        summary.committed
-                          | appCurrency: selectedCurrency() : '1.0-2'
-                      }}
+                      <pulpe-amount
+                        [value]="summary.committed"
+                        [currency]="selectedCurrency()"
+                      />
                     </span>
                   </div>
                   <div class="flex flex-col items-end">
@@ -429,10 +432,10 @@ import {
                       [class.text-primary]="isSurplus"
                       [class.text-on-surface]="!isSurplus"
                     >
-                      {{
-                        summary.available
-                          | appCurrency: selectedCurrency() : '1.0-2'
-                      }}
+                      <pulpe-amount
+                        [value]="summary.available"
+                        [currency]="selectedCurrency()"
+                      />
                     </span>
                   </div>
                 </div>
@@ -679,7 +682,7 @@ import {
                             ·
                             <span class="ph-no-capture">{{
                               suggestion.amount
-                                | appCurrency: selectedCurrency() : '1.0-2'
+                                | appCurrency: selectedCurrency()
                             }}</span>
                           </button>
                         }
@@ -861,10 +864,10 @@ import {
                       [class.text-primary]="isSurplus"
                       [class.text-on-surface]="!isSurplus"
                     >
-                      {{
-                        summary.available
-                          | appCurrency: selectedCurrency() : '1.0-2'
-                      }}
+                      <pulpe-amount
+                        [value]="summary.available"
+                        [currency]="selectedCurrency()"
+                      />
                     </span>
                   </div>
 
@@ -887,22 +890,16 @@ import {
                   >
                     <span>
                       {{ 'completeProfile.summary.income' | transloco }}
-                      <span class="text-on-surface font-medium ph-no-capture">
-                        {{
-                          summary.income
-                            | appCurrency: selectedCurrency() : '1.0-2'
-                        }}
-                      </span>
+                      <span class="text-on-surface font-medium ph-no-capture">{{
+                        summary.income | appCurrency: selectedCurrency()
+                      }}</span>
                     </span>
                     <span aria-hidden="true" class="opacity-40">·</span>
                     <span>
                       {{ 'completeProfile.summary.committed' | transloco }}
-                      <span class="text-on-surface font-medium ph-no-capture">
-                        {{
-                          summary.committed
-                            | appCurrency: selectedCurrency() : '1.0-2'
-                        }}
-                      </span>
+                      <span class="text-on-surface font-medium ph-no-capture">{{
+                        summary.committed | appCurrency: selectedCurrency()
+                      }}</span>
                     </span>
                   </div>
 
@@ -952,7 +949,11 @@ export default class CompleteProfilePage {
   protected formatAmount(value: number): string {
     if (!Number.isFinite(value)) return '0';
     const locale = CURRENCY_CONFIG[this.selectedCurrency()].numberLocale;
-    return value.toLocaleString(locale, { maximumFractionDigits: 2 });
+    const fractionDigits = hasCents(value) ? 2 : 0;
+    return value.toLocaleString(locale, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
   }
 
   protected labelKeyForType(type: 'income' | 'expense' | 'saving'): string {

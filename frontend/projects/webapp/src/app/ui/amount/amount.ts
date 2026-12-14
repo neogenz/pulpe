@@ -25,19 +25,29 @@ import {
 export class Amount {
   readonly value = input.required<number | null | undefined>();
   readonly currency = input.required<SupportedCurrency>();
-  /** `'1.0-2'` shows cents only when the amount has some. */
-  readonly digits = input('1.0-2');
 
   protected readonly parts = computed(() => {
     const value = this.value();
     if (value == null || Number.isNaN(value)) return null;
     const { numberLocale, symbol } = CURRENCY_METADATA[this.currency()];
-    const digits =
-      this.digits() === '1.0-2'
-        ? hasCents(value)
-          ? '1.2-2'
-          : '1.0-0'
-        : this.digits();
-    return { number: formatNumber(value, numberLocale, digits), symbol };
+    return { number: formatAmountNumber(value, numberLocale), symbol };
   });
+}
+
+/**
+ * The number of an amount without its unit: cents only when it has some
+ * (`12`, `12.50`, never `12.00` nor `12.5`). The one place a precision is chosen
+ * for `ui/`, `pattern/` and `feature/`; `core/` has the same rule in `formatAppCurrency`.
+ */
+export function formatAmountNumber(value: number, locale: string): string {
+  return formatNumber(value, locale, hasCents(value) ? '1.2-2' : '1.0-0');
+}
+
+/** `pulpe-amount` as plain text, for `ui/` code that builds a sentence or a label. */
+export function formatAmount(
+  value: number,
+  currency: SupportedCurrency,
+): string {
+  const { numberLocale, symbol } = CURRENCY_METADATA[currency];
+  return `${formatAmountNumber(value, numberLocale)} ${symbol}`;
 }

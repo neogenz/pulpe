@@ -1,5 +1,6 @@
 import type { TranslocoService } from '@jsverse/transloco';
-import { getCurrencyFormatter } from 'pulpe-shared';
+import { getCurrencyFormatter, type SupportedCurrency } from 'pulpe-shared';
+import { formatAppCurrency } from '../app-currency.pipe';
 import { CURRENCY_CONFIG } from '../currency-config';
 
 const rateFormatters = new Map<string, Intl.NumberFormat>();
@@ -30,10 +31,11 @@ export function formatConversion(
   // same decimal separator in one tooltip (CHF → de-CH dot: `1’234.56` / `0.938`).
   const numberLocale = config?.numberLocale ?? 'de-CH';
 
-  const formattedAmount = getCurrencyFormatter(
-    originalCurrency,
-    numberLocale,
-  ).format(originalAmount);
+  const formattedAmount = config
+    ? formatAppCurrency(originalAmount, originalCurrency as SupportedCurrency)
+    : getCurrencyFormatter(originalCurrency, numberLocale).format(
+        originalAmount,
+      );
 
   if (exchangeRate != null) {
     const formattedRate = getRateFormatter(numberLocale).format(exchangeRate);

@@ -1,17 +1,9 @@
-import { DecimalPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  CURRENCY_METADATA,
-  hasCents,
-  type SupportedCurrency,
-} from 'pulpe-shared';
+import type { SupportedCurrency } from 'pulpe-shared';
+
+import { Amount } from '@ui/amount/amount';
 
 export interface FinancialPillsTotals {
   income: number;
@@ -33,7 +25,7 @@ interface PillConfig {
 
 @Component({
   selector: 'pulpe-financial-pills',
-  imports: [MatIconModule, DecimalPipe, TranslocoPipe],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   template: `
     <div class="pills-scroll-fade -mx-4 md:mx-0">
       <div
@@ -64,11 +56,10 @@ interface PillConfig {
                   (pill.amountClass ?? pill.colorClass)
                 "
               >
-                {{
-                  totals()[pill.key]
-                    | number: digitsFor(totals()[pill.key]) : locale()
-                }}
-                <span class="text-label-small">{{ currencySymbol() }}</span>
+                <pulpe-amount
+                  [value]="totals()[pill.key]"
+                  [currency]="currency()"
+                />
               </span>
             </div>
           </div>
@@ -126,16 +117,6 @@ interface PillConfig {
 export class FinancialPills {
   readonly totals = input.required<FinancialPillsTotals>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly locale = input<string>('de-CH');
-
-  // Cents shown in full or not at all, so 6'281.50 never prints as 6'281.5.
-  protected digitsFor(value: number): string {
-    return hasCents(value) ? '1.2-2' : '1.0-0';
-  }
-
-  protected readonly currencySymbol = computed(
-    () => CURRENCY_METADATA[this.currency()].symbol,
-  );
 
   protected readonly pills: readonly PillConfig[] = [
     {

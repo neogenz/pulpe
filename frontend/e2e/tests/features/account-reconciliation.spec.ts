@@ -373,9 +373,9 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('reconcile-label-input').fill('Revolut');
     await page.getByTestId('reconcile-amount-input').nth(2).fill('1000');
 
-    await expect(page.getByTestId('reconcile-total')).toContainText('3’200.00');
+    await expect(page.getByTestId('reconcile-total')).toContainText('3’200');
     await expect(page.getByTestId('reconcile-total-breakdown')).toContainText(
-      '4’000.00 CHF − 800.00 CHF que tu dois',
+      '4’000 CHF − 800 CHF que tu dois',
     );
     await page.getByTestId('reconcile-next-button').click();
     await expect(page.getByTestId('reconcile-compare-step')).toBeVisible();
@@ -535,8 +535,8 @@ for (const [name, year, month, isCurrent] of [
   });
 }
 
-// Pulpe holds 3 200.00 checked (salary in, rent out). Three items wait to be
-// checked: Assurance 100.00, Essence 60.00, Pharmacie 40.00. Each check answers
+// Pulpe holds 3 200 checked (salary in, rent out). Three items wait to be
+// checked: Assurance 100, Essence 60, Pharmacie 40. Each check answers
 // like the server and the details follow it.
 async function mockMonthToCheck(page: Page): Promise<void> {
   const response = structuredClone(createMockBudgetDetailsResponse());
@@ -620,7 +620,7 @@ for (const viewport of VIEWPORTS) {
 
     const heading = page.getByTestId('reconcile-step-heading');
     await expect(heading).toHaveText(
-      'Tes comptes ont 100.00 CHF de moins que Pulpe',
+      'Tes comptes ont 100 CHF de moins que Pulpe',
     );
     await expect(heading).toBeFocused();
     const suggestions = page.getByTestId('reconcile-suggestion');
@@ -632,13 +632,13 @@ for (const viewport of VIEWPORTS) {
 
     await suggestions.filter({ hasText: 'Essence' }).click();
     await expect(page.getByTestId('reconcile-compared-before')).toHaveText(
-      '3’200.00 CHF',
+      '3’200 CHF',
     );
     await expect(page.getByTestId('reconcile-found')).toContainText(
-      '60.00 CHF trouvés',
+      '60 CHF trouvés',
     );
     await expect(heading).toHaveText(
-      'Tes comptes ont 40.00 CHF de moins que Pulpe',
+      'Tes comptes ont 40 CHF de moins que Pulpe',
     );
     await expect(page.getByTestId('reconcile-view-items-button')).toHaveText(
       'Voir 1 autre à cocher',
@@ -682,10 +682,10 @@ for (const viewport of VIEWPORTS) {
     await compareWith(page, '-120');
 
     await expect(page.getByTestId('reconcile-large-gap')).toContainText(
-      "Tu vois −120.00 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
+      "Tu vois −120 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
     );
     const record = page.getByTestId('reconcile-record-button');
-    await expect(record).toContainText('Oui, noter une dépense de 120.00 CHF');
+    await expect(record).toContainText('Oui, noter une dépense de 120 CHF');
     await expect(record).toBeInViewport({ ratio: 1 });
     await record.dblclick();
 
@@ -710,7 +710,7 @@ for (const viewport of VIEWPORTS) {
     await compareWith(page, '-2.40');
 
     await expect(page.getByTestId('reconcile-small-gap')).toContainText(
-      'Café · payé 3.80 · noté 3.00',
+      'Café · payé 3.80 · noté 3',
     );
     await expect(page.getByTestId('reconcile-record-button')).toContainText(
       'Noter une dépense de 2.40 CHF',
@@ -746,7 +746,7 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('reconcile-remove-owe-button').click();
 
     await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 700.00 CHF de plus que Pulpe',
+      'Tes comptes ont 700 CHF de plus que Pulpe',
     );
   });
 }
@@ -787,7 +787,7 @@ test('reads the accounts once after a pointing, with a separated account', async
   await compareWith(page, '3100');
   const heading = page.getByTestId('reconcile-step-heading');
   await expect(heading).toHaveText(
-    'Tes comptes ont 100.00 CHF de moins que Pulpe',
+    'Tes comptes ont 100 CHF de moins que Pulpe',
   );
   const before = reads;
 
@@ -795,9 +795,7 @@ test('reads the accounts once after a pointing, with a separated account', async
     .getByTestId('reconcile-suggestion')
     .filter({ hasText: 'Essence' })
     .click();
-  await expect(heading).toHaveText(
-    'Tes comptes ont 40.00 CHF de moins que Pulpe',
-  );
+  await expect(heading).toHaveText('Tes comptes ont 40 CHF de moins que Pulpe');
   // The dialog stays busy until its re-read answers; by then the page's own
   // re-read, started on the pointing, has gone out too.
   await expect(page.getByTestId('reconcile-back-button')).toBeEnabled();
@@ -843,7 +841,7 @@ test('lands on the items still to check from home, title in view and focused, on
   );
 });
 
-// Pulpe holds 900.00 checked: the salary, nothing else. « Disponible » is 900.00 too.
+// Pulpe holds 900 checked: the salary, nothing else. « Disponible » is 900 too.
 async function mockMonthOf900(page: Page): Promise<void> {
   const now = new Date();
   const id = TEST_UUIDS.BUDGET_1;
@@ -880,13 +878,11 @@ for (const viewport of VIEWPORTS) {
     await compareWith(page, '4000');
 
     await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 3’100.00 CHF de plus que Pulpe',
+      'Tes comptes ont 3’100 CHF de plus que Pulpe',
     );
-    await expect(page.getByTestId('reconcile-compared')).toHaveText(
-      '900.00 CHF',
-    );
+    await expect(page.getByTestId('reconcile-compared')).toHaveText('900 CHF');
     await expect(page.getByTestId('reconcile-record-button')).toContainText(
-      'Oui, noter un revenu de 3’100.00 CHF',
+      'Oui, noter un revenu de 3’100 CHF',
     );
     await expect(page.getByRole('dialog')).not.toContainText('avant Pulpe');
     expect(calls).toEqual([]);
@@ -946,10 +942,10 @@ for (const viewport of VIEWPORTS) {
       'Tu as payé par carte de crédit, PayPal ou Klarna ?',
     );
     await expect(page.getByTestId('reconcile-large-gap')).toContainText(
-      "Tu vois +800.00 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
+      "Tu vois +800 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
     );
     await expect(page.getByTestId('reconcile-record-button')).toContainText(
-      'Oui, noter un revenu de 800.00 CHF',
+      'Oui, noter un revenu de 800 CHF',
     );
     await page.getByTestId('reconcile-card-owe-button').click();
 
@@ -985,7 +981,7 @@ for (const viewport of VIEWPORTS) {
     await compareWith(page, '6900');
 
     await expect(page.getByTestId('reconcile-step-heading')).toHaveText(
-      'Tes comptes ont 6’000.00 CHF de plus que Pulpe',
+      'Tes comptes ont 6’000 CHF de plus que Pulpe',
     );
     await expect(page.getByTestId('reconcile-salary-early')).toHaveText(
       'Ton salaire est arrivé en avance ? Reviens comparer le 25, jour de ta paie.',
@@ -1034,8 +1030,8 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-// Pulpe holds 900.00 checked: the salary of 1 500.00, minus Courses 600.00
-// checked with 200.00 noted on it, so 400.00 of it is still on the account.
+// Pulpe holds 900 checked: the salary of 1 500, minus Courses 600
+// checked with 200 noted on it, so 400 of it is still on the account.
 async function mockMonthWithPartlySpentLine(page: Page): Promise<void> {
   const now = new Date();
   const id = TEST_UUIDS.BUDGET_1;
@@ -1124,23 +1120,23 @@ for (const viewport of VIEWPORTS) {
       ),
     ).toBeVisible();
     await expect(sheet.locator('h2')).toHaveText(
-      "D'où viennent ces 6’000.00 CHF ?",
+      "D'où viennent ces 6’000 CHF ?",
     );
     await expect(sheet.getByTestId('reconcile-reason')).toHaveCount(3);
     await expect(sheet.getByTestId('reconcile-reason').nth(0)).toContainText(
       'Tu as payé par carte de crédit, PayPal ou Klarna ?',
     );
     await expect(sheet.getByTestId('reconcile-reason-spent')).toHaveText(
-      '200.00 CHF dépensés',
+      '200 CHF dépensés',
     );
     await expect(sheet.getByTestId('reconcile-reason-left')).toHaveText(
-      '400.00 CHF encore là',
+      '400 CHF encore là',
     );
     await expect(sheet.getByTestId('reconcile-reason').nth(2)).toContainText(
-      'Disponible : 900.00 CHF → 6’900.00 CHF',
+      'Disponible : 900 CHF → 6’900 CHF',
     );
     const income = sheet.getByTestId('reconcile-reasons-income-button');
-    await expect(income).toHaveText('Noter un revenu de 6’000.00 CHF');
+    await expect(income).toHaveText('Noter un revenu de 6’000 CHF');
     await income.click();
 
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();

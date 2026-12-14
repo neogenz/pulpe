@@ -158,7 +158,7 @@ La palette combine les graines communes de Pulpe avec une rampe Material 3 réel
 
 **The Two-Family Rule.** Manrope porte la hiérarchie de marque ; DM Sans porte l'interface. Aucune troisième famille n'entre dans le chrome.
 
-**The Stable Amount Rule.** Tout montant passe par `pulpe-amount` (`app/ui/amount`) : chiffres tabulaires, unité en retrait (`0.65em`, sans opacité réduite pour garder le contraste AA) et centimes affichés seulement lorsqu'ils sont non nuls, tout ou rien (`12` ou `12.50`, jamais `12.5`). Une valeur qui explique un état monétaire affiche jusqu'aux centimes nécessaires : un reliquat ou un dépassement non nul ne devient jamais `0` par arrondi.
+**The Stable Amount Rule.** Tout montant affiché seul passe par `pulpe-amount` (`app/ui/amount`) : chiffres tabulaires, unité en retrait (`0.65em`, sans opacité réduite pour garder le contraste AA). Tout montant, seul ou dans un texte, affiche ses centimes seulement lorsqu'ils sont non nuls, tout ou rien (`12` ou `12.50`, jamais `12.5` ni `12.00`), totaux compris : aucun arrondi au franc ne cache de vrais centimes, et un reliquat ou un dépassement non nul ne devient jamais `0`. Le détail par contexte (texte, graphique, lecteur d'écran) et les rares exceptions sont dans `.claude/rules/03-frameworks-and-libraries/webapp-currency-formatting.md`.
 
 ## Layout
 

@@ -24,7 +24,7 @@ import {
   type SavingsGoalDeletionMode,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 
@@ -49,7 +49,7 @@ type ForecastScope = 'goal_only' | 'goal_and_forecasts';
     MatProgressSpinnerModule,
     MatRadioModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   templateUrl: './goal-deletion-dialog/goal-deletion-dialog.html',
   styleUrl: './goal-deletion-dialog/goal-deletion-dialog.scss',

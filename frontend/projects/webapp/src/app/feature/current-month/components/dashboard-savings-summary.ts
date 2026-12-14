@@ -127,12 +127,12 @@ import { StateCard } from '@ui/state-card/state-card';
               <span
                 class="font-bold text-financial-savings tabular-nums whitespace-nowrap ph-no-capture"
               >
-                {{ totalRealized() | appCurrency: currency() : '1.0-0' }}
+                {{ totalRealized() | appCurrency: currency() }}
               </span>
               @if (hasPlan()) {
                 {{ 'dashboard.on' | transloco }}
                 <span class="tabular-nums whitespace-nowrap ph-no-capture">{{
-                  totalPlanned() | appCurrency: currency() : '1.0-0'
+                  totalPlanned() | appCurrency: currency()
                 }}</span>
                 {{ 'currentMonth.savingsPlanned' | transloco }}
               } @else {

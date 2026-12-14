@@ -181,7 +181,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
           class="mt-1 ph-no-capture text-label-small text-on-surface-variant
                  truncate"
         >
-          {{ consumed | appCurrency: currency() : '1.0-2' }}
+          {{ consumed | appCurrency: currency() }}
           {{ 'budgetLine.spent.' + item().data.kind | transloco }}
           ·
           @if (progressMessage.key === 'budgetLine.exceededBy') {
@@ -191,7 +191,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
                   : {
                       amount:
                         (progressMessage.params.amount
-                        | appCurrency: currency() : '1.0-2'),
+                        | appCurrency: currency()),
                     }
             }}
           } @else {

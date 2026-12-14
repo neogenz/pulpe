@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,10 +11,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
-  hasCents,
   moneyDifference,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
 import { FinancialPills } from '../financial-pills/financial-pills';
 
 export interface FinancialTotals {
@@ -28,7 +27,7 @@ export interface FinancialTotals {
 @Component({
   selector: 'pulpe-budget-financial-overview',
   imports: [
-    DecimalPipe,
+    Amount,
     FinancialPills,
     MatButtonModule,
     MatIconModule,
@@ -52,10 +51,7 @@ export interface FinancialTotals {
         <div
           class="mt-2 text-display-medium font-bold tracking-tight tabular-nums ph-no-capture sm:text-display-large"
         >
-          {{ remainingAbsolute() | number: remainingDigits() : locale() }}
-          <span class="text-headline-small font-normal">{{
-            currencySymbol()
-          }}</span>
+          <pulpe-amount [value]="remainingAbsolute()" [currency]="currency()" />
         </div>
 
         @if (hasRollover()) {
@@ -70,9 +66,7 @@ export interface FinancialTotals {
           >
             {{ 'budget.overview.rolloverIncluded' | transloco }}
             <span class="font-medium ph-no-capture">
-              {{ isRolloverPositive() ? '+' : '−'
-              }}{{ rolloverAbsolute() | number: '1.0-0' : locale() }}
-              {{ currencySymbol() }}
+              {{ isRolloverPositive() ? '+' : '−' }}{{ rolloverText() }}
             </span>
           </p>
         }
@@ -102,7 +96,6 @@ export interface FinancialTotals {
           savings: totals().savings,
         }"
         [currency]="currency()"
-        [locale]="locale()"
       />
     </div>
   `,
@@ -145,15 +138,10 @@ export class BudgetFinancialOverview {
 
   readonly totals = input.required<FinancialTotals>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly locale = input<string>('de-CH');
   readonly warningThreshold = input(90);
   readonly rollover = input(0);
   readonly showSavingsAction = input(false);
   readonly coverWithSavings = output<void>();
-
-  protected readonly currencySymbol = computed(
-    () => CURRENCY_METADATA[this.currency()].symbol,
-  );
 
   readonly remainingDifference = computed(() =>
     moneyDifference(this.totals().remaining, 0),
@@ -184,18 +172,13 @@ export class BudgetFinancialOverview {
     Math.abs(this.remainingDifference()),
   );
 
-  /** 0 decimals on a whole amount, 2 once it carries cents — never one. */
-  protected readonly remainingDigits = computed(() =>
-    hasCents(this.remainingAbsolute()) ? '1.2-2' : '1.0-0',
-  );
-
   // `rollover` is only non-zero when a previous budget exists — the backend derives
   // it as the sum of prior ending balances — so gating on the amount alone is enough;
   // no separate `previousBudgetId` check is needed.
-  // Gate on the rounded value, not `!== 0`: a sub-unit residual rollover would
+  // Gate on the value at the cent, not `!== 0`: float noise below a cent would
   // otherwise render "+0 €" — a disclosure claiming an amount it then shows as zero.
   protected readonly hasRollover = computed(
-    () => Math.round(this.rollover()) !== 0,
+    () => Math.round(this.rollover() * 100) !== 0,
   );
 
   protected readonly isRolloverPositive = computed(() => this.rollover() > 0);
@@ -204,16 +187,20 @@ export class BudgetFinancialOverview {
     Math.abs(this.rollover()),
   );
 
+  // Part of the caption sentence, so text at the caption's size rather than a pulpe-amount.
+  protected readonly rolloverText = computed(() =>
+    formatAmount(this.rolloverAbsolute(), this.currency()),
+  );
+
   protected readonly rolloverAriaLabel = computed(() =>
     this.#transloco.translate(
       this.isRolloverPositive()
         ? 'budget.overview.rolloverIncludedSurplusAria'
         : 'budget.overview.rolloverIncludedDeficitAria',
       {
-        // Round to match the visible figure (rendered at '1.0-0'), so VoiceOver
-        // never announces a different amount than the one on screen.
-        amount: Math.round(this.rolloverAbsolute()).toLocaleString(
-          this.locale(),
+        amount: formatAmountNumber(
+          this.rolloverAbsolute(),
+          CURRENCY_METADATA[this.currency()].numberLocale,
         ),
         currency: this.currency(),
       },

@@ -15,7 +15,7 @@ import type {
   TransactionUpdate,
 } from 'pulpe-shared';
 import type { BudgetLineConsumption } from '@core/budget';
-import { AppCurrencyPipe } from '@core/currency';
+import { formatAppCurrency } from '@core/currency';
 import {
   ProcessingDialog,
   type ProcessingDialogData,
@@ -96,7 +96,6 @@ export class BudgetDetailsDialogService {
   readonly #breakpoints = inject(BreakpointObserver);
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = new AppCurrencyPipe();
 
   openTagHistory(data: TagHistoryDialogData): void {
     this.#dialog.open(TagHistoryDialog, {
@@ -346,11 +345,7 @@ export class BudgetDetailsDialogService {
         detail: this.#transloco.translate(
           'budgetLine.spread.processingDetail',
           {
-            amount: this.#currencyPipe.transform(
-              Math.abs(echo.amount),
-              echo.currency,
-              '1.0-0',
-            ),
+            amount: formatAppCurrency(Math.abs(echo.amount), echo.currency),
             count: echo.monthCount,
           },
         ),

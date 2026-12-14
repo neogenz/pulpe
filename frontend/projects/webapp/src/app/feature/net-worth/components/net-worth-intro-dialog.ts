@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,6 +16,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { StableHeightDirective } from '@ui/stable-height';
 import {
@@ -47,6 +47,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     MatIconModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     StableHeightDirective,
   ],
   host: { 'data-testid': 'net-worth-intro-dialog' },
@@ -68,7 +69,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             <p
               class="fade-in late m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
             >
-              {{ totals.gross | appCurrency: currency() : '1.0-0' }}
+              <pulpe-amount [value]="totals.gross" [currency]="currency()" />
             </p>
             <div class="mt-3 grid grid-cols-1 gap-2">
               @for (
@@ -83,9 +84,9 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                   <span class="min-w-0 flex-1 truncate">{{
                     line.labelKey | transloco
                   }}</span>
-                  <span class="tabular-nums">{{
-                    line.value | appCurrency: currency() : '1.0-0'
-                  }}</span>
+                  <span class="tabular-nums"
+                    ><pulpe-amount [value]="line.value" [currency]="currency()"
+                  /></span>
                 </div>
               }
             </div>
@@ -99,9 +100,9 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             <div class="row rise">
               <span class="dot dot-own"></span>
               <span class="flex-1">{{ 'netWorth.gross' | transloco }}</span>
-              <span class="tabular-nums">{{
-                totals.gross | appCurrency: currency() : '1.0-0'
-              }}</span>
+              <span class="tabular-nums"
+                ><pulpe-amount [value]="totals.gross" [currency]="currency()"
+              /></span>
             </div>
             <div class="row rise" style="--i: 1">
               <span class="dot dot-owe"></span>
@@ -112,8 +113,8 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                 >
               </span>
               <span class="amber tabular-nums"
-                >−{{ sample.debt | appCurrency: currency() : '1.0-0' }}</span
-              >
+                >−<pulpe-amount [value]="sample.debt" [currency]="currency()"
+              /></span>
             </div>
             <div class="bar">
               <span class="bar-debt" [style.width.%]="debtShare"></span>
@@ -125,7 +126,10 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
               <p
                 class="m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
               >
-                {{ totals.netBefore | appCurrency: currency() : '1.0-0' }}
+                <pulpe-amount
+                  [value]="totals.netBefore"
+                  [currency]="currency()"
+                />
               </p>
             </div>
           }
@@ -141,12 +145,16 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
             <p
               class="swap m-0 mt-1 text-headline-medium font-extrabold tabular-nums"
             >
-              <span class="swap-out">{{
-                totals.netBefore | appCurrency: currency() : '1.0-0'
-              }}</span>
-              <span class="swap-in">{{
-                totals.netAfter | appCurrency: currency() : '1.0-0'
-              }}</span>
+              <span class="swap-out"
+                ><pulpe-amount
+                  [value]="totals.netBefore"
+                  [currency]="currency()"
+              /></span>
+              <span class="swap-in"
+                ><pulpe-amount
+                  [value]="totals.netAfter"
+                  [currency]="currency()"
+              /></span>
             </p>
             <div class="tile mt-3">
               <span class="icon"><mat-icon>savings</mat-icon></span>
@@ -162,12 +170,16 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                 </span>
               </span>
               <span class="swap font-bold tabular-nums">
-                <span class="swap-out">{{
-                  sample.savingsBefore | appCurrency: currency() : '1.0-0'
-                }}</span>
-                <span class="swap-in">{{
-                  sample.savingsAfter | appCurrency: currency() : '1.0-0'
-                }}</span>
+                <span class="swap-out"
+                  ><pulpe-amount
+                    [value]="sample.savingsBefore"
+                    [currency]="currency()"
+                /></span>
+                <span class="swap-in"
+                  ><pulpe-amount
+                    [value]="sample.savingsAfter"
+                    [currency]="currency()"
+                /></span>
               </span>
               <span class="pencil press"><mat-icon>edit</mat-icon></span>
             </div>
@@ -178,8 +190,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
                   | transloco
                     : {
                         amount:
-                          sample.budgetSuggestion
-                          | appCurrency: currency() : '1.0-0',
+                          sample.budgetSuggestion | appCurrency: currency(),
                       }
               }}
             </p>
@@ -503,7 +514,7 @@ export class NetWorthIntroDialog {
     const currency = this.currency();
     const { numberLocale } = CURRENCY_CONFIG[currency];
     const money = (value: number) =>
-      `${formatNumber(value, numberLocale, '1.0-0')} ${currency}`;
+      `${formatAmountNumber(value, numberLocale)} ${currency}`;
     return {
       gross: money(this.totals.gross),
       debt: money(INTRO_SAMPLE.debt),

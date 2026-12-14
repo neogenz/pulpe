@@ -17,11 +17,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FormField, form, max, min, required } from '@angular/forms/signals';
 import {
-  AppCurrencyPipe,
   CURRENCY_CONFIG,
   CurrencyConverterService,
   type FetchRateResult,
 } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
 import type { SupportedCurrency } from 'pulpe-shared';
 
@@ -42,7 +42,7 @@ interface ConverterAmountModel {
     class: 'block',
   },
   imports: [
-    AppCurrencyPipe,
+    Amount,
     CurrencyConversionBadge,
     DecimalPipe,
     FormField,
@@ -142,9 +142,10 @@ interface ConverterAmountModel {
                 class="text-title-medium font-bold text-on-surface min-w-0 whitespace-nowrap tabular-nums"
                 data-testid="converter-result"
               >
-                {{
-                  convertedAmount() | appCurrency: converterTarget() : '1.2-2'
-                }}
+                <pulpe-amount
+                  [value]="convertedAmount()"
+                  [currency]="converterTarget()"
+                />
               </p>
             }
           </div>

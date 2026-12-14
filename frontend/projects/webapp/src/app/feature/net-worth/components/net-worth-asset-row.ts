@@ -327,7 +327,7 @@ export class NetWorthAssetRow {
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
-  /** What was checked since my last entry, e.g. « +500.00 CHF depuis ta saisie du 3 novembre ». */
+  /** What was checked since my last entry, e.g. « +500 CHF depuis ta saisie du 3 novembre ». */
   protected readonly sinceEntry = computed(() => {
     const { latestValue, recordedValue, latestRecordedAt, currency } =
       this.asset();
@@ -337,7 +337,6 @@ export class NetWorthAssetRow {
     const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
       Math.abs(deltaCents) / 100,
       currency,
-      '1.0-2',
     )}`;
     const date = formatEntryDate(latestRecordedAt, this.#locale);
     return { amount, date };

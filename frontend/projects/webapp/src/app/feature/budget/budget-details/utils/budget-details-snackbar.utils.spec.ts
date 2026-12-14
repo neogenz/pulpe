@@ -136,6 +136,24 @@ describe('computeEnvelopeSnackbarMessage', () => {
     expect(result).toBe('Pointé · 1’574 CHF — 408 CHF prévus');
   });
 
+  it('AC3 — counts an overrun of a few cents as over the envelope', () => {
+    const budgetLine = makeBudgetLine({ amount: 408 });
+    const transactions = [
+      makeTransaction({ id: 'tx-1', amount: 200.1, checkedAt: NOW }),
+      makeTransaction({ id: 'tx-2', amount: 208.2, checkedAt: NOW }),
+    ];
+
+    const result = computeEnvelopeSnackbarMessage(
+      budgetLine.id,
+      [budgetLine],
+      transactions,
+      'CHF',
+      transloco,
+    );
+
+    expect(result).toBe('Pointé · 408.30 CHF — 408 CHF prévus');
+  });
+
   it('AC3 — displays envelope amount when consumed < envelope (123 < 408)', () => {
     const budgetLine = makeBudgetLine({ amount: 408 });
     const tx = makeTransaction({ amount: 123, checkedAt: NOW });
@@ -348,8 +366,8 @@ describe('computeTransactionSnackbarMessage', () => {
     expect(result).not.toBeNull();
   });
 
-  it('AC6 — displays the rounded absolute amount of the transaction', () => {
-    const tx = makeTransaction({ amount: 42, checkedAt: NOW });
+  it('AC6 — keeps the cents of the absolute amount of the transaction', () => {
+    const tx = makeTransaction({ amount: -42.5, checkedAt: NOW });
 
     const result = computeTransactionSnackbarMessage(
       tx.id,
@@ -358,7 +376,7 @@ describe('computeTransactionSnackbarMessage', () => {
       transloco,
     );
 
-    expect(result).toBe('Pointé · 42 CHF');
+    expect(result).toBe('Pointé · 42.50 CHF');
   });
 
   it('CA3 — displays the EUR symbol, never the raw ISO code', () => {

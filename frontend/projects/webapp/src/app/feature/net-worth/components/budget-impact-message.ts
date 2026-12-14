@@ -1,9 +1,5 @@
-import { formatNumber } from '@angular/common';
-import {
-  hasCents,
-  nameStartsWithVowel,
-  type AssetBudgetImpact,
-} from 'pulpe-shared';
+import { nameStartsWithVowel, type AssetBudgetImpact } from 'pulpe-shared';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 export interface BudgetImpactMessageOptions {
   /** `true` when the movements leave the budget, `false` when they come back. */
@@ -40,8 +36,7 @@ export function budgetImpactMessage(
     `netWorth.impact.${base}${nameStartsWithVowel(month) ? 'Elided' : ''}`;
   const t = (base: string, month: string, params: Record<string, unknown>) =>
     translate(key(base, month), { month, ...params });
-  const amount = (value: number) =>
-    formatNumber(value, numberLocale, hasCents(value) ? '1.2-2' : '1.0-0');
+  const amount = (value: number) => formatAmountNumber(value, numberLocale);
 
   // Without a budget this month, only the count is announced.
   let months = '';

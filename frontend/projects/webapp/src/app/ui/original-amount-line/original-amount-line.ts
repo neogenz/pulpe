@@ -6,7 +6,9 @@ import {
 } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { getCurrencyFormatter, type SupportedCurrency } from 'pulpe-shared';
+import type { SupportedCurrency } from 'pulpe-shared';
+
+import { formatAmount } from '@ui/amount/amount';
 
 /**
  * Secondary caption shown under a primary amount when the value was captured
@@ -54,6 +56,6 @@ export class OriginalAmountLine {
     const currency = this.originalCurrency();
     const display = this.displayCurrency();
     if (amount == null || !currency || currency === display) return null;
-    return getCurrencyFormatter(currency).format(amount);
+    return formatAmount(amount, currency);
   });
 }

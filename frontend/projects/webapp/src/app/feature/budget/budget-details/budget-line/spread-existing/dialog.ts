@@ -34,6 +34,7 @@ import type {
   SpreadExistingDialogData,
   SpreadExistingDialogResult,
 } from './dialog-result';
+import { Amount } from '@ui/amount/amount';
 
 const MIN_SPREAD_MONTHS = 2;
 
@@ -49,6 +50,7 @@ const MIN_SPREAD_MONTHS = 2;
 @Component({
   selector: 'pulpe-spread-existing-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatFormFieldModule,
     MatSelectModule,
@@ -80,7 +82,7 @@ const MIN_SPREAD_MONTHS = 2;
             {{ 'budgetLine.spread.lockedTotalLabel' | transloco }}
           </span>
           <span class="text-title-medium font-medium ph-no-capture">
-            {{ total() | appCurrency: currency() : '1.2-2' }}
+            <pulpe-amount [value]="total()" [currency]="currency()" />
           </span>
         </div>
 
@@ -165,9 +167,8 @@ const MIN_SPREAD_MONTHS = 2;
                   | transloco
                     : {
                         count: selectedCount(),
-                        perMonth:
-                          perMonth() | appCurrency: currency() : '1.2-2',
-                        total: total() | appCurrency: currency() : '1.2-2',
+                        perMonth: perMonth() | appCurrency: currency(),
+                        total: total() | appCurrency: currency(),
                       }
               }}
             </p>
@@ -176,8 +177,7 @@ const MIN_SPREAD_MONTHS = 2;
                 'budgetLine.spread.perMonthEcho'
                   | transloco
                     : {
-                        perMonth:
-                          perMonth() | appCurrency: currency() : '1.2-2',
+                        perMonth: perMonth() | appCurrency: currency(),
                         count: selectedCount(),
                       }
               }}

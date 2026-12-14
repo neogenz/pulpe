@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,12 +8,13 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { FEATURE_FLAGS, hasCents, type TransactionKind } from 'pulpe-shared';
+import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 /**
  * Under the counterpart field: an Épargne with no goal paid into an account set
@@ -81,10 +81,9 @@ export class ExpenseSuggestion {
 
   protected readonly formattedAmount = computed(() => {
     const amount = this.amount() ?? 0;
-    return formatNumber(
+    return formatAmountNumber(
       amount,
       CURRENCY_CONFIG[this.#baseCurrency()].numberLocale,
-      hasCents(amount) ? '1.2-2' : '1.0-0',
     );
   });
 }
