@@ -92,7 +92,7 @@ export class SubmitSuggestionUseCase {
     } catch (error) {
       // The message is already saved: no retry, the SQL query in the
       // migration header finds rows left without a ticket.
-      await this.#report(error, 'Linear issue not created for suggestion', {
+      this.#report(error, 'Linear issue not created for suggestion', {
         operation: 'suggestion.linear_issue',
         suggestionId,
       });
@@ -105,7 +105,7 @@ export class SubmitSuggestionUseCase {
     } catch (error) {
       // The ticket exists: logging its number keeps the recovery query from
       // sending someone to create a duplicate by hand.
-      await this.#report(
+      this.#report(
         error,
         'Linear issue number not saved on suggestion',
         { operation: 'suggestion.linear_issue_id', suggestionId },
@@ -114,13 +114,15 @@ export class SubmitSuggestionUseCase {
     }
   }
 
-  async #report(
+  #report(
     error: unknown,
     message: string,
     context: ErrorReportContext,
     logDetails: Record<string, string> = {},
-  ): Promise<void> {
+  ): void {
     this.logger.warn({ ...context, ...logDetails, err: error }, message);
-    await this.errorReporter.captureException(error, context);
+    // Not awaited: after a slow Linear failure, waiting for PostHog too would
+    // outlast the iOS request timeout and the user would send a duplicate.
+    void this.errorReporter.captureException(error, context);
   }
 }

@@ -233,4 +233,15 @@ describe('SubmitSuggestionUseCase', () => {
       },
     ]);
   });
+
+  it('answers without waiting for the error report', async () => {
+    const { useCase, repository, errorReporter } = setup(
+      new FakeLinearIssue(() => Promise.reject(new Error('Linear down'))),
+    );
+    errorReporter.captureException = () => new Promise<void>(() => {});
+
+    await useCase.execute(suggestion, testUser());
+
+    expect(repository.rows).toHaveLength(1);
+  });
 });
