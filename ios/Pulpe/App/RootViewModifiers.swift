@@ -157,6 +157,9 @@ struct RootViewLifecycle: ViewModifier {
                 guard Self.shouldCheckWhatsNew(for: appState.authState) else { return }
                 await onWhatsNewCheck()
             }
+            .onChange(of: appState.isRestoringSession) { _, _ in
+                onPendingDeepLink()
+            }
             .onChange(of: deepLinkDestination) { _, _ in
                 onPendingDeepLink()
             }

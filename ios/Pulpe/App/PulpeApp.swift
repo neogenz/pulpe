@@ -475,11 +475,11 @@ struct RootView: View {
                 deepLinkHandler.setPending(destination)
                 deepLinkDestination = nil
             case .addExpense:
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 showAddExpenseSheet = true
             case .viewBudget(let budgetId):
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 appState.openBudgetMonth(budgetId)
             }
