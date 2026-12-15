@@ -72,6 +72,7 @@ status: pending
 
 1. Dans `styles/_dialogs.scss` : `[pulpeScrollEdges]` reçoit `border-top: 1px solid transparent` ; `[data-hidden-above]` la colore en `var(--mat-sys-outline-variant)`.
 2. `[data-hidden-below] ~ .mat-mdc-dialog-actions` colore la bordure transparente que Material met déjà au-dessus des boutons.
+3. Material remet à zéro la marge du premier et du dernier enfant de `mat-dialog-content` : les sentinelles prennent ces places, donc la remise à zéro passe au deuxième et à l'avant-dernier enfant.
 
 ### `3)` Les 7 fenêtres
 

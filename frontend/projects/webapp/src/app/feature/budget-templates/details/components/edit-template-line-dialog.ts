@@ -60,6 +60,7 @@ import {
 import { ExpenseSuggestion } from '@pattern/account-picker/expense-suggestion';
 import { TemplateDetailsStore } from '../services/template-details-store';
 import { SavingsGoalPickerField } from '@pattern/savings-goal-picker/savings-goal-picker-field';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 const TRANSACTION_KINDS: readonly TransactionKind[] = [
   'income',
@@ -86,6 +87,7 @@ interface EditTemplateLineModel {
   selector: 'pulpe-edit-template-line-dialog',
   host: { 'data-testid': 'edit-template-line-dialog' },
   imports: [
+    DialogScrollEdges,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -113,7 +115,7 @@ interface EditTemplateLineModel {
       }
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <div class="pt-4">
         <div class="flex flex-col gap-4">
           <mat-form-field

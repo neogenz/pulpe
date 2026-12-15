@@ -54,6 +54,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { MovementEffectBlock } from '@pattern/movement-effect/movement-effect-block';
 import { CurrencyInput } from '@ui/currency-input';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import { transferLabelKey } from './transfer-label';
 import type { TransferWrite } from '../services/net-worth-store';
@@ -88,6 +89,7 @@ export type TransferFormDialogData = {
     CurrencyInput,
     AccountPickerField,
     MovementEffectBlock,
+    DialogScrollEdges,
   ],
   host: { 'data-testid': 'transfer-form-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,7 +127,7 @@ export type TransferFormDialogData = {
       }
     </header>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <div class="flex flex-col gap-5 pt-4 pb-2">
         @if (isConfirmingDelete()) {
           <pulpe-movement-effect-block [effect]="deleteEffect()" />

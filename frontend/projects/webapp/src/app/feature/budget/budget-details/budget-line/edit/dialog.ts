@@ -59,6 +59,7 @@ import {
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { budgetLineUpdateFromFormSchema } from './dialog.schema';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface EditBudgetLineDialogData {
   budgetLine: BudgetLine;
@@ -80,6 +81,7 @@ interface EditBudgetLineModel {
 @Component({
   selector: 'pulpe-edit-budget-line-dialog',
   imports: [
+    DialogScrollEdges,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -104,7 +106,7 @@ interface EditBudgetLineModel {
       {{ 'budget.editForecast' | transloco }}
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <div class="pt-4">
         <div class="flex flex-col gap-4">
           <mat-form-field
