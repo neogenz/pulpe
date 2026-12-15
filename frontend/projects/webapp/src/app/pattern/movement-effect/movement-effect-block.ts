@@ -7,6 +7,7 @@ import {
   LOCALE_ID,
   type Signal,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   FEATURE_FLAGS,
@@ -161,6 +162,12 @@ const VERDICT_KEYS = {
   same: 'movementEffect.available.same',
 } as const;
 
+const TREND_ICONS = {
+  down: 'trending_down',
+  up: 'trending_up',
+  same: 'trending_flat',
+} as const;
+
 const TEMPLATE_VERDICT_KEYS = {
   down: 'movementEffect.templateAvailable.down',
   up: 'movementEffect.templateAvailable.up',
@@ -174,14 +181,14 @@ const TEMPLATE_VERDICT_KEYS = {
  */
 @Component({
   selector: 'pulpe-movement-effect-block',
-  imports: [TranslocoPipe],
+  imports: [MatIconModule, TranslocoPipe],
   host: { class: 'block empty:hidden' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (view(); as view) {
       <div
         [id]="blockId"
-        class="flex flex-col gap-1 rounded-lg bg-surface-container px-4 py-3 text-body-medium"
+        class="flex flex-col gap-1 rounded-panel border border-outline-variant bg-surface-container-low px-4 py-3 text-body-medium"
         data-testid="movement-effect-block"
       >
         <span
@@ -205,6 +212,9 @@ const TEMPLATE_VERDICT_KEYS = {
                     }
             }}&ngsp;
           }
+          @if (view.countedAsKey; as key) {
+            {{ key | transloco }}.&ngsp;
+          }
           @if (view.separatedNote; as note) {
             {{ note.key | transloco: note.params }}&ngsp;
           }
@@ -225,17 +235,37 @@ const TEMPLATE_VERDICT_KEYS = {
             </p>
           }
           @if (view.verdict; as verdict) {
-            <p
-              class="ph-no-capture font-medium"
-              data-testid="movement-effect-verdict"
-            >
-              {{ verdict.key | transloco: verdict.params }}
-            </p>
-            @if (verdict.moves) {
-              <p class="ph-no-capture tabular-nums">
-                {{ 'movementEffect.figures' | transloco: verdict.figures }}
+            <div class="grid grid-cols-[auto_1fr] items-center gap-x-2">
+              <mat-icon
+                class="mat-icon-sm text-on-surface-variant"
+                aria-hidden="true"
+              >
+                {{ verdict.icon }}
+              </mat-icon>
+              <p
+                class="ph-no-capture font-medium"
+                data-testid="movement-effect-verdict"
+              >
+                {{ verdict.key | transloco: verdict.params }}
               </p>
-            }
+              @if (verdict.moves) {
+                <p class="ph-no-capture col-start-2 tabular-nums">
+                  <span class="text-on-surface-variant">{{
+                    verdict.figures.before
+                  }}</span>
+                  →
+                  <span class="font-semibold">{{ verdict.figures.after }}</span>
+                </p>
+              }
+            </div>
+          }
+          @if (view.countedAsKey; as key) {
+            <p
+              class="text-body-small text-on-surface-variant"
+              data-testid="movement-effect-counted-as"
+            >
+              {{ key | transloco }}
+            </p>
           }
           @if (view.separatedNote; as note) {
             <p
@@ -248,14 +278,54 @@ const TEMPLATE_VERDICT_KEYS = {
           @if (view.pendingKey; as key) {
             <p class="text-on-surface-variant">{{ key | transloco }}</p>
           }
-          @for (line of view.accounts; track line.key) {
-            <p
-              class="ph-no-capture tabular-nums"
-              [class.text-pulpe-amber]="line.isNegative"
-              data-testid="movement-effect-account"
+          @if (view.accounts.length > 0) {
+            <div
+              class="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-1"
             >
-              {{ line.textKey | transloco: line.params }}
-            </p>
+              @for (line of view.accounts; track line.key) {
+                <div
+                  class="col-span-4 grid grid-cols-subgrid items-baseline"
+                  data-testid="movement-effect-account"
+                >
+                  @if (line.included) {
+                    <p class="ph-no-capture col-span-4">
+                      {{ 'movementEffect.included' | transloco: line.params }}
+                    </p>
+                  } @else {
+                    <span class="min-w-0 break-words">
+                      <span class="ph-no-capture">{{
+                        line.owed
+                          ? ('movementEffect.debtName' | transloco: line.params)
+                          : line.params.name
+                      }}</span>
+                      @if (line.delta; as delta) {
+                        &ngsp;
+                        <span
+                          class="ph-no-capture text-body-small font-medium whitespace-nowrap text-on-surface-variant tabular-nums"
+                          data-testid="movement-effect-account-delta"
+                          >{{ delta }}</span
+                        >
+                      }
+                    </span>
+                    <!-- Spaces a grid does not render, so the row still reads as a line once copied. -->
+                    &ngsp;
+                    <span
+                      class="ph-no-capture text-right text-on-surface-variant tabular-nums"
+                      >{{ line.params.before }}</span
+                    >
+                    &ngsp;
+                    <span class="text-on-surface-variant">→</span>
+                    &ngsp;
+                    <span
+                      class="ph-no-capture text-right font-semibold tabular-nums"
+                      [class.text-financial-negative]="line.isNegative"
+                      data-testid="movement-effect-account-after"
+                      >{{ line.params.after }}</span
+                    >
+                  }
+                </div>
+              }
+            </div>
           }
         </div>
       </div>
@@ -275,6 +345,8 @@ export class MovementEffectBlock {
   readonly separatedAccountName = input<string | null>(null);
   /** Target budget month label when the movement lands in a chosen month (cross-side transfer). */
   readonly monthLabel = input<string | null>(null);
+  /** Which side of the budget a transfer counts in; `null` when the choice is not offered. */
+  readonly countedAs = input<'saving' | 'expense' | null>(null);
 
   protected readonly blockId = MOVEMENT_EFFECT_BLOCK_ID;
 
@@ -301,6 +373,7 @@ export class MovementEffectBlock {
             separatedNote,
             pendingKey: null,
             accounts: [],
+            countedAsKey: null,
           }
         : null;
     }
@@ -309,7 +382,11 @@ export class MovementEffectBlock {
       available.delta < 0 ? 'down' : available.delta > 0 ? 'up' : 'same';
     return {
       monthLabel: this.monthLabel(),
+      countedAsKey: this.countedAs()
+        ? `movementEffect.countedAs.${this.countedAs()}`
+        : null,
       verdict: {
+        icon: TREND_ICONS[direction],
         moves: direction !== 'same',
         key: (effect ? VERDICT_KEYS : TEMPLATE_VERDICT_KEYS)[direction],
         params: {
@@ -333,11 +410,9 @@ export class MovementEffectBlock {
         const included = account.includedIn !== undefined;
         return {
           key: account.accountId,
-          textKey: included
-            ? 'movementEffect.included'
-            : owed
-              ? 'movementEffect.debt'
-              : 'movementEffect.account',
+          included,
+          owed,
+          delta: formatEffectDelta(account, base),
           ariaKey: included
             ? 'movementEffect.included'
             : owed
@@ -368,4 +443,16 @@ export function formatEffectFigure(
   const number = formatAmountNumber(Math.abs(value), numberLocale);
   const text = currency === base ? number : `${number} ${currency}`;
   return value < 0 ? `−${text}` : text;
+}
+
+/** « +300 » / « −43 » for the account's change, computed in cents; `null` when it does not move. */
+function formatEffectDelta(
+  account: MovementEffect['accounts'][number],
+  base: SupportedCurrency,
+): string | null {
+  const cents =
+    Math.round(account.after * 100) - Math.round(account.before * 100);
+  if (cents === 0) return null;
+  const figure = formatEffectFigure(cents / 100, account.currency, base);
+  return cents > 0 ? `+${figure}` : figure;
 }

@@ -2616,9 +2616,11 @@
     },
     "oncePointed": "Sobald abgehakt:",
     "onceIncome": "Sobald abgehakt:",
-    "account": "{{name}}: {{before}} → {{after}}",
-    "debt": "Noch geschuldet auf {{name}}: {{before}} → {{after}}",
-    "figures": "{{before}} → {{after}}",
+    "debtName": "Noch geschuldet auf {{name}}",
+    "countedAs": {
+      "saving": "Zählt zu dem, was du beiseitelegst",
+      "expense": "Zählt zu deinen Ausgaben des Monats"
+    },
     "aria": {
       "verdict": "{{verdict}}.",
       "verdictFigures": "{{verdict}}, von {{before}} auf {{after}}.",

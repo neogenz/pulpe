@@ -2616,9 +2616,11 @@
     },
     "oncePointed": "Una volta spuntato:",
     "onceIncome": "Una volta spuntato:",
-    "account": "{{name}}: {{before}} → {{after}}",
-    "debt": "Ancora da pagare su {{name}}: {{before}} → {{after}}",
-    "figures": "{{before}} → {{after}}",
+    "debtName": "Ancora da pagare su {{name}}",
+    "countedAs": {
+      "saving": "Conta in ciò che metti da parte",
+      "expense": "Conta nelle tue spese del mese"
+    },
     "aria": {
       "verdict": "{{verdict}}.",
       "verdictFigures": "{{verdict}}, da {{before}} a {{after}}.",

@@ -811,8 +811,8 @@ describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
       'Ton disponible baisse de 5’000',
     ]);
     expect(lines(fixture, 'movement-effect-account')).toEqual([
-      'Compte courant : 5’000 → 0',
-      'Chantier Dupont : 15’000 → 20’000',
+      'Compte courant −5’000 5’000 → 0',
+      'Chantier Dupont +5’000 15’000 → 20’000',
     ]);
   });
 });
