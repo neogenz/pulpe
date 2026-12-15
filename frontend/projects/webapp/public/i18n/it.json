@@ -1679,7 +1679,7 @@
         "update": {
           "title": "Spuntare sposta i soldi",
           "body": "Il tuo risparmio di {{line}} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Quando lo spunti, Pulpe fa questo movimento.",
-          "scene": "Esempio: nel tuo budget di dicembre, il tuo risparmio di {{line}} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Lo spunti: il conto corrente perde {{line}} e passa da {{checking}} a {{checkingAfter}}, il conto risparmio guadagna {{line}} e passa da {{savings}} a {{savingsAfter}}."
+          "scene": "Esempio: nel tuo budget di dicembre, il tuo risparmio di {{line}} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Lo spunti: in Il mio patrimonio, il conto corrente perde {{line}} e passa da {{checking}} a {{checkingAfter}}, il conto risparmio guadagna {{line}} e passa da {{savings}} a {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1689,7 +1689,9 @@
         "car": "Auto",
         "loan": "Prestito",
         "savingsAccount": "Conto risparmio",
-        "budgetMonth": "Il mio budget · dicembre"
+        "budgetMonth": "Il mio budget · dicembre",
+        "balancesBefore": "Saldi prima della spunta",
+        "balancesAfter": "Saldi dopo la spunta"
       }
     },
     "account": {

@@ -1679,7 +1679,7 @@
         "update": {
           "title": "Checking it off moves the money",
           "body": "Your savings of {{line}} are taken from your current account and paid into your savings account. When you check them off, Pulpe makes this move.",
-          "scene": "Example: in your December budget, your savings of {{line}} are taken from your current account and paid into your savings account. You check them off: the current account loses {{line}} and goes from {{checking}} to {{checkingAfter}}, the savings account gains {{line}} and goes from {{savings}} to {{savingsAfter}}."
+          "scene": "Example: in your December budget, your savings of {{line}} are taken from your current account and paid into your savings account. You check them off: in My net worth, the current account loses {{line}} and goes from {{checking}} to {{checkingAfter}}, the savings account gains {{line}} and goes from {{savings}} to {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1689,7 +1689,9 @@
         "car": "Car",
         "loan": "Loan",
         "savingsAccount": "Savings account",
-        "budgetMonth": "My budget · December"
+        "budgetMonth": "My budget · December",
+        "balancesBefore": "Balances before checking",
+        "balancesAfter": "Balances after checking"
       }
     },
     "account": {

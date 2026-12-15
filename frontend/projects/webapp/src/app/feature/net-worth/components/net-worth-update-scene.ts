@@ -4,126 +4,119 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
-import { CarryZone } from './net-worth-carry-zone';
 import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 
 /**
- * « Pointer déplace l'argent » slide of the « Mon patrimoine » explainer: the budget and the accounts
- * are two separate places. Checking the savings line takes its amount from the account in « Pris sur »
- * and pays it into the account in « Versée sur », one step at a time.
+ * « Pointer déplace l'argent » slide of the « Mon patrimoine » explainer: the savings line of the
+ * budget is checked, a line runs from it to the two accounts of « Mon patrimoine », and their
+ * balances change together, each with what it loses or gains beside it.
  */
 @Component({
   selector: 'pulpe-net-worth-update-scene',
-  imports: [CarryZone, MatIconModule, TranslocoPipe, Amount],
+  imports: [MatIconModule, TranslocoPipe, Amount],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="zone zone-budget s-rise" style="--d: 0ms">
-      <div
-        class="zone-head mb-2 flex items-center gap-1.5 text-title-small text-on-surface-variant max-[599px]:mb-1.5"
+    <!-- Centred, with no « Exemple » tag: on a short phone the replay button sits in the top-right corner. -->
+    <div
+      class="s-rise mb-2 flex items-center justify-center gap-1.5 text-title-small text-on-surface-variant"
+      style="--d: 0ms"
+    >
+      <mat-icon class="small-icon text-primary">receipt_long</mat-icon>
+      <span class="min-w-0 truncate">{{
+        'netWorth.intro.sample.budgetMonth' | transloco
+      }}</span>
+    </div>
+    <div
+      class="line flex items-center gap-3 bg-surface-container-lowest px-3.5 py-2.5"
+      style="--d: 100ms"
+    >
+      <span
+        class="relative box-border size-6 shrink-0 rounded-md border-2 border-outline"
       >
-        <mat-icon>receipt_long</mat-icon>
-        <span class="min-w-0 flex-1">{{
-          'netWorth.intro.sample.budgetMonth' | transloco
-        }}</span>
+        <span class="tap" style="--d: 900ms"></span>
         <span
-          class="rounded-corner-small bg-primary-container px-2.5 py-1 text-label-medium text-on-primary-container"
-          >{{ 'netWorth.intro.example' | transloco }}</span
+          class="s-pop absolute -inset-0.5 flex items-center justify-center rounded-md bg-primary text-on-primary"
+          style="--d: 1050ms"
+          ><mat-icon class="small-icon">check</mat-icon></span
         >
-      </div>
-      <div class="flex items-center gap-2.5 text-body-medium font-medium">
-        <span class="box">
-          <span class="tap" style="--d: 900ms"></span>
-          <span class="tick s-pop" style="--d: 1050ms"
-            ><mat-icon>check</mat-icon></span
-          >
-        </span>
-        <span class="min-w-0 flex-1 truncate">{{
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="truncate text-body-large font-semibold">{{
           'netWorth.intro.sample.savings' | transloco
         }}</span>
-        <span class="tabular-nums"
-          ><pulpe-amount [value]="sample.savingsLine" [currency]="currency()"
-        /></span>
-      </div>
-      <div
-        class="mt-2 grid grid-cols-2 gap-2 max-[599px]:mt-1.5 max-[599px]:gap-1.5"
-      >
-        <div class="field lit" style="--d: 1900ms">
-          <span class="text-label-small text-on-surface-variant">{{
-            'netWorth.account.labelSaving' | transloco
+        <span class="s-swap status text-body-small font-medium">
+          <span class="s-out text-on-surface-variant" style="--d: 1050ms">{{
+            'budgetLine.uncheckedStatus' | transloco
           }}</span>
-          <span class="text-body-small font-medium wrap-anywhere">{{
-            sample.assets[0].labelKey | transloco
+          <span class="s-in text-primary" style="--d: 1050ms">{{
+            'budgetLine.checkedStatus' | transloco
           }}</span>
-        </div>
-        <div class="field lit" style="--d: 4800ms">
-          <span class="text-label-small text-on-surface-variant">{{
-            'netWorth.link.ownLabel' | transloco
-          }}</span>
-          <span class="text-body-small font-medium wrap-anywhere">{{
-            sample.assets[1].labelKey | transloco
-          }}</span>
-        </div>
-      </div>
-    </div>
-    <div class="zone zone-net-worth s-rise" style="--d: 150ms" pulpeCarryZone>
-      <div
-        class="zone-head mb-2 flex items-center gap-1.5 text-title-small text-on-surface-variant max-[599px]:mb-1.5"
-      >
-        <mat-icon>account_balance_wallet</mat-icon>
-        <span>{{ 'navigation.netWorth' | transloco }}</span>
-      </div>
-      <div class="account lit carry-from" style="--d: 1900ms">
-        <span class="icon row-span-2"
-          ><mat-icon>{{ sample.assets[0].icon }}</mat-icon></span
-        >
-        <span class="min-w-0">{{ sample.assets[0].labelKey | transloco }}</span>
-        <span class="s-flash justify-self-end" style="--d: 2500ms"
-          ><span class="s-swap tabular-nums"
-            ><span class="s-out" style="--d: 2500ms"
-              ><pulpe-amount
-                [value]="sample.assets[0].value"
-                [currency]="currency()" /></span
-            ><span class="s-in" style="--d: 2500ms"
-              ><pulpe-amount
-                [value]="totals.checkingAfter"
-                [currency]="currency()" /></span></span
-        ></span>
-        <span
-          class="whitespace-nowrap justify-self-start rounded-full bg-surface-container-high px-2 py-0.5 text-label-medium text-on-surface-variant"
-          >{{ 'netWorth.account.defaultBadge' | transloco }}</span
-        >
-        <span
-          class="delta s-pop justify-self-end whitespace-nowrap rounded-full px-1.5 text-label-medium tabular-nums border border-on-surface-variant text-on-surface"
-          style="--d: 2200ms"
-          >−{{ amountOnly(sample.savingsLine) }}</span
-        >
-      </div>
-      <div class="account lit carry-to" style="--d: 4800ms">
-        <span class="icon row-span-2"
-          ><mat-icon>{{ sample.assets[1].icon }}</mat-icon></span
-        >
-        <span class="min-w-0">{{ sample.assets[1].labelKey | transloco }}</span>
-        <span class="s-flash justify-self-end" style="--d: 5400ms"
-          ><span class="s-swap tabular-nums"
-            ><span class="s-out" style="--d: 5400ms"
-              ><pulpe-amount
-                [value]="sample.assets[1].value"
-                [currency]="currency()" /></span
-            ><span class="s-in" style="--d: 5400ms"
-              ><pulpe-amount
-                [value]="totals.savingsAfter"
-                [currency]="currency()" /></span></span
-        ></span>
-        <span></span>
-        <span
-          class="delta s-pop justify-self-end whitespace-nowrap rounded-full px-1.5 text-label-medium tabular-nums bg-primary-container text-on-primary-container"
-          style="--d: 5100ms"
-          >+{{ amountOnly(sample.savingsLine) }}</span
-        >
-      </div>
-      <span class="mover tabular-nums" style="--d: 3500ms"
+        </span>
+      </span>
+      <span class="text-title-medium font-bold tabular-nums"
         ><pulpe-amount [value]="sample.savingsLine" [currency]="currency()"
       /></span>
+    </div>
+    <div class="s-rise flex flex-col items-center" style="--d: 200ms">
+      <span class="wire stem"></span>
+      <span class="max-w-full px-2 py-0.5 text-center">
+        <span class="hub-title block text-title-small font-bold">{{
+          'navigation.netWorth' | transloco
+        }}</span>
+        <span class="s-swap text-label-small text-on-surface-variant">
+          <span class="s-out" style="--d: 2700ms">{{
+            'netWorth.intro.sample.balancesBefore' | transloco
+          }}</span>
+          <span class="s-in" style="--d: 2700ms">{{
+            'netWorth.intro.sample.balancesAfter' | transloco
+          }}</span>
+        </span>
+      </span>
+      <span class="wire fork"></span>
+    </div>
+    <div class="s-rise mt-3.5 grid grid-cols-2 gap-3" style="--d: 300ms">
+      @for (account of accounts; track account.sign) {
+        <div
+          class="account flex min-w-0 flex-col items-center bg-surface-container-high px-1.5 pb-3 text-center text-body-medium"
+        >
+          <span
+            class="icon relative -mt-3.5 mb-1.5 flex size-9 items-center justify-center rounded-corner-medium"
+            ><mat-icon>{{ account.icon }}</mat-icon
+            ><span
+              class="sign s-pop absolute -right-2 -bottom-1 flex size-5.5 items-center justify-center rounded-full border-2 border-surface-container-high text-base leading-none font-bold"
+              [class]="account.signClass"
+              style="--d: 1950ms"
+              >{{ account.sign }}</span
+            ></span
+          >
+          <span class="text-body-small text-on-surface-variant">{{
+            account.roleKey | transloco
+          }}</span>
+          <span class="max-w-full font-semibold wrap-anywhere">{{
+            account.labelKey | transloco
+          }}</span>
+          <span
+            class="s-flash mt-1 text-title-large font-bold tabular-nums"
+            style="--d: 2700ms"
+            ><span class="s-swap"
+              ><span class="s-out" style="--d: 2700ms"
+                ><pulpe-amount
+                  [value]="account.before"
+                  [currency]="currency()" /></span
+              ><span class="s-in" style="--d: 2700ms"
+                ><pulpe-amount
+                  [value]="account.after"
+                  [currency]="currency()" /></span></span
+          ></span>
+          <!-- No symbol: the balance just above shows it. The −1'000 tag is outlined, not filled grey: a grey fill vanished on the dark theme's card. -->
+          <span
+            class="delta s-pop mt-1 rounded-full border px-2 text-label-large whitespace-nowrap tabular-nums"
+            [class]="account.deltaClass"
+            style="--d: 2100ms"
+            >{{ account.sign }}{{ amountOnly(sample.savingsLine) }}</span
+          >
+        </div>
+      }
     </div>
   `,
   styles: `
@@ -131,86 +124,17 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
       display: block;
       --ease: var(--pulpe-ease-emphasized);
     }
-    .zone {
-      position: relative;
+    .small-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      font-size: 1.125rem;
+    }
+    .line {
+      border: 1.5px solid var(--mat-sys-primary);
       border-radius: var(--pulpe-surface-radius-panel);
-      padding: 0.625rem 0.75rem 0.75rem;
-    }
-    .zone-budget {
-      border: 1px solid var(--mat-sys-outline-variant);
-      background: var(--mat-sys-surface-container-lowest);
-    }
-    .zone-net-worth {
-      margin-top: 0.75rem;
-      background: var(--mat-sys-surface-container-highest);
-    }
-    .zone-head {
-      mat-icon {
-        width: 1rem;
-        height: 1rem;
-        font-size: 1rem;
-      }
-    }
-    .zone-budget .zone-head {
-      color: var(--mat-sys-primary);
-    }
-    .field {
-      display: flex;
-      min-width: 0;
-      flex-direction: column;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-small);
-      background: var(--mat-sys-surface-container-lowest);
-      padding: 0.25rem 0.5rem;
-    }
-    /* Name and balance share the first line; « Par défaut » and the −1'000 / +1'000 tag the second. */
-    .account {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      align-items: center;
-      gap: 0.25rem 0.625rem;
-      border-radius: var(--mat-sys-corner-medium);
-      background: var(--mat-sys-surface-container-lowest);
-      padding: 0.5rem 0.625rem;
-      font: var(--mat-sys-body-medium);
-    }
-    .account + .account {
-      margin-top: 0.5rem;
-    }
-    .icon {
-      display: flex;
-      flex-shrink: 0;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: var(--mat-sys-corner-small);
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-    .box {
-      position: relative;
-      flex-shrink: 0;
-      width: 1.25rem;
-      height: 1.25rem;
-      border: 1.5px solid var(--mat-sys-outline);
-      border-radius: 0.375rem;
-      box-sizing: border-box;
-    }
-    .tick {
-      position: absolute;
-      inset: -1.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 0.375rem;
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-      mat-icon {
-        width: 1rem;
-        height: 1rem;
-        font-size: 1rem;
-      }
+      animation:
+        rise 420ms var(--ease) var(--d, 0ms) both,
+        line-on 300ms ease 1050ms both;
     }
     .tap {
       position: absolute;
@@ -220,7 +144,57 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
       opacity: 0;
       animation: ripple 500ms ease var(--d, 0ms) both;
     }
-    /* One step at a time, slower than the other slides: --d is when the element's step starts, the final frame is its own style. */
+    /* The stem goes down from the budget line to « Mon patrimoine »; the fork below it splits toward the two accounts. The label sits between them, not on them, so a long caption in any language never hides the line. */
+    .wire {
+      position: relative;
+    }
+    .stem {
+      width: 2px;
+      height: 1rem;
+    }
+    /* Half the row plus half the 0.75rem gap: the fork lands on the two card centres. */
+    .fork {
+      width: calc(50% + 0.375rem);
+      height: 1.375rem;
+    }
+    .wire::before,
+    .wire::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 0 solid var(--mat-sys-outline-variant);
+    }
+    .stem::before,
+    .stem::after {
+      border-left-width: 2px;
+    }
+    .fork::before,
+    .fork::after {
+      border-width: 2px 2px 0;
+      border-radius: 0.875rem 0.875rem 0 0;
+    }
+    .wire::after {
+      border-color: var(--mat-sys-primary);
+    }
+    .stem::after {
+      animation: connect 260ms ease-out 1300ms both;
+    }
+    .fork::after {
+      animation: branch 420ms ease-in-out 1500ms both;
+    }
+    .hub-title {
+      color: var(--mat-sys-primary);
+      animation: hub-on 300ms ease 1300ms both;
+    }
+    .account {
+      border-radius: var(--pulpe-surface-radius-panel);
+    }
+    .icon {
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+      animation: icon-on 300ms ease 1950ms both;
+    }
+    /* One step at a time: --d is when the element's step starts, the final frame is its own style. */
     .s-rise {
       animation: rise 420ms var(--ease) var(--d, 0ms) both;
     }
@@ -234,86 +208,56 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
       animation: fade-out 300ms ease var(--d, 0ms) forwards;
     }
     .s-flash {
-      display: inline-block;
-      margin: 0 -0.25rem;
       padding: 0 0.25rem;
       border-radius: 6px;
       animation: flash 900ms ease var(--d, 0ms) both;
     }
     .s-swap {
       display: inline-grid;
-      justify-items: end;
+      justify-items: center;
+    }
+    .s-swap.status {
+      justify-items: start;
     }
     .s-swap > * {
       grid-area: 1 / 1;
     }
-    /* Lights the field and the account it names together, then fades: the final frame has no highlight. */
-    .lit {
-      animation: lit 1700ms ease var(--d, 0ms) both;
-    }
-    /* Hidden until its animation runs, so reduced motion (no animation) shows no chip. */
-    .mover {
-      position: absolute;
-      right: 0.375rem;
-      top: var(--y0, 0);
-      padding: 0.125rem 0.25rem;
-      border-radius: var(--mat-sys-corner-small);
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-      font: var(--mat-sys-label-large);
-      opacity: 0;
-      animation: carry 1300ms var(--ease) var(--d, 0ms) both;
-    }
-    @keyframes carry {
-      0% {
-        opacity: 0;
-        transform: translateY(-50%) scale(0.6);
-      }
-      20% {
-        opacity: 1;
-        transform: translateY(-50%) scale(1);
-      }
-      25% {
-        opacity: 1;
-        transform: translateY(-50%);
-      }
-      75% {
-        opacity: 1;
-        transform: translateY(calc(-50% + var(--dy, 0px)));
-      }
-      88%,
-      100% {
-        opacity: 0;
-        transform: translateY(calc(-50% + var(--dy, 0px))) scale(0.8);
+    @keyframes line-on {
+      from {
+        border-color: var(--mat-sys-outline-variant);
       }
     }
-    @keyframes lit {
-      0%,
-      100% {
-        box-shadow: inset 0 0 0 0 transparent;
+    @keyframes hub-on {
+      from {
+        color: var(--mat-sys-on-surface-variant);
       }
-      15%,
-      80% {
-        box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
-        background-color: color-mix(
-          in srgb,
-          var(--mat-sys-primary) 12%,
-          var(--mat-sys-surface-container-lowest)
-        );
+    }
+    @keyframes icon-on {
+      from {
+        background: var(--mat-sys-surface-container-highest);
+        color: var(--mat-sys-on-surface-variant);
+      }
+    }
+    @keyframes connect {
+      from {
+        clip-path: inset(0 0 100%);
+      }
+    }
+    @keyframes branch {
+      from {
+        clip-path: inset(0 45% 100%);
+      }
+      60% {
+        clip-path: inset(0 0 80%);
       }
     }
     @keyframes flash {
-      0%,
-      100% {
-        background: transparent;
-      }
       30% {
         background: color-mix(in srgb, var(--mat-sys-primary) 22%, transparent);
       }
     }
     @keyframes ripple {
       0% {
-        opacity: 0;
         transform: scale(0.5);
       }
       30% {
@@ -321,7 +265,6 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         transform: scale(1);
       }
       100% {
-        opacity: 0;
         transform: scale(1.8);
       }
     }
@@ -351,39 +294,11 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
         transform: scale(1.04);
       }
     }
-    /* Phones: tighter, so the taller slide still fits above the buttons without shrinking much. */
-    @media (max-width: 599px) {
-      .zone {
-        padding: 0.5rem 0.625rem 0.625rem;
-      }
-      .zone-net-worth {
-        margin-top: 0.5rem;
-      }
-      .field {
-        padding: 0.125rem 0.5rem;
-      }
-      .account {
-        column-gap: 0.5rem;
-        padding: 0.5rem;
-      }
-      .account + .account {
-        margin-top: 0.375rem;
-      }
-      .icon {
-        width: 1.75rem;
-        height: 1.75rem;
-      }
-    }
-    /* Reduced motion shows the final frame: no animation at all, the old amounts and the chip stay hidden, the -1'000 and +1'000 stay. */
+    /* Reduced motion shows the final frame: checked, the line drawn, the balances after, the −1'000 and +1'000. */
     @media (prefers-reduced-motion: reduce) {
-      .s-rise,
-      .s-pop,
-      .s-in,
-      .s-out,
-      .s-flash,
-      .tap,
-      .lit,
-      .mover {
+      :host *,
+      :host *::before,
+      :host *::after {
         animation: none;
       }
       .s-out {
@@ -395,17 +310,36 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 export class NetWorthUpdateScene {
   readonly currency = input.required<SupportedCurrency>();
 
-  /**
-   * The −1'000 / +1'000 tags carry no symbol: the balance beside them already shows it.
-   * The −1'000 tag is outlined, not filled grey: a grey fill vanished on the dark theme's near-black tile.
-   */
+  protected readonly sample = INTRO_SAMPLE;
+  protected readonly totals = introTotals(INTRO_SAMPLE);
+  protected readonly accounts = [
+    {
+      icon: INTRO_SAMPLE.assets[0].icon,
+      labelKey: INTRO_SAMPLE.assets[0].labelKey,
+      roleKey: 'netWorth.account.labelSaving',
+      before: INTRO_SAMPLE.assets[0].value,
+      after: this.totals.checkingAfter,
+      sign: '−',
+      signClass: 'bg-on-surface-variant text-surface-container-high',
+      deltaClass: 'border-on-surface-variant text-on-surface',
+    },
+    {
+      icon: INTRO_SAMPLE.assets[1].icon,
+      labelKey: INTRO_SAMPLE.assets[1].labelKey,
+      roleKey: 'netWorth.link.ownLabel',
+      before: INTRO_SAMPLE.assets[1].value,
+      after: this.totals.savingsAfter,
+      sign: '+',
+      signClass: 'bg-primary text-on-primary',
+      deltaClass:
+        'border-transparent bg-primary-container text-on-primary-container',
+    },
+  ];
+
   protected amountOnly(value: number): string {
     return formatAmountNumber(
       value,
       CURRENCY_CONFIG[this.currency()].numberLocale,
     );
   }
-
-  protected readonly sample = INTRO_SAMPLE;
-  protected readonly totals = introTotals(INTRO_SAMPLE);
 }

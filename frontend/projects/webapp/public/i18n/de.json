@@ -1679,7 +1679,7 @@
         "update": {
           "title": "Abhaken bewegt das Geld",
           "body": "Deine Ersparnis von {{line}} wird von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Wenn du sie abhakst, führt Pulpe diese Bewegung aus.",
-          "scene": "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von {{line}} von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: Das Bankkonto verliert {{line}} und sinkt von {{checking}} auf {{checkingAfter}}, das Sparkonto gewinnt {{line}} und steigt von {{savings}} auf {{savingsAfter}}."
+          "scene": "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von {{line}} von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: In Mein Vermögen verliert das Bankkonto {{line}} und sinkt von {{checking}} auf {{checkingAfter}}, das Sparkonto gewinnt {{line}} und steigt von {{savings}} auf {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1689,7 +1689,9 @@
         "car": "Auto",
         "loan": "Kredit",
         "savingsAccount": "Sparkonto",
-        "budgetMonth": "Mein Budget · Dezember"
+        "budgetMonth": "Mein Budget · Dezember",
+        "balancesBefore": "Salden vor dem Abhaken",
+        "balancesAfter": "Salden nach dem Abhaken"
       }
     },
     "account": {

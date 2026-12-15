@@ -90,7 +90,7 @@ describe('NetWorthIntroDialog', () => {
     );
     await tapPrimary();
     expect(caption()).toBe(
-      `Exemple : dans ton budget de décembre, ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : le compte courant perd ${chf(1000)} et passe de ${chf(4000)} à ${chf(3000)}, le compte épargne gagne ${chf(1000)} et passe de ${chf(1000)} à ${chf(2000)}.`,
+      `Exemple : dans ton budget de décembre, ton épargne de ${chf(1000)} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : dans Mon patrimoine, le compte courant perd ${chf(1000)} et passe de ${chf(4000)} à ${chf(3000)}, le compte épargne gagne ${chf(1000)} et passe de ${chf(1000)} à ${chf(2000)}.`,
     );
   });
 
@@ -104,30 +104,30 @@ describe('NetWorthIntroDialog', () => {
       [el.querySelector('.s-out'), el.querySelector('.s-in')].map(text),
     );
 
-    expect(text(scene.querySelector('.zone-budget .zone-head'))).toContain(
-      'Mon budget · décembre',
+    expect(text(scene)).toContain('Mon budget · décembre');
+    expect(text(scene.querySelector('.line'))).toMatch(
+      new RegExp(`Épargne.*${chf(1000)}$`),
     );
+    expect(text(scene.querySelector('.hub-title'))).toBe('Mon patrimoine');
     expect(
-      [...scene.querySelectorAll('.field')].map((field) =>
-        [...field.children].map(text),
+      [...scene.querySelectorAll('.account')].map((account) =>
+        [...account.children].slice(1, 3).map(text),
       ),
     ).toEqual([
       ['Pris sur', 'Compte courant'],
       ['Versée sur', 'Compte épargne'],
     ]);
-    expect(text(scene.querySelector('.zone-net-worth .zone-head'))).toBe(
-      'account_balance_walletMon patrimoine',
-    );
+    expect([...scene.querySelectorAll('.sign')].map(text)).toEqual(['−', '+']);
     expect([...scene.querySelectorAll('.delta')].map(text)).toEqual([
       '−1’000',
       '+1’000',
     ]);
     expect(swaps).toEqual([
+      ['À pointer', 'Pointé'],
+      ['Soldes avant pointage', 'Soldes après pointage'],
       [chf(4000), chf(3000)],
       [chf(1000), chf(2000)],
     ]);
-    expect(scene.textContent).toContain('Par défaut');
-    expect(text(scene.querySelector('.mover'))).toBe(chf(1000));
     expect(scene.textContent).not.toContain('Ma fortune nette');
   });
 

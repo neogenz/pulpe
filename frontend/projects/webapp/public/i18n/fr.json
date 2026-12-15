@@ -1679,7 +1679,7 @@
         "update": {
           "title": "Pointer déplace l'argent",
           "body": "Ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.",
-          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
+          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : dans Mon patrimoine, le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
         }
       },
       "sample": {
@@ -1689,7 +1689,9 @@
         "car": "Voiture",
         "loan": "Crédit",
         "savingsAccount": "Compte épargne",
-        "budgetMonth": "Mon budget · décembre"
+        "budgetMonth": "Mon budget · décembre",
+        "balancesBefore": "Soldes avant pointage",
+        "balancesAfter": "Soldes après pointage"
       }
     },
     "account": {
