@@ -16,7 +16,6 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
   imports: [MatIconModule, TranslocoPipe, Amount],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- Centred, with no « Exemple » tag: on a short phone the replay button sits in the top-right corner. -->
     <div
       class="s-rise mb-2 flex items-center justify-center gap-1.5 text-title-small text-on-surface-variant"
       style="--d: 0ms"

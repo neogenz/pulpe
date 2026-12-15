@@ -28,7 +28,19 @@ import { TranslocoPipe } from '@jsverse/transloco';
   imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <!-- Rejouer sits above the drawing, not on it: on a short phone the drawing fills its frame, so a corner button would cover it. -->
     <div class="top">
+      @if (replayShown()) {
+        <button
+          matIconButton
+          class="replay"
+          (click)="replay()"
+          [attr.aria-label]="'common.replayAnimation' | transloco"
+          [attr.data-testid]="testIdPrefix() + '-replay'"
+        >
+          <mat-icon>replay</mat-icon>
+        </button>
+      }
       @if (skipLabel(); as label) {
         <button
           matButton
@@ -58,17 +70,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
           }
         </div>
       </div>
-      @if (replayShown()) {
-        <button
-          matIconButton
-          class="replay"
-          (click)="replay()"
-          [attr.aria-label]="'common.replayAnimation' | transloco"
-          [attr.data-testid]="testIdPrefix() + '-replay'"
-        >
-          <mat-icon>replay</mat-icon>
-        </button>
-      }
     </div>
 
     <div class="texts">
@@ -211,7 +212,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
       margin-right: -0.5rem;
     }
     .scene-wrap {
-      position: relative;
       display: flex;
       flex-direction: column;
       flex: 0 1 22rem;
@@ -240,9 +240,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
       zoom: min(1, tan(atan2(100cqh, 19.5rem)));
     }
     .replay {
-      position: absolute;
-      top: 1rem;
-      right: 0.5rem;
       color: var(--mat-sys-on-surface-variant);
     }
     .texts {

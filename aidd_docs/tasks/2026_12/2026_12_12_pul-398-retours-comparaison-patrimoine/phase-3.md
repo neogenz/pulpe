@@ -49,7 +49,7 @@ status: pending
 | Setup | `StepGuide` monté dans un hôte de test avec 3 étapes, un modèle de scène qui pose une animation CSS et un modèle de texte par étape ; `matchMedia` et `getAnimations` simulés | cadre affiché sur l'étape 1 | cli |
 | Happy path | Bouton principal sur les étapes 1 et 2 | étape suivante, scène reconstruite ; sur la dernière, sortie `completed` | cli |
 | Happy path | « Retour » sur l'étape 2 | étape 1, scène reconstruite (animation rejouée) ; « Retour » absent sur l'étape 1 (CA14) | cli |
-| Happy path | Animations de la scène terminées | icône « Rejouer l'animation » visible dans un coin de l'illustration ; un clic reconstruit la scène sans changer d'étape (CA15) | cli |
+| Happy path | Animations de la scène terminées | icône « Rejouer l'animation » visible au-dessus de l'illustration, en haut à droite (CA15 à jour du 2026-12-15) ; un clic reconstruit la scène sans changer d'étape (CA15) | cli |
 | Edge case | `prefers-reduced-motion: reduce` | icône « Rejouer » jamais affichée, scène à son état final (CA15) | cli |
 | Edge case | Lecteur d'écran sur les points | `role="img"` et `aria-label` « Étape 2 sur 3 », aucun point cliquable ni focusable (CA16) | cli |
 | Edge case | Guide Patrimoine sur sa dernière étape | « Plus tard » absent comme aujourd'hui ; guides comparaison et comptes séparés : « Passer » sur chaque scène (CA16) | browser |

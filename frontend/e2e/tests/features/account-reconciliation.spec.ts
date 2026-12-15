@@ -256,6 +256,24 @@ test('goes back a scene and replays it, with Rejouer once the animation is done'
   await expect(replay).toBeVisible();
 });
 
+// On a short phone the drawing fills its frame, so a Rejouer drawn inside it would cover its corner.
+test('keeps Rejouer above the drawing on a short phone', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await page.setViewportSize(SHORT_PHONE);
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+
+  const replay = page.getByRole('button', { name: "Rejouer l'animation" });
+  await expect(replay).toBeVisible();
+  const button = await replay.boundingBox();
+  const frame = await page.getByTestId('reconcile-guide-scene').boundingBox();
+  expect(button!.y + button!.height).toBeLessThanOrEqual(frame!.y);
+});
+
 test('shows each guide scene at its final state at once under reduced motion', async ({
   authenticatedPage: page,
   currentMonthPage,
