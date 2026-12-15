@@ -193,6 +193,18 @@ export type TransferFormDialogData = {
               testId="transfer-from"
               (valueChanged)="setFrom($event)"
             />
+            <div class="-my-3 flex justify-center">
+              <button
+                type="button"
+                matIconButton
+                (click)="swap()"
+                [disabled]="fromId() === null || toId() === null"
+                [attr.aria-label]="'netWorth.transfer.swap' | transloco"
+                data-testid="transfer-swap-button"
+              >
+                <mat-icon aria-hidden="true">swap_vert</mat-icon>
+              </button>
+            </div>
             <pulpe-account-picker-field
               [value]="toId()"
               [request]="toRequest()"
@@ -318,6 +330,7 @@ export type TransferFormDialogData = {
           <pulpe-movement-effect-block
             [effect]="effect()"
             [isIncome]="isCrossSide() && !isBudgetToSeparated()"
+            [countedAs]="isBudgetToSeparated() ? crossSideKind() : null"
             [monthLabel]="
               isCrossSide() && targetBudget() ? targetMonthLabel() : null
             "
@@ -834,6 +847,10 @@ export class TransferFormDialog {
     // A typed description stays across account changes; an emptied one gives the prefilled text back.
     this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
     this.fxSubmitError.set(false);
+  }
+
+  protected swap(): void {
+    this.setFrom(this.toId());
   }
 
   /** « De » changed: « Vers » follows (swap, kept or the only account offered). */

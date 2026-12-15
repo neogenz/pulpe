@@ -1742,6 +1742,7 @@
       "date": "Datum",
       "from": "Von",
       "to": "An",
+      "swap": "Von und An tauschen",
       "submit": "Überweisung erfassen",
       "empty": "Kein Konto möglich",
       "hint": {

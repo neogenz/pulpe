@@ -1742,6 +1742,7 @@
       "date": "Data",
       "from": "Da",
       "to": "A",
+      "swap": "Inverti Da e A",
       "submit": "Registra bonifico",
       "empty": "Nessun conto disponibile",
       "hint": {

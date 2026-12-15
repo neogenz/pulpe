@@ -1742,6 +1742,7 @@
       "date": "Date",
       "from": "From",
       "to": "To",
+      "swap": "Swap From and To",
       "submit": "Record transfer",
       "empty": "No account available",
       "hint": {

@@ -1742,6 +1742,7 @@
       "date": "Date",
       "from": "De",
       "to": "Vers",
+      "swap": "Inverser De et Vers",
       "submit": "Noter le virement",
       "empty": "Aucun compte possible",
       "hint": {
