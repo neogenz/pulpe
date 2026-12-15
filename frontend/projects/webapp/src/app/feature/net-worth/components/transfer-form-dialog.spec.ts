@@ -845,6 +845,21 @@ describe('TransferFormDialog', () => {
       expect(swapButton(fixture)!.disabled).toBe(true);
     });
 
+    it('is disabled while the write is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
+      await type(fixture, 'transfer-amount-input', '600');
+      expect(swapButton(fixture)!.disabled).toBe(false);
+
+      submit(fixture).click();
+      fixture.detectChanges();
+
+      expect(swapButton(fixture)!.disabled).toBe(true);
+    });
+
     it('is absent on a creation line and on a transfer whose other account was deleted', async () => {
       const creation = await render({
         transfer: stored({ toAssetId: CHANTIER_MARTIN.id, isCreation: true }),

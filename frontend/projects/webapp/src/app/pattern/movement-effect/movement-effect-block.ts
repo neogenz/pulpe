@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   FEATURE_FLAGS,
+  moneyDifference,
   movementEffect,
   separatedAccountIds,
   templateLineEffect,
@@ -450,9 +451,8 @@ function formatEffectDelta(
   account: MovementEffect['accounts'][number],
   base: SupportedCurrency,
 ): string | null {
-  const cents =
-    Math.round(account.after * 100) - Math.round(account.before * 100);
-  if (cents === 0) return null;
-  const figure = formatEffectFigure(cents / 100, account.currency, base);
-  return cents > 0 ? `+${figure}` : figure;
+  const delta = moneyDifference(account.after, account.before);
+  if (delta === 0) return null;
+  const figure = formatEffectFigure(delta, account.currency, base);
+  return delta > 0 ? `+${figure}` : figure;
 }

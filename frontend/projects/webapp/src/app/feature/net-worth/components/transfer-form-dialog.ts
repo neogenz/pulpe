@@ -200,7 +200,7 @@ export type TransferFormDialogData = {
                 type="button"
                 matIconButton
                 (click)="swap()"
-                [disabled]="fromId() === null || toId() === null"
+                [disabled]="isSaving() || fromId() === null || toId() === null"
                 [attr.aria-label]="'netWorth.transfer.swap' | transloco"
                 data-testid="transfer-swap-button"
               >

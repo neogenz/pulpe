@@ -40,7 +40,9 @@ export class DialogScrollEdges {
             );
           }
         },
-        { root: this.#host, threshold: 0 },
+        // A content box ending on a fraction of a pixel never lets a zero-height
+        // sentinel intersect, which would keep the bottom line at the very end.
+        { root: this.#host, threshold: 0, rootMargin: '1px' },
       );
       observer.observe(top);
       observer.observe(bottom);
