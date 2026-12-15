@@ -152,7 +152,7 @@ describe('SuggestionDialog', () => {
     expect(dialogRef.close).toHaveBeenCalled();
     expect(snackBar.open).toHaveBeenCalledWith(
       'Merci ! Ton message est bien arrivé. Je te réponds par e-mail.',
-      'OK',
+      'Fermer',
       expect.anything(),
     );
     expect(posthog.captureEvent).toHaveBeenCalledTimes(1);

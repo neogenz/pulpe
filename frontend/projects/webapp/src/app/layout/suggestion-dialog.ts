@@ -196,8 +196,10 @@ export class SuggestionDialog {
       category ? { category } : {},
     );
     this.#dialogRef.close();
-    this.#snackBar.open(this.#transloco.translate('suggestion.sent'), 'OK', {
-      duration: 6000,
-    });
+    this.#snackBar.open(
+      this.#transloco.translate('suggestion.sent'),
+      this.#transloco.translate('common.close'),
+      { duration: 6000 },
+    );
   }
 }
