@@ -43,26 +43,34 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
     static var preview: CurrentMonthEntry {
         CurrentMonthEntry(
             date: Date(),
-            available: 1500,
+            available: 3_675.02,
             monthName: currentMonthName,
             month: Calendar.current.component(.month, from: Date()),
             budgetId: nil,
             hasData: true,
             toPoint: [
                 WidgetToPointItem(
-                    id: "preview-rent", origin: .forecast, name: "Loyer", amount: 1_850,
-                    kind: .expense, expectedDay: 1, isChecked: false
+                    id: "preview-rent", origin: .forecast, name: "Loyer", amount: 1_200,
+                    kind: .expense, expectedDay: 25, isChecked: false
                 ),
                 WidgetToPointItem(
-                    id: "preview-salary", origin: .forecast, name: "Salaire", amount: 5_400,
-                    kind: .income, expectedDay: 25, isChecked: false
+                    id: "preview-insurance", origin: .forecast, name: "Assurance habitation", amount: 38.5,
+                    kind: .expense, expectedDay: nil, isChecked: true
                 ),
                 WidgetToPointItem(
-                    id: "preview-insurance", origin: .forecast, name: "Assurance maladie", amount: 342.5,
+                    id: "preview-groceries", origin: .forecast, name: "Courses", amount: 420,
+                    kind: .expense, expectedDay: nil, isChecked: false
+                ),
+                WidgetToPointItem(
+                    id: "preview-power", origin: .forecast, name: "Électricité", amount: 95,
+                    kind: .expense, expectedDay: 12, isChecked: false
+                ),
+                WidgetToPointItem(
+                    id: "preview-internet", origin: .forecast, name: "Internet", amount: 49.9,
                     kind: .expense, expectedDay: nil, isChecked: false
                 )
             ],
-            toPointCount: 7
+            toPointCount: 22
         )
     }
 

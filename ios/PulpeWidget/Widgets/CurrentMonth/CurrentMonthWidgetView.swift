@@ -15,14 +15,16 @@ struct CurrentMonthWidgetView: View {
 
     var body: some View {
         content
-            .containerBackground(.background, for: .widget)
+            .pulpeWidgetBackground()
             .widgetURL(deepLink)
     }
 
-    /// Tap destination for the whole widget. Accessory (Lock Screen) families are a
-    /// single tap target — `Link` only works in system families — so routing must go
-    /// through `.widgetURL`. Opens the current budget when known, else add-expense.
+    /// Tap destination for the whole widget. Accessory (Lock Screen) families and the small
+    /// widget are a single tap target — `Link` only works in medium and large — so routing
+    /// goes through `.widgetURL`: the small one notes an expense, as its last row says; the
+    /// others open the current budget when known.
     private var deepLink: URL {
+        if family == .systemSmall { return DeepLinks.addExpense }
         if let id = entry.budgetId { return DeepLinks.budget(id: id) }
         return DeepLinks.addExpense
     }
@@ -34,6 +36,8 @@ struct CurrentMonthWidgetView: View {
             dataGated(smallWidgetView)
         case .systemMedium:
             dataGated(mediumWidgetView)
+        case .systemLarge:
+            dataGated(largeWidgetView)
         case .accessoryRectangular:
             accessoryRectangularView
         case .accessoryCircular:
@@ -49,71 +53,95 @@ struct CurrentMonthWidgetView: View {
     /// Accessory families render their own compact empty copy inline.
     @ViewBuilder
     private func dataGated(_ view: some View) -> some View {
-        if entry.hasData { view } else { emptyView }
+        if entry.hasData { view } else { WidgetEmptyState() }
     }
 
     private var isOverBudget: Bool { entry.available < 0 }
 
-    /// Small (V2 `Widgets`): the label, the figure in ink, « CHF · novembre », and the one green
-    /// thing, the plus, at the bottom trailing corner.
+    /// Small: the count, the next line to point, and « Noter » drawn as the widget's own tap.
     private var smallWidgetView: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Disponible")
-                .font(PulpeTypography.detailLabel)
-                .foregroundStyle(Color.textSecondary)
-
-            Text(verbatim: entry.available.asAmount(for: entry.currency))
-                .font(PulpeTypography.amountXL)
-                .monospacedDigit()
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .foregroundStyle(isOverBudget ? Color.financialOverBudget : Color.textPrimary)
-                .privacySensitive()
-
-            Text(verbatim: "\(entry.currency.symbol) · \(entry.monthInText)")
-                .font(PulpeTypography.metricMini)
-                .foregroundStyle(Color.textSecondary)
-
-            Spacer(minLength: 0)
-
-            WidgetAddLink()
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+            countTitle
+            Spacer(minLength: DesignTokens.Spacing.none)
+            if let item = entry.toPoint.first {
+                WidgetToPointRow(item: item, currency: entry.currency, stacksAmount: true)
+            } else {
+                allPointed
+            }
+            Spacer(minLength: DesignTokens.Spacing.none)
+            WidgetAddRow(title: "Noter", isLink: false)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Budget \(entry.monthName)")
-        .accessibilityValue("\(entry.available.asCurrency(entry.currency)) disponible")
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Medium: the figure with its currency as a smaller suffix, the month under it.
     private var mediumWidgetView: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Disponible à dépenser")
-                    .font(PulpeTypography.detailLabel)
-                    .foregroundStyle(Color.textSecondary)
+        toPointList(limit: 2)
+    }
 
-                entry.currency.widgetFigure(
-                    entry.available, font: PulpeTypography.amountLarge, isOverBudget: isOverBudget
-                )
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                    .privacySensitive()
+    private var largeWidgetView: some View {
+        toPointList(limit: 5)
+    }
 
-                Text(entry.monthInText.capitalized)
-                    .font(PulpeTypography.metricMini)
-                    .foregroundStyle(Color.textSecondary)
+    /// Medium and large: « À pointer · N » with the month's available, the next lines to point
+    /// in the app's order, then « Noter une dépense ».
+    private func toPointList(limit: Int) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+            HStack(alignment: .firstTextBaseline) {
+                countTitle
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                availableFigure
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Budget \(entry.monthName)")
-            .accessibilityValue("\(entry.available.asCurrency(entry.currency)) disponible à dépenser")
-
-            Spacer()
-
-            WidgetAddLink()
+            let items = Array(entry.toPoint.prefix(limit))
+            if items.isEmpty {
+                allPointed
+                    .frame(maxHeight: .infinity)
+            } else {
+                VStack(spacing: DesignTokens.Spacing.none) {
+                    ForEach(items) { item in
+                        WidgetToPointRow(item: item, currency: entry.currency)
+                    }
+                }
+                .padding(.top, DesignTokens.Spacing.xs)
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+            WidgetAddRow()
         }
-        .padding(DesignTokens.Spacing.lg)
+    }
+
+    private var countTitle: some View {
+        Group {
+            if entry.toPointCount > 0 {
+                Text("À pointer · \(entry.toPointCount)")
+            } else {
+                Text("À pointer")
+            }
+        }
+        .font(PulpeTypography.rowTitle)
+        .foregroundStyle(Color.textPrimary)
+        .lineLimit(1)
+        .invalidatableContent()
+    }
+
+    private var availableFigure: some View {
+        (Text(verbatim: entry.available.asAmount(for: entry.currency))
+            .font(PulpeTypography.rowAmount)
+            .foregroundStyle(isOverBudget ? Color.financialOverBudget : Color.textPrimary)
+            + Text(verbatim: " ")
+            + Text("dispo")
+            .font(PulpeTypography.captionRegular)
+            .foregroundStyle(Color.textSecondary))
+            .lineLimit(1)
+            .privacySensitive()
+            .accessibilityLabel(
+                spokenAvailable.map { AppLocale.string("Disponible \($0)") } ?? AppLocale.string("Disponible")
+            )
+    }
+
+    private var allPointed: some View {
+        Text("Tout est pointé")
+            .font(PulpeTypography.captionRegular)
+            .foregroundStyle(Color.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Lock Screen accessory families
@@ -207,27 +235,5 @@ struct CurrentMonthWidgetView: View {
         guard entry.hasData else { return AppLocale.string("Pulpe, ouvre l'app") }
         guard let amount = spokenAvailable else { return AppLocale.string("Disponible") }
         return AppLocale.string("Disponible \(amount)")
-    }
-
-    private var emptyView: some View {
-        VStack(spacing: DesignTokens.Spacing.sm) {
-            // Brand mark, not an SF Symbol: the empty state is the widget's only
-            // branded surface (imageset duplicated into the appex catalog — the
-            // app's Resources aren't compiled into this target).
-            Image("PulpeIcon")
-                .resizable()
-                .scaledToFit()
-                .frame(width: DesignTokens.IconSize.badge, height: DesignTokens.IconSize.badge)
-                .accessibilityHidden(true)
-
-            Text("Ouvre Pulpe")
-                .font(PulpeTypography.detailLabel)
-                .foregroundStyle(Color.textSecondary)
-
-            Text("Ton disponible s'affichera ici")
-                .font(PulpeTypography.metricMini)
-                .foregroundStyle(Color.textTertiary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

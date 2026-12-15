@@ -86,15 +86,3 @@ extension View {
         containerBackground(Color.surface, for: .widget)
     }
 }
-
-extension SupportedCurrency {
-    /// An amount in ink with its currency as a smaller secondary suffix (V2 widget figure).
-    func widgetFigure(_ amount: Decimal, font: Font, isOverBudget: Bool) -> Text {
-        Text(verbatim: amount.asAmount(for: self))
-            .font(font)
-            .foregroundStyle(isOverBudget ? Color.financialOverBudget : Color.textPrimary)
-            + Text(verbatim: " \(symbol)")
-            .font(.system(.callout, weight: .semibold))
-            .foregroundStyle(Color.textSecondary)
-    }
-}
