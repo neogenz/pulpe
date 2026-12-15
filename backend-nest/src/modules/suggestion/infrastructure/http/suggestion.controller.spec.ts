@@ -176,9 +176,9 @@ describe('POST /api/v1/suggestions', () => {
 });
 
 describe('POST /api/v1/suggestions in a burst', () => {
-  it('lets five parallel requests through and refuses the sixth', async () => {
+  it('caps a burst of parallel requests at ten per hour', async () => {
     const suggestions = new InMemorySuggestionRepository(now);
-    // A slow count lets all six requests read "0 sent today" before any row
+    // A slow count lets every request read "0 sent today" before any row
     // lands, which is what a real burst does to the daily limit.
     const countSince = suggestions.countSince.bind(suggestions);
     suggestions.countSince = async (userId, since) => {
@@ -189,7 +189,7 @@ describe('POST /api/v1/suggestions in a burst', () => {
     const throttledApp = await createApp(suggestions, true);
     try {
       const statuses = await Promise.all(
-        Array.from({ length: 6 }, () =>
+        Array.from({ length: 11 }, () =>
           request(throttledApp.getHttpServer())
             .post('/api/v1/suggestions')
             .set('Authorization', 'Bearer user-token')
@@ -198,9 +198,9 @@ describe('POST /api/v1/suggestions in a burst', () => {
         ),
       );
 
-      expect(statuses.filter((status) => status === 201)).toHaveLength(5);
+      expect(statuses.filter((status) => status === 201)).toHaveLength(10);
       expect(statuses.filter((status) => status === 429)).toHaveLength(1);
-      expect(suggestions.rows).toHaveLength(5);
+      expect(suggestions.rows).toHaveLength(10);
     } finally {
       await throttledApp.close();
     }

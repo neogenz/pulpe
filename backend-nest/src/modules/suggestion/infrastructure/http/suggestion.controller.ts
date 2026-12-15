@@ -42,9 +42,11 @@ export class SuggestionController {
   @Post()
   @SkipClientKey()
   @HttpCode(HttpStatus.CREATED)
-  // 5 req/hour: requests sent at the same instant all read the same daily
-  // count, so only this per-user cap stops a burst from opening many tickets.
-  @Throttle({ default: { limit: 5, ttl: 3600000 } })
+  // 10 req/hour: requests sent at the same instant all read the same daily
+  // count, so this per-user cap bounds a burst. Failed attempts count too, so
+  // the cap sits above the daily limit of 5 to keep a few retries from showing
+  // "5 messages already sent today" when none was saved.
+  @Throttle({ default: { limit: 10, ttl: 3600000 } })
   @ApiOperation({
     summary: 'Send an idea, a problem or a question to the maker',
   })
