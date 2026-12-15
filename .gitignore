@@ -128,6 +128,7 @@ docs/angular-architecture-for-enterprise.md
 !.agents/skills/verify
 !.agents/skills/refresh-pulpe-app-store-captures/
 !.agents/skills/refresh-pulpe-app-store-captures/**
+!.agents/skills/refresh-pulpe-play-store-captures
 .agent/skills/
 .gemini/skills/
 .claude/skills/*
@@ -139,6 +140,7 @@ docs/angular-architecture-for-enterprise.md
 !.claude/skills/practical-ui/
 !.claude/skills/product-designer/
 !.claude/skills/verify/
+!.claude/skills/refresh-pulpe-play-store-captures/
 
 # Design assets (generated files)
 design/icons/**/*.png

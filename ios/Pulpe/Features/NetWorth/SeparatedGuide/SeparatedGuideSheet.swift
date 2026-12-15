@@ -93,12 +93,12 @@ struct SeparatedGuideSheet: View {
                 """)
         case .spend:
             AppLocale.string("""
-                Choisis le compte commun pour ton loyer de \(sample.rent.asCompactAmount(for: currency)) : il baisse, \
+                Choisis le compte commun pour ton loyer de \(sample.rent.asAmount(for: currency)) : il baisse, \
                 ton disponible ne bouge pas.
                 """)
         case .share:
             AppLocale.string("""
-                Ta part de \(sample.share.asCompactAmount(for: currency)) est une dépense de ton budget, versée sur \
+                Ta part de \(sample.share.asAmount(for: currency)) est une dépense de ton budget, versée sur \
                 le compte commun : ton disponible baisse une fois, le compte commun monte.
                 """)
         }

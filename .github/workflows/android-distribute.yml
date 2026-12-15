@@ -66,6 +66,18 @@ jobs:
         with:
           persist-credentials: false
 
+      # The upload also replaces the Play Store phone screenshots, so ones taken
+      # on another version would show the store an app that is not this one.
+      - name: Check the Play Store screenshots show this version
+        working-directory: android
+        run: |
+          version=$(jq -r .expo.version app.json)
+          captured=$(cat fastlane/metadata/android/screenshots-version 2>/dev/null || echo none)
+          if [ "$captured" != "$version" ]; then
+            echo "::error::The Play Store screenshots show version $captured, the app is $version. Run pnpm --filter pulpe-android store:screenshots and commit them."
+            exit 1
+          fi
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:

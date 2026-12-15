@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, Switch, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { FadingRail } from "@/core/ui/fading-rail";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { SPACING } from "@/core/ui/theme";
@@ -92,7 +92,7 @@ export function MovementOrigin({
                   selected: option.goalId === selectedGoalId,
                 }}
               >
-                {`${option.name} · ${formatCompactCurrency(
+                {`${option.name} · ${formatCurrency(
                   option.availableAmount,
                   option.currency,
                 )}`}
@@ -108,10 +108,10 @@ export function MovementOrigin({
           variant="labelMedium"
           style={{ color: theme.colors.onSurfaceVariant }}
         >
-          {`${chosenOption.name} · ${formatCompactCurrency(
+          {`${chosenOption.name} · ${formatCurrency(
             chosenOption.availableAmount,
             chosenOption.currency,
-          )} → ${formatCompactCurrency(remaining, chosenOption.currency)}`}
+          )} → ${formatCurrency(remaining, chosenOption.currency)}`}
         </Text>
       )}
     </View>

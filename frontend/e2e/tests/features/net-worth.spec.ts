@@ -198,7 +198,7 @@ test.describe('Mon patrimoine', () => {
       'Valeur enregistrée',
     ]);
     await expect(page.getByTestId('asset-detail-month-end')).toContainText(
-      'Fin novembre : 8’000.00 CHF',
+      'Fin novembre : 8’000 CHF',
     );
 
     await page.goBack();

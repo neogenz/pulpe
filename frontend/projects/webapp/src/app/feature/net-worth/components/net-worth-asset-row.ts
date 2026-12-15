@@ -22,6 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =
@@ -56,7 +57,7 @@ const DAYS_PER_YEAR = 365;
     MatIconModule,
     MatMenuModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,10 +107,13 @@ const DAYS_PER_YEAR = 365;
       <span class="block text-right">
         <span
           class="ph-no-capture block whitespace-nowrap text-title-medium font-bold tabular-nums"
-          [class.amber]="isDebt()"
+          [class.text-financial-negative]="isDebt()"
           data-testid="asset-row-value"
         >
-          {{ asset().latestValue | appCurrency: asset().currency : '1.2-2' }}
+          <pulpe-amount
+            [value]="asset().latestValue"
+            [currency]="asset().currency"
+          />
         </span>
         @if (asset().currency !== baseCurrency()) {
           <span
@@ -118,9 +122,10 @@ const DAYS_PER_YEAR = 365;
           >
             @if (asset().convertedValue !== null) {
               ≈
-              {{
-                asset().convertedValue | appCurrency: baseCurrency() : '1.2-2'
-              }}
+              <pulpe-amount
+                [value]="asset().convertedValue"
+                [currency]="baseCurrency()"
+              />
             } @else if (!asset().archivedAt) {
               {{ 'netWorth.excluded' | transloco }}
             }
@@ -282,9 +287,6 @@ const DAYS_PER_YEAR = 365;
       background: var(--pulpe-amber-container);
       color: var(--pulpe-amber-on-container);
     }
-    .amber {
-      color: var(--pulpe-amber);
-    }
   `,
 })
 export class NetWorthAssetRow {
@@ -325,7 +327,7 @@ export class NetWorthAssetRow {
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
-  /** What was checked since my last entry, e.g. « +500.00 CHF depuis ta saisie du 3 novembre ». */
+  /** What was checked since my last entry, e.g. « +500 CHF depuis ta saisie du 3 novembre ». */
   protected readonly sinceEntry = computed(() => {
     const { latestValue, recordedValue, latestRecordedAt, currency } =
       this.asset();
@@ -335,7 +337,6 @@ export class NetWorthAssetRow {
     const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
       Math.abs(deltaCents) / 100,
       currency,
-      '1.2-2',
     )}`;
     const date = formatEntryDate(latestRecordedAt, this.#locale);
     return { amount, date };

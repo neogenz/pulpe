@@ -11,10 +11,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type SavingsGoal, type SavingsGoalStatus } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-savings-goal-card',
@@ -25,23 +25,23 @@ import { UserSettingsStore } from '@core/user-settings';
     MatIconModule,
     RouterLink,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   template: `
     <a
       [routerLink]="['/', routes.SAVINGS_GOALS, goal().id]"
-      class="savings-goal-link block h-full ph-no-capture amounts-visible"
+      class="pulpe-link-card-link block h-full ph-no-capture amounts-visible"
       [attr.data-testid]="'savings-goal-' + goal().id"
     >
       <mat-card
         appearance="outlined"
-        class="savings-goal-card h-full cursor-pointer"
-        [class.savings-goal-card--completed]="isCompleted()"
+        class="pulpe-link-card h-full cursor-pointer"
+        [class.pulpe-link-card--tinted]="isCompleted()"
       >
-        <mat-card-content class="flex min-h-48 flex-col p-5!">
+        <mat-card-content class="flex flex-col p-5! sm:min-h-48">
           <div class="flex items-start justify-between gap-3">
             <div
-              class="flex size-11 shrink-0 items-center justify-center rounded-corner-medium bg-financial-savings/10 text-financial-savings"
+              class="flex size-8 shrink-0 items-center justify-center rounded-corner-medium bg-financial-savings/10 text-financial-savings sm:size-11"
             >
               <mat-icon aria-hidden="true">savings</mat-icon>
             </div>
@@ -60,12 +60,20 @@ import { UserSettingsStore } from '@core/user-settings';
             }
           </div>
 
-          <div class="mt-4 min-w-0">
+          <div
+            class="mt-3 flex min-w-0 items-center justify-between gap-3 sm:mt-4"
+          >
             <h2
               class="ph-no-capture line-clamp-2 text-title-medium font-semibold text-on-surface"
             >
               {{ goal().name }}
             </h2>
+            <!-- The whole card is the link: the arrow replaces the open row on a phone. -->
+            <mat-icon
+              aria-hidden="true"
+              class="shrink-0 text-primary! sm:hidden!"
+              >arrow_forward</mat-icon
+            >
           </div>
 
           @if (
@@ -73,7 +81,7 @@ import { UserSettingsStore } from '@core/user-settings';
             goal().startDate ||
             goal().targetDate
           ) {
-            <dl class="mt-5">
+            <dl class="mt-3 sm:mt-5">
               @if (goal().targetAmount !== null) {
                 <div>
                   <dt class="text-label-small text-on-surface-variant">
@@ -83,9 +91,10 @@ import { UserSettingsStore } from '@core/user-settings';
                     class="ph-no-capture mt-0.5 text-headline-small font-bold text-financial-savings"
                     data-testid="savings-goal-target-amount"
                   >
-                    {{
-                      goal().targetAmount | appCurrency: currency() : '1.0-0'
-                    }}
+                    <pulpe-amount
+                      [value]="goal().targetAmount"
+                      [currency]="currency()"
+                    />
                   </dd>
                 </div>
               }
@@ -123,10 +132,10 @@ import { UserSettingsStore } from '@core/user-settings';
           }
 
           <div
-            class="mt-auto flex items-center justify-between gap-3 pt-5 text-label-large text-primary"
+            class="mt-auto hidden items-center justify-between gap-3 pt-5 text-label-large text-primary sm:flex"
           >
             <span>{{ 'savingsGoals.openGoal' | transloco }}</span>
-            <mat-icon aria-hidden="true" class="savings-goal-card__arrow"
+            <mat-icon aria-hidden="true" class="pulpe-link-card__arrow"
               >arrow_forward</mat-icon
             >
           </div>
@@ -138,65 +147,6 @@ import { UserSettingsStore } from '@core/user-settings';
     :host {
       display: block;
       height: 100%;
-    }
-
-    .savings-goal-link {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .savings-goal-link:focus-visible {
-      outline: 3px solid var(--mat-sys-primary);
-      outline-offset: 3px;
-      border-radius: var(--mat-sys-corner-large);
-    }
-
-    .savings-goal-card {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container-low) 18%,
-        var(--mat-sys-surface)
-      );
-      transition:
-        background-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        border-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .savings-goal-card--completed {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-primary-container) 22%,
-        var(--mat-sys-surface)
-      );
-    }
-
-    .savings-goal-link:hover .savings-goal-card {
-      background: var(--mat-sys-surface-container-low);
-      border-color: var(--mat-sys-outline);
-      transform: translateY(-1px);
-    }
-
-    .savings-goal-card__arrow {
-      transition: transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .savings-goal-link:hover .savings-goal-card__arrow,
-    .savings-goal-link:focus-visible .savings-goal-card__arrow {
-      transform: translateX(4px);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .savings-goal-card,
-      .savings-goal-card__arrow {
-        transition: none;
-      }
-
-      .savings-goal-link:hover .savings-goal-card,
-      .savings-goal-link:hover .savings-goal-card__arrow,
-      .savings-goal-link:focus-visible .savings-goal-card__arrow {
-        transform: none;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

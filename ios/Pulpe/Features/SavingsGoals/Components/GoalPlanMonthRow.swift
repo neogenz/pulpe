@@ -61,9 +61,8 @@ enum GoalPlanMonthAvailability: Equatable {
 /// (`plannedAmount` / `plannedCumulative`) and the simulator (`simulatedAmount` /
 /// `simulatedCumulative`). Locked rows are dimmed + non-interactive; the current
 /// period accents its title (savings green) — a chip would read as a
-/// button on a passive marker; a month without a linked forecast states why. Amount
-/// is adaptive to cents (`asAdaptiveCurrency`), cumulative the aggregation compact
-/// (`asCompactCurrency`, `→` prefix) — simulator only (`showsCumulative`): while
+/// button on a passive marker; a month without a linked forecast states why. The
+/// cumulative (`→` prefix) shows in the simulator only (`showsCumulative`): while
 /// adjusting, the running total is the feedback; in read mode it already lives in
 /// the hero (« Déjà prévu »), a per-row echo is triple-encoding. The cumulative
 /// rides the metadata line rather than a second right-hand column, so a locked
@@ -127,7 +126,7 @@ struct GoalPlanMonthRow: View {
     ) -> String? {
         guard month.plannedWithdrawalAmount > 0 else { return nil }
         return AppLocale.string(
-            "Retrait prévu · \((-month.plannedWithdrawalAmount).asAdaptiveCurrency(currency))"
+            "Retrait prévu · \((-month.plannedWithdrawalAmount).asCurrency(currency))"
         )
     }
 
@@ -159,7 +158,7 @@ struct GoalPlanMonthRow: View {
                         }
 
                         if showsCumulative {
-                            Text("→ \(cumulative.asCompactCurrency(currency))")
+                            Text("→ \(cumulative.asCurrency(currency))")
                                 .font(PulpeTypography.labelMedium)
                                 .monospacedDigit()
                                 .foregroundStyle(Color.textTertiary)
@@ -211,7 +210,7 @@ struct GoalPlanMonthRow: View {
     @ViewBuilder
     private var amountView: some View {
         if hasLinkedForecast {
-            Text(amount.asAdaptiveCurrency(currency))
+            Text(amount.asCurrency(currency))
                 .font(emphasizesAmount ? PulpeTypography.amountCard : PulpeTypography.amountMedium)
                 .monospacedDigit()
                 .foregroundStyle(isAdjusted ? Color.pulpePrimary : Color.textPrimary)
@@ -226,7 +225,7 @@ struct GoalPlanMonthRow: View {
     private var accessibilityLabel: String {
         var parts = [monthLabel]
         if hasLinkedForecast {
-            parts.append(amount.asAdaptiveCurrency(currency))
+            parts.append(amount.asCurrency(currency))
         } else {
             parts.append(availability.label)
         }
@@ -234,7 +233,7 @@ struct GoalPlanMonthRow: View {
             parts.append(announcedWithdrawal)
         }
         if showsCumulative {
-            parts.append(AppLocale.string("cumulé \(cumulative.asCompactCurrency(currency))"))
+            parts.append(AppLocale.string("cumulé \(cumulative.asCurrency(currency))"))
         }
         if isCurrentPeriod { parts.append(AppLocale.string("ce mois")) }
         if allChecked { parts.append(AppLocale.string("pointé")) }

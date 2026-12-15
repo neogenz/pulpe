@@ -4,6 +4,7 @@ import {
   DestroyRef,
   inject,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { DashboardHero } from '@ui/dashboard-hero/dashboard-hero';
@@ -12,14 +13,23 @@ import {
   type FinancialTotals,
 } from '@ui/budget-financial-overview/budget-financial-overview';
 import { ThemeService } from '@core/theme';
+import { ErrorAlert } from '@ui/error-alert';
+import { FinancialPills } from '@ui/financial-pills/financial-pills';
+import { LoadingButton } from '@ui/loading-button';
+import { StateCard } from '@ui/state-card/state-card';
 
 @Component({
   selector: 'pulpe-design-system-page',
   imports: [
+    MatButtonModule,
     MatIconModule,
     MatButtonToggleModule,
     DashboardHero,
     BudgetFinancialOverview,
+    ErrorAlert,
+    FinancialPills,
+    LoadingButton,
+    StateCard,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -72,7 +82,7 @@ import { ThemeService } from '@core/theme';
           </div>
           <div class="space-y-2">
             <p class="text-label-large text-on-surface-variant">
-              Warning (&gt;90%)
+              Almost spent (&gt;90%, green)
             </p>
             <pulpe-dashboard-hero
               [currency]="'CHF'"
@@ -100,6 +110,23 @@ import { ThemeService } from '@core/theme';
               [realizedPercentage]="90"
               [elapsedDayOfPeriod]="27"
               [paceStatus]="'tight'"
+              [periodDates]="mockPeriodDates"
+            />
+          </div>
+          <div class="space-y-2">
+            <p class="text-label-large text-on-surface-variant">
+              Plan exceeds income (amber, "Il manque pour équilibrer")
+            </p>
+            <pulpe-dashboard-hero
+              [currency]="'CHF'"
+              [expenses]="-4500"
+              [available]="4000"
+              [remaining]="-500"
+              [budgetConsumedPercentage]="112"
+              [realizedExpenses]="0"
+              [realizedPercentage]="0"
+              [elapsedDayOfPeriod]="12"
+              [planExceedsAvailable]="true"
               [periodDates]="mockPeriodDates"
             />
           </div>
@@ -227,6 +254,106 @@ import { ThemeService } from '@core/theme';
         </div>
       </section>
 
+      <!-- Section: Buttons -->
+      <section class="space-y-4">
+        <h2
+          class="text-headline-medium font-semibold border-b border-outline-variant pb-2"
+        >
+          Buttons
+        </h2>
+        <p class="text-body-medium text-on-surface-variant">
+          One filled button per screen; the rest step down.
+        </p>
+        <div class="flex flex-wrap items-center gap-4">
+          <button matButton="filled">Filled</button>
+          <button matButton="tonal">Tonal</button>
+          <button matButton="outlined">Outlined</button>
+          <button matButton>Text</button>
+          <button matIconButton aria-label="Icon button">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <button matButton="filled" disabled>Disabled</button>
+        </div>
+        <div class="flex flex-wrap items-start gap-4">
+          <pulpe-loading-button
+            [fullWidth]="false"
+            type="button"
+            loadingText="Saving"
+            icon="check"
+          >
+            Loading button
+          </pulpe-loading-button>
+          <pulpe-loading-button
+            [fullWidth]="false"
+            type="button"
+            [loading]="true"
+            loadingText="Saving"
+          >
+            Loading button
+          </pulpe-loading-button>
+        </div>
+      </section>
+
+      <!-- Section: Feedback -->
+      <section class="space-y-4">
+        <h2
+          class="text-headline-medium font-semibold border-b border-outline-variant pb-2"
+        >
+          Financial pills, alert and state cards
+        </h2>
+        <pulpe-financial-pills
+          [totals]="{ income: 5000, expenses: 2000, savings: 500 }"
+        />
+        <pulpe-error-alert message="Something did not work, try again." />
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <pulpe-state-card
+            variant="error"
+            title="Could not load"
+            message="Check your connection and try again."
+            actionLabel="Retry"
+          />
+          <pulpe-state-card
+            variant="empty"
+            title="Nothing here yet"
+            message="Add a first item to see it here."
+            actionLabel="Add"
+          />
+        </div>
+      </section>
+
+      <!-- Section: Radius and motion tokens -->
+      <section class="space-y-4">
+        <h2
+          class="text-headline-medium font-semibold border-b border-outline-variant pb-2"
+        >
+          Radius and motion
+        </h2>
+        <div class="flex flex-wrap gap-4">
+          @for (radius of radii; track radius) {
+            <div class="flex flex-col items-center gap-1">
+              <div
+                class="size-16 bg-surface-container-high"
+                [class]="radius"
+              ></div>
+              <code
+                class="text-label-small font-mono text-on-surface-variant"
+                >{{ radius }}</code
+              >
+            </div>
+          }
+        </div>
+        <ul class="space-y-1">
+          @for (token of motionTokens; track token) {
+            <li>
+              <code
+                class="text-label-medium font-mono text-on-surface-variant"
+                >{{ token }}</code
+              >
+            </li>
+          }
+        </ul>
+      </section>
+
       <!-- Section: Typography -->
       <section class="space-y-4">
         <h2
@@ -325,6 +452,26 @@ export default class DesignSystemPage {
       label: 'Hero Error',
       textToken: '--pulpe-hero-error-text',
     },
+  ];
+
+  // Full class names, so Tailwind's scanner generates each one.
+  readonly radii = [
+    'rounded-corner-extra-small',
+    'rounded-corner-small',
+    'rounded-corner-medium',
+    'rounded-corner-large',
+    'rounded-corner-extra-large',
+    'rounded-corner-full',
+  ];
+
+  readonly motionTokens = [
+    '--pulpe-motion-fast (150ms)',
+    '--pulpe-motion-base (220ms)',
+    '--pulpe-motion-slow (320ms)',
+    '--pulpe-motion-exit (160ms)',
+    '--pulpe-ease-standard',
+    '--pulpe-ease-emphasized',
+    '--pulpe-ease-exit',
   ];
 
   readonly typographyScales = [

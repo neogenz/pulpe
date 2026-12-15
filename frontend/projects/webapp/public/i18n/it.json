@@ -617,6 +617,7 @@
     "exportJsonAriaLabel": "Esporta in JSON",
     "exportExcelTooltip": "Esporta tutti i budget in Excel",
     "exportExcelAriaLabel": "Esporta in Excel",
+    "exportMenuAriaLabel": "Esporta i budget",
     "searchTooltip": "Cerca nei tuoi budget",
     "searchAriaLabel": "Cerca",
     "addShort": "Aggiungi",
@@ -649,6 +650,7 @@
     "allChecked": "È tutto spuntato",
     "allCheckedFilterEmpty": "È tutto spuntato",
     "allCheckedFilterDescription": "Le tue previsioni sono già tutte spuntate.",
+    "showAllForecasts": "Mostra tutto",
     "checkedSummary": "{{ checked }} su {{ total }} spuntate",
     "accountBalanceLabel": "Saldo del conto a oggi ≈",
     "accountBalance": "{{ amount }}",
@@ -829,7 +831,6 @@
       "income": "da ricevere",
       "saving": "da trasferire"
     },
-    "planned": "previsto",
     "spent": {
       "expense": "spesi",
       "income": "ricevuto",
@@ -900,7 +901,7 @@
   "template": {
     "createTitle": "Crea un nuovo modello",
     "limitReached": "Limite di {{ max }} modelli raggiunto",
-    "counter": "{{ count }} modello/i su {{ max }} massimo",
+    "counter": "{{ count }} di {{ max }} modelli",
     "refresh": "Aggiorna",
     "addTemplate": "Aggiungi un modello",
     "add": "Aggiungi",
@@ -956,7 +957,6 @@
     "newTitle": "Nuovo modello di budget",
     "backLabel": "Torna alla lista dei modelli",
     "creating": "Creazione in corso...",
-    "countDisplay": "{{ count }}/{{ max }} modelli creati",
     "nameLabel": "Nome del modello",
     "descriptionLabel": "Descrizione (facoltativa)",
     "descriptionAriaLabel": "Descrizione del modello (facoltativa)",
@@ -1865,8 +1865,6 @@
       "liveDeficitAnnouncement": "Ammanco di {{ amount }} {{ currency }} da pareggiare"
     },
     "stepperAriaLabel": "Passaggio {{ current }} di {{ total }}",
-    "stepYou": "Tu",
-    "stepYourExpenses": "Le tue spese fisse",
     "step1Intro": "Tre dati per partire. Al resto pensiamo noi.",
     "currencyLabel": "La tua valuta",
     "currencyHint": "Modificabile dopo dalle impostazioni",
@@ -2568,6 +2566,7 @@
   "monthTile": {
     "current": "Attuale",
     "available": "Disponibile",
+    "deficit": "Ammanco",
     "create": "Crea",
     "availableSuffixAriaLabel": "disponibile",
     "createBudgetAriaLabel": "crea un budget"

@@ -10,7 +10,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { firstValueFrom } from 'rxjs';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
@@ -28,7 +28,7 @@ import { ErrorAlert } from '@ui/error-alert';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     ErrorAlert,
     TranslocoPipe,
   ],
@@ -102,24 +102,21 @@ import { ErrorAlert } from '@ui/error-alert';
       </form>
     </mat-dialog-content>
 
-    <mat-dialog-actions align="end">
+    <mat-dialog-actions align="end" class="pulpe-button-48">
       <button matButton mat-dialog-close data-testid="cancel-button">
         {{ 'common.cancel' | transloco }}
       </button>
-      <button
-        matButton="filled"
-        color="primary"
-        data-testid="submit-regenerate-button"
-        [disabled]="isSubmitting() || !verificationForm.valid"
+      <pulpe-loading-button
+        [fullWidth]="false"
+        type="button"
+        testId="submit-regenerate-button"
+        [loading]="isSubmitting()"
+        [disabled]="!verificationForm.valid"
+        [loadingText]="'common.loading' | transloco"
         (click)="onSubmit()"
       >
-        <span class="flex items-center justify-center">
-          @if (isSubmitting()) {
-            <mat-spinner diameter="20" class="mr-2" />
-          }
-          {{ 'settings.regenerateKeySubmit' | transloco }}
-        </span>
-      </button>
+        {{ 'settings.regenerateKeySubmit' | transloco }}
+      </pulpe-loading-button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

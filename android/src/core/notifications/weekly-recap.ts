@@ -6,7 +6,7 @@ import {
 } from "pulpe-shared";
 
 import { translate } from "@/core/i18n/i18n";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 /**
@@ -161,7 +161,8 @@ export function weeklyRecapBody(
 
   const sentences: string[] = [];
   if (recap.weekAllowance !== null) {
-    // Rounded once to the whole units shown, so the wording follows the figure.
+    // An estimate (« environ »), rounded to the unit on purpose and once, so the
+    // wording follows the figure: 0.25 left reads as exhausted, never « environ 0 CHF ».
     const allowance = Math.round(recap.weekAllowance);
     const usual =
       recap.usualWeekSpending === null
@@ -172,14 +173,14 @@ export function weeklyRecapBody(
     } else if (usual > 0) {
       sentences.push(
         translate(`${KEY}.allowanceUsual`, {
-          amount: formatCompactCurrency(allowance, currency),
-          usual: formatCompactCurrency(usual, currency),
+          amount: formatCurrency(allowance, currency),
+          usual: formatCurrency(usual, currency),
         }),
       );
     } else {
       sentences.push(
         translate(`${KEY}.allowance`, {
-          amount: formatCompactCurrency(allowance, currency),
+          amount: formatCurrency(allowance, currency),
         }),
       );
     }

@@ -641,7 +641,7 @@ describe('CreateBudgetDialogComponent', () => {
         expect.any(String),
         expect.objectContaining({
           duration: 8000,
-          panelClass: ['!bg-error', '!text-on-error'],
+          panelClass: ['pulpe-snackbar-error'],
         }),
       );
     });

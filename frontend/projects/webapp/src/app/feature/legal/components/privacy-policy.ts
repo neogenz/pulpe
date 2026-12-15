@@ -13,7 +13,7 @@ import { ROUTES } from '@core/routing';
   template: `
     <div class="max-w-4xl mx-auto p-4 md:p-8">
       <article class="prose prose-lg max-w-none">
-        <h1 class="text-display-small mb-8">
+        <h1 class="text-display-small font-bold mb-8">
           {{ 'legal.privacyPolicyTitle' | transloco }}
         </h1>
 

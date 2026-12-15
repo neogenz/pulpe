@@ -10,7 +10,7 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import {
   formatDayMonth,
   formatMonthLabel,
@@ -56,7 +56,7 @@ function latestChecked(lines: { checkedAt: string | null }[]): Date | null {
 }
 
 export interface GoalHero {
-  /** « sur 6’000.00 · dont 400.00 de départ ». */
+  /** « sur 6’000 · dont 400 de départ ». */
   caption: string | null;
   /** The span under the name: « Juin 2026 → juin 2027 », « Échéance … », « Depuis … ». */
   dateLine: string | null;
@@ -559,14 +559,14 @@ export function goalHistory(
   };
 }
 
-/** « 300.00 de départ, 2 mois pointés, 1 retrait ». */
+/** « 300 de départ, 2 mois pointés, 1 retrait ». */
 export function historySummary(history: GoalHistory, words: Words): string {
   const { t, currency } = words;
   const parts: string[] = [];
   if (history.initialAmount > 0) {
     parts.push(
       t("goals.history.startAmount", {
-        amount: formatCompactCurrency(history.initialAmount, currency),
+        amount: formatCurrency(history.initialAmount, currency),
       }),
     );
   }

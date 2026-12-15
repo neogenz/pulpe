@@ -737,7 +737,6 @@ export function TransactionSheet({
             )}
             <AmountField
               key={generation}
-              isProminent
               label={t("budgets.mutations.amount")}
               amount={draft.amount}
               currency={inputCurrency}

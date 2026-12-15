@@ -11,6 +11,7 @@ import { StateCard } from '@ui/state-card/state-card';
 import { SavingsGoalStore } from '../services/savings-goals-store';
 import { SavingsGoalsDialogService } from '../services/savings-goals-dialog.service';
 import { SavingsGoalCard } from '../components/savings-goal-card';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-savings-goals-list-page',
@@ -21,6 +22,7 @@ import { SavingsGoalCard } from '../components/savings-goal-card';
     BaseLoading,
     StateCard,
     SavingsGoalCard,
+    ListSettleDirective,
   ],
   template: `
     <div
@@ -30,7 +32,7 @@ import { SavingsGoalCard } from '../components/savings-goal-card';
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
           <h1
-            class="text-headline-medium md:text-display-small font-bold truncate min-w-0 flex-shrink"
+            class="page-title truncate min-w-0 flex-shrink"
             data-testid="page-title"
           >
             {{ title.currentTitle() }}
@@ -81,12 +83,17 @@ import { SavingsGoalCard } from '../components/savings-goal-card';
             />
           } @else {
             <div
+              pulpeListSettle
               class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
               data-testid="savings-goals-list"
               data-tour="savings-goals-list"
             >
               @for (goal of store.goals(); track goal.id) {
-                <pulpe-savings-goal-card [goal]="goal" />
+                <pulpe-savings-goal-card
+                  [goal]="goal"
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
+                />
               }
             </div>
           }
@@ -130,8 +137,7 @@ export default class SavingsGoalsListPage {
       ? this.#errorLocalizer.localizeApiError(error)
       : this.#transloco.translate('common.error');
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      duration: 5000,
-      panelClass: ['bg-error-container', 'text-on-error-container'],
+      panelClass: ['pulpe-snackbar-error'],
     });
   }
 }

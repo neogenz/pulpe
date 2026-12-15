@@ -9,10 +9,22 @@ struct YearOverviewWidget: Widget {
             YearOverviewWidgetView(entry: entry)
                 .environment(\.locale, AppLocale.currentUILocale)
         }
-        .configurationDisplayName("Vue annuelle")
-        .description("Affiche les 12 mois de l'année")
-        .supportedFamilies([.systemLarge])
+        .configurationDisplayName("12 prochains mois")
+        .description("Le disponible du mois en cours et des 11 suivants")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
+}
+
+#Preview("Small", as: .systemSmall) {
+    YearOverviewWidget()
+} timeline: {
+    YearOverviewEntry.preview
+}
+
+#Preview("Medium", as: .systemMedium) {
+    YearOverviewWidget()
+} timeline: {
+    YearOverviewEntry.preview
 }
 
 #Preview("Large", as: .systemLarge) {

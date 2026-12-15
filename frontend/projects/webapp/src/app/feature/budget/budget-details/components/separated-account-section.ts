@@ -41,8 +41,8 @@ import { AppCurrencyPipe } from '@core/currency';
             'budget.separatedAccount.totals'
               | transloco
                 : {
-                    income: (income() | appCurrency: currency() : '1.0-0'),
-                    expenses: (expenses() | appCurrency: currency() : '1.0-0'),
+                    income: (income() | appCurrency: currency()),
+                    expenses: (expenses() | appCurrency: currency()),
                   }
           }}
         </p>

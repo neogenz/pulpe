@@ -17,15 +17,17 @@
   // expense amount is set in — a tenth under the 4.5:1 WCAG asks. Two steps
   // darker reads as the same amber and clears it at 4.57:1.
   --pulpe-amber: #af5600;
-  --pulpe-amber-container: #fff3e0;
-  --pulpe-amber-on-container: #3e2723;
+  // Tone 90 / tone 10 of the amber hue, the same steps Material uses for the
+  // income and savings containers, so the three pills weigh the same.
+  --pulpe-amber-container: #ffdcc7;
+  --pulpe-amber-on-container: #311300;
   --pulpe-warning-primary: #b8860b;
 }
 
 .dark-theme {
   --pulpe-amber: #f0a050;
-  --pulpe-amber-container: #2a1f10;
-  --pulpe-amber-on-container: #fff3e0;
+  --pulpe-amber-container: #723600;
+  --pulpe-amber-on-container: #ffdcc7;
   --pulpe-warning-primary: #d4a017;
 }
 
@@ -102,7 +104,6 @@
 // Amber tokens cascade from the primitives above — no override needed.
 
 .dark-theme {
-  --pulpe-financial-income: var(--mat-sys-on-tertiary-container);
   --pulpe-financial-savings: var(--mat-sys-on-primary-container);
   --pulpe-financial-critical: var(--mat-sys-on-error-container);
   --pulpe-financial-near-limit: var(--pulpe-warning-primary);

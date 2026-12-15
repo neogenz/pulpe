@@ -22,6 +22,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -49,6 +50,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     TranslocoPipe,
     BaseLoading,
     StateCard,
+    Amount,
   ],
   providers: [AssetHistoryStore, AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +66,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
           <mat-icon>arrow_back</mat-icon>
         </button>
         <h1
-          class="ph-no-capture min-w-0 flex-shrink break-words hyphens-auto text-headline-medium font-bold md:text-display-small"
+          class="ph-no-capture min-w-0 flex-shrink break-words hyphens-auto page-title"
           data-testid="page-title"
         >
           <!-- Never an empty heading: before the asset loads, or when it is gone. -->
@@ -166,10 +168,16 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
             }
             <p
               class="ph-no-capture m-0 text-display-small font-extrabold tabular-nums"
-              [class.amber]="isDebt()"
+              [class.text-financial-negative]="isDebt()"
               data-testid="asset-detail-value"
             >
-              {{ value() }}
+              @if (heroValue(); as hero) {
+                {{ hero.sign
+                }}<pulpe-amount
+                  [value]="hero.amount"
+                  [currency]="hero.currency"
+                />
+              }
             </p>
             @if (monthEnd(); as monthEnd) {
               <!-- A paragraph cannot carry an aria-label: the spoken sentence adds the condition. -->
@@ -309,7 +317,10 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
       <span
         class="ph-no-capture ml-auto whitespace-nowrap text-title-small font-semibold tabular-nums"
         data-testid="asset-history-amount"
-        >{{ row.amount }}</span
+        >{{ row.sign
+        }}<pulpe-amount [value]="row.amount" [currency]="row.currency" />{{
+          row.amount === null ? '—' : ''
+        }}</span
       >
     </ng-template>
   `,
@@ -352,9 +363,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     .superseded [data-testid='asset-history-amount'] {
       font-weight: 400;
     }
-    .amber {
-      color: var(--pulpe-amber);
-    }
   `,
 })
 export default class AssetDetailPage {
@@ -393,9 +401,14 @@ export default class AssetDetailPage {
     return !!asset && (asset.direction === 'owe' || asset.latestValue < 0);
   });
 
-  protected readonly value = computed(() => {
+  protected readonly heroValue = computed(() => {
     const asset = this.asset();
-    return asset ? this.#signed(asset.latestValue, asset.currency, false) : '';
+    if (!asset) return null;
+    return {
+      sign: asset.latestValue < 0 ? '−' : '',
+      amount: Math.abs(asset.latestValue),
+      currency: asset.currency,
+    };
   });
 
   protected readonly lastEntryDate = computed(() => {
@@ -403,7 +416,7 @@ export default class AssetDetailPage {
     return asset ? formatEntryDate(asset.latestRecordedAt, this.#locale) : '';
   });
 
-  /** « Ta dernière saisie : 5’000.00 CHF, le 1er novembre », as the edit sheet says it. */
+  /** « Ta dernière saisie : 5’000 CHF, le 1er novembre », as the edit sheet says it. */
   protected readonly lastEntry = computed(() => {
     const asset = this.asset();
     if (!asset) return '';
@@ -413,7 +426,7 @@ export default class AssetDetailPage {
     });
   });
 
-  /** « Fin novembre : 8’000.00 CHF », or nothing when nothing is to come this month. */
+  /** « Fin novembre : 8’000 CHF », or nothing when nothing is to come this month. */
   protected readonly monthEnd = computed(() => {
     const asset = this.asset();
     const projection = this.history.monthEndProjection();
@@ -457,7 +470,7 @@ export default class AssetDetailPage {
           label: recorded,
           isRecorded: true,
           date,
-          amount: this.#signed(entry.value, asset.currency, false),
+          ...this.#entryAmount(entry.value, asset.currency, false),
           supersededDate: null,
           transfer: null,
         };
@@ -474,10 +487,7 @@ export default class AssetDetailPage {
         isRecorded: false,
         date,
         // No rate for a foreign currency: the server could not convert it.
-        amount:
-          entry.effect === null
-            ? '—'
-            : this.#signed(entry.effect, asset.currency, true),
+        ...this.#entryAmount(entry.effect, asset.currency, true),
         supersededDate: entry.supersededAt
           ? formatEntryDate(entry.supersededAt, this.#locale)
           : null,
@@ -549,12 +559,28 @@ export default class AssetDetailPage {
   }
 
   /** The real minus sign, as on the rows of « Mon patrimoine ». */
+  #sign(value: number, withPlus: boolean): string {
+    return value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
+  }
+
   #signed(
     value: number,
     currency: SupportedCurrency,
     withPlus: boolean,
   ): string {
-    const sign = value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
-    return `${sign}${this.#currencyPipe.transform(Math.abs(value), currency, '1.2-2')}`;
+    return `${this.#sign(value, withPlus)}${this.#currencyPipe.transform(Math.abs(value), currency)}`;
+  }
+
+  /** The sign stays outside `pulpe-amount`; no rate for a foreign currency gives a null value. */
+  #entryAmount(
+    value: number | null,
+    currency: SupportedCurrency,
+    withPlus: boolean,
+  ) {
+    return {
+      sign: value === null ? '' : this.#sign(value, withPlus),
+      amount: value === null ? null : Math.abs(value),
+      currency,
+    };
   }
 }

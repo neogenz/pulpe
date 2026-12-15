@@ -131,7 +131,7 @@ struct HomeHeroCard: View {
 
     private var figure: some View {
         let amount = scrubReading.map(Self.scrubFigure) ?? metrics.remaining
-        return (Text(verbatim: amount.asAdaptiveAmount(for: currency))
+        return (Text(verbatim: amount.asAmount(for: currency))
             .font(PulpeTypography.heroAmount)
             .tracking(DesignTokens.Tracking.hero)
             + Text(verbatim: " \(currency.symbol)")

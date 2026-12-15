@@ -79,7 +79,7 @@ struct GoalHeroPresentationTests {
 
     @Test func ordinaryActiveGoalShowsTheSentence() {
         let hero = GoalHeroPresentation(progress: makeProgress(), status: .active, currency: currency)
-        #expect(hero.sentence?.contains("320.00") == true)
+        #expect(hero.sentence?.contains("320") == true)
         #expect(hero.caption == AppLocale.string("sur \(Decimal(3_000).asAmount(for: currency))"))
         #expect(hero.dateLine?.identifier == "savingsGoalDeadlineRange")
     }

@@ -45,7 +45,7 @@ export function SupportAssistant({
     <>
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
       >
         {dict.common.skipToContent}
       </a>
@@ -53,7 +53,7 @@ export function SupportAssistant({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(8.5rem+env(safe-area-inset-top))] md:pb-16 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[8.5rem] md:pb-16 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-4xl">
               <Link

@@ -8,7 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { EMPHASIS, SPACING } from "@/core/ui/theme";
 
@@ -62,7 +62,7 @@ export function MovementLineQuestion({
             }}
           >
             {`${shownLine.name} · ${t("budgets.mutations.activity.leftChip", {
-              amount: formatCompactCurrency(
+              amount: formatCurrency(
                 Math.max(
                   BudgetFormulas.calculateConsumption(shownLine, transactions)
                     .available,

@@ -1,6 +1,6 @@
 import type { AssetBudgetImpact, SupportedCurrency } from "pulpe-shared";
 
-import { formatAdaptiveAmount } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { formatMonthName } from "@/core/ui/date-format";
 import { availableOfTitle } from "@/features/budget-details/components/impact-confirm-sheet";
 import { elidesMonth } from "@/features/budget-details/month-period";
@@ -82,8 +82,8 @@ export function budgetImpactMessage(
         ? t("netWorth.budgetImpact.unchanged", { title })
         : t("netWorth.budgetImpact.moves", {
             title,
-            before: formatAdaptiveAmount(available.before, currency),
-            after: formatAdaptiveAmount(available.after, currency),
+            before: formatAmount(available.before, currency),
+            after: formatAmount(available.after, currency),
           }),
     );
   }

@@ -63,16 +63,27 @@ describe('DashboardHero', () => {
     );
   });
 
-  // The line prints an aggregation, so anything under half a franc renders as
-  // "0" — and "dont 0 CHF mis de côté" is a sentence about money saying none.
+  // Under a cent the line would print "0" — and "dont 0 CHF mis de côté" is a
+  // sentence about money saying none.
   it('should stay silent about savings too small to print', () => {
+    setTestInput(component.available, 5000);
+    setTestInput(component.realizedExpenses, 1400);
+    setTestInput(component.realizedSavings, 0.004);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'mis de côté',
+    );
+  });
+
+  it('should print the cents of savings too small for a whole unit', () => {
     setTestInput(component.available, 5000);
     setTestInput(component.realizedExpenses, 1400);
     setTestInput(component.realizedSavings, 0.4);
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-      'mis de côté',
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      '0.40',
     );
   });
 
@@ -141,7 +152,6 @@ describe('DashboardHero', () => {
 
   it('should localize a one-cent EUR deficit with a comma', () => {
     setTestInput(component.currency, 'EUR');
-    setTestInput(component.locale, 'fr-FR');
     setTestInput(component.available, 1000);
     setTestInput(component.remaining, -0.01);
     fixture.detectChanges();

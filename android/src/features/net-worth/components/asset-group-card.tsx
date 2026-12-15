@@ -10,7 +10,7 @@ import { IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { LedgerCard } from "@/core/ui/ledger";
 import { Menu } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
@@ -83,7 +83,7 @@ export function AssetGroupCard({
           {group.name}
         </Text>
         <Amount size="meta" tone="muted">
-          {formatCompactCurrency(group.total, baseCurrency)}
+          {formatCurrency(group.total, baseCurrency)}
         </Amount>
         {onRenameType !== undefined && (
           <Menu

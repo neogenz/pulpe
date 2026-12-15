@@ -29,7 +29,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 
 const SENTENCE =
-  "Si ces 1’500.00 paient un loyer ou des courses, c'est une Dépense.";
+  "Si ces 1’500 paient un loyer ou des courses, c'est une Dépense.";
 
 async function show(
   overrides: Partial<{

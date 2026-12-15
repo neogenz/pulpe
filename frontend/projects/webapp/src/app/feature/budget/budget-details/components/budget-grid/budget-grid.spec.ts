@@ -50,6 +50,8 @@ describe('BudgetGrid', () => {
         height: '100vh',
         width: '480px',
         maxWidth: '90vw',
+        enterAnimationDuration: '0ms',
+        exitAnimationDuration: '160ms',
       });
     });
   });
@@ -148,13 +150,13 @@ describe('BudgetGrid', () => {
         throw new Error('Expected the exact amounts to produce an overage');
       }
 
-      expect(currencyPipe.transform(planned - consumed, 'CHF', '1.0-2')).toBe(
+      expect(currencyPipe.transform(planned - consumed, 'CHF')).toBe(
         '-0.05 CHF',
       );
-      expect(
-        currencyPipe.transform(message.params.amount, 'CHF', '1.0-2'),
-      ).toBe('0.05 CHF');
-      expect(currencyPipe.transform(3, 'CHF', '1.0-2')).toBe('3 CHF');
+      expect(currencyPipe.transform(message.params.amount, 'CHF')).toBe(
+        '0.05 CHF',
+      );
+      expect(currencyPipe.transform(3, 'CHF')).toBe('3 CHF');
     });
   });
 });

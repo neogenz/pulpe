@@ -73,6 +73,7 @@ export class SavingsGoalsPage {
   }
 
   async openDeletionDialog(): Promise<void> {
+    await this.page.getByTestId('savings-goal-actions-button').click();
     await this.page.getByTestId('delete-savings-goal-button').click();
     await expect(this.page.getByTestId('goal-deletion-summary')).toBeVisible();
   }

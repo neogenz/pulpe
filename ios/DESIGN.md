@@ -333,9 +333,9 @@ Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
 ### iOS-Specific Named Rules
 
-**The Two-Decimals Rule (Budget Detail page).** On the iOS Budget Detail page, all currency amounts render with two decimals (`1'234.56 CHF`). `asCompactCurrency` (the rounded compact format) is **prohibited** in this context. Other surfaces apply the dual aggregation/ligne policy from the project's currency-formatting rule.
+**The Stable Amount Rule.** Every displayed amount, totals included, shows its cents only when it has some, all or nothing: `50 CHF`, `1'234.56 CHF`, never `50.00 CHF`, `50.5 CHF` or a total rounded to the franc. `Decimal.asAmount(for:)` decides it at the cent and every `asCurrency` / inline / signed variant builds on it, same rule as the web (`.claude/rules/03-frameworks-and-libraries/webapp-currency-formatting.md`). A condition that shows or hides an amount tests the value at the cent (`rounded(2)`), never rounded to the franc. One exception: the weekly notification's « environ X à dépenser » estimate is rounded to the franc on purpose, and its « épuisé » condition tests that same rounded figure so it never reads « environ 0 CHF », like Android.
 
-**Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount, including a one-cent gap, uses the user's currency with two decimals.
+**Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount uses the user's currency, with its cents whenever it has some, so a one-cent gap reads `0.01`.
 
 **The Hero Flat Rule.** The Budget Detail hero amount is `Manrope ExtraBold` rendered in `Color.textPrimary` (black on neutral). The hero is **flat** on the warm canvas — no surface, no border, no shadow. Color comes from the financial-state pill row beneath it, never from the hero number itself. The savings-goal detail hero obeys the same rule: the confirmed amount is `amountHero` in `Color.textPrimary`, and the only colour on it comes from the progress bar underneath.
 
@@ -434,6 +434,15 @@ families around them.
 - **`SettingsRow`:** 32pt `sunk` tile (radius 9, ink2 glyph), title, ink2 value, chevron. **`PageHeader`:** 34pt bold large title and 15pt ink2 subtitle.
 - **Toast:** white card radius 20, soft shadow, green icon, bold green action.
 
+### Widgets (home screen)
+
+- **Ground:** `surface` behind the whole widget (`pulpeWidgetBackground()`), never the system material, so a widget reads as a Pulpe card in light and dark. Manrope ships in the widget extension: amounts use the same `rowAmount` / `amountXL` as the app.
+- **Ledger grammar:** titles in `rowTitle`, so the amounts dominate, not the header; rows split by the app's `outlineVariant` hairline (`WidgetHairline`), none after the last row, one above the add row in medium and large.
+- **« 12 prochains mois » (`YearOverviewWidget`):** the current month and the 11 after it, each with its disponible. Small: the current disponible in `amountXL`, then 3 months. Medium: « Prochains mois » (it shows 6) with a 44pt green plus aligned on the amounts' right edge, then 2 columns of 3. Large: « 12 prochains mois », 2 columns of 6, then « Noter une dépense ». Each month leads with an 8pt mark: green disc = current month, `pointRing` ring = budget exists, dashed ring and « à créer » = no budget yet. The current month's name is `rowTitle` in `textPrimary`, the others `rowTitleRegular` in `textSecondary`. The first month of a new year carries its year under the name. In medium and large, a month with a budget opens it; the small widget opens the current budget.
+- **« Ajout et pointage » (`CurrentMonthWidget`):** « À pointer · N » in `metricLabel` `textSecondary` with the disponible, then the next lines to point (small 1, medium 2, large 5, each in a fixed slot so a short list keeps its rows in place) with the app's point circle: 28pt `pointRing` ring, green disc with check once pointed, 44pt target. A tap on the circle points the line through `PointItemIntent` without opening Pulpe; elsewhere the medium and large open the budget, the small opens « Noter une dépense ». Incomes keep their `+` as in `PointRow`.
+- **Add row:** 28pt `accentWash` disc with a green plus and the green « Noter une dépense » label (« Noter » in small). 44pt tall in large widgets; the medium keeps the disc's 28pt, it has no room for more. A small widget takes no `Link`, so its add row is a label and the widget's own tap opens the sheet.
+- **Amounts stay private:** names and amounts carry `privacySensitive()`, so the system can redact them while the phone is locked.
+
 ### Sheets
 
 - **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal + `padding.lg` top + `padding.xl` bottom. Auto-focuses the first field after 200ms. Always declared with `.standardSheetPresentation()`.
@@ -482,7 +491,7 @@ families around them.
 - **Don't** write magic numeric values for visual properties. `.padding(16)`, `.cornerRadius(12)`, `.opacity(0.5)`, `lineWidth: 2`, `.easeInOut(duration: 0.3)` — all forbidden. Use the token.
 - **Don't** put `frame(minHeight: 44)` inside a Button's label — it inflates the visible background to 44pt.
 - **Don't** ship a sheet without an explicit `.presentationBackground(...)` — iOS 26 will bleed glass through it.
-- **Don't** use `asCompactCurrency` on the Budget Detail page — two decimals everywhere there.
+- **Don't** format a displayed amount with a fixed precision (`.00` forced, or rounded to the franc) — go through `asAmount` / `asCurrency`.
 - **Don't** use red except for delete and genuine errors. Overruns are ocre.
 - **Don't** use black on a button, chip or disc, dim a pointed row, or draw category icons in rows.
 - **Don't** invent new chip vocabulary — extend `PulpeChip.Style` if a new visual variant is needed.

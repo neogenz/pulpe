@@ -31,19 +31,19 @@ struct NetWorthIntroScene: View {
         case .overview:
             return AppLocale.string("""
                 Exemple : compte courant, épargne, placements et voiture réunis, \
-                \(sample.gross.asCompactCurrency(currency)) en tout.
+                \(sample.gross.asCurrency(currency)) en tout.
                 """)
         case .netWorth:
             return AppLocale.string("""
-                Exemple : \(sample.gross.asCompactCurrency(currency)) moins un crédit de \
-                \(sample.debt.asCompactCurrency(currency)), fortune nette \
-                \(sample.netBefore.asCompactCurrency(currency)).
+                Exemple : \(sample.gross.asCurrency(currency)) moins un crédit de \
+                \(sample.debt.asCurrency(currency)), fortune nette \
+                \(sample.netBefore.asCurrency(currency)).
                 """)
         case .update:
             return AppLocale.string("""
-                Exemple : l'épargne passe de \(sample.savingsBefore.asCompactCurrency(currency)) à \
-                \(sample.savingsAfter.asCompactCurrency(currency)), la fortune nette monte à \
-                \(sample.netAfter.asCompactCurrency(currency)).
+                Exemple : l'épargne passe de \(sample.savingsBefore.asCurrency(currency)) à \
+                \(sample.savingsAfter.asCurrency(currency)), la fortune nette monte à \
+                \(sample.netAfter.asCurrency(currency)).
                 """)
         }
     }
@@ -97,7 +97,7 @@ private struct RollingAmount: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-            Text(verbatim: (isSettled ? to : from).asCompactAmount(for: currency))
+            Text(verbatim: (isSettled ? to : from).asAmount(for: currency))
                 .font(PulpeTypography.bigAmount)
                 .contentTransition(.numericText(countsDown: to < from))
             Text(verbatim: currency.symbol)
@@ -151,7 +151,7 @@ private struct OverviewScene: View {
                     Text(line.name)
                         .font(PulpeTypography.bodyLarge)
                     Spacer(minLength: DesignTokens.Spacing.sm)
-                    Text(verbatim: line.value.asCompactAmount(for: currency))
+                    Text(verbatim: line.value.asAmount(for: currency))
                         .font(PulpeTypography.bodyLarge)
                         .monospacedDigit()
                 }
@@ -195,7 +195,7 @@ private struct NetWorthScene: View {
             ExampleHeader(title: nil)
             figureRow(
                 label: Text("Ce que j'ai"),
-                amount: NetWorthIntroSample.gross.asCompactAmount(for: currency),
+                amount: NetWorthIntroSample.gross.asAmount(for: currency),
                 dot: .pulpePrimary,
                 ink: .textPrimary
             )
@@ -205,7 +205,7 @@ private struct NetWorthScene: View {
             figureRow(
                 label: Text("Ce que je dois") + Text(verbatim: " · ").foregroundStyle(Color.textSecondary)
                     + Text("Crédit").foregroundStyle(Color.textSecondary),
-                amount: "−" + NetWorthIntroSample.debt.asCompactAmount(for: currency),
+                amount: "−" + NetWorthIntroSample.debt.asAmount(for: currency),
                 dot: .financialOverBudget,
                 ink: .financialOverBudget
             )
@@ -310,7 +310,7 @@ private struct UpdateScene: View {
             }
             Spacer(minLength: DesignTokens.Spacing.sm)
             Text(verbatim: (timeline.isSettled ? NetWorthIntroSample.savingsAfter : NetWorthIntroSample.savingsBefore)
-                .asCompactAmount(for: currency))
+                .asAmount(for: currency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
                 .monospacedDigit()
@@ -337,7 +337,7 @@ private struct UpdateScene: View {
         HStack(spacing: DesignTokens.Spacing.compactGap) {
             Image(systemName: "arrow.up.arrow.down")
                 .foregroundStyle(Color.accentInk)
-            let amount = NetWorthIntroSample.budgetSuggestion.asCompactAmount(for: currency)
+            let amount = NetWorthIntroSample.budgetSuggestion.asAmount(for: currency)
             Text("\(amount) mis de côté et pointé dans ton budget → +\(amount) ici.")
                 .font(PulpeTypography.labelMedium)
                 .foregroundStyle(Color.textPrimary)

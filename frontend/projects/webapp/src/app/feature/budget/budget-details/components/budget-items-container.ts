@@ -23,6 +23,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SearchBar } from '@ui/index';
+import { StateCard } from '@ui/state-card/state-card';
 import {
   calculateAllEnrichedConsumptions,
   calculateBudgetLineConsumption,
@@ -109,6 +110,7 @@ import {
     BudgetViewToggle,
     BudgetTableCheckedFilter,
     BudgetTagFilter,
+    StateCard,
   ],
   providers: [BudgetItemDataProvider],
   template: `
@@ -171,7 +173,7 @@ import {
                         : {
                             amount:
                               (store.realizedBalance()
-                              | appCurrency: currency() : '1.0-0'),
+                              | appCurrency: currency()),
                           }
                   }}
                 </strong>
@@ -257,116 +259,122 @@ import {
         </div>
       </div>
 
-      <div class="budget-items-view-transition">
-        <!-- Content -->
-        @if (
-          budgetTableData().length === 0 &&
-          (store.searchText() || selectedTagIds().length > 0)
-        ) {
-          @if (!hasSeparatedRows()) {
-            <div class="py-8 px-4 text-center text-on-surface-variant">
-              <p class="text-body-medium">
-                {{ 'budget.noForecastFound' | transloco }}
-              </p>
-            </div>
+      <!-- Recreated per budget so a month switch swaps the cards in one frame instead of folding the old ones -->
+      @for (id of [loadedBudgetId()]; track id) {
+        <div class="budget-items-view-transition">
+          <!-- Content -->
+          @if (
+            budgetTableData().length === 0 &&
+            (store.searchText() || selectedTagIds().length > 0)
+          ) {
+            @if (!hasSeparatedRows()) {
+              <pulpe-state-card
+                variant="empty"
+                [compact]="true"
+                [title]="'budget.noForecastFound' | transloco"
+                [actionLabel]="'common.clearSearch' | transloco"
+                (action)="clearSearchAndTags()"
+                testId="budget-no-forecast-found"
+              />
+            }
+          } @else if (
+            budgetTableData().length === 0 &&
+            store.isShowingOnlyUnchecked() &&
+            store.totalBudgetLinesCount() > 0
+          ) {
+            @if (!hasSeparatedRows()) {
+              <pulpe-state-card
+                variant="empty"
+                [compact]="true"
+                [title]="'budget.allCheckedFilterEmpty' | transloco"
+                [message]="'budget.allCheckedFilterDescription' | transloco"
+                [actionLabel]="'budget.showAllForecasts' | transloco"
+                (action)="store.setIsShowingOnlyUnchecked(false)"
+                testId="budget-all-checked"
+              />
+            }
+          } @else if (isMobile() || viewMode() === 'envelopes') {
+            <ng-container
+              [ngTemplateOutlet]="gridTemplate"
+              [ngTemplateOutletContext]="{
+                lines: budgetLineItems(),
+                transactionItems: transactionItems(),
+                transactions: store.filteredTransactions(),
+                foldScope: 'shared',
+              }"
+            />
+          } @else {
+            <pulpe-budget-table
+              [tableData]="budgetTableData()"
+              [savingsGoalNameById]="store.savingsGoalNameById()"
+              [budgetPeriod]="budgetPeriod()"
+              (update)="handleUpdateBudgetLine($event)"
+              (delete)="handleDeleteItem($event)"
+              (add)="openAddBudgetLineDialog()"
+              (addTransaction)="openCreateAllocatedTransactionDialog($event)"
+              (viewTransactions)="onViewTransactions($event)"
+              (spread)="handleSpreadBudgetLine($event)"
+              (spreadTransaction)="handleSpreadTransaction($event)"
+              (resetFromTemplate)="handleResetFromTemplate($event)"
+              (postpone)="handlePostponeItem($event)"
+              (toggleCheck)="handleToggleCheck($event)"
+              (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
+            />
           }
-        } @else if (
-          budgetTableData().length === 0 &&
-          store.isShowingOnlyUnchecked() &&
-          store.totalBudgetLinesCount() > 0
-        ) {
-          @if (!hasSeparatedRows()) {
-            <div class="text-center py-12 px-4">
-              <div
-                class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/30 flex items-center justify-center"
-              >
-                <mat-icon class="text-primary shrink-0">check_circle</mat-icon>
-              </div>
-              <p class="text-body-large text-on-surface mb-2">
-                {{ 'budget.allCheckedFilterEmpty' | transloco }}
-              </p>
-              <p class="text-body-medium text-on-surface-variant">
-                {{ 'budget.allCheckedFilterDescription' | transloco }}
-              </p>
-            </div>
-          }
-        } @else if (isMobile() || viewMode() === 'envelopes') {
-          <ng-container
-            [ngTemplateOutlet]="gridTemplate"
-            [ngTemplateOutletContext]="{
-              lines: budgetLineItems(),
-              transactionItems: transactionItems(),
-              transactions: store.filteredTransactions(),
-            }"
-          />
-        } @else {
-          <pulpe-budget-table
-            [tableData]="budgetTableData()"
+        </div>
+
+        <ng-template
+          #gridTemplate
+          let-lines="lines"
+          let-transactionItems="transactionItems"
+          let-transactions="transactions"
+          let-foldScope="foldScope"
+        >
+          <pulpe-budget-grid
+            [foldScope]="foldScope"
+            [currency]="currency()"
+            [budgetLineItems]="lines"
             [savingsGoalNameById]="store.savingsGoalNameById()"
-            [budgetPeriod]="budgetPeriod()"
-            (update)="handleUpdateBudgetLine($event)"
+            [transactionItems]="transactionItems"
+            [transactions]="transactions"
+            [isMobile]="isMobile()"
+            [hasNextMonthBudget]="store.hasNextMonthBudget()"
+            [nextMonthLabel]="store.nextMonthLabel()"
+            (edit)="startEditBudgetLine($event)"
             (delete)="handleDeleteItem($event)"
+            (deleteTransaction)="handleDeleteItem($event)"
+            (editTransaction)="handleEditAllocatedTransaction($event)"
             (add)="openAddBudgetLineDialog()"
             (addTransaction)="openCreateAllocatedTransactionDialog($event)"
-            (viewTransactions)="onViewTransactions($event)"
             (spread)="handleSpreadBudgetLine($event)"
             (spreadTransaction)="handleSpreadTransaction($event)"
-            (resetFromTemplate)="handleResetFromTemplate($event)"
-            (postpone)="handlePostponeItem($event)"
+            (resetFromTemplate)="onResetFromTemplateClick($event)"
+            (postpone)="handlePostponeBudgetLine($event)"
+            (postponeTransaction)="handlePostponeTransaction($event)"
             (toggleCheck)="handleToggleCheck($event)"
             (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
           />
+        </ng-template>
+
+        @for (row of separatedSectionRows(); track row.section.accountId) {
+          <pulpe-separated-account-section
+            [accountId]="row.section.accountId"
+            [accountName]="row.section.accountName"
+            [income]="row.section.income"
+            [expenses]="row.section.expenses"
+            [currency]="currency()"
+          >
+            <ng-container
+              [ngTemplateOutlet]="gridTemplate"
+              [ngTemplateOutletContext]="{
+                lines: row.lines,
+                transactionItems: row.transactionItems,
+                transactions: row.section.transactions,
+                foldScope: row.section.accountId,
+              }"
+            />
+          </pulpe-separated-account-section>
         }
-      </div>
-
-      <ng-template
-        #gridTemplate
-        let-lines="lines"
-        let-transactionItems="transactionItems"
-        let-transactions="transactions"
-      >
-        <pulpe-budget-grid
-          [currency]="currency()"
-          [budgetLineItems]="lines"
-          [savingsGoalNameById]="store.savingsGoalNameById()"
-          [transactionItems]="transactionItems"
-          [transactions]="transactions"
-          [isMobile]="isMobile()"
-          [hasNextMonthBudget]="store.hasNextMonthBudget()"
-          [nextMonthLabel]="store.nextMonthLabel()"
-          (edit)="startEditBudgetLine($event)"
-          (delete)="handleDeleteItem($event)"
-          (deleteTransaction)="handleDeleteItem($event)"
-          (editTransaction)="handleEditAllocatedTransaction($event)"
-          (add)="openAddBudgetLineDialog()"
-          (addTransaction)="openCreateAllocatedTransactionDialog($event)"
-          (spread)="handleSpreadBudgetLine($event)"
-          (spreadTransaction)="handleSpreadTransaction($event)"
-          (resetFromTemplate)="onResetFromTemplateClick($event)"
-          (postpone)="handlePostponeBudgetLine($event)"
-          (postponeTransaction)="handlePostponeTransaction($event)"
-          (toggleCheck)="handleToggleCheck($event)"
-          (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
-        />
-      </ng-template>
-
-      @for (row of separatedSectionRows(); track row.section.accountId) {
-        <pulpe-separated-account-section
-          [accountId]="row.section.accountId"
-          [accountName]="row.section.accountName"
-          [income]="row.section.income"
-          [expenses]="row.section.expenses"
-          [currency]="currency()"
-        >
-          <ng-container
-            [ngTemplateOutlet]="gridTemplate"
-            [ngTemplateOutletContext]="{
-              lines: row.lines,
-              transactionItems: row.transactionItems,
-              transactions: row.section.transactions,
-            }"
-          />
-        </pulpe-separated-account-section>
       }
 
       <!-- Footer -->
@@ -393,12 +401,14 @@ import {
 
     .budget-items-view-transition > pulpe-budget-grid,
     .budget-items-view-transition > pulpe-budget-table {
-      animation: budget-view-reveal 120ms ease-out;
+      animation: budget-view-reveal var(--pulpe-motion-base)
+        var(--pulpe-ease-emphasized);
     }
 
     @keyframes budget-view-reveal {
       from {
-        opacity: 0.82;
+        opacity: 0;
+        transform: translateY(4px);
       }
     }
 
@@ -447,6 +457,7 @@ export class BudgetItemsContainer {
     source: () => this.store.budgetDetails()?.id,
     computation: (budgetId, previous) => budgetId ?? previous?.value,
   });
+  protected readonly loadedBudgetId = this.#lastLoadedBudgetId.asReadonly();
   readonly selectedTagIds = linkedSignal<string | undefined, string[]>({
     source: this.#lastLoadedBudgetId,
     computation: () => [],
@@ -461,11 +472,15 @@ export class BudgetItemsContainer {
    */
   revealItemsToCheck(): void {
     this.store.setIsShowingOnlyUnchecked(true);
-    this.store.setSearchText('');
-    this.selectedTagIds.set([]);
+    this.clearSearchAndTags();
     const title = this.itemsTitle().nativeElement;
     title.focus({ preventScroll: true });
     title.scrollIntoView({ block: 'start' });
+  }
+
+  protected clearSearchAndTags(): void {
+    this.store.setSearchText('');
+    this.selectedTagIds.set([]);
   }
 
   readonly allUserTags = computed(() =>
@@ -652,7 +667,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.modificationSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -819,7 +833,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.modificationSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -951,11 +964,7 @@ export class BudgetItemsContainer {
     }
     const [transaction] = allocated;
     const amount =
-      this.#currencyPipe.transform(
-        transaction.amount,
-        this.currency(),
-        '1.2-2',
-      ) ?? '';
+      this.#currencyPipe.transform(transaction.amount, this.currency()) ?? '';
     const confirmed = await this.#dialogService.confirmUnrealizeWithdrawal(
       amount,
       context.goalName,
@@ -1049,7 +1058,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.forecastReset'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1095,7 +1103,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('budget.postponed', { month: nextMonthLabel }),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1152,7 +1159,6 @@ export class BudgetItemsContainer {
     this.#snackBar.open(
       this.#transloco.translate('transaction.deleted'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1190,7 +1196,6 @@ export class BudgetItemsContainer {
         attached: attachedCount,
       }),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -1284,7 +1289,7 @@ export class BudgetItemsContainer {
     const incomeLabel = this.#formatMonthName(incomeMonth);
     const savingLabel = this.#formatMonthName(savingMonth);
     const amount =
-      this.#currencyPipe.transform(line.amount, this.currency(), '1.2-2') ?? '';
+      this.#currencyPipe.transform(line.amount, this.currency()) ?? '';
 
     const scope = await this.#dialogService.openLinkedDeleteChoice({
       title: this.#transloco.translate('budget.savingsWithdrawal.deleteTitle'),
@@ -1320,7 +1325,6 @@ export class BudgetItemsContainer {
           : 'budget.savingsWithdrawal.deletedRepayment',
       ),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

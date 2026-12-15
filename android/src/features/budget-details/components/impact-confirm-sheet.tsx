@@ -403,7 +403,7 @@ export function separatedAccountNote(
   );
 }
 
-/** « Ton disponible baisse de 80.00 », in the language of the caller. */
+/** « Ton disponible baisse de 80 », in the language of the caller. */
 export function impactTitle(
   t: Translate,
   impact: DisponibleImpact,

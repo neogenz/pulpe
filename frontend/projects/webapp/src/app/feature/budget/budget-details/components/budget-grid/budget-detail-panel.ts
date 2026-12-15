@@ -25,6 +25,7 @@ import {
   CURRENCY_CONFIG,
   FormatConversionPipe,
 } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
@@ -94,6 +95,7 @@ const DETAIL_SEGMENT_COUNT = 12;
     MatSlideToggleModule,
     MatTooltipModule,
     AppCurrencyPipe,
+    Amount,
     FormatConversionPipe,
     TranslocoPipe,
     DatePipe,
@@ -323,7 +325,10 @@ const DETAIL_SEGMENT_COUNT = 12;
               class="ph-no-capture text-title-medium font-bold"
               [pulpeFinancialKind]="envelope.data.kind"
             >
-              {{ envelope.data.amount | appCurrency: currency() : '1.2-2' }}
+              <pulpe-amount
+                [value]="envelope.data.amount"
+                [currency]="currency()"
+              />
             </div>
             <pulpe-original-amount-line
               [originalAmount]="envelope.data.originalAmount"
@@ -336,12 +341,11 @@ const DETAIL_SEGMENT_COUNT = 12;
             <div class="text-label-medium text-on-surface-variant">
               {{ 'budget.consumedLabel' | transloco }}
             </div>
-            <div class="ph-no-capture text-title-medium font-semibold">
-              {{
-                envelope.consumption?.consumed ?? 0
-                  | appCurrency: currency() : '1.0-2'
-              }}
-            </div>
+            <pulpe-amount
+              class="ph-no-capture text-title-medium font-semibold"
+              [value]="envelope.consumption?.consumed ?? 0"
+              [currency]="currency()"
+            />
           </div>
           <div class="text-center">
             <div class="text-label-medium text-on-surface-variant">
@@ -361,7 +365,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                 envelope.consumption?.consumptionState === 'over-budget'
               "
             >
-              {{ remaining | appCurrency: currency() : '1.0-2' }}
+              <pulpe-amount [value]="remaining" [currency]="currency()" />
             </div>
           </div>
         </div>
@@ -391,7 +395,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       : {
                           amount:
                             (progressMessage.params.amount
-                            | appCurrency: currency() : '1.0-2'),
+                            | appCurrency: currency()),
                         }
                 }}
               </span>
@@ -478,7 +482,10 @@ const DETAIL_SEGMENT_COUNT = 12;
                       [class.text-financial-income]="tx.kind === 'income'"
                       [class.text-on-surface-variant]="tx.kind !== 'income'"
                     >
-                      {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                      <pulpe-amount
+                        [value]="tx.amount"
+                        [currency]="currency()"
+                      />
                     </div>
                     <pulpe-original-amount-line
                       [originalAmount]="tx.originalAmount"
@@ -540,7 +547,7 @@ const DETAIL_SEGMENT_COUNT = 12;
         @if (envelope.data.spreadGroupId) {
           <div class="p-5 border-t border-outline-variant">
             <div class="flex items-center gap-2 mb-4">
-              <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+              <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
               <h3 class="text-title-medium font-semibold">
                 {{
                   'budgetLine.spread.sectionTitle'

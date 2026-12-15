@@ -323,7 +323,6 @@ export class CreateBudgetDialogComponent {
         this.#transloco.translate('budget.created'),
         this.#transloco.translate('common.close'),
         {
-          duration: 5000,
           panelClass: ['!bg-primary', '!text-on-primary'],
         },
       );
@@ -338,7 +337,7 @@ export class CreateBudgetDialogComponent {
         this.#transloco.translate('common.close'),
         {
           duration: 8000,
-          panelClass: ['!bg-error', '!text-on-error'],
+          panelClass: ['pulpe-snackbar-error'],
         },
       );
     }

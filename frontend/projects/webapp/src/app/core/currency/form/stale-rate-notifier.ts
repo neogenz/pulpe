@@ -17,7 +17,6 @@ export class StaleRateNotifier {
     this.#snackBar.open(
       this.#transloco.translate('common.staleFxRate', { date }),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 }

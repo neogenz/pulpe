@@ -617,6 +617,7 @@
     "exportJsonAriaLabel": "Export as JSON",
     "exportExcelTooltip": "Export every budget as Excel",
     "exportExcelAriaLabel": "Export as Excel",
+    "exportMenuAriaLabel": "Export budgets",
     "searchTooltip": "Search your budgets",
     "searchAriaLabel": "Search",
     "addShort": "Add",
@@ -649,6 +650,7 @@
     "allChecked": "Everything is checked",
     "allCheckedFilterEmpty": "Everything is checked",
     "allCheckedFilterDescription": "All your planned items have been checked already.",
+    "showAllForecasts": "Show everything",
     "checkedSummary": "{{ checked }} of {{ total }} checked",
     "accountBalanceLabel": "Account balance today ≈",
     "accountBalance": "{{ amount }}",
@@ -829,7 +831,6 @@
       "income": "to come in",
       "saving": "to transfer"
     },
-    "planned": "planned",
     "spent": {
       "expense": "spent",
       "income": "received",
@@ -900,7 +901,7 @@
   "template": {
     "createTitle": "Create a new template",
     "limitReached": "Limit of {{ max }} templates reached",
-    "counter": "{{ count }} template(s) out of {{ max }} maximum",
+    "counter": "{{ count }} of {{ max }} templates",
     "refresh": "Refresh",
     "addTemplate": "Add a template",
     "add": "Add",
@@ -956,7 +957,6 @@
     "newTitle": "New budget template",
     "backLabel": "Back to the template list",
     "creating": "Creating...",
-    "countDisplay": "{{ count }}/{{ max }} templates created",
     "nameLabel": "Template name",
     "descriptionLabel": "Description (optional)",
     "descriptionAriaLabel": "Template description (optional)",
@@ -1865,8 +1865,6 @@
       "liveDeficitAnnouncement": "Shortfall of {{ amount }} {{ currency }} to balance out"
     },
     "stepperAriaLabel": "Step {{ current }} of {{ total }}",
-    "stepYou": "You",
-    "stepYourExpenses": "Your bills",
     "step1Intro": "Three details to start. We'll handle the rest.",
     "currencyLabel": "Your currency",
     "currencyHint": "You can change it later in the settings",
@@ -2568,6 +2566,7 @@
   "monthTile": {
     "current": "Current",
     "available": "Available",
+    "deficit": "Shortfall",
     "create": "Create",
     "availableSuffixAriaLabel": "available",
     "createBudgetAriaLabel": "create a budget"

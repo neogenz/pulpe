@@ -38,7 +38,7 @@ struct PostponeConfirmation: ViewModifier {
         return .init(title: figures.title(currency: currency), figures: figures, note: note)
     }
 
-    /// « Décembre reste à 1 200.00 : les 80.00 y arrivent avec le report. » Only a budget-side line
+    /// « Décembre reste à 1 200 : les 80 y arrivent avec le report. » Only a budget-side line
     /// travels with the report: a separated account's prévision is not in `budgetLines`.
     static func note(
         line: BudgetLine, budgetLines: [BudgetLine], nextMonth: String?, nextMonthRemaining: Decimal?,
@@ -58,7 +58,7 @@ struct PostponeConfirmation: ViewModifier {
         return AppLocale.string("Reporter en \(nextMonth) ?")
     }
 
-    /// « Les 80.00 prévus pour Cadeau anniversaire quittent novembre et passent en décembre. »
+    /// « Les 80 prévus pour Cadeau anniversaire quittent novembre et passent en décembre. »
     static func message(line: BudgetLine, month: Int?, nextMonth: String?, currency: SupportedCurrency) -> String? {
         guard let month, let nextMonth else { return nil }
         let amount = line.amount.asAmount(for: currency)

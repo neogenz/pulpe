@@ -391,6 +391,16 @@ describe('SavingsGoalDetailPage', () => {
   // forecast" below — the actual cause is a signal input on a
   // JIT-compiled child staying at its default under a parent template
   // binding, unrelated to a classic `@Input()`.)
+  async function clickDelete() {
+    query('savings-goal-actions-button').nativeElement.click();
+    await fixture.whenStable();
+    (
+      document.querySelector(
+        '[data-testid="delete-savings-goal-button"]',
+      ) as HTMLElement
+    ).click();
+  }
+
   function triggerRepairPreview() {
     fixture.debugElement
       .query(By.directive(StubGoalPlanRepairCallout))
@@ -435,7 +445,9 @@ describe('SavingsGoalDetailPage', () => {
     expect(confirmed.nativeElement.classList).toContain('bg-financial-savings');
     // Projected balance layer uses the server endpoint: 2400/3000 = 80%.
     expect(projected.nativeElement.style.width).toBe('80%');
-    expect(projected.nativeElement.classList).toContain('bg-tertiary');
+    expect(projected.nativeElement.classList).toContain(
+      'bg-financial-savings/35',
+    );
 
     const bar = query('savings-goal-progress-bar');
     expect(bar.attributes['aria-valuenow']).toBe('30');
@@ -555,7 +567,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(stat.nativeElement.textContent).toContain('5');
   });
 
-  it('keeps target cents visible while leaving the contextual initial amount compact', () => {
+  it('shows the cents of the target and of the initial amount', () => {
     goalSig.set(makeGoal({ targetAmount: 12_345.6 }));
     progressSig.set(
       makeProgress({
@@ -568,7 +580,7 @@ describe('SavingsGoalDetailPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('12’345.60 CHF');
     const stat = query('stat-initial-amount');
-    expect(stat.nativeElement.textContent).toContain('5’001 CHF');
+    expect(stat.nativeElement.textContent).toContain('5’000.60 CHF');
   });
 
   it('shows the D1 overdue block + postpone CTA when isOverdue', () => {
@@ -660,7 +672,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         expected,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
       expect(snackBarOpen).not.toHaveBeenCalledWith(
         'Raw server message',
@@ -685,7 +697,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Une erreur est survenue — réessaie',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 
@@ -708,7 +720,6 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       '1 prévision(s) conservée(s) sans objectif.',
       'Fermer',
-      { duration: 5000 },
     );
   });
 
@@ -945,7 +956,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         localizedMessage,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     },
   );
@@ -1008,7 +1019,7 @@ describe('SavingsGoalDetailPage', () => {
       expect(snackBarOpen).toHaveBeenCalledWith(
         localizedMessage,
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
+        expect.any(Object),
       );
     },
   );
@@ -1584,7 +1595,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Le plan a changé entre-temps. Actualisation en cours — relance la simulation.',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
     expect(snackBarOpen).not.toHaveBeenCalledWith(
       'Ton plan est à jour',
@@ -1602,7 +1613,7 @@ describe('SavingsGoalDetailPage', () => {
     deletionDialogResult = deletionCommand;
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledWith(GoalDeletionDialog, {
@@ -1629,7 +1640,7 @@ describe('SavingsGoalDetailPage', () => {
   it('does not delete when the impact dialog is dismissed', async () => {
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockStore.deleteGoal).not.toHaveBeenCalled();
@@ -1647,14 +1658,14 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledTimes(2);
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Les éléments rattachés ont changé entre-temps — vérifie le nouvel impact avant de confirmer',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 
@@ -1675,7 +1686,7 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(mockStore.deleteGoal).toHaveBeenCalledTimes(1);
@@ -1694,14 +1705,14 @@ describe('SavingsGoalDetailPage', () => {
     );
     fixture.detectChanges();
 
-    query('delete-savings-goal-button').nativeElement.click();
+    await clickDelete();
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['/', 'savings-goals']);
     expect(snackBarOpen).toHaveBeenCalledWith(
       "L'objectif et les éléments choisis ont bien été supprimés, mais les soldes n'ont pas pu être actualisés — recharge les budgets sans relancer la suppression",
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
+      expect.any(Object),
     );
   });
 

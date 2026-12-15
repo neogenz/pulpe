@@ -8,10 +8,7 @@ import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
-import {
-  formatAdaptiveAmount,
-  formatAdaptiveCurrency,
-} from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import {
   toggleAmountVisibility,
   useAmountVisibility,
@@ -172,10 +169,10 @@ export function HomeHeroCard({
           adjustsFontSizeToFit
           minimumFontScale={0.6}
           // Masked, the mask alone like every other amount: no symbol read out.
-          accessibilityLabel={formatAdaptiveCurrency(figure, currency)}
+          accessibilityLabel={formatCurrency(figure, currency)}
           style={[BRAND_TYPE.heroFigure, TABULAR_DIGITS, { color: hero.ink }]}
         >
-          {formatAdaptiveAmount(figure, currency)}
+          {formatAmount(figure, currency)}
           <Text style={[BRAND_TYPE.heroCurrency, { color: hero.support }]}>
             {` ${CURRENCY_METADATA[currency].symbol}`}
           </Text>

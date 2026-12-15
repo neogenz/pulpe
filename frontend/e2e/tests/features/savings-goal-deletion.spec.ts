@@ -177,6 +177,7 @@ test('deletes a savings goal from its impact preview', async ({
   await page.getByTestId(`savings-goal-${GOAL_ID}`).click();
   await expect(page.getByTestId('savings-goal-detail-page')).toBeVisible();
 
+  await page.getByTestId('savings-goal-actions-button').click();
   await page.getByTestId('delete-savings-goal-button').click();
   await expect(page.getByTestId('goal-deletion-summary')).toBeVisible();
   expect(angularErrors).toEqual([]);

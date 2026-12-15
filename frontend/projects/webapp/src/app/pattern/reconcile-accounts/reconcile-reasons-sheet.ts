@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,10 +13,11 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import { type SupportedCurrency } from 'pulpe-shared';
 
 import { CURRENCY_CONFIG } from '@core/currency';
 import { AMOUNT_SLOT, money } from './reconcile-compare-step';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 export interface ReasonsSheetData {
   /** Above 0: the accounts hold more than Pulpe. */
@@ -372,7 +372,7 @@ export class ReconcileReasonsSheet {
 
   // The sample's figures are bare, like the small gap's café.
   protected bare(value: number): string {
-    return formatNumber(value, this.#numberLocale, '1.2-2');
+    return formatAmountNumber(value, this.#numberLocale);
   }
 
   protected choose(choice: ReasonsSheetChoice | undefined): void {

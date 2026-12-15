@@ -267,6 +267,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
+  describe('User folds budget sections', () => {
+    it('keeps the same folded set when a section reports the state it already has', () => {
+      service.setSectionExpanded('Revenus', false);
+      const folded = service.collapsedSections();
+
+      service.setSectionExpanded('Revenus', false);
+      service.setSectionExpanded('Dépenses', true);
+
+      expect(service.collapsedSections()).toBe(folded);
+      expect(folded.has('Revenus')).toBe(true);
+    });
+  });
+
   describe('User adds a budget line', () => {
     beforeEach(async () => {
       service.setBudgetId(mockBudgetId);

@@ -175,14 +175,14 @@ it("writes the disponible as a formula that adds up to it", async () => {
 
   expect(metrics.remaining).toBe(5130);
   expect(view.getByText("Disponible à dépenser en novembre")).toBeTruthy();
-  expect(view.getByText("5’130.00 CHF")).toBeTruthy();
+  expect(view.getByText("5’130 CHF")).toBeTruthy();
   for (const [title, amount] of [
-    ["Salaire", "+6’000.00"],
-    ["Report d'octobre", "+200.00"],
-    ["Dépenses prévues", "−650.00"],
-    ["Hors prévision", "−120.00"],
-    ["Épargne prévue", "−300.00"],
-    ["Disponible à dépenser", "5’130.00"],
+    ["Salaire", "+6’000"],
+    ["Report d'octobre", "+200"],
+    ["Dépenses prévues", "−650"],
+    ["Hors prévision", "−120"],
+    ["Épargne prévue", "−300"],
+    ["Disponible à dépenser", "5’130"],
   ]) {
     expect(view.getByText(title)).toBeTruthy();
     expect(view.getByText(amount)).toBeTruthy();
@@ -196,11 +196,9 @@ it("explains the gap to the plan by its overruns and unplanned expenses", async 
 
   expect(view.getByText("Par rapport à ton plan")).toBeTruthy();
   expect(view.getByText("Écart au plan")).toBeTruthy();
-  expect(view.getByText("−270.00")).toBeTruthy();
-  expect(view.getByText("Prévu au départ : 5’400.00")).toBeTruthy();
-  expect(
-    view.getByText("Courses +150.00, Cadeau 80.00 et Resto 40.00."),
-  ).toBeTruthy();
+  expect(view.getByText("−270")).toBeTruthy();
+  expect(view.getByText("Prévu au départ : 5’400")).toBeTruthy();
+  expect(view.getByText("Courses +150, Cadeau 80 et Resto 40.")).toBeTruthy();
 });
 
 it("leads from the pointed balance to the reconciliation", async () => {

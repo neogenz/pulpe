@@ -230,14 +230,14 @@ extension HomeHeroCard {
         // Self-contained sentences joined by a space, never one template: each is
         // translated whole, and only the order they are spoken in is fixed here.
         var spoken = [
-            AppLocale.string("Disponible prévu \(trajectory.plannedAvailable.asAdaptiveCurrency(currency))."),
-            AppLocale.string("Prévu fin de période \(trajectory.plannedBalance.asAdaptiveCurrency(currency))."),
+            AppLocale.string("Disponible prévu \(trajectory.plannedAvailable.asCurrency(currency))."),
+            AppLocale.string("Prévu fin de période \(trajectory.plannedBalance.asCurrency(currency))."),
             AppLocale.string(
-                "Réel aujourd’hui \((trajectory.real.last?.balance ?? 0).asAdaptiveCurrency(currency))."
+                "Réel aujourd’hui \((trajectory.real.last?.balance ?? 0).asCurrency(currency))."
             ),
         ]
         if showsTrendLabel(for: trajectory) {
-            spoken.append(AppLocale.string("Si tu continues, \(trend(for: trajectory).asCompactCurrency(currency))."))
+            spoken.append(AppLocale.string("Si tu continues, \(trend(for: trajectory).asCurrency(currency))."))
         }
         return spoken.joined(separator: " ")
     }

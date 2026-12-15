@@ -10,7 +10,7 @@ import { Area, CartesianChart, Line } from "victory-native";
 
 import { Amount } from "@/core/ui/amount";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import { formatMonthYearShort } from "@/core/ui/date-format";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
@@ -59,12 +59,12 @@ export function GoalProjectionChart({
   const summary = areAmountsHidden()
     ? t("goals.chart.accessibilityHidden")
     : t("goals.chart.accessibility", {
-        saved: formatCompactCurrency(
+        saved: formatCurrency(
           series.points.findLast((point) => point.confirmed !== null)
             ?.confirmed ?? 0,
           currency,
         ),
-        projection: formatCompactCurrency(last.projection ?? 0, currency),
+        projection: formatCurrency(last.projection ?? 0, currency),
       });
 
   return (
@@ -141,7 +141,7 @@ export function GoalProjectionChart({
           <LegendEntry
             color={theme.colors.outline}
             label={t("goals.progress.target", {
-              amount: formatCompactCurrency(series.target, currency),
+              amount: formatCurrency(series.target, currency),
             })}
           />
         )}

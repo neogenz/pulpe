@@ -63,7 +63,7 @@ export function BudgetLineRow({
           ? financial.overBudget
           : financial.expense;
   const { line, consumed } = item;
-  // Consumption speaks first (« Reste 188.00 »); an untouched line names where
+  // Consumption speaks first (« Reste 188.50 »); an untouched line names where
   // it comes from instead, then whether it is pointed.
   const fact =
     line.spreadGroupId != null

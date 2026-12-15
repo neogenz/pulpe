@@ -24,7 +24,7 @@ import {
 
 import {
   applyAmountValidators,
-  AppCurrencyPipe,
+  formatAppCurrency,
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
@@ -38,6 +38,7 @@ import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
 import { offsetMonth } from '../create/spread.utils';
 import { budgetLineSavingsWithdrawalFromFormSchema } from './dialog.schema';
+import { Amount } from '@ui/amount/amount';
 
 export interface SavingsWithdrawalDialogData {
   budgetId: string;
@@ -72,13 +73,13 @@ interface SavingsWithdrawalModel {
 @Component({
   selector: 'pulpe-savings-withdrawal-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
     FormField,
     AmountInput,
   ],
@@ -157,7 +158,10 @@ interface SavingsWithdrawalModel {
             <span
               class="text-headline-small font-bold text-financial-income ph-no-capture"
             >
-              +{{ previewAmount() | appCurrency: previewCurrency() : '1.2-2' }}
+              +<pulpe-amount
+                [value]="previewAmount()"
+                [currency]="previewCurrency()"
+              />
             </span>
             <span class="text-body-medium text-on-surface-variant">
               {{ 'budget.savingsWithdrawal.incomeNote' | transloco }}
@@ -188,7 +192,10 @@ interface SavingsWithdrawalModel {
             <span
               class="text-headline-small font-bold text-primary ph-no-capture"
             >
-              −{{ previewAmount() | appCurrency: previewCurrency() : '1.2-2' }}
+              −<pulpe-amount
+                [value]="previewAmount()"
+                [currency]="previewCurrency()"
+              />
             </span>
             <span class="text-body-medium text-on-surface-variant">
               {{ 'budget.savingsWithdrawal.savingNote' | transloco }}
@@ -303,14 +310,8 @@ export class SavingsWithdrawalDialog {
     Math.max(0, this.#data.deficitAmount),
   );
 
-  readonly #currencyPipe = new AppCurrencyPipe();
-  protected readonly deficitChipDisplay = computed(
-    () =>
-      this.#currencyPipe.transform(
-        this.deficitChipAmount(),
-        this.currency(),
-        '1.0-2',
-      ) ?? '',
+  protected readonly deficitChipDisplay = computed(() =>
+    formatAppCurrency(this.deficitChipAmount(), this.currency()),
   );
 
   protected readonly previewAmount = computed(

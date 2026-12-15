@@ -81,8 +81,6 @@ actor WidgetDataSyncService {
         )
 
         let calendar = Calendar.current
-        let currentPeriod = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
-
         var currentMonthData: BudgetWidgetData?
 
         if let details = currentBudgetDetails {
@@ -110,17 +108,19 @@ actor WidgetDataSyncService {
             )
         }
 
-        let yearBudgets = buildYearBudgets(
-            from: budgetsWithDetails,
-            currentPeriod: currentPeriod
-        )
+        let now = Date()
+        let toPoint = currentBudgetDetails.map {
+            Self.toPoint(details: $0, payDayOfMonth: payDayOfMonth, now: now)
+        }
 
         let cache = WidgetDataCache(
             currentMonth: currentMonthData,
-            yearBudgets: yearBudgets,
-            lastUpdated: Date(),
+            upcomingMonths: Self.upcomingMonths(from: budgetsWithDetails, now: now, payDayOfMonth: payDayOfMonth),
+            lastUpdated: now,
             currency: currency,
-            payDayOfMonth: payDayOfMonth
+            payDayOfMonth: payDayOfMonth,
+            toPoint: toPoint?.items ?? [],
+            toPointCount: toPoint?.count ?? 0
         )
 
         let didSave = coordinator.save(cache)
@@ -161,20 +161,23 @@ actor WidgetDataSyncService {
         )
     }
 
-    nonisolated private func buildYearBudgets(
+    private static let maxToPointItems = 5
+
+    /// The month in progress then the 11 after it, across the year change.
+    nonisolated static func upcomingMonths(
         from budgets: [BudgetWithDetails],
-        currentPeriod: BudgetPeriod
+        now: Date,
+        payDayOfMonth: Int?
     ) -> [BudgetWidgetData] {
         let calendar = Calendar.current
-        let year = currentPeriod.year
-        return (1...12).map { month in
+        let start = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDayOfMonth)
+        return (0..<12).map { offset in
+            let index = start.month - 1 + offset
+            let month = index % 12 + 1
+            let year = start.year + index / 12
             let budget = budgets.first { $0.month == month && $0.year == year }
 
-            var components = DateComponents()
-            components.month = month
-            components.year = year
-            components.day = 1
-            let date = calendar.date(from: components)
+            let date = calendar.date(from: DateComponents(year: year, month: month, day: 1))
             let monthName = date.map { Formatters.monthYear.string(from: $0).capitalized } ?? "\(month)/\(year)"
             let shortMonthName = date.map { Formatters.shortMonth.string(from: $0).capitalized } ?? "\(month)"
 
@@ -185,8 +188,62 @@ actor WidgetDataSyncService {
                 available: budget?.remaining,
                 monthName: monthName,
                 shortMonthName: shortMonthName,
-                isCurrentMonth: month == currentPeriod.month
+                isCurrentMonth: offset == 0
             )
         }
+    }
+
+    /// The first items to point in the app's own order, and the full count the « À pointer » page shows.
+    /// Planned savings withdrawals stay out of the list (the server refuses to point them) but count.
+    nonisolated static func toPoint(
+        details: BudgetDetails,
+        payDayOfMonth: Int?,
+        now: Date
+    ) -> (items: [WidgetToPointItem], count: Int) {
+        let movements = MonthMovements(
+            budgetLines: details.budgetLines,
+            transactions: details.transactions,
+            separated: details.separatedAccounts
+        )
+        let period = CurrentMonthStore.periodDayProgress(
+            month: details.budget.month, year: details.budget.year, payDayOfMonth: payDayOfMonth, now: now
+        )
+        let checkingDays = details.checkingDays ?? [:]
+        let items = CurrentMonthStore.uncheckedItems(
+            budgetLines: movements.budgetSide.budgetLines,
+            transactions: movements.budgetSide.transactions,
+            checkingDays: checkingDays,
+            today: period.day
+        )
+        .compactMap { item -> WidgetToPointItem? in
+            switch item {
+            case .transaction(let transaction, _):
+                return WidgetToPointItem(
+                    id: transaction.id, origin: .movement, name: transaction.name,
+                    amount: transaction.amount, kind: transaction.kind, expectedDay: nil, isChecked: false
+                )
+            case .budgetLine(let line, _):
+                guard !line.isPlannedSavingsWithdrawal else { return nil }
+                return WidgetToPointItem(
+                    id: line.id, origin: .forecast, name: line.name, amount: line.amount, kind: line.kind,
+                    expectedDay: checkingDays[line.id].map {
+                        calendarDay(ofPeriodDay: $0, month: details.budget.month,
+                                    year: details.budget.year, payDayOfMonth: payDayOfMonth)
+                    },
+                    isChecked: false
+                )
+            }
+        }
+        return (Array(items.prefix(maxToPointItems)), movements.uncheckedCount)
+    }
+
+    /// `checkingDays` counts days from the start of the budget period; the widget shows the day of the month.
+    nonisolated private static func calendarDay(
+        ofPeriodDay day: Int, month: Int, year: Int, payDayOfMonth: Int?
+    ) -> Int {
+        let calendar = Calendar.current
+        let start = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth).startDate
+        let date = calendar.date(byAdding: .day, value: day - 1, to: start) ?? start
+        return calendar.component(.day, from: date)
     }
 }

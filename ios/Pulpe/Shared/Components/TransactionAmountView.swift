@@ -38,7 +38,7 @@ struct TransactionAmountView: View {
         return originalAmount.asCurrency(originalCurrency)
     }
 
-    /// VoiceOver suffix ("saisi en 100,00 €") to append to a row's amount label
+    /// VoiceOver suffix ("saisi en 100 €") to append to a row's amount label
     /// when the transaction was captured in a different currency. Returns an
     /// empty string otherwise — safe to concatenate unconditionally.
     static func accessibilityAmountSuffix(

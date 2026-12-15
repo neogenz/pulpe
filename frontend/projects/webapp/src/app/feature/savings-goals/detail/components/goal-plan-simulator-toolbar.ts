@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   inject,
   input,
   linkedSignal,
@@ -13,8 +12,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { type SupportedCurrency } from 'pulpe-shared';
+import { AppCurrencyPipe, formatAppCurrency } from '@core/currency';
 import { CurrencyInput } from '@ui/currency-input';
 import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
 
@@ -97,8 +96,7 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
                 | transloco
                   : {
                       amount:
-                        store.defaultMonthlyAmount()
-                        | appCurrency: currency() : '1.0-2',
+                        store.defaultMonthlyAmount() | appCurrency: currency(),
                     }
             }}
           </p>
@@ -123,7 +121,7 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
              savings-green/neutral family, never amber/red. -->
         @if (store.hasTarget()) {
           <div
-            class="mt-1 flex items-start gap-2 rounded-xl bg-financial-savings/10 px-3 py-2.5"
+            class="mt-1 flex items-start gap-2 rounded-panel bg-financial-savings/10 px-3 py-2.5"
             data-testid="goal-plan-verdict"
             aria-hidden="true"
           >
@@ -218,8 +216,6 @@ export class GoalPlanSimulatorToolbar {
   protected readonly announcement = signal('');
   protected readonly hasInputError = signal(false);
 
-  readonly #meta = computed(() => CURRENCY_METADATA[this.currency()]);
-
   // `store.globalAmount` is the single source of truth for the amount; the
   // `sliderValue` linkedSignal re-derives from it, so setting the store is
   // enough — no manual `sliderValue.set` is needed to keep the twin controls
@@ -278,13 +274,9 @@ export class GoalPlanSimulatorToolbar {
       );
       return;
     }
-    const meta = this.#meta();
-    const perMonth = new Intl.NumberFormat(meta.numberLocale, {
-      maximumFractionDigits: 0,
-    }).format(result.perRemainingMonth);
     this.announcement.set(
       this.#transloco.translate('savingsGoals.simulate.redistributeDone', {
-        perMonth: `${perMonth} ${meta.symbol}`,
+        perMonth: formatAppCurrency(result.perRemainingMonth, this.currency()),
       }),
     );
   }

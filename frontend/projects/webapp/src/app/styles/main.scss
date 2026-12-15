@@ -14,6 +14,7 @@
 @forward "./tabs"; // get it using `@ngm-dev/cli add styles/_tabs`
 @forward "./stepper"; // complete-profile stepper customization
 @forward "./oauth-buttons"; // Apple HIG label/logo color compliance
+@forward "./fab"; // extended FAB shared by three pages
 @forward "./cards"; // error and selected-template card roles
 @forward "./chips"; // Kind Tag financial tint
 @forward "./reconcile-dialog"; // reconcile dialog field shape and CTA height

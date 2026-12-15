@@ -362,7 +362,7 @@ struct AssetHistoryLineTests {
         let converted = line(HistoryFixture.movement("r", "Restaurant", "2026-11-05", -100), currency: .eur)
         let noRate = line(HistoryFixture.movement("r", "Restaurant", "2026-11-05", nil), currency: .eur)
 
-        #expect(converted.amount == "\u{2212}100,00 €")
+        #expect(converted.amount == "\u{2212}100 €")
         #expect(noRate.amount == nil)
     }
 
@@ -381,10 +381,10 @@ struct AssetMonthEndProjectionLabelTests {
     private let projection = AssetMonthEndProjection(month: 11, year: 2026, value: 8000)
 
     @Test(arguments: [
-        (SupportedLocale.fr, "Fin novembre : 8\u{2019}000.00 CHF"),
-        (.en, "End of November: 8\u{2019}000.00 CHF"),
-        (.de, "Ende November: 8\u{2019}000.00 CHF"),
-        (.it, "Fine novembre: 8\u{2019}000.00 CHF"),
+        (SupportedLocale.fr, "Fin novembre : 8\u{2019}000 CHF"),
+        (.en, "End of November: 8\u{2019}000 CHF"),
+        (.de, "Ende November: 8\u{2019}000 CHF"),
+        (.it, "Fine novembre: 8\u{2019}000 CHF"),
     ])
     func label_inEachLanguage(language: SupportedLocale, expected: String) {
         #expect(projection.label(currency: .chf, language: language) == expected)
@@ -393,14 +393,14 @@ struct AssetMonthEndProjectionLabelTests {
     @Test
     func label_signsANegativeProjectionLikeTheValue() {
         let overdrawn = AssetMonthEndProjection(month: 11, year: 2026, value: -250)
-        #expect(overdrawn.label(currency: .chf, language: .fr) == "Fin novembre : \u{2212}250.00 CHF")
+        #expect(overdrawn.label(currency: .chf, language: .fr) == "Fin novembre : \u{2212}250 CHF")
     }
 
     @Test(arguments: [
-        (SupportedLocale.fr, "Fin novembre : 8\u{2019}000.00 CHF, si tout se passe comme prévu ce mois-ci"),
-        (.en, "End of November: 8\u{2019}000.00 CHF, if everything goes as planned this month"),
-        (.de, "Ende November: 8\u{2019}000.00 CHF, wenn diesen Monat alles wie geplant läuft"),
-        (.it, "Fine novembre: 8\u{2019}000.00 CHF, se questo mese tutto va come previsto"),
+        (SupportedLocale.fr, "Fin novembre : 8\u{2019}000 CHF, si tout se passe comme prévu ce mois-ci"),
+        (.en, "End of November: 8\u{2019}000 CHF, if everything goes as planned this month"),
+        (.de, "Ende November: 8\u{2019}000 CHF, wenn diesen Monat alles wie geplant läuft"),
+        (.it, "Fine novembre: 8\u{2019}000 CHF, se questo mese tutto va come previsto"),
     ])
     func accessibilityLabel_addsTheCondition(language: SupportedLocale, expected: String) {
         #expect(projection.accessibilityLabel(currency: .chf, language: language) == expected)

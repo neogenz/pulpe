@@ -167,7 +167,7 @@ close button. While a write is pending, that button, the scrim and the Android
 back action all refuse dismissal so partially applied changes cannot disappear.
 
 A form that adds an operation or a forecast leads with what it asks for: the amount, in the same
-outlined Material field with its figure set large in Manrope (`AmountField isProminent`).
+outlined Material field as the others, at the field's own text size and weight, like the web currency input.
 The order below it is the platform-neutral one: what it is, then the details.
 
 It looks like a bottom sheet and is deliberately not one: no drag handle, no

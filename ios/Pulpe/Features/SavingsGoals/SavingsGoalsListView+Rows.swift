@@ -143,7 +143,7 @@ struct SavingsGoalsTotalCard: View {
         .accessibilityIdentifier("savingsGoalsTotalCard")
     }
 
-    /// « Sur 4 objectifs. En novembre, tu as pointé 500.00 pour Voyage au Japon. »
+    /// « Sur 4 objectifs. En novembre, tu as pointé 500 pour Voyage au Japon. »
     private var summary: String {
         let count = AppLocale.string("Sur \(goals.count) objectifs.")
         let pointed = currentMonthLines.filter { $0.savingsGoalId != nil && $0.checkedAt != nil }

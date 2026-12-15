@@ -496,12 +496,12 @@ describe('ReconcileAccountsDialog', () => {
       await view.type(view.allByTestId('reconcile-amount-input')[0], '1000');
       await view.type(view.allByTestId('reconcile-amount-input')[1], '800');
 
-      expect(view.byTestId('reconcile-total')?.textContent).toContain('200.00');
+      expect(view.byTestId('reconcile-total')?.textContent).toContain('200');
       expect(
         view
           .byTestId('reconcile-total-breakdown')
           ?.textContent?.replace(/\s+/g, ' '),
-      ).toContain('1’000.00 CHF − 800.00 CHF que tu dois');
+      ).toContain('1’000 CHF − 800 CHF que tu dois');
       // « Masquer les montants » blurs the two amounts, never « que tu dois ».
       const breakdown = view.byTestId('reconcile-total-breakdown');
       expect(breakdown?.closest('.ph-no-capture')).toBeNull();
@@ -525,14 +525,12 @@ describe('ReconcileAccountsDialog', () => {
       await view.type(view.allByTestId('reconcile-amount-input')[1], '800');
       await view.type(view.allByTestId('reconcile-amount-input')[2], '-200');
 
-      expect(view.byTestId('reconcile-total')?.textContent).toContain(
-        '2’000.00',
-      );
+      expect(view.byTestId('reconcile-total')?.textContent).toContain('2’000');
       expect(
         view
           .byTestId('reconcile-total-breakdown')
           ?.textContent?.replace(/\s+/g, ' '),
-      ).toContain('3’000.00 CHF − 1’000.00 CHF que tu dois');
+      ).toContain('3’000 CHF − 1’000 CHF que tu dois');
     });
 
     it('should show the card help until a « Je dois » row exists, and focus its name', async () => {
@@ -594,7 +592,7 @@ describe('ReconcileAccountsDialog', () => {
       const view = await setup();
       const amount = view.byTestId<HTMLInputElement>('reconcile-amount-input');
       await view.type(amount, '-80');
-      expect(view.byTestId('reconcile-total')?.textContent).toContain('−80.00');
+      expect(view.byTestId('reconcile-total')?.textContent).toContain('−80');
 
       await view.type(amount, '12abc');
       amount?.dispatchEvent(new Event('blur'));
@@ -604,7 +602,7 @@ describe('ReconcileAccountsDialog', () => {
         'Saisis un montant comme 1250.40 ou -80',
       );
       expect(view.byTestId('reconcile-total')?.textContent).not.toContain(
-        '−80.00',
+        '−80',
       );
       expect(
         view.byTestId<HTMLButtonElement>('reconcile-next-button')?.disabled,
@@ -670,7 +668,7 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '950');
 
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
-        'Tes comptes ont 100.00 CHF de moins que Pulpe',
+        'Tes comptes ont 100 CHF de moins que Pulpe',
       );
       expect(view.byTestId('reconcile-close-button')).toBeNull();
     });
@@ -741,13 +739,13 @@ describe('ReconcileAccountsDialog', () => {
       await view.render();
 
       expect(view.byTestId('reconcile-compared-before')?.textContent).toBe(
-        '1’050.00 CHF',
+        '1’050 CHF',
       );
       expect(view.byTestId('reconcile-found')?.textContent).toContain(
-        '60.00 CHF trouvés',
+        '60 CHF trouvés',
       );
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
-        '40.00 CHF de moins',
+        '40 CHF de moins',
       );
     });
 
@@ -766,8 +764,8 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.data.checkItem).toHaveBeenCalledTimes(1);
     });
 
-    // Pulpe 1 050.00, the accounts 900.00: two checks of 60.00 and 40.00
-    // leave 50.00 to find.
+    // Pulpe 1 050, the accounts 900: two checks of 60 and 40
+    // leave 50 to find.
     it('should keep the figure from before the first check, and add up what each check found', async () => {
       const pharmacie = {
         ...ESSENCE,
@@ -876,7 +874,7 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-remove-owe-button'));
 
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
-        'Tes comptes ont 700.00 CHF de plus que Pulpe',
+        'Tes comptes ont 700 CHF de plus que Pulpe',
       );
       // The button left with the focus: the heading takes it.
       expect(document.activeElement).toBe(
@@ -934,7 +932,7 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-remove-owe-button'));
 
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
-        'Tes comptes ont 760.00\u00a0CHF de plus que Pulpe',
+        'Tes comptes ont 760\u00a0CHF de plus que Pulpe',
       );
       expect(view.byTestId('reconcile-found')).toBeNull();
       // The checked balance did move: its old figure stays struck.
@@ -1000,7 +998,7 @@ describe('ReconcileAccountsDialog', () => {
 
       await view.click(view.byTestId('reconcile-dismiss-button'));
       expect(view.byTestId('reconcile-small-gap')?.textContent).toContain(
-        'Café · payé 3.00 · noté 3.80',
+        'Café · payé 3 · noté 3.80',
       );
     });
 
@@ -1024,7 +1022,7 @@ describe('ReconcileAccountsDialog', () => {
       );
 
       expect(view.byTestId('reconcile-small-gap')?.textContent).toContain(
-        'Café · payé 3.80 · noté 3.00',
+        'Café · payé 3.80 · noté 3',
       );
       const record = view.byTestId('reconcile-record-button');
       expect(record?.textContent).toContain('Noter une dépense de 2.40 CHF');
@@ -1045,7 +1043,7 @@ describe('ReconcileAccountsDialog', () => {
       expect(note?.closest('.ph-no-capture')).toBeNull();
       expect(note?.querySelectorAll('.ph-no-capture')).toHaveLength(2);
       expect(view.byTestId('reconcile-available-note')?.textContent).toBe(
-        'Disponible : 900.00 CHF → 897.60 CHF',
+        'Disponible : 900 CHF → 897.60 CHF',
       );
     });
 
@@ -1058,13 +1056,13 @@ describe('ReconcileAccountsDialog', () => {
       });
       await compare(view, '900');
       expect(view.byTestId('reconcile-large-gap')?.textContent).toContain(
-        "Tu vois −120.00 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
+        "Tu vois −120 CHF dans l'app de ta banque, mais pas dans Pulpe ?",
       );
       const button = view.byTestId<HTMLButtonElement>(
         'reconcile-record-button',
       );
       expect(button?.textContent).toContain(
-        'Oui, noter une dépense de 120.00 CHF',
+        'Oui, noter une dépense de 120 CHF',
       );
 
       button?.click();
@@ -1223,13 +1221,13 @@ describe('ReconcileAccountsDialog', () => {
         expect.anything(),
       );
       expect(view.byTestId('reconcile-at-bank')?.textContent).toContain(
-        '25’000.00',
+        '25’000',
       );
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '20’000.00',
+        '20’000',
       );
       expect(view.byTestId('reconcile-for-budget')?.textContent).toContain(
-        '5’000.00',
+        '5’000',
       );
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
         'Pareil des deux côtés',
@@ -1327,7 +1325,7 @@ describe('ReconcileAccountsDialog', () => {
       );
       expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '17’000.00',
+        '17’000',
       );
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
         'Pareil des deux côtés',
@@ -1380,7 +1378,7 @@ describe('ReconcileAccountsDialog', () => {
         "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
       );
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '20’000.00',
+        '20’000',
       );
       expect(recordButton(view)?.disabled).toBe(true);
 
@@ -1389,7 +1387,7 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(view.byTestId('reconcile-separated-stale')).toBeNull();
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '17’000.00',
+        '17’000',
       );
       expect(recordButton(view)?.disabled).toBe(false);
     });
@@ -1480,7 +1478,7 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '18’000.00',
+        '18’000',
       );
     });
 
@@ -1526,7 +1524,7 @@ describe('ReconcileAccountsDialog', () => {
 
       expect(view.byTestId('reconcile-separated-stale')).toBeNull();
       expect(view.byTestId('reconcile-deduction')?.textContent).toContain(
-        '17’000.00',
+        '17’000',
       );
       expect(recordButton(view)?.disabled).toBe(false);
     });
@@ -1591,7 +1589,7 @@ describe('ReconcileAccountsDialog', () => {
       const view = await setup({ realized: { balance: 900, available: 900 } });
       await compare(view, '1700');
       expect(view.byTestId('reconcile-large-gap')?.textContent).toContain(
-        'Tu vois +800.00',
+        'Tu vois +800',
       );
 
       await view.click(view.byTestId('reconcile-card-owe-button'));
@@ -1618,7 +1616,7 @@ describe('ReconcileAccountsDialog', () => {
     const REALIZED_900 = { balance: 900, available: 900 };
     const heading = (view: Awaited<ReturnType<typeof setup>>) =>
       view.byTestId('reconcile-step-heading');
-    // Courses 600.00 checked, 200.00 noted on it: the rest is still on the account.
+    // Courses 600 checked, 200 noted on it: the rest is still on the account.
     const GROCERIES = createMockBudgetLine({
       id: 'line-courses',
       name: 'Courses',
@@ -2198,7 +2196,6 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.snackBar.open).toHaveBeenCalledWith(
         "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
         'Fermer',
-        expect.objectContaining({ duration: 5000 }),
       );
       expect(view.postHog.captureEvent).toHaveBeenCalledWith(
         'account_reconciliation_completed',
@@ -2273,8 +2270,8 @@ describe('ReconcileAccountsDialog', () => {
         await compare(view, '25000');
 
         expect(chosen(view)).toBeUndefined();
-        expect(text(view, 'reconcile-deduction')).toContain('20’000.00');
-        expect(text(view, 'reconcile-for-budget')).toContain('5’000.00');
+        expect(text(view, 'reconcile-deduction')).toContain('20’000');
+        expect(text(view, 'reconcile-for-budget')).toContain('5’000');
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
@@ -2376,7 +2373,7 @@ describe('ReconcileAccountsDialog', () => {
         await view.fixture.whenStable();
         await view.click(view.byTestId('reconcile-next-button'));
 
-        expect(text(view, 'reconcile-deduction')).toContain('17’000.00');
+        expect(text(view, 'reconcile-deduction')).toContain('17’000');
       });
 
       it('should not choose what a followed account holds while its row is empty', async () => {
@@ -2546,13 +2543,13 @@ describe('ReconcileAccountsDialog', () => {
         await compare(view, '25000');
 
         expect(text(view, 'reconcile-gap-match')).toContain(
-          'Chantier Dupont vaut 20’000.00 CHF : son argent est sur ce compte ?',
+          'Chantier Dupont vaut 20’000 CHF : son argent est sur ce compte ?',
         );
 
         await view.click(view.byTestId('reconcile-gap-match-button'));
 
         expect(view.byTestId('reconcile-gap-match')).toBeNull();
-        expect(text(view, 'reconcile-for-budget')).toContain('5’000.00');
+        expect(text(view, 'reconcile-for-budget')).toContain('5’000');
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
@@ -2651,7 +2648,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(suggestions(view)).toEqual([
           expect.stringContaining('Carreleur, octobre'),
         ]);
-        expect(text(view, 'reconcile-for-budget')).toContain('2’000.00');
+        expect(text(view, 'reconcile-for-budget')).toContain('2’000');
       });
 
       it('should add the year of another year', async () => {
@@ -2699,7 +2696,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
           2,
         );
-        expect(text(view, 'reconcile-deduction')).toContain('17’000.00');
+        expect(text(view, 'reconcile-deduction')).toContain('17’000');
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );

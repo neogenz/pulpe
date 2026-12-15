@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { EditTransactionDialog } from './components/edit-transaction-form';
 import { SavingsWithdrawalDialog } from './budget-line/savings-withdrawal/dialog';
+import { EditBudgetLineDialog } from './budget-line/edit/dialog';
 import { CreateAllocatedTransactionDialog } from './allocated-transactions/create-dialog/dialog';
 
 describe('BudgetDetailsDialogService', () => {
@@ -130,6 +132,47 @@ describe('BudgetDetailsDialogService', () => {
         CreateAllocatedTransactionDialog,
         expect.objectContaining({ autoFocus }),
       );
+    },
+  );
+
+  it.each([
+    {
+      handset: true,
+      expected: { panelClass: 'full-screen-dialog', width: '100dvw' },
+    },
+    { handset: false, expected: { width: '600px' } },
+  ])(
+    'opens the add and edit line forms with the same frame (handset: $handset)',
+    async ({ handset, expected }) => {
+      const open = vi
+        .fn()
+        .mockReturnValue({ afterClosed: () => of(undefined) });
+      TestBed.configureTestingModule({
+        providers: [
+          ...provideTranslocoForTest(),
+          BudgetDetailsDialogService,
+          { provide: MatDialog, useValue: { open } },
+          { provide: MatBottomSheet, useValue: { open: vi.fn() } },
+          {
+            provide: BreakpointObserver,
+            useValue: { isMatched: () => handset },
+          },
+        ],
+      });
+      const service = TestBed.inject(BudgetDetailsDialogService);
+
+      await service.openAddBudgetLineDialog({ id: 'b1', month: 1, year: 2026 });
+      await service.openEditBudgetLineDialog(createMockBudgetLine(), {
+        month: 1,
+        year: 2026,
+      });
+
+      const [addConfig, editConfig] = open.mock.calls.map(
+        ([, config]) => config,
+      );
+      expect(addConfig).toEqual(expect.objectContaining(expected));
+      expect(editConfig).toEqual(expect.objectContaining(expected));
+      expect(open.mock.calls[1][0]).toBe(EditBudgetLineDialog);
     },
   );
 });

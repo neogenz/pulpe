@@ -1,0 +1,55 @@
+@use "@angular/material" as mat;
+
+// The extended FAB of the dashboard, the budget details and the template details.
+// Extended rather than round: the "+" alone does not say what it opens. Flat primary,
+// because DESIGN.md gives the gradient to the hero only. `button.` outranks
+// Material's `.mat-mdc-fab-base { position: relative }`, which loads after this file.
+button.pulpe-fab {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  right: 24px;
+  z-index: 100;
+
+  @include mat.fab-overrides(
+    (
+      container-color: var(--mat-sys-primary),
+      foreground-color: var(--mat-sys-on-primary),
+    )
+  );
+
+  // `scale` and `translate` are independent of `transform`, so the entrance
+  // keyframe below never holds them in place.
+  transition:
+    box-shadow var(--pulpe-motion-base) var(--pulpe-ease-standard),
+    scale 100ms var(--pulpe-ease-standard),
+    translate var(--pulpe-motion-base) var(--pulpe-ease-standard);
+  animation: pulpe-fab-in var(--pulpe-motion-base) var(--pulpe-ease-emphasized);
+
+  &:active {
+    scale: 0.96;
+  }
+}
+
+// A bottom snackbar would sit right over the FAB on a phone for its whole duration.
+// Same range as the Handset layout; `pulpe-snackbar-top` marks the top ones.
+@media (max-width: 599.98px) and (orientation: portrait),
+  (max-width: 959.98px) and (orientation: landscape) {
+  body:has(.mat-mdc-snack-bar-container:not(.pulpe-snackbar-top))
+    button.pulpe-fab {
+    translate: 0 -72px;
+  }
+}
+
+@keyframes pulpe-fab-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.pulpe-fab {
+    animation: none;
+    transition: none;
+  }
+}

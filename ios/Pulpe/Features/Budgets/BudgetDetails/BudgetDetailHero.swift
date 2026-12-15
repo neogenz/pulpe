@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Budget month hero (V2 `Budget-mois`): a white card on the light page.
 ///
-/// What is left to spend, to the cent (Two-Decimals rule), the report it already includes,
+/// What is left to spend, to the cent (Stable Amount rule), the report it already includes,
 /// then where the month's money goes: one split bar (Dépenses / Épargne / Disponible) and its
 /// three-column legend. « Le calcul » opens the detail of the figure.
 struct BudgetDetailHero: View {
@@ -20,8 +20,8 @@ struct BudgetDetailHero: View {
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
 
-    /// Gate on the value rounded to the 2-decimal display precision, not `!= 0`: a
-    /// sub-cent residual rollover would otherwise render "0.00".
+    /// Gate on the value rounded to the cent, the display precision, not `!= 0`: a
+    /// sub-cent residual rollover would otherwise render "0".
     private var roundedRollover: Decimal? {
         guard let rolloverAmount, rolloverAmount.rounded(2) != 0 else { return nil }
         return rolloverAmount.rounded(2)

@@ -1,5 +1,7 @@
+import { vi } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { ThemeService } from '@core/theme/theme.service';
 import { DashboardHistoryChart } from './dashboard-history-chart';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import type { HistoryDataPoint } from '../services/dashboard-state';
@@ -139,7 +141,7 @@ describe('DashboardHistoryChart', () => {
     );
     expect(
       fixture.nativeElement.querySelector(
-        '[data-testid="history-chart-retry"]',
+        '[data-testid="history-chart-error"] button',
       ),
     ).toBeTruthy();
   });
@@ -173,6 +175,21 @@ describe('DashboardHistoryChart', () => {
     expect(chartData.datasets[1].label).toBe('Dépenses');
 
     expect(chartData.datasets[1].data).toEqual([3000, 3100]);
+  });
+
+  it('should re-resolve its colours when the theme switches', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // jsdom cannot resolve var(), so count the reads instead of comparing colours.
+    const resolve = vi.spyOn(window, 'getComputedStyle');
+
+    TestBed.inject(ThemeService).forceTheme('dark');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    document.documentElement.classList.remove('dark-theme');
+    expect(resolve).toHaveBeenCalled();
+    resolve.mockRestore();
   });
 
   describe('savings dataset', () => {

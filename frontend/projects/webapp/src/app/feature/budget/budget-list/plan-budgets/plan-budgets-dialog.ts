@@ -302,7 +302,7 @@ export class PlanBudgetsDialog {
           ? this.#apiErrorLocalizer.localizeApiError(error)
           : this.#transloco.translate('common.somethingWentWrong'),
         this.#transloco.translate('common.close'),
-        { duration: 8000, panelClass: ['!bg-error', '!text-on-error'] },
+        { duration: 8000, panelClass: ['pulpe-snackbar-error'] },
       );
     }
   }
