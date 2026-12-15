@@ -226,63 +226,69 @@ const TEMPLATE_VERDICT_KEYS = {
             {{ line.ariaKey | transloco: line.params }}&ngsp;
           }
         </span>
-        <div aria-hidden="true" class="flex flex-col gap-1">
-          @if (view.monthLabel; as month) {
-            <p
-              class="m-0 text-label-medium text-on-surface-variant"
-              data-testid="movement-effect-month"
-            >
-              {{ 'movementEffect.monthContext' | transloco: { month } }}
-            </p>
-          }
-          @if (view.verdict; as verdict) {
-            <div class="grid grid-cols-[auto_1fr] items-center gap-x-2">
-              <mat-icon
-                class="mat-icon-sm text-on-surface-variant"
-                aria-hidden="true"
-              >
-                {{ verdict.icon }}
-              </mat-icon>
+        <div aria-hidden="true" class="flex flex-col gap-3">
+          <div class="flex flex-col gap-1">
+            @if (view.monthLabel; as month) {
               <p
-                class="ph-no-capture font-medium"
-                data-testid="movement-effect-verdict"
+                class="m-0 text-label-medium text-on-surface-variant"
+                data-testid="movement-effect-month"
               >
-                {{ verdict.key | transloco: verdict.params }}
+                {{ 'movementEffect.monthContext' | transloco: { month } }}
               </p>
-              @if (verdict.moves) {
-                <p class="ph-no-capture col-start-2 tabular-nums">
-                  <span class="text-on-surface-variant">{{
-                    verdict.figures.before
-                  }}</span>
-                  →
-                  <span class="font-semibold">{{ verdict.figures.after }}</span>
+            }
+            @if (view.verdict; as verdict) {
+              <div class="grid grid-cols-[auto_1fr] items-center gap-x-2">
+                <mat-icon
+                  class="mat-icon-sm text-on-surface-variant"
+                  aria-hidden="true"
+                >
+                  {{ verdict.icon }}
+                </mat-icon>
+                <p
+                  class="ph-no-capture text-body-large font-medium"
+                  data-testid="movement-effect-verdict"
+                >
+                  {{ verdict.key | transloco: verdict.params }}
                 </p>
-              }
-            </div>
-          }
-          @if (view.countedAsKey; as key) {
-            <p
-              class="text-body-small text-on-surface-variant"
-              data-testid="movement-effect-counted-as"
-            >
-              {{ key | transloco }}
-            </p>
-          }
-          @if (view.separatedNote; as note) {
-            <p
-              class="ph-no-capture text-body-small text-on-surface-variant"
-              data-testid="movement-effect-separated-note"
-            >
-              {{ note.key | transloco: note.params }}
-            </p>
-          }
-          @if (view.pendingKey; as key) {
-            <p class="text-on-surface-variant">{{ key | transloco }}</p>
-          }
+                @if (verdict.moves) {
+                  <p class="ph-no-capture col-start-2 tabular-nums">
+                    <span class="text-on-surface-variant">{{
+                      verdict.figures.before
+                    }}</span>
+                    →
+                    <span class="font-semibold">{{
+                      verdict.figures.after
+                    }}</span>
+                  </p>
+                }
+                @if (view.countedAsKey; as key) {
+                  <p
+                    class="col-start-2 text-body-small text-on-surface-variant"
+                    data-testid="movement-effect-counted-as"
+                  >
+                    {{ key | transloco }}
+                  </p>
+                }
+              </div>
+            }
+            @if (view.separatedNote; as note) {
+              <p
+                class="ph-no-capture text-body-small text-on-surface-variant"
+                data-testid="movement-effect-separated-note"
+              >
+                {{ note.key | transloco: note.params }}
+              </p>
+            }
+          </div>
           @if (view.accounts.length > 0) {
             <div
-              class="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-1"
+              class="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-2.5 border-t border-outline-variant pt-3"
             >
+              @if (view.pendingKey; as key) {
+                <p class="col-span-4 text-body-small text-on-surface-variant">
+                  {{ key | transloco }}
+                </p>
+              }
               @for (line of view.accounts; track line.key) {
                 <div
                   class="col-span-4 grid grid-cols-subgrid items-baseline"
@@ -293,7 +299,7 @@ const TEMPLATE_VERDICT_KEYS = {
                       {{ 'movementEffect.included' | transloco: line.params }}
                     </p>
                   } @else {
-                    <span class="min-w-0 break-words">
+                    <span class="flex min-w-0 flex-col break-words">
                       <span class="ph-no-capture">{{
                         line.owed
                           ? ('movementEffect.debtName' | transloco: line.params)
@@ -302,7 +308,7 @@ const TEMPLATE_VERDICT_KEYS = {
                       @if (line.delta; as delta) {
                         &ngsp;
                         <span
-                          class="ph-no-capture text-body-small font-medium whitespace-nowrap text-on-surface-variant tabular-nums"
+                          class="ph-no-capture text-body-small text-on-surface-variant tabular-nums"
                           data-testid="movement-effect-account-delta"
                           >{{ delta }}</span
                         >
