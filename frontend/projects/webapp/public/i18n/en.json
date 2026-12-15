@@ -1992,7 +1992,7 @@
         "vercel": " (global CDN): web interface",
         "posthog": " (Europe): analytics",
         "cloudflare": " : anti-bot verification used only in demo mode (no cookie stored)",
-        "linear": " : tracking of messages sent through “An idea? A problem?” (message, email, platform, app version)",
+        "linear": " : tracking of messages sent through “An idea? A problem?” (message, email, platform, app version, screen it was sent from)",
         "google": " (OAuth): sign-in with your Google account (if you choose this sign-up method)",
         "noteTitle": "Note:",
         "noteBody": "your data is primarily stored in Europe (Supabase). The Railway backend only passes data through and does not store it permanently."

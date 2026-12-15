@@ -28,7 +28,7 @@ const cases = [
       'avis envoyés compris',
       'Lire tes messages et te répondre par e-mail',
       'effacé définitivement sous 30 jours après la suppression de ton compte',
-      "suivi des messages envoyés depuis « Une idée ? Un souci ? » (message, e-mail, plateforme, version de l'app)",
+      "suivi des messages envoyés depuis « Une idée ? Un souci ? » (message, e-mail, plateforme, version de l'app, écran d'origine)",
     ],
   ],
   [
@@ -46,7 +46,7 @@ const cases = [
       'including submitted feedback',
       'Read your messages and reply by email',
       'permanently erased within 30 days after your account is deleted',
-      'tracking of messages sent through “An idea? A problem?” (message, email, platform, app version)',
+      'tracking of messages sent through “An idea? A problem?” (message, email, platform, app version, screen it was sent from)',
     ],
   ],
   [
@@ -64,7 +64,7 @@ const cases = [
       'einschliesslich deines Feedbacks',
       'Deine Nachrichten zu lesen und dir per E-Mail zu antworten',
       'innerhalb von 30 Tagen nach der Löschung deines Kontos endgültig gelöscht',
-      'Verwaltung der Nachrichten aus „Eine Idee? Ein Problem?“ (Nachricht, E-Mail, Plattform, App-Version)',
+      'Verwaltung der Nachrichten aus „Eine Idee? Ein Problem?“ (Nachricht, E-Mail, Plattform, App-Version, Ausgangsbildschirm)',
     ],
   ],
   [
@@ -82,7 +82,7 @@ const cases = [
       'feedback inviato incluso',
       'Leggere i tuoi messaggi e risponderti via email',
       "cancellato definitivamente entro 30 giorni dall'eliminazione del tuo account",
-      "gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, email, piattaforma, versione dell'app)",
+      "gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, email, piattaforma, versione dell'app, schermata di partenza)",
     ],
   ],
 ] as const;
