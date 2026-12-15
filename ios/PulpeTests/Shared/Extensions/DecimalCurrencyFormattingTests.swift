@@ -43,55 +43,6 @@ struct DecimalCurrencyFormattingTests {
         #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
     }
 
-    // MARK: - asCompactCHF — CHF suffix position
-
-    @Test func asCompactCHF_placesCHFAfterAmount() {
-        let formatted = Decimal(5000).asCompactCHF
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
-    }
-
-    @Test func asCompactCHF_doesNotPrefixCHF() {
-        let formatted = Decimal(5000).asCompactCHF
-        #expect(!formatted.hasPrefix("CHF"), "CHF must not appear before amount, got: \(formatted)")
-    }
-
-    @Test func asCompactCHF_wholeNumberOmitsDecimals() {
-        let formatted = Decimal(1500).asCompactCHF
-        #expect(!formatted.contains(".00"), "Whole numbers should not show .00, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"))
-    }
-
-    @Test func asCompactCHF_fractionalRoundsToWholeNumber() {
-        guard let value = Decimal(string: "1234.56") else {
-            Issue.record("Failed to create Decimal from valid string")
-            return
-        }
-        let formatted = value.asCompactCHF
-        #expect(formatted.contains("1235") || formatted.contains("1\u{2019}235"),
-                "Expected rounded amount, got: \(formatted)")
-        #expect(!formatted.contains("."), "Should not contain decimals, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"))
-    }
-
-    @Test func asCompactCHF_negativeWholeNumber() {
-        let formatted = Decimal(-500).asCompactCHF
-        #expect(formatted.contains("-"), "Expected minus sign, got: \(formatted)")
-        #expect(formatted.contains("500"), "Expected amount digits, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
-    }
-
-    @Test func asCompactCHF_negativeFractionalRounds() {
-        guard let value = Decimal(string: "-1234.56") else {
-            Issue.record("Failed to create Decimal from valid string")
-            return
-        }
-        let formatted = value.asCompactCHF
-        #expect(formatted.contains("-"), "Expected minus sign, got: \(formatted)")
-        #expect(formatted.contains("1235") || formatted.contains("1\u{2019}235"),
-                "Expected rounded amount, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
-    }
-
     // MARK: - Optional asCHF
 
     @Test func optionalAsCHF_nilReturnsFallback() {
@@ -112,39 +63,48 @@ struct DecimalCurrencyFormattingTests {
         #expect(!formatted.contains("CHF"), "asAmount should not include currency, got: \(formatted)")
     }
 
-    // MARK: - asAdaptiveCurrency — 0 or 2 decimals (PUL-329)
-    //
-    // The withdrawal picker's balance must match the webapp's '1.0-2': no forced
-    // decimals on a round value, both once the value carries cents, never one.
+    // MARK: - One adaptive policy (PUL-406): cents only when there are some, all or nothing
 
-    @Test func asAdaptiveCurrency_roundBalanceOmitsDecimals() {
-        let formatted = Decimal(5500).asAdaptiveCurrency(.chf)
-        #expect(
-            !formatted.contains(".") && !formatted.contains(","),
-            "Expected no decimals on a round balance, got: \(formatted)"
-        )
-        #expect(containsSwissGroupingSeparator(formatted), "Expected Swiss apostrophe grouping, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
+    @Test(arguments: [
+        ("50", "50 CHF"),
+        ("50.5", "50.50 CHF"),
+        ("1960.5", "1\u{2019}960.50 CHF"),
+        ("3675.02", "3\u{2019}675.02 CHF"),
+        ("0.3", "0.30 CHF"),
+        ("0", "0 CHF"),
+        ("-500", "-500 CHF"),
+        ("-1234.5", "-1\u{2019}234.50 CHF"),
+        // Decided at the cent: a float residue reads as its cents, a sub-cent one as nothing.
+        ("112.22999999999999", "112.23 CHF"),
+        ("50.001", "50 CHF"),
+        ("49.999", "50 CHF"),
+    ])
+    func asCurrency_chf_showsCentsOnlyWhenThereAreSome(value: String, expected: String) throws {
+        let amount = try #require(Decimal(string: value))
+        #expect(amount.asCurrency(.chf) == expected)
     }
 
-    @Test func asAdaptiveCurrency_residueKeepsTwoDecimals() {
-        guard let value = Decimal(string: "112.22999999999999") else {
-            Issue.record("Failed to create Decimal from valid string")
-            return
-        }
-        let formatted = value.asAdaptiveCurrency(.chf)
-        #expect(formatted.contains("112.23") || formatted.contains("112,23"),
-                "Expected the residue rounded to 2 decimals, got: \(formatted)")
-        #expect(formatted.hasSuffix("CHF"), "Expected CHF after amount, got: \(formatted)")
+    @Test func asCurrency_eur_keepsItsLocaleAndShowsCentsOnlyWhenThereAreSome() throws {
+        #expect(Decimal(50).asCurrency(.eur) == "50 €")
+        #expect(try #require(Decimal(string: "50.5")).asCurrency(.eur) == "50,50 €")
+
+        let thousands = try #require(Decimal(string: "1234.5")).asCurrency(.eur)
+        #expect(thousands.hasSuffix("234,50 €"), "Expected two decimals, got: \(thousands)")
+        #expect(!containsSwissGroupingSeparator(thousands))
     }
 
-    @Test func asAdaptiveCurrency_singleCentDigitStillShowsTwoDecimals() {
-        guard let value = Decimal(string: "1960.5") else {
-            Issue.record("Failed to create Decimal from valid string")
-            return
-        }
-        let formatted = value.asAdaptiveCurrency(.chf)
-        #expect(formatted.contains("960.50"), "Expected two decimals, never one, got: \(formatted)")
+    @Test func asAmount_isTheSamePolicyWithoutTheSymbol() throws {
+        #expect(Decimal(1500).asAmount(for: .chf) == "1\u{2019}500")
+        #expect(try #require(Decimal(string: "12.5")).asAmount(for: .chf) == "12.50")
+    }
+
+    @Test func signs_areDecidedAtTheCent() throws {
+        let subCent = try #require(Decimal(string: "-0.001"))
+        #expect(subCent.asMinusSignedCurrency(.chf) == "0 CHF")
+        #expect(subCent.asSignedInlineCurrency(.chf) == "+0\u{00A0}CHF")
+        #expect(subCent.asSignedCurrency(.chf, for: .expense) == "0 CHF")
+        #expect(subCent.asArithmeticSignedCurrency(.chf) == "0 CHF")
+        #expect(try #require(Decimal(string: "0.3")).asArithmeticSignedCurrency(.chf) == "+0.30 CHF")
     }
 
     // MARK: - asSignedAmount (no currency code)

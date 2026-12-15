@@ -46,34 +46,14 @@ enum Formatters {
         .replacingOccurrences(of: "'", with: swissGroupingSeparator)
     }
 
-    /// Thread-safe cache for currency formatters
-    nonisolated(unsafe) private static let formatterCache = NSCache<NSString, NumberFormatter>()
-
-    /// Returns a cached NumberFormatter for the given currency
-    static func currencyFormatter(for currency: SupportedCurrency, wholeNumber: Bool = false) -> NumberFormatter {
-        let key = "\(currency.rawValue)_\(wholeNumber)" as NSString
-        if let cached = formatterCache.object(forKey: key) {
-            return cached
-        }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency.rawValue
-        formatter.locale = locale(for: currency)
-        formatter.maximumFractionDigits = wholeNumber ? 0 : 2
-        if currency == .chf {
-            formatter.groupingSeparator = swissGroupingSeparator
-        }
-        formatterCache.setObject(formatter, forKey: key)
-        return formatter
-    }
-
-    /// Thread-safe cache for plain decimal formatters used by `Decimal.asAmount` /
-    /// `Decimal.asCompactAmount`. Locale drives the decimal separator; for CHF we
-    /// override the grouping separator to the canonical U+2019 apostrophe.
+    /// Thread-safe cache for plain decimal formatters used by `Decimal.asAmount`.
+    /// Locale drives the decimal separator; for CHF we override the grouping
+    /// separator to the canonical U+2019 apostrophe.
     nonisolated(unsafe) private static let amountFormatterCache = NSCache<NSString, NumberFormatter>()
 
     /// Returns a cached decimal NumberFormatter for displaying amounts without a currency symbol.
-    /// `wholeNumber: true` rounds to integer (used by `asCompactAmount`).
+    /// Fixed precision: 2 decimals, or none with `wholeNumber: true`. A displayed amount
+    /// goes through `Decimal.asAmount`, which picks one of the two at the cent.
     static func amountFormatter(for currency: SupportedCurrency, wholeNumber: Bool = false) -> NumberFormatter {
         let key = "\(currency.rawValue)_\(wholeNumber)" as NSString
         if let cached = amountFormatterCache.object(forKey: key) {
@@ -97,8 +77,6 @@ enum Formatters {
         amountFormatterCache.setObject(formatter, forKey: key)
         return formatter
     }
-
-    static let chfCompact: NumberFormatter = currencyFormatter(for: .chf)
 
     /// Thread-safe cache for amount-input formatters used to prefill editable
     /// amount fields. Locale follows the field's currency (CHF → fr_CH, EUR → fr_FR).

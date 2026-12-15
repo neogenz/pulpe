@@ -328,7 +328,7 @@ private struct SavingsGoalWithdrawalPicker: View {
         Menu {
             ForEach(options) { option in
                 savingsGoalPickerButton(
-                    title: "\(option.name) · \(option.availableAmount.asAdaptiveCurrency(option.currency))",
+                    title: "\(option.name) · \(option.availableAmount.asCurrency(option.currency))",
                     isSelected: option.goalId == selection
                 ) {
                     selection = option.goalId
@@ -352,8 +352,8 @@ private struct SavingsGoalWithdrawalPicker: View {
             if let remainingAmount = state.remainingAmount {
                 Text(
                     "\(selectedOption.name) · "
-                        + "\(selectedOption.availableAmount.asAdaptiveCurrency(selectedOption.currency)) → "
-                        + remainingAmount.asAdaptiveCurrency(selectedOption.currency)
+                        + "\(selectedOption.availableAmount.asCurrency(selectedOption.currency)) → "
+                        + remainingAmount.asCurrency(selectedOption.currency)
                 )
                 .font(PulpeTypography.footnote)
                 .foregroundStyle(Color.onSurfaceVariant)

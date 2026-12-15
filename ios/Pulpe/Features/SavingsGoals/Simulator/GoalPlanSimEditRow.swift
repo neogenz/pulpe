@@ -45,7 +45,7 @@ struct GoalPlanSimEditRow: View {
             Text("\(Formatters.monthName(for: simMonth.month.month)) \(String(simMonth.month.year))")
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.textPrimary)
-            Text("→ \(simMonth.simulatedCumulative.asCompactCurrency(currency))")
+            Text("→ \(simMonth.simulatedCumulative.asCurrency(currency))")
                 .font(PulpeTypography.labelMedium)
                 .monospacedDigit()
                 .foregroundStyle(Color.textTertiary)

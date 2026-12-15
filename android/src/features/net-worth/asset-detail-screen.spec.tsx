@@ -236,11 +236,9 @@ describe("the detail of an element (PUL-379)", () => {
     await open(COMPTE_COURANT);
 
     expect(await screen.findByText("Compte courant")).toBeTruthy();
-    expect(screen.getByLabelText("Comptes 9’420.00 CHF")).toBeTruthy();
+    expect(screen.getByLabelText("Comptes 9’420 CHF")).toBeTruthy();
     expect(
-      screen.getByText(
-        `Ta dernière saisie : 5’000.00 CHF, le 1er${NBSP}novembre`,
-      ),
+      screen.getByText(`Ta dernière saisie : 5’000 CHF, le 1er${NBSP}novembre`),
     ).toBeTruthy();
   });
 
@@ -263,12 +261,12 @@ describe("the detail of an element (PUL-379)", () => {
     await screen.findByText("Salaire");
 
     for (const amount of [
-      "+6’000.00 CHF",
-      "−80.00 CHF",
-      "−1’500.00 CHF",
-      "5’000.00 CHF",
-      "−300.00 CHF",
-      "4’800.00 CHF",
+      "+6’000 CHF",
+      "−80 CHF",
+      "−1’500 CHF",
+      "5’000 CHF",
+      "−300 CHF",
+      "4’800 CHF",
     ]) {
       expect(screen.getByText(amount)).toBeTruthy();
     }
@@ -288,16 +286,16 @@ describe("the detail of an element (PUL-379)", () => {
     await screen.findByText("Salaire");
 
     expect(
-      screen.getByLabelText(`Salaire, 10${NBSP}novembre, +6’000.00 CHF`),
+      screen.getByLabelText(`Salaire, 10${NBSP}novembre, +6’000 CHF`),
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        `Valeur enregistrée, 1er${NBSP}novembre, 5’000.00 CHF`,
+        `Valeur enregistrée, 1er${NBSP}novembre, 5’000 CHF`,
       ),
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        `Assurance, 28${NBSP}octobre, −300.00 CHF, Déjà compris dans ta saisie du 1er${NBSP}novembre`,
+        `Assurance, 28${NBSP}octobre, −300 CHF, Déjà compris dans ta saisie du 1er${NBSP}novembre`,
       ),
     ).toBeTruthy();
     expect(screen.getByLabelText("Retour à Mon patrimoine")).toBeTruthy();
@@ -337,7 +335,7 @@ describe("the detail of an element (PUL-379)", () => {
     expect(historyCalls()).toHaveLength(1);
     await act(async () => mockFocus());
 
-    expect(await screen.findByLabelText("Comptes 9’500.00 CHF")).toBeTruthy();
+    expect(await screen.findByLabelText("Comptes 9’500 CHF")).toBeTruthy();
     expect(screen.queryByText("Restaurant")).toBeNull();
   });
 
@@ -356,7 +354,7 @@ describe("the detail of an element (PUL-379)", () => {
 
     expect(
       await screen.findByLabelText(
-        `Valeur enregistrée, 24${NBSP}novembre, 9’000.00 CHF`,
+        `Valeur enregistrée, 24${NBSP}novembre, 9’000 CHF`,
       ),
     ).toBeTruthy();
     expect(rowTitles().slice(0, 4)).toEqual([
@@ -378,7 +376,7 @@ describe("the detail of an element (PUL-379)", () => {
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        `Valeur enregistrée, 1er${NBSP}novembre, 10’000.00 CHF`,
+        `Valeur enregistrée, 1er${NBSP}novembre, 10’000 CHF`,
       ),
     ).toBeTruthy();
   });
@@ -436,15 +434,15 @@ describe("the detail of an element (PUL-379)", () => {
     await open(CARTE);
 
     expect(
-      await screen.findByLabelText(`Achat, 5${NBSP}novembre, +100.00 CHF`),
+      await screen.findByLabelText(`Achat, 5${NBSP}novembre, +100 CHF`),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText(`Virement, 4${NBSP}novembre, 0.00 CHF`),
+      screen.getByLabelText(`Virement, 4${NBSP}novembre, 0 CHF`),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText(`Remboursement, 3${NBSP}novembre, −200.00 CHF`),
+      screen.getByLabelText(`Remboursement, 3${NBSP}novembre, −200 CHF`),
     ).toBeTruthy();
-    expect(screen.getByLabelText("Comptes 100.00 CHF")).toBeTruthy();
+    expect(screen.getByLabelText("Comptes 100 CHF")).toBeTruthy();
   });
 
   it("CA14 shows each effect in the element's own currency", async () => {
@@ -452,8 +450,8 @@ describe("the detail of an element (PUL-379)", () => {
     pages[`${COMPTE_COURANT}:`] = page(euros, [RESTAURANT, ENTRY_NOV]);
     await open(COMPTE_COURANT);
 
-    expect(await screen.findByText(/^−80,00\s€$/)).toBeTruthy();
-    expect(screen.getByText(/^5\s000,00\s€$/)).toBeTruthy();
+    expect(await screen.findByText(/^−80\s€$/)).toBeTruthy();
+    expect(screen.getByText(/^5\s000\s€$/)).toBeTruthy();
   });
 
   it("CA19 shows « Courses » once per period, both under the same id", async () => {
@@ -475,15 +473,15 @@ describe("the detail of an element (PUL-379)", () => {
     await open(COMPTE_COURANT);
 
     expect(
-      await screen.findByLabelText(`Courses, 4${NBSP}novembre, −280.00 CHF`),
+      await screen.findByLabelText(`Courses, 4${NBSP}novembre, −280 CHF`),
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
-        `Courses, 28${NBSP}octobre, −120.00 CHF, Déjà compris dans ta saisie du 1er${NBSP}novembre`,
+        `Courses, 28${NBSP}octobre, −120 CHF, Déjà compris dans ta saisie du 1er${NBSP}novembre`,
       ),
     ).toBeTruthy();
     expect(rowTitles().filter((title) => title === "Courses")).toHaveLength(2);
-    expect(screen.getByLabelText("Comptes 9’140.00 CHF")).toBeTruthy();
+    expect(screen.getByLabelText("Comptes 9’140 CHF")).toBeTruthy();
   });
 
   it("CA15 says an archived or unknown element is no longer there", async () => {
@@ -622,12 +620,12 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     monthEndProjection: AssetHistory["monthEndProjection"],
   ) => ({ ...page(current, [ENTRY_NOV]), monthEndProjection });
 
-  it("CA1 shows « Fin novembre : 8’000.00 CHF » beside the value", async () => {
+  it("CA1 shows « Fin novembre : 8’000 CHF » beside the value", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(NOVEMBER);
     await open(COMPTE_COURANT);
 
-    expect(await screen.findByText(`Fin novembre : 8’000.00 CHF`)).toBeTruthy();
-    expect(screen.getByLabelText("Comptes 3’800.00 CHF")).toBeTruthy();
+    expect(await screen.findByText(`Fin novembre : 8’000 CHF`)).toBeTruthy();
+    expect(screen.getByLabelText("Comptes 3’800 CHF")).toBeTruthy();
   });
 
   it("CA1 reads the line with what it assumes", async () => {
@@ -636,7 +634,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
 
     expect(
       await screen.findByLabelText(
-        `Fin novembre : 8’000.00 CHF, si tout se passe comme prévu ce mois-ci`,
+        `Fin novembre : 8’000 CHF, si tout se passe comme prévu ce mois-ci`,
       ),
     ).toBeTruthy();
   });
@@ -645,13 +643,13 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     pages[`${COMPTE_COURANT}:`] = withProjection({ ...NOVEMBER, value: -250 });
     await open(COMPTE_COURANT);
 
-    expect(await screen.findByText(`Fin novembre : −250.00 CHF`)).toBeTruthy();
+    expect(await screen.findByText(`Fin novembre : −250 CHF`)).toBeTruthy();
   });
 
   it("CA6 CA7 shows no line when nothing is to come", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(null);
     await open(COMPTE_COURANT);
-    await screen.findByLabelText("Comptes 3’800.00 CHF");
+    await screen.findByLabelText("Comptes 3’800 CHF");
 
     expect(screen.queryByText(/^Fin /)).toBeNull();
   });
@@ -659,7 +657,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
   it("shows no line when a server without the field answers", async () => {
     pages[`${COMPTE_COURANT}:`] = page(current, [ENTRY_NOV]);
     await open(COMPTE_COURANT);
-    await screen.findByLabelText("Comptes 3’800.00 CHF");
+    await screen.findByLabelText("Comptes 3’800 CHF");
 
     expect(screen.queryByText(/^Fin /)).toBeNull();
   });
@@ -667,7 +665,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
   it("hides the amount like the value while amounts are hidden", async () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(NOVEMBER);
     await open(COMPTE_COURANT);
-    await screen.findByText(`Fin novembre : 8’000.00 CHF`);
+    await screen.findByText(`Fin novembre : 8’000 CHF`);
 
     await act(async () =>
       useAmountVisibility.setState({ areAmountsHidden: true }),
@@ -689,9 +687,7 @@ describe("the month-end projection in the detail (PUL-380)", () => {
     pages[`${COMPTE_COURANT}:`] = withProjection(NOVEMBER);
     await open(COMPTE_COURANT);
 
-    expect(
-      await screen.findByText("End of November: 8’000.00 CHF"),
-    ).toBeTruthy();
+    expect(await screen.findByText("End of November: 8’000 CHF")).toBeTruthy();
   });
 
   it("reads the projection from the first page, like the asset", async () => {
@@ -704,15 +700,15 @@ describe("the month-end projection in the detail (PUL-380)", () => {
       monthEndProjection: { ...NOVEMBER, value: 7900 },
     };
     await open(COMPTE_COURANT);
-    await screen.findByText(`Fin novembre : 8’000.00 CHF`);
+    await screen.findByText(`Fin novembre : 8’000 CHF`);
 
     await act(async () => {
       screen.getByTestId("asset-history").props.onEndReached();
     });
 
     expect(await screen.findByText("Valeur enregistrée")).toBeTruthy();
-    expect(screen.queryByText(`Fin novembre : 7’900.00 CHF`)).toBeNull();
-    expect(screen.getByText(`Fin novembre : 8’000.00 CHF`)).toBeTruthy();
+    expect(screen.queryByText(`Fin novembre : 7’900 CHF`)).toBeNull();
+    expect(screen.getByText(`Fin novembre : 8’000 CHF`)).toBeTruthy();
   });
 });
 

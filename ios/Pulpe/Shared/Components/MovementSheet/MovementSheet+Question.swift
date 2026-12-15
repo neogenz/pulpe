@@ -106,7 +106,7 @@ extension MovementSheet {
             label: line.name,
             style: isSelected ? .selected : .outlined,
             trailing: {
-                Text(AppLocale.string("reste \(max(left, 0).asCompactAmount(for: currency))"))
+                Text(AppLocale.string("reste \(max(left, 0).asAmount(for: currency))"))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount()

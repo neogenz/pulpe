@@ -32,10 +32,10 @@ struct FormattersLocaleSplitTests {
     }
 
     @Test(arguments: SupportedLocale.allCases)
-    func currencyFormatter_neverFollowsTheInterfaceLanguage(_ language: SupportedLocale) {
+    func amountFormatter_neverFollowsTheInterfaceLanguage(_ language: SupportedLocale) {
         let uiLocale = AppLocale.uiLocale(for: language)
 
-        let formatter = Formatters.currencyFormatter(for: .chf)
+        let formatter = Formatters.amountFormatter(for: .chf)
 
         #expect(formatter.locale.identifier == "fr_CH")
         #expect(formatter.locale.identifier != uiLocale.identifier || language == .fr)

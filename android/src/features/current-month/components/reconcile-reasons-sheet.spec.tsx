@@ -85,15 +85,15 @@ it("names the sheet without the amount, and shows each reason with its numbers",
   );
   // Unnormalized: a non-breaking space there would cut the number at a large font.
   expect(
-    view.getByText("home.reconcile.reasons.title:6’000.00 CHF", {
+    view.getByText("home.reconcile.reasons.title:6’000 CHF", {
       normalizer: (text) => text,
     }),
   ).toBeTruthy();
   expect(view.getByTestId("reconcile-reason-card")).toHaveTextContent(
-    /home\.reconcile\.reasons\.cardSample.*350\.00/,
+    /home\.reconcile\.reasons\.cardSample.*350/,
   );
   expect(view.getByTestId("reconcile-reason-partlySpent")).toHaveTextContent(
-    /Courses.*600\.00 CHF.*spent:200\.00 CHF.*left:400\.00 CHF/,
+    /Courses.*600 CHF.*spent:200 CHF.*left:400 CHF/,
   );
   // Silent to TalkBack: found only among hidden elements.
   expect(view.queryByTestId("reconcile-reasons-bar")).toBeNull();
@@ -101,12 +101,12 @@ it("names the sheet without the amount, and shows each reason with its numbers",
     view.getByTestId("reconcile-reasons-bar", { includeHiddenElements: true }),
   ).toBeTruthy();
   expect(view.getByTestId("reconcile-reason-income")).toHaveTextContent(
-    /noteIncome:6’000\.00 CHF.*availableNote:900\.00 CHF\|6’900\.00 CHF/,
+    /noteIncome:6’000 CHF.*availableNote:900 CHF\|6’900 CHF/,
   );
   expect(view.queryByTestId("reconcile-reason-savings")).toBeNull();
 });
 
-it("puts the card's pictures one under the other once half a 393 dp sheet cannot hold « ☑ Habits 350.00 »", async () => {
+it("puts the card's pictures one under the other once half a 393 dp sheet cannot hold « ☑ Habits 350 »", async () => {
   // Half of the card on a 393 dp phone: « Habits » broke at 140.
   const halfCard = 152.5;
   const atNormalSize = await renderSheet().view;
@@ -164,7 +164,7 @@ it("dates the income sample short, as iOS and the web: « 21 nov. »", async () 
   const view = await renderSheet().view;
 
   expect(view.getByTestId("reconcile-reason-income")).toHaveTextContent(
-    /incomeSample:21 nov\..*\+6’000\.00 CHF/,
+    /incomeSample:21 nov\..*\+6’000 CHF/,
   );
 });
 
@@ -177,7 +177,7 @@ it("hands each answer back to the step", async () => {
   expect(view.queryByTestId("reconcile-reason-card")).toBeNull();
 
   await fireEvent.press(
-    view.getByText("home.reconcile.compare.noteIncome:6’000.00 CHF"),
+    view.getByText("home.reconcile.compare.noteIncome:6’000 CHF"),
   );
   await fireEvent.press(
     view.getByText("home.reconcile.reasons.reviewAccounts"),
@@ -201,8 +201,6 @@ it("masks the amounts, the line's name and its bar, the samples kept", async () 
     }),
   ).toBeNull();
   expect(view.getByText("home.reconcile.reasons.title:•••")).toBeTruthy();
-  expect(view.getByTestId("reconcile-reason-card")).toHaveTextContent(
-    /350\.00/,
-  );
-  expect(view.queryByText(/6’000|200\.00|400\.00|600\.00/)).toBeNull();
+  expect(view.getByTestId("reconcile-reason-card")).toHaveTextContent(/350/);
+  expect(view.queryByText(/6’000|200|400|600/)).toBeNull();
 });

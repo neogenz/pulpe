@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount, formatCompactCurrency } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import {
   HeroFigure,
   HeroTile,
@@ -45,11 +45,11 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
       <HeroTileRow>
         <HeroTile
           label={t("netWorth.have")}
-          value={formatCompactCurrency(sections.gross, baseCurrency)}
+          value={formatCurrency(sections.gross, baseCurrency)}
         />
         <HeroTile
           label={t("netWorth.owe")}
-          value={formatCompactCurrency(sections.debtsTotal, baseCurrency)}
+          value={formatCurrency(sections.debtsTotal, baseCurrency)}
         />
       </HeroTileRow>
       <View style={styles.notes}>

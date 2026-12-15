@@ -42,7 +42,7 @@ xcodebuild test -scheme PulpeUITests -destination 'platform=iOS Simulator,name=P
 | Description field | `FormTextField(hint:text:label:accessibilityLabel:focusBinding:field:)` — the last two are required | Manual VStack + Text + FormTextField + overlay |
 | Checked toggle | `CheckedToggle` | Custom Toggle |
 | Error display | `ErrorBanner` | Custom error HStack |
-| Currency formatting | `Decimal.asCurrency(_:)` / `.asCompactCurrency(_:)` | Manual string concatenation, or the `asCHF` shims — the app is multi-currency |
+| Currency formatting | `Decimal.asCurrency(_:)` / `.asAmount(for:)`: cents only when there are some (`50 CHF`, `50.50 CHF`) | Manual string concatenation, a `NumberFormatter` or `.formatted(...)`, or the `asCHF` shims — the app is multi-currency |
 | Sheet presentation | `.standardSheetPresentation()` | Manual `.presentationDetents` + `.presentationBackground` |
 | List row styling | `.listRowCustomStyled()` | `.listRowBackground` + `.listRowInsets` + `.listRowSeparator` |
 | Background | `.pulpeBackground()` / `.pulpeCardBackground()` | Manual `.background(Color.surface)` |

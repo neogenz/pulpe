@@ -415,7 +415,6 @@ export function AssetFormSheet({
           // The field keeps its own text: it starts again when the setting swaps the prefill in « Modifier ». A creation
           // never swaps it, and a new field there would take the focus back from the switch.
           key={isEditing ? String(draft.countsInBudget) : undefined}
-          isProminent
           autoFocus={!isEditing}
           label={t(
             showsBankBreakdown

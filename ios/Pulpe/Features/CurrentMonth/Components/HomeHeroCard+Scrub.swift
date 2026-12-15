@@ -43,7 +43,7 @@ extension HomeHeroCard {
             ? AppLocale.string("Réel le \(day)")
             : AppLocale.string("Estimé le \(day)")
         if amountsHidden { return lead }
-        return AppLocale.string("\(lead) · Prévu \(reading.plan.asCompactCurrency(currency))")
+        return AppLocale.string("\(lead) · Prévu \(reading.plan.asCurrency(currency))")
     }
 
     /// What the hero prints while scrubbing: the real stroke's reading, else the estimate's.

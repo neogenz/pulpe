@@ -45,7 +45,7 @@ struct SeparatedGuideScene: View {
         .onAppear { isPlaying = true }
     }
 
-    private func amount(_ value: Decimal) -> String { value.asCompactAmount(for: currency) }
+    private func amount(_ value: Decimal) -> String { value.asAmount(for: currency) }
 
     private var sentence: String {
         switch step {

@@ -225,7 +225,7 @@ extension GoalPlanApplyRecapSheet {
     }
 
     func signedCurrency(_ amount: Decimal) -> String {
-        let formatted = amount.asAdaptiveCurrency(currency)
+        let formatted = amount.asCurrency(currency)
         return amount > 0 ? "+\(formatted)" : formatted
     }
 

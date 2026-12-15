@@ -140,7 +140,7 @@ struct ForecastSection: View {
     }
 
     private func valueLabel(_ month: MonthlyForecast, isSelected: Bool) -> some View {
-        Text(Decimal(month.availableBalance).asCompactAmount(for: currency))
+        Text(Decimal(month.availableBalance).asAmount(for: currency))
             .font(PulpeTypography.caption2)
             .fontWeight(isSelected ? .bold : .medium)
             .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
@@ -164,6 +164,6 @@ struct ForecastSection: View {
     }
 
     private func amount(_ month: MonthlyForecast) -> String {
-        Decimal(month.availableBalance).asAdaptiveCurrency(currency)
+        Decimal(month.availableBalance).asCurrency(currency)
     }
 }

@@ -140,7 +140,7 @@ struct MonthRecapFindingsTests {
         #expect(findings.map(\.title) == [
             "Épargne versée en entier", "2 prévisions dépassées", "Tout est pointé",
         ])
-        #expect(findings[0].subtitle == "Japon 500.00")
+        #expect(findings[0].subtitle == "Japon 500")
         #expect(findings[1].subtitle == "Courses et Sorties")
         #expect(findings[1].overrun == 60)
         #expect(findings[2].subtitle == "2 mouvements pointés en octobre")

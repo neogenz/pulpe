@@ -274,7 +274,7 @@ final class AssetHistoryModel {
 }
 
 extension AssetMonthEndProjection {
-    /// « Fin novembre : 8’000.00 CHF », signed and formatted as the detail's value.
+    /// « Fin novembre : 8’000 CHF », signed and formatted as the detail's value.
     func label(currency: SupportedCurrency, language: SupportedLocale = AppLocale.current) -> String {
         let (month, amount) = parts(currency: currency, language: language)
         return AppLocale.string("Fin \(month) : \(amount)", locale: AppLocale.uiLocale(for: language))

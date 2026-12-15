@@ -126,7 +126,7 @@ enum AccountReconciliation {
 
     fileprivate static let maxPointingCandidates = 3
 
-    /// Keeps the items that leave the gap nearer zero, even past it (4 600.00 for a 4 570.48 gap
+    /// Keeps the items that leave the gap nearer zero, even past it (4 600 for a 4 570.48 gap
     /// leaves 29.52), closest to settling first, at most three. A stable sort keeps the entries' order between equally close ones.
     fileprivate static func rankByRemainingGap<Item>(
         gap: Decimal, entries: [(Item, Decimal)]

@@ -7,7 +7,11 @@ import {
 
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 
-import { buildAdjustmentPayload, buildComparison } from "./reconciliation";
+import {
+  buildAdjustmentPayload,
+  buildComparison,
+  plain,
+} from "./reconciliation";
 
 jest.mock("pulpe-shared", () => {
   const actual = jest.requireActual("pulpe-shared");
@@ -498,5 +502,13 @@ describe("buildComparison", () => {
         }),
       ).toMatchObject({ screen: "salaryEarly", nextPayDay: 25 });
     });
+  });
+});
+
+describe("plain", () => {
+  it("shows a sample's centimes only when it has some, in the currency's separators", () => {
+    expect(plain(890, "CHF")).toBe("890");
+    expect(plain(3.8, "CHF")).toBe("3.80");
+    expect(plain(3.8, "EUR")).toBe("3,80");
   });
 });

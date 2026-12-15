@@ -136,27 +136,27 @@ struct NetWorthSectionsTests {
     @Test func metaLine_saysWhatMovedSinceTheEntry_withItsDate() {
         #expect(livret().movedSinceEntry == 500)
         #expect(livret().metaLine(categoryName: nil, now: now, language: .fr)
-            == "+500.00 CHF depuis ta saisie du 3 novembre")
+            == "+500 CHF depuis ta saisie du 3 novembre")
         #expect(livret().metaLine(categoryName: "Épargne", now: now, language: .fr)
-            == "Épargne · +500.00 CHF depuis ta saisie du 3 novembre")
+            == "Épargne · +500 CHF depuis ta saisie du 3 novembre")
         #expect(livret(inPulpe: true).metaLine(categoryName: nil, now: now, language: .fr)
-            == "+500.00 CHF depuis ta saisie du 3 novembre · à la comparaison")
+            == "+500 CHF depuis ta saisie du 3 novembre · à la comparaison")
     }
 
     @Test func metaLine_signsADropWithTheWebMinus() {
         let drawn = livret(latestValue: 9700)
         #expect(drawn.movedSinceEntry == -300)
         #expect(drawn.metaLine(categoryName: nil, now: now, language: .fr)
-            == "\u{2212}300.00 CHF depuis ta saisie du 3 novembre")
+            == "\u{2212}300 CHF depuis ta saisie du 3 novembre")
     }
 
     @Test func entryOfAnEarlierYear_carriesTheYear() {
         let lastYear = Calendar.current.date(byAdding: .year, value: -1, to: entryDate) ?? entryDate
         let old = livret(recordedAt: lastYear)
         #expect(old.metaLine(categoryName: nil, now: now, language: .fr)
-            == "+500.00 CHF depuis ta saisie du 3 novembre 2025")
+            == "+500 CHF depuis ta saisie du 3 novembre 2025")
         #expect(old.lastEntryCaption(now: now, language: .fr)
-            == "Ta dernière saisie : 10\u{2019}000.00 CHF, le 3 novembre 2025")
+            == "Ta dernière saisie : 10\u{2019}000 CHF, le 3 novembre 2025")
     }
 
     @Test func metaLine_nothingMoved_keepsTheAge() {
@@ -168,17 +168,17 @@ struct NetWorthSectionsTests {
 
     @Test func lastEntryCaption_recallsTheEntry_notTheUpToDateValue() {
         #expect(livret().lastEntryCaption(now: now, language: .fr)
-            == "Ta dernière saisie : 10\u{2019}000.00 CHF, le 3 novembre")
+            == "Ta dernière saisie : 10\u{2019}000 CHF, le 3 novembre")
     }
 
     /// The « Découvert » box follows the up-to-date value, so the entry carries its own sign.
     @Test func lastEntryCaption_signsTheEntry_notTheValue() {
         let overdrawn = livret(latestValue: -600, recordedValue: 400)
-        #expect(overdrawn.lastEntryCaption(now: now, language: .fr) == "Ta dernière saisie : 400.00 CHF, le 3 novembre")
+        #expect(overdrawn.lastEntryCaption(now: now, language: .fr) == "Ta dernière saisie : 400 CHF, le 3 novembre")
 
         let refilled = livret(latestValue: 300, recordedValue: -200)
         #expect(refilled.lastEntryCaption(now: now, language: .fr)
-            == "Ta dernière saisie : \u{2212}200.00 CHF, le 3 novembre")
+            == "Ta dernière saisie : \u{2212}200 CHF, le 3 novembre")
     }
 
     @Test func togglingACardFoldsItThenUnfoldsIt_leavingTheOthers() {

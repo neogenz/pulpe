@@ -209,7 +209,7 @@ struct SavingsGoalFormSheet: View {
                 .foregroundStyle(Color.textPrimary)
             Spacer(minLength: DesignTokens.Spacing.sm)
             TextField(
-                Decimal.zero.asAmount(for: currency),
+                Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00",
                 value: value,
                 format: .number.precision(.fractionLength(0...2))
             )
