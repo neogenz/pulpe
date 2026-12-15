@@ -38,22 +38,30 @@ struct WidgetPointingService: Sendable {
         return await ClientKeyManager.shared.resolveClientKey() != nil
     }
 
-    func point(id: String, origin: WidgetToPointItem.Origin) async throws {
+    /// `checked` is the state the tap asks for, so a stale widget never undoes a line pointed elsewhere.
+    func point(id: String, origin: WidgetToPointItem.Origin, checked: Bool) async throws {
         guard await hasAccess(),
               let cache = coordinator.load(),
               cache.toPoint.contains(where: { $0.id == id && $0.origin == origin })
         else { return }
 
-        let isChecked: Bool
-        switch origin {
-        case .forecast: isChecked = try await budgetLines.toggleCheck(id: id).isChecked
-        case .movement: isChecked = try await transactions.toggleCheck(id: id).isChecked
-        }
+        var isChecked = try await toggle(id: id, origin: origin)
+        // The server only toggles: a line already pointed on the web before the widget caught up
+        // comes back unpointed, so a second call puts back what the tap meant.
+        if isChecked != checked { isChecked = try await toggle(id: id, origin: origin) }
 
         // Reloaded after the server call: a sync that landed meanwhile must not be overwritten.
-        let latest = coordinator.load() ?? cache
+        guard let latest = coordinator.load() else { return }
         coordinator.save(latest.settingPointed(id: id, isChecked: isChecked))
         reloadWidget("CurrentMonthWidget")
-        notificationCenter.post(name: .widgetItemPointed, object: nil)
+        // The observers touch main-actor stores, and an intent runs off the main thread.
+        await MainActor.run { notificationCenter.post(name: .widgetItemPointed, object: nil) }
+    }
+
+    private func toggle(id: String, origin: WidgetToPointItem.Origin) async throws -> Bool {
+        switch origin {
+        case .forecast: return try await budgetLines.toggleCheck(id: id).isChecked
+        case .movement: return try await transactions.toggleCheck(id: id).isChecked
+        }
     }
 }

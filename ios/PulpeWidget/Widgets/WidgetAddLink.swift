@@ -7,7 +7,11 @@ struct WidgetAddLink: View {
     var body: some View {
         Link(destination: DeepLinks.addExpense) {
             WidgetAddDisc()
-                .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                .frame(
+                    width: DesignTokens.TapTarget.minimum,
+                    height: DesignTokens.TapTarget.minimum,
+                    alignment: .trailing
+                )
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("Noter une dépense")
@@ -20,6 +24,8 @@ struct WidgetAddLink: View {
 struct WidgetAddRow: View {
     var title: LocalizedStringKey = "Noter une dépense"
     var isLink = true
+    /// The disc's own height by default: the medium widget has no room for a 44pt row.
+    var minHeight = DesignTokens.Control.addRowDisc
 
     var body: some View {
         if isLink {
@@ -38,8 +44,14 @@ struct WidgetAddRow: View {
                 .lineLimit(1)
             Spacer(minLength: DesignTokens.Spacing.none)
         }
-        .frame(minHeight: DesignTokens.Control.addRowDisc)
+        .frame(minHeight: minHeight)
         .contentShape(Rectangle())
+    }
+}
+
+struct WidgetHairline: View {
+    var body: some View {
+        Divider().overlay(Color.outlineVariant)
     }
 }
 

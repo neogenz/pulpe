@@ -76,8 +76,6 @@ struct WidgetDataSyncContentTests {
         )
     }
 
-    // MARK: - upcomingMonths
-
     @Test func upcomingMonths_startsAtCurrentMonthAndCrossesTheYear() throws {
         let budgets = [budget(month: 12, year: 2026, remaining: 42), budget(month: 1, year: 2027)]
 
@@ -110,8 +108,6 @@ struct WidgetDataSyncContentTests {
         #expect(months.last?.month == 12)
         #expect(months.last?.year == 2027)
     }
-
-    // MARK: - toPoint
 
     private func details(
         month: Int = 12,

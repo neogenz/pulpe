@@ -8,8 +8,6 @@ struct MonthData: Identifiable, Sendable {
     let shortName: String
     let available: Decimal?
     let isCurrentMonth: Bool
-    /// A month after the one in progress: without a budget yet, it reads « à créer ».
-    var isFuture = false
 
     /// Returns true if this month has a real budget
     var hasBudget: Bool {
@@ -19,20 +17,17 @@ struct MonthData: Identifiable, Sendable {
 
 struct YearOverviewEntry: TimelineEntry, Sendable {
     let date: Date
-    let year: Int
     let months: [MonthData]
     let hasData: Bool
     let currency: SupportedCurrency
 
     init(
         date: Date,
-        year: Int,
         months: [MonthData],
         hasData: Bool,
         currency: SupportedCurrency = .chf
     ) {
         self.date = date
-        self.year = year
         self.months = months
         self.hasData = hasData
         self.currency = currency
@@ -54,14 +49,12 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
                 year: year,
                 shortName: Formatters.shortMonth.string(from: date).capitalized,
                 available: available,
-                isCurrentMonth: offset == 0,
-                isFuture: offset > 0
+                isCurrentMonth: offset == 0
             )
         }
 
         return YearOverviewEntry(
             date: Date(),
-            year: calendar.component(.year, from: Date()),
             months: months,
             hasData: true
         )
@@ -83,7 +76,6 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
 
         return YearOverviewEntry(
             date: Date(),
-            year: currentYear,
             months: months,
             hasData: false
         )

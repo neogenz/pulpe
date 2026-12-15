@@ -99,12 +99,23 @@ struct CurrentMonthWidgetView: View {
                 VStack(spacing: DesignTokens.Spacing.none) {
                     ForEach(items) { item in
                         WidgetToPointRow(item: item, currency: entry.currency)
+                            .frame(maxHeight: .infinity)
+                        if item.id != items.last?.id { WidgetHairline() }
+                    }
+                    // Empty slots keep each line where a full list puts it, so a short list
+                    // does not spread over the widget.
+                    ForEach(items.count..<limit, id: \.self) { _ in
+                        Color.clear.frame(maxHeight: .infinity)
                     }
                 }
-                .padding(.top, DesignTokens.Spacing.xs)
-                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(maxHeight: .infinity)
             }
-            WidgetAddRow()
+            WidgetHairline()
+            WidgetAddRow(
+                minHeight: family == .systemLarge
+                    ? DesignTokens.TapTarget.minimum
+                    : DesignTokens.Control.addRowDisc
+            )
         }
     }
 
@@ -116,8 +127,8 @@ struct CurrentMonthWidgetView: View {
                 Text("À pointer")
             }
         }
-        .font(PulpeTypography.rowTitle)
-        .foregroundStyle(Color.textPrimary)
+        .font(PulpeTypography.metricLabel)
+        .foregroundStyle(Color.textSecondary)
         .lineLimit(1)
         .invalidatableContent()
     }
@@ -137,8 +148,9 @@ struct CurrentMonthWidgetView: View {
             )
     }
 
+    /// Planned savings withdrawals count in « À pointer » but cannot be pointed from the widget.
     private var allPointed: some View {
-        Text("Tout est pointé")
+        Text(entry.toPointCount == 0 ? "Tout est pointé" : "Pointe le reste dans l'app")
             .font(PulpeTypography.captionRegular)
             .foregroundStyle(Color.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)

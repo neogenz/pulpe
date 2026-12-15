@@ -54,7 +54,10 @@ struct AppStateProtectedDeepLinkTests {
         sut.handleEnterBackground()
         now.set(Date(timeIntervalSince1970: 30))
         sut.prepareForForeground()
+        // Face ID runs after the foreground pass has consumed the background date.
+        sut.sessionLifecycleCoordinator.clearBackgroundDate()
 
+        #expect(!sut.sessionLifecycleCoordinator.isBackgroundLockRequired)
         #expect(sut.isRestoringSession)
         #expect(!sut.canOpenProtectedDeepLink)
     }

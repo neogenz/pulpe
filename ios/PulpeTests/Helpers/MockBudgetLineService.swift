@@ -16,6 +16,8 @@ final class MockBudgetLineService: BudgetLineServicing {
     var deleteError: Error?
     var postponeError: Error?
     var stubbedToggle: BudgetLine?
+    /// Answers in turn before `stubbedToggle`, for a flow that toggles the same line twice.
+    var stubbedToggles: [BudgetLine] = []
     var toggleError: Error?
     private(set) var toggledIds: [String] = []
 
@@ -44,6 +46,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     func toggleCheck(id: String) async throws -> BudgetLine {
         if let toggleError { throw toggleError }
         toggledIds.append(id)
+        if !stubbedToggles.isEmpty { return stubbedToggles.removeFirst() }
         return stubbedToggle ?? TestDataFactory.createBudgetLine(id: id)
     }
 

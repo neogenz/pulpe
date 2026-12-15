@@ -14,17 +14,21 @@ struct PointItemIntent: LiveActivityIntent {
     @Parameter(title: "Origine")
     var origin: String
 
+    @Parameter(title: "Pointé")
+    var checked: Bool
+
     init() {}
 
     init(item: WidgetToPointItem) {
         itemId = item.id
         origin = item.origin.rawValue
+        checked = !item.isChecked
     }
 
     func perform() async throws -> some IntentResult {
         #if !WIDGET_EXTENSION
         if let origin = WidgetToPointItem.Origin(rawValue: origin) {
-            try await WidgetPointingService().point(id: itemId, origin: origin)
+            try await WidgetPointingService().point(id: itemId, origin: origin, checked: checked)
         }
         #endif
         return .result()

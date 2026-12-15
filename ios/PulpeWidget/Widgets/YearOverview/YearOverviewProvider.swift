@@ -44,8 +44,7 @@ struct YearOverviewProvider: TimelineProvider {
                 year: budget.year,
                 shortName: budget.shortMonthName,
                 available: budget.available,
-                isCurrentMonth: budget.month == todayPeriod.month && budget.year == todayPeriod.year,
-                isFuture: (budget.year, budget.month) > (todayPeriod.year, todayPeriod.month)
+                isCurrentMonth: budget.month == todayPeriod.month && budget.year == todayPeriod.year
             )
         }
 
@@ -53,7 +52,6 @@ struct YearOverviewProvider: TimelineProvider {
 
         return YearOverviewEntry(
             date: cache.lastUpdated,
-            year: todayPeriod.year,
             months: months,
             hasData: true,
             currency: cache.currency

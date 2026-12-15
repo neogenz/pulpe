@@ -49,10 +49,12 @@ struct WidgetPointingTests {
         seedCache()
         budgetLines.stubbedToggle = TestDataFactory.createBudgetLine(id: "rent", isChecked: true)
         let notified = LockedBox<Int>(0)
-        let token = center.addObserver(forName: .widgetItemPointed, object: nil, queue: nil) { _ in notified.set(1) }
+        let token = center.addObserver(forName: .widgetItemPointed, object: nil, queue: nil) { _ in
+            notified.set(Thread.isMainThread ? 1 : -1)
+        }
         defer { center.removeObserver(token) }
 
-        try await makeSUT().point(id: "rent", origin: .forecast)
+        try await makeSUT().point(id: "rent", origin: .forecast, checked: true)
 
         #expect(budgetLines.toggledIds == ["rent"])
         let saved = try cache()
@@ -66,7 +68,7 @@ struct WidgetPointingTests {
         seedCache()
         transactions.stubbedToggle = TestDataFactory.createTransaction(id: "coffee", isChecked: true)
 
-        try await makeSUT().point(id: "coffee", origin: .movement)
+        try await makeSUT().point(id: "coffee", origin: .movement, checked: true)
 
         #expect(transactions.toggledIds == ["coffee"])
         #expect(budgetLines.toggledIds.isEmpty)
@@ -77,11 +79,25 @@ struct WidgetPointingTests {
         seedCache(checked: ["rent"])
         budgetLines.stubbedToggle = TestDataFactory.createBudgetLine(id: "rent", isChecked: false)
 
-        try await makeSUT().point(id: "rent", origin: .forecast)
+        try await makeSUT().point(id: "rent", origin: .forecast, checked: false)
 
         let saved = try cache()
         #expect(saved.toPoint.first { $0.id == "rent" }?.isChecked == false)
         #expect(saved.toPointCount == 23)
+    }
+
+    @Test func lineAlreadyPointedElsewhere_staysPointed() async throws {
+        seedCache()
+        budgetLines.stubbedToggles = [
+            TestDataFactory.createBudgetLine(id: "rent", isChecked: false),
+            TestDataFactory.createBudgetLine(id: "rent", isChecked: true)
+        ]
+
+        try await makeSUT().point(id: "rent", origin: .forecast, checked: true)
+
+        #expect(budgetLines.toggledIds == ["rent", "rent"])
+        #expect(try cache().toPoint.first { $0.id == "rent" }?.isChecked == true)
+        #expect(try cache().toPointCount == 21)
     }
 
     @Test func serverError_leavesTheCacheAndThrows() async throws {
@@ -89,7 +105,7 @@ struct WidgetPointingTests {
         budgetLines.toggleError = URLError(.badServerResponse)
 
         await #expect(throws: URLError.self) {
-            try await makeSUT().point(id: "rent", origin: .forecast)
+            try await makeSUT().point(id: "rent", origin: .forecast, checked: true)
         }
 
         #expect(try cache().toPointCount == 22)
@@ -100,7 +116,7 @@ struct WidgetPointingTests {
     @Test func unknownId_doesNothing() async throws {
         seedCache()
 
-        try await makeSUT().point(id: "gone", origin: .forecast)
+        try await makeSUT().point(id: "gone", origin: .forecast, checked: true)
 
         #expect(budgetLines.toggledIds.isEmpty)
         #expect(try cache().toPointCount == 22)
@@ -109,7 +125,7 @@ struct WidgetPointingTests {
     @Test func withoutSessionOrClientKey_makesNoCall() async throws {
         seedCache()
 
-        try await makeSUT(hasAccess: false).point(id: "rent", origin: .forecast)
+        try await makeSUT(hasAccess: false).point(id: "rent", origin: .forecast, checked: true)
 
         #expect(budgetLines.toggledIds.isEmpty)
         #expect(try cache().toPointCount == 22)

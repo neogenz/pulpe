@@ -9,20 +9,22 @@ struct WidgetToPointRow: View {
     let currency: SupportedCurrency
     /// The small widget stacks the amount under the name for want of width.
     var stacksAmount = false
+    @Environment(\.redactionReasons) private var redactionReasons
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        // Stacked, the circle sits on the name's first line instead of floating mid-block.
+        HStack(alignment: stacksAmount ? .top : .center, spacing: DesignTokens.Spacing.xs) {
             Button(intent: PointItemIntent(item: item)) {
                 circle
-                    .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                    .frame(
+                        width: DesignTokens.TapTarget.minimum,
+                        height: DesignTokens.TapTarget.minimum,
+                        alignment: stacksAmount ? .top : .center
+                    )
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(
-                item.isChecked
-                    ? AppLocale.string("Dépointer \(item.name)")
-                    : AppLocale.string("Pointer \(item.name)")
-            )
+            .accessibilityLabel(pointLabel)
 
             if stacksAmount {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
@@ -46,6 +48,16 @@ struct WidgetToPointRow: View {
         // The 44pt target centres the 28pt circle; pulled back so the circle lines up with
         // the widget's text margin.
         .padding(.leading, (DesignTokens.Checkbox.size - DesignTokens.TapTarget.minimum) / 2)
+    }
+
+    /// Locked, the name is redacted on screen and must not be spoken either.
+    private var pointLabel: String {
+        if redactionReasons.contains(.privacy) {
+            return item.isChecked ? AppLocale.string("Dépointer") : AppLocale.string("Pointer")
+        }
+        return item.isChecked
+            ? AppLocale.string("Dépointer \(item.name)")
+            : AppLocale.string("Pointer \(item.name)")
     }
 
     /// Unpointed: a 2pt ring. Pointed: the green disc with its check, full opacity.

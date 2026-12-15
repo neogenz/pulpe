@@ -6,6 +6,7 @@ import WidgetKit
 struct YearOverviewWidgetView: View {
     var entry: YearOverviewEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.redactionReasons) private var redactionReasons
 
     private var currentMonth: MonthData? {
         entry.months.first { $0.isCurrentMonth } ?? entry.months.first
@@ -48,13 +49,21 @@ struct YearOverviewWidgetView: View {
                     // « Disponible en septembre » runs a few points past the small width; 0.85
                     // keeps it at 11pt, the smallest readable size.
                     .minimumScaleFactor(0.85)
-                amount(month.available, font: PulpeTypography.amountXL)
-                    .minimumScaleFactor(0.6)
+                if month.available != nil {
+                    amount(month.available, font: PulpeTypography.amountXL)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    Text("à créer")
+                        .font(PulpeTypography.rowTitleRegular)
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
             Spacer(minLength: DesignTokens.Spacing.none)
+            let nextRows = rows(entry.months.dropFirst().prefix(3))
             VStack(spacing: DesignTokens.Spacing.xs) {
-                ForEach(rows(entry.months.dropFirst().prefix(3))) { row in
+                ForEach(nextRows) { row in
                     monthRow(row, compact: true)
+                    if row.id != nextRows.last?.id { WidgetHairline() }
                 }
             }
         }
@@ -67,7 +76,7 @@ struct YearOverviewWidgetView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             HStack {
                 Text("Prochains mois")
-                    .font(PulpeTypography.sectionTitle)
+                    .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: DesignTokens.Spacing.sm)
@@ -90,7 +99,8 @@ struct YearOverviewWidgetView: View {
                     .lineLimit(1)
             }
             twoColumns(rows(entry.months.prefix(12)), perColumn: 6)
-            WidgetAddRow()
+            WidgetHairline()
+            WidgetAddRow(minHeight: DesignTokens.TapTarget.minimum)
         }
     }
 
@@ -98,7 +108,7 @@ struct YearOverviewWidgetView: View {
 
     private var title: some View {
         Text("12 prochains mois")
-            .font(PulpeTypography.sectionTitle)
+            .font(PulpeTypography.rowTitle)
             .foregroundStyle(Color.textPrimary)
             .lineLimit(1)
     }
@@ -116,6 +126,7 @@ struct YearOverviewWidgetView: View {
             ForEach(rows) { row in
                 linked(row) { monthRow(row, compact: false) }
                     .frame(maxHeight: .infinity)
+                if row.id != rows.last?.id { WidgetHairline() }
             }
         }
         .frame(maxWidth: .infinity)
@@ -149,10 +160,15 @@ struct YearOverviewWidgetView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(month.shortName) \(month.year)"))
-        .accessibilityValue(
-            month.available.map { Text(verbatim: $0.asCurrency(entry.currency)) } ?? Text("à créer")
-        )
+        .accessibilityValue(spokenAvailable(month))
         .accessibilityAddTraits(month.isCurrentMonth ? .isSelected : [])
+    }
+
+    /// Locked, the amount is redacted on screen and must not be spoken either.
+    private func spokenAvailable(_ month: MonthData) -> Text {
+        guard let available = month.available else { return Text("à créer") }
+        if redactionReasons.contains(.privacy) { return Text(verbatim: "") }
+        return Text(verbatim: available.asCurrency(entry.currency))
     }
 
     /// The month, and under it the year on the first month after the turn of the year: two
@@ -162,7 +178,7 @@ struct YearOverviewWidgetView: View {
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             Text(verbatim: month.shortName)
                 .font(compact ? PulpeTypography.captionRegular : monthFont(month))
-                .foregroundStyle(compact ? Color.textSecondary : Color.textPrimary)
+                .foregroundStyle(month.isCurrentMonth ? Color.textPrimary : Color.textSecondary)
             if row.startsNewYear, !compact {
                 Text(verbatim: String(month.year))
                     .font(PulpeTypography.captionRegular)
