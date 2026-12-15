@@ -7051,28 +7051,6 @@
         }
       }
     },
-    "Affiche les 12 mois de l'année" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeigt die 12 Monate des Jahres"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows the 12 months of the year"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra i 12 mesi dell'anno"
-          }
-        }
-      }
-    },
     "Affiche tous les mois" : {
       "localizations" : {
         "de" : {
@@ -21173,28 +21151,6 @@
         }
       }
     },
-    "Pas de données" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Daten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No data"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun dato"
-          }
-        }
-      }
-    },
     "Pas encore de budget" : {
       "localizations" : {
         "de" : {
@@ -29301,28 +29257,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un viaggio, un appartamento, un cuscinetto di sicurezza… dagli un importo e una data. Pulpe tiene la rotta con te."
-          }
-        }
-      }
-    },
-    "Vue annuelle" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jahresansicht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Year view"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vista annuale"
           }
         }
       }
@@ -41271,29 +41205,6 @@
         }
       }
     },
-    "Disponible par mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbar pro Monat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available per month"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponibile per mese"
-          }
-        }
-      }
-    },
     "à créer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52134,6 +52045,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tasso %@ → %@ non disponibile al momento."
+          }
+        }
+      }
+    },
+    "12 prochains mois" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste 12 Monate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next 12 months"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prossimi 12 mesi"
+          }
+        }
+      }
+    },
+    "Prochains mois" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Monate"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next months"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prossimi mesi"
+          }
+        }
+      }
+    },
+    "Le disponible du mois en cours et des 11 suivants" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Verfügbare dieses Monats und der nächsten 11"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's left this month and the next 11"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il disponibile di questo mese e degli 11 successivi"
+          }
+        }
+      }
+    },
+    "disponible · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verfügbar · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "left · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "disponibile · %@"
           }
         }
       }

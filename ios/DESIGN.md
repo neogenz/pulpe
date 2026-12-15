@@ -434,6 +434,14 @@ families around them.
 - **`SettingsRow`:** 32pt `sunk` tile (radius 9, ink2 glyph), title, ink2 value, chevron. **`PageHeader`:** 34pt bold large title and 15pt ink2 subtitle.
 - **Toast:** white card radius 20, soft shadow, green icon, bold green action.
 
+### Widgets (home screen)
+
+- **Ground:** `surface` behind the whole widget (`pulpeWidgetBackground()`), never the system material, so a widget reads as a Pulpe card in light and dark. Manrope ships in the widget extension: amounts use the same `rowAmount` / `amountXL` as the app.
+- **« 12 prochains mois » (`YearOverviewWidget`):** the current month and the 11 after it, each with its disponible. Small: the current disponible in `amountXL`, then 3 months. Medium: « Prochains mois » (it shows 6) with a 44pt green plus, then 2 columns of 3. Large: « 12 prochains mois », 2 columns of 6, then « Noter une dépense ». Each month leads with an 8pt mark: green disc = current month, `pointRing` ring = budget exists, dashed ring and « à créer » = no budget yet. The first month of a new year carries its year under the name. In medium and large, a month with a budget opens it; the small widget opens the current budget.
+- **« Ajout et pointage » (`CurrentMonthWidget`):** « À pointer · N » with the disponible, then the next lines to point (small 1, medium 2, large 5) with the app's point circle: 28pt `pointRing` ring, green disc with check once pointed, 44pt target. A tap on the circle points the line through `PointItemIntent` without opening Pulpe; elsewhere the medium and large open the budget, the small opens « Noter une dépense ». Incomes keep their `+` as in `PointRow`.
+- **Add row:** 28pt `accentWash` disc with a green plus and the green « Noter une dépense » label (« Noter » in small). A small widget takes no `Link`, so its add row is a label and the widget's own tap opens the sheet.
+- **Amounts stay private:** names and amounts carry `privacySensitive()`, so the system can redact them while the phone is locked.
+
 ### Sheets
 
 - **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal + `padding.lg` top + `padding.xl` bottom. Auto-focuses the first field after 200ms. Always declared with `.standardSheetPresentation()`.
