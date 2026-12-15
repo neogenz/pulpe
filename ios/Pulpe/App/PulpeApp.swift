@@ -309,7 +309,11 @@ struct RootView: View {
             onWhatsNewCheck: { await whatsNewStore.check() },
             onWhatsNewSessionEnded: whatsNewStore.invalidateSession,
             onClientKeyCheckFailed: handleClientKeyCheckFailed,
-            onPendingDeepLink: handlePendingDeepLink
+            onPendingDeepLink: handlePendingDeepLink,
+            onWidgetItemPointed: {
+                currentMonthStore.invalidateCache()
+                BudgetDetailCache.shared.invalidateAll()
+            }
         ))
         .syncCurrencyAnalytics()
         .environment(\.amountsHidden, uiPreferences.amountsHidden)

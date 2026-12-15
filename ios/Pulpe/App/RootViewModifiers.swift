@@ -114,6 +114,7 @@ struct RootViewLifecycle: ViewModifier {
     let onWhatsNewSessionEnded: () -> Void
     let onClientKeyCheckFailed: () -> Void
     let onPendingDeepLink: () -> Void
+    let onWidgetItemPointed: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -123,6 +124,9 @@ struct RootViewLifecycle: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: .clientKeyCheckFailed)) { _ in
                 onClientKeyCheckFailed()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .widgetItemPointed)) { _ in
+                onWidgetItemPointed()
             }
             .onReceive(NotificationCenter.default.publisher(for: .sessionExpired)) { _ in
                 appState.send(.sessionExpired)

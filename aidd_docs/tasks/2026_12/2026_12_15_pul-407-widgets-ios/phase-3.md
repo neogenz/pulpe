@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Pointer depuis le widget, intent exécuté dans l'app

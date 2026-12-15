@@ -122,4 +122,14 @@ struct WidgetDataCache: Codable, Sendable {
         let period = BudgetPeriodCalculator.periodForDate(date, payDayOfMonth: payDayOfMonth)
         return upcomingMonths.filter { ($0.year, $0.month) >= (period.year, period.month) }
     }
+
+    /// The cache with one item pointed or unpointed, the count following it; unchanged for an unknown id.
+    func settingPointed(id: String, isChecked: Bool) -> WidgetDataCache {
+        guard let index = toPoint.firstIndex(where: { $0.id == id }), toPoint[index].isChecked != isChecked
+        else { return self }
+        var updated = self
+        updated.toPoint[index].isChecked = isChecked
+        updated.toPointCount = max(0, toPointCount + (isChecked ? -1 : 1))
+        return updated
+    }
 }
