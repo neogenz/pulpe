@@ -17,6 +17,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
@@ -41,6 +42,9 @@ export class SuggestionController {
   @Post()
   @SkipClientKey()
   @HttpCode(HttpStatus.CREATED)
+  // 5 req/hour: requests sent at the same instant all read the same daily
+  // count, so only this per-user cap stops a burst from opening many tickets.
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
   @ApiOperation({
     summary: 'Send an idea, a problem or a question to the maker',
   })

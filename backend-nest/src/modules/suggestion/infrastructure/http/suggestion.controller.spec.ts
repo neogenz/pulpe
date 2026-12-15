@@ -7,7 +7,9 @@ import {
   it,
 } from 'bun:test';
 import { type INestApplication, VersioningType } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ClsService } from 'nestjs-cls';
 import { ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
@@ -61,14 +63,22 @@ const post = (body: unknown, token = 'user-token') =>
     .set('Authorization', `Bearer ${token}`)
     .send(body as object);
 
-beforeAll(async () => {
-  repository = new InMemorySuggestionRepository(now);
+async function createApp(
+  suggestions: InMemorySuggestionRepository,
+  withThrottler = false,
+): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
+    imports: withThrottler
+      ? [ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 200 }])]
+      : [],
     controllers: [SuggestionController],
     providers: [
+      ...(withThrottler
+        ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
+        : []),
       SubmitSuggestionUseCase,
       AuthGuard,
-      { provide: SUGGESTION_REPOSITORY, useValue: repository },
+      { provide: SUGGESTION_REPOSITORY, useValue: suggestions },
       {
         provide: LINEAR_ISSUE_PORT,
         useValue: new FakeLinearIssue(async () => null),
@@ -89,11 +99,17 @@ beforeAll(async () => {
     ],
   }).compile();
 
-  app = moduleRef.createNestApplication();
-  app.enableVersioning({ type: VersioningType.URI });
-  app.setGlobalPrefix('api');
-  app.useGlobalPipes(new ZodValidationPipe());
-  await app.init();
+  const nestApp = moduleRef.createNestApplication();
+  nestApp.enableVersioning({ type: VersioningType.URI });
+  nestApp.setGlobalPrefix('api');
+  nestApp.useGlobalPipes(new ZodValidationPipe());
+  await nestApp.init();
+  return nestApp;
+}
+
+beforeAll(async () => {
+  repository = new InMemorySuggestionRepository(now);
+  app = await createApp(repository);
 });
 
 beforeEach(() => {
@@ -156,5 +172,37 @@ describe('POST /api/v1/suggestions', () => {
 
     expect(response.status).toBe(400);
     expect(repository.rows).toEqual([]);
+  });
+});
+
+describe('POST /api/v1/suggestions in a burst', () => {
+  it('lets five parallel requests through and refuses the sixth', async () => {
+    const suggestions = new InMemorySuggestionRepository(now);
+    // A slow count lets all six requests read "0 sent today" before any row
+    // lands, which is what a real burst does to the daily limit.
+    const countSince = suggestions.countSince.bind(suggestions);
+    suggestions.countSince = async (userId, since) => {
+      const sent = await countSince(userId, since);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return sent;
+    };
+    const throttledApp = await createApp(suggestions, true);
+    try {
+      const statuses = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          request(throttledApp.getHttpServer())
+            .post('/api/v1/suggestions')
+            .set('Authorization', 'Bearer user-token')
+            .send(validBody)
+            .then((response) => response.status),
+        ),
+      );
+
+      expect(statuses.filter((status) => status === 201)).toHaveLength(5);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(1);
+      expect(suggestions.rows).toHaveLength(5);
+    } finally {
+      await throttledApp.close();
+    }
   });
 });

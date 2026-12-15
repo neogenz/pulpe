@@ -55,7 +55,8 @@ export class SubmitSuggestionUseCase {
     }
 
     // Counted in the table, not by the in-memory throttler, so a deploy does
-    // not reset it. Two parallel requests can both pass at 4: harmless.
+    // not reset it. Parallel requests all read the same count: the per-route
+    // throttle on the controller caps such a burst.
     const sentToday = await this.repository.countSince(
       user.id,
       startOfZurichDay(this.clock()),
