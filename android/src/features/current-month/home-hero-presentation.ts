@@ -1,10 +1,7 @@
 import type { BalanceTrajectory, SupportedCurrency } from "pulpe-shared";
 import type { TranslateOptions } from "i18n-js";
 
-import {
-  formatAdaptiveCurrency,
-  formatCompactCurrency,
-} from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
 
 import { chartProjection, showsTrendLabel } from "./balance-chart-scale";
@@ -130,9 +127,9 @@ export function rhythmSentence(
     );
   }
   return t("home.hero.rhythm.pace", {
-    amount: formatCompactCurrency(landing / 100, currency),
+    amount: formatCurrency(landing / 100, currency),
     date,
-    planned: formatCompactCurrency(planned / 100, currency),
+    planned: formatCurrency(planned / 100, currency),
   });
 }
 
@@ -156,19 +153,19 @@ export function chartAccessibilityLabel(
   const real = trajectory.real[trajectory.real.length - 1]?.balance ?? 0;
   const spoken = [
     t("home.hero.chart.accessibility.plannedAvailable", {
-      amount: formatAdaptiveCurrency(trajectory.plannedAvailable, currency),
+      amount: formatCurrency(trajectory.plannedAvailable, currency),
     }),
     t("home.hero.chart.accessibility.plannedEnd", {
-      amount: formatAdaptiveCurrency(trajectory.plannedBalance, currency),
+      amount: formatCurrency(trajectory.plannedBalance, currency),
     }),
     t("home.hero.chart.accessibility.realToday", {
-      amount: formatAdaptiveCurrency(real, currency),
+      amount: formatCurrency(real, currency),
     }),
   ];
   if (showsTrendLabel(trajectory)) {
     spoken.push(
       t("home.hero.chart.accessibility.trend", {
-        amount: formatCompactCurrency(trajectory.trend, currency),
+        amount: formatCurrency(trajectory.trend, currency),
       }),
     );
   }

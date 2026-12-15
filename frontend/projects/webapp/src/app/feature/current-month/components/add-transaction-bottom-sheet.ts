@@ -41,34 +41,42 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
   ],
   template: `
     <div class="flex flex-col gap-4 pb-6" pulpeBlurOnVisibilityResume>
+      <!-- The mirror of the actions row below: handle, title and close button stay
+           in reach while the form scrolls. -2 and pt-2 cancel the container's own
+           8px top padding, so no scrolled content shows above this strip. -->
       <div
-        class="w-9 h-1 bg-outline-variant rounded-sm mx-auto mt-3 mb-2"
-      ></div>
+        class="sticky -top-2 z-10 -mt-2 flex flex-col gap-4 bg-surface-container-low pt-2"
+      >
+        <div
+          class="w-9 h-1 bg-outline-variant rounded-sm mx-auto mt-3 mb-2"
+        ></div>
 
-      <div class="flex justify-between items-center gap-4">
-        <div class="min-w-0">
-          <h2
-            [id]="titleId"
-            class="text-title-large text-on-surface m-0 [text-wrap:balance]"
+        <div class="flex justify-between items-center gap-4">
+          <div class="min-w-0">
+            <h2
+              [id]="titleId"
+              class="text-title-large text-on-surface m-0 [text-wrap:balance]"
+            >
+              {{
+                'currentMonth.addTransactionTitle'
+                  | transloco
+                    : {
+                        nature:
+                          'transactionKindIndefinite.' + form.kind()
+                          | transloco,
+                      }
+              }}
+            </h2>
+          </div>
+          <button
+            matIconButton
+            (click)="close()"
+            [disabled]="isPersisting()"
+            [attr.aria-label]="'currentMonth.addTransactionClose' | transloco"
           >
-            {{
-              'currentMonth.addTransactionTitle'
-                | transloco
-                  : {
-                      nature:
-                        'transactionKindIndefinite.' + form.kind() | transloco,
-                    }
-            }}
-          </h2>
+            <mat-icon>close</mat-icon>
+          </button>
         </div>
-        <button
-          matIconButton
-          (click)="close()"
-          [disabled]="isPersisting()"
-          [attr.aria-label]="'currentMonth.addTransactionClose' | transloco"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
       </div>
 
       <pulpe-add-transaction-form

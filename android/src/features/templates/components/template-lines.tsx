@@ -13,7 +13,7 @@ import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { SPACING } from "@/core/ui/theme";
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 
@@ -91,10 +91,7 @@ export function TemplateLines({
           <SectionHeader
             title={t(`templates.sections.${section.kind}`)}
             count={section.lines.length}
-            // Compact: the section total restates the summary above, which
-            // rounds — printing centimes here made one number look like two.
-            // The lines below keep theirs; they are edited.
-            subtitle={formatCompactCurrency(section.total, currency)}
+            subtitle={formatCurrency(section.total, currency)}
           />
 
           <LedgerCard>{section.lines.map(row)}</LedgerCard>

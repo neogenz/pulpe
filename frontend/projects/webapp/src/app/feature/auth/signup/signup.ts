@@ -34,6 +34,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { OAuthProviderButton } from '@app/pattern/oauth-provider';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 import { OnboardingProgress } from '@ui/onboarding-progress';
@@ -60,6 +61,7 @@ function containsPattern(pattern: RegExp, errorKey: string) {
     MatDividerModule,
     RouterLink,
     OAuthProviderButton,
+    EntryHeader,
     ErrorAlert,
     LoadingButton,
     OnboardingProgress,
@@ -80,16 +82,10 @@ function containsPattern(pattern: RegExp, errorKey: string) {
 
       <pulpe-onboarding-progress class="mt-4 mb-7" [currentStep]="1" />
 
-      <div class="text-center mb-8">
-        <h1
-          class="text-headline-large md:text-display-small font-bold text-on-surface mb-2 leading-tight"
-        >
-          {{ 'auth.signup.title' | transloco }}
-        </h1>
-        <p class="text-body-large text-on-surface-variant">
-          {{ 'auth.signup.subtitle' | transloco }}
-        </p>
-      </div>
+      <pulpe-entry-header
+        [title]="'auth.signup.title' | transloco"
+        [subtitle]="'auth.signup.subtitle' | transloco"
+      />
 
       <div class="flex flex-col gap-3">
         <pulpe-oauth-provider-button
@@ -240,14 +236,12 @@ function containsPattern(pattern: RegExp, errorKey: string) {
       <div class="text-center mt-6">
         <p class="text-body-medium text-on-surface-variant">
           {{ 'auth.signup.alreadyAccount' | transloco }}
-          <button
-            matButton
-            color="primary"
-            class="ml-1"
+          <a
             [routerLink]="['/', ROUTES.LOGIN]"
+            class="pulpe-inline-signin ml-1"
           >
             {{ 'auth.signup.signin' | transloco }}
-          </button>
+          </a>
         </p>
       </div>
     </div>

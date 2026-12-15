@@ -43,7 +43,7 @@ struct MovementImpact: Equatable {
     }
 
     /// The block read in one line, for a list that announces what a choice does: the verdict, then
-    /// each account that moves. « ton disponible baisse de 80.00 · Chantier Dupont : 20 000 → 19 920 ».
+    /// each account that moves. « ton disponible baisse de 80 · Chantier Dupont : 20 000 → 19 920 ».
     /// `hidesAmounts` keeps the words and the account names, and says « Montant masqué » for the figure.
     func announcement(
         currency: SupportedCurrency, startsSentence: Bool = false, hidesAmounts: Bool = false
@@ -68,7 +68,7 @@ struct MovementImpact: Equatable {
         return ([lowered] + lines).joined(separator: " · ")
     }
 
-    /// The impact block's caption: « Ton disponible baisse de 80.00 ».
+    /// The impact block's caption: « Ton disponible baisse de 80 ».
     func title(currency: SupportedCurrency) -> String {
         let step = abs(delta).asAmount(for: currency)
         return switch tone {

@@ -32,7 +32,7 @@ struct CountedSectionHeader: View {
 
             // Total amount (optional)
             if let total = totalAmount {
-                Text(total.asArithmeticSignedCompactCurrency(userSettingsStore.currency))
+                Text(total.asArithmeticSignedCurrency(userSettingsStore.currency))
                     .font(PulpeTypography.labelLarge)
                     .monospacedDigit()
                     .foregroundStyle(totalColor)
@@ -41,7 +41,7 @@ struct CountedSectionHeader: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityValue(totalAmount?.asArithmeticSignedCompactCurrency(userSettingsStore.currency) ?? "")
+        .accessibilityValue(totalAmount?.asArithmeticSignedCurrency(userSettingsStore.currency) ?? "")
     }
 }
 

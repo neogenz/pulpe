@@ -47,7 +47,7 @@ struct SpreadOccurrenceRow: View {
     private var amountView: some View {
         if occurrence.transactionCount > 0 {
             // Réalisé : consommé en avant, prévu barré, un seul symbole. Les deux
-            // nombres en 2 décimales (ligne) — un prévu 24.99 ne doit jamais
+            // nombres au centime, sans arrondi au franc — un prévu 24.99 ne doit jamais
             // s'afficher barré "25" à côté d'un réalisé 24.99.
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
                 Text(occurrence.consumed.asAmount(for: currency))

@@ -10,7 +10,8 @@ import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { Transaction, TransactionKind } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { SectionHeader } from '@ui/section-header/section-header';
+import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { StateCard } from '@ui/state-card/state-card';
@@ -20,11 +21,14 @@ import {
 } from '@ui/transaction-display';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { ListSettleDirective } from '@ui/list-settle';
 
 @Component({
   selector: 'pulpe-dashboard-recent-transactions',
+  hostDirectives: [ListSettleDirective],
   imports: [
-    AppCurrencyPipe,
+    SectionHeader,
+    Amount,
     DatePipe,
     MatButtonModule,
     MatIconModule,
@@ -38,69 +42,48 @@ import { TranslocoPipe } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <!-- Same recipe as the twin card and as dashboard-next-month: gap-3 on
-           the row, min-w-0 on the text so it can give, shrink-0 on the button
-           so it cannot.
-           Below 360px the row stops being a row. Giving the column somewhere to
-           shrink only moved the overflow: the column gave, the wrapper inside it
-           kept min-width:auto, and "Transactions" — one unbreakable 103px word —
-           ran 36px under its own button at 320px, which is the width WCAG 1.4.10
-           Reflow asks for (400% zoom on a 1280 screen). Truncating would have
-           cost the label; there is simply no arrangement where a 161px button
-           and a title share 288px, so below that the button takes its own line. -->
-      <div
-        class="mb-4 px-1 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
+      <pulpe-section-header
+        class="mb-4"
+        icon="receipt_long"
+        [title]="'currentMonth.recentTransactionsTitle' | transloco"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <div
-            class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-          >
-            <mat-icon aria-hidden="true">receipt_long</mat-icon>
-          </div>
-          <div>
-            <h2
-              class="text-title-medium font-bold text-on-surface leading-tight"
-            >
-              {{ 'currentMonth.recentTransactionsTitle' | transloco }}
-            </h2>
-            <!-- Suppressed on an empty month, the way the forecasts card next
+        <!-- Suppressed on an empty month, the way the forecasts card next
                  to it already is: "0 ce mois" restated, in smaller type, the
                  "Rien de noté ce mois" panel twenty pixels below it, and two
                  cards built from one recipe answered the same emptiness two
                  different ways. -->
-            @if (totalCount() > 0) {
-              <p
-                class="text-body-small text-on-surface-variant font-medium mt-0.5"
-              >
-                <!-- The count of rows on screen used to lead this line, in the
+        @if (totalCount() > 0) {
+          <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
+            <!-- The count of rows on screen used to lead this line, in the
                      same "X sur Y" shape the two neighbouring cards use for
                      progress — so "1 sur 1 ce mois" read as work finished
                      rather than as a list of one. How many rows are drawn is
                      something the reader can see; how many the month holds is
                      not. -->
-                {{
-                  'currentMonth.recentTransactionsSubtitle'
-                    | transloco: { total: totalCount() }
-                }}
-              </p>
-            }
-          </div>
-        </div>
-        <!-- shrink-0 for the reason spelled out on the twin card: this header
+            {{
+              'currentMonth.recentTransactionsSubtitle'
+                | transloco: { total: totalCount() }
+            }}
+          </p>
+        }
+
+        <ng-container ngProjectAs="[action]">
+          <!-- shrink-0 for the reason spelled out on the twin card: this header
              is the same recipe, and its title is only shorter today. The label
              here is the longer of the two, so it is the one with least room to
              lose before it wraps inside a fixed-height button. -->
-        <button
-          matButton
-          class="shrink-0"
-          [attr.aria-label]="
-            'currentMonth.viewTransactionsInBudget' | transloco
-          "
-          (click)="viewBudget.emit()"
-        >
-          {{ 'currentMonth.viewTransactions' | transloco }}
-        </button>
-      </div>
+          <button
+            matButton
+            class="shrink-0"
+            [attr.aria-label]="
+              'currentMonth.viewTransactionsInBudget' | transloco
+            "
+            (click)="viewBudget.emit()"
+          >
+            {{ 'currentMonth.viewTransactions' | transloco }}
+          </button>
+        </ng-container>
+      </pulpe-section-header>
 
       <div class="bg-surface-container-low rounded-3xl py-3 px-3 flex-1">
         @if (transactions().length > 0) {
@@ -109,7 +92,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
               <!-- No hover tint: nothing in this row is clickable at all, so
                    the highlight was pure invitation to a click that goes
                    nowhere. Same reason as the forecasts list beside it. -->
-              <div class="flex items-center gap-3 p-3 rounded-2xl">
+              <div
+                class="flex items-center gap-3 p-3 rounded-2xl"
+                animate.enter="pulpe-item-enter"
+              >
                 <div
                   class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                   [class]="kindClasses(tx.kind)"
@@ -120,7 +106,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
                 </div>
                 <div class="flex-1 min-w-0">
                   <p
-                    class="text-body-medium font-medium text-on-surface truncate ph-no-capture"
+                    class="text-body-medium font-medium text-on-surface line-clamp-2 text-pretty sm:line-clamp-none sm:truncate ph-no-capture"
                   >
                     {{ tx.name }}
                   </p>
@@ -153,7 +139,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
                        the money went. Same two lines as the forecasts list
                        twenty pixels away, which already got this right. -->
                   <span class="sr-only">{{ tx.kind | transactionLabel }}</span>
-                  {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                  <pulpe-amount [value]="tx.amount" [currency]="currency()" />
                 </span>
               </div>
             }

@@ -40,7 +40,7 @@
     [attr.aria-label]="'savingsGoals.deletion.summaryLabel' | transloco"
     data-testid="goal-deletion-summary"
   >
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.templateSummary' | transloco }}
       </p>
@@ -48,11 +48,13 @@
         {{ currentImpact.summary.templateLineCount }}
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
-        {{ currentImpact.summary.templateLineTotal | appCurrency: data.currency
-        : '1.0-0' }}
+        <pulpe-amount
+          [value]="currentImpact.summary.templateLineTotal"
+          [currency]="data.currency"
+        />
       </p>
     </div>
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.budgetSummary' | transloco: { lines:
         currentImpact.summary.budgetLineCount } }}
@@ -61,11 +63,13 @@
         {{ currentImpact.summary.budgetCount }}
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
-        {{ currentImpact.summary.budgetLineTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        <pulpe-amount
+          [value]="currentImpact.summary.budgetLineTotal"
+          [currency]="data.currency"
+        />
       </p>
     </div>
-    <div class="rounded-xl bg-surface-container px-3 py-2">
+    <div class="rounded-panel bg-surface-container px-3 py-2">
       <p class="text-label-small text-on-surface-variant">
         {{ 'savingsGoals.deletion.transactionSummary' | transloco }}
       </p>
@@ -73,13 +77,15 @@
         {{ currentImpact.summary.transactionCount }}
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
-        {{ currentImpact.summary.transactionTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        <pulpe-amount
+          [value]="currentImpact.summary.transactionTotal"
+          [currency]="data.currency"
+        />
       </p>
     </div>
     @if (currentImpact.withdrawals.length > 0) {
     <div
-      class="rounded-xl bg-surface-container px-3 py-2"
+      class="rounded-panel bg-surface-container px-3 py-2"
       data-testid="goal-deletion-summary-withdrawals"
     >
       <p class="text-label-small text-on-surface-variant">
@@ -89,8 +95,10 @@
         {{ currentImpact.summary.withdrawalCount }}
       </p>
       <p class="ph-no-capture text-body-small tabular-nums">
-        {{ -currentImpact.summary.withdrawalTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        <pulpe-amount
+          [value]="-currentImpact.summary.withdrawalTotal"
+          [currency]="data.currency"
+        />
       </p>
     </div>
     }
@@ -131,7 +139,7 @@
   }
 
   <div
-    class="min-h-32 flex-1 overflow-y-auto rounded-xl border border-outline-variant p-3"
+    class="min-h-32 flex-1 overflow-y-auto rounded-panel border border-outline-variant p-3"
     role="region"
     tabindex="0"
     [attr.aria-label]="
@@ -164,7 +172,7 @@
             </span>
           </span>
           <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-            {{ line.amount | appCurrency: data.currency : '1.2-2' }}
+            <pulpe-amount [value]="line.amount" [currency]="data.currency" />
           </span>
         </li>
         }
@@ -186,7 +194,7 @@
               {{ line.name }}
             </span>
             <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-              {{ line.amount | appCurrency: data.currency : '1.2-2' }}
+              <pulpe-amount [value]="line.amount" [currency]="data.currency" />
             </span>
           </div>
           @if (line.transactions.length > 0) {
@@ -201,7 +209,10 @@
                 {{ transaction.name }}
               </span>
               <span class="ph-no-capture shrink-0 tabular-nums">
-                {{ transaction.amount | appCurrency: data.currency : '1.2-2' }}
+                <pulpe-amount
+                  [value]="transaction.amount"
+                  [currency]="data.currency"
+                />
               </span>
             </li>
             }
@@ -216,7 +227,7 @@
 
   @if (currentImpact.withdrawals.length > 0) {
   <section
-    class="shrink-0 rounded-xl bg-surface-container-low p-3"
+    class="shrink-0 rounded-panel bg-surface-container-low p-3"
     data-testid="goal-deletion-withdrawals"
   >
     <h3 class="text-title-medium">
@@ -241,7 +252,10 @@
           </span>
         </span>
         <span class="ph-no-capture shrink-0 text-body-medium tabular-nums">
-          {{ -withdrawal.amount | appCurrency: data.currency : '1.2-2' }}
+          <pulpe-amount
+            [value]="-withdrawal.amount"
+            [currency]="data.currency"
+          />
         </span>
       </li>
       }
@@ -254,8 +268,10 @@
         class="ph-no-capture shrink-0 font-medium tabular-nums"
         data-testid="goal-deletion-withdrawals-total"
       >
-        {{ -currentImpact.summary.withdrawalTotal | appCurrency: data.currency :
-        '1.0-0' }}
+        <pulpe-amount
+          [value]="-currentImpact.summary.withdrawalTotal"
+          [currency]="data.currency"
+        />
       </span>
     </p>
   </section>

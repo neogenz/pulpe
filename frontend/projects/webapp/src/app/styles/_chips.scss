@@ -22,3 +22,12 @@
     );
   }
 }
+
+// Filter chips take the full capsule, like the segmented filter beside them.
+.pulpe-filter-chips {
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: var(--mat-sys-corner-full),
+    )
+  );
+}

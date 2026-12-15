@@ -195,16 +195,16 @@ struct BudgetLinePresentationTests {
     func row_whenPartlySpent_statesTheRemainder() {
         let result = row(amount: 120, allocated: 32)
 
-        #expect(result.subtitle == "Reste 88.00")
+        #expect(result.subtitle == "Reste 88")
         #expect(!result.isOver)
-        #expect(result.amount == "120.00")
+        #expect(result.amount == "120")
     }
 
     @Test("an untouched line states its rhythm, then that it is pointed; an income keeps its +")
     func row_whenUntouched_statesTheRhythm() {
         #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Ponctuel")
         #expect(row(amount: 6200, allocated: 0, kind: .income, isPointed: true).subtitle == "Mensuel · pointé")
-        #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200.00")
+        #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200")
         #expect(row(amount: 80, allocated: 0).progress == nil)
     }
 }

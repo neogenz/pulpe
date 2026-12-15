@@ -78,12 +78,16 @@ describe('BudgetFinancialOverview', () => {
       expect(renderWithRollover(0)).toBeNull();
     });
 
-    it('should stay hidden when a residual rollover rounds to zero', () => {
-      expect(renderWithRollover(0.3)).toBeNull();
-      expect(renderWithRollover(-0.4)).toBeNull();
+    it('should stay hidden when a residual rollover is below a cent', () => {
+      expect(renderWithRollover(0.004)).toBeNull();
+      expect(renderWithRollover(-0.004)).toBeNull();
     });
 
-    it('should round the aria-label amount to match the visible figure', () => {
+    it('should disclose a rollover of a few cents with its cents', () => {
+      expect(renderWithRollover(0.3)).toContain('+0.30');
+    });
+
+    it('should keep the cents in the aria-label amount like the visible figure', () => {
       setTestInput(fixture.componentInstance.rollover, 3800.75);
       fixture.detectChanges();
 
@@ -95,8 +99,7 @@ describe('BudgetFinancialOverview', () => {
         ).getAttribute('aria-label') ?? '';
       const digits = label.replace(/[\s'’]/g, '');
 
-      expect(digits).toContain('3801');
-      expect(digits).not.toContain('3800.75');
+      expect(digits).toContain('3800.75');
       expect(label).toContain('CHF');
     });
 
@@ -195,7 +198,6 @@ describe('BudgetFinancialOverview', () => {
 
     it('localizes a one-cent EUR deficit with a comma', () => {
       setTestInput(fixture.componentInstance.currency, 'EUR');
-      setTestInput(fixture.componentInstance.locale, 'fr-FR');
       setTestInput(fixture.componentInstance.totals, {
         ...DEFICIT_TOTALS,
         remaining: -0.01,

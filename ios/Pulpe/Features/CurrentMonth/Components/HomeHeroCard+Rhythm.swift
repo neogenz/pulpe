@@ -20,8 +20,8 @@ extension HomeHeroCard {
                 ? AppLocale.string("Le \(day), il te restera moins que prévu.")
                 : AppLocale.string("Le \(day), il te restera plus que prévu.")
         }
-        let landed = landing.asCompactCurrency(currency)
-        let expected = planned.asCompactCurrency(currency)
+        let landed = landing.asCurrency(currency)
+        let expected = planned.asCurrency(currency)
         return AppLocale.string("À ce rythme, il te restera \(landed) le \(day) au lieu des \(expected) prévus.")
     }
 }

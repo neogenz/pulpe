@@ -1266,6 +1266,16 @@ Ce qui est **perdu** :
 - Les données du widget sont mises à jour quand l'app passe en arrière-plan
 - Au logout, les données du widget sont effacées et le widget se rafraîchit
 
+### 12.23b Widget — « Noter une dépense » après le verrou
+
+**Workflow** : Être authentifié > Passer l'app en arrière-plan plus de 30 s > Taper le « + » du widget
+
+**Critères** :
+- L'écran du code PIN (ou Face ID) s'affiche seul, sans feuille « Nouvelle dépense » par-dessus
+- Une fois le code saisi (ou Face ID réussi), la feuille « Nouvelle dépense » s'ouvre
+- En arrière-plan depuis moins de 30 s, la feuille s'ouvre directement
+- Fermer la feuille sans enregistrer ne crée aucune dépense
+
 ### 12.24 Course condition : consent recovery key pendant expiration de session
 
 **Workflow** : Avoir accepte le consent recovery key > La generation de cle est en cours (`setupRecoveryKey()`) > La session expire pendant la generation > La generation termine (succes ou erreur)

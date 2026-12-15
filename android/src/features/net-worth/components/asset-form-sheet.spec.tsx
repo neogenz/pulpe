@@ -109,7 +109,7 @@ describe("editing an element after checked lines moved it (PUL-377 CA10)", () =>
 
     expect(
       view.getByText(
-        "Ta dernière saisie : 5’000.00 CHF, le 3\u00a0novembre\u00a02020",
+        "Ta dernière saisie : 5’000 CHF, le 3\u00a0novembre\u00a02020",
       ),
     ).toBeTruthy();
   });
@@ -124,7 +124,7 @@ describe("editing an element after checked lines moved it (PUL-377 CA10)", () =>
     ]);
 
     expect(
-      view.getByText("Ta dernière saisie : −250.00 CHF, le 3 novembre 2020"),
+      view.getByText("Ta dernière saisie : −250 CHF, le 3 novembre 2020"),
     ).toBeTruthy();
   });
 });
@@ -456,7 +456,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
     await fund(view);
 
     expect(
-      view.getByText("Compte courant passera de 5’000.00 à 2’000.00"),
+      view.getByText("Compte courant passera de 5’000 à 2’000"),
     ).toBeTruthy();
   });
 
@@ -520,7 +520,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
       expect(view.getByText(budgetQuestion)).toBeTruthy();
       expect(isChecked(view, "Oui")).toBeFalsy();
       expect(isChecked(view, "Non")).toBeFalsy();
-      expect(view.getByText(yesEffect("3’000.00 CHF"), HIDDEN)).toBeTruthy();
+      expect(view.getByText(yesEffect("3’000 CHF"), HIDDEN)).toBeTruthy();
       expect(
         view.getByText("Ton disponible ne bouge pas", HIDDEN),
       ).toBeTruthy();
@@ -538,7 +538,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
       ).toBe("radiogroup");
       expect(
         view.getByRole("radio", {
-          name: `Oui. ${yesEffect("3’000.00 CHF")}`,
+          name: `Oui. ${yesEffect("3’000 CHF")}`,
         }),
       ).toBeTruthy();
       expect(
@@ -555,7 +555,7 @@ describe("the question « Cet argent est sur un de tes comptes ? » (PUL-393 CA1
         "3500",
       );
 
-      expect(view.getByText(yesEffect("3’500.00 CHF"), HIDDEN)).toBeTruthy();
+      expect(view.getByText(yesEffect("3’500 CHF"), HIDDEN)).toBeTruthy();
     });
 
     it("sends « Oui » with the holder prefilled by the source, and reads the budget through the hook", async () => {
@@ -1019,9 +1019,9 @@ describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
 
     expect(view.getByLabelText(/^À la banque/)).toBeTruthy();
     expect(view.getByText("Dont Chantier Dupont")).toBeTruthy();
-    expect(view.getByText("−20’000.00 CHF")).toBeTruthy();
+    expect(view.getByText("−20’000 CHF")).toBeTruthy();
     expect(view.getByText("Pour ton budget")).toBeTruthy();
-    expect(view.getByText("5’000.00 CHF")).toBeTruthy();
+    expect(view.getByText("5’000 CHF")).toBeTruthy();
   });
 
   it("saves the budget's part of what the bank shows, and nothing while intact", async () => {
@@ -1032,7 +1032,7 @@ describe("« Son argent est sur » and the bank breakdown (PUL-388)", () => {
 
     const { view, onDismiss } = await editOf(COMPTE_COURANT);
     await fireEvent.changeText(view.getByLabelText(/^À la banque/), "26000");
-    expect(view.getByText("6’000.00 CHF")).toBeTruthy();
+    expect(view.getByText("6’000 CHF")).toBeTruthy();
     await fireEvent.press(view.getByText("Enregistrer"));
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());

@@ -615,6 +615,7 @@
     "exportJsonAriaLabel": "Exporter en JSON",
     "exportExcelTooltip": "Exporter tous les budgets en Excel",
     "exportExcelAriaLabel": "Exporter en Excel",
+    "exportMenuAriaLabel": "Exporter les budgets",
     "searchTooltip": "Rechercher dans tes budgets",
     "searchAriaLabel": "Rechercher",
     "addShort": "Ajouter",
@@ -647,6 +648,7 @@
     "allChecked": "Tout est pointé",
     "allCheckedFilterEmpty": "Tout est pointé",
     "allCheckedFilterDescription": "Toutes tes prévisions ont déjà été pointées.",
+    "showAllForecasts": "Tout afficher",
     "checkedSummary": "{{ checked }} sur {{ total }} pointés",
     "accountBalanceLabel": "Solde du compte à ce jour ≈",
     "accountBalance": "{{ amount }}",
@@ -827,7 +829,6 @@
       "income": "à recevoir",
       "saving": "à transférer"
     },
-    "planned": "prévu",
     "spent": {
       "expense": "dépensés",
       "income": "reçu",
@@ -898,7 +899,7 @@
   "template": {
     "createTitle": "Créer un nouveau modèle",
     "limitReached": "Limite de {{ max }} modèles atteinte",
-    "counter": "{{ count }} modèle(s) sur {{ max }} maximum",
+    "counter": "{{ count }} sur {{ max }} modèles",
     "refresh": "Actualiser",
     "addTemplate": "Ajouter un modèle",
     "add": "Ajouter",
@@ -954,7 +955,6 @@
     "newTitle": "Nouveau modèle de budget",
     "backLabel": "Retour à la liste des modèles",
     "creating": "Création en cours...",
-    "countDisplay": "{{ count }}/{{ max }} modèles créés",
     "nameLabel": "Nom du modèle",
     "descriptionLabel": "Description (optionnelle)",
     "descriptionAriaLabel": "Description du modèle (optionnel)",
@@ -1863,8 +1863,6 @@
       "liveDeficitAnnouncement": "Déficit de {{ amount }} {{ currency }} à équilibrer"
     },
     "stepperAriaLabel": "Étape {{ current }} sur {{ total }}",
-    "stepYou": "Toi",
-    "stepYourExpenses": "Tes charges",
     "step1Intro": "Trois infos pour démarrer. On s'occupe du reste.",
     "currencyLabel": "Ta devise",
     "currencyHint": "Modifiable plus tard depuis les paramètres",
@@ -2562,6 +2560,7 @@
   "monthTile": {
     "current": "Actuel",
     "available": "Disponible",
+    "deficit": "Déficit",
     "create": "Créer",
     "availableSuffixAriaLabel": "disponible",
     "createBudgetAriaLabel": "créer un budget"

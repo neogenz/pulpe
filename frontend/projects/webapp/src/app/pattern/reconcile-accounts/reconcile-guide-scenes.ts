@@ -1,19 +1,19 @@
-import { formatNumber } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { GUIDE_GAP, GUIDE_SAMPLE } from './reconcile-guide.model';
+import { formatAmountNumber } from '@ui/amount/amount';
 
 /** What every scene drawing shares: the figures, formatted like the board (bare numbers). */
 abstract class GuideScene {
   readonly #settings = inject(UserSettingsStore);
   protected readonly sample = GUIDE_SAMPLE;
 
-  protected money(value: number, digits = '1.2-2'): string {
+  protected money(value: number): string {
     const { numberLocale } = CURRENCY_CONFIG[this.#settings.currency()];
-    return formatNumber(value, numberLocale, digits);
+    return formatAmountNumber(value, numberLocale);
   }
 }
 
@@ -145,7 +145,7 @@ export const SCENE_BASE_STYLES = `
     <p class="gap-pill rise" style="--i: 4">
       {{
         'currentMonth.reconcile.guide.sample.gap'
-          | transloco: { amount: money(gap, '1.0-0') }
+          | transloco: { amount: money(gap) }
       }}
     </p>
   `,
@@ -162,7 +162,7 @@ export const SCENE_BASE_STYLES = `
         height: 2.125rem;
         border-radius: 50%;
         background: var(--pulpe-amber-container);
-        color: var(--pulpe-amber);
+        color: var(--pulpe-amber-on-container);
         font-weight: 700;
         font-size: 1.25rem;
       }

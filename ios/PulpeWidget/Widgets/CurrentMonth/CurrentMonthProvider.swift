@@ -42,7 +42,9 @@ struct CurrentMonthProvider: TimelineProvider {
             month: currentMonth.month,
             budgetId: currentMonth.id,
             hasData: true,
-            currency: cache.currency
+            currency: cache.currency,
+            toPoint: cache.toPoint,
+            toPointCount: cache.toPointCount
         )
     }
 }

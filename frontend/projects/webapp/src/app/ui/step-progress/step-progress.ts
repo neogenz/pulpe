@@ -19,12 +19,12 @@ export interface ProgressStep {
 
     @media (prefers-reduced-motion: no-preference) {
       .journey-connector-complete {
-        animation: journey-progress-in 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: journey-progress-in 500ms var(--pulpe-ease-emphasized) both;
       }
 
       .journey-current-marker {
         animation: journey-current-settle 420ms 100ms
-          cubic-bezier(0.16, 1, 0.3, 1) both;
+          var(--pulpe-ease-emphasized) both;
       }
     }
 

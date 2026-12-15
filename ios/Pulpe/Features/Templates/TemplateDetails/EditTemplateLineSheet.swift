@@ -197,7 +197,7 @@ struct EditTemplateLineSheet: View {
         }
     }
 
-    /// « avant 150.00 », once the amount moves.
+    /// « avant 150 », once the amount moves.
     private var beforeCaption: String? {
         guard let amount, amount != initialAmount else { return nil }
         return AppLocale.string("avant \(initialAmount.asAmount(for: inputCurrency))")

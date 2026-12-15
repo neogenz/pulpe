@@ -708,7 +708,7 @@ describe("with Mon patrimoine", () => {
     await fireEvent.changeText(card, "500");
     await fireEvent.changeText(added, "2000");
 
-    expect(view.getByTestId("reconcile-total")).toHaveTextContent(/1’500\.00/);
+    expect(view.getByTestId("reconcile-total")).toHaveTextContent(/1’500/);
     await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
     await fireEvent.press(view.getByText("home.reconcile.compare.finish"));
 
@@ -890,14 +890,12 @@ it("adds free rows, totals « J'ai » minus « Je dois » live and keeps an over
     view.getByLabelText("home.reconcile.accounts.amountOf:Carte"),
     "300",
   );
-  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/700\.00/);
-  expect(
-    view.getByText(/accounts\.breakdown:1’000\.00 CHF\|300\.00 CHF/),
-  ).toBeTruthy();
+  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/700/);
+  expect(view.getByText(/accounts\.breakdown:1’000 CHF\|300 CHF/)).toBeTruthy();
 
   // The side control moves a row from one side to the other.
   await fireEvent.press(view.getAllByText("home.reconcile.accounts.owe")[0]);
-  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/−1’300\.00/);
+  expect(view.getByTestId("reconcile-total")).toHaveTextContent(/−1’300/);
 
   await fireEvent.press(
     view.getByLabelText("home.reconcile.accounts.remove:Carte"),
@@ -1110,9 +1108,7 @@ describe("step 2", () => {
     await settle(true);
 
     expect(view.getByTestId("reconcile-compared-before")).toBeTruthy();
-    expect(
-      view.getByText("home.reconcile.compare.found:60.00 CHF"),
-    ).toBeTruthy();
+    expect(view.getByText("home.reconcile.compare.found:60 CHF")).toBeTruthy();
     expect(view.getByText("busy:false")).toBeTruthy();
 
     const settlePharmacie = deferredCheck();
@@ -1188,9 +1184,9 @@ describe("step 2", () => {
     );
 
     expect(view.getByTestId("reconcile-compared-before")).toHaveTextContent(
-      /1’050\.00/,
+      /1’050/,
     );
-    expect(view.getByTestId("reconcile-in-pulpe")).toHaveTextContent(/970\.00/);
+    expect(view.getByTestId("reconcile-in-pulpe")).toHaveTextContent(/970/);
   });
 
   it("says so when a check is refused, and strikes nothing through", async () => {
@@ -1240,9 +1236,7 @@ describe("step 2", () => {
       view.getByText("home.reconcile.compare.noExpenseMatches"),
     );
     expect(
-      view.getByText(
-        "home.reconcile.compare.availableNote:900.00 CHF|780.00 CHF",
-      ),
+      view.getByText("home.reconcile.compare.availableNote:900 CHF|780 CHF"),
     ).toBeTruthy();
 
     await fireEvent.press(view.getByText(NOTE_EXPENSE));
@@ -1292,9 +1286,7 @@ describe("step 2", () => {
       view.getByText("home.reconcile.compare.noteExpense:2.40 CHF"),
     ).toBeTruthy();
     expect(
-      view.getByText(
-        "home.reconcile.compare.availableNote:900.00 CHF|897.60 CHF",
-      ),
+      view.getByText("home.reconcile.compare.availableNote:900 CHF|897.60 CHF"),
     ).toBeTruthy();
   });
 
@@ -1329,7 +1321,7 @@ describe("step 2", () => {
     expect(view.getByText("home.reconcile.compare.leadCard")).toBeTruthy();
 
     await fireEvent.press(
-      view.getByText("home.reconcile.compare.removeOwe:100.00 CHF"),
+      view.getByText("home.reconcile.compare.removeOwe:100 CHF"),
     );
 
     expect(view.getByText(STEP_2)).toBeTruthy();
@@ -1365,11 +1357,11 @@ describe("step 2", () => {
     expect(view.getByTestId("reconcile-found")).toBeTruthy();
 
     await fireEvent.press(
-      view.getByText("home.reconcile.compare.removeOwe:100.00 CHF"),
+      view.getByText("home.reconcile.compare.removeOwe:100 CHF"),
     );
 
     expect(view.getByTestId("reconcile-compared-before")).toHaveTextContent(
-      /1’050\.00/,
+      /1’050/,
     );
     expect(view.queryByTestId("reconcile-found")).toBeNull();
   });
@@ -1415,7 +1407,7 @@ describe("step 2", () => {
         view.getByText("home.reconcile.compare.seeOtherReasons"),
       );
       expect(
-        view.getByText("home.reconcile.reasons.title:3’100.00\u00a0CHF"),
+        view.getByText("home.reconcile.reasons.title:3’100\u00a0CHF"),
       ).toBeTruthy();
 
       // A check elsewhere moves the figure while the sheet is open.
@@ -1429,12 +1421,12 @@ describe("step 2", () => {
         />,
       );
       await fireEvent.press(
-        view.getByText("home.reconcile.compare.noteIncome:3’100.00\u00a0CHF"),
+        view.getByText("home.reconcile.compare.noteIncome:3’100\u00a0CHF"),
       );
       expect(mockCreate.mutate).not.toHaveBeenCalled();
       expect(view.queryByText(/home\.reconcile\.reasons\.title/)).toBeNull();
       expect(view.getByTestId("reconcile-step-heading")).toHaveTextContent(
-        /3’000\.00/,
+        /3’000/,
       );
 
       // Unmoved, the same answer writes the entry once.
@@ -1442,7 +1434,7 @@ describe("step 2", () => {
         view.getByText("home.reconcile.compare.seeOtherReasons"),
       );
       await fireEvent.press(
-        view.getByText("home.reconcile.compare.noteIncome:3’000.00\u00a0CHF"),
+        view.getByText("home.reconcile.compare.noteIncome:3’000\u00a0CHF"),
       );
       expect(mockCreate.mutate).toHaveBeenCalledTimes(1);
       expect(mockCreate.mutate.mock.calls[0][0]).toMatchObject({
@@ -1479,7 +1471,7 @@ describe("step 2", () => {
         />,
       );
       await fireEvent.press(
-        view.getByText("home.reconcile.compare.noteIncome:3’100.00\u00a0CHF"),
+        view.getByText("home.reconcile.compare.noteIncome:3’100\u00a0CHF"),
       );
 
       expect(mockCreate.mutate).not.toHaveBeenCalled();
@@ -1697,7 +1689,7 @@ describe("separated accounts (PUL-391)", () => {
     await fireEvent.press(view.getByTestId("reconcile-separated-choose"));
     expect(view.queryByLabelText(AMOUNT)).toBeNull();
     expect(view.getByText("Chantier Dupont")).toBeTruthy();
-    expect(view.getByText(/20’000\.00/)).toBeTruthy();
+    expect(view.getByText(/20’000/)).toBeTruthy();
     await fireEvent.press(view.getByTestId("reconcile-separated-dupont"));
     await fireEvent.press(view.getByTestId("reconcile-separated-commun"));
     await fireEvent.press(view.getByTestId("reconcile-separated-commun"));
@@ -1721,7 +1713,7 @@ describe("separated accounts (PUL-391)", () => {
       view.getByText("home.reconcile.compare.deduction:Chantier Dupont"),
     ).toBeTruthy();
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
-      /25’000\.00.*20’000\.00.*5’000\.00/,
+      /25’000.*20’000.*5’000/,
     );
     expect(view.queryByText("home.reconcile.compare.onAccounts")).toBeNull();
   });
@@ -1732,7 +1724,7 @@ describe("separated accounts (PUL-391)", () => {
     await choose(view, "dupont", "commun");
     await reachVerdict(view, "25000");
     expect(view.getByTestId("reconcile-step-heading")).toHaveTextContent(
-      "home.reconcile.compare.less:3’000.00 CHF",
+      "home.reconcile.compare.less:3’000 CHF",
     );
 
     await fireEvent.press(view.getByLabelText("android-back"));
@@ -1799,9 +1791,7 @@ describe("separated accounts (PUL-391)", () => {
       />,
     );
     expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
-    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(
-      /17’000\.00/,
-    );
+    expect(view.getByTestId("reconcile-matched")).toHaveTextContent(/17’000/);
   });
 
   it("reads the values again after a pointing with none chosen, for « Oui, le retirer »", async () => {
@@ -2307,7 +2297,7 @@ describe("separated accounts (PUL-391)", () => {
       await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
       expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
-        /gapMatchesOne:Chantier Dupont\|20’000\.00\sCHF/,
+        /gapMatchesOne:Chantier Dupont\|20’000\sCHF/,
       );
       mockNetWorth.refetch.mockClear();
       await fireEvent.press(
@@ -2352,7 +2342,7 @@ describe("separated accounts (PUL-391)", () => {
       await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
 
       expect(view.getByTestId("reconcile-gap-match")).toHaveTextContent(
-        /gapMatchesMany:Chantier Dupont\|20’000\.00\sCHF/,
+        /gapMatchesMany:Chantier Dupont\|20’000\sCHF/,
       );
     });
   });

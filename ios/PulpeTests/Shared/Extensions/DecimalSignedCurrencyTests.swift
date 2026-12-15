@@ -2,7 +2,7 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-@Suite("Decimal asArithmeticSignedCompactCurrency")
+@Suite("Decimal signed currency")
 struct DecimalSignedCurrencyTests {
     @Test func signedInlineCurrency_signsByItsOwnValue() {
         #expect(Decimal(500).asSignedInlineCurrency(.chf).hasPrefix("+500"))
@@ -10,14 +10,14 @@ struct DecimalSignedCurrencyTests {
     }
 
     @Test func minusSignedCurrency_negativeTakesATrueMinus_positiveStaysUnsigned() {
-        #expect(Decimal(-15000).asMinusSignedCurrency(.chf) == "\u{2212}15\u{2019}000.00 CHF")
-        #expect(Decimal(5000).asMinusSignedCurrency(.chf) == "5\u{2019}000.00 CHF")
+        #expect(Decimal(-15000).asMinusSignedCurrency(.chf) == "\u{2212}15\u{2019}000 CHF")
+        #expect(Decimal(5000).asMinusSignedCurrency(.chf) == "5\u{2019}000 CHF")
     }
 
     @Test func minusSignedInlineCurrency_negativeTakesATrueMinus_positiveStaysUnsigned() throws {
         let negative = try #require(Decimal(string: "-1832.48"))
         #expect(negative.asMinusSignedInlineCurrency(.chf) == "\u{2212}1\u{2019}832.48\u{00A0}CHF")
-        #expect(Decimal(5000).asMinusSignedInlineCurrency(.chf) == "5\u{2019}000.00\u{00A0}CHF")
+        #expect(Decimal(5000).asMinusSignedInlineCurrency(.chf) == "5\u{2019}000\u{00A0}CHF")
     }
 
     // MARK: - asSignedCurrency(for:) — kind-driven sign
@@ -76,58 +76,53 @@ struct DecimalSignedCurrencyTests {
         #expect(formatted.hasSuffix("€"))
     }
 
-    // MARK: - asArithmeticSignedCompactCurrency (CHF)
+    // MARK: - asArithmeticSignedCurrency (CHF)
 
-    @Test func arithmeticSignedCompactCurrency_positiveCHF_prependsPlusAndRounds() {
+    @Test func arithmeticSignedCurrency_positiveCHF_prependsPlusAndKeepsCents() {
         let value: Decimal = 1234.56
-        let formatted = value.asArithmeticSignedCompactCurrency(.chf)
+        let formatted = value.asArithmeticSignedCurrency(.chf)
 
-        #expect(formatted.hasPrefix("+"))
-        #expect(formatted.hasSuffix("CHF"))
-        #expect(!formatted.contains("."))
-        #expect(!formatted.contains(","))
-        #expect(containsSwissGroupingSeparator(formatted))
+        #expect(formatted == "+1\u{2019}234.56 CHF")
     }
 
-    @Test func arithmeticSignedCompactCurrency_negativeCHF_prependsMinusAndRounds() {
+    @Test func arithmeticSignedCurrency_negativeCHF_prependsMinusAndKeepsCents() {
         let value: Decimal = -500.8
-        let formatted = value.asArithmeticSignedCompactCurrency(.chf)
+        let formatted = value.asArithmeticSignedCurrency(.chf)
 
-        #expect(formatted.hasPrefix("-"))
-        #expect(formatted.hasSuffix("CHF"))
-        #expect(!formatted.contains("."))
-        #expect(!formatted.contains(","))
+        #expect(formatted == "-500.80 CHF")
     }
 
-    @Test func arithmeticSignedCompactCurrency_zeroCHF_noSignPrefix() {
+    @Test func arithmeticSignedCurrency_roundCHF_omitsDecimals() {
+        #expect(Decimal(1200).asArithmeticSignedCurrency(.chf) == "+1\u{2019}200 CHF")
+    }
+
+    @Test func arithmeticSignedCurrency_zeroCHF_noSignPrefix() {
         let value: Decimal = 0
-        let formatted = value.asArithmeticSignedCompactCurrency(.chf)
+        let formatted = value.asArithmeticSignedCurrency(.chf)
 
         #expect(!formatted.hasPrefix("+"))
         #expect(!formatted.hasPrefix("-"))
         #expect(formatted.hasSuffix("CHF"))
     }
 
-    // MARK: - asArithmeticSignedCompactCurrency (EUR)
+    // MARK: - asArithmeticSignedCurrency (EUR)
 
-    @Test func arithmeticSignedCompactCurrency_positiveEUR_prependsPlusAndUsesEuroSign() {
+    @Test func arithmeticSignedCurrency_positiveEUR_prependsPlusAndUsesEuroSign() {
         let value: Decimal = 1234.56
-        let formatted = value.asArithmeticSignedCompactCurrency(.eur)
+        let formatted = value.asArithmeticSignedCurrency(.eur)
 
         #expect(formatted.hasPrefix("+"))
-        #expect(formatted.hasSuffix("€"))
+        #expect(formatted.hasSuffix("234,56 €"))
         #expect(!formatted.contains("EUR"))
-        #expect(!formatted.contains("."))
-        #expect(!formatted.contains(","))
         #expect(
             !containsSwissGroupingSeparator(formatted),
-            "EUR compact amounts must not use Swiss apostrophe separators"
+            "EUR amounts must not use Swiss apostrophe separators"
         )
     }
 
-    @Test func arithmeticSignedCompactCurrency_negativeEUR_prependsMinusAndUsesEuroSign() {
+    @Test func arithmeticSignedCurrency_negativeEUR_prependsMinusAndUsesEuroSign() {
         let value: Decimal = -500.8
-        let formatted = value.asArithmeticSignedCompactCurrency(.eur)
+        let formatted = value.asArithmeticSignedCurrency(.eur)
 
         #expect(formatted.hasPrefix("-"))
         #expect(formatted.hasSuffix("€"))
@@ -135,34 +130,28 @@ struct DecimalSignedCurrencyTests {
         #expect(!containsSwissGroupingSeparator(formatted))
     }
 
-    // MARK: - asCompactCurrency
+    // MARK: - asCurrency
 
-    @Test func compactCurrency_CHF_usesSwissApostrophe() {
-        let formatted = Decimal(1234).asCompactCurrency(.chf)
+    @Test func currency_CHF_usesSwissApostrophe() {
+        let formatted = Decimal(1234).asCurrency(.chf)
 
         #expect(formatted.hasSuffix("CHF"))
         #expect(containsSwissGroupingSeparator(formatted))
     }
 
-    @Test func compactCurrency_EUR_doesNotUseSwissApostrophe() {
-        let formatted = Decimal(1234).asCompactCurrency(.eur)
+    @Test func currency_EUR_doesNotUseSwissApostrophe() {
+        let formatted = Decimal(1234).asCurrency(.eur)
 
         #expect(!containsSwissGroupingSeparator(formatted))
         #expect(formatted.hasSuffix("€"))
     }
 
-    // MARK: - asCompactAmount(for:) and asAmount(for:)
+    // MARK: - asAmount(for:)
 
-    @Test func compactAmount_CHF_usesSwissApostrophe() {
-        let formatted = Decimal(1234).asCompactAmount(for: .chf)
+    @Test func amount_CHF_usesSwissApostrophe() {
+        let formatted = Decimal(1234).asAmount(for: .chf)
 
         #expect(containsSwissGroupingSeparator(formatted))
-    }
-
-    @Test func compactAmount_EUR_doesNotUseSwissApostrophe() {
-        let formatted = Decimal(1234).asCompactAmount(for: .eur)
-
-        #expect(!containsSwissGroupingSeparator(formatted))
     }
 
     @Test func amount_EUR_doesNotUseSwissApostrophe() {
@@ -185,14 +174,5 @@ struct DecimalSignedCurrencyTests {
 
         #expect(formatted.hasPrefix("-"))
         #expect(containsSwissGroupingSeparator(formatted))
-    }
-
-    // MARK: - asSignedCompactAmount(for:)
-
-    @Test func signedCompactAmount_EUR_doesNotUseSwissApostrophe() {
-        let formatted = Decimal(1234).asSignedCompactAmount(for: .eur)
-
-        #expect(formatted.hasPrefix("+"))
-        #expect(!containsSwissGroupingSeparator(formatted))
     }
 }

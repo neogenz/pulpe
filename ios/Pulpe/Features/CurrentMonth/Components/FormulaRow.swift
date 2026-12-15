@@ -41,12 +41,12 @@ struct FormulaRow: View {
 }
 
 extension Decimal {
-    /// "+6'200.00" / "−4'197.00" / "0.00": a line of a formula, signed by its own value and
+    /// "+6'200" / "−4'197.50" / "0": a line of a formula, signed by its own value and
     /// written without the unit the figure above already carries.
     func asFormulaAmount(for currency: SupportedCurrency) -> String {
         let magnitude = absoluteValue.asAmount(for: currency)
-        if self > 0 { return "+\(magnitude)" }
-        if self < 0 { return "\u{2212}\(magnitude)" }
+        if rounded(2) > 0 { return "+\(magnitude)" }
+        if rounded(2) < 0 { return "\u{2212}\(magnitude)" }
         return magnitude
     }
 }

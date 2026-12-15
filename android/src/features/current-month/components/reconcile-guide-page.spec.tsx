@@ -95,16 +95,14 @@ it("walks the three scenes, title and sentence each, the drawing hidden from Tal
     }
   }
   expect(view.getByText("home.reconcile.guide.start")).toBeTruthy();
-  // Reduce Motion: Pulpe's figure is already 890.00 at first render.
+  // Reduce Motion: Pulpe's figure is already 890 at first render.
   const row = view.getByTestId("reconcile-guide-pulpe-row", {
     includeHiddenElements: true,
   });
   expect(
-    within(row).getByText("890.00", { includeHiddenElements: true }),
+    within(row).getByText("890", { includeHiddenElements: true }),
   ).toBeTruthy();
-  expect(
-    view.queryByText("950.00", { includeHiddenElements: true }),
-  ).toBeNull();
+  expect(view.queryByText("950", { includeHiddenElements: true })).toBeNull();
 });
 
 it("ends once as completed on « Comparer maintenant »", async () => {
@@ -142,17 +140,15 @@ it("leaves the sample figures readable when amounts are hidden", async () => {
   expect(
     view.getByText("home.reconcile.guide.scenes.compare.title"),
   ).toBeTruthy();
-  expect(
-    view.getByText("890.00", { includeHiddenElements: true }),
-  ).toBeTruthy();
+  expect(view.getByText("890", { includeHiddenElements: true })).toBeTruthy();
   expect(view.queryByText("•••", { includeHiddenElements: true })).toBeNull();
 });
 
-it("shows the sample figures with the budget currency's separators, amounts hidden or not", async () => {
+it("shows the sample figures in the budget currency, amounts hidden or not", async () => {
   mockAmountsHidden = true;
   const eur = await open("auto", "EUR");
   expect(
-    eur.view.getByText("890,00", { includeHiddenElements: true }),
+    eur.view.getByText("890", { includeHiddenElements: true }),
   ).toBeTruthy();
   expect(
     eur.view.queryByText("•••", { includeHiddenElements: true }),

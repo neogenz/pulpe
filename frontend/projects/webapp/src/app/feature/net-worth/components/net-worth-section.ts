@@ -10,19 +10,21 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
+import { ListSettleDirective } from '@ui/list-settle';
 
 /** A tonal card of asset rows: one per Type on each side, plus the archives. */
 @Component({
   selector: 'pulpe-net-worth-section',
+  hostDirectives: [ListSettleDirective],
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
     PercentPipe,
     NetWorthAssetRow,
   ],
@@ -74,11 +76,11 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
               >
                 <span
                   class="ph-no-capture whitespace-nowrap text-label-large font-semibold tabular-nums"
-                  [class.amber]="isDebts()"
+                  [class.text-financial-negative]="isDebts()"
                   [class.text-on-surface-variant]="!isDebts()"
                   data-testid="net-worth-section-total"
                 >
-                  {{ total() | appCurrency: baseCurrency() : '1.0-0' }}
+                  <pulpe-amount [value]="total()" [currency]="baseCurrency()" />
                 </span>
                 @if (ownedShare() | percent: '1.0-0'; as share) {
                   <span
@@ -121,9 +123,16 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
         }
       </header>
       @if (!collapsed()) {
-        <ul class="m-0 list-none p-0">
+        <ul
+          class="m-0 list-none p-0"
+          animate.enter="pulpe-item-expand"
+          animate.leave="pulpe-item-collapse"
+        >
           @for (asset of assets(); track asset.id) {
-            <li>
+            <li
+              animate.enter="pulpe-item-enter"
+              animate.leave="pulpe-item-leave"
+            >
               <pulpe-net-worth-asset-row
                 [asset]="asset"
                 [baseCurrency]="baseCurrency()"
@@ -163,9 +172,6 @@ import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
     }
     .section-toggle:focus-visible {
       outline: none;
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })

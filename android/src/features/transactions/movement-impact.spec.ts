@@ -166,7 +166,7 @@ describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
     expect(
       movementImpactContent(t, impact, undefined, "CHF", "expense"),
     ).toMatchObject({
-      title: "Ton disponible baisse de 80.00",
+      title: "Ton disponible baisse de 80",
     });
   });
 

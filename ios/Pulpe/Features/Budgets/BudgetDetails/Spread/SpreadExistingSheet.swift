@@ -259,7 +259,7 @@ struct SpreadExistingSheet: View {
         }
     }
 
-    /// « Les 11 mois suivants prennent 120.00 chacun. Ceux qui manquent sont créés avec ton modèle. »
+    /// « Les 11 mois suivants prennent 120 chacun. Ceux qui manquent sont créés avec ton modèle. »
     private var impactNote: String {
         AppLocale.string("""
             Les \(calculator.selectedCount - 1) mois suivants prennent \(perMonthText) chacun. \

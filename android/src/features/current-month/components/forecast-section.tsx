@@ -9,10 +9,7 @@ import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import {
-  formatAdaptiveCurrency,
-  formatCompactAmount,
-} from "@/core/ui/amount-format";
+import { formatCurrency, formatAmount } from "@/core/ui/amount-format";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
@@ -111,7 +108,7 @@ export function ForecastSection({
           <Text variant="bodyMedium" style={muted}>
             {t("home.realized.forecast.tightest", {
               month: monthName(lowest),
-              amount: formatAdaptiveCurrency(lowest.balance, currency),
+              amount: formatCurrency(lowest.balance, currency),
             })}
           </Text>
 
@@ -120,7 +117,7 @@ export function ForecastSection({
               size="hero"
               tone={selected.balance < 0 ? "overBudget" : "savings"}
             >
-              {formatAdaptiveCurrency(selected.balance, currency)}
+              {formatCurrency(selected.balance, currency)}
             </Amount>
             <Text variant="bodySmall" style={muted}>
               {selected === lowest
@@ -138,11 +135,9 @@ export function ForecastSection({
               hapticSelection();
               setSelectedIndex(index);
             }}
-            label={(forecast) =>
-              formatCompactAmount(forecast.balance, currency)
-            }
+            label={(forecast) => formatAmount(forecast.balance, currency)}
             accessibilityLabel={(forecast) =>
-              `${monthName(forecast)}, ${formatAdaptiveCurrency(forecast.balance, currency)}`
+              `${monthName(forecast)}, ${formatCurrency(forecast.balance, currency)}`
             }
             shortMonthName={shortMonthName}
             tint={tint}
@@ -209,6 +204,8 @@ function Bars({
           <Text
             variant="labelSmall"
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
             style={[TABULAR_DIGITS, { color: ink }, isSelected && styles.bold]}
           >
             {isShown ? label(forecast) : " "}

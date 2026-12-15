@@ -186,6 +186,7 @@ class BudgetTagFilterDialog {
           {{ 'budget.tagFilterLabel' | transloco }}
         </span>
         <mat-chip-listbox
+          class="pulpe-filter-chips"
           multiple
           [attr.aria-label]="'budget.tagFilterAriaLabel' | transloco"
           (change)="onChange($event)"

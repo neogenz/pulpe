@@ -87,7 +87,7 @@ struct ToPointPage: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                (Text(verbatim: balance.asAdaptiveAmount(for: currency))
+                (Text(verbatim: balance.asAmount(for: currency))
                     .font(PulpeTypography.bigAmount)
                     + Text(verbatim: " \(currency.symbol)")
                     .font(PulpeTypography.bigCurrencySuffix)
@@ -99,7 +99,7 @@ struct ToPointPage: View {
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("toPointBalance")
                 if let openingBalance, openingBalance != balance {
-                    Text(verbatim: openingBalance.asAdaptiveAmount(for: currency))
+                    Text(verbatim: openingBalance.asAmount(for: currency))
                         .font(PulpeTypography.rowAmount)
                         .foregroundStyle(Color.textTertiary)
                         .strikethrough()

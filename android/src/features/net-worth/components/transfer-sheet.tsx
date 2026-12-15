@@ -421,7 +421,6 @@ export function TransferSheet({
         ) : (
           <>
             <AmountField
-              isProminent
               autoFocus={!isEditing}
               label={t("netWorth.transfer.amount")}
               amount={draft.amount}

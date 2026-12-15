@@ -12,6 +12,7 @@ import {
   gapMatchingAccounts,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
+  hasCents,
   isSalaryMaybeEarly,
   type MatchedBreakdown,
   matchedBreakdown,
@@ -60,12 +61,13 @@ export function buildAdjustmentPayload(input: {
 /**
  * The sample figures are the story, not the user's data: « Masquer les
  * montants » leaves them be, so they skip the masking formatter and keep its
- * digits and separators (`890.00` in CHF, `890,00` in EUR).
+ * digits and separators (`890` / `3.80` in CHF, `3,80` in EUR).
  */
 export function plain(value: number, currency: SupportedCurrency): string {
+  const digits = hasCents(value) ? 2 : 0;
   return new Intl.NumberFormat(CURRENCY_METADATA[currency].numberLocale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(value);
 }
 

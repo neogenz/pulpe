@@ -51,6 +51,7 @@ import { readNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
+import { Amount } from '@ui/amount/amount';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
 import { valuesNoticeOutcome } from './reconcile-values-notice';
@@ -169,6 +170,7 @@ type Step = 1 | 2;
 @Component({
   selector: 'pulpe-reconcile-accounts-dialog',
   imports: [
+    Amount,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -547,7 +549,7 @@ export class ReconcileAccountsDialog {
           : this.#transloco.translate('apiError.generic'),
         this.#transloco.translate('currentMonth.close'),
         // Top, so the toast stays clear of the full-height dialog's actions.
-        { duration: 5000, verticalPosition: 'top' },
+        { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
       );
       return false;
     }
@@ -787,7 +789,6 @@ export class ReconcileAccountsDialog {
     this.#snackBar.open(
       this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

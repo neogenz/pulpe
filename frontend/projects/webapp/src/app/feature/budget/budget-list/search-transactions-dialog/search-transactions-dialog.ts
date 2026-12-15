@@ -20,15 +20,16 @@ import type { TransactionSearchResult } from 'pulpe-shared';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
 import { StateCard } from '@ui/state-card/state-card';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-search-transactions-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -38,7 +39,6 @@ import { StateCard } from '@ui/state-card/state-card';
     MatProgressSpinnerModule,
     MatSelectModule,
     FormField,
-    AppCurrencyPipe,
     TranslocoPipe,
     StateCard,
   ],
@@ -124,7 +124,7 @@ import { StateCard } from '@ui/state-card/state-card';
 
       @if (searchResults().length > 0) {
         <div
-          class="overflow-auto transition-opacity duration-150"
+          class="overflow-auto transition-opacity duration-(--pulpe-motion-fast)"
           [class.opacity-60]="searchResource.isLoading()"
         >
           <table
@@ -174,7 +174,7 @@ import { StateCard } from '@ui/state-card/state-card';
                 [class.text-financial-expense]="row.kind === 'expense'"
                 [class.text-financial-savings]="row.kind === 'saving'"
               >
-                {{ row.amount | appCurrency: currency() }}
+                <pulpe-amount [value]="row.amount" [currency]="currency()" />
               </td>
             </ng-container>
 
@@ -233,7 +233,8 @@ import { StateCard } from '@ui/state-card/state-card';
     }
 
     tr.mat-mdc-row {
-      transition: background-color 0.15s ease;
+      transition: background-color var(--pulpe-motion-fast)
+        var(--pulpe-ease-standard);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

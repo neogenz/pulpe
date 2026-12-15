@@ -7,20 +7,19 @@
     testId="budget-details-loading"
   ></pulpe-base-loading>
   } @else if (store.error()) {
-  <mat-card class="bg-error-container/50 border-0" appearance="outlined">
-    <mat-card-content>
-      <div class="flex items-center gap-3 text-on-error-container py-2">
-        <mat-icon>error_outline</mat-icon>
-        <span class="text-body-large"
-          >{{ 'budget.loadError' | transloco }}</span
-        >
-      </div>
-    </mat-card-content>
-  </mat-card>
+  <pulpe-state-card
+    [title]="'common.error' | transloco"
+    [message]="'budget.loadError' | transloco"
+    [actionLabel]="'common.retry' | transloco"
+    (action)="store.reloadBudgetDetails()"
+    testId="budget-details-error"
+  />
   } @else if (store.budgetDetails()) { @let budget = store.budgetDetails()!;
   <!-- Header: Month navigation with chevrons -->
   <header class="relative">
     <div class="flex items-center justify-center gap-2 min-w-0">
+      <!-- Mirrors the month menu slot on the right so the title stays centred -->
+      <span class="size-10 shrink-0" aria-hidden="true"></span>
       <!-- Mobile: icon button only -->
       <button
         matIconButton
@@ -46,7 +45,7 @@
       </button>
       <div class="flex-1 min-w-0 text-center">
         <h1
-          class="text-display-small sm:text-display-medium truncate capitalize"
+          class="text-headline-medium sm:text-display-medium font-bold text-balance capitalize grid place-items-center min-h-[2lh] lg:min-h-0"
         >
           {{ displayName() }}
         </h1>
@@ -87,7 +86,7 @@
         <mat-icon iconPositionEnd>chevron_right</mat-icon>
       </button>
       <!-- Future months only: the live and past months cannot be deleted. The
-           placeholder keeps the next button where it is when the menu is absent. -->
+           placeholder keeps the title centred when the menu is absent. -->
       @if (store.isViewedMonthFuture()) {
       <button
         matIconButton
@@ -120,7 +119,6 @@
     [totals]="financialTotals()"
     [rollover]="store.previousMonthRollover()"
     [currency]="userSettingsStore.currency()"
-    [locale]="currencyLocale()"
     [showSavingsAction]="store.shouldShowSavingsWithdrawalAction()"
     (coverWithSavings)="openSavingsWithdrawalFromCard()"
     data-tour="financial-overview"
@@ -148,7 +146,7 @@
     matFab
     extended
     (click)="openAddBudgetLineDialog()"
-    class="fab-button"
+    class="pulpe-fab"
     data-testid="add-budget-line-fab"
   >
     <mat-icon aria-hidden="true">add</mat-icon>

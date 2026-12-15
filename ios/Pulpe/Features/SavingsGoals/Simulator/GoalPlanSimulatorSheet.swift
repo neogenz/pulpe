@@ -192,7 +192,7 @@ struct GoalPlanSimulatorSheet: View {
                 .accessibilityValue(
                     viewModel.hasVariableMonthlyAmounts
                         ? AppLocale.string("Montants variables")
-                        : Decimal(viewModel.sliderValue).asAdaptiveCurrency(currency)
+                        : Decimal(viewModel.sliderValue).asCurrency(currency)
                 )
 
             quickAmountChips
@@ -206,7 +206,7 @@ struct GoalPlanSimulatorSheet: View {
                 viewModel.redistribute()
             } label: {
                 Label(
-                    "Répartir le reste : \(viewModel.redistributePerMonth.asAdaptiveCurrency(currency)) par mois",
+                    "Répartir le reste : \(viewModel.redistributePerMonth.asCurrency(currency)) par mois",
                     systemImage: "arrow.triangle.branch"
                 )
                 .font(PulpeTypography.labelLarge)

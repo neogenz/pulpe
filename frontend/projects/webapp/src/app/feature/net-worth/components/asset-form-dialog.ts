@@ -48,7 +48,7 @@ import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
-import { money } from '@pattern/reconcile-accounts/reconcile-compare-step';
+import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { budgetImpactMessage } from './budget-impact-message';
@@ -105,6 +105,7 @@ export interface AssetFormDialogData {
     FormField,
     CurrencyInput,
     AccountPickerField,
+    Amount,
   ],
   providers: [AppCurrencyPipe],
   host: { 'data-testid': 'asset-form-dialog' },
@@ -260,7 +261,11 @@ export interface AssetFormDialogData {
                   }}
                 </dt>
                 <dd class="ph-no-capture m-0 whitespace-nowrap">
-                  {{ signed(-held.latestValue, held.currency) }}
+                  {{ held.latestValue > 0 ? '−' : '+'
+                  }}<pulpe-amount
+                    [value]="abs(held.latestValue)"
+                    [currency]="held.currency"
+                  />
                 </dd>
               </div>
             }
@@ -275,7 +280,11 @@ export interface AssetFormDialogData {
                   class="ph-no-capture m-0 whitespace-nowrap"
                   data-testid="asset-for-budget"
                 >
-                  {{ money(forBudget(), model().currency) }}
+                  {{ forBudget() < 0 ? '−' : ''
+                  }}<pulpe-amount
+                    [value]="abs(forBudget())"
+                    [currency]="model().currency"
+                  />
                 </dd>
               </div>
             }
@@ -456,11 +465,7 @@ export class AssetFormDialog {
     PostHogService,
   ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
-  protected readonly money = money;
-
-  protected signed(value: number, currency: SupportedCurrency): string {
-    return `${value < 0 ? '−' : '+'}${money(Math.abs(value), currency)}`;
-  }
+  protected readonly abs = Math.abs;
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
   protected readonly otherTypeKey = OTHER_TYPE_KEY;
   protected readonly isFullScreen = this.#data.isFullScreen === true;
@@ -597,7 +602,6 @@ export class AssetFormDialog {
       amount: `${asset.recordedValue < 0 ? '−' : ''}${this.#currencyPipe.transform(
         Math.abs(asset.recordedValue),
         asset.currency,
-        '1.2-2',
       )}`,
       date: formatEntryDate(asset.latestRecordedAt, this.#locale),
     });

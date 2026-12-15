@@ -72,7 +72,7 @@ struct CalculationPresentationTests {
             budgetLines: lines, transactions: transactions, currency: .chf
         )
 
-        #expect(sentence == "3e pilier +100.00, Courses +64.20 et Tirelire 50.00.")
+        #expect(sentence == "3e pilier +100, Courses +64.20 et Tirelire 50.")
         #expect(CalculationPresentation.gapCauses(budgetLines: [], transactions: [], currency: .chf) == nil)
     }
 
@@ -105,8 +105,9 @@ struct CalculationPresentationTests {
     }
 
     @Test func formulaAmount_signsByValue() {
-        #expect(Decimal(6_200).asFormulaAmount(for: .chf) == "+6\u{2019}200.00")
+        #expect(Decimal(6_200).asFormulaAmount(for: .chf) == "+6\u{2019}200")
         #expect((-(Decimal(string: "6.50") ?? 0)).asFormulaAmount(for: .chf) == "\u{2212}6.50")
-        #expect(Decimal.zero.asFormulaAmount(for: .chf) == "0.00")
+        #expect(Decimal.zero.asFormulaAmount(for: .chf) == "0")
+        #expect((Decimal(string: "0.001") ?? 0).asFormulaAmount(for: .chf) == "0")
     }
 }

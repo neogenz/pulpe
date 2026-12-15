@@ -68,13 +68,13 @@ describe('DashboardSavingsSummary', () => {
       );
     });
 
-    it('should render CHF aggregation amounts as integers (entiers, no decimals)', () => {
+    it('should show cents only when the amount has some', () => {
       setTestInput(component.totalRealized, 200.5);
       fixture.detectChanges();
       const text = fixture.nativeElement.textContent;
-      expect(text).toContain('201');
+      expect(text).toContain('200.50');
       expect(text).toContain('500');
-      expect(text).not.toMatch(/\d[.,]\d{2}/);
+      expect(text).not.toContain('500.00');
     });
   });
 
@@ -264,7 +264,9 @@ describe('DashboardSavingsSummary', () => {
     });
 
     it('should show check_circle icon', () => {
-      const icon = fixture.debugElement.query(By.css('mat-icon.scale-150'));
+      const icon = fixture.debugElement.query(
+        By.css('mat-icon.text-\\[36px\\]\\!'),
+      );
       expect(icon).toBeTruthy();
       expect(icon.nativeElement.textContent.trim()).toBe('check_circle');
     });

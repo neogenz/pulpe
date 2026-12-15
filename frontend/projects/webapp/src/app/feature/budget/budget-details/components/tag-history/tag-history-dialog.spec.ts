@@ -128,8 +128,9 @@ describe('TagHistoryDialog', () => {
     expect(header?.classList).toContain('pt-6!');
   });
 
-  it('formats summary amounts as rounded aggregations', () => {
-    expect(component['formatAmount'](1234.56)).toContain('1’235');
+  it('shows summary amounts with their cents', async () => {
+    await settle();
+    expect(fixture.nativeElement.textContent).toContain('66.67');
   });
 
   it('selects the first tag and reloads for each tag or horizon change', async () => {

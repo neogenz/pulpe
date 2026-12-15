@@ -82,6 +82,8 @@ interface MockStore {
   savingsWithdrawalOriginLabel: ReturnType<typeof signal<string>>;
   savingsWithdrawalDeficit: ReturnType<typeof signal<number>>;
   savingsGoalNameById: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  collapsedSections: ReturnType<typeof signal<ReadonlySet<string>>>;
+  setSectionExpanded: ReturnType<typeof vi.fn>;
   setSearchText: ReturnType<typeof vi.fn>;
   setIsShowingOnlyUnchecked: ReturnType<typeof vi.fn>;
   createBudgetLine: ReturnType<typeof vi.fn>;
@@ -122,6 +124,8 @@ function createMockStore(): MockStore {
     savingsWithdrawalOriginLabel: signal(''),
     savingsWithdrawalDeficit: signal(0),
     savingsGoalNameById: signal<ReadonlyMap<string, string>>(new Map()),
+    collapsedSections: signal<ReadonlySet<string>>(new Set()),
+    setSectionExpanded: vi.fn(),
     setSearchText: vi.fn(),
     setIsShowingOnlyUnchecked: vi.fn(),
     createBudgetLine: vi.fn(),
@@ -707,7 +711,6 @@ describe('BudgetItemsContainer — orchestration', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       expect.stringContaining('septembre 2026'),
       expect.anything(),
-      expect.objectContaining({ duration: 5000 }),
     );
   });
 });
@@ -818,7 +821,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
         MOTIVE,
         'Fermer',
         expect.objectContaining({
-          panelClass: ['bg-error-container', 'text-on-error-container'],
+          panelClass: ['pulpe-snackbar-error'],
         }),
       );
     },
@@ -839,7 +842,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
       MOTIVE,
       'Fermer',
       expect.objectContaining({
-        panelClass: ['bg-error-container', 'text-on-error-container'],
+        panelClass: ['pulpe-snackbar-error'],
       }),
     );
   });
@@ -852,11 +855,10 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
 
       await act();
 
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
+      expect(mockSnackBar.open.mock.calls.at(-1)?.slice(0, 2)).toEqual([
         confirmation,
         'Fermer',
-        expect.anything(),
-      );
+      ]);
     },
   );
 });
@@ -915,7 +917,6 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       'Modification enregistrée',
       'Fermer',
-      expect.objectContaining({ duration: 5000 }),
     );
   });
 

@@ -83,7 +83,7 @@ For `mat-form-field` (amount inputs), the `ph-no-capture` class blurs the value 
 
 ## Reference
 
-- Currency formatting (`appCurrency`, dual decimal policy): `.claude/rules/03-frameworks-and-libraries/webapp-currency-formatting.md`
+- Currency formatting (`pulpe-amount`, `appCurrency`, adaptive decimals): `.claude/rules/03-frameworks-and-libraries/webapp-currency-formatting.md`
 - Global CSS: `frontend/projects/webapp/src/styles.scss` (search `amounts-hidden`)
 - Service: `AmountsVisibilityService` in `core/amounts-visibility/`
 - Toggle: settings page amount visibility toggle

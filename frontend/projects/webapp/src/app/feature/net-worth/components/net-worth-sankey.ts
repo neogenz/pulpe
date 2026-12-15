@@ -37,8 +37,7 @@ import {
 // ng2-charts builds the chart before any component hook could run.
 Chart.register(SankeyController, Flow, LinearScale);
 
-// Node labels round to the franc, like the canvas: the hero carries the cents.
-const wholeAmount = new AppCurrencyPipe();
+const nodeAmount = new AppCurrencyPipe();
 
 const LABEL_SIDE: Record<SankeyNodeKind, SankeyLabelPosition> = {
   category: 'left',
@@ -120,6 +119,11 @@ const LABEL_HEIGHT = 32;
       display: block;
       min-width: 0;
     }
+
+    /* An empty host still takes a flex gap in the page above it. */
+    :host:empty {
+      display: none;
+    }
   `,
 })
 export class NetWorthSankey {
@@ -191,7 +195,7 @@ export class NetWorthSankey {
           labels: Object.fromEntries(
             Object.entries(nodes).map(([id, node]) => [
               id,
-              `${node.name ?? fixedNames[node.kind]}\n${wholeAmount.transform(node.value, baseCurrency, '1.0-0')}`,
+              `${node.name ?? fixedNames[node.kind]}\n${nodeAmount.transform(node.value, baseCurrency)}`,
             ]),
           ),
           nodeLabels: {

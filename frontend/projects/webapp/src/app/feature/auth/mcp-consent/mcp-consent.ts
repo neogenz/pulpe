@@ -19,7 +19,9 @@ import { isApiError } from '@core/api/api-error';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
+import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
+import { BaseLoading } from '@ui/loading';
 import { McpConsentStore } from './mcp-consent-store';
 
 /**
@@ -38,7 +40,9 @@ import { McpConsentStore } from './mcp-consent-store';
     MatInputModule,
     MatRadioModule,
     SpinnerComponent,
+    BaseLoading,
     RouterLink,
+    EntryHeader,
     ErrorAlert,
     TranslocoPipe,
   ],
@@ -50,16 +54,13 @@ import { McpConsentStore } from './mcp-consent-store';
       data-testid="mcp-consent-page"
     >
       @if (clientName(); as client) {
-        <div class="mb-6 pb-5 border-b border-outline-variant">
-          <h1
-            class="text-headline-medium font-bold text-on-surface leading-tight mb-1"
-            data-testid="mcp-consent-title"
-          >
-            {{ 'auth.mcpConsent.title' | transloco: { client } }}
-          </h1>
-          <p class="text-body-medium text-on-surface-variant">
-            {{ 'auth.mcpConsent.subtitle' | transloco: { client } }}
-          </p>
+        <div class="mb-6 pb-5 border-b border-outline-variant text-center">
+          <pulpe-entry-header
+            class="mb-3!"
+            titleTestId="mcp-consent-title"
+            [title]="'auth.mcpConsent.title' | transloco: { client }"
+            [subtitle]="'auth.mcpConsent.subtitle' | transloco: { client }"
+          />
           <!-- An API older than this page sends no host: nothing to verify, so no line. -->
           @if (store.redirectHost(); as host) {
             <p
@@ -120,7 +121,7 @@ import { McpConsentStore } from './mcp-consent-store';
             <ul class="space-y-3 text-body-medium">
               @for (warning of warnings; track warning.icon) {
                 <li class="flex gap-2">
-                  <mat-icon class="shrink-0 text-primary">{{
+                  <mat-icon class="shrink-0 text-primary!">{{
                     warning.icon
                   }}</mat-icon>
                   <div>
@@ -199,13 +200,10 @@ import { McpConsentStore } from './mcp-consent-store';
       } @else if (errorMessage()) {
         <pulpe-error-alert [message]="errorMessage()" />
       } @else {
-        <div class="flex justify-center py-8">
-          <ngx-unicode-spinners
-            name="braille"
-            fontSize="1.5rem"
-            color="var(--mat-sys-primary)"
-          />
-        </div>
+        <pulpe-base-loading
+          [message]="'common.loading' | transloco"
+          testId="mcp-consent-loading"
+        />
       }
     </div>
   `,

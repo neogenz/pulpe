@@ -145,11 +145,11 @@ describe('buildGoalProjectionChartData', () => {
       (number | null)[]
     >[];
     expect(target.borderDash).toBeUndefined();
-    expect(target.borderColor).toBe(theme.expense);
+    expect(target.borderColor).toBe(theme.tickColor);
     expect(confirmed.pointRadius).toEqual([0, 3, 0]);
     expect(confirmed.borderColor).toBe(theme.savings);
     expect(projection.borderDash).toEqual([4, 4]);
-    expect(projection.borderColor).toBe(theme.income);
+    expect(projection.borderColor).toBe('rgba(33, 150, 243, 0.55)');
     expect(projection.pointRadius).toEqual([0, 0, 3]);
   });
 

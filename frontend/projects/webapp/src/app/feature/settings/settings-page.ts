@@ -12,7 +12,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { LoadingButton } from '@ui/loading-button/loading-button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   type MatSelectChange,
@@ -66,7 +66,7 @@ import { SettingsDialogService } from './settings-dialog.service';
     MatFormFieldModule,
     MatIconModule,
     MatDividerModule,
-    MatProgressSpinnerModule,
+    LoadingButton,
     MatSelectModule,
     MatSlideToggleModule,
     MatSnackBarModule,
@@ -77,10 +77,7 @@ import { SettingsDialogService } from './settings-dialog.service';
     <div class="w-full max-w-5xl min-w-0 pb-8" data-testid="settings-page">
       <header class="pulpe-page-header mb-8" data-testid="page-header">
         <div>
-          <h1
-            class="text-headline-medium md:text-display-small font-bold"
-            data-testid="page-title"
-          >
+          <h1 class="page-title" data-testid="page-title">
             {{ 'settings.title' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
@@ -100,9 +97,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </p>
         </div>
 
-        <div
-          class="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-low p-5 sm:p-6 space-y-6"
-        >
+        <div class="min-w-0 pulpe-content-card space-y-6">
           <div class="space-y-4">
             <!-- Currency Selector -->
             <div class="flex flex-col gap-2">
@@ -219,7 +214,7 @@ import { SettingsDialogService } from './settings-dialog.service';
             </details>
 
             @if (hasChanges()) {
-              <div class="flex justify-end gap-3 pt-2">
+              <div class="pulpe-button-48 flex justify-end gap-3 pt-2">
                 <button
                   matButton
                   data-testid="cancel-settings-button"
@@ -228,20 +223,16 @@ import { SettingsDialogService } from './settings-dialog.service';
                 >
                   {{ 'common.cancel' | transloco }}
                 </button>
-                <button
-                  matButton="filled"
-                  color="primary"
-                  data-testid="save-settings-button"
-                  [disabled]="isSaving()"
+                <pulpe-loading-button
+                  [fullWidth]="false"
+                  type="button"
+                  testId="save-settings-button"
+                  [loading]="isSaving()"
+                  [loadingText]="'common.loading' | transloco"
                   (click)="saveSettings()"
                 >
-                  <span class="flex items-center justify-center">
-                    @if (isSaving()) {
-                      <mat-spinner diameter="20" class="mr-2" />
-                    }
-                    {{ 'common.save' | transloco }}
-                  </span>
-                </button>
+                  {{ 'common.save' | transloco }}
+                </pulpe-loading-button>
               </div>
             }
           </div>
@@ -289,11 +280,11 @@ import { SettingsDialogService } from './settings-dialog.service';
         <div class="space-y-3">
           <button
             type="button"
-            class="flex w-full items-center gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5 text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="tags-settings-link"
             (click)="openTagCatalog()"
           >
-            <mat-icon class="text-primary shrink-0" aria-hidden="true"
+            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
               >sell</mat-icon
             >
             <span class="min-w-0 flex-1">
@@ -306,18 +297,18 @@ import { SettingsDialogService } from './settings-dialog.service';
               >
             </span>
             <mat-icon
-              class="text-on-surface-variant shrink-0"
+              class="text-on-surface-variant! shrink-0"
               aria-hidden="true"
               >chevron_right</mat-icon
             >
           </button>
           <button
             type="button"
-            class="flex w-full items-center gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5 text-left hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             data-testid="connections-settings-link"
             (click)="openConnections()"
           >
-            <mat-icon class="text-primary shrink-0" aria-hidden="true"
+            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
               >smart_toy</mat-icon
             >
             <span class="min-w-0 flex-1">
@@ -330,7 +321,7 @@ import { SettingsDialogService } from './settings-dialog.service';
               >
             </span>
             <mat-icon
-              class="text-on-surface-variant shrink-0"
+              class="text-on-surface-variant! shrink-0"
               aria-hidden="true"
               >chevron_right</mat-icon
             >
@@ -353,7 +344,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </div>
 
           <div
-            class="min-w-0 rounded-2xl border border-outline-variant bg-surface-container-low px-5 sm:px-6 divide-y divide-outline-variant"
+            class="min-w-0 pulpe-content-card py-0! divide-y divide-outline-variant"
           >
             @if (!isOAuthOnly()) {
               <!-- Mot de passe -->
@@ -370,7 +361,7 @@ import { SettingsDialogService } from './settings-dialog.service';
                 </div>
                 <button
                   matButton="outlined"
-                  class="shrink-0"
+                  class="pulpe-button-48 shrink-0"
                   [attr.aria-label]="'settings.changePasswordTitle' | transloco"
                   data-testid="change-password-button"
                   (click)="onChangePassword()"
@@ -394,7 +385,7 @@ import { SettingsDialogService } from './settings-dialog.service';
               </div>
               <button
                 matButton="outlined"
-                class="shrink-0"
+                class="pulpe-button-48 shrink-0"
                 [attr.aria-label]="'settings.changePin.title' | transloco"
                 data-testid="change-pin-button"
                 (click)="onChangePin()"
@@ -413,20 +404,20 @@ import { SettingsDialogService } from './settings-dialog.service';
                   {{ 'settings.recoveryKeyDescription' | transloco }}
                 </p>
               </div>
-              <div class="flex flex-wrap gap-3 items-center shrink-0">
-                <button
-                  matButton="outlined"
-                  data-testid="generate-recovery-key-button"
-                  [disabled]="isGeneratingRecoveryKey()"
+              <div
+                class="pulpe-button-48 flex flex-wrap gap-3 items-center shrink-0"
+              >
+                <pulpe-loading-button
+                  [fullWidth]="false"
+                  variant="outlined"
+                  type="button"
+                  testId="generate-recovery-key-button"
+                  [loading]="isGeneratingRecoveryKey()"
+                  [loadingText]="'common.loading' | transloco"
                   (click)="onRegenerateRecoveryKey()"
                 >
-                  <span class="flex items-center justify-center">
-                    @if (isGeneratingRecoveryKey()) {
-                      <mat-spinner diameter="20" class="mr-2" />
-                    }
-                    {{ 'settings.regenerateKey' | transloco }}
-                  </span>
-                </button>
+                  {{ 'settings.regenerateKey' | transloco }}
+                </pulpe-loading-button>
                 <button
                   matButton="outlined"
                   data-testid="verify-recovery-key-button"
@@ -453,9 +444,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </p>
         </div>
 
-        <div
-          class="flex items-center justify-between gap-4 rounded-2xl border border-outline-variant bg-surface-container-low p-5"
-        >
+        <div class="flex items-center justify-between gap-4 pulpe-content-card">
           <span class="text-body-medium">
             {{ 'settings.diagnosticSharingLabel' | transloco }}
           </span>
@@ -485,9 +474,7 @@ import { SettingsDialogService } from './settings-dialog.service';
           </div>
 
           <div class="min-w-0">
-            <div
-              class="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col items-start gap-4"
-            >
+            <div class="pulpe-content-card flex flex-col items-start gap-4">
               <div class="space-y-1">
                 <h3 class="text-title-medium">
                   {{ 'settings.deleteAccount' | transloco }}
@@ -496,20 +483,18 @@ import { SettingsDialogService } from './settings-dialog.service';
                   {{ 'settings.deleteAccountDescription' | transloco }}
                 </p>
               </div>
-              <button
-                matButton="outlined"
-                data-testid="delete-account-button"
-                [disabled]="isDeleting()"
+              <pulpe-loading-button
+                [fullWidth]="false"
+                variant="outlined"
+                type="button"
+                testId="delete-account-button"
+                [loading]="isDeleting()"
+                [loadingText]="'common.loading' | transloco"
                 (click)="onDeleteAccount()"
                 class="warn-theme shrink-0"
               >
-                <span class="flex items-center justify-center">
-                  @if (isDeleting()) {
-                    <mat-spinner diameter="20" class="mr-2" />
-                  }
-                  {{ 'settings.deleteAccountButton' | transloco }}
-                </span>
-              </button>
+                {{ 'settings.deleteAccountButton' | transloco }}
+              </pulpe-loading-button>
             </div>
           </div>
         </section>
@@ -630,8 +615,6 @@ export default class SettingsPage {
   #notifySaved(messageKey: string, duration: number): void {
     this.#snackBar.open(this.#transloco.translate(messageKey), 'OK', {
       duration,
-      horizontalPosition: 'center',
-      verticalPosition: 'bottom',
     });
   }
 
@@ -689,19 +672,12 @@ export default class SettingsPage {
           : this.#transloco.translate('settings.saveSuccess');
       this.#snackBar.open(saveMessage, 'OK', {
         duration: 3000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       });
     } catch (error) {
       this.#logger.error('Failed to save settings', error);
       this.#snackBar.open(
         this.#transloco.translate('settings.saveError'),
         'OK',
-        {
-          duration: 5000,
-          horizontalPosition: 'center',
-          verticalPosition: 'bottom',
-        },
       );
     } finally {
       this.isSaving.set(false);
@@ -763,8 +739,6 @@ export default class SettingsPage {
       'OK',
       {
         duration: 3000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       },
     );
   }
@@ -802,8 +776,6 @@ export default class SettingsPage {
       'OK',
       {
         duration: result.recoveryKey ? 3000 : 6000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
       },
     );
   }
@@ -840,11 +812,7 @@ export default class SettingsPage {
       this.isDeleting.set(false);
       this.#logger.error('Failed to delete account', error);
       const message = this.#getDeleteAccountErrorMessage(error);
-      this.#snackBar.open(message, 'OK', {
-        duration: 5000,
-        horizontalPosition: 'center',
-        verticalPosition: 'bottom',
-      });
+      this.#snackBar.open(message, 'OK');
       return;
     }
 
@@ -886,8 +854,6 @@ export default class SettingsPage {
           'OK',
           {
             duration: 3000,
-            horizontalPosition: 'center',
-            verticalPosition: 'bottom',
           },
         );
       }
@@ -896,11 +862,6 @@ export default class SettingsPage {
       this.#snackBar.open(
         this.#transloco.translate('settings.generateKeyError'),
         'OK',
-        {
-          duration: 5000,
-          horizontalPosition: 'center',
-          verticalPosition: 'bottom',
-        },
       );
     } finally {
       this.isGeneratingRecoveryKey.set(false);

@@ -14,7 +14,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
 
-import { money } from './reconcile-compare-step';
+import { Amount } from '@ui/amount/amount';
 
 export interface SeparatedSheetData {
   /** The separated accounts « Choisir » offers, with their value today. */
@@ -26,7 +26,7 @@ export interface SeparatedSheetData {
 /** « Choisir »: closes with the ids ticked, in the order of the accounts. */
 @Component({
   selector: 'pulpe-reconcile-separated-sheet',
-  imports: [MatButtonModule, MatCheckboxModule, TranslocoPipe],
+  imports: [Amount, MatButtonModule, MatCheckboxModule, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -54,8 +54,10 @@ export interface SeparatedSheetData {
             <span
               [id]="'separated-amount-' + account.id"
               class="ph-no-capture shrink-0 tabular-nums whitespace-nowrap text-on-surface-variant"
-              >{{ money(account.latestValue) }}</span
-            >
+              ><pulpe-amount
+                [value]="account.latestValue"
+                [currency]="data.currency"
+            /></span>
           </li>
         }
       </ul>
@@ -78,10 +80,6 @@ export class ReconcileSeparatedSheet {
     inject(MAT_DIALOG_DATA, { optional: true }) ??
     inject(MAT_BOTTOM_SHEET_DATA);
   protected readonly ticked = signal(this.data.chosenIds);
-
-  protected money(value: number): string {
-    return money(value, this.data.currency);
-  }
 
   protected toggle(id: string): void {
     this.ticked.update((ids) =>

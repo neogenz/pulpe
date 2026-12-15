@@ -6,14 +6,14 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 
 import type { BudgetLineTableItem } from '../../../view-models/table-items.view-model';
 
 @Component({
   selector: 'pulpe-remaining-cell',
-  imports: [AppCurrencyPipe, MatProgressBarModule, TranslocoPipe],
+  imports: [Amount, MatProgressBarModule, TranslocoPipe],
   template: `
     @if (line().consumption?.hasTransactions) {
       @let remaining = line().data.amount - line().consumption!.consumed;
@@ -29,7 +29,7 @@ import type { BudgetLineTableItem } from '../../../view-models/table-items.view-
               line().consumption!.consumptionState === 'over-budget'
             "
           >
-            {{ remaining | appCurrency: currency() : '1.0-2' }}
+            <pulpe-amount [value]="remaining" [currency]="currency()" />
             @if (line().consumption!.consumptionState === 'over-budget') {
               <span class="text-label-small font-normal ml-1">{{
                 'budgetLine.exceeded' | transloco

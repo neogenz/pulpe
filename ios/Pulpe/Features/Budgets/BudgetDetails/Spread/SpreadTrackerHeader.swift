@@ -3,12 +3,8 @@ import SwiftUI
 /// PUL-17 — progress tracker header for the "Dépense lissée" sheet: a position
 /// line, the realized cumulé/total, a `pulpePrimary` bar filled to
 /// `progressPercent`, and (PUL-290) the explicit catch-up that replaces the
-/// static "T/N par mois" line the user used to compute by hand.
-///
-/// All amounts use `asCurrency` (2 decimals) per
-/// `feedback_two_decimals_ios_budget_detail` — the budget-detail surface forbids
-/// `asCompactCurrency`, so this intentionally diverges from the web 0-decimal
-/// aggregation. Mirrors the web `SpreadOccurrencesList` tracker block otherwise.
+/// static "T/N par mois" line the user used to compute by hand. Mirrors the web
+/// `SpreadOccurrencesList` tracker block.
 struct SpreadTrackerHeader: View {
     let tracker: SpreadTracker
     let currency: SupportedCurrency

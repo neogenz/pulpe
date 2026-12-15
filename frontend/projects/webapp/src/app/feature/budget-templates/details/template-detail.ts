@@ -8,6 +8,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -20,10 +21,12 @@ import {
   type TemplateLinesBulkOperationsResponse,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
+import { StateCard } from '@ui/state-card/state-card';
 import { firstValueFrom } from 'rxjs';
 import { TemplateLinesGrid } from './components/template-lines-grid';
 import {
@@ -39,13 +42,15 @@ import { TemplateLineStore } from './services/template-line-store';
 @Component({
   selector: 'pulpe-template-detail',
   imports: [
-    AppCurrencyPipe,
+    Amount,
     MatButtonModule,
+    MatMenuModule,
     MatIconModule,
     TranslocoPipe,
     TemplateLinesGrid,
     BaseLoading,
     FinancialPills,
+    StateCard,
   ],
   providers: [
     TemplateDetailsStore,
@@ -62,25 +67,15 @@ import { TemplateLineStore } from './services/template-line-store';
           testId="template-details-loading"
         />
       } @else if (templateDetailsStore.error()) {
-        <div
-          class="flex justify-center items-center h-full bg-error rounded-xl p-6"
-          role="alert"
-          aria-live="assertive"
-        >
-          <div class="text-center">
-            <mat-icon class="mb-4 !text-4xl !w-9 !h-9" aria-hidden="true">
-              error_outline
-            </mat-icon>
-            <p class="text-body-large">{{ loadingError }}</p>
-            <button
-              matButton="outlined"
-              (click)="templateDetailsStore.reloadTemplateDetails()"
-              class="mt-4"
-              [attr.aria-label]="retryLoadingLabel"
-            >
-              {{ retryLabel }}
-            </button>
-          </div>
+        <div role="alert" aria-live="assertive">
+          <pulpe-state-card
+            variant="error"
+            [title]="errorTitle"
+            [message]="loadingError"
+            [actionLabel]="retryLoadingLabel"
+            (action)="templateDetailsStore.reloadTemplateDetails()"
+            testId="template-details-error"
+          />
         </div>
       } @else {
         @let templateData = templateDetailsStore.templateDetails();
@@ -96,35 +91,34 @@ import { TemplateLineStore } from './services/template-line-store';
             </button>
             <div class="flex-1 min-w-0">
               <h1
-                class="text-headline-medium md:text-display-small font-bold truncate ph-no-capture"
+                class="page-title truncate ph-no-capture"
                 [title]="templateData.template.name"
                 data-testid="page-title"
               >
                 {{ templateData.template.name }}
               </h1>
             </div>
-            <div class="flex items-center gap-1 shrink-0 md:hidden">
+            <div class="shrink-0">
               <button
                 matIconButton
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button-mobile"
+                [matMenuTriggerFor]="actions"
+                [attr.aria-label]="'common.more' | transloco"
+                data-testid="template-detail-actions-button"
               >
-                <mat-icon>delete</mat-icon>
+                <mat-icon>more_vert</mat-icon>
               </button>
-            </div>
-            <div class="hidden md:flex items-center gap-2 shrink-0">
-              <button
-                matButton="filled"
-                class="warn-theme"
-                (click)="deleteTemplate()"
-                [attr.aria-label]="deleteAriaLabel"
-                data-testid="delete-template-detail-button"
-              >
-                <mat-icon>delete</mat-icon>
-                {{ deleteLabel }}
-              </button>
+              <mat-menu #actions xPosition="before">
+                <button
+                  mat-menu-item
+                  class="warn-theme"
+                  (click)="deleteTemplate()"
+                  [attr.aria-label]="deleteAriaLabel"
+                  data-testid="delete-template-detail-button"
+                >
+                  <mat-icon matMenuItemIcon>delete</mat-icon>
+                  <span>{{ deleteLabel }}</span>
+                </button>
+              </mat-menu>
             </div>
           </header>
 
@@ -137,7 +131,7 @@ import { TemplateLineStore } from './services/template-line-store';
             </h2>
 
             <div
-              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-3xl"
+              class="text-center py-6 px-4 sm:py-8 sm:px-6 rounded-hero"
               [class.bg-primary-container]="isPositiveBalance()"
               [class.bg-error-container]="!isPositiveBalance()"
             >
@@ -158,7 +152,10 @@ import { TemplateLineStore } from './services/template-line-store';
                 [class.text-on-error-container]="!isPositiveBalance()"
                 data-testid="template-hero-amount"
               >
-                {{ absNetBalance() | appCurrency: currency() : '1.0-0' }}
+                <pulpe-amount
+                  [value]="absNetBalance()"
+                  [currency]="currency()"
+                />
               </div>
               <p
                 class="text-body-medium mt-3"
@@ -187,7 +184,6 @@ import { TemplateLineStore } from './services/template-line-store';
                 savings: templateDetailsStore.totals().savings,
               }"
               [currency]="currency()"
-              [locale]="locale()"
             />
           </section>
 
@@ -213,17 +209,22 @@ import { TemplateLineStore } from './services/template-line-store';
           <!-- Étendu comme sur la page d'accueil : le verbe se lit avant
                l'appui, sans qu'il faille déduire une intention d'un « + ». Le
                libellé visible tient aussi lieu de nom accessible, il n'y a
-               donc plus d'aria-label à tenir en phase avec lui. -->
-          <button
-            matFab
-            extended
-            (click)="handleAddLine()"
-            class="fab-button"
-            data-testid="add-template-line-fab"
-          >
-            <mat-icon aria-hidden="true">add</mat-icon>
-            {{ 'template.addLine' | transloco }}
-          </button>
+               donc plus d'aria-label à tenir en phase avec lui. Sans ligne,
+               le bouton de l'état vide suffit : le FAB le recouvrirait. Les
+               lignes d'un compte séparé comptent : avec elles seules, la
+               grille n'affiche pas d'état vide et le FAB reste le seul accès. -->
+          @if (templateDetailsStore.allLines().length > 0) {
+            <button
+              matFab
+              extended
+              (click)="handleAddLine()"
+              class="pulpe-fab"
+              data-testid="add-template-line-fab"
+            >
+              <mat-icon aria-hidden="true">add</mat-icon>
+              {{ 'template.addLine' | transloco }}
+            </button>
+          }
         }
       }
     </div>
@@ -234,62 +235,6 @@ import { TemplateLineStore } from './services/template-line-store';
       position: relative;
       padding-bottom: 100px;
     }
-
-    /* Material tient la géométrie de la variante étendue (hauteur 56,
-       corner-large), il n'y a donc rien à figer ici. Aplati comme sur la page
-       d'accueil : DESIGN.md réserve le dégradé au hero. */
-    .fab-button {
-      position: fixed;
-      bottom: calc(24px + env(safe-area-inset-bottom));
-      right: 24px;
-      z-index: 100;
-
-      --mat-fab-container-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-
-      box-shadow: var(--mat-sys-level3);
-
-      transition:
-        transform 200ms var(--pulpe-ease-emphasized),
-        box-shadow 200ms var(--pulpe-ease-emphasized);
-
-      animation: fab-scale-in var(--pulpe-motion-base)
-        var(--pulpe-ease-emphasized) both;
-
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: var(--mat-sys-level4);
-      }
-
-      &:active {
-        transform: scale(0.95);
-        box-shadow: var(--mat-sys-level1);
-        transition-duration: 100ms;
-      }
-    }
-
-    @keyframes fab-scale-in {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      70% {
-        transform: scale(1.08);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fab-button {
-        animation: none;
-        transition: none;
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -299,9 +244,6 @@ export default class TemplateDetail implements OnInit {
   readonly #budgetTemplatesStore = inject(BudgetTemplatesStore);
   readonly #dialogService = inject(BudgetTemplatesDialogService);
   protected readonly currency = inject(UserSettingsStore).currency;
-  protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
-  );
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
   readonly #titleStrategy = inject(PulpeTitleStrategy);
@@ -319,7 +261,7 @@ export default class TemplateDetail implements OnInit {
   protected readonly retryLoadingLabel = this.#transloco.translate(
     'template.retryLoading',
   );
-  protected readonly retryLabel = this.#transloco.translate('common.retry');
+  protected readonly errorTitle = this.#transloco.translate('common.error');
   protected readonly backLabel =
     this.#transloco.translate('template.backLabel');
   protected readonly deleteLabel = this.#transloco.translate('common.delete');
@@ -357,11 +299,7 @@ export default class TemplateDetail implements OnInit {
   );
 
   protected readonly heroSubtitleParams = computed(() => ({
-    amount: this.#currencyPipe.transform(
-      this.absNetBalance(),
-      this.currency(),
-      '1.0-0',
-    ),
+    amount: this.#currencyPipe.transform(this.absNetBalance(), this.currency()),
   }));
 
   constructor() {

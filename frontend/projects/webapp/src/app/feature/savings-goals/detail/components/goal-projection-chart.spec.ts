@@ -133,7 +133,7 @@ describe('GoalProjectionChart', () => {
       fixture.nativeElement.querySelector(
         '[data-testid="goal-projection-target-legend"]',
       )?.classList,
-    ).toContain('bg-financial-expense');
+    ).toContain('bg-on-surface-variant');
     expect(
       fixture.nativeElement.querySelector(
         '[data-testid="goal-projection-aria"]',

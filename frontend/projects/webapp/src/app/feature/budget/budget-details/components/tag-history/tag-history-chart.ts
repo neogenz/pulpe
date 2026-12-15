@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -16,11 +17,11 @@ import {
   colorWithAlpha,
   formatCurrency,
   formatShortMonth,
-  registerChartPlugins,
   resolveChartThemeColors,
   type ChartThemeColors,
 } from '@core/chart/chart-theme';
 import type { ChartConfiguration, ChartType } from 'chart.js';
+import { ThemeService } from '@core/theme/theme.service';
 import { BaseChartDirective } from 'ng2-charts';
 import type { SupportedCurrency, TagHistoryMonth } from 'pulpe-shared';
 
@@ -178,6 +179,7 @@ export function buildTagHistoryChartOptions(
 })
 export class TagHistoryChart {
   readonly #doc = inject(DOCUMENT);
+  readonly #themeService = inject(ThemeService);
   readonly #locale = inject(LOCALE_ID);
   readonly #transloco = inject(TranslocoService);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
@@ -198,12 +200,16 @@ export class TagHistoryChart {
 
   constructor() {
     afterNextRender(() => {
-      registerChartPlugins();
-      this.#theme.set(resolveChartThemeColors(this.#doc));
       this.#reducedMotion.set(
         this.#doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')
           .matches ?? false,
       );
+    });
+    // The class on <html> flips when the OS theme changes, so the colours
+    // read from it must be resolved again, not only once at first render.
+    afterRenderEffect(() => {
+      this.#themeService.isDark();
+      this.#theme.set(resolveChartThemeColors(this.#doc));
     });
   }
 

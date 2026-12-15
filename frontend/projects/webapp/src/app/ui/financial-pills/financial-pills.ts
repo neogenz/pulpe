@@ -1,13 +1,9 @@
-import { DecimalPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
+import type { SupportedCurrency } from 'pulpe-shared';
+
+import { Amount } from '@ui/amount/amount';
 
 export interface FinancialPillsTotals {
   income: number;
@@ -23,12 +19,13 @@ interface PillConfig {
   readonly icon: string;
   readonly bgClass: string;
   readonly colorClass: string;
+  readonly amountClass?: string;
   readonly labelKey: string;
 }
 
 @Component({
   selector: 'pulpe-financial-pills',
-  imports: [MatIconModule, DecimalPipe, TranslocoPipe],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   template: `
     <div class="pills-scroll-fade -mx-4 md:mx-0">
       <div
@@ -56,11 +53,13 @@ interface PillConfig {
               <span
                 [class]="
                   'text-label-large font-semibold ph-no-capture ' +
-                  pill.colorClass
+                  (pill.amountClass ?? pill.colorClass)
                 "
               >
-                {{ totals()[pill.key] | number: '1.0-0' : locale() }}
-                <span class="text-label-small">{{ currencySymbol() }}</span>
+                <pulpe-amount
+                  [value]="totals()[pill.key]"
+                  [currency]="currency()"
+                />
               </span>
             </div>
           </div>
@@ -118,11 +117,6 @@ interface PillConfig {
 export class FinancialPills {
   readonly totals = input.required<FinancialPillsTotals>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly locale = input<string>('de-CH');
-
-  protected readonly currencySymbol = computed(
-    () => CURRENCY_METADATA[this.currency()].symbol,
-  );
 
   protected readonly pills: readonly PillConfig[] = [
     {
@@ -139,6 +133,8 @@ export class FinancialPills {
       icon: 'trending_down',
       bgClass: 'bg-(--pulpe-financial-expense-light)',
       colorClass: 'text-financial-expense',
+      // Amber alone is 3.9:1 on the amber container: fine for the icon, too low for text.
+      amountClass: 'text-(--pulpe-financial-expense-dark)',
       labelKey: 'common.financialPills.expenses',
     },
     {

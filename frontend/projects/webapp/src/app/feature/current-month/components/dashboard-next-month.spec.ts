@@ -96,7 +96,7 @@ describe('DashboardNextMonth', () => {
       component.retry.subscribe(() => (retried = true));
 
       fixture.nativeElement
-        .querySelector('[data-testid="next-month-retry"]')
+        .querySelector('[data-testid="next-month-error"] button')
         .click();
 
       expect(retried).toBe(true);

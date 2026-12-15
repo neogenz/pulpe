@@ -92,7 +92,7 @@ struct ReconcileHeldAccountsTests {
         let overdrawn = Self.account("chantier", "Chantier Dupont", -500)
         #expect(ReconcileAccountsFlow.gapMatchQuestion(
             for: overdrawn, currency: .chf, hidesAmounts: false, manyBalanceRows: false
-        ).contains("\u{2212}500.00\u{00A0}CHF"))
+        ).contains("\u{2212}500\u{00A0}CHF"))
     }
 
     @Test("each « Oui, le retirer » names its account once several are asked about")

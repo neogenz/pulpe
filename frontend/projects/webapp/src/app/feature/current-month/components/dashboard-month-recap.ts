@@ -47,9 +47,7 @@ import type { MonthRecap } from '../services/dashboard-state';
               {{ 'currentMonth.monthRecap.saved' | transloco }}
               <span
                 class="font-bold tabular-nums whitespace-nowrap ph-no-capture"
-                >{{
-                  recap().endingBalance | appCurrency: currency() : '1.0-2'
-                }}</span
+                >{{ recap().endingBalance | appCurrency: currency() }}</span
               >
               {{ 'currentMonth.monthRecap.savedSuffix' | transloco }}
             }
@@ -57,9 +55,7 @@ import type { MonthRecap } from '../services/dashboard-state';
               {{ 'currentMonth.monthRecap.overspent' | transloco }}
               <span
                 class="font-bold tabular-nums whitespace-nowrap ph-no-capture"
-                >{{
-                  -recap().endingBalance | appCurrency: currency() : '1.0-2'
-                }}</span
+                >{{ -recap().endingBalance | appCurrency: currency() }}</span
               >
               {{ 'currentMonth.monthRecap.overspentSuffix' | transloco }}
             }

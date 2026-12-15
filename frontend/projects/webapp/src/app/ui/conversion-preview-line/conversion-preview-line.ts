@@ -10,10 +10,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
-  getCurrencyFormatter,
   parseIsoDateLocal,
   type SupportedCurrency,
 } from 'pulpe-shared';
+
+import { formatAmount } from '@ui/amount/amount';
 
 /**
  * Live status of the preview — duplicated from `@core/currency`'s
@@ -100,7 +101,7 @@ function getRateFormatter(locale: string): Intl.NumberFormat {
             </span>
             @if (status() === 'fallback' && formattedDate(); as date) {
               <span
-                class="rounded-full bg-pulpe-amber-container px-2 py-0.5 text-pulpe-amber text-label-small"
+                class="rounded-full bg-(--pulpe-amber-container) px-2 py-0.5 text-warning-on-container text-label-small"
                 data-testid="conversion-preview-fallback-date"
               >
                 {{ 'currency.rateFromDate' | transloco: { date } }}
@@ -134,7 +135,7 @@ export class ConversionPreviewLine {
     const value = this.amount();
     const currency = this.displayCurrency();
     if (value == null) return '';
-    return getCurrencyFormatter(currency).format(value);
+    return formatAmount(value, currency);
   });
 
   protected readonly formattedRate = computed(() => {

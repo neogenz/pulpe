@@ -22,7 +22,7 @@ extension BudgetLineDetailPage {
 
     func savingsWithdrawalDeleteMessage(for line: BudgetLine) -> String {
         let months = savingsWithdrawalMonthNames(for: line)
-        let amount = line.amount.absoluteValue.asAdaptiveCurrency(userSettingsStore.currency)
+        let amount = line.amount.absoluteValue.asCurrency(userSettingsStore.currency)
         return AppLocale.string(
             "Tu as pris \(amount) sur ton épargne en \(months.income) et prévu de les remettre en \(months.saving)."
         )

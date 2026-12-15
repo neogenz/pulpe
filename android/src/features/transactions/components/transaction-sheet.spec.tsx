@@ -1102,12 +1102,10 @@ describe("« Compte » (PUL-378)", () => {
       await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
       await fill(view, 4500, "3ème pilier");
 
-      expect(view.getByText("6’000.00")).toBeTruthy();
-      expect(view.getByText("1’500.00")).toBeTruthy();
-      expect(view.getByText("Compte courant : 5’000.00 → 500.00")).toBeTruthy();
-      expect(
-        view.getByText("Chantier Dupont : 20’000.00 → 24’500.00"),
-      ).toBeTruthy();
+      expect(view.getByText("6’000")).toBeTruthy();
+      expect(view.getByText("1’500")).toBeTruthy();
+      expect(view.getByText("Compte courant : 5’000 → 500")).toBeTruthy();
+      expect(view.getByText("Chantier Dupont : 20’000 → 24’500")).toBeTruthy();
       expect(view.queryByText("budgets.impact.separatedNoteOther")).toBeNull();
 
       await add(view);

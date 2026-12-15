@@ -112,8 +112,8 @@ describe('ReconcileGuide', () => {
   it('should show the sample figures and the gap on scene 1', () => {
     const scene = text(setup().byTestId('reconcile-guide-scene'));
 
-    expect(scene).toContain('890.00');
-    expect(scene).toContain('950.00');
+    expect(scene).toContain('890');
+    expect(scene).toContain('950');
     expect(scene).toContain('60 de différence');
   });
 
