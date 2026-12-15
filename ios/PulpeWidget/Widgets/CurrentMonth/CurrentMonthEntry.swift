@@ -10,6 +10,8 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
     let budgetId: String?
     let hasData: Bool
     let currency: SupportedCurrency
+    let toPoint: [WidgetToPointItem]
+    let toPointCount: Int
 
     init(
         date: Date,
@@ -18,7 +20,9 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
         month: Int? = nil,
         budgetId: String?,
         hasData: Bool,
-        currency: SupportedCurrency = .chf
+        currency: SupportedCurrency = .chf,
+        toPoint: [WidgetToPointItem] = [],
+        toPointCount: Int = 0
     ) {
         self.date = date
         self.available = available
@@ -27,6 +31,8 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
         self.budgetId = budgetId
         self.hasData = hasData
         self.currency = currency
+        self.toPoint = toPoint
+        self.toPointCount = toPointCount
     }
 
     /// « novembre » for a caption or a sentence, capitalized where the caption stands alone.
@@ -41,7 +47,22 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
             monthName: currentMonthName,
             month: Calendar.current.component(.month, from: Date()),
             budgetId: nil,
-            hasData: true
+            hasData: true,
+            toPoint: [
+                WidgetToPointItem(
+                    id: "preview-rent", origin: .forecast, name: "Loyer", amount: 1_850,
+                    kind: .expense, expectedDay: 1, isChecked: false
+                ),
+                WidgetToPointItem(
+                    id: "preview-salary", origin: .forecast, name: "Salaire", amount: 5_400,
+                    kind: .income, expectedDay: 25, isChecked: false
+                ),
+                WidgetToPointItem(
+                    id: "preview-insurance", origin: .forecast, name: "Assurance maladie", amount: 342.5,
+                    kind: .expense, expectedDay: nil, isChecked: false
+                )
+            ],
+            toPointCount: 7
         )
     }
 

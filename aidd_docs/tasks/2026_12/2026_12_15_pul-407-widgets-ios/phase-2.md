@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Données des widgets, 12 mois glissants et lignes à pointer

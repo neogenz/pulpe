@@ -4,6 +4,7 @@ import WidgetKit
 struct MonthData: Identifiable, Sendable {
     let id: String
     let month: Int
+    let year: Int
     let shortName: String
     let available: Decimal?
     let isCurrentMonth: Bool
@@ -45,6 +46,7 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
             MonthData(
                 id: "no-budget-\(month)",
                 month: month,
+                year: currentYear,
                 shortName: shortMonthName(for: month),
                 available: Decimal(Int.random(in: 500...3000)),
                 isCurrentMonth: month == currentMonth
@@ -66,6 +68,7 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
             MonthData(
                 id: "empty-\(month)",
                 month: month,
+                year: currentYear,
                 shortName: shortMonthName(for: month),
                 available: nil,
                 isCurrentMonth: false
