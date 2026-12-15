@@ -18,12 +18,14 @@ VALUES
 
 DO $$
 BEGIN
-  IF NOT has_table_privilege('authenticated', 'public.user_suggestion', 'INSERT')
+  IF NOT has_column_privilege('authenticated', 'public.user_suggestion', 'message', 'INSERT')
+    OR has_column_privilege('authenticated', 'public.user_suggestion', 'linear_issue_id', 'INSERT')
+    OR has_column_privilege('authenticated', 'public.user_suggestion', 'created_at', 'INSERT')
     OR has_table_privilege('authenticated', 'public.user_suggestion', 'SELECT')
     OR has_table_privilege('authenticated', 'public.user_suggestion', 'UPDATE')
     OR has_table_privilege('authenticated', 'public.user_suggestion', 'DELETE')
   THEN
-    RAISE EXCEPTION 'FAIL: authenticated must have INSERT only';
+    RAISE EXCEPTION 'FAIL: authenticated must insert only the client columns, nothing else';
   END IF;
 
   IF has_table_privilege('anon', 'public.user_suggestion', 'INSERT')
@@ -100,6 +102,21 @@ BEGIN
   END;
   IF NOT v_blocked THEN
     RAISE EXCEPTION 'FAIL: foreign insert must be rejected by RLS';
+  END IF;
+
+  v_blocked := false;
+  BEGIN
+    INSERT INTO public.user_suggestion (
+      user_id, message, platform, app_version, screen, linear_issue_id
+    ) VALUES (
+      current_setting('test.suggestion_owner_id')::uuid,
+      'Salut', 'ios', '1.15.0', 'account', 'PUL-1'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'FAIL: a client must not choose the Linear ticket of its row';
   END IF;
 
   v_blocked := false;
