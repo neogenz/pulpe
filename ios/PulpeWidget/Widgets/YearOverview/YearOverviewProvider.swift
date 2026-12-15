@@ -37,14 +37,14 @@ struct YearOverviewProvider: TimelineProvider {
         // at sync time, so the highlight doesn't stay stuck on a month that has since ended.
         let todayPeriod = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: cache.payDayOfMonth)
 
-        let months = cache.yearBudgets.map { budget in
+        let months = cache.upcomingMonths(from: Date()).map { budget in
             MonthData(
                 id: budget.id,
                 month: budget.month,
+                year: budget.year,
                 shortName: budget.shortMonthName,
                 available: budget.available,
-                isCurrentMonth: budget.month == todayPeriod.month && budget.year == todayPeriod.year,
-                isFuture: (budget.year, budget.month) > (todayPeriod.year, todayPeriod.month)
+                isCurrentMonth: budget.month == todayPeriod.month && budget.year == todayPeriod.year
             )
         }
 
@@ -52,7 +52,6 @@ struct YearOverviewProvider: TimelineProvider {
 
         return YearOverviewEntry(
             date: cache.lastUpdated,
-            year: cache.yearBudgets.first?.year ?? Calendar.current.component(.year, from: Date()),
             months: months,
             hasData: true,
             currency: cache.currency

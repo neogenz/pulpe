@@ -388,6 +388,8 @@ Le `clientKey` est transporté et caché sous forme de `String` (hex). Swift `St
 
 Le widget iOS stocke les métriques budgétaires (montant `available`) en **clair** dans `UserDefaults(suiteName: "group.app.pulpe.ios")`. WidgetKit s'exécute dans un processus séparé sans accès au keychain ni à Face ID. Le verrouillage de l'app (grace period) ne s'étend pas au widget. Les données widget sont effacées au logout et au reset de mot de passe.
 
+Le widget affiche aussi, en clair dans le même groupe d'app, les noms et montants des prochaines lignes à pointer du mois (cinq au plus) et les montants des 12 prochains mois. Pointer une ligne depuis le widget (`PointItemIntent`, un `LiveActivityIntent`) s'exécute dans le processus de l'app, avec la session Supabase et la clé client du trousseau, sans redemander le code PIN : l'iPhone doit être déverrouillé (`authenticationPolicy = .requiresAuthentication`). L'extension ne touche jamais un secret. Sans session ou sans clé client (dernier démarrage arrêté à l'écran du code PIN), le pointage ne fait aucun appel réseau.
+
 ## Configuration
 
 ### Production / CI

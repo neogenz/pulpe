@@ -4,11 +4,10 @@ import WidgetKit
 struct MonthData: Identifiable, Sendable {
     let id: String
     let month: Int
+    let year: Int
     let shortName: String
     let available: Decimal?
     let isCurrentMonth: Bool
-    /// A month after the one in progress: without a budget yet, it reads « à créer ».
-    var isFuture = false
 
     /// Returns true if this month has a real budget
     var hasBudget: Bool {
@@ -18,42 +17,44 @@ struct MonthData: Identifiable, Sendable {
 
 struct YearOverviewEntry: TimelineEntry, Sendable {
     let date: Date
-    let year: Int
     let months: [MonthData]
     let hasData: Bool
     let currency: SupportedCurrency
 
     init(
         date: Date,
-        year: Int,
         months: [MonthData],
         hasData: Bool,
         currency: SupportedCurrency = .chf
     ) {
         self.date = date
-        self.year = year
         self.months = months
         self.hasData = hasData
         self.currency = currency
     }
 
+    /// The gallery's sample: twelve months from today, the last four still to create.
     static var preview: YearOverviewEntry {
-        let currentYear = Calendar.current.component(.year, from: Date())
-        let currentMonth = Calendar.current.component(.month, from: Date())
-
-        let months = (1...12).map { month in
-            MonthData(
-                id: "no-budget-\(month)",
+        let calendar = Calendar.current
+        let samples: [Decimal?] = [
+            3_675.02, 2_420.10, 809.02, 809.02, 1_215.50, 809.02, -140, 2_645.02, nil, nil, nil, nil
+        ]
+        let months = samples.enumerated().map { offset, available in
+            let date = calendar.date(byAdding: .month, value: offset, to: Date()) ?? Date()
+            let month = calendar.component(.month, from: date)
+            let year = calendar.component(.year, from: date)
+            return MonthData(
+                id: available == nil ? "no-budget-\(month)-\(year)" : "preview-\(month)-\(year)",
                 month: month,
-                shortName: shortMonthName(for: month),
-                available: Decimal(Int.random(in: 500...3000)),
-                isCurrentMonth: month == currentMonth
+                year: year,
+                shortName: Formatters.shortMonth.string(from: date).capitalized,
+                available: available,
+                isCurrentMonth: offset == 0
             )
         }
 
         return YearOverviewEntry(
             date: Date(),
-            year: currentYear,
             months: months,
             hasData: true
         )
@@ -66,6 +67,7 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
             MonthData(
                 id: "empty-\(month)",
                 month: month,
+                year: currentYear,
                 shortName: shortMonthName(for: month),
                 available: nil,
                 isCurrentMonth: false
@@ -74,7 +76,6 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
 
         return YearOverviewEntry(
             date: Date(),
-            year: currentYear,
             months: months,
             hasData: false
         )

@@ -264,6 +264,15 @@ enum DesignTokens {
         static let dotSize: CGFloat = 14
     }
 
+    // MARK: - Widgets
+
+    enum Widget {
+        /// Status mark leading a month row (current, budget, « à créer »)
+        static let monthMark: CGFloat = 8
+        /// Dashes of the mark of a month still to create
+        static let monthMarkDash: [CGFloat] = [2, 2]
+    }
+
     // MARK: - Checkbox
 
     enum Checkbox {
