@@ -140,7 +140,7 @@ actor APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
-            if !isRetry, Self.isTransientError(error) {
+            if !isRetry, Self.shouldRetry(after: error, request: request, endpoint: endpoint) {
                 logRetry(error, request: request)
                 try await requestVoid(endpoint, body: body, method: method, isRetry: true)
                 return
@@ -217,8 +217,7 @@ actor APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
-            // Retry once on transient network errors
-            if !isRetry, Self.isTransientError(error) {
+            if !isRetry, Self.shouldRetry(after: error, request: request, endpoint: endpoint) {
                 logRetry(error, request: request)
                 return try await performRequest(request, endpoint: endpoint, body: body, method: method, isRetry: true)
             }
@@ -366,19 +365,30 @@ extension APIClient {
             && response.statusCode != 429
     }
 
-    /// Transient network errors that are worth retrying once
-    private static func isTransientError(_ error: Error) -> Bool {
+    /// Transient network errors that are worth retrying once. A timeout, a dropped connection or
+    /// an oversized response can arrive after the server saved the request, so those are replayed
+    /// only when sending the request twice has the same effect as once (RFC 9110 §9.2.2);
+    /// replaying a POST there would create a second transaction or budget line.
+    private static func shouldRetry(after error: Error, request: URLRequest, endpoint: Endpoint) -> Bool {
         guard let urlError = error as? URLError else { return false }
         switch urlError.code {
-        case .timedOut,
-             .networkConnectionLost,
-             .dataLengthExceedsMaximum, // -1103 "resource exceeds maximum size"
-             .cannotConnectToHost,
+        case .cannotConnectToHost,
              .secureConnectionFailed:
             return true
+        case .timedOut,
+             .networkConnectionLost,
+             .dataLengthExceedsMaximum: // -1103 "resource exceeds maximum size"
+            return isSafeToReplay(request, endpoint: endpoint)
         default:
             return false
         }
+    }
+
+    private static func isSafeToReplay(_ request: URLRequest, endpoint: Endpoint) -> Bool {
+        // A replayed goal deletion answers ERR_SAVINGS_GOAL_NOT_FOUND, which
+        // SavingsGoalStore settles as the deletion it already committed.
+        if case .savingsGoalDeletion = endpoint { return true }
+        return ["GET", "HEAD", "PUT", "DELETE", "OPTIONS"].contains(request.httpMethod)
     }
 
     static func networkErrorDiagnostic(_ error: Error, requestID: String) -> String {

@@ -35,7 +35,7 @@ struct BiometricDefaultValidateKeyTests {
     @Test("offline (wrapped networkError) tolerates so biometric unlock proceeds")
     func defaultValidateKey_offlineNetworkError_returnsTrue() async {
         InterceptingURLProtocol.requestHandler = { _ in
-            // Not in APIClient.isTransientError → no retry loop → wrapped to APIError.networkError.
+            // Not retried by APIClient.shouldRetry(after:) → no retry loop → wrapped to APIError.networkError.
             throw URLError(.notConnectedToInternet)
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
