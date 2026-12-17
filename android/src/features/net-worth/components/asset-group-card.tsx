@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { queryClient } from "@/core/query/query-client";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { LedgerCard } from "@/core/ui/ledger";
@@ -19,6 +20,7 @@ import { StateChip } from "@/core/ui/state-chip";
 import { ACCESSIBLE_FONT_SCALE, SPACING } from "@/core/ui/theme";
 
 import { isDefaultAccount } from "../account-link";
+import { assetHistoryQueryOptions } from "../asset-history-query";
 import {
   assetBadges,
   entryCaption,
@@ -257,6 +259,12 @@ function AssetRow({
           </View>
         ) : (
           <Pressable
+            // The detail opens on this history: start reading it as the finger lands.
+            onPressIn={() =>
+              void queryClient.prefetchInfiniteQuery(
+                assetHistoryQueryOptions(asset.id),
+              )
+            }
             onPress={() => actions.open(asset)}
             android_ripple={ripple}
             accessibilityRole="button"

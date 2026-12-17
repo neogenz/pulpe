@@ -1,5 +1,11 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { DeviceEventEmitter, Dimensions, ScrollView, Text } from "react-native";
+import {
+  DeviceEventEmitter,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+} from "react-native";
 import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
@@ -427,5 +433,53 @@ describe("sheets", () => {
 
     await act(() => DeviceEventEmitter.emit("keyboardDidHide"));
     expect(sheet).toHaveStyle({ marginBottom: 0 });
+  });
+});
+
+describe("the scroll lines of a form sheet (PUL-409)", () => {
+  async function scrolled(contentHeight: number, offset: number) {
+    const view = await render(
+      <PaperProvider>
+        <FormModal
+          isVisible
+          title="Form title"
+          footer={<Text>Footer</Text>}
+          onDismiss={jest.fn()}
+        >
+          <Text>Body</Text>
+        </FormModal>
+      </PaperProvider>,
+    );
+    const body = view.getByTestId("form-modal-body");
+    await fireEvent(body, "layout", {
+      nativeEvent: { layout: { height: 300 } },
+    });
+    await fireEvent(body, "contentSizeChange", 300, contentHeight);
+    await fireEvent.scroll(body, {
+      nativeEvent: { contentOffset: { y: offset } },
+    });
+    const shown = (testID: string) =>
+      StyleSheet.flatten(view.getByTestId(testID).props.style)
+        .backgroundColor !== "transparent";
+    return {
+      above: shown("form-modal-header-divider"),
+      below: shown("form-modal-footer-divider"),
+    };
+  }
+
+  it("draws the bottom line only at the top of a long content", async () => {
+    expect(await scrolled(900, 0)).toEqual({ above: false, below: true });
+  });
+
+  it("draws both lines in the middle", async () => {
+    expect(await scrolled(900, 200)).toEqual({ above: true, below: true });
+  });
+
+  it("draws the top line only at the bottom", async () => {
+    expect(await scrolled(900, 600)).toEqual({ above: true, below: false });
+  });
+
+  it("draws no line when the content fits", async () => {
+    expect(await scrolled(300, 0)).toEqual({ above: false, below: false });
   });
 });

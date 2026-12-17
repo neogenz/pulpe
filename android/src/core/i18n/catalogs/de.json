@@ -1536,6 +1536,9 @@
         "creationDeleted": "Eröffnung eines gelöschten Kontos"
       },
       "countedAs": "Gezählt als",
+      "swap": "Von und An tauschen",
+      "countedInSaving": "Zählt zu dem, was du beiseitelegst",
+      "countedInExpense": "Zählt zu deinen Ausgaben des Monats",
       "description": "Beschreibung",
       "missingBudget": "Kein Budget für %{month}. Erstelle zuerst dieses Budget, um diese Überweisung zu notieren.",
       "fxUnavailable": "Kurs %{from} → %{to} derzeit nicht verfügbar."

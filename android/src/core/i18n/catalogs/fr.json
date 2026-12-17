@@ -1536,6 +1536,9 @@
         "creationDeleted": "Création d'un compte supprimé"
       },
       "countedAs": "Compté comme",
+      "swap": "Inverser De et Vers",
+      "countedInSaving": "Compté dans ce que tu mets de côté",
+      "countedInExpense": "Compté dans tes dépenses du mois",
       "description": "Description",
       "missingBudget": "Aucun budget pour %{month}. Crée d'abord ce budget pour noter ce virement.",
       "fxUnavailable": "Taux %{from} → %{to} indisponible pour le moment."

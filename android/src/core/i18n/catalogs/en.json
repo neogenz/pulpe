@@ -1536,6 +1536,9 @@
         "creationDeleted": "Opening of a deleted account"
       },
       "countedAs": "Counted as",
+      "swap": "Swap From and To",
+      "countedInSaving": "Counted in what you set aside",
+      "countedInExpense": "Counted in your spending this month",
       "description": "Description",
       "missingBudget": "No budget for %{month}. Create this budget first to record this transfer.",
       "fxUnavailable": "%{from} → %{to} rate is currently unavailable."

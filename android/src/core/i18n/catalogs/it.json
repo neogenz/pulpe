@@ -1536,6 +1536,9 @@
         "creationDeleted": "Apertura di un conto eliminato"
       },
       "countedAs": "Conteggiato come",
+      "swap": "Inverti Da e A",
+      "countedInSaving": "Conta in ciò che metti da parte",
+      "countedInExpense": "Conta nelle tue spese del mese",
       "description": "Descrizione",
       "missingBudget": "Nessun budget per %{month}. Crea prima questo budget per annotare questo bonifico.",
       "fxUnavailable": "Tasso %{from} → %{to} non disponibile al momento."

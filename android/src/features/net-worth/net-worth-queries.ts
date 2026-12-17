@@ -22,13 +22,13 @@ import {
   deleteAsset,
   deleteTransfer,
   fetchAssetBudgetImpact,
-  fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
   renameAssetCategory,
   updateAsset,
   updateTransfer,
 } from "./net-worth-api";
+import { assetHistoryQueryOptions } from "./asset-history-query";
 import { netWorthKeys } from "./net-worth-keys";
 
 export { netWorthKeys };
@@ -68,10 +68,7 @@ export function useAssetHistory(assetId: string) {
   const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
   return useInfiniteQuery({
-    queryKey: netWorthKeys.history(assetId),
-    queryFn: ({ pageParam }) => fetchAssetHistory(assetId, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    ...assetHistoryQueryOptions(assetId),
     enabled: isUnlocked,
   });
 }

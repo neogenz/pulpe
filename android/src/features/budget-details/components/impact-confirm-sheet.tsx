@@ -1,6 +1,11 @@
-import type { SupportedCurrency, TransactionKind } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import {
+  moneyDifference,
+  type SupportedCurrency,
+  type TransactionKind,
+} from "pulpe-shared";
+import { useState } from "react";
+import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+import { Button, Divider, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
@@ -51,6 +56,8 @@ export interface ImpactBlockContent {
   note?: string;
   /** Explicit « hors budget » explanation when the primary account is separated. */
   separatedNote?: string;
+  /** « Compté dans … »: which side of the month a transfer to a separated account lands on. */
+  countedAs?: string;
   /** « Une fois pointée : », above the account lines of a change not checked yet. */
   pendingLabel?: string;
   accounts?: ImpactAccountLine[];
@@ -73,6 +80,7 @@ export function ImpactBlock({
   after,
   note,
   separatedNote,
+  countedAs,
   pendingLabel,
   accounts = [],
   currency,
@@ -83,13 +91,32 @@ export function ImpactBlock({
   const { locale, t } = useTranslation();
   const figure = (value: number, accountCurrency: SupportedCurrency) =>
     accountFigure(value, accountCurrency, currency);
-  const accountText = (account: ImpactAccountLine) =>
-    account.includedIn === undefined
-      ? `${account.label} : ${figure(account.before, account.currency)} → ${figure(account.after, account.currency)}`
-      : t("budgets.impact.included", {
-          name: account.label,
-          date: formatEntryDate(account.includedIn, locale),
-        });
+  const includedText = (label: string, includedIn: string) =>
+    t("budgets.impact.included", {
+      name: label,
+      date: formatEntryDate(includedIn, locale),
+    });
+  const variation = (account: ImpactAccountLine) => {
+    const delta = moneyDifference(account.after, account.before);
+    if (delta === 0) return null;
+    return `${delta > 0 ? "+" : "−"}${figure(Math.abs(delta), account.currency)}`;
+  };
+  // The old and new balances line up in columns: each column takes its widest
+  // figure. Measured, since a row is laid out alone; any figure that changes
+  // remounts the rows (`signature` in their key) so every cell measures again.
+  const signature = accounts
+    .map((a) => `${a.before}|${a.after}|${a.currency}`)
+    .join(",");
+  const [columns, setColumns] = useState({ signature, before: 0, after: 0 });
+  if (columns.signature !== signature) {
+    setColumns({ signature, before: 0, after: 0 });
+  }
+  const widen = (column: "before" | "after") => (event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    setColumns((current) =>
+      width > current[column] ? { ...current, [column]: width } : current,
+    );
+  };
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
   const titleColor =
@@ -110,6 +137,7 @@ export function ImpactBlock({
           after === undefined ? null : formatAmount(after, currency),
           note ?? null,
           separatedNote ?? null,
+          countedAs ?? null,
         ]
           .filter((part) => part !== null)
           .join(", "),
@@ -124,7 +152,7 @@ export function ImpactBlock({
                 before: figure(account.before, account.currency),
                 after: figure(account.after, account.currency),
               })
-            : `${accountText(account)}.`,
+            : `${includedText(account.label, account.includedIn)}.`,
         ),
       ].join(accounts.length > 0 ? ". " : "")}
       style={[styles.block, { backgroundColor: fill }]}
@@ -164,23 +192,6 @@ export function ImpactBlock({
           </Text>
         </View>
       )}
-      {accounts.length > 0 && pendingLabel !== undefined && (
-        <Text variant="labelMedium" style={{ color: v2.ink3 }}>
-          {pendingLabel}
-        </Text>
-      )}
-      {accounts.map((account) => (
-        <Text
-          key={account.accountId}
-          variant="bodyMedium"
-          style={[
-            TABULAR_DIGITS,
-            { color: account.after < 0 ? financial.overBudget : undefined },
-          ]}
-        >
-          {accountText(account)}
-        </Text>
-      ))}
       {note !== undefined && (
         <Text
           variant="bodySmall"
@@ -196,6 +207,88 @@ export function ImpactBlock({
         >
           {separatedNote}
         </Text>
+      )}
+      {countedAs !== undefined && (
+        <Text
+          variant="bodySmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {countedAs}
+        </Text>
+      )}
+      {accounts.length > 0 && (
+        <Divider testID="impact-divider" style={styles.divider} />
+      )}
+      {accounts.length > 0 && pendingLabel !== undefined && (
+        <Text
+          variant="labelMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {pendingLabel}
+        </Text>
+      )}
+      {accounts.map((account) =>
+        account.includedIn !== undefined ? (
+          <Text key={account.accountId} variant="bodyMedium">
+            {includedText(account.label, account.includedIn)}
+          </Text>
+        ) : (
+          <View
+            key={`${account.accountId}-${signature}`}
+            testID={`impact-account-${account.accountId}`}
+            style={styles.accountRow}
+          >
+            <View style={styles.accountName}>
+              <Text variant="bodyMedium">{account.label}</Text>
+              {variation(account) !== null && (
+                <Text
+                  variant="bodySmall"
+                  style={[
+                    TABULAR_DIGITS,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {variation(account)}
+                </Text>
+              )}
+            </View>
+            <View style={styles.accountFigures}>
+              <Text
+                variant="bodyMedium"
+                onLayout={widen("before")}
+                style={[
+                  TABULAR_DIGITS,
+                  styles.accountColumn,
+                  { minWidth: columns.before },
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {figure(account.before, account.currency)}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                →
+              </Text>
+              <Text
+                variant="bodyMedium"
+                onLayout={widen("after")}
+                style={[
+                  TABULAR_DIGITS,
+                  styles.accountAfter,
+                  styles.accountColumn,
+                  { minWidth: columns.after },
+                  {
+                    color: account.after < 0 ? financial.overBudget : undefined,
+                  },
+                ]}
+              >
+                {figure(account.after, account.currency)}
+              </Text>
+            </View>
+          </View>
+        ),
       )}
     </View>
   );
@@ -422,4 +515,21 @@ const styles = StyleSheet.create({
   },
   figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.sm },
   before: { textDecorationLine: "line-through" },
+  divider: { marginVertical: SPACING.xs },
+  accountRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: SPACING.sm,
+  },
+  // Shrinks first: a long name wraps instead of pushing the figures off screen.
+  accountName: { flex: 1, flexShrink: 1 },
+  accountFigures: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexShrink: 0,
+    gap: SPACING.xs,
+  },
+  accountAfter: { fontWeight: "700" },
+  accountColumn: { textAlign: "right" },
 });
