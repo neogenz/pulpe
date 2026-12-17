@@ -559,6 +559,7 @@ export class BudgetItemsContainer {
             hasNextMonthBudget: this.store.hasNextMonthBudget(),
             nextMonthLabel: this.store.nextMonthLabel(),
           },
+          linkedAssets: this.store.linkedAssets(),
         }),
         this.#selectedTagIdSet(),
         section.transactions,

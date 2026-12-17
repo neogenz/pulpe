@@ -249,6 +249,41 @@ describe('BudgetItemsContainer — separated account sections', () => {
     expect(text).toContain('Menuisier');
   });
 
+  it("names the debt a separated account's prévision repays, as the budget's own cards do", () => {
+    const creditId = '22222222-2222-4222-8222-222222222222';
+    const mockStore = createMockStore();
+    mockStore.linkedAssets.set(
+      new Map([[creditId, { name: 'Crédit auto', direction: 'owe' }]]),
+    );
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Compte joint',
+        income: 0,
+        expenses: 400,
+        budgetLines: [
+          createMockBudgetLine({
+            id: 'sep-line-1',
+            name: 'Leasing',
+            amount: 400,
+            kind: 'expense',
+            assetId: creditId,
+          }),
+        ],
+        transactions: [],
+      },
+    ]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Leasing');
+    expect(text).toContain('Crédit auto');
+  });
+
   const chantier = (tagIds: string[]) => ({
     accountId: 'acc-1',
     accountName: 'Chantier Dupont',
