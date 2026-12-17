@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 2 — Web : bouton « Comparer avec mes comptes », toggle « J'ai / Je dois », coche réversible sans saut automatique

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 6 — Web : vérification complète, revue indépendante, PR brouillon et test de Maxime sur l'aperçu Vercel (ARRÊT)

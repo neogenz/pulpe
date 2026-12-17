@@ -1,5 +1,5 @@
 ---
-status: pending
+status: in-progress
 ---
 
 # Instruction: Phase 9 — Vérification finale multiplateforme, revue indépendante du lot, prêt pour le merge unique

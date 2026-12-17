@@ -1,6 +1,6 @@
 ---
 objective: "Sur web puis iOS et Android, la comparaison « Comparer avec mes comptes » garde ses coches réversibles sans changer d'écran toute seule, son bouton et son choix « J'ai / Je dois » sont lisibles, les trois guides (comparaison, Mon patrimoine, comptes séparés) partagent un cadre avec Retour, Rejouer et swipe mobile et racontent les exemples validés par Maxime, le menu d'un compte explique compte par défaut, Archiver et Supprimer avec annulation, et le `DESIGN.md` racine porte la règle des montants d'exemple, les 33 critères de PUL-398 étant prouvés sur les trois plateformes avant un seul merge."
-status: pending
+status: in-progress
 ---
 
 # Plan: PUL-398 — Retours comparaison et Mon patrimoine : coches réversibles, cadre commun des guides, nouveaux exemples, menu d'un compte
@@ -145,6 +145,28 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 | CA26 | Tests (`catalog-parity`, `test:lexicon`, slopcheck) ; EN, DE, IT non relus par un natif |
 | CA28 à CA32 | Main, Réglages relus après le choix et après « Annuler » |
 | CA33 | Main pour pointage budget et Accueil, Réglages, Pris sur ; écran « salaire en avance » et suppression d'un compte séparé avec mouvements par les tests seuls |
+
+**État iOS et Android au 2026-12-17 (phases 7 à 9).** « Main » = joué dans l'app locale avec le compte de démo du seed, sur le simulateur « iPhone 17 » (build `Local`) et l'émulateur `Pulpe_Audit_2` (fr-CH), base relue après chaque écriture ; « tests » = couvert seulement par les tests unitaires. VoiceOver et TalkBack ne se pilotent pas dans ces appareils : leurs critères reposent sur les tests.
+
+| CA | iOS | Android |
+| -- | --- | ------- |
+| CA1, CA4, CA13 | Web seulement | Web seulement |
+| CA2, CA3 | Main, clair et sombre ; rôles par les tests | Main, clair et sombre ; rôles par les tests |
+| CA5, CA6, CA8, CA9 | Main : coche, décoche, écart 0, « Continuer » et « C'est bon, pareil des deux côtés » | Main, mêmes cas |
+| CA7, CA10, CA12 | Tests seuls | Tests seuls |
+| CA11, CA16 | Tests seuls (VoiceOver non joué) | Tests seuls (TalkBack non joué) |
+| CA14, CA15 | Main sur les 3 guides, mouvement réduit compris | Main sur les 3 guides, mouvement réduit compris |
+| CA17 | Main (3 guides ouverts) | Main (3 guides ouverts) |
+| CA18 | Main à la plus grande taille de texte (AX5) sur les 3 guides | Main à `font_scale` 2.0 sur l'intro, le guide de la comparaison, la ligne d'un compte et la fenêtre « Compte par défaut » ; le libellé « Ne plus utiliser par défaut » y finit par des points de suspension, Paper gardant ses boutons sur une ligne |
+| CA19 | Tests (`StepGuideTests`) | Main : rien vers la droite sur la scène 1, gauche avance, droite recule |
+| CA20 à CA23 | Main | Main |
+| CA24, CA25 | Main, clair et sombre ; contraste de −1'000 calculé (14.3:1 clair, 13.3:1 sombre) ; devise de la slide 3 par les tests | Main, clair et sombre |
+| CA26 | Tests (`test:lexicon`) ; EN, DE, IT non relus par un natif | Tests (`catalog-parity`) ; idem |
+| CA27 | Main (guide Comptes séparés 4'000 / 3'000 / 2'000 / 1'000) | Main, mêmes montants |
+| CA28, CA29, CA31 | Main | Main |
+| CA30 | Main : badge à côté du nom, il ouvre le retrait | Main : badge à côté du nom (dessous à `font_scale` 2.0), il ouvre le retrait, et la ligne s'ouvre toujours par son nom |
+| CA32 | Main : archiver le compte par défaut puis « Annuler » rend l'archive et le rôle | Main, même cas |
+| CA33 | Main pour l'écran « pareil des deux côtés » ; le reste par les tests | Main pour la question des comptes séparés ; le reste par les tests |
 
 **Textes du guide Comptes séparés changés sur le web après la validation (2026-12-12).** iOS et Android les reprennent dans les phases 7 et 8 : titre de la scène 2 « Le loyer ne touche pas ton disponible » (EN « Rent doesn't touch your available to spend », DE « Die Miete berührt dein Verfügbares nicht », IT « L'affitto non tocca il tuo disponibile »), l'ancien titre étant bloqué par slopcheck ; espace insécable avant « : » dans « l'argent d'un chantier : je le suis ici ». Scène 3 de la comparaison : « mais il n'est pas encore sorti de ton compte en banque » remplace « ta banque ne l'a pas encore débité », que le test du vocabulaire attrape désormais.
 

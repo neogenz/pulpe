@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 1 — Prototype animé des scènes des 3 guides, validé par Maxime (ARRÊT)

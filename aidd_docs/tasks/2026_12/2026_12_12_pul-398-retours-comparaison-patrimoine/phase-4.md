@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 4 — Web : section « Montants d'exemple » du `DESIGN.md` racine et nouveaux contenus validés des 3 guides

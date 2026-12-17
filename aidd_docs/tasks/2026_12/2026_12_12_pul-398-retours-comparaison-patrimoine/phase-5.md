@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 5 — Web : menu d'un compte (compte par défaut, Archiver, Supprimer)

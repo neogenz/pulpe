@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 8 — Android : mêmes critères, cadre `StepGuide` avec swipe, coches réversibles, contenus, menu d'un compte

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Phase 3 — Web : cadre commun `ui/step-guide` et passage des 3 guides dessus, contenus inchangés
