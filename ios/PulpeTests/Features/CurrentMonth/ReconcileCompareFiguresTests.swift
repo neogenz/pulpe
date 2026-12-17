@@ -145,6 +145,24 @@ struct ReconcileCompareFiguresTests {
         #expect(income.dismiss == AppLocale.string("Aucun revenu ne correspond"))
     }
 
+    @Test("no sentence over the rows once the gap is closed on the list, nor once the others are listed")
+    func showsLead_hiddenAtZeroGapAndWithOthers() async throws {
+        let flow = await makeComparingFlow("840")
+        let courses = TestDataFactory.createBudgetLine(id: "courses", name: "Courses", amount: 60)
+        let opened = try #require(flow.comparison(realizedBalance: 900, lines: [courses], transactions: []))
+        #expect(ReconcileCompareStepView.showsLead(opened, isShowingOthers: false))
+        #expect(!ReconcileCompareStepView.showsLead(opened, isShowingOthers: true))
+
+        let coursesRow = try #require(opened.suggestions.first)
+        #expect(flow.beginCheck())
+        #expect(await flow.check(coursesRow, realizedBalance: 900) { true })
+        let checked = TestDataFactory.createBudgetLine(id: "courses", name: "Courses", amount: 60, isChecked: true)
+        let closed = try #require(flow.comparison(realizedBalance: 840, lines: [checked], transactions: []))
+        #expect(closed.screen == .suggestions)
+        #expect(closed.gap == 0)
+        #expect(!ReconcileCompareStepView.showsLead(closed, isShowingOthers: false))
+    }
+
     // MARK: - Helpers
 
     private func suggestion(_ line: BudgetLine) -> ReconcileAccountsFlow.Suggestion {

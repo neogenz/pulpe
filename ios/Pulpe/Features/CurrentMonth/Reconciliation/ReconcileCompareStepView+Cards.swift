@@ -157,6 +157,12 @@ extension ReconcileCompareStepView {
         return (lead, dismiss)
     }
 
+    /// At a zero gap the rows only stay for unchecking, and once « Voir les autres » lists every kind the sentence
+    /// would name the wrong ones: no sentence over the rows then, as on the web.
+    static func showsLead(_ comparison: ReconcileAccountsFlow.Comparison, isShowingOthers: Bool) -> Bool {
+        comparison.gap != 0 && !isShowingOthers
+    }
+
     /// Checking and unchecking take the same path, so a refusal restores the row the same way.
     func toggle(_ suggestion: Suggestion, isChecked: Bool) async {
         _ = await flow.check(

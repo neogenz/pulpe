@@ -197,10 +197,12 @@ extension ReconcileCompareStepView {
         let rows = comparison.suggestions
         let lead = Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).lead
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(verbatim: lead)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if Self.showsLead(comparison, isShowingOthers: flow.isShowingOthers) {
+                Text(verbatim: lead)
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             suggestionCard(rows)
             if !comparison.others.isEmpty {
                 Button {
