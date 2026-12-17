@@ -67,6 +67,23 @@ struct MovementImpactTransferTests {
 
         #expect(line.includedIn == nil)
         #expect(line.includedText(now: Fixtures.now, language: .fr) == nil)
-        #expect(line.label == "Chantier Dupont :")
+        #expect(line.title == "Chantier Dupont")
+    }
+
+    @Test("PUL-409: the variation of an account reads at the cent, with a real minus, and is nil when it does not move")
+    func accountVariationText() {
+        func line(_ before: Decimal, _ after: Decimal, _ direction: AssetDirection = .own) -> ImpactBlock.AccountLine {
+            ImpactBlock.AccountLine(MovementEffect.Account(
+                accountId: "x", name: "Revolut", direction: direction, currency: .chf, before: before, after: after
+            ))
+        }
+
+        #expect(line(200, 157).deltaText(blockCurrency: .chf) == "\u{2212}43")
+        #expect(line(0, 5000).deltaText(blockCurrency: .chf) == "+5\u{2019}000")
+        #expect(line(200, 200).deltaText(blockCurrency: .chf) == nil)
+        #expect(line(200, 200.004).deltaText(blockCurrency: .chf) == nil)
+        #expect(line(200, 157.5).deltaText(blockCurrency: .chf) == "\u{2212}42.50")
+        #expect(line(200, 157).title == "Revolut")
+        #expect(line(200, 157, .owe).title == "Reste dû sur Revolut")
     }
 }

@@ -125,7 +125,7 @@ struct EffectAnnouncementTests {
             )
         ))
         let line = ImpactBlock.AccountLine(try #require(impact.accounts.first))
-        #expect(line.label == "Chantier Lyon :")
+        #expect(line.title == "Chantier Lyon")
         #expect(line.text(line.before, blockCurrency: .chf) == Decimal(1000).asCurrency(.eur))
         #expect(line.text(line.after, blockCurrency: .chf) == Decimal(790).asCurrency(.eur))
     }

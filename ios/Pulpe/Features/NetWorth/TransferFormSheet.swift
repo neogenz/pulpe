@@ -161,7 +161,8 @@ struct TransferFormSheet: View {
                     title: effect.title(currency: baseCurrency),
                     impact: effect,
                     currency: baseCurrency,
-                    eyebrow: isCrossSide ? AppLocale.string("Budget · \(targetMonthLabel)") : nil
+                    eyebrow: isCrossSide ? AppLocale.string("Budget · \(targetMonthLabel)") : nil,
+                    countedAsNote: draft.countedAsNote(accounts: accounts)
                 )
             }
             if let errorMessage {
@@ -276,7 +277,10 @@ private extension TransferFormSheet {
                 noneTitle: nil
             )
             .frame(minHeight: DesignTokens.ListRow.minHeight)
+            // Drawn above « Vers », which comes later in the stack and would otherwise cover the button's lower half.
             FormRowDivider()
+                .overlay { swapButton }
+                .zIndex(1)
             AccountPickerField(
                 selection: Binding(get: { draft.toId }, set: { draft.selectTo($0) }),
                 title: AppLocale.string("Vers"),
@@ -287,6 +291,26 @@ private extension TransferFormSheet {
             )
             .frame(minHeight: DesignTokens.ListRow.minHeight)
         }
+    }
+
+    /// Sits on the hairline between « De » and « Vers »: an overlay keeps its 44pt tap area out of the layout.
+    var swapButton: some View {
+        let isEnabled = draft.canSwap && !store.isSaving && !isSubmitting
+        return Button {
+            draft.swapAccounts(accounts: accounts)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(PulpeTypography.metricMini)
+                .foregroundStyle(Color.pulpePrimary)
+                .padding(DesignTokens.Spacing.sm)
+                .background(Color.surface, in: .circle)
+                .overlay { Circle().strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin) }
+        }
+        .iconButtonStyle()
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : DesignTokens.Opacity.disabled)
+        .accessibilityLabel(AppLocale.string("Inverser De et Vers"))
+        .accessibilityIdentifier("transferSwapAccounts")
     }
 
     /// An account that cannot change: a creation line's, or the one a deleted account left behind.
