@@ -75,3 +75,19 @@ cases:
     head: 13180fa84bad5fe49072d2dcd068e13092302302
     expected_findings: []
     source: healthy control for pr-287
+
+  - name: pr-373
+    base: f91f88a0d6c3f7aff64962bc3ac91212cdbe15e3
+    head: dfa407e6b311b8b1636654c94e506a8da053f59c
+    expected_findings:
+      - file: frontend/projects/webapp/src/app/core/complete-profile/profile-setup.service.ts
+        line: 80
+        severity: important
+        summary: "After onboarding, the budget list cache is seeded with the budget returned by createBudget$. That response is mapped before recalculateAndPersist and carries no computed `remaining`, while the list mapper reads remaining ?? endingBalance. The new user's first budget therefore shows 0 in the budget list until the next refetch."
+        failure_scenario: A new user finishes onboarding with 5000 CHF income and 3200 CHF of forecasts; the budget list shows 0 CHF for the first month instead of 1800 CHF.
+    source: "PUL-95, fixed in commit cc6164b34"
+  - name: pr-343
+    base: 9a4f42c21cc57f013ccc29ab224bcec2cd8717ab
+    head: afa857c0abb9f2df378c1470ae2d261de0325d94
+    expected_findings: []
+    source: healthy control for pr-373
