@@ -62,6 +62,25 @@ it("offers to stop using it as the default in unset mode", async () => {
   expect(view.getByText("netWorth.account.unsetDefault")).toBeTruthy();
 });
 
+it("keeps its text while it fades out after a confirm", async () => {
+  const { view } = await open("unset");
+
+  await view.rerender(
+    <PaperProvider>
+      <DefaultAccountDialog
+        request={null}
+        onConfirm={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    </PaperProvider>,
+  );
+
+  expect(
+    view.queryByText("netWorth.account.unsetDefault", hidden),
+  ).toBeTruthy();
+  expect(view.queryByText("netWorth.defaultDialog.confirm", hidden)).toBeNull();
+});
+
 it("closes without changing anything on « Annuler »", async () => {
   const { view, onConfirm, onDismiss } = await open("set");
 

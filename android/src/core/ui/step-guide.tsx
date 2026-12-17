@@ -172,8 +172,8 @@ export function useStepGuide({
   const theme = useTheme();
   const isReduced = useReducedMotion();
   const [replayCount, setReplayCount] = useState(0);
-  // The scene (step, replay) that has played out.
   const sceneKey = `${step}-${replayCount}`;
+  // The scene that has played out, by key: a timer left from an earlier scene can never mark this one finished.
   const [finishedKey, setFinishedKey] = useState<string | null>(null);
   // Coming back to a step remounts its scene: one it had finished plays again, without « Rejouer » meanwhile.
   const [playingKey, setPlayingKey] = useState(sceneKey);

@@ -1,4 +1,5 @@
 import type { Asset } from "pulpe-shared";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 
@@ -29,12 +30,15 @@ export function DefaultAccountDialog({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  // Paper fades the dialog out after `request` turns null: the last one keeps its text until it is gone.
+  const [shown, setShown] = useState(request);
+  if (request !== null && request !== shown) setShown(request);
   return (
     <Portal>
       <Dialog visible={request !== null} onDismiss={onDismiss}>
         <Dialog.Title>{t("netWorth.account.defaultLabel")}</Dialog.Title>
         <Dialog.Content style={styles.content}>
-          {request !== null && <MiniWindow name={request.asset.name} />}
+          {shown !== null && <MiniWindow name={shown.asset.name} />}
           <Text variant="bodyMedium">
             {t("netWorth.defaultDialog.explanation")}
           </Text>
@@ -53,7 +57,7 @@ export function DefaultAccountDialog({
             }}
           >
             {t(
-              request?.mode === "unset"
+              shown?.mode === "unset"
                 ? "netWorth.account.unsetDefault"
                 : "netWorth.defaultDialog.confirm",
             )}

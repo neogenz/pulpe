@@ -238,7 +238,7 @@ function AssetRow({
               android_ripple={ripple}
               accessibilityRole="button"
               accessibilityLabel={t("netWorth.account.defaultBadgeAction")}
-              style={styles.defaultBadge}
+              style={[styles.defaultBadge, stacksValue && styles.wrappedBadge]}
               testID="default-badge"
             >
               <StateChip tint={calm}>
@@ -427,6 +427,8 @@ const styles = StyleSheet.create({
     marginVertical: -(TOUCH_TARGET - 28) / 2,
     justifyContent: "center",
   },
+  // Large text grows the chip past the 28dp those margins assume, and wraps it under the name.
+  wrappedBadge: { marginVertical: 0 },
   nameLine: {
     flexDirection: "row",
     flexWrap: "wrap",

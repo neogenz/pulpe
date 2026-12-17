@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import {
+  COMPTE_COURANT,
   contractAssets,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
@@ -78,7 +79,10 @@ const actions = {
   transfer: jest.fn(),
 };
 
-function card(overrides: Parameters<typeof contractAssets>[0] = []) {
+function card(
+  overrides: Parameters<typeof contractAssets>[0] = [],
+  defaultAccountId: string | null = null,
+) {
   const assets = contractAssets(overrides);
   return render(
     <PaperProvider>
@@ -93,7 +97,7 @@ function card(overrides: Parameters<typeof contractAssets>[0] = []) {
         baseCurrency="CHF"
         accounts={assets}
         actions={actions}
-        defaultAccountId={null}
+        defaultAccountId={defaultAccountId}
       />
     </PaperProvider>,
   );
@@ -304,6 +308,20 @@ describe("a row at large text", () => {
       expect(StyleSheet.flatten(line?.props.style)?.flexDirection).toBe(
         stacked ? undefined : "row",
       );
+    },
+  );
+
+  it.each([1, 2])(
+    "never lets the badge spill over the lines around it once it wraps (scale: %s)",
+    async (fontScale) => {
+      mockFontScale = fontScale;
+      const view = await card([], COMPTE_COURANT);
+
+      const margin = StyleSheet.flatten(
+        view.getByTestId("default-badge").props.style,
+      )?.marginVertical;
+      if (fontScale === 1) expect(margin).toBeLessThan(0);
+      else expect(margin).toBe(0);
     },
   );
 });
