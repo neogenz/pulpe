@@ -197,7 +197,8 @@ struct ImpactBlock: View {
 
     private var accountSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            FormRowDivider()
+            // The block sits on a tinted fill, where `FormRowDivider`'s lighter line disappears.
+            Divider().overlay(Color.outline)
             if let pendingTitle {
                 Text(pendingTitle)
                     .font(PulpeTypography.captionRegular)
