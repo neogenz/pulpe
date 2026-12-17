@@ -16,7 +16,7 @@ import { Menu } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
-import { ACCESSIBLE_FONT_SCALE, SPACING } from "@/core/ui/theme";
+import { ACCESSIBLE_FONT_SCALE, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { isDefaultAccount } from "../account-link";
 import {
@@ -38,7 +38,7 @@ export interface AssetActions {
   edit: (asset: Asset) => void;
   toggleArchive: (asset: Asset) => void;
   remove: (asset: Asset) => void;
-  /** « Utiliser par défaut dans le budget », on an active element (CA47). */
+  /** « Utiliser par défaut… » and the « Par défaut » badge: both open the dialog that explains the role. */
   toggleDefault: (asset: Asset) => void;
   transfer: (asset: Asset) => void;
 }
@@ -179,6 +179,12 @@ function AssetRow({
   const isArchived = asset.archivedAt !== null;
   // Side by side, a large text leaves the name a few letters and cuts the value.
   const stacksValue = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  // Paper keeps a menu 8dp off each screen edge and spends 60dp of an entry on padding and icon:
+  // any wider, the sentence under « Archiver » runs past the menu on a phone.
+  const wideMenuItem = {
+    maxWidth: Math.min(400, useWindowDimensions().width - 76),
+  };
+  const hintMenuItem = [wideMenuItem, styles.hintMenuItem];
 
   const updated = entryCaption(asset, locale, t, categoryName);
   // A followed account says where its balance comes from, in the same breath.
@@ -191,15 +197,10 @@ function AssetRow({
     : null;
   const badges = assetBadges(asset);
   const calm = theme.colors.primary;
-  const chips = [
-    ...(isDefault
-      ? [{ label: t("netWorth.account.defaultBadge"), tint: calm }]
-      : []),
-    ...badges.map((badge) => ({
-      label: t(BADGE_KEYS[badge]),
-      tint: badge === "separated" ? calm : financial.overBudget,
-    })),
-  ];
+  const chips = badges.map((badge) => ({
+    label: t(BADGE_KEYS[badge]),
+    tint: badge === "separated" ? calm : financial.overBudget,
+  }));
   const badgeLabels = chips.map((chip) => chip.label);
   // The row's own label hides its children from TalkBack: the badges go in it too.
   const rowLabel = [asset.name, value, converted, caption, ...badgeLabels]
@@ -251,24 +252,41 @@ function AssetRow({
   return (
     <View>
       <View style={styles.row}>
-        {isArchived ? (
-          <View accessible accessibilityLabel={rowLabel} style={styles.main}>
-            {body}
-          </View>
-        ) : (
-          <Pressable
-            onPress={() => actions.open(asset)}
-            android_ripple={ripple}
-            accessibilityRole="button"
-            accessibilityLabel={rowLabel}
-            accessibilityHint={t("netWorth.openAccessibility", {
-              name: asset.name,
-            })}
-            style={styles.main}
-          >
-            {body}
-          </Pressable>
-        )}
+        <View style={styles.main}>
+          {isArchived ? (
+            <View accessible accessibilityLabel={rowLabel} style={styles.inset}>
+              {body}
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => actions.open(asset)}
+              android_ripple={ripple}
+              accessibilityRole="button"
+              accessibilityLabel={rowLabel}
+              accessibilityHint={t("netWorth.openAccessibility", {
+                name: asset.name,
+              })}
+              style={styles.inset}
+            >
+              {body}
+            </Pressable>
+          )}
+          {/* Its own button, beside the row's: a button never holds a button. */}
+          {isDefault && (
+            <Pressable
+              onPress={() => actions.toggleDefault(asset)}
+              android_ripple={ripple}
+              accessibilityRole="button"
+              accessibilityLabel={t("netWorth.account.defaultBadgeAction")}
+              style={styles.defaultBadge}
+              testID="default-badge"
+            >
+              <StateChip tint={calm}>
+                {t("netWorth.account.defaultBadge")}
+              </StateChip>
+            </Pressable>
+          )}
+        </View>
         <Menu
           visible={isMenuVisible}
           onDismiss={() => setMenuVisible(false)}
@@ -303,21 +321,13 @@ function AssetRow({
             />
           )}
           {!isArchived &&
-            (isDefault ||
-              isAccountOffered(
-                [asset],
-                { list: "defaultAccount" },
-                asset.id,
-              )) && (
+            !isDefault &&
+            isAccountOffered([asset], { list: "defaultAccount" }, asset.id) && (
               <Menu.Item
-                leadingIcon={isDefault ? "star-off-outline" : "star-outline"}
-                style={styles.wideMenuItem}
-                contentStyle={styles.wideMenuItem}
-                title={t(
-                  isDefault
-                    ? "netWorth.account.unsetDefault"
-                    : "netWorth.account.setDefault",
-                )}
+                leadingIcon="star-outline"
+                style={wideMenuItem}
+                contentStyle={wideMenuItem}
+                title={t("netWorth.account.setDefault")}
                 onPress={() => {
                   setMenuVisible(false);
                   actions.toggleDefault(asset);
@@ -328,7 +338,18 @@ function AssetRow({
             leadingIcon={
               isArchived ? "archive-arrow-up-outline" : "archive-outline"
             }
-            title={t(isArchived ? "netWorth.unarchive" : "netWorth.archive")}
+            style={hintMenuItem}
+            contentStyle={wideMenuItem}
+            title={
+              isArchived ? (
+                t("netWorth.unarchive")
+              ) : (
+                <MenuTitle
+                  title={t("netWorth.archive")}
+                  hint={t("netWorth.account.archiveHint")}
+                />
+              )
+            }
             onPress={() => {
               setMenuVisible(false);
               actions.toggleArchive(asset);
@@ -336,7 +357,14 @@ function AssetRow({
           />
           <Menu.Item
             leadingIcon="delete-outline"
-            title={t("common.delete")}
+            style={hintMenuItem}
+            contentStyle={wideMenuItem}
+            title={
+              <MenuTitle
+                title={t("common.delete")}
+                hint={t("netWorth.account.deleteHint")}
+              />
+            }
             onPress={() => {
               setMenuVisible(false);
               actions.remove(asset);
@@ -348,9 +376,32 @@ function AssetRow({
   );
 }
 
+/** A menu entry and, under it, what it does. */
+function MenuTitle({ title, hint }: { title: string; hint: string }) {
+  const theme = useTheme();
+  return (
+    <View>
+      <Text variant="bodyLarge">{title}</Text>
+      <Text
+        variant="bodySmall"
+        style={{ color: theme.colors.onSurfaceVariant }}
+      >
+        {hint}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  // Paper caps a menu entry at 280dp; « Utiliser par défaut dans le budget » needs more.
-  wideMenuItem: { maxWidth: 400 },
+  // Paper sets every entry to 48dp: a sentence under the title needs the entry to grow.
+  hintMenuItem: { height: "auto", minHeight: 48, paddingVertical: SPACING.sm },
+  defaultBadge: {
+    alignSelf: "flex-start",
+    marginLeft: SPACING.md,
+    marginTop: -SPACING.md,
+    minHeight: TOUCH_TARGET,
+    justifyContent: "center",
+  },
   groupHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -359,7 +410,8 @@ const styles = StyleSheet.create({
   },
   groupName: { flex: 1 },
   row: { flexDirection: "row", alignItems: "flex-start" },
-  main: { flex: 1, paddingLeft: SPACING.md, paddingVertical: SPACING.md },
+  main: { flex: 1 },
+  inset: { paddingLeft: SPACING.md, paddingVertical: SPACING.md },
   content: { gap: SPACING.xs },
   line: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.md },
   stacked: { gap: SPACING.xxs },

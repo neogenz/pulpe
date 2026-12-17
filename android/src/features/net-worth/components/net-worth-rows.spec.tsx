@@ -192,14 +192,14 @@ describe("a separated account (PUL-389 CA3, CA5)", () => {
     expect(view.queryAllByText("Séparé du budget")).toHaveLength(1);
   });
 
-  it("CA5 offers « Utiliser par défaut dans le budget » to every account but it", async () => {
+  it("CA5 offers « Utiliser par défaut… » to every account but it", async () => {
     const view = await card(separated);
 
     await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
-    expect(view.queryByText("Utiliser par défaut dans le budget")).toBeNull();
+    expect(view.queryByText("Utiliser par défaut…")).toBeNull();
 
     await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
-    expect(view.getByText("Utiliser par défaut dans le budget")).toBeTruthy();
+    expect(view.getByText("Utiliser par défaut…")).toBeTruthy();
   });
 });
 

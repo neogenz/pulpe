@@ -13,10 +13,11 @@ jest.mock("react-native-reanimated", () => {
   const passThrough = (value: unknown) => value;
   return {
     __esModule: true,
-    default: { View },
+    default: { View, createAnimatedComponent: passThrough },
     Easing: { out: passThrough, cubic: passThrough },
     useReducedMotion: () => true,
     useSharedValue: (value: number) => ({ value }),
+    useEvent: () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
     withDelay: (_delay: number, value: unknown) => value,
     withSequence: (...values: unknown[]) => values.at(-1),
@@ -28,7 +29,11 @@ jest.mock("@/core/observability/analytics", () => ({
   captureEvent: jest.fn(),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  // The savings line is the one amount a body text takes: shown, it proves the text gets it.
+  useTranslation: () => ({
+    t: (key: string, params?: { line?: string }) =>
+      params?.line && key.endsWith(".body") ? `${key} ${params.line}` : key,
+  }),
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => false,
@@ -79,7 +84,7 @@ async function open(isEmpty: boolean) {
 
 beforeEach(() => capture.mockClear());
 
-it("walks the three steps, the step's title in the header", async () => {
+it("walks the three steps, « Retour » from the second", async () => {
   const { view } = await open(false);
   expect(view.getByText("netWorth.intro.steps.overview.title")).toBeTruthy();
   expect(capture).toHaveBeenCalledWith(
@@ -91,10 +96,16 @@ it("walks the three steps, the step's title in the header", async () => {
 
   await fireEvent.press(view.getByTestId("net-worth-intro-primary"));
   expect(view.getByText("netWorth.intro.steps.netWorth.title")).toBeTruthy();
-  expect(view.getByText("26’200 CHF")).toBeTruthy();
+  expect(
+    view.getByText("7’000 CHF", { includeHiddenElements: true }),
+  ).toBeTruthy();
+  expect(view.getByTestId("step-guide-back")).toBeTruthy();
 
   await fireEvent.press(view.getByTestId("net-worth-intro-primary"));
   expect(view.getByText("netWorth.intro.steps.update.title")).toBeTruthy();
+  expect(
+    view.getByText("netWorth.intro.steps.update.body 1’000 CHF"),
+  ).toBeTruthy();
   expect(view.getByText("netWorth.intro.actions.done")).toBeTruthy();
 });
 

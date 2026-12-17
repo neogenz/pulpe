@@ -69,10 +69,16 @@ export function AccountChoiceList({
                   label={asset.name}
                   accessibilityLabel={asset.name}
                 />
-                {group.key === "separated" && (
+                {/* Told only when the list also holds accounts apart from the budget. */}
+                {(group.key === "separated" ||
+                  choices.separated.length > 0) && (
                   <View style={styles.badge}>
                     <StateChip tint={theme.colors.primary}>
-                      {t("netWorth.account.separatedBadge")}
+                      {t(
+                        group.key === "separated"
+                          ? "netWorth.account.separatedBadge"
+                          : "netWorth.account.inBudgetBadge",
+                      )}
                     </StateChip>
                   </View>
                 )}

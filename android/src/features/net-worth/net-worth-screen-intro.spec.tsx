@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import type { Asset, NetWorth } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
@@ -7,6 +7,25 @@ import { contractAssets } from "@/core/testing/net-worth-accounts";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 let mockHasSeenIntro = false;
+
+// The official mock pulls react-native-worklets' native module, which Jest 29 cannot load.
+jest.mock("react-native-reanimated", () => {
+  const { View } = jest.requireActual("react-native");
+  const passThrough = (value: unknown) => value;
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: passThrough },
+    Easing: { out: passThrough, cubic: passThrough },
+    useReducedMotion: () => true,
+    useSharedValue: (value: number) => ({ value }),
+    useEvent: () => undefined,
+    useAnimatedStyle: (style: () => object) => style(),
+    withDelay: (_delay: number, value: unknown) => value,
+    withSequence: (...values: unknown[]) => values.at(-1),
+    withSpring: passThrough,
+    withTiming: passThrough,
+  };
+});
 
 let mockIsFocused = true;
 jest.mock("expo-router", () => ({
@@ -265,9 +284,11 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     });
   });
 
-  it("CA47 takes the first element as default, then lets it go", async () => {
+  it("CA47 takes the first element as default after the dialog, then lets it go", async () => {
     const view = await renderTab();
     await fireEvent.press(view.getByTestId("row-default"));
+    expect(mockUpdateSettings.mutate).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("default-account-confirm"));
     expect(mockUpdateSettings.mutate.mock.calls[0][0]).toEqual({
       defaultAccountId: compteCourant.id,
     });
@@ -279,6 +300,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
       </PaperProvider>,
     );
     await fireEvent.press(view.getByTestId("row-default"));
+    await fireEvent.press(view.getByTestId("default-account-confirm"));
     expect(mockUpdateSettings.mutate.mock.calls[1][0]).toEqual({
       defaultAccountId: null,
     });
@@ -295,8 +317,9 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
       changes: { archived: true },
     });
     expect(mockInvalidateSettings).not.toHaveBeenCalled();
-    options.onSuccess();
+    await act(async () => options.onSuccess());
     expect(mockInvalidateSettings).toHaveBeenCalledTimes(1);
+    expect(view.getByText("netWorth.account.archivedNotice")).toBeTruthy();
   });
 });
 

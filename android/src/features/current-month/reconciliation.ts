@@ -71,6 +71,22 @@ export function plain(value: number, currency: SupportedCurrency): string {
   }).format(value);
 }
 
+const OR_WORD = { fr: "ou", en: "or", de: "oder", it: "o" } as const;
+
+/** « A, B ou C »: the names of the language's disjunctive list, as `Intl.ListFormat` would, which Hermes does not ship. */
+export function joinDisjunctive(
+  names: readonly string[],
+  locale: string,
+): string {
+  const word =
+    OR_WORD[locale.slice(0, 2) as keyof typeof OR_WORD] ?? OR_WORD.en;
+  if (names.length <= 1) return names.join("");
+  const head = names.slice(0, -1).join(", ");
+  // English writes a comma before « or » once there are three names.
+  const comma = locale.startsWith("en") && names.length > 2 ? "," : "";
+  return `${head}${comma} ${word} ${names.at(-1)}`;
+}
+
 /** An unchecked item of this month whose check moves the compared figure. */
 export interface SuggestionRow {
   source: "transaction" | "budgetLine";
@@ -85,6 +101,38 @@ export interface SuggestionRow {
   settles: boolean;
   /** The earlier month it belongs to, for a separated account's row of a month before; `null` for this month's. */
   earlier: { month: number; year: number; showsYear: boolean } | null;
+  /** Its real state: a row tapped in this comparison stays listed, checked or not. */
+  isChecked: boolean;
+}
+
+/** A row tapped in this comparison, with the place it held at its first tap. */
+export interface TouchedRow {
+  row: SuggestionRow;
+  index: number;
+  /** The last write that went through: what an earlier month's row, which the page no longer lists once checked, reads. */
+  isChecked: boolean;
+}
+
+/**
+ * The ranked rows where each touched row keeps its place and the others fill
+ * the remaining ones in their order, without duplicates.
+ */
+export function suggestionList(
+  ranked: readonly SuggestionRow[],
+  touched: readonly { row: SuggestionRow; index: number }[],
+): SuggestionRow[] {
+  const touchedIds = new Set(touched.map(({ row }) => row.id));
+  const fill = ranked.filter(({ id }) => !touchedIds.has(id));
+  const placed = [...touched].sort((a, b) => a.index - b.index);
+  const list: SuggestionRow[] = [];
+  while (placed.length > 0 || fill.length > 0) {
+    if (placed[0] && (placed[0].index <= list.length || fill.length === 0)) {
+      list.push((placed.shift() as (typeof placed)[number]).row);
+    } else {
+      list.push(fill.shift() as SuggestionRow);
+    }
+  }
+  return list;
 }
 
 export interface Comparison {
@@ -108,7 +156,8 @@ export interface Comparison {
   suggestions: SuggestionRow[];
   /** The separated accounts not chosen that are worth the gap: their money may still be in the bank balance (PUL-388). */
   gapMatches: Asset[];
-  /** Left on the « À pointer » page beyond the suggestions. */
+  /** The other items to point, not listed yet: « Voir les N autres à pointer ». */
+  others: SuggestionRow[];
   othersCount: number;
   note: { before: number; after: number };
   matched: MatchedBreakdown;
@@ -139,6 +188,12 @@ export function buildComparison(input: {
   comparedBefore: number | null;
   realizedBefore: number | null;
   isDismissed: boolean;
+  /** The rows tapped in this comparison, in the order they were first tapped. */
+  touched?: readonly TouchedRow[];
+  /** A row was checked or unchecked: only a button leaves the list from then on. */
+  onList?: boolean;
+  /** « Voir les autres » was tapped: the other items to point join the list. */
+  showOthers?: boolean;
   payDayOfMonth: number | null;
   today: Date;
 }): Comparison {
@@ -183,7 +238,7 @@ export function buildComparison(input: {
           now: input.today.toISOString(),
         }
       : undefined;
-  const suggestions = rankedPointingCandidates(
+  const ranked = rankedPointingCandidates(
     gap,
     budgetLines,
     transactions,
@@ -215,10 +270,32 @@ export function buildComparison(input: {
               showsYear: earlierMonth.year !== input.earlier?.period.year,
             }
           : null,
+        isChecked: false,
       },
     ];
   });
-  // What the « À pointer » page lists: this month's unchecked movements and prévisions, savings withdrawals aside. Earlier months are not on that page.
+  // An item of the loaded month reads its real state; an earlier month's keeps its last write.
+  const liveItems = [
+    ...budgetLines,
+    ...transactions,
+    ...separatedLines,
+    ...separatedTransactions,
+  ];
+  const touchedRows = (input.touched ?? []).map((entry) => {
+    const live =
+      entry.row.earlier === null
+        ? liveItems.find((item) => item.id === entry.row.id)
+        : undefined;
+    return {
+      index: entry.index,
+      row: {
+        ...entry.row,
+        isChecked: live ? live.checkedAt !== null : entry.isChecked,
+      },
+    };
+  });
+  const listed = suggestionList(ranked, touchedRows);
+  // The month's other unchecked items, and the chosen accounts' ones, minus the rows listed. Earlier months are not part of them.
   const chosenUnchecked =
     separated &&
     chosenUncheckedMovements({
@@ -226,13 +303,15 @@ export function buildComparison(input: {
       budgetLines: input.separatedAccounts.flatMap((s) => s.budgetLines),
       transactions: input.separatedAccounts.flatMap((s) => s.transactions),
     });
-  const toCheckCount =
-    [...transactions, ...(chosenUnchecked?.transactions ?? [])].filter(
-      (transaction) => transaction.checkedAt === null,
-    ).length +
-    [...budgetLines, ...(chosenUnchecked?.budgetLines ?? [])].filter(
-      (line) => line.checkedAt === null && isPointableLine(line),
-    ).length;
+  const listedIds = new Set(listed.map(({ id }) => id));
+  const othersToPoint: SuggestionRow[] = [
+    ...[...budgetLines, ...(chosenUnchecked?.budgetLines ?? [])]
+      .filter((line) => line.checkedAt === null && isPointableLine(line))
+      .map((line) => otherRow("budgetLine", line)),
+    ...[...transactions, ...(chosenUnchecked?.transactions ?? [])]
+      .filter((transaction) => transaction.checkedAt === null)
+      .map((transaction) => otherRow("transaction", transaction)),
+  ].filter(({ id }) => !listedIds.has(id));
 
   // The next period's own start, not the day after this one's end: with a pay
   // day of 31, February ends on the 28th in one helper and March starts on it.
@@ -267,8 +346,9 @@ export function buildComparison(input: {
     gap,
     screen: comparisonScreen({
       gap,
-      candidateCount: suggestions.length,
+      candidateCount: listed.filter(({ isChecked }) => !isChecked).length,
       dismissed: input.isDismissed,
+      onList: input.onList,
       salaryMaybeEarly: isSalaryMaybeEarly({
         gap,
         payDayOfMonth,
@@ -276,20 +356,38 @@ export function buildComparison(input: {
         daysUntilNextPeriod: countDaysBetween(today, nextStart),
       }),
     }),
-    suggestions,
+    suggestions: input.showOthers
+      ? suggestionList([...ranked, ...othersToPoint], touchedRows)
+      : listed,
     gapMatches: gapMatchingAccounts(
       gap,
       input.offered ?? [],
       chosen.map(({ id }) => id),
     ),
-    othersCount:
-      toCheckCount -
-      suggestions.filter(({ earlier }) => earlier === null).length,
+    others: input.showOthers ? [] : othersToPoint,
+    othersCount: input.showOthers ? 0 : othersToPoint.length,
     note: availableAfterNote(input.available, gap),
     matched: matchedBreakdown({
       available: input.available,
       compared: input.realizedBalance,
     }),
     nextPayDay: nextStart.getDate(),
+  };
+}
+
+function otherRow(
+  source: SuggestionRow["source"],
+  item: BudgetLine | Transaction,
+): SuggestionRow {
+  return {
+    source,
+    id: item.id,
+    name: item.name,
+    amount: item.amount,
+    kind: item.kind,
+    date: "transactionDate" in item ? item.transactionDate : null,
+    settles: false,
+    earlier: null,
+    isChecked: false,
   };
 }

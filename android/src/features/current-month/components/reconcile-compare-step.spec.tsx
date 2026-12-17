@@ -92,6 +92,7 @@ function renderStep(
     onCheck: jest.fn(),
     onRemoveOwe: jest.fn(),
     onViewOthers: jest.fn(),
+    isShowingOthers: false,
     onAddOwe: jest.fn(),
     ...overrides,
   };
@@ -121,6 +122,7 @@ it("lists the happy path's suggestions in order, each with where it comes from",
   await fireEvent.press(rows[1]);
   expect(props.onCheck).toHaveBeenCalledWith(
     expect.objectContaining({ id: "t-essence", source: "transaction" }),
+    1,
   );
 });
 
@@ -192,25 +194,59 @@ it("strikes the old figure through and shows what was found after a partial chec
   );
 });
 
-it("hands the focus to the next suggestion once a check settles", async () => {
+it("keeps a checked row in its place, announced as checked, and takes no focus away from it", async () => {
   const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
   const comparison = buildComparison(happyPath);
   const { props, view: pending } = renderStep(comparison);
   const view = await pending;
   await fireEvent.press(view.getAllByTestId("reconcile-suggestion")[1]);
+  const touched = buildComparison({
+    ...happyPath,
+    transactions: [{ ...essence, checkedAt: STAMP }],
+    touched: [{ row: comparison.suggestions[1], index: 1, isChecked: true }],
+    onList: true,
+  });
   await view.rerender(
-    <ReconcileCompareStep {...props} checkingId="t-essence" />,
+    <ReconcileCompareStep
+      {...props}
+      comparison={touched}
+      checkingId="t-essence"
+    />,
   );
   focus.mockClear();
 
-  await view.rerender(<ReconcileCompareStep {...props} checkingId={null} />);
+  await view.rerender(
+    <ReconcileCompareStep {...props} comparison={touched} checkingId={null} />,
+  );
 
-  // The second row again: the same place, here still Essence, not the title.
-  expect(focus).toHaveBeenCalledTimes(1);
-  expect(focus.mock.calls[0][0]).toMatchObject({
-    props: { testID: "reconcile-suggestion" },
-  });
+  const rows = view.getAllByTestId("reconcile-suggestion");
+  expect(rows).toHaveLength(2);
+  expect(rows[1]).toHaveTextContent(/Essence/);
+  expect(rows[1]).toHaveProp(
+    "accessibilityState",
+    expect.objectContaining({ checked: true }),
+  );
+  // The row stays under TalkBack's finger: no jump to another row.
+  expect(focus).not.toHaveBeenCalled();
   focus.mockRestore();
+});
+
+it("drops the lead once the gap is closed on the list, and once the others are listed", async () => {
+  const comparison = buildComparison(happyPath);
+  const closed = buildComparison({
+    ...happyPath,
+    realizedBalance: 950,
+    transactions: [{ ...essence, checkedAt: STAMP }],
+    touched: [{ row: comparison.suggestions[1], index: 1, isChecked: true }],
+    onList: true,
+  });
+  expect(closed.gap).toBe(0);
+  expect(closed.screen).toBe("suggestions");
+  const atZero = await renderStep(closed).view;
+  expect(atZero.queryByText("home.reconcile.compare.leadExpense")).toBeNull();
+
+  const others = await renderStep(comparison, { isShowingOthers: true }).view;
+  expect(others.queryByText("home.reconcile.compare.leadExpense")).toBeNull();
 });
 
 it("masks the amounts alone, the words and the screen reader's « instead of » included", async () => {
@@ -334,6 +370,7 @@ describe("a saving among the suggestions", () => {
         onDismiss={jest.fn()}
         onRecord={jest.fn()}
         onShowReasons={jest.fn()}
+        hasTouched={false}
       />,
     );
   }
