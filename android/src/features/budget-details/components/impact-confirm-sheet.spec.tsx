@@ -1,7 +1,7 @@
 import { fireEvent, render, within } from "@testing-library/react-native";
 import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import {
   COMPTE_COURANT,
@@ -86,7 +86,9 @@ describe("the account lines of the impact block", () => {
     ]);
 
     expectAccountLine(view, DUPONT, "20’000", "19’920", "−80");
-    expect(inkOf(view.getByText("19’920"))).toBeUndefined();
+    expect(inkOf(view.getByText("19’920"))).toBe(
+      MD3LightTheme.colors.onSurface,
+    );
   });
 
   it("CA26 reads an account in another currency in its own", async () => {

@@ -217,7 +217,11 @@ export function ImpactBlock({
         </Text>
       )}
       {accounts.length > 0 && (
-        <Divider testID="impact-divider" style={styles.divider} />
+        <Divider
+          testID="impact-divider"
+          // The block sits on a tinted fill, where the default line color disappears.
+          style={[styles.divider, { backgroundColor: v2.line2 }]}
+        />
       )}
       {accounts.length > 0 && pendingLabel !== undefined && (
         <Text
@@ -280,7 +284,12 @@ export function ImpactBlock({
                   styles.accountColumn,
                   { minWidth: columns.after },
                   {
-                    color: account.after < 0 ? financial.overBudget : undefined,
+                    // Never `undefined`: in a style array it erases the theme's ink, and
+                    // the figure falls back to black on the dark fill.
+                    color:
+                      account.after < 0
+                        ? financial.overBudget
+                        : theme.colors.onSurface,
                   },
                 ]}
               >
