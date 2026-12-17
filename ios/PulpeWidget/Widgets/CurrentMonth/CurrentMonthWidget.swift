@@ -11,11 +11,12 @@ struct CurrentMonthWidget: Widget {
                 // own: the language comes from the app-group snapshot the app writes.
                 .environment(\.locale, AppLocale.currentUILocale)
         }
-        .configurationDisplayName("Budget du mois")
-        .description("Affiche le montant disponible à dépenser")
+        .configurationDisplayName("Ajout et pointage")
+        .description("Pointe une ligne d'un tap et note une dépense")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
+            .systemLarge,
             .accessoryRectangular,
             .accessoryCircular,
             .accessoryInline,
@@ -30,6 +31,12 @@ struct CurrentMonthWidget: Widget {
 }
 
 #Preview("Medium", as: .systemMedium) {
+    CurrentMonthWidget()
+} timeline: {
+    CurrentMonthEntry.preview
+}
+
+#Preview("Large", as: .systemLarge) {
     CurrentMonthWidget()
 } timeline: {
     CurrentMonthEntry.preview

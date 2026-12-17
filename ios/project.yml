@@ -68,6 +68,10 @@ targets:
         group: PulpeWidget
         excludes:
           - "**/.DS_Store"
+      - path: PulpeWidget/Intents
+        group: PulpeWidget
+        excludes:
+          - "**/.DS_Store"
     dependencies:
       - package: supabase-swift
         product: Supabase
@@ -199,6 +203,8 @@ targets:
       - path: Pulpe/Shared/Styles
         excludes:
           - "**/.DS_Store"
+      # Amounts are set in Manrope like the app's; an extension only loads the fonts it bundles.
+      - path: Pulpe/Resources/Fonts/Manrope-VariableFont_wght.ttf
     entitlements:
       path: PulpeWidget/PulpeWidget.entitlements
       properties:
@@ -211,6 +217,8 @@ targets:
         SKIP_INSTALL: true
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_CFBundleDisplayName: "Pulpe Widget"
+        # The intent's network body is app-only: the extension only declares the button.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
     info:
       path: PulpeWidget/Info.plist
       properties:
@@ -221,6 +229,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundlePackageType: XPC!
         CFBundleExecutable: $(EXECUTABLE_NAME)
+        UIAppFonts:
+          - Manrope-VariableFont_wght.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 

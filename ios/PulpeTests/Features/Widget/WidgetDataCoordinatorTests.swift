@@ -4,7 +4,7 @@ import Testing
 
 struct WidgetDataCacheTests {
     private func makeCache(lastUpdated: Date) -> WidgetDataCache {
-        WidgetDataCache(currentMonth: nil, yearBudgets: [], lastUpdated: lastUpdated)
+        WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: lastUpdated)
     }
 
     // MARK: - Staleness
@@ -38,7 +38,7 @@ struct WidgetDataCacheTests {
 
     @Test("old-format cache (no payDayOfMonth key) still decodes, payDayOfMonth defaults to nil")
     func decode_oldFormatCache_missingPayDayOfMonth() throws {
-        let cache = WidgetDataCache(currentMonth: nil, yearBudgets: [], lastUpdated: Date(), currency: .eur)
+        let cache = WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date(), currency: .eur)
         var object = try encodedObject(cache)
         object.removeValue(forKey: "payDayOfMonth")
         let data = try JSONSerialization.data(withJSONObject: object)
@@ -47,6 +47,49 @@ struct WidgetDataCacheTests {
 
         #expect(decoded.payDayOfMonth == nil)
         #expect(decoded.currency == .eur)
+    }
+
+    @Test("cache of the previous version (yearBudgets key, no new field) decodes with no months nor lines to point")
+    func decode_previousVersionCache() throws {
+        let json = #"{"yearBudgets":[],"lastUpdated":0}"#
+        let decoded = try JSONDecoder().decode(WidgetDataCache.self, from: Data(json.utf8))
+
+        #expect(decoded.upcomingMonths.isEmpty)
+        #expect(decoded.toPoint.isEmpty)
+        #expect(decoded.toPointCount == 0)
+        #expect(decoded.currency == .chf)
+    }
+
+    @Test("new cache round-trips through JSON without loss")
+    func roundTrip_keepsToPoint() throws {
+        let item = WidgetToPointItem(
+            id: "rent", origin: .forecast, name: "Loyer", amount: 1850.5, kind: .expense,
+            expectedDay: 1, isChecked: false
+        )
+        let cache = WidgetDataCache(
+            currentMonth: nil, upcomingMonths: [makeMonthData(month: 12, year: 2026)], lastUpdated: Date(),
+            toPoint: [item], toPointCount: 9
+        )
+
+        let decoded = try JSONDecoder().decode(WidgetDataCache.self, from: JSONEncoder().encode(cache))
+
+        #expect(decoded.toPoint == [item])
+        #expect(decoded.toPointCount == 9)
+        #expect(decoded.upcomingMonths.map(\.id) == ["budget-12-2026"])
+    }
+
+    @Test("a cache synced last month drops its past month when read after the period changed")
+    func upcomingMonths_dropsPastMonths() throws {
+        let cache = WidgetDataCache(
+            currentMonth: nil,
+            upcomingMonths: [makeMonthData(month: 11, year: 2026), makeMonthData(month: 12, year: 2026),
+                             makeMonthData(month: 1, year: 2027)],
+            lastUpdated: Date()
+        )
+
+        let months = cache.upcomingMonths(from: try date(year: 2026, month: 12, day: 2))
+
+        #expect(months.map(\.month) == [12, 1])
     }
 
     // MARK: - currentMonthMatches
@@ -73,7 +116,7 @@ struct WidgetDataCacheTests {
     func currentMonthMatches_payDayCrossed_returnsFalse() throws {
         let cache = WidgetDataCache(
             currentMonth: makeMonthData(month: 7, year: 2026),
-            yearBudgets: [],
+            upcomingMonths: [],
             lastUpdated: Date(),
             payDayOfMonth: 25
         )
@@ -86,7 +129,7 @@ struct WidgetDataCacheTests {
     func currentMonthMatches_payDayNotCrossed_returnsTrue() throws {
         let cache = WidgetDataCache(
             currentMonth: makeMonthData(month: 7, year: 2026),
-            yearBudgets: [],
+            upcomingMonths: [],
             lastUpdated: Date(),
             payDayOfMonth: 25
         )
@@ -104,7 +147,7 @@ struct WidgetDataCacheTests {
                 month: calendar.component(.month, from: now),
                 year: calendar.component(.year, from: now)
             ),
-            yearBudgets: [],
+            upcomingMonths: [],
             lastUpdated: Date(),
             payDayOfMonth: nil
         )
@@ -114,7 +157,7 @@ struct WidgetDataCacheTests {
 
     @Test("no currentMonth cached: never matches")
     func currentMonthMatches_nilCurrentMonth_returnsFalse() {
-        let cache = WidgetDataCache(currentMonth: nil, yearBudgets: [], lastUpdated: Date())
+        let cache = WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date())
         #expect(cache.currentMonthMatches(Date()) == false)
     }
 }
