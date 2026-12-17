@@ -437,7 +437,7 @@ extension AccountReconciliation {
     }
 
     /// The chosen accounts' budget lines and transactions of the month not checked yet, in their input
-    /// order: what « autres à cocher » counts and looks up. A movement of an account not chosen is never
+    /// order: what « autres à pointer » counts and looks up. A movement of an account not chosen is never
     /// in it. Twin of `chosenUncheckedMovements`.
     static func chosenUncheckedMovements(
         _ separated: Separated

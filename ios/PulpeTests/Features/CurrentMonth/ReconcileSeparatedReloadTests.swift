@@ -193,7 +193,7 @@ struct ReconcileSeparatedReloadTests {
         #expect(!flow.isBusy)
     }
 
-    @Test("« autres à cocher » never counts a goal withdrawal of a chosen account, consumed by a pointed income or not")
+    @Test("« autres à pointer » never counts a goal withdrawal of a chosen account, pointed income or not")
     func othersToCheck_skipsGoalWithdrawalsOfChosenAccounts() {
         let flow = makeFlow(bank: "22000", chosen: true)
         var withdrawal = TestDataFactory.createBudgetLine(

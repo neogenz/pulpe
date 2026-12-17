@@ -161,11 +161,14 @@ final class ReconcileAccountsFlow {
         step = .comparison
         isDismissed = false
         beforeChecks = nil
-        checkedSuggestions = []
+        touched = []
+        onList = false
+        isShowingOthers = false
     }
 
     func editAccounts() {
         step = .accounts
+        onList = false
     }
 
     /// « Ajouter ce que je dois » on step 2: back to the balances with a new « Je dois » row whose
@@ -262,6 +265,7 @@ final class ReconcileAccountsFlow {
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
         guard !isBusy else { return }
         manualChoice[id] = true
+        onList = false
         await reloadSeparatedValues(using: reloadSeparated)
     }
 
@@ -272,7 +276,7 @@ final class ReconcileAccountsFlow {
     // MARK: - Comparison
 
     /// One check at a time, from the tap that fills its circle to the store's answer.
-    private(set) var isChecking = false
+    var isChecking = false
     /// « Aucune … ne correspond » was tapped in this comparison.
     private(set) var isDismissed = false
     /// The figures at this comparison's first check: « trouvés » counts from the compared one, and the
@@ -283,39 +287,24 @@ final class ReconcileAccountsFlow {
         let realized: Decimal
     }
 
-    private(set) var beforeChecks: BeforeChecks?
-    /// Checked in this comparison: the « Voir les autres » list keeps their check.
-    private(set) var checkedSuggestions: [Suggestion] = []
+    var beforeChecks: BeforeChecks?
+    /// Rows tapped in this comparison, each with the place it held at its first tap.
+    var touched: [Touched] = []
+    /// The place the tapped row held in the list, kept if this tap is its first.
+    var pendingIndex = 0
+    /// A row was checked or unchecked: only a button leaves the list from then on.
+    var onList = false
+    /// « Voir les autres » was tapped: the rest of the month's items to check join the suggestions.
+    private(set) var isShowingOthers = false
 
-    /// The tap: the circle fills before the request leaves, so from here nothing may end the
+    func showOthers() { isShowingOthers = true }
+
+    /// The tap, on the row at `index`: the circle fills before the request leaves, so from here nothing may end the
     /// comparison. `false` while the flow is busy or the comparison is completed.
-    func beginCheck() -> Bool {
+    func beginCheck(at index: Int = 0) -> Bool {
         guard !isBusy, !isCompleted else { return false }
+        pendingIndex = index
         isChecking = true
-        return true
-    }
-
-    /// Sends the check `beginCheck()` started through the screen that opened me: the month's items move
-    /// the balance the screen already reads. `false` when refused.
-    func check(
-        _ suggestion: Suggestion, realizedBalance: Decimal,
-        reloadSeparated: () async -> [Asset]? = { nil },
-        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
-        using toggle: () async -> Bool
-    ) async -> Bool {
-        guard isChecking else { return false }
-        defer { isChecking = false }
-        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
-        guard await toggle() else { return false }
-        await reloadSeparatedValues(using: reloadSeparated)
-        if suggestion.earlierMonth != nil {
-            forgetEarlier(suggestion.target)
-            await loadEarlier(using: reloadEarlier)
-        }
-        if beforeChecks?.compared == nil {
-            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
-        }
-        checkedSuggestions.append(suggestion)
         return true
     }
 
@@ -342,7 +331,7 @@ final class ReconcileAccountsFlow {
     }
 
     /// A pointed item leaves the list at once, before the read that confirms it.
-    private func forgetEarlier(_ target: Suggestion.Target) {
+    func forgetEarlier(_ target: Suggestion.Target) {
         let pointed: (line: String?, transaction: String?) = switch target {
         case .budgetLine(let line): (line.id, nil)
         case .transaction(let transaction): (nil, transaction.id)
@@ -375,12 +364,14 @@ final class ReconcileAccountsFlow {
 
     func dismissSuggestions() {
         isDismissed = true
+        onList = false
     }
 
     /// « Retirer « Je dois … » »: I check card purchases when the bill is paid, so what I owe leaves
     /// the comparison, as « Retirer » does on each row.
     func removeOwedRows() {
         let totalBefore = totalCents
+        onList = false
         for account in accounts where account.isOwed {
             removeAccount(id: account.id)
         }

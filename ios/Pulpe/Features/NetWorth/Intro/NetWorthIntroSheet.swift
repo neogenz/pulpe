@@ -10,9 +10,10 @@ struct NetWorthIntroSheet: View {
     let currency: SupportedCurrency
     let onFinish: (NetWorthIntroOutcome) -> Void
 
-    @State private var step: NetWorthIntroStep = .overview
+    @State private var stepIndex = 0
     @State private var completion = NetWorthIntroCompletion()
 
+    private var step: NetWorthIntroStep { Self.step(stepIndex) }
     private var action: NetWorthIntroAction { .primaryAction(step: step, isEmpty: isEmpty) }
 
     var body: some View {
@@ -20,14 +21,6 @@ struct NetWorthIntroSheet: View {
         NavigationStack {
             content
                 .background(Color.sheetBackground)
-                .toolbar {
-                    if step.next != nil {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Plus tard") { finish(.skipped(step)) }
-                                .accessibilityHint("Ferme l'explication")
-                        }
-                    }
-                }
                 // The last page has no « Plus tard »: the bar keeps its height so the card does not jump up
                 .toolbar(.visible, for: .navigationBar)
         }
@@ -39,56 +32,52 @@ struct NetWorthIntroSheet: View {
     }
 
     private var content: some View {
-        VStack(spacing: DesignTokens.Spacing.lg) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    NetWorthIntroScene(step: step, currency: currency)
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                        Text(title)
-                            .font(PulpeTypography.onboardingTitle)
-                            .foregroundStyle(Color.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(message)
-                            .font(PulpeTypography.bodyLarge)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, DesignTokens.Spacing.lg)
-                .padding(.bottom, DesignTokens.Spacing.xs)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-
-            VStack(spacing: DesignTokens.Spacing.lg) {
-                StepDots(current: step.rawValue, total: NetWorthIntroStep.allCases.count)
-                Button(actionTitle) { primaryTapped() }
-                    .primaryButtonStyle()
-                    .accessibilityIdentifier("netWorthIntroPrimary")
-            }
-        }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.bottom, DesignTokens.Spacing.lg)
-        .animation(DesignTokens.Animation.stepTransition, value: step)
+        StepGuide(
+            step: $stepIndex,
+            count: NetWorthIntroStep.allCases.count,
+            sceneDuration: IntroTimeline.sceneDuration(step:),
+            titleFont: PulpeTypography.onboardingTitle,
+            primaryIdentifier: "netWorthIntroPrimary",
+            primaryTitle: { _ in actionTitle },
+            exit: { index in
+                Self.step(index).next == nil ? nil
+                    : StepGuideExit(title: "Plus tard", identifier: "netWorthIntroSkip", hint: "Ferme l'explication")
+            },
+            title: { Text(Self.title(Self.step($0))) },
+            message: { Text(message(Self.step($0))) },
+            scene: { step, _ in NetWorthIntroScene(step: Self.step(step), currency: currency) },
+            onComplete: { finish(.completed(action)) },
+            onExit: { finish(.skipped(step)) }
+        )
     }
 
-    private var title: LocalizedStringKey {
+    private static func step(_ index: Int) -> NetWorthIntroStep { NetWorthIntroStep(rawValue: index) ?? .overview }
+
+    private static func title(_ step: NetWorthIntroStep) -> LocalizedStringKey {
         switch step {
         case .overview: "Tout ton argent, au même endroit"
         case .netWorth: "Ta situation en un coup d'œil"
-        case .update: "Garde-la à jour en un geste"
+        case .update: "Pointer déplace l'argent"
         }
     }
 
-    private var message: LocalizedStringKey {
+    private func message(_ step: NetWorthIntroStep) -> String {
         switch step {
         case .overview:
-            "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes."
+            AppLocale.string("""
+                Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes. \
+                Ta banque affiche un autre montant ? Tape le nouveau.
+                """)
         case .netWorth:
-            // swiftlint:disable:next line_length
-            "J'enlève ce que tu dois, crédit ou leasing. Il reste un chiffre : ta fortune nette, l'état réel de tes finances."
+            AppLocale.string("""
+                J'enlève ce que tu dois, crédit ou leasing. Il reste un chiffre : ta fortune nette, \
+                l'état réel de tes finances.
+                """)
         case .update:
-            // swiftlint:disable:next line_length
-            "Une valeur change ? Tu la mets à jour. Et quand tu pointes de l'argent mis de côté dans ton budget, je l'ajoute ici."
+            AppLocale.string("""
+                Ton épargne de \(NetWorthIntroSample.savingsLine.asAmount(for: currency)) est prise sur ton compte \
+                courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.
+                """)
         }
     }
 
@@ -97,14 +86,6 @@ struct NetWorthIntroSheet: View {
         case .next: "Suivant"
         case .done: "Compris"
         case .add: "Ajouter mon premier compte"
-        }
-    }
-
-    private func primaryTapped() {
-        if action == .next, let next = step.next {
-            step = next
-        } else {
-            finish(.completed(action))
         }
     }
 

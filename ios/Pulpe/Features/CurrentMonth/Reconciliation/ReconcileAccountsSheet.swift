@@ -17,9 +17,15 @@ struct ReconciliationChecking {
 
     @MainActor
     func check(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
+        // A toggle flips the state it is given: the suggestion's copy is the one from the first tap, so an
+        // uncheck must hand over the item as the page holds it now.
         switch target {
-        case .transaction(let transaction): await toggle(.transaction(transaction))
-        case .budgetLine(let line): await toggle(.budgetLine(line))
+        case .transaction(let transaction):
+            let current = (transactions + separatedSections.flatMap(\.transactions)).first { $0.id == transaction.id }
+            return await toggle(.transaction(current ?? transaction))
+        case .budgetLine(let line):
+            let current = (budgetLines + separatedSections.flatMap(\.budgetLines)).first { $0.id == line.id }
+            return await toggle(.budgetLine(current ?? line))
         }
     }
 

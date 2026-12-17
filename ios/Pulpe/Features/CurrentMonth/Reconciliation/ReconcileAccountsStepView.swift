@@ -67,6 +67,16 @@ struct ReconcileAccountsStepView: View {
             Text("Tape ce que ta banque affiche aujourd'hui, compte par compte.")
                 .font(PulpeTypography.rowTitleRegular)
                 .foregroundStyle(Color.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                Image(systemName: "calendar").foregroundStyle(Color.pulpePrimary)
+                Text("Le plus simple : compare le jour de ta paie, juste après le débit de ta carte.")
+                    .foregroundStyle(Color.textPrimary)
+            }
+            .font(PulpeTypography.captionRegular)
+            .padding(DesignTokens.Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card))
+            .accessibilityIdentifier("reconcileTimingTip")
         }
         .fixedSize(horizontal: false, vertical: true)
     }

@@ -27,23 +27,25 @@ struct NetWorthIntroScene: View {
     /// One sentence per page; amounts are read in full, never as the animated digits.
     private var accessibilityLabel: String {
         let sample = NetWorthIntroSample.self
+        func amount(_ value: Decimal) -> String { value.asCurrency(currency) }
         switch step {
         case .overview:
             return AppLocale.string("""
-                Exemple : compte courant, épargne, placements et voiture réunis, \
-                \(sample.gross.asCurrency(currency)) en tout.
+                Exemple : compte courant \(amount(sample.checking)), compte épargne \(amount(sample.savings)) \
+                et voiture \(amount(sample.assets[2].value)), \(amount(sample.gross)) en tout.
                 """)
         case .netWorth:
             return AppLocale.string("""
-                Exemple : \(sample.gross.asCurrency(currency)) moins un crédit de \
-                \(sample.debt.asCurrency(currency)), fortune nette \
-                \(sample.netBefore.asCurrency(currency)).
+                Exemple : \(amount(sample.gross)) moins un crédit de \(amount(sample.debt)), \
+                fortune nette \(amount(sample.net)).
                 """)
         case .update:
             return AppLocale.string("""
-                Exemple : l'épargne passe de \(sample.savingsBefore.asCurrency(currency)) à \
-                \(sample.savingsAfter.asCurrency(currency)), la fortune nette monte à \
-                \(sample.netAfter.asCurrency(currency)).
+                Exemple : dans ton budget de décembre, ton épargne de \(amount(sample.savingsLine)) est prise \
+                sur ton compte courant et versée sur ton compte épargne. Tu la pointes : dans Mon patrimoine, \
+                le compte courant perd \(amount(sample.savingsLine)) et passe de \(amount(sample.checking)) à \
+                \(amount(sample.checkingAfter)), le compte épargne gagne \(amount(sample.savingsLine)) et passe de \
+                \(amount(sample.savings)) à \(amount(sample.savingsAfter)).
                 """)
         }
     }
@@ -53,9 +55,16 @@ struct NetWorthIntroScene: View {
 
 /// Shared timing of the three pages: one flag flips on appear, every element animates to its
 /// end state on its own beat. Reduce Motion shows the end state at once and only fades.
-private struct IntroTimeline {
+struct IntroTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
+
+    /// The last element of each page enters on this beat, by step.
+    static let lastBeats: [Double] = [3, 4, UpdateScene.Beat.balances]
+
+    static func sceneDuration(step: Int) -> TimeInterval {
+        StepGuideNavigation.sceneDuration(lastBeat: lastBeats[step])
+    }
 
     /// Gap between two beats of a page.
     private let beat = DesignTokens.Animation.quickSnap
@@ -71,7 +80,7 @@ private struct IntroTimeline {
     func delay(of beatIndex: Double) -> Double { beatIndex * beat }
 }
 
-private struct ExampleHeader: View {
+struct ExampleHeader: View {
     let title: String?
 
     var body: some View {
@@ -232,7 +241,7 @@ private struct NetWorthScene: View {
                     .foregroundStyle(Color.heroInkSecondary)
                 RollingAmount(
                     from: NetWorthIntroSample.gross,
-                    to: NetWorthIntroSample.netBefore,
+                    to: NetWorthIntroSample.net,
                     currency: currency,
                     isSettled: timeline.isSettled,
                     animation: timeline.animation(at: 4)
@@ -260,97 +269,6 @@ private struct NetWorthScene: View {
                 .font(PulpeTypography.bodyLarge)
                 .foregroundStyle(ink)
                 .monospacedDigit()
-        }
-    }
-}
-
-// MARK: - 3 · Garde-la à jour
-
-/// The pencil is pressed, one value changes, the net worth follows; then the budget hint.
-private struct UpdateScene: View {
-    let currency: SupportedCurrency
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isPlaying = false
-
-    private var timeline: IntroTimeline { IntroTimeline(isPlaying: isPlaying, reduceMotion: reduceMotion) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            ExampleHeader(title: AppLocale.string("Fortune nette"))
-            RollingAmount(
-                from: NetWorthIntroSample.netBefore,
-                to: NetWorthIntroSample.netAfter,
-                currency: currency,
-                isSettled: timeline.isSettled,
-                animation: timeline.animation(at: 3)
-            )
-            .foregroundStyle(Color.textPrimary)
-
-            updatedRow
-            budgetHint
-                .opacity(isPlaying ? 1 : 0)
-                .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.sm)
-                .animation(timeline.animation(at: 6), value: isPlaying)
-        }
-        .onAppear { isPlaying = true }
-    }
-
-    private var updatedRow: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            SampleIcon(systemImage: "cylinder.split.1x2")
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text("Épargne")
-                    .font(PulpeTypography.bodyLarge)
-                    .foregroundStyle(Color.textPrimary)
-                Text(timeline.isSettled ? "Mis à jour aujourd'hui" : "Mis à jour il y a 2 mois")
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(timeline.isSettled ? Color.accentInk : Color.textSecondary)
-                    .contentTransition(.opacity)
-            }
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            Text(verbatim: (timeline.isSettled ? NetWorthIntroSample.savingsAfter : NetWorthIntroSample.savingsBefore)
-                .asAmount(for: currency))
-                .font(PulpeTypography.rowAmount)
-                .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-            Image(systemName: "pencil")
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.textOnPrimary)
-                .frame(width: DesignTokens.IconSize.badge, height: DesignTokens.IconSize.badge)
-                .background(Color.pulpePrimary, in: Circle())
-                .keyframeAnimator(initialValue: 1.0, trigger: isPlaying) { content, scale in
-                    content.scaleEffect(reduceMotion ? 1 : scale)
-                } keyframes: { _ in
-                    LinearKeyframe(1.0, duration: timeline.delay(of: 2))
-                    SpringKeyframe(DesignTokens.Animation.settleScale, duration: DesignTokens.Animation.fast)
-                    SpringKeyframe(1.0, duration: DesignTokens.Animation.fast)
-                }
-        }
-        .padding(DesignTokens.Spacing.md)
-        .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input))
-        .animation(timeline.animation(at: 3), value: isPlaying)
-    }
-
-    private var budgetHint: some View {
-        HStack(spacing: DesignTokens.Spacing.compactGap) {
-            Image(systemName: "arrow.up.arrow.down")
-                .foregroundStyle(Color.accentInk)
-            let amount = NetWorthIntroSample.budgetSuggestion.asAmount(for: currency)
-            Text("\(amount) mis de côté et pointé dans ton budget → +\(amount) ici.")
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(DesignTokens.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
-                .strokeBorder(
-                    Color.accentInk.opacity(DesignTokens.Opacity.heavy),
-                    style: StrokeStyle(lineWidth: DesignTokens.BorderWidth.thin, dash: [DesignTokens.Spacing.xs])
-                )
         }
     }
 }

@@ -3,9 +3,19 @@ import Testing
 
 struct NetWorthIntroContentTests {
     @Test func sampleTotalsTellOneStory() {
-        #expect(NetWorthIntroSample.gross == 32200)
-        #expect(NetWorthIntroSample.netBefore == 26200)
-        #expect(NetWorthIntroSample.netAfter == 26700)
+        #expect(NetWorthIntroSample.assets.map(\.value) == [4000, 1000, 5000])
+        #expect(NetWorthIntroSample.gross == 10000)
+        #expect(NetWorthIntroSample.debt == 3000)
+        #expect(NetWorthIntroSample.net == 7000)
+    }
+
+    @Test func pointedSavingsMoveTheMoneyBetweenTheTwoAccounts() {
+        #expect(NetWorthIntroSample.savingsLine == 1000)
+        #expect(NetWorthIntroSample.checkingAfter == 3000)
+        #expect(NetWorthIntroSample.savingsAfter == 2000)
+        // The money only moves: the total does not change
+        #expect(NetWorthIntroSample.checkingAfter + NetWorthIntroSample.savingsAfter
+            == NetWorthIntroSample.checking + NetWorthIntroSample.savings)
     }
 
     @Test(arguments: zip(
@@ -41,5 +51,10 @@ struct NetWorthIntroContentTests {
         #expect(skipped.event == .netWorthIntroSkipped)
         #expect(skipped.properties(source: .help)["step"] as? Int == 1)
         #expect(skipped.properties(source: .help)["source"] as? String == "help")
+    }
+
+    @Test func sceneDurationCoversTheLastBeat() {
+        #expect(IntroTimeline.sceneDuration(step: 2) == StepGuideNavigation.sceneDuration(lastBeat: 11))
+        #expect(IntroTimeline.lastBeats == [3, 4, UpdateScene.Beat.balances])
     }
 }

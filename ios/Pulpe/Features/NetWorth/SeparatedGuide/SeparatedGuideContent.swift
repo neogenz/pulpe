@@ -67,10 +67,10 @@ struct SeparatedGuideSession {
 /// The example figures the three scenes tell one story with. The figures after the rent and the share
 /// are computed, so the scenes can never show numbers that contradict each other.
 enum SeparatedGuideSample {
-    static let available: Decimal = 3000
-    static let account: Decimal = 4000
-    static let rent: Decimal = 2400
-    static let share: Decimal = 1500
+    static let available: Decimal = 4000
+    static let account: Decimal = 3000
+    static let rent: Decimal = 2000
+    static let share: Decimal = 1000
 
     static var accountAfterRent: Decimal { account - rent }
     static var availableAfterShare: Decimal { available - share }
@@ -90,6 +90,13 @@ enum SeparatedGuideGate {
 struct SeparatedGuideTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
+
+    /// The last element of each scene enters on this beat, by step.
+    static let lastBeats: [Double] = [1, 6, 5]
+
+    static func sceneDuration(step: Int) -> TimeInterval {
+        StepGuideNavigation.sceneDuration(lastBeat: lastBeats[step])
+    }
 
     var isSettled: Bool { isPlaying || reduceMotion }
 

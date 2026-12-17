@@ -37,17 +37,45 @@ struct NetWorthDefaultAccountTests {
         #expect(!NetWorthDefaultAccount.isDefault(Self.revolut, defaultId: nil))
     }
 
-    @Test("CA47: the menu offers « Utiliser par défaut dans le budget », reversed on the default")
-    func ca47_menuTitle() {
-        #expect(NetWorthDefaultAccount.menuTitle(isDefault: false) == "Utiliser par défaut dans le budget")
-        #expect(NetWorthDefaultAccount.menuTitle(isDefault: true) == "Ne plus utiliser par défaut")
+    @Test("CA28: the menu offers « Utiliser par défaut… »")
+    func ca28_menuTitle() {
+        #expect(NetWorthDefaultAccount.menuTitle == "Utiliser par défaut…")
     }
 
-    @Test("CA47: choosing Revolut moves the setting off Compte courant, choosing the default clears it")
-    func ca47_toggle() {
-        #expect(NetWorthDefaultAccount.settingAfterToggle(of: Self.revolut, current: "checking") == "revolut")
-        #expect(NetWorthDefaultAccount.settingAfterToggle(of: Self.checking, current: "checking") == nil)
-        #expect(NetWorthDefaultAccount.settingAfterToggle(of: Self.leasing, current: nil) == "leasing")
+    @Test("CA29, CA30: the sheet takes the account for « set » and clears it for « unset »")
+    func ca29_toggle() {
+        #expect(DefaultAccountMode.set.setting(for: Self.revolut) == "revolut")
+        #expect(DefaultAccountMode.unset.setting(for: Self.checking) == nil)
+        #expect(DefaultAccountMode(isDefault: false) == .set)
+        #expect(DefaultAccountMode(isDefault: true) == .unset)
+    }
+
+    @Test("CA32: « Annuler » unarchives the default account and gives it the role back")
+    func ca32_undoArchiveRestoresDefault() async throws {
+        let assetService = MockAssetService()
+        let settingsService = MockUserSettingsService()
+        await settingsService.setStubbedUpdateSettings(UserSettings(
+            payDayOfMonth: nil, currency: .chf, showCurrencySelector: false, locale: nil,
+            defaultAccountId: "checking"
+        ))
+        let settings = Self.store(service: settingsService)
+        try await NetWorthDefaultAccount.restoreArchived(
+            Self.checking, wasDefault: true, store: AssetStore(service: assetService), settings: settings
+        )
+        #expect(assetService.updates["checking"]?.archived == false)
+        #expect(settings.defaultAccountId == "checking")
+    }
+
+    @Test("CA32: « Annuler » leaves the default alone when the account was not the default")
+    func ca32_undoArchiveOtherAccount() async throws {
+        let assetService = MockAssetService()
+        let settingsService = MockUserSettingsService()
+        let settings = Self.store(service: settingsService)
+        try await NetWorthDefaultAccount.restoreArchived(
+            Self.revolut, wasDefault: false, store: AssetStore(service: assetService), settings: settings
+        )
+        #expect(assetService.updates["revolut"]?.archived == false)
+        #expect(await settingsService.lastUpdatePayload == nil)
     }
 
     @Test("CA47: the badge follows the setting, and the preferences read the same element")

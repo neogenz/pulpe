@@ -11,7 +11,7 @@ extension ReconcileCompareStepView {
             ? AppLocale.string("Retirer « Je dois »") : AppLocale.string("Retirer « Je dois \(owed) »")
         return FormCard {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Text("Tu coches tes achats de carte à la facture ?")
+                Text("Tu pointes tes achats de carte à la facture ?")
                     .font(PulpeTypography.rowTitleRegular)
                     .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -144,17 +144,68 @@ extension ReconcileCompareStepView {
     ) -> (lead: String, dismiss: String) {
         guard comparison.gap < 0 else {
             return (
-                AppLocale.string("Coche les revenus que tu vois dans l'app de ta banque."),
+                AppLocale.string("Pointe les revenus que tu vois dans l'app de ta banque."),
                 AppLocale.string("Aucun revenu ne correspond")
             )
         }
         let namesSavings = comparison.suggestions.contains { $0.kind == .saving }
-        let lead = hasOwedRow ? AppLocale.string("Coche les achats faits avec ta carte.")
-            : namesSavings ? AppLocale.string("Coche les dépenses et l'épargne que tu vois dans l'app de ta banque.")
-            : AppLocale.string("Coche les dépenses que tu vois dans l'app de ta banque.")
+        let lead = hasOwedRow ? AppLocale.string("Pointe les achats faits avec ta carte.")
+            : namesSavings ? AppLocale.string("Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.")
+            : AppLocale.string("Pointe les dépenses que tu vois dans l'app de ta banque.")
         let dismiss = namesSavings
             ? AppLocale.string("Rien ne correspond") : AppLocale.string("Aucune dépense ne correspond")
         return (lead, dismiss)
+    }
+
+    /// Checking and unchecking take the same path, so a refusal restores the row the same way.
+    func toggle(_ suggestion: Suggestion, isChecked: Bool) async {
+        _ = await flow.check(
+            suggestion, checked: !isChecked, realizedBalance: realizedBalance,
+            reloadSeparated: reloadSeparated, reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
+        ) {
+            do {
+                let didToggle = try await checking.check(suggestion)
+                if !didToggle {
+                    let message = isChecked
+                        ? AppLocale.string("\(suggestion.name) n'a pas pu être remis à pointer — réessaie")
+                        : AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
+                    toastManager.show(message, type: .error)
+                }
+                return didToggle
+            } catch {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+                return false
+            }
+        }
+    }
+
+    /// Once a row was tapped, a button leaves the list for the screen the figures call for: « Continuer » while a
+    /// gap remains, « C'est bon, pareil des deux côtés » at zero. Before any tap the buttons are the first ones.
+    @ViewBuilder
+    func suggestionsActions(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
+        let dismiss = Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).dismiss
+        let leaveList = {
+            withAnimation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseOut) { flow.dismissSuggestions() }
+        }
+        if !flow.hasTouched {
+            Button(dismiss, action: leaveList)
+                .disabled(flow.isChecking)
+                .secondaryButtonStyle()
+                .accessibilityIdentifier("reconcileDismissSuggestions")
+        } else {
+            let title = comparison.gap == 0
+                ? AppLocale.string("C'est bon, pareil des deux côtés") : AppLocale.string("Continuer")
+            Button(title, action: leaveList)
+                .disabled(flow.isBusy)
+                .primaryButtonStyle(isEnabled: !flow.isBusy)
+                .accessibilityIdentifier("reconcileContinue")
+            if comparison.gap != 0 {
+                Button(dismiss, action: leaveList)
+                    .disabled(flow.isBusy)
+                    .tertiaryButtonStyle()
+                    .accessibilityIdentifier("reconcileDismissSuggestions")
+            }
+        }
     }
 
     /// What the checks of this comparison found; what is left is already in the title.

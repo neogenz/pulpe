@@ -31,6 +31,8 @@ extension ReconcileAccountsFlow {
         var earlierMonth: EarlierMonth?
         /// Checking it alone settles the gap, and its amount is the gap to the cent.
         let isExact: Bool
+        /// Its real state: a row tapped in this comparison stays listed, checked or not.
+        var isChecked = false
 
         var id: String {
             switch target {
@@ -78,7 +80,7 @@ extension ReconcileAccountsFlow {
         let deductions: [AccountReconciliation.SeparatedDeduction]
         /// « Pour ton budget »: the bank minus the chosen accounts.
         let forBudget: Decimal
-        /// The figure « Dans Pulpe, déjà coché » shows: the Accueil's « Solde pointé ».
+        /// The figure « Dans Pulpe, déjà pointé » shows: the Accueil's « Solde pointé ».
         let realized: Decimal
         /// The checked balance before this comparison's first check, once a check moved it: struck through.
         let realizedBefore: Decimal?
@@ -86,7 +88,10 @@ extension ReconcileAccountsFlow {
         let compared: Decimal
         /// Bank minus compared: below 0, my accounts have less than Pulpe.
         let gap: Decimal
+        /// What the list shows: the ranked suggestions, the rows tapped, and the others once « Voir les autres » was tapped.
         let suggestions: [Suggestion]
+        /// The other items to check, not shown yet: « Voir les N autres à pointer ».
+        let others: [Suggestion]
         let screen: AccountReconciliation.Screen
         /// What the checks of this comparison closed, once there is one.
         let found: Decimal?
@@ -97,7 +102,8 @@ extension ReconcileAccountsFlow {
     /// `payDayOfMonth` `nil` is the calendar month, which never says the salary may be early.
     func comparison(
         realizedBalance: Decimal, lines: [BudgetLine], transactions: [Transaction], payDayOfMonth: Int? = nil,
-        separatedSections: [SeparatedAccountMovements], currency: SupportedCurrency
+        separatedSections: [SeparatedAccountMovements], currency: SupportedCurrency,
+        budgetItems: [CurrentMonthStore.CheckableItem] = []
     ) -> Comparison? {
         guard let totalCents, let breakdown = bankBreakdown(realizedBalance: realizedBalance) else { return nil }
         let gap = breakdown.gap
@@ -112,19 +118,52 @@ extension ReconcileAccountsFlow {
         let allTransactions = transactions + (separated?.transactions ?? [])
         let target = gap.absoluteValue.rounded(2)
         let salary = salaryTiming(gap: gap, payDayOfMonth: payDayOfMonth)
-        let suggestions = candidates.compactMap { candidate -> Suggestion? in
+        let ranked = suggestions(
+            for: candidates, lines: allLines, transactions: allTransactions, gap: target
+        )
+        let touchedRows = touchedSuggestions(lines: lines, transactions: transactions, sections: separatedSections)
+        let suggestions = Self.suggestionList(ranked: ranked, touched: touchedRows, places: touched.map(\.index))
+        // The screen reads the ranked list only: the others never decide it.
+        let taken = Set(suggestions.map(\.id))
+        let others = othersToCheck(
+            budgetItems: budgetItems, sections: separatedSections, currency: currency, excluding: taken
+        ).map(suggestion(for:))
+        let listed = isShowingOthers
+            ? Self.suggestionList(ranked: ranked + others, touched: touchedRows, places: touched.map(\.index))
+            : suggestions
+        return Comparison(
+            accounts: breakdown.bank, gapMatches: gapMatches,
+            deductions: breakdown.deductions, forBudget: breakdown.forBudget,
+            realized: realizedBalance, realizedBefore: realizedBefore(realizedBalance),
+            compared: breakdown.compared, gap: gap,
+            suggestions: listed, others: isShowingOthers ? [] : others,
+            screen: AccountReconciliation.comparisonScreen(
+                gap: gap, candidateCount: suggestions.filter { !$0.isChecked }.count, dismissed: isDismissed,
+                salaryMaybeEarly: salary.isEarly, onList: onList
+            ),
+            found: found(compared: breakdown.compared, bank: breakdown.bank),
+            nextPayDay: salary.nextPayDay
+        )
+    }
+
+    /// The ranked candidates as rows, each read from the items it names.
+    private func suggestions(
+        for candidates: [AccountReconciliation.RankedPointingCandidate], lines: [BudgetLine],
+        transactions: [Transaction], gap target: Decimal
+    ) -> [Suggestion] {
+        candidates.compactMap { candidate -> Suggestion? in
             // A line already partly consumed can settle the gap with an amount that is not the gap.
             let settles = candidate.remainingGap == 0
             switch candidate.source {
             case .budgetLine:
-                return allLines.first { $0.id == candidate.id }.map {
+                return lines.first { $0.id == candidate.id }.map {
                     stamped(Suggestion(
                         target: .budgetLine($0), name: $0.name, amount: $0.amount,
                         origin: .plannedThisMonth, isExact: settles && $0.amount.rounded(2) == target
                     ))
                 }
             case .transaction:
-                return allTransactions.first { $0.id == candidate.id }.map {
+                return transactions.first { $0.id == candidate.id }.map {
                     stamped(Suggestion(
                         target: .transaction($0), name: $0.name, amount: $0.amount,
                         origin: .date($0.transactionDate), isExact: settles && $0.amount.rounded(2) == target
@@ -132,18 +171,6 @@ extension ReconcileAccountsFlow {
                 }
             }
         }
-        return Comparison(
-            accounts: breakdown.bank, gapMatches: gapMatches,
-            deductions: breakdown.deductions, forBudget: breakdown.forBudget,
-            realized: realizedBalance, realizedBefore: realizedBefore(realizedBalance),
-            compared: breakdown.compared, gap: gap,
-            suggestions: suggestions,
-            screen: AccountReconciliation.comparisonScreen(
-                gap: gap, candidateCount: candidates.count, dismissed: isDismissed, salaryMaybeEarly: salary.isEarly
-            ),
-            found: found(compared: breakdown.compared, bank: breakdown.bank),
-            nextPayDay: salary.nextPayDay
-        )
     }
 
     /// The month an earlier item is read in, set on its suggestion; the month's own items come back as they are.
@@ -269,7 +296,7 @@ extension ReconcileAccountsFlow {
         return CurrentMonthStore.uncheckedItems(budgetLines: unchecked.lines, transactions: unchecked.transactions)
     }
 
-    /// « Voir les autres à cocher »: the month's items and the chosen accounts' ones, minus the suggestions shown.
+    /// « Voir les autres à pointer »: the month's items and the chosen accounts' ones, minus the suggestions shown.
     /// A planned savings withdrawal is realized by its real income, whatever it already consumed: the API
     /// refuses to check it.
     func othersToCheck(
@@ -280,14 +307,6 @@ extension ReconcileAccountsFlow {
             if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
             return !shown.contains(item.id)
         }
-    }
-
-    /// The « Voir les autres » list hands back to step 2 once the figures match. Never while a check is out:
-    /// the store shows it checked before the server confirms, and a refusal brings the gap back.
-    /// Read on every render, so it compares the two figures instead of ranking the suggestions.
-    func closesToCheckList(realizedBalance: Decimal) -> Bool {
-        guard !isChecking else { return false }
-        return bankBreakdown(realizedBalance: realizedBalance)?.gap == 0
     }
 
     /// The gap reads the month's « Solde pointé » plus the chosen separated accounts.
