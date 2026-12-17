@@ -18,6 +18,10 @@ struct NetWorthIntroContentTests {
             == NetWorthIntroSample.checking + NetWorthIntroSample.savings)
     }
 
+    @Test func savingsStepNamesTheAmountWithItsCurrency() {
+        #expect(NetWorthIntroSheet.message(.update, currency: .chf).contains("1\u{2019}000\u{00A0}CHF"))
+    }
+
     @Test(arguments: zip(
         [
             (step: NetWorthIntroStep.overview, isEmpty: false),

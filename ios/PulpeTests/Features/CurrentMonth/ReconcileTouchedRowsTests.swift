@@ -156,6 +156,19 @@ struct ReconcileTouchedRowsTests {
         #expect(after.gap == before.gap)
     }
 
+    @Test("a saving among the others keeps « Aucune dépense ne correspond », as on the web")
+    func showOthers_savingAmongThem_keepsTheExpenseButton() throws {
+        let flow = makeFlow()
+        let vacances = TestDataFactory.createTransaction(id: "vacances", name: "Vacances", amount: 25, kind: .saving)
+        let items: [CurrentMonthStore.CheckableItem] = [.transaction(vacances)]
+        flow.showOthers()
+        let shown = try #require(read(flow, realized: 1050, transactions: [essence, pharmacie], items: items))
+        #expect(shown.suggestions.map(\.id).contains("tx-vacances"))
+
+        let wording = ReconcileCompareStepView.suggestionsWording(shown, hasOwedRow: false)
+        #expect(wording.dismiss == AppLocale.string("Aucune dépense ne correspond"))
+    }
+
     @Test("a row tapped among the others keeps its place, and a new comparison hides them again")
     func tappedOther_followsTheTouchedRule() async throws {
         let flow = makeFlow()

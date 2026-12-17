@@ -90,6 +90,8 @@ extension ReconcileAccountsFlow {
         let gap: Decimal
         /// What the list shows: the ranked suggestions, the rows tapped, and the others once « Voir les autres » was tapped.
         let suggestions: [Suggestion]
+        /// A saving among the ranked and tapped rows: the others « Voir les autres » adds never change the wording.
+        let hasSaving: Bool
         /// The other items to check, not shown yet: « Voir les N autres à pointer ».
         let others: [Suggestion]
         let screen: AccountReconciliation.Screen
@@ -136,7 +138,8 @@ extension ReconcileAccountsFlow {
             deductions: breakdown.deductions, forBudget: breakdown.forBudget,
             realized: realizedBalance, realizedBefore: realizedBefore(realizedBalance),
             compared: breakdown.compared, gap: gap,
-            suggestions: listed, others: isShowingOthers ? [] : others,
+            suggestions: listed, hasSaving: suggestions.contains { $0.kind == .saving },
+            others: isShowingOthers ? [] : others,
             screen: AccountReconciliation.comparisonScreen(
                 gap: gap, candidateCount: suggestions.filter { !$0.isChecked }.count, dismissed: isDismissed,
                 salaryMaybeEarly: salary.isEarly, onList: onList

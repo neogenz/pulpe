@@ -44,7 +44,7 @@ struct NetWorthIntroSheet: View {
                     : StepGuideExit(title: "Plus tard", identifier: "netWorthIntroSkip", hint: "Ferme l'explication")
             },
             title: { Text(Self.title(Self.step($0))) },
-            message: { Text(message(Self.step($0))) },
+            message: { Text(Self.message(Self.step($0), currency: currency)) },
             scene: { step, _ in NetWorthIntroScene(step: Self.step(step), currency: currency) },
             onComplete: { finish(.completed(action)) },
             onExit: { finish(.skipped(step)) }
@@ -61,7 +61,7 @@ struct NetWorthIntroSheet: View {
         }
     }
 
-    private func message(_ step: NetWorthIntroStep) -> String {
+    static func message(_ step: NetWorthIntroStep, currency: SupportedCurrency) -> String {
         switch step {
         case .overview:
             AppLocale.string("""
@@ -75,7 +75,7 @@ struct NetWorthIntroSheet: View {
                 """)
         case .update:
             AppLocale.string("""
-                Ton épargne de \(NetWorthIntroSample.savingsLine.asAmount(for: currency)) est prise sur ton compte \
+                Ton épargne de \(NetWorthIntroSample.savingsLine.asInlineCurrency(currency)) est prise sur ton compte \
                 courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.
                 """)
         }

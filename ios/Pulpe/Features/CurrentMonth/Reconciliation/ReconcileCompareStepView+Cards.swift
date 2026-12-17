@@ -148,7 +148,7 @@ extension ReconcileCompareStepView {
                 AppLocale.string("Aucun revenu ne correspond")
             )
         }
-        let namesSavings = comparison.suggestions.contains { $0.kind == .saving }
+        let namesSavings = comparison.hasSaving
         let lead = hasOwedRow ? AppLocale.string("Pointe les achats faits avec ta carte.")
             : namesSavings ? AppLocale.string("Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.")
             : AppLocale.string("Pointe les dépenses que tu vois dans l'app de ta banque.")
