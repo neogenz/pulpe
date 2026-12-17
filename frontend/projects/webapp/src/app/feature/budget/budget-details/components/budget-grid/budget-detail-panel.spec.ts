@@ -1,4 +1,5 @@
 import {
+  computed,
   provideZonelessChangeDetection,
   signal,
   type WritableSignal,
@@ -9,7 +10,12 @@ import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { type BudgetLine, type Transaction } from 'pulpe-shared';
+import {
+  type BudgetLine,
+  type SeparatedAccountMovements,
+  type Transaction,
+} from 'pulpe-shared';
+import { flattenSections } from '@core/budget';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { FinancialKindDirective } from '@ui/financial-kind';
@@ -32,6 +38,7 @@ import {
 let budgetDetailsSignal: WritableSignal<{
   budgetLines: BudgetLine[];
   transactions: Transaction[];
+  separatedAccounts?: SeparatedAccountMovements[];
 }>;
 
 const TAG_NAMES = new Map([
@@ -112,7 +119,12 @@ async function setup(
       {
         provide: BudgetDetailsStore,
         useValue: {
-          budgetDetails: budgetDetailsSignal,
+          ledger: computed(() =>
+            flattenSections({
+              separatedAccounts: [],
+              ...budgetDetailsSignal(),
+            }),
+          ),
           hasNextMonthBudget: signal(false),
           nextMonthLabel: signal('septembre 2026'),
           savingsWithdrawalOriginLabel: signal('juillet 2026'),
@@ -242,6 +254,64 @@ describe('BudgetDetailPanel forecast actions', () => {
         '[data-testid="detail-more-actions-line-1"]',
       ),
     ).not.toBeNull();
+  });
+});
+
+describe('BudgetDetailPanel separated account forecast', () => {
+  it('should list the movements of a forecast kept in a separated account and follow them', async () => {
+    const fixture = await setup([], { kind: 'income', amount: 1200 });
+    const forecast = (TestBed.inject(MAT_DIALOG_DATA) as BudgetDetailPanelData)
+      .item.data;
+    const deposit = createMockTransaction({
+      id: 'japan-deposit',
+      kind: 'income',
+      budgetLineId: forecast.id,
+      amount: 484,
+    });
+    const section = (transactions: Transaction[]) => ({
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [
+        {
+          accountId: 'account-vacances',
+          accountName: 'Épargne vacances',
+          budgetLines: [forecast],
+          transactions,
+        },
+      ],
+    });
+    const text = () =>
+      (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
+
+    budgetDetailsSignal.set(section([deposit]));
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="detail-transaction-japan-deposit"]',
+      ),
+    ).not.toBeNull();
+    expect(text()).toContain('484 CHF');
+
+    budgetDetailsSignal.set(
+      section([
+        deposit,
+        createMockTransaction({
+          id: 'japan-bonus',
+          kind: 'income',
+          budgetLineId: forecast.id,
+          amount: 116,
+        }),
+      ]),
+    );
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="detail-transaction-japan-bonus"]',
+      ),
+    ).not.toBeNull();
+    expect(text()).toContain('600 CHF');
   });
 });
 
