@@ -655,7 +655,8 @@ export class BudgetDetailPanel {
    * so Prévu/Dépensé/Reste update without closing the panel.
    */
   protected readonly envelopeItem = computed<BudgetLineTableItem>(() => {
-    const details = this.#store.budgetDetails();
+    // The ledger, not budgetDetails: a separated account's forecast and its movements live in its section.
+    const details = this.#store.ledger();
     if (!details) return this.data.item;
 
     const budgetLine = details.budgetLines.find(
@@ -698,7 +699,7 @@ export class BudgetDetailPanel {
    * Updates automatically when the store's transactions change (e.g., after adding a transaction).
    */
   protected readonly allocatedTransactions = computed(() => {
-    const details = this.#store.budgetDetails();
+    const details = this.#store.ledger();
     if (!details) return [];
     return details.transactions.filter(
       (tx) => tx.budgetLineId === this.data.item.data.id,

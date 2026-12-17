@@ -309,7 +309,11 @@ struct RootView: View {
             onWhatsNewCheck: { await whatsNewStore.check() },
             onWhatsNewSessionEnded: whatsNewStore.invalidateSession,
             onClientKeyCheckFailed: handleClientKeyCheckFailed,
-            onPendingDeepLink: handlePendingDeepLink
+            onPendingDeepLink: handlePendingDeepLink,
+            onWidgetItemPointed: {
+                currentMonthStore.invalidateCache()
+                BudgetDetailCache.shared.invalidateAll()
+            }
         ))
         .syncCurrencyAnalytics()
         .environment(\.amountsHidden, uiPreferences.amountsHidden)
@@ -475,11 +479,11 @@ struct RootView: View {
                 deepLinkHandler.setPending(destination)
                 deepLinkDestination = nil
             case .addExpense:
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 showAddExpenseSheet = true
             case .viewBudget(let budgetId):
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 appState.openBudgetMonth(budgetId)
             }

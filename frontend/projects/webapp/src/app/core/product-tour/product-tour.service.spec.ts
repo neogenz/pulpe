@@ -9,7 +9,7 @@ import {
 } from './product-tour.service';
 import { AuthStore } from '@core/auth';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import type { Config, DriveStep, Driver } from 'driver.js';
+import type { Config, DriveStep, Driver, DriverHook } from 'driver.js';
 
 const driverInstance = {
   setConfig: vi.fn(),
@@ -18,6 +18,8 @@ const driverInstance = {
   destroy: vi.fn(),
   isLastStep: vi.fn(),
   moveNext: vi.fn(),
+  refresh: vi.fn(),
+  isActive: vi.fn(),
 };
 
 const driverMocks = {
@@ -56,10 +58,7 @@ function getDriverConfig(): Config {
   return driverMocks.instance.setConfig.mock.calls.at(-1)![0] as Config;
 }
 
-function callDriverHook(
-  hook: Config['onNextClick'] | Config['onDestroyed'],
-  step: DriveStep,
-): void {
+function callDriverHook(hook: DriverHook | undefined, step: DriveStep): void {
   const config = getDriverConfig();
   hook?.(undefined, step, {
     config,
@@ -82,6 +81,11 @@ describe('ProductTourService', () => {
     // `undefined`. Re-arm it here so each test gets the driver double rather
     // than the leftovers of the previous one.
     driverMocks.factory.mockReturnValue(driverMocks.instance);
+    driverMocks.instance.isActive.mockReturnValue(true);
+    // Like the real driver once a step is on screen, destroying it runs its onDestroyed hook.
+    driverMocks.instance.destroy.mockImplementation(() =>
+      callDriverHook(getDriverConfig().onDestroyed, {}),
+    );
     mockCurrentUser = { id: 'test-user-123' };
 
     const mockAuthStore = {
@@ -483,10 +487,81 @@ describe('ProductTourService', () => {
 
       driverMocks.instance.isLastStep.mockReturnValue(true);
       callDriverHook(config.onNextClick, steps.at(-1));
-      callDriverHook(config.onDestroyed, steps.at(-1));
 
       expect(driverMocks.instance.destroy).toHaveBeenCalledOnce();
       expect(getStoredTourState('intro')).toBe('completed');
+    });
+  });
+
+  describe('following the highlighted target', () => {
+    function startDashboardTour(): { config: Config; step: DriveStep } {
+      const hero = document.createElement('div');
+      hero.dataset['tour'] = 'dashboard-hero';
+      document.body.append(hero);
+      service.startPageTour('dashboard');
+      const config = getDriverConfig();
+      const step = driverMocks.instance.setSteps.mock.calls[0]![0][0];
+      callDriverHook(config.onHighlightStarted, step);
+      callDriverHook(config.onHighlighted, step);
+      driverMocks.instance.refresh.mockClear();
+      return { config, step };
+    }
+
+    it('re-measures the target when a block appears above it', async () => {
+      startDashboardTour();
+
+      document.body.prepend(document.createElement('div'));
+
+      await vi.waitFor(() =>
+        expect(driverMocks.instance.refresh).toHaveBeenCalledOnce(),
+      );
+    });
+
+    it('re-measures the target when the content area scrolls', () => {
+      const main = document.createElement('main');
+      document.body.append(main);
+      startDashboardTour();
+
+      main.dispatchEvent(new Event('scroll'));
+
+      expect(driverMocks.instance.refresh).toHaveBeenCalledOnce();
+    });
+
+    it('waits for a step change to end before re-measuring', async () => {
+      const { config, step } = startDashboardTour();
+
+      callDriverHook(config.onHighlightStarted, step);
+      document.body.append(document.createElement('div'));
+      await Promise.resolve();
+      expect(driverMocks.instance.refresh).not.toHaveBeenCalled();
+
+      callDriverHook(config.onHighlighted, step);
+      expect(driverMocks.instance.refresh).toHaveBeenCalledOnce();
+    });
+
+    it('stops following the page when destroyed before its first step settles', async () => {
+      startDashboardTour();
+      driverMocks.instance.isActive.mockReturnValue(false);
+
+      document.body.append(document.createElement('div'));
+      await Promise.resolve();
+      driverMocks.instance.isActive.mockReturnValue(true);
+      document.dispatchEvent(new Event('scroll'));
+      document.body.append(document.createElement('div'));
+      await Promise.resolve();
+
+      expect(driverMocks.instance.refresh).not.toHaveBeenCalled();
+    });
+
+    it('stops following the page once the tour ends', async () => {
+      const { config, step } = startDashboardTour();
+
+      callDriverHook(config.onDestroyed, step);
+      document.body.append(document.createElement('div'));
+      document.dispatchEvent(new Event('scroll'));
+      await Promise.resolve();
+
+      expect(driverMocks.instance.refresh).not.toHaveBeenCalled();
     });
   });
 

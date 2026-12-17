@@ -621,32 +621,26 @@ extension CurrentMonthStore {
     /// Uncapped unchecked count for the "à pointer" header (`uncheckedItems` is capped at 5
     /// for display). Count only: a summed amount mixed inflows with outflows under one label
     /// and sat irreconcilable next to the hero's "Engagé" — the count is the actionable part.
-    var uncheckedCount: Int {
-        let uncheckedTransactions = transactions.filter { !$0.isChecked }
-        let uncheckedLines = budgetLines.filter { !$0.isChecked && !($0.isRollover ?? false) }
-        return uncheckedTransactions.count + uncheckedLines.count + separatedUncheckedCount
-    }
+    var uncheckedCount: Int { month.uncheckedCount }
 
     /// What is left to point on the separated accounts (CA30): counted with the rest, pointing it
     /// moves the account and never the pointed balance.
-    var separatedUncheckedCount: Int {
-        separatedUncheckedMovementCount + separatedSections.reduce(0) { sum, section in
-            sum + section.budgetLines.count { !$0.isChecked && !($0.isRollover ?? false) }
-        }
-    }
+    var separatedUncheckedCount: Int { month.separatedUncheckedCount }
 
-    var separatedUncheckedMovementCount: Int {
-        separatedSections.reduce(0) { $0 + $1.transactions.count { !$0.isChecked } }
-    }
+    var separatedUncheckedMovementCount: Int { month.separatedUncheckedMovementCount }
 
     /// 1-based day position within the current budget period (payDay-aware).
     func periodDayProgress(now: Date = Date()) -> (day: Int, totalDays: Int)? {
         guard let budget else { return nil }
-        let dates = BudgetPeriodCalculator.periodDates(
-            month: budget.month,
-            year: budget.year,
-            payDayOfMonth: payDayOfMonth
+        return Self.periodDayProgress(
+            month: budget.month, year: budget.year, payDayOfMonth: payDayOfMonth, now: now
         )
+    }
+
+    nonisolated static func periodDayProgress(
+        month: Int, year: Int, payDayOfMonth: Int?, now: Date
+    ) -> (day: Int, totalDays: Int) {
+        let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: dates.startDate)
         let end = calendar.startOfDay(for: dates.endDate)
@@ -656,7 +650,7 @@ extension CurrentMonthStore {
     }
 
     private static let maxDashboardItems = 5
-    private static let kindSortOrder: [TransactionKind] = [.income, .expense, .saving]
+    nonisolated private static let kindSortOrder: [TransactionKind] = [.income, .expense, .saving]
 
     /// Unchecked items for dashboard "À pointer" card (max 5, cached).
     /// Priority: free transactions → allocated transactions → budget lines.
@@ -678,7 +672,7 @@ extension CurrentMonthStore {
                             checkingDays: checkingDays, today: periodDayProgress()?.day ?? 1)
     }
 
-    static func uncheckedItems(
+    nonisolated static func uncheckedItems(
         budgetLines: [BudgetLine], transactions: [Transaction], checkingDays: [String: Int] = [:], today: Int = 1
     ) -> [CheckableItem] {
         var items: [CheckableItem] = []
@@ -720,7 +714,9 @@ extension CurrentMonthStore {
         Self.orderedForChecking(lines, checkingDays: checkingDays, today: periodDayProgress()?.day ?? 1)
     }
 
-    static func orderedForChecking(_ lines: [BudgetLine], checkingDays: [String: Int], today: Int) -> [BudgetLine] {
+    nonisolated static func orderedForChecking(
+        _ lines: [BudgetLine], checkingDays: [String: Int], today: Int
+    ) -> [BudgetLine] {
         lines.sorted {
             let left = CheckingOrder.rank(expectedDay: checkingDays[$0.id], today: today)
             let right = CheckingOrder.rank(expectedDay: checkingDays[$1.id], today: today)
@@ -792,9 +788,11 @@ extension CurrentMonthStore {
         _ = syncingBudgetLineIds.insert(line.id)
 
         // Optimistic update
-        let originalLines = storedBudgetLines
+        var flip: (original: BudgetLine, written: BudgetLine)?
         if let index = storedBudgetLines.firstIndex(where: { $0.id == line.id }) {
-            storedBudgetLines[index] = line.toggled()
+            let written = line.toggled()
+            flip = (storedBudgetLines[index], written)
+            storedBudgetLines[index] = written
             applyLocalRowChange()
         }
 
@@ -805,13 +803,13 @@ extension CurrentMonthStore {
             lastLoadTime = Date()
         } catch let apiError as APIError {
             // Only refresh on error to rollback
-            storedBudgetLines = originalLines
+            storedBudgetLines = storedBudgetLines.undoing(flip)
             self.error = apiError
             applyLocalRowChange()
             await forceRefresh()
             didSucceed = false
         } catch {
-            storedBudgetLines = originalLines
+            storedBudgetLines = storedBudgetLines.undoing(flip)
             self.error = .networkError(error)
             applyLocalRowChange()
             await forceRefresh()
@@ -834,9 +832,11 @@ extension CurrentMonthStore {
         _ = syncingTransactionIds.insert(transaction.id)
 
         // Optimistic update
-        let originalTransactions = storedTransactions
+        var flip: (original: Transaction, written: Transaction)?
         if let index = storedTransactions.firstIndex(where: { $0.id == transaction.id }) {
-            storedTransactions[index] = transaction.toggled()
+            let written = transaction.toggled()
+            flip = (storedTransactions[index], written)
+            storedTransactions[index] = written
             applyLocalRowChange()
         }
 
@@ -847,13 +847,13 @@ extension CurrentMonthStore {
             lastLoadTime = Date()
         } catch let apiError as APIError {
             // Only refresh on error to rollback
-            storedTransactions = originalTransactions
+            storedTransactions = storedTransactions.undoing(flip)
             self.error = apiError
             applyLocalRowChange()
             await forceRefresh()
             didSucceed = false
         } catch {
-            storedTransactions = originalTransactions
+            storedTransactions = storedTransactions.undoing(flip)
             self.error = .networkError(error)
             applyLocalRowChange()
             await forceRefresh()
@@ -884,7 +884,7 @@ extension CurrentMonthStore {
         defer { isSettling = false }
 
         // Optimistic update
-        let originalLines = storedBudgetLines
+        let removed = storedBudgetLines.firstIndex { $0.id == line.id }.map { ($0, storedBudgetLines[$0]) }
         storedBudgetLines.removeAll { $0.id == line.id }
         applyLocalRowChange()
         onMutation?()
@@ -892,14 +892,19 @@ extension CurrentMonthStore {
         do {
             try await budgetLineService.deleteBudgetLine(id: line.id)
         } catch let apiError as APIError {
-            storedBudgetLines = originalLines
+            restore(removed)
             self.error = apiError
             applyLocalRowChange()
         } catch {
-            storedBudgetLines = originalLines
+            restore(removed)
             self.error = .networkError(error)
             applyLocalRowChange()
         }
+    }
+
+    private func restore(_ removed: (index: Int, line: BudgetLine)?) {
+        guard let removed, !storedBudgetLines.contains(where: { $0.id == removed.line.id }) else { return }
+        storedBudgetLines.insert(removed.line, at: min(removed.index, storedBudgetLines.count))
     }
 
     func updateBudgetLine(_ line: BudgetLine) async {
