@@ -1,4 +1,5 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import {
@@ -132,6 +133,21 @@ describe("default account in the row (PUL-378)", () => {
     expect(actions.toggleDefault).toHaveBeenCalledWith(
       expect.objectContaining({ id: LIVRET }),
     );
+  });
+
+  it("CA30 sets the badge beside the name, outside the row's button", async () => {
+    const view = await card([], LIVRET);
+    const hidden = { includeHiddenElements: true };
+
+    const badge = view.getByTestId("default-badge");
+    // The nearest view holding both the badge and the name lays them out side by side.
+    let line = badge.parent;
+    while (line !== null && !within(line).queryByText("Livret", hidden)) {
+      line = line.parent;
+    }
+    expect(StyleSheet.flatten(line?.props.style)?.flexDirection).toBe("row");
+    const row = view.getByLabelText(/^Livret, /);
+    expect(within(row).queryByTestId("default-badge")).toBeNull();
   });
 
   it("keeps the badge out of the row's own label", async () => {

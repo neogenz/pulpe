@@ -394,6 +394,26 @@ describe("a saving among the suggestions", () => {
     expect(view.getByText("home.reconcile.compare.leadCard")).toBeTruthy();
   });
 
+  it("keeps « Aucune dépense ne correspond » when the saving comes from « Voir les autres », as on the web", async () => {
+    const pilier: BudgetLine = {
+      ...vacances,
+      id: "l-pilier",
+      name: "3e pilier",
+      amount: 5000,
+    };
+    const input = { ...happyPath, budgetLines: [assurance, pilier] };
+    expect(buildComparison(input).others.map(({ id }) => id)).toContain(
+      "l-pilier",
+    );
+    const shown = buildComparison({ ...input, showOthers: true });
+    expect(shown.suggestions.map(({ id }) => id)).toContain("l-pilier");
+
+    const actions = await renderActions(shown);
+    expect(
+      actions.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
+  });
+
   it("keeps the expense texts without a saving", async () => {
     const comparison = buildComparison(happyPath);
     const view = await renderStep(comparison).view;

@@ -207,71 +207,31 @@ function AssetRow({
     .filter(Boolean)
     .join(", ");
 
+  // Only the badge takes a touch: everything else lets it through to the row's button underneath,
+  // and stays out of TalkBack, which reads the row's label instead.
   const body = (
-    <View style={styles.content}>
-      <View style={stacksValue ? styles.stacked : styles.line}>
-        <Text
-          variant="titleMedium"
-          numberOfLines={stacksValue ? undefined : 2}
-          style={[
-            !stacksValue && styles.name,
-            { color: theme.colors.onSurface },
-          ]}
-        >
-          {asset.name}
-        </Text>
-        <View style={!stacksValue && styles.values}>
-          <Amount size="row" numberOfLines={1}>
-            {value}
-          </Amount>
-          {converted !== null && (
-            <Amount size="meta" tone="muted" numberOfLines={1}>
-              {converted}
-            </Amount>
-          )}
-        </View>
-      </View>
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
+    <View style={styles.content} pointerEvents="box-none">
+      <View
+        style={stacksValue ? styles.stacked : styles.line}
+        pointerEvents="box-none"
       >
-        {caption}
-      </Text>
-      {chips.length > 0 && (
-        <View style={styles.badges}>
-          {chips.map(({ label, tint }) => (
-            <StateChip key={label} tint={tint}>
-              {label}
-            </StateChip>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-
-  return (
-    <View>
-      <View style={styles.row}>
-        <View style={styles.main}>
-          {isArchived ? (
-            <View accessible accessibilityLabel={rowLabel} style={styles.inset}>
-              {body}
-            </View>
-          ) : (
-            <Pressable
-              onPress={() => actions.open(asset)}
-              android_ripple={ripple}
-              accessibilityRole="button"
-              accessibilityLabel={rowLabel}
-              accessibilityHint={t("netWorth.openAccessibility", {
-                name: asset.name,
-              })}
-              style={styles.inset}
+        <View
+          style={[styles.nameLine, !stacksValue && styles.name]}
+          pointerEvents="box-none"
+        >
+          <View
+            style={styles.nameText}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Text
+              variant="titleMedium"
+              numberOfLines={stacksValue ? undefined : 2}
+              style={{ color: theme.colors.onSurface }}
             >
-              {body}
-            </Pressable>
-          )}
-          {/* Its own button, beside the row's: a button never holds a button. */}
+              {asset.name}
+            </Text>
+          </View>
           {isDefault && (
             <Pressable
               onPress={() => actions.toggleDefault(asset)}
@@ -285,6 +245,72 @@ function AssetRow({
                 {t("netWorth.account.defaultBadge")}
               </StateChip>
             </Pressable>
+          )}
+        </View>
+        <View
+          style={!stacksValue && styles.values}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Amount size="row" numberOfLines={1}>
+            {value}
+          </Amount>
+          {converted !== null && (
+            <Amount size="meta" tone="muted" numberOfLines={1}>
+              {converted}
+            </Amount>
+          )}
+        </View>
+      </View>
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={styles.content}
+      >
+        <Text
+          variant="bodyMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {caption}
+        </Text>
+        {chips.length > 0 && (
+          <View style={styles.badges}>
+            {chips.map(({ label, tint }) => (
+              <StateChip key={label} tint={tint}>
+                {label}
+              </StateChip>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <View>
+      <View style={styles.row}>
+        <View style={styles.main}>
+          {isArchived ? (
+            <View accessible accessibilityLabel={rowLabel} style={styles.inset}>
+              {body}
+            </View>
+          ) : (
+            <>
+              {/* Under the row, not around it: the badge beside the name is a button, and a button never holds a button. */}
+              <Pressable
+                onPress={() => actions.open(asset)}
+                android_ripple={ripple}
+                accessibilityRole="button"
+                accessibilityLabel={rowLabel}
+                accessibilityHint={t("netWorth.openAccessibility", {
+                  name: asset.name,
+                })}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.inset} pointerEvents="box-none">
+                {body}
+              </View>
+            </>
           )}
         </View>
         <Menu
@@ -395,13 +421,19 @@ function MenuTitle({ title, hint }: { title: string; hint: string }) {
 const styles = StyleSheet.create({
   // Paper sets every entry to 48dp: a sentence under the title needs the entry to grow.
   hintMenuItem: { height: "auto", minHeight: 48, paddingVertical: SPACING.sm },
+  // A 48dp target around the chip, 28dp at normal text size, without making the name's line taller.
   defaultBadge: {
-    alignSelf: "flex-start",
-    marginLeft: SPACING.md,
-    marginTop: -SPACING.md,
     minHeight: TOUCH_TARGET,
+    marginVertical: -(TOUCH_TARGET - 28) / 2,
     justifyContent: "center",
   },
+  nameLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: SPACING.sm,
+  },
+  nameText: { flexShrink: 1 },
   groupHeader: {
     flexDirection: "row",
     alignItems: "center",

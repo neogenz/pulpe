@@ -154,6 +154,8 @@ export interface Comparison {
   gap: number;
   screen: ComparisonScreen;
   suggestions: SuggestionRow[];
+  /** A saving among the ranked and tapped rows: the others « Voir les autres » adds never change the wording. */
+  hasSaving: boolean;
   /** The separated accounts not chosen that are worth the gap: their money may still be in the bank balance (PUL-388). */
   gapMatches: Asset[];
   /** The other items to point, not listed yet: « Voir les N autres à pointer ». */
@@ -359,6 +361,7 @@ export function buildComparison(input: {
     suggestions: input.showOthers
       ? suggestionList([...ranked, ...othersToPoint], touchedRows)
       : listed,
+    hasSaving: listed.some(({ kind }) => kind === "saving"),
     gapMatches: gapMatchingAccounts(
       gap,
       input.offered ?? [],

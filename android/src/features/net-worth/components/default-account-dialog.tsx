@@ -39,7 +39,7 @@ export function DefaultAccountDialog({
             {t("netWorth.defaultDialog.explanation")}
           </Text>
         </Dialog.Content>
-        <Dialog.Actions>
+        <Dialog.Actions style={styles.actions}>
           <Button onPress={onDismiss} contentStyle={styles.target}>
             {t("common.cancel")}
           </Button>
@@ -140,4 +140,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
   },
   target: { minHeight: TOUCH_TARGET },
+  actions: { flexWrap: "wrap", gap: SPACING.xs },
 });

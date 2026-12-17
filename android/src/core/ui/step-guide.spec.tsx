@@ -173,6 +173,21 @@ describe("step guide frame", () => {
     expect(view.queryByTestId("step-guide-replay")).toBeNull();
   });
 
+  it("hides « Rejouer » while a finished step plays again after Suivant then Retour", async () => {
+    const view = await render(<Harness />);
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(view.getByTestId("step-guide-replay")).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId("primary"));
+    await act(async () => jest.advanceTimersByTime(300));
+    await fireEvent.press(view.getByTestId("step-guide-back"));
+
+    expect(view.getByText("title 0")).toBeTruthy();
+    expect(view.queryByTestId("step-guide-replay")).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(view.getByTestId("step-guide-replay")).toBeTruthy();
+  });
+
   it("never offers « Rejouer » under reduced motion", async () => {
     mockReduced = true;
     const view = await render(<Harness />);

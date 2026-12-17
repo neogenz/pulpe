@@ -111,9 +111,10 @@ describe("what moved since my last entry (PUL-377)", () => {
 
   it("CA9 says +500 CHF since the entry of the day, signed", async () => {
     const view = await card([{}, {}, livretMoved]);
+    const hidden = { includeHiddenElements: true };
 
     expect(
-      view.getByText("+500 CHF depuis ta saisie du 24 novembre"),
+      view.getByText("+500 CHF depuis ta saisie du 24 novembre", hidden),
     ).toBeTruthy();
   });
 
@@ -124,8 +125,12 @@ describe("what moved since my last entry (PUL-377)", () => {
       { latestRecordedAt: "2026-11-24T08:00:00.000Z" },
     ]);
 
-    expect(view.getByText("Mis à jour aujourd'hui")).toBeTruthy();
-    expect(view.queryByText(/depuis ta saisie/)).toBeNull();
+    expect(
+      view.getByText("Mis à jour aujourd'hui", { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(
+      view.queryByText(/depuis ta saisie/, { includeHiddenElements: true }),
+    ).toBeNull();
   });
 
   it("CA8 offers no proposal to apply or dismiss", async () => {
@@ -185,11 +190,15 @@ describe("a separated account (PUL-389 CA3, CA5)", () => {
   it("CA3 wears « Séparé du budget », said to TalkBack too", async () => {
     const view = await card(separated);
 
-    expect(view.getAllByText("Séparé du budget")).toHaveLength(1);
+    expect(
+      view.getAllByText("Séparé du budget", { includeHiddenElements: true }),
+    ).toHaveLength(1);
     expect(
       view.getByRole("button", { name: /^Revolut, .*Séparé du budget/ }),
     ).toBeTruthy();
-    expect(view.queryAllByText("Séparé du budget")).toHaveLength(1);
+    expect(
+      view.queryAllByText("Séparé du budget", { includeHiddenElements: true }),
+    ).toHaveLength(1);
   });
 
   it("CA5 offers « Utiliser par défaut… » to every account but it", async () => {
@@ -272,15 +281,24 @@ describe("a row at large text", () => {
     async (fontScale) => {
       mockFontScale = fontScale;
       const view = await card();
-      const name = view.getByText("Compte courant");
-      const value = view.getByText(/^5.000 CHF$/);
+      const name = view.getByText("Compte courant", {
+        includeHiddenElements: true,
+      });
+      const value = view.getByText(/^5.000 CHF$/, {
+        includeHiddenElements: true,
+      });
       const stacked = fontScale >= 1.5;
 
       expect(name.props.numberOfLines).toBe(stacked ? undefined : 2);
       expect(value.props.numberOfLines).toBe(1);
       // The nearest view holding both: a row side by side, a column stacked.
       let line = value.parent;
-      while (line !== null && !within(line).queryByText("Compte courant")) {
+      while (
+        line !== null &&
+        !within(line).queryByText("Compte courant", {
+          includeHiddenElements: true,
+        })
+      ) {
         line = line.parent;
       }
       expect(StyleSheet.flatten(line?.props.style)?.flexDirection).toBe(

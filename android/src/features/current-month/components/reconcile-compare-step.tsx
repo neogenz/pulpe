@@ -323,7 +323,7 @@ export function ReconcileCompareStep({
                   ? "home.reconcile.compare.leadIncome"
                   : hasOwe
                     ? "home.reconcile.compare.leadCard"
-                    : offersSaving(comparison)
+                    : comparison.hasSaving
                       ? "home.reconcile.compare.leadExpenseSaving"
                       : "home.reconcile.compare.leadExpense",
               )}
@@ -516,11 +516,6 @@ export function ReconcileCompareStep({
   );
 }
 
-/** A saving among the rows: « dépenses » alone would leave it out (spec.md §4.2). */
-function offersSaving(comparison: Comparison): boolean {
-  return comparison.suggestions.some((row) => row.kind === "saving");
-}
-
 /** A large font puts an amount under its label, as iOS does at accessibility sizes. */
 function useStacksAmounts(): boolean {
   return useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
@@ -667,7 +662,7 @@ export function ReconcileCompareActions({
     const dismiss = t(
       gap > 0
         ? "home.reconcile.compare.noIncomeMatches"
-        : offersSaving(comparison)
+        : comparison.hasSaving
           ? "home.reconcile.compare.nothingMatches"
           : "home.reconcile.compare.noExpenseMatches",
     );

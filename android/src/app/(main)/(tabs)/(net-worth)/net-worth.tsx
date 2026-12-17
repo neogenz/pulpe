@@ -18,7 +18,7 @@ import {
   useUserSettings,
 } from "@/core/user-settings/user-settings-queries";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
-import { defaultAfterToggle } from "@/features/net-worth/account-link";
+import { defaultAfterConfirm } from "@/features/net-worth/account-link";
 import {
   DefaultAccountDialog,
   type DefaultAccountRequest,
@@ -312,9 +312,9 @@ export default function NetWorthScreen() {
       <DefaultAccountDialog
         request={defaultRequest}
         onDismiss={() => setDefaultRequest(null)}
-        onConfirm={({ asset }) =>
+        onConfirm={({ asset, mode }) =>
           updateSettings.mutate(
-            { defaultAccountId: defaultAfterToggle(asset, defaultAccountId) },
+            { defaultAccountId: defaultAfterConfirm(asset, mode) },
             { onError },
           )
         }
