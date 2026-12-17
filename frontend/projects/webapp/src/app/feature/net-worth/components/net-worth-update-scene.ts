@@ -17,13 +17,23 @@ import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="s-rise mb-2 flex items-center justify-center gap-1.5 text-title-small text-on-surface-variant"
+      class="s-rise mb-2 flex items-center justify-between gap-2"
       style="--d: 0ms"
     >
-      <mat-icon class="small-icon text-primary">receipt_long</mat-icon>
-      <span class="min-w-0 truncate">{{
-        'netWorth.intro.sample.budgetMonth' | transloco
-      }}</span>
+      <span
+        class="flex min-w-0 items-center gap-1.5 text-title-small text-on-surface-variant"
+      >
+        <mat-icon class="small-icon shrink-0 text-primary"
+          >receipt_long</mat-icon
+        >
+        <span class="truncate">{{
+          'netWorth.intro.sample.budgetMonth' | transloco
+        }}</span>
+      </span>
+      <span
+        class="shrink-0 rounded-corner-small bg-primary-container px-2.5 py-1 text-label-medium text-on-primary-container"
+        >{{ 'netWorth.intro.example' | transloco }}</span
+      >
     </div>
     <div
       class="line flex items-center gap-3 bg-surface-container-lowest px-3.5 py-2.5"

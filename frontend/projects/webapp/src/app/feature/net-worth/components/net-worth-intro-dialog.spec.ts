@@ -104,7 +104,7 @@ describe('NetWorthIntroDialog', () => {
       [el.querySelector('.s-out'), el.querySelector('.s-in')].map(text),
     );
 
-    expect(text(scene)).toContain('Mon budget · décembre');
+    expect(text(scene)).toMatch(/Mon budget · décembre ?Exemple/);
     expect(text(scene.querySelector('.line'))).toMatch(
       new RegExp(`Épargne.*${chf(1000)}$`),
     );
