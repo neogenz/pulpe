@@ -1,6 +1,6 @@
 ---
 objective: "Les deux widgets iOS de Pulpe sont refaits en « liste à cocher » : « 12 prochains mois » montre le mois en cours et les 11 suivants avec « Noter une dépense », « Ajout et pointage » pointe une ligne en un tap depuis l'écran d'accueil et ouvre l'ajout d'une dépense, jamais par-dessus l'écran du code PIN, en Manrope sur fond Pulpe en clair et en sombre."
-status: pending
+status: in-progress
 ---
 
 # Plan: PUL-407 — Widgets iOS refaits : 12 prochains mois, ajout et pointage
