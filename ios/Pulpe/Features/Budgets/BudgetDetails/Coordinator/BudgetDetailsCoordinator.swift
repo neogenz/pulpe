@@ -253,9 +253,10 @@ final class BudgetDetailsCoordinator {
         syncStore.markSyncing(lineId: line.id)
         defer { syncStore.clearSyncing(lineId: line.id) }
 
-        let originalLines = dataStore.storedBudgetLines
-        if dataStore.storedBudgetLines.contains(where: { $0.id == line.id }) {
-            dataStore.updateBudgetLine(line.toggled())
+        let flip = dataStore.storedBudgetLines.first { $0.id == line.id }
+            .map { (original: $0, written: line.toggled()) }
+        if let flip {
+            dataStore.updateBudgetLine(flip.written)
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
@@ -265,7 +266,7 @@ final class BudgetDetailsCoordinator {
             _ = try await budgetLineService.toggleCheck(id: line.id)
             return true
         } catch {
-            dataStore.setBudgetLines(originalLines)
+            dataStore.setBudgetLines(dataStore.storedBudgetLines.undoing(flip))
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
@@ -325,9 +326,10 @@ final class BudgetDetailsCoordinator {
 
         syncStore.markSyncing(txId: transaction.id)
 
-        let originalTransactions = dataStore.storedTransactions
-        if dataStore.storedTransactions.contains(where: { $0.id == transaction.id }) {
-            dataStore.updateTransaction(transaction.toggled())
+        let flip = dataStore.storedTransactions.first { $0.id == transaction.id }
+            .map { (original: $0, written: transaction.toggled()) }
+        if let flip {
+            dataStore.updateTransaction(flip.written)
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
@@ -336,7 +338,7 @@ final class BudgetDetailsCoordinator {
         do {
             _ = try await transactionService.toggleCheck(id: transaction.id)
         } catch {
-            dataStore.setTransactions(originalTransactions)
+            dataStore.setTransactions(dataStore.storedTransactions.undoing(flip))
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
