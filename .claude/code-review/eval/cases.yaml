@@ -1,0 +1,77 @@
+cases:
+  - name: pr-780
+    base: 1c81ed15beecf513d1ac5c657fd9adbd718ab01e
+    head: 52afda431666f9f19ae0bd1048411e602a839a49
+    expected_findings:
+      - file: ios/Pulpe/Domain/Services/NotificationScheduler.swift
+        line: 88
+        severity: important
+        summary: "The Monday recaps are scheduled as local notifications that freeze amounts and forecast names, but the ordinary end of session (logout, expiry) only calls widgetSyncing.clearAndReload(), which does not cancel them. Only account deletion and signup abandon (cancelAllReminders) remove them, so a signed-out user's figures keep being delivered on the device."
+        failure_scenario: "A user logs out on Saturday. On Monday at 8:30 the phone still shows \"Cette semaine : environ 240 CHF à dépenser\", even if another person has signed in on the device since."
+    source: fixed in PR 784
+  - name: pr-961
+    base: a1cfdd88cd8e79115a20897746845a63ee717455
+    head: 11c61c90a587d7f2fc07ffb562c4ef2bda3b3584
+    expected_findings:
+      - file: frontend/projects/webapp/src/app/feature/net-worth/services/net-worth-store.ts
+        line: 133
+        severity: important
+        summary: "addTransfer, updateTransfer and removeTransfer go through #run without isRefusedWhenBusy, so while another net-worth write is in flight the transfer write is skipped and the promise resolves as success. The transfer dialog has already closed with the write, so the user's transfer is silently lost. The same PR refuses the busy case for the asset form but not for transfers."
+        failure_scenario: "Archiving an account is still saving when the user records a 500 CHF transfer. The sheet closes as if saved, no error shows, and the transfer is never written."
+    source: fixed in PR 978
+  - name: pr-246
+    base: 35ffdbfcd27c2c3839213371cb7c0fdfe3efe4d8
+    head: ace55484c553af767424c14048fbb2af6d74f7aa
+    expected_findings:
+      - file: ios/Pulpe/Core/Network/APIClient.swift
+        line: 247
+        severity: important
+        summary: "requestVoid and performRequest retry once on any transient URLError, including timedOut, networkConnectionLost and dataLengthExceedsMaximum, whatever the HTTP method. In those cases the server may already have saved the request, so replaying a non-idempotent POST creates the record twice."
+        failure_scenario: Creating a 45 CHF expense times out on the client after the server saved it; the retry creates a second one and the list shows two 45 CHF expenses.
+    source: fixed in PR 1001
+  - name: pr-904
+    base: 8cc84dba0d6348cb98e98088787719ff9a07579a
+    head: 789a42277446667416a401f44bed7d0e24412274
+    expected_findings: []
+    source: healthy control for pr-780
+  - name: pr-803
+    base: c7f774131f9b566a94d2142aec53822ffb778df7
+    head: 4ac170b155212748828f5b93153944dc84565f49
+    expected_findings: []
+    source: healthy control for pr-961
+  - name: pr-810
+    base: b5df5ddab5d74eb498622dca56601ca46fd56b77
+    head: 633969df02372df1b956c15c5c4d040afe3ccdaa
+    expected_findings: []
+    source: healthy control for pr-246
+
+  - name: pr-355
+    base: 9e73567d414b9b3e1cd7e97ff28d56b186dee3d2
+    head: ec89648a9a6ddaab29f6c82fcd2dc7927cea14e3
+    expected_findings:
+      - file: backend-nest/src/modules/budget/budget.repository.ts
+        line: 426
+        severity: important
+        summary: "The budget aggregates now compute totalExpenses with envelope logic, which includes saving lines. The webapp maps totalExpenses to `expenses` for the upcoming-months forecasts, and buildProjectionChartData still computes income - expenses - savings, so savings are subtracted twice in the dashboard projection chart."
+        failure_scenario: Next month has 5000 CHF income and 3000 CHF of expenses including a 500 CHF saving; the projection chart shows a 1500 CHF balance instead of 2000 CHF.
+    source: fixed in commit 73bd949c1
+  - name: pr-287
+    base: 20fef48288268e26379f99323edc0d040d740ff8
+    head: a595571783358142104acc7360abaaeacb0856ce
+    expected_findings:
+      - file: frontend/projects/webapp/src/app/feature/budget/budget-details/create-allocated-transaction-dialog/budget-period-date-constraints.ts
+        line: 26
+        severity: important
+        summary: "endDate from getBudgetPeriodDates is midnight at the start of the period's last day, and both the default date and the range validator compare full timestamps against it. On the last day of the period, any time after midnight is out of range: the default date falls back to the first day of the period and a date carrying the current time is rejected."
+        failure_scenario: "The period runs from January 25 to February 24. On February 24 at 18:00 the user adds an expense: the form proposes January 25, and February 24 with the current time is refused as out of range."
+    source: fixed in commit dd12cefe7
+  - name: pr-747
+    base: 03345dcbaf0e5491cb32e4b4df73d4d4d5f4d3d8
+    head: 80a5664649bd9e303e05a47d82f8496bf37c89fb
+    expected_findings: []
+    source: healthy control for pr-355
+  - name: pr-817
+    base: 4d75d45ed4033b49e42317e2c3e29ae19b79ea77
+    head: 13180fa84bad5fe49072d2dcd068e13092302302
+    expected_findings: []
+    source: healthy control for pr-287
