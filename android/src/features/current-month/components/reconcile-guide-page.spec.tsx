@@ -1,15 +1,17 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { View } from "react-native";
 
 import { captureEvent } from "@/core/observability/analytics";
+import { BEAT_MS } from "@/core/ui/step-guide";
 
 import type { GuideSource } from "../reconcile-guide";
 import { plain } from "../reconciliation";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
 
 // The official mock pulls react-native-worklets' native module, which Jest 29
-// cannot load. Reduce Motion is on: every scene shows its end state at once.
+// cannot load. Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
+let mockReducedMotion = true;
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
   const passThrough = (value: unknown) => value;
@@ -17,7 +19,7 @@ jest.mock("react-native-reanimated", () => {
     __esModule: true,
     default: { View, createAnimatedComponent: passThrough },
     Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => true,
+    useReducedMotion: () => mockReducedMotion,
     useSharedValue: (value: number) => ({ value }),
     useEvent: () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
@@ -73,6 +75,7 @@ beforeEach(() => {
   capture.mockClear();
   mockMarkSeen.mockClear();
   mockAmountsHidden = false;
+  mockReducedMotion = true;
 });
 
 const hidden = { includeHiddenElements: true };
@@ -116,6 +119,32 @@ it.each([
     expect(view.getAllByText(plain(totals[0], "CHF"), hidden)).toHaveLength(2);
     expect(view.getByText("=", hidden)).toBeTruthy();
     expect(view.queryByText("≠", hidden)).toBeNull();
+  },
+);
+
+it.each([
+  ["gap", 1, 8],
+  ["card", 2, 7],
+] as const)(
+  "plays the %s scene's « = » on its own beat, after the totals meet",
+  async (_scene, presses, equalBeat) => {
+    mockReducedMotion = false;
+    jest.useFakeTimers();
+    try {
+      const { view } = await open();
+      for (let press = 0; press < presses; press += 1) {
+        await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
+      }
+      await act(async () =>
+        jest.advanceTimersByTime((equalBeat - 1) * BEAT_MS),
+      );
+      expect(view.getByText("≠", hidden)).toBeTruthy();
+
+      await act(async () => jest.advanceTimersByTime(BEAT_MS));
+      expect(view.getByText("=", hidden)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   },
 );
 

@@ -173,7 +173,8 @@ function Example({
   const isSwapped = useReached(beats.swap);
   const isTicked = useReached(beats.tick);
   const figures = guideFigures(scene, isSwapped);
-  const isEqual = figures.bank === figures.pulpe;
+  // As on the web, « = » comes one beat after the two totals meet.
+  const isEqual = useReached(beats.equal);
   const { t } = useTranslation();
 
   return (
