@@ -175,7 +175,11 @@ struct ReconcileAccountsStepView: View {
     /// comparison then leaves that part out.
     private var separatedQuestion: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            HStack(spacing: DesignTokens.Spacing.md) {
+            // Stacked at accessibility sizes: side by side, the question and « Choisir » split their words in two.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
+                : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
+            layout {
                 Text(Self.separatedQuestion(offering: flow.separatedAccounts.map(\.name)))
                     .font(PulpeTypography.rowTitleRegular)
                     .foregroundStyle(Color.textPrimary)
