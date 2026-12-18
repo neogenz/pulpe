@@ -79,11 +79,13 @@ jest.mock("react-native", () => {
       renderItem,
       ListHeaderComponent,
       ListEmptyComponent,
+      ListFooterComponent,
     }: {
       data: { key: string }[];
       renderItem: (value: { item: { key: string } }) => React.ReactNode;
       ListHeaderComponent: React.ReactNode;
       ListEmptyComponent: React.ReactNode;
+      ListFooterComponent: React.ReactNode;
     }) => (
       <actual.View>
         {ListHeaderComponent}
@@ -92,6 +94,7 @@ jest.mock("react-native", () => {
           : data.map((item) => (
               <actual.View key={item.key}>{renderItem({ item })}</actual.View>
             ))}
+        {ListFooterComponent}
       </actual.View>
     ),
   });
@@ -189,6 +192,7 @@ jest.mock("@/core/ui/placeholder-screen", () => {
 });
 jest.mock("@/core/ui/amount-visibility", () => ({
   useAmountMasking: jest.fn(),
+  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
@@ -196,6 +200,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
 jest.mock("@/core/ui/date-format", () => ({
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatDayMonth: () => "day",
+  ofMonth: (month: string) => `de ${month}`,
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
@@ -206,35 +211,24 @@ jest.mock("@/core/ui/theme", () => ({
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),
 }));
-jest.mock("@/core/ui/hero", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  const Children = ({ children }: { children?: React.ReactNode }) => (
-    <View>{children}</View>
-  );
+jest.mock("@/core/ui/nav-title", () => {
+  const { Text, View } = jest.requireActual("react-native");
   return {
-    HeroAppBar: ({
+    NavTitle: ({
       title,
+      caption,
       children,
     }: {
       title: string;
+      caption?: string;
       children?: React.ReactNode;
     }) => (
       <View>
-        <Text>{title}</Text>
+        <Text>{`title:${title}`}</Text>
+        <Text>{`caption:${caption}`}</Text>
         {children}
       </View>
     ),
-    HeroAppBarAction: ({
-      onPress,
-      accessibilityLabel,
-    }: {
-      onPress: () => void;
-      accessibilityLabel: string;
-    }) => (
-      <Pressable onPress={onPress} accessibilityLabel={accessibilityLabel} />
-    ),
-    HeroZone: Children,
-    ContentZone: Children,
   };
 });
 jest.mock("@/core/ui/ledger", () => ({
@@ -243,7 +237,9 @@ jest.mock("@/core/ui/ledger", () => ({
 jest.mock("@/core/ui/section-header", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    SectionHeader: ({ title }: { title: string }) => <Text>{title}</Text>,
+    SectionHeader: ({ title, total }: { title: string; total: string }) => (
+      <Text>{`${title}|${total}`}</Text>
+    ),
   };
 });
 jest.mock("@/core/ui/action-button", () => {
@@ -301,26 +297,66 @@ jest.mock("@/features/current-month/current-month-view-model", () => ({
   buildCurrentMonthViewModel: () => ({ ready: true }),
 }));
 jest.mock("./components/budget-detail-hero", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
+  const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
     BudgetDetailHero: ({
       onPressCalculation,
-      projectedReportMonth,
+      onCover,
+      note,
+      overrun,
+      isUpcoming,
     }: {
       onPressCalculation: () => void;
-      projectedReportMonth: string | null;
+      onCover?: () => void;
+      note: string | null;
+      overrun: number;
+      isUpcoming: boolean;
     }) => (
-      <Pressable onPress={onPressCalculation}>
-        <Text>open-metrics</Text>
-        <Text>{`projected:${projectedReportMonth}`}</Text>
-      </Pressable>
+      <View>
+        <Pressable onPress={onPressCalculation}>
+          <Text>open-metrics</Text>
+        </Pressable>
+        <Text>{`hero:note=${note}:overrun=${overrun}:upcoming=${isUpcoming}`}</Text>
+        {onCover !== undefined && (
+          <Pressable onPress={onCover}>
+            <Text>cover</Text>
+          </Pressable>
+        )}
+      </View>
     ),
     BudgetDetailSkeleton: () => <Text>common.loading</Text>,
   };
 });
-jest.mock("./components/upcoming-banner", () => {
-  const { Text } = jest.requireActual("react-native");
-  return { UpcomingBanner: () => <Text>upcoming-banner</Text> };
+jest.mock("./components/section-extra-rows", () => {
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    RolloverRow: ({
+      title,
+      subtitle,
+      amount,
+      onPress,
+    }: {
+      title: string;
+      subtitle: string;
+      amount: string;
+      onPress?: () => void;
+    }) => (
+      <Pressable onPress={onPress} disabled={onPress === undefined}>
+        <Text>{`rollover:${title}|${subtitle}|${amount}`}</Text>
+      </Pressable>
+    ),
+    AddForecastRow: ({
+      accessibilityLabel,
+      onPress,
+    }: {
+      accessibilityLabel: string;
+      onPress: () => void;
+    }) => (
+      <Pressable onPress={onPress}>
+        <Text>{`add:${accessibilityLabel}`}</Text>
+      </Pressable>
+    ),
+  };
 });
 jest.mock("./components/budget-line-row", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
@@ -350,16 +386,18 @@ jest.mock("./components/transaction-row", () => {
   return {
     TransactionRow: ({
       transaction,
+      isUnplanned,
       onPress,
       onToggle,
     }: {
       transaction: Transaction;
+      isUnplanned?: boolean;
       onPress: () => void;
       onToggle: () => void;
     }) => (
       <View>
         <Pressable onPress={onPress}>
-          <Text>{`activity:${transaction.name}`}</Text>
+          <Text>{`activity:${transaction.name}${isUnplanned === true ? ":unplanned" : ""}`}</Text>
         </Pressable>
         <Pressable onPress={onToggle}>
           <Text>{`toggle:${transaction.id}`}</Text>
@@ -377,12 +415,10 @@ jest.mock("./components/details-filter-bar", () => {
     DetailsFilterBar: ({
       filters,
       checkedCounts,
-      hideChecked,
       onChange,
     }: {
       filters: { kind: string; checked: string; search: string };
       checkedCounts: { over: number };
-      hideChecked: boolean;
       onChange: (filters: {
         kind: "all" | "income";
         checked: "all" | "unchecked";
@@ -391,7 +427,7 @@ jest.mock("./components/details-filter-bar", () => {
     }) => (
       <View>
         <Text>{`filters:${filters.kind}:${filters.checked}`}</Text>
-        <Text>{`rail:${hideChecked ? "hidden" : "shown"}:over=${checkedCounts.over}`}</Text>
+        <Text>{`rail:over=${checkedCounts.over}`}</Text>
         <Pressable
           onPress={() => onChange({ ...filters, checked: "over" } as never)}
         >
@@ -402,11 +438,6 @@ jest.mock("./components/details-filter-bar", () => {
         >
           <Text>show-all</Text>
         </Pressable>
-        <Pressable
-          onPress={() => onChange({ ...filters, kind: "income" } as never)}
-        >
-          <Text>income-only</Text>
-        </Pressable>
       </View>
     ),
   };
@@ -416,31 +447,79 @@ jest.mock("./components/delete-month-action", () => {
   return {
     DeleteMonthAction: ({
       budgetId,
-      isAllowed,
+      isOpen,
     }: {
       budgetId: string;
-      isAllowed: boolean;
-    }) => <Text>{`delete-month:${budgetId}:${isAllowed}`}</Text>,
+      isOpen: boolean;
+    }) => <Text>{`delete-month:${budgetId}:${isOpen}`}</Text>,
   };
 });
-jest.mock("./components/month-pager", () => {
+jest.mock("./components/month-menu", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
-    MonthPager: ({
+    MonthMenu: ({
+      kind,
+      canCompare,
+      canDelete,
+      onChangeKind,
+      onGoToMonth,
+      onCompare,
+      onSearch,
+      onTracking,
+      onDelete,
+    }: {
+      kind: string;
+      canCompare: boolean;
+      canDelete: boolean;
+      onChangeKind: (kind: string) => void;
+      onGoToMonth: () => void;
+      onCompare: () => void;
+      onSearch: () => void;
+      onTracking: () => void;
+      onDelete: () => void;
+    }) => (
+      <View>
+        <Text>{`menu:kind=${kind}:compare=${canCompare}:delete=${canDelete}`}</Text>
+        <Pressable
+          accessibilityLabel="menu-go-to-month"
+          onPress={onGoToMonth}
+        />
+        <Pressable accessibilityLabel="menu-compare" onPress={onCompare} />
+        <Pressable
+          accessibilityLabel="budgets.detail.search"
+          onPress={onSearch}
+        />
+        <Pressable accessibilityLabel="menu-tracking" onPress={onTracking} />
+        <Pressable accessibilityLabel="menu-delete" onPress={onDelete} />
+        <Pressable
+          accessibilityLabel="menu-income-only"
+          onPress={() => onChangeKind("income")}
+        />
+      </View>
+    ),
+  };
+});
+jest.mock("./components/month-picker-sheet", () => {
+  const { Pressable, Text, View } = jest.requireActual("react-native");
+  return {
+    MonthPickerSheet: ({
+      isVisible,
       months,
       onSelect,
     }: {
+      isVisible: boolean;
       months: { id: string }[];
       onSelect: (id: string) => void;
-    }) => (
-      <View>
-        {months.map((month) => (
-          <Pressable key={month.id} onPress={() => onSelect(month.id)}>
-            <Text>{`month:${month.id}`}</Text>
-          </Pressable>
-        ))}
-      </View>
-    ),
+    }) =>
+      isVisible ? (
+        <View>
+          {months.map((month) => (
+            <Pressable key={month.id} onPress={() => onSelect(month.id)}>
+              <Text>{`month:${month.id}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null,
   };
 });
 jest.mock("./components/budget-detail-overlays", () => {
@@ -463,6 +542,8 @@ jest.mock("./components/budget-detail-overlays", () => {
           setMessage(`edit:${transaction.id}`),
         showTransactionMenu: () => setMessage("transaction-menu"),
         showWithdrawal: () => setMessage("withdrawal"),
+        showReconcile: () => setMessage("reconcile"),
+        showForecast: (kind?: string) => setMessage(`forecast:${kind}`),
         showRealizedBalance: () => setMessage("realized"),
         showCatchUp: () => setMessage("catch-up"),
         showToggleFailure: () => setToggleFailed(true),
@@ -488,13 +569,8 @@ jest.mock("./components/budget-detail-overlays", () => {
     }),
   };
 });
-jest.mock("./savings-withdrawal/components/tight-month-card", () => ({
-  TightMonthCard: () => null,
-}));
 jest.mock("./savings-withdrawal/withdrawal-gate", () => ({
-  dismissWithdrawal: jest.fn(),
-  isWithdrawalDismissed: () => false,
-  shouldOfferWithdrawal: () => false,
+  shouldOfferWithdrawal: (input: { available: number }) => input.available < 0,
 }));
 
 function line(overrides: Partial<BudgetLine> = {}): BudgetLine {
@@ -607,7 +683,7 @@ it("filters, searches and navigates between rendered budget months", async () =>
 
   expect(view.getByText("line:Loyer")).toBeTruthy();
   expect(view.queryByText("line:Salaire")).toBeNull();
-  expect(view.getByText("activity:Café")).toBeTruthy();
+  expect(view.getByText("activity:Café:unplanned")).toBeTruthy();
 
   await fireEvent.press(view.getByText("show-all"));
   expect(view.getByText("line:Salaire")).toBeTruthy();
@@ -621,6 +697,7 @@ it("filters, searches and navigates between rendered budget months", async () =>
   await fireEvent.press(view.getByLabelText("close-search"));
   expect(view.getByText("line:Loyer")).toBeTruthy();
 
+  await fireEvent.press(view.getByLabelText("menu-go-to-month"));
   await fireEvent.press(view.getByText("month:budget-2"));
   expect(router.replace).toHaveBeenCalledWith("/budget/budget-2");
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2026);
@@ -641,7 +718,7 @@ it("counts the separated forecasts its filtered list shows", async () => {
   mockDetails.data = details;
   const view = await render(<BudgetDetailScreen />);
 
-  expect(view.getByText("rail:shown:over=1")).toBeTruthy();
+  expect(view.getByText("rail:over=1")).toBeTruthy();
 });
 
 it("loads the previous-year neighbor when January opens directly", async () => {
@@ -654,6 +731,7 @@ it("loads the previous-year neighbor when January opens directly", async () => {
 
   const view = await render(<BudgetDetailScreen />);
 
+  await fireEvent.press(view.getByLabelText("menu-go-to-month"));
   expect(view.getByText("month:budget-0")).toBeTruthy();
   expect(view.getByText("month:budget-1")).toBeTruthy();
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2025);
@@ -663,7 +741,7 @@ it("uses overlay handles for editing, metrics and rejected pointing", async () =
   mockDetails.data = readyDetails();
   const view = await render(<BudgetDetailScreen />);
 
-  await fireEvent.press(view.getByText("activity:Café"));
+  await fireEvent.press(view.getByText("activity:Café:unplanned"));
   expect(view.getByText("edit:coffee")).toBeTruthy();
   await fireEvent.press(view.getByText("open-metrics"));
   expect(view.getByText("realized")).toBeTruthy();
@@ -743,15 +821,15 @@ it("restores cached detail when the optimistic point request is rejected", async
 // With a payday on the 25th the quinzaine rule names the period after the month
 // it ends in, so November is live and December is the first plan.
 it.each([
-  { payDay: null, month: 8, canDelete: false },
-  { payDay: null, month: 10, canDelete: false },
-  { payDay: null, month: 11, canDelete: true },
-  { payDay: 25, month: 10, canDelete: false },
-  { payDay: 25, month: 11, canDelete: false },
-  { payDay: 25, month: 12, canDelete: true },
+  { payDay: null, month: 8, canDelete: false, canCompare: false },
+  { payDay: null, month: 10, canDelete: false, canCompare: true },
+  { payDay: null, month: 11, canDelete: true, canCompare: false },
+  { payDay: 25, month: 10, canDelete: false, canCompare: false },
+  { payDay: 25, month: 11, canDelete: false, canCompare: true },
+  { payDay: 25, month: 12, canDelete: true, canCompare: false },
 ])(
-  "month $month with payday $payDay shows the delete action: $canDelete",
-  async ({ payDay, month, canDelete }) => {
+  "month $month with payday $payDay offers delete: $canDelete, compare: $canCompare",
+  async ({ payDay, month, canDelete, canCompare }) => {
     jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
     const details = readyDetails();
     details.budget.month = month;
@@ -762,9 +840,39 @@ it.each([
 
     const view = await render(<BudgetDetailScreen />);
 
-    expect(view.getByText(`delete-month:budget-1:${canDelete}`)).toBeTruthy();
+    expect(
+      view.getByText(`menu:kind=all:compare=${canCompare}:delete=${canDelete}`),
+    ).toBeTruthy();
   },
 );
+
+it("routes the month's menu to its sheets and overlays", async () => {
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("delete-month:budget-1:false")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText("menu-delete"));
+  expect(view.getByText("delete-month:budget-1:true")).toBeTruthy();
+
+  await fireEvent.press(view.getByLabelText("menu-compare"));
+  expect(view.getByText("reconcile")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText("menu-tracking"));
+  expect(view.getByText("realized")).toBeTruthy();
+});
+
+it("shows only the nature the menu chose", async () => {
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+  await fireEvent.press(view.getByText("show-all"));
+  expect(view.getByText("line:Loyer")).toBeTruthy();
+
+  await fireEvent.press(view.getByLabelText("menu-income-only"));
+
+  expect(view.getByText(/^menu:kind=income/)).toBeTruthy();
+  expect(view.getByText("line:Salaire")).toBeTruthy();
+  expect(view.queryByText("line:Loyer")).toBeNull();
+  expect(view.queryByText("activity:Café:unplanned")).toBeNull();
+});
 
 it("reads a month that has not started as a projection, with no state rail", async () => {
   jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
@@ -774,11 +882,12 @@ it("reads a month that has not started as a projection, with no state rail", asy
 
   const view = await render(<BudgetDetailScreen />);
 
-  expect(view.getByText("upcoming-banner")).toBeTruthy();
-  expect(view.getByText("projected:2026-11")).toBeTruthy();
-  expect(view.getByText(/^rail:hidden/)).toBeTruthy();
+  expect(view.getByText(/upcoming=true$/)).toBeTruthy();
+  expect(view.queryByText(/^rail:/)).toBeNull();
   // Nothing to point yet: the list shows everything, not only what is unpointed.
-  expect(view.getByText("filters:all:all")).toBeTruthy();
+  expect(view.getByText("budgets.detail.upcomingFooter")).toBeTruthy();
+  // No « Ajouter » under a plan: the speed dial is the way to write into it.
+  expect(view.queryByText(/^add:/)).toBeNull();
 });
 
 it("offers to catch up from the over filter, and says when nothing is over", async () => {
@@ -788,8 +897,8 @@ it("offers to catch up from the over filter, and says when nothing is over", asy
   mockDetails.data = details;
   const view = await render(<BudgetDetailScreen />);
 
-  expect(view.queryByText("upcoming-banner")).toBeNull();
-  expect(view.getByText(/^rail:shown/)).toBeTruthy();
+  expect(view.getByText(/upcoming=false$/)).toBeTruthy();
+  expect(view.getByText(/^rail:over=/)).toBeTruthy();
   await fireEvent.press(view.getByText("show-over"));
   expect(view.getByText("budgets.detail.noOver")).toBeTruthy();
   expect(view.queryByText("budgets.catchUp.fromMonth")).toBeNull();
@@ -848,4 +957,115 @@ it("never says everything is pointed while a separated forecast is still listed"
 
   expect(view.getByText("line:Carreleur")).toBeTruthy();
   expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
+});
+
+// Today is 2026-08-20: August is the month being lived in.
+describe("the month's sections", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 7, 20, 12), advanceTimers: true });
+  });
+
+  function monthWith(rollover: number) {
+    const details = readyDetails();
+    details.budget.rollover = rollover;
+    details.budget.previousBudgetId = rollover === 0 ? null : "budget-0";
+    mockDetails.data = details;
+    return details;
+  }
+
+  it("heads each nature with its total, free movements inside it, in the board's order", async () => {
+    monthWith(0);
+    const view = await render(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("show-all"));
+
+    // 4000 income, 1200 + 4 expenses: the totals come from the month's metrics.
+    expect(view.getByText("budgets.detail.filters.income|4’000")).toBeTruthy();
+    expect(view.getByText("budgets.detail.filters.expense|1’204")).toBeTruthy();
+    expect(view.getByText("activity:Café:unplanned")).toBeTruthy();
+    const texts = view
+      .getAllByText(/^(budgets\.detail\.filters\.|line:|activity:)/)
+      .map((node) => String(node.props.children));
+    expect(texts.indexOf("line:Loyer")).toBeLessThan(
+      texts.indexOf("activity:Café:unplanned"),
+    );
+  });
+
+  it("closes each section of the month being lived with « Ajouter », which opens its nature", async () => {
+    monthWith(0);
+    const view = await render(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("show-all"));
+
+    // Revenus first, then Dépenses, each with its own « Ajouter ».
+    const adds = view.getAllByText("add:budgets.detail.add.toSection");
+    expect(adds).toHaveLength(2);
+    await fireEvent.press(adds[1]!);
+    expect(view.getByText("forecast:expense")).toBeTruthy();
+    await fireEvent.press(adds[0]!);
+    expect(view.getByText("forecast:income")).toBeTruthy();
+  });
+
+  it("keeps « Ajouter » off a month that is not the one being lived", async () => {
+    jest.useFakeTimers({ now: new Date(2026, 8, 20, 12), advanceTimers: true });
+    monthWith(0);
+    const view = await render(<BudgetDetailScreen />);
+
+    expect(view.queryByText(/^add:/)).toBeNull();
+  });
+
+  it("lists the carry-over in Revenus and opens the month it came from", async () => {
+    monthWith(340);
+    const view = await render(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("show-all"));
+
+    const row = view.getByText(
+      "rollover:budgets.detail.rollover.title|budgets.detail.rollover.subtitle|+340",
+    );
+    await fireEvent.press(row);
+
+    expect(router.push).toHaveBeenCalledWith("/budget/budget-0");
+  });
+
+  it("has no carry-over row at zero, or while searching", async () => {
+    monthWith(0);
+    const view = await render(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("show-all"));
+    expect(view.queryByText(/^rollover:/)).toBeNull();
+
+    monthWith(340);
+    await view.rerender(<BudgetDetailScreen />);
+    expect(view.getByText(/^rollover:/)).toBeTruthy();
+    await fireEvent.press(view.getByLabelText("budgets.detail.search"));
+    await fireEvent.changeText(
+      view.getByLabelText("budgets.detail.search"),
+      "Loyer",
+    );
+    expect(view.queryByText(/^rollover:/)).toBeNull();
+  });
+
+  it("shows no carry-over row for a leftover of a fraction of a cent", async () => {
+    monthWith(0.004);
+    const view = await render(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("show-all"));
+
+    expect(view.queryByText(/^rollover:/)).toBeNull();
+  });
+
+  it("hands the hero what went past the plan, and offers to cover a short month", async () => {
+    const details = monthWith(0);
+    details.transactions = [
+      transaction({ id: "big", budgetLineId: "rent", amount: 1500 }),
+    ];
+    const view = await render(<BudgetDetailScreen />);
+
+    // 1500 spent on a 1200 envelope: 300 over, and the month is 1500 out of 4000.
+    expect(view.getByText(/overrun=300:/)).toBeTruthy();
+    expect(view.queryByText("cover")).toBeNull();
+
+    details.budgetLines = details.budgetLines.map((l) =>
+      l.id === "salary" ? { ...l, amount: 1000 } : l,
+    );
+    await view.rerender(<BudgetDetailScreen />);
+    await fireEvent.press(view.getByText("cover"));
+    expect(view.getByText("withdrawal")).toBeTruthy();
+  });
 });

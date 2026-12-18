@@ -1,12 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { BudgetDeletionImpact, SupportedCurrency } from "pulpe-shared";
-import { useState } from "react";
-import { View } from "react-native";
-import { Text } from "react-native-paper";
-
 import { useTranslation } from "@/core/i18n/locale-store";
-import { HeroAppBarAction } from "@/core/ui/hero";
-import { Menu } from "@/core/ui/menu";
 import { fetchBudgetDeletionImpact } from "@/features/budgets/budget-api";
 import { budgetKeys } from "@/features/budgets/budget-queries";
 import { useDeleteBudget } from "@/features/budgets/delete-budget-mutation";
@@ -42,35 +36,33 @@ interface DeleteMonthActionProps {
   budgetId: string;
   monthTitle: string;
   currency: SupportedCurrency;
-  /** Only a month still to come can be deleted; otherwise the entry says why it cannot. */
-  isAllowed: boolean;
+  /** Opened by the month's menu, which owns the entry and its « seulement un mois à venir ». */
+  isOpen: boolean;
+  onClose: () => void;
   /** The month the disponible lives in: the one a deletion never touches. */
   liveMonthName: string;
 }
 
 /**
- * "Supprimer ce mois": a menu in the app bar, and a confirmation that first
- * reads what the deletion takes with it. The server refuses a linked month
- * unless told the links were seen, so the answer sent is the one the user was
- * shown. A month that cannot be deleted keeps its entry, disabled, with the
- * reason under it.
+ * "Supprimer ce mois": the confirmation that first reads what the deletion
+ * takes with it. The server refuses a linked month unless told the links were
+ * seen, so the answer sent is the one the user was shown.
  */
 export function DeleteMonthAction({
   budgetId,
   monthTitle,
   currency,
-  isAllowed,
+  isOpen,
+  onClose,
   liveMonthName,
 }: DeleteMonthActionProps) {
   const { t } = useTranslation();
-  const [isMenuVisible, setMenuVisible] = useState(false);
-  const [isDialogOpen, setDialogOpen] = useState(false);
   const remove = useDeleteBudget(budgetId);
   const leaveDeletedMonth = useLeaveDeletedMonth();
   const impact = useQuery({
     queryKey: [...budgetKeys.detail(budgetId), "deletion-impact"],
     queryFn: () => fetchBudgetDeletionImpact(budgetId),
-    enabled: isDialogOpen,
+    enabled: isOpen,
     // A fresh read on every opening, and confirm waits for it: a stale one
     // could say "no links" for a month that has gained one since.
     gcTime: 0,
@@ -96,44 +88,13 @@ export function DeleteMonthAction({
   function dismiss() {
     if (remove.isPending) return;
     remove.reset();
-    setDialogOpen(false);
+    onClose();
   }
 
   return (
     <>
-      <Menu
-        visible={isMenuVisible}
-        onDismiss={() => setMenuVisible(false)}
-        anchor={
-          <HeroAppBarAction
-            icon="dots-vertical"
-            accessibilityLabel={t("common.moreOptions")}
-            onPress={() => setMenuVisible(true)}
-          />
-        }
-      >
-        <Menu.Item
-          leadingIcon="delete-outline"
-          disabled={!isAllowed}
-          title={
-            isAllowed ? (
-              t(`${PREFIX}.action`)
-            ) : (
-              <View>
-                <Text variant="bodyLarge">{t(`${PREFIX}.action`)}</Text>
-                <Text variant="bodySmall">{t(`${PREFIX}.onlyUpcoming`)}</Text>
-              </View>
-            )
-          }
-          onPress={() => {
-            setMenuVisible(false);
-            setDialogOpen(true);
-          }}
-        />
-      </Menu>
-
       <ImpactConfirmSheet
-        isVisible={isDialogOpen}
+        isVisible={isOpen}
         onDismiss={dismiss}
         title={t(`${PREFIX}.title`, { month: monthTitle })}
         message={message}
@@ -160,7 +121,7 @@ export function DeleteMonthAction({
         onConfirm={() =>
           remove.mutate(labels.length > 0, {
             onSuccess: () => {
-              setDialogOpen(false);
+              onClose();
               leaveDeletedMonth();
             },
             // Links may have appeared since the read: confirm waits for

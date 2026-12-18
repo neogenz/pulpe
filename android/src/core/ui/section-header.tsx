@@ -14,6 +14,8 @@ interface SectionHeaderProps {
   count?: number;
   /** One amount under the title that sums the section up. */
   subtitle?: string;
+  /** The section's total, already formatted, aligned to the right of the title. */
+  total?: string;
   /** Where the section leads, named — `Tout voir`. */
   link?: {
     label: string;
@@ -36,6 +38,7 @@ export function SectionHeader({
   title,
   count,
   subtitle,
+  total,
   link,
 }: SectionHeaderProps) {
   const theme = useTheme();
@@ -71,6 +74,18 @@ export function SectionHeader({
           </Text>
         )}
       </View>
+      {total !== undefined && (
+        <Text
+          style={[
+            BRAND_TYPE.rowAmount,
+            TABULAR_DIGITS,
+            styles.total,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {total}
+        </Text>
+      )}
       {link !== undefined && (
         <Button
           mode="text"
@@ -96,6 +111,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   titleBlock: { flexShrink: 1, gap: SPACING.xxs },
+  // Level with the title's baseline rather than the bottom of its taller line box.
+  total: { paddingBottom: SPACING.xxs },
   // The button's own padding would push its label off the content's right edge.
   link: { minWidth: TOUCH_TARGET, marginRight: -SPACING.sm },
   linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },

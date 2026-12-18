@@ -115,19 +115,17 @@
       "goalShort": "Objectif",
       "hero": {
         "available": "Disponible à dépenser",
-        "availableProjected": "Disponible à dépenser prévu",
+        "availableProjected": "Disponible prévu",
         "calculation": "Le calcul",
         "calculationHint": "Ouvrir le détail du calcul",
-        "rolloverIncluded": "Report de %{amount} inclus",
-        "rolloverEstimated": "Avec le report de %{month}, estimé à %{amount}",
-        "viewPrevious": "Voir le budget précédent",
         "split": {
           "engaged": "**%{percent} %** engagé",
           "expenses": "Dépenses",
           "savings": "Épargne",
           "summary": "Sur %{income} : dépenses %{expenses}, épargne %{savings}, disponible %{available}",
           "summaryShort": "Sur %{income} : dépenses %{expenses}, épargne %{savings}, il manque %{missing}"
-        }
+        },
+        "short": "À combler"
       },
       "inEnvelope": "Dans la prévision %{name}",
       "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
@@ -141,10 +139,6 @@
       "protectedMessage": "Quand tu dépenses moins que prévu, Pulpe garde le montant prévu pour protéger ton budget.",
       "protectedTitle": "Budget protégé",
       "search": "Rechercher",
-      "sections": {
-        "free": "Hors prévision",
-        "pointedAllocated": "Pointés dans une prévision"
-      },
       "spread": "Lissé",
       "withdrawnFrom": "Puisé dans : %{name}",
       "tracking": "Suivi du budget",
@@ -153,23 +147,45 @@
         "unpoint": "Dépointer"
       },
       "noOver": "Plus rien ne dépasse ce mois-ci.",
-      "upcomingBanner": "Ce mois n'a pas commencé. Ses prévisions viennent de ton modèle : ajuste-les dès maintenant si tu sais déjà ce qui change.",
       "period": {
-        "range": "%{start} au %{end}",
-        "day": "%{range} · jour %{day} sur %{count}",
-        "startsIn": {
-          "one": "%{range} · commence dans %{count} jour",
-          "other": "%{range} · commence dans %{count} jours"
-        }
+        "range": "%{start} au %{end}"
       },
       "withdrawal": "Pris sur ton épargne",
       "row": {
         "remaining": "Reste %{amount}",
-        "overrun": "%{amount} au-delà du prévu"
+        "overrun": "%{amount} au-delà du prévu",
+        "unplanned": "Imprévu"
       },
       "separated": {
         "totals": "Entrées %{income} · Sorties %{expenses}",
         "note": "Ne compte pas dans Disponible à dépenser"
+      },
+      "note": {
+        "remaining": {
+          "one": "pour %{count} jour",
+          "other": "pour %{count} jours"
+        },
+        "upcoming": {
+          "one": "dans %{count} jour",
+          "other": "dans %{count} jours"
+        }
+      },
+      "rollover": {
+        "title": "Report de %{month}",
+        "titleElided": "Report d'%{month}",
+        "subtitle": "Ce qu'il te restait fin %{month}",
+        "estimated": "Estimé, %{month} en cours"
+      },
+      "upcomingFooter": "Tu peux déjà pointer une prévision payée d'avance.",
+      "menu": {
+        "goToMonth": "Aller à un autre mois",
+        "compareAccounts": "Comparer mes comptes",
+        "show": "Afficher",
+        "showAll": "Tout voir"
+      },
+      "add": {
+        "label": "Ajouter",
+        "toSection": "Ajouter une prévision à %{section}"
       }
     },
     "actions": {
@@ -253,17 +269,12 @@
         }
       },
       "withdrawal": {
-        "cardAction": "Couvrir ce mois avec mon épargne",
-        "cardMessage": "Tu peux couvrir ce mois avec ton épargne.",
-        "cardReminder": "À remettre le mois prochain : je te le rappellerai.",
-        "cardTitle": "Un mois un peu juste ?",
         "chosenMonth": "%{month} · le mois choisi",
         "confirm": "Confirmer",
         "defaultSource": "Mon épargne",
         "error": "On n'a pas pu mettre ça en place. Réessaie.",
         "incomeFootnote": "↪ pris sur ton épargne",
         "incomeNote": "arrivent sur ton budget",
-        "later": "Plus tard",
         "missing": "%{amount} manquants",
         "nextMonth": "%{month} · le mois suivant",
         "previewTitle": "Voici ce qu'on met en place",
@@ -271,7 +282,8 @@
         "repaymentName": "Remettre sur ton épargne",
         "savingNote": "mis de côté pour remettre l'argent sur ton épargne",
         "sourceLabel": "D'où vient l'argent ? (optionnel)",
-        "title": "Combien te manque-t-il ?"
+        "title": "Combien te manque-t-il ?",
+        "cover": "Couvrir avec mon épargne"
       }
     },
     "mutations": {
@@ -2200,8 +2212,8 @@
       "saving": "Épargne"
     },
     "recurrence": {
-      "fixed": "Mensuel",
-      "one_off": "Ponctuel"
+      "fixed": "Chaque mois",
+      "one_off": "Une fois"
     }
   }
 }

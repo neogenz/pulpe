@@ -1,6 +1,6 @@
 import type { BudgetSparse } from "pulpe-shared";
 
-import { tabLabel } from "./month-pager";
+import { tabLabel } from "./month-picker-sheet";
 
 function budget(month: number, year: number): BudgetSparse {
   return { id: `${year}-${month}`, month, year } as BudgetSparse;

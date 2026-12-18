@@ -115,19 +115,17 @@
       "goalShort": "Obiettivo",
       "hero": {
         "available": "Disponibile da spendere",
-        "availableProjected": "Disponibile da spendere previsto",
+        "availableProjected": "Disponibile previsto",
         "calculation": "Il calcolo",
         "calculationHint": "Apri il dettaglio del calcolo",
-        "rolloverIncluded": "Riporto di %{amount} incluso",
-        "rolloverEstimated": "Con il riporto di %{month}, stimato a %{amount}",
-        "viewPrevious": "Vedi il budget precedente",
         "split": {
           "engaged": "**%{percent} %** impegnato",
           "expenses": "Spese",
           "savings": "Risparmio",
           "summary": "Su %{income}: spese %{expenses}, risparmio %{savings}, disponibile %{available}",
           "summaryShort": "Su %{income}: spese %{expenses}, risparmio %{savings}, mancano %{missing}"
-        }
+        },
+        "short": "Da coprire"
       },
       "inEnvelope": "Nella previsione %{name}",
       "loadErrorHint": "Controlla la connessione e riprova.",
@@ -141,10 +139,6 @@
       "protectedMessage": "Quando spendi meno del previsto, Pulpe mantiene l'importo previsto per proteggere il tuo budget.",
       "protectedTitle": "Budget protetto",
       "search": "Cerca",
-      "sections": {
-        "free": "Fuori previsione",
-        "pointedAllocated": "Spuntati in una previsione"
-      },
       "spread": "Distribuito",
       "withdrawnFrom": "Prelevato da: %{name}",
       "tracking": "Andamento del budget",
@@ -153,23 +147,45 @@
         "unpoint": "Togli la spunta"
       },
       "noOver": "Questo mese non sfora più niente.",
-      "upcomingBanner": "Questo mese non è ancora iniziato. Le sue previsioni vengono dal tuo modello: modificale subito se sai già cosa cambia.",
       "period": {
-        "range": "dal %{start} al %{end}",
-        "day": "%{range} · giorno %{day} di %{count}",
-        "startsIn": {
-          "one": "%{range} · inizia tra %{count} giorno",
-          "other": "%{range} · inizia tra %{count} giorni"
-        }
+        "range": "dal %{start} al %{end}"
       },
       "withdrawal": "Preso dal tuo risparmio",
       "row": {
         "remaining": "Restano %{amount}",
-        "overrun": "%{amount} oltre il previsto"
+        "overrun": "%{amount} oltre il previsto",
+        "unplanned": "Imprevisto"
       },
       "separated": {
         "totals": "Entrate %{income} · Uscite %{expenses}",
         "note": "Non conta in Disponibile da spendere"
+      },
+      "note": {
+        "remaining": {
+          "one": "per %{count} giorno",
+          "other": "per %{count} giorni"
+        },
+        "upcoming": {
+          "one": "tra %{count} giorno",
+          "other": "tra %{count} giorni"
+        }
+      },
+      "rollover": {
+        "title": "Riporto di %{month}",
+        "titleElided": "Riporto d'%{month}",
+        "subtitle": "Quello che ti restava a fine %{month}",
+        "estimated": "Stimato, %{month} in corso"
+      },
+      "upcomingFooter": "Puoi già spuntare una previsione pagata in anticipo.",
+      "menu": {
+        "goToMonth": "Vai a un altro mese",
+        "compareAccounts": "Confronta i miei conti",
+        "show": "Mostra",
+        "showAll": "Mostra tutto"
+      },
+      "add": {
+        "label": "Aggiungi",
+        "toSection": "Aggiungi una previsione a %{section}"
       }
     },
     "actions": {
@@ -253,17 +269,12 @@
         }
       },
       "withdrawal": {
-        "cardAction": "Copri questo mese con i miei risparmi",
-        "cardMessage": "Puoi coprire questo mese con i tuoi risparmi.",
-        "cardReminder": "Da rimettere il mese prossimo: te lo ricorderò.",
-        "cardTitle": "Un mese un po' stretto?",
         "chosenMonth": "%{month} · mese scelto",
         "confirm": "Conferma",
         "defaultSource": "I miei risparmi",
         "error": "Non è stato possibile configurarlo. Riprova.",
         "incomeFootnote": "↪ prelevato dai tuoi risparmi",
         "incomeNote": "arriva nel tuo budget",
-        "later": "Più tardi",
         "missing": "Mancano %{amount}",
         "nextMonth": "%{month} · mese successivo",
         "previewTitle": "Ecco cosa configuriamo",
@@ -271,7 +282,8 @@
         "repaymentName": "Rimetti nei tuoi risparmi",
         "savingNote": "messo da parte per restituire il denaro ai tuoi risparmi",
         "sourceLabel": "Da dove arriva il denaro? (facoltativo)",
-        "title": "Quanto ti manca?"
+        "title": "Quanto ti manca?",
+        "cover": "Copri con i miei risparmi"
       }
     },
     "mutations": {
@@ -2200,8 +2212,8 @@
       "saving": "Risparmio"
     },
     "recurrence": {
-      "fixed": "Mensile",
-      "one_off": "Una tantum"
+      "fixed": "Ogni mese",
+      "one_off": "Una volta"
     }
   }
 }

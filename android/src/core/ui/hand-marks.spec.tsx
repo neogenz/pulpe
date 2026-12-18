@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react-native";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 
-import { HandTick } from "./hand-marks";
+import { HandNote, HandTick } from "./hand-marks";
 
 const mockPathProps: { end: number; strokeWidth: number }[] = [];
 
@@ -94,4 +94,25 @@ it("draws it at once when the system's animations are off", async () => {
   });
 
   expect(lastEnd()).toBe(1);
+});
+
+describe("HandNote", () => {
+  it("leans three degrees and is read by TalkBack", async () => {
+    const view = await render(<HandNote>pour 21 jours</HandNote>);
+
+    const note = view.getByText("pour 21 jours");
+    expect(StyleSheet.flatten(note.props.style).transform).toEqual([
+      { rotate: "-3deg" },
+    ]);
+    expect(view.queryByTestId("hand-note-arrow")).toBeNull();
+  });
+
+  it("draws its arrow only when asked, hidden from TalkBack", async () => {
+    const view = await render(<HandNote hasArrow>dans 22 jours</HandNote>);
+
+    expect(
+      view.getByTestId("hand-note-arrow", { includeHiddenElements: true }).props
+        .accessibilityElementsHidden,
+    ).toBe(true);
+  });
 });

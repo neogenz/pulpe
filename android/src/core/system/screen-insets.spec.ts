@@ -50,7 +50,10 @@ describe("screen insets", () => {
         !path.endsWith("screen-app-bar.tsx") &&
         // The forest bar of a hero screen: the same inset contract, painted
         // in the hero's colour.
-        !path.endsWith("core/ui/hero.tsx"),
+        !path.endsWith("core/ui/hero.tsx") &&
+        // The paper bar of the redesigned screens, which insets itself the
+        // same way.
+        !path.endsWith("core/ui/nav-title.tsx"),
     );
 
     expect(raw).toEqual([]);
@@ -61,7 +64,8 @@ describe("screen insets", () => {
       const source = readFileSync(path, "utf8");
       if (
         !source.includes("<ScreenAppBar") &&
-        !source.includes("<HeroAppBar")
+        !source.includes("<HeroAppBar") &&
+        !source.includes("<NavTitle")
       ) {
         return false;
       }

@@ -39,6 +39,7 @@ describe("monthGauge", () => {
   it("draws no ink and cites no percentage when there is no income to share", () => {
     expect(monthGauge(0, 0, 0)).toEqual({
       inkShare: 0,
+      overrunShare: 0,
       isShort: false,
       engagedPercent: null,
     });
@@ -121,8 +122,48 @@ describe("MonthSplit", () => {
     });
     expect(joint.props.style).toMatchObject({
       width: 2,
-      backgroundColor: HERO_COLORS.light.surface,
+      backgroundColor: HERO_COLORS.light.surfaceTop,
     });
+  });
+
+  it("turns the tip of the ink ochre by what the envelopes went past (81 %)", async () => {
+    // The `Budget-mois-previsions-depassees` board: 108.70 past the plan of 6’540.
+    const view = await render(
+      <PaperProvider>
+        <MonthSplit
+          expenses={4203.5}
+          savings={1088}
+          available={1248.5}
+          overrun={108.7}
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+    const track = view.getByRole("image");
+
+    const [ink, , tip] = track.children as unknown as {
+      props: { style: Record<string, unknown> };
+    }[];
+    expect(ink.props.style).toMatchObject({
+      width: expect.stringMatching(/^79\.2/),
+    });
+    expect(tip.props.style).toMatchObject({
+      backgroundColor: FINANCIAL_COLORS.light.overBudget,
+      width: expect.stringMatching(/^1\.6/),
+    });
+    expect(view.getByText("81 %")).toBeOnTheScreen();
+  });
+
+  it("draws no tip when nothing overran, nor on a month that is short", async () => {
+    const calm = await renderSplit(NORMAL);
+    const short = await render(
+      <PaperProvider>
+        <MonthSplit {...SHORT} overrun={300} currency="CHF" />
+      </PaperProvider>,
+    );
+
+    expect(calm.queryByTestId("gauge-overrun")).toBeNull();
+    expect(short.queryByTestId("gauge-overrun")).toBeNull();
   });
 
   it("paints the whole track ochre when the month is short", async () => {

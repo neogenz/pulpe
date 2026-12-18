@@ -1,9 +1,9 @@
 import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
 import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 
-import { useV2Colors } from "@/core/ui/scheme-colors";
-import { HAND_MARKS } from "@/core/ui/theme";
+import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { BRAND_TYPE, HAND_MARKS } from "@/core/ui/theme";
 
 /** The tick of the `Coche` board, in its 24-unit box. */
 const TICK_PATH =
@@ -100,3 +100,69 @@ export function HandTick({
     </View>
   );
 }
+
+/** The arrow under a hand note, as drawn on the boards, in its 40 x 44 box. */
+const ARROW_SHAFT = "M30 2 C33 14 26 28 8 36";
+const ARROW_HEAD = "M13.5 28.9 L8 36 L17 36.6";
+const ARROW_BOX = { width: 40, height: 44 } as const;
+const ARROW_STROKE = 2;
+/** The note leans like a pen note, not a label. */
+const NOTE_LEAN = "-3deg";
+
+interface HandNoteProps {
+  children: string;
+  /** Draws the arrow that points from the note to what it speaks of. */
+  hasArrow?: boolean;
+}
+
+/**
+ * A remark written in the margin of a figure: plain Poppins leaning three
+ * degrees, optionally with a drawn arrow. The text is information and is read;
+ * the arrow is only a gesture, hidden from TalkBack. The screen places it.
+ */
+export function HandNote({ children, hasArrow = false }: HandNoteProps) {
+  const hero = useHeroColors();
+  const shaft = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_SHAFT), []);
+  const head = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_HEAD), []);
+
+  return (
+    <View style={styles.note}>
+      <Text
+        style={[
+          BRAND_TYPE.handNote,
+          { color: hero.ink, transform: [{ rotate: NOTE_LEAN }] },
+        ]}
+      >
+        {children}
+      </Text>
+      {hasArrow && shaft !== null && head !== null && (
+        <View
+          testID="hand-note-arrow"
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={styles.arrow}
+        >
+          <Canvas style={StyleSheet.absoluteFill}>
+            {[shaft, head].map((path, index) => (
+              <Path
+                key={index}
+                path={path}
+                style="stroke"
+                strokeWidth={ARROW_STROKE}
+                strokeCap="round"
+                strokeJoin="round"
+                color={hero.ink}
+              />
+            ))}
+          </Canvas>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  note: { alignItems: "flex-end" },
+  arrow: { ...ARROW_BOX, marginRight: 36, marginTop: -2 },
+});

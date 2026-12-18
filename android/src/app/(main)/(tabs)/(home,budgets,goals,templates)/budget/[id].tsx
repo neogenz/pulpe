@@ -3,8 +3,10 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import {
   BudgetFormulas,
   getBudgetPeriodForDate,
+  moneyDifference,
   type SupportedCurrency,
   type Transaction,
+  type TransactionKind,
 } from "pulpe-shared";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { BackHandler, RefreshControl, StyleSheet, View } from "react-native";
@@ -12,15 +14,11 @@ import { Button, Searchbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePushOnce } from "@/core/navigation/push-once";
-import {
-  ContentZone,
-  HeroAppBar,
-  HeroAppBarAction,
-  HeroZone,
-} from "@/core/ui/hero";
 import { LedgerSegment } from "@/core/ui/ledger";
+import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useHeroColors } from "@/core/ui/scheme-colors";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { armTip, dismissTip, useIsTipArmed } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
@@ -56,11 +54,10 @@ import {
   type DetailsFilters,
   detailsSections,
   freeTransactions,
-  pointedAllocatedTransactions,
-  type PointedAllocatedItem,
+  overrunTotal,
+  sectionTotals,
   separatedSections,
   type SeparatedSectionView,
-  kindCounts,
   type LineItem,
 } from "@/features/budget-details/budget-details-selectors";
 import {
@@ -77,18 +74,18 @@ import { SeparatedAccountHeader } from "@/features/budget-details/components/sep
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
 import { DetailsFilterBar } from "@/features/budget-details/components/details-filter-bar";
 import {
+  elidesMonth,
+  periodNote,
   periodProgress,
-  periodSubtitle,
-  upcomingReportMonth,
+  periodRange,
 } from "@/features/budget-details/month-period";
-import { UpcomingBanner } from "@/features/budget-details/components/upcoming-banner";
-import { MonthPager } from "@/features/budget-details/components/month-pager";
-import { TightMonthCard } from "@/features/budget-details/savings-withdrawal/components/tight-month-card";
+import { MonthMenu } from "@/features/budget-details/components/month-menu";
+import { MonthPickerSheet } from "@/features/budget-details/components/month-picker-sheet";
 import {
-  dismissWithdrawal,
-  isWithdrawalDismissed,
-  shouldOfferWithdrawal,
-} from "@/features/budget-details/savings-withdrawal/withdrawal-gate";
+  AddForecastRow,
+  RolloverRow,
+} from "@/features/budget-details/components/section-extra-rows";
+import { shouldOfferWithdrawal } from "@/features/budget-details/savings-withdrawal/withdrawal-gate";
 import { TransactionRow } from "@/features/budget-details/components/transaction-row";
 import { buildCurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
 
@@ -123,13 +120,23 @@ function offerUndo(context: UndoContext, target: ToggleTarget, name: string) {
   });
 }
 
+/** The carry-over line of Revenus, already worded. */
+interface RolloverView {
+  title: string;
+  subtitle: string;
+  amount: string;
+  amountLabel: string;
+  /** Absent when there is no earlier budget to open. */
+  previousBudgetId: string | null;
+}
+
 /**
  * The month flattened into rows, because a budget grows without bound in two
  * directions at once — envelopes and loose operations — and mounting all of
  * both to show a screenful is what makes an old account open slowly.
  */
 type DetailRow =
-  | { key: string; kind: "header"; titleKey: string; count: number }
+  | { key: string; kind: "header"; title: string; total: string }
   | { key: string; kind: "separatedHeader"; view: SeparatedSectionView }
   | ({ key: string; kind: "line"; item: LineItem } & SegmentPosition)
   | ({
@@ -138,6 +145,13 @@ type DetailRow =
       transaction: Transaction;
       /** Set on an allocated operation, named under its date. */
       envelopeName?: string;
+    } & SegmentPosition)
+  | ({ key: string; kind: "rollover"; view: RolloverView } & SegmentPosition)
+  | ({
+      key: string;
+      kind: "add";
+      section: TransactionKind;
+      title: string;
     } & SegmentPosition);
 
 /** Where a row falls in its section's card: which corners it carries. */
@@ -150,60 +164,85 @@ function position(index: number, count: number): SegmentPosition {
   return { isFirst: index === 0, isLast: index === count - 1 };
 }
 
-function detailRows(
-  sections: ReturnType<typeof detailsSections>,
-  pointedAllocated: PointedAllocatedItem[],
-  free: Transaction[],
-  separated: SeparatedSectionView[],
-): DetailRow[] {
-  const rows: DetailRow[] = sections.flatMap((section) => [
-    {
-      key: `header-${section.kind}`,
-      kind: "header" as const,
-      titleKey: `budgets.detail.filters.${section.kind}`,
-      count: section.items.length,
-    },
-    ...section.items.map((item, index) => ({
-      key: item.line.id,
-      kind: "line" as const,
-      item,
-      ...position(index, section.items.length),
-    })),
-  ]);
+interface DetailRowInput {
+  sections: ReturnType<typeof detailsSections>;
+  free: Transaction[];
+  separated: SeparatedSectionView[];
+  /** One total per nature, printed at the right of its title. */
+  totals: Record<TransactionKind, string>;
+  titleOf: (kind: TransactionKind) => string;
+  /** The carry-over, in Revenus; null where it is not shown. */
+  rollover: RolloverView | null;
+  /** « Ajouter » closes each section of the month being lived. */
+  addTitleOf: ((kind: TransactionKind) => string) | null;
+}
 
-  if (pointedAllocated.length > 0) {
+/** Section order of the boards. */
+const KIND_ORDER: TransactionKind[] = ["income", "saving", "expense"];
+
+function detailRows({
+  sections,
+  free,
+  separated,
+  totals,
+  titleOf,
+  rollover,
+  addTitleOf,
+}: DetailRowInput): DetailRow[] {
+  const rows: DetailRow[] = [];
+
+  for (const kind of KIND_ORDER) {
+    const items =
+      sections.find((section) => section.kind === kind)?.items ?? [];
+    const loose = free.filter((transaction) => transaction.kind === kind);
+    const hasRollover = kind === "income" && rollover !== null;
+    const count =
+      items.length +
+      loose.length +
+      (hasRollover ? 1 : 0) +
+      (addTitleOf === null ? 0 : 1);
+    if (items.length + loose.length + (hasRollover ? 1 : 0) === 0) continue;
+
     rows.push({
-      key: "header-pointed-allocated",
+      key: `header-${kind}`,
       kind: "header",
-      titleKey: "budgets.detail.sections.pointedAllocated",
-      count: pointedAllocated.length,
+      title: titleOf(kind),
+      total: totals[kind],
     });
-    pointedAllocated.forEach(({ transaction, envelopeName }, index) => {
+    let index = 0;
+    for (const item of items) {
+      rows.push({
+        key: item.line.id,
+        kind: "line",
+        item,
+        ...position(index++, count),
+      });
+    }
+    for (const transaction of loose) {
       rows.push({
         key: transaction.id,
         kind: "transaction",
         transaction,
-        envelopeName,
-        ...position(index, pointedAllocated.length),
+        ...position(index++, count),
       });
-    });
-  }
-
-  if (free.length > 0) {
-    rows.push({
-      key: "header-free",
-      kind: "header",
-      titleKey: "budgets.detail.sections.free",
-      count: free.length,
-    });
-    free.forEach((transaction, index) => {
+    }
+    if (hasRollover) {
       rows.push({
-        key: transaction.id,
-        kind: "transaction",
-        transaction,
-        ...position(index, free.length),
+        key: "rollover",
+        kind: "rollover",
+        view: rollover,
+        ...position(index++, count),
       });
-    });
+    }
+    if (addTitleOf !== null) {
+      rows.push({
+        key: `add-${kind}`,
+        kind: "add",
+        section: kind,
+        title: addTitleOf(kind),
+        ...position(index++, count),
+      });
+    }
   }
 
   // Under the budget's own rows, in the server's order, flag or not.
@@ -215,10 +254,7 @@ function detailRows(
     });
     const lines = view.sections.flatMap((section) => section.items);
     const loose = [
-      ...view.pointedAllocated.map(({ transaction, envelopeName }) => ({
-        transaction,
-        envelopeName,
-      })),
+      ...view.pointedAllocated,
       ...view.free.map((transaction) => ({
         transaction,
         envelopeName: undefined,
@@ -259,6 +295,12 @@ function isPessimistic(item: LineItem): boolean {
     item.consumption.allocated > 0 &&
     item.line.amount > item.consumption.allocated
   );
+}
+
+/** « +340 » for a carry-over: the sign only where there is a figure to sign. */
+function signedAmount(value: number, currency: SupportedCurrency): string {
+  const amount = formatAmount(value, currency);
+  return value > 0 && /\d/.test(amount) ? `+${amount}` : amount;
 }
 
 export default function BudgetDetailScreen() {
@@ -336,9 +378,8 @@ export default function BudgetDetailScreen() {
     [isUpcoming, chosenFilters],
   );
   const [isSearchVisible, setSearchVisible] = useState(false);
-  const [isCardDismissed, setCardDismissed] = useState(() =>
-    isWithdrawalDismissed(id),
-  );
+  const [isMonthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [isDeleteOpen, setDeleteOpen] = useState(false);
   const isPessimisticTipArmed = useIsTipArmed("pessimistic-check");
 
   // Back closes the search before it leaves the screen — on Android that is
@@ -383,17 +424,6 @@ export default function BudgetDetailScreen() {
         : freeTransactions(details.data.transactions, filters),
     [details.data, filters],
   );
-  const pointedAllocated = useMemo(
-    () =>
-      details.data === undefined
-        ? []
-        : pointedAllocatedTransactions(
-            details.data.budgetLines,
-            details.data.transactions,
-            filters,
-          ),
-    [details.data, filters],
-  );
   const separated = useMemo(
     () =>
       details.data === undefined
@@ -404,13 +434,6 @@ export default function BudgetDetailScreen() {
   const bothSides = useMemo(
     () => (details.data === undefined ? null : monthOf(details.data)),
     [details.data],
-  );
-  const counts = useMemo(
-    () =>
-      bothSides === null
-        ? { all: 0, income: 0, saving: 0, expense: 0 }
-        : kindCounts(bothSides.lines, bothSides.transactions, filters.checked),
-    [bothSides, filters.checked],
   );
   const stateCounts = useMemo(
     () =>
@@ -443,9 +466,9 @@ export default function BudgetDetailScreen() {
     [details.data, payDayOfMonth],
   );
 
-  // The forest bar is there from the first frame, whatever the data says: the
-  // screen does not change colour under the user's thumb when it lands.
-  const pendingBar = <HeroAppBar title="" onBack={() => router.back()} />;
+  // The bar is there from the first frame, whatever the data says: the screen
+  // does not change under the user's thumb when it lands.
+  const pendingBar = <NavTitle title="" onBack={() => router.back()} />;
 
   if (details.isPending || settings.isPending) {
     return (
@@ -453,12 +476,7 @@ export default function BudgetDetailScreen() {
         style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
         {pendingBar}
-        <HeroZone>
-          <BudgetDetailSkeleton />
-        </HeroZone>
-        <ContentZone>
-          <View />
-        </ContentZone>
+        <BudgetDetailSkeleton />
       </View>
     );
   }
@@ -508,40 +526,90 @@ export default function BudgetDetailScreen() {
     details.data.transactions,
     budget.rollover ?? 0,
   );
-  const rows = detailRows(sections, pointedAllocated, free, separated);
   const isTight = shouldOfferWithdrawal({
     available: metrics.remaining,
     viewedPeriod: { year: budget.year, month: budget.month },
     payDayOfMonth,
-    isDismissed: isCardDismissed,
   });
   // Only a plan can be deleted: the month being lived in and the past are kept.
   // The live period follows the payday rule; the server enforces the same cut.
-  const isFutureMonth =
-    budgetTiming(budget, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
-    "future";
+  const timing = budgetTiming(
+    budget,
+    getBudgetPeriodForDate(new Date(), payDayOfMonth),
+  );
+  const isFutureMonth = timing === "future";
+  const isCurrentMonth = timing === "current";
   const months = budgetsInPeriodOrder([
     ...(budgetPeriods.data ?? []),
     ...(boundaryPeriods.data ?? []),
   ]);
 
-  // The month and its year, whatever the rail under the bar says: the rail
-  // scrolls, and the bar is what still names the page once it has.
+  // The month alone on the bar, its period under it: the year is in the range
+  // and in the month list, and the title stays short enough for the bar.
   const monthName = formatMonthName(budget.month, budget.year, locale);
-  const monthTitle = `${monthName.charAt(0).toLocaleUpperCase(locale)}${monthName.slice(1)} ${budget.year}`;
+  const monthTitle = `${monthName.charAt(0).toLocaleUpperCase(locale)}${monthName.slice(1)}`;
   // Mid-sentence, the month keeps the casing its language gives it.
   const monthInSentence = `${monthName} ${budget.year}`;
   const liveMonth = getBudgetPeriodForDate(new Date(), payDayOfMonth).month;
-  const reportMonth =
-    progress === null ? null : upcomingReportMonth(budget.month, progress);
-  const projectedReportMonth =
-    reportMonth === null
-      ? null
-      : formatMonthName(reportMonth, budget.year, locale);
+  const formatPeriodDate = (date: Date) => formatDayMonth(date, locale);
   const periodLine =
-    progress === null
-      ? ""
-      : periodSubtitle(progress, (date) => formatDayMonth(date, locale), t);
+    progress === null ? "" : periodRange(progress, formatPeriodDate, t);
+  const note = progress === null ? null : periodNote(progress, t);
+  const overrun = overrunTotal(
+    details.data.budgetLines,
+    details.data.transactions,
+  );
+  const totals = sectionTotals(metrics);
+
+  // The month before, named where the carry-over line speaks of it.
+  const rollover = budget.rollover ?? 0;
+  const previousMonthName = formatMonthName(
+    budget.month === 1 ? 12 : budget.month - 1,
+    budget.month === 1 ? budget.year - 1 : budget.year,
+    locale,
+  );
+  const hasRolloverRow =
+    moneyDifference(rollover, 0) !== 0 &&
+    filters.search === "" &&
+    filters.checked !== "over" &&
+    (filters.kind === "all" || filters.kind === "income");
+  const rolloverView: RolloverView | null = hasRolloverRow
+    ? {
+        title: t(
+          elidesMonth(previousMonthName)
+            ? "budgets.detail.rollover.titleElided"
+            : "budgets.detail.rollover.title",
+          { month: previousMonthName },
+        ),
+        subtitle: isUpcoming
+          ? t("budgets.detail.rollover.estimated", {
+              month: formatMonthName(liveMonth, budget.year, locale),
+            })
+          : t("budgets.detail.rollover.subtitle", { month: previousMonthName }),
+        amount: signedAmount(rollover, currency),
+        amountLabel: formatCurrency(rollover, currency),
+        previousBudgetId: budget.previousBudgetId ?? null,
+      }
+    : null;
+  const rows = detailRows({
+    sections,
+    free,
+    separated,
+    totals: {
+      income: formatAmount(totals.income, currency),
+      saving: formatAmount(totals.saving, currency),
+      expense: formatAmount(totals.expense, currency),
+    },
+    titleOf: (kind) => t(`budgets.detail.filters.${kind}`),
+    rollover: rolloverView,
+    addTitleOf:
+      isCurrentMonth && filters.search === ""
+        ? (kind) =>
+            t("budgets.detail.add.toSection", {
+              section: t(`budgets.detail.filters.${kind}`),
+            })
+        : null,
+  });
 
   // Leaving the search puts the whole list back: a term left behind would keep
   // filtering it from a field the user can no longer see.
@@ -573,42 +641,51 @@ export default function BudgetDetailScreen() {
           />
         </View>
       ) : (
-        <HeroAppBar title={monthTitle} onBack={() => router.back()}>
-          <HeroAppBarAction
-            icon="magnify"
-            accessibilityLabel={t("budgets.detail.search")}
-            onPress={() => setSearchVisible(true)}
+        <NavTitle
+          title={monthTitle}
+          caption={periodLine}
+          onBack={() => router.back()}
+        >
+          <MonthMenu
+            kind={filters.kind}
+            onChangeKind={(kind) => setFilters({ ...filters, kind })}
+            canCompare={isCurrentMonth}
+            canDelete={isFutureMonth}
+            onGoToMonth={() => setMonthPickerOpen(true)}
+            onCompare={() => overlays.current?.showReconcile()}
+            onSearch={() => setSearchVisible(true)}
+            onTracking={() => overlays.current?.showRealizedBalance()}
+            onDelete={() => setDeleteOpen(true)}
           />
-          <HeroAppBarAction
-            icon="chart-bar"
-            accessibilityLabel={t("budgets.detail.tracking")}
-            onPress={() => overlays.current?.showRealizedBalance()}
-          />
-          <DeleteMonthAction
-            budgetId={budget.id}
-            monthTitle={monthInSentence}
-            currency={currency}
-            isAllowed={isFutureMonth}
-            liveMonthName={formatMonthName(liveMonth, budget.year, locale)}
-          />
-        </HeroAppBar>
+        </NavTitle>
       )}
 
-      {months.length > 1 && (
-        // Opaque and above the list, so the content passes under it rather than
-        // through it: the forest of the bar, extended by one row of tabs.
-        <View style={styles.pager}>
-          <MonthPager
-            months={months}
-            currentBudgetId={id}
-            // Replace rather than push: the rail is one screen the user moves
-            // sideways in, not a stack of months to back out of one by one.
-            onSelect={(budgetId) => router.replace(`/budget/${budgetId}`)}
-          />
-        </View>
-      )}
+      <MonthPickerSheet
+        isVisible={isMonthPickerOpen}
+        onDismiss={() => setMonthPickerOpen(false)}
+        months={months}
+        currentBudgetId={id}
+        // Replace rather than push: the months are one screen the user moves
+        // sideways in, not a stack to back out of one by one.
+        onSelect={(budgetId) => {
+          setMonthPickerOpen(false);
+          router.replace(`/budget/${budgetId}`);
+        }}
+      />
+      <DeleteMonthAction
+        budgetId={budget.id}
+        monthTitle={monthInSentence}
+        currency={currency}
+        isOpen={isDeleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        liveMonthName={formatMonthName(liveMonth, budget.year, locale)}
+      />
 
       <Animated.FlatList
+        // A new filter is a new list: letting the layout animation carry rows
+        // from the old filter's positions left them off-screen, an empty page
+        // under "Dépassées".
+        key={`${filters.checked}-${filters.kind}`}
         data={rows}
         keyExtractor={(row) => row.key}
         // On the cells, where the list places them: pointing a line moves it
@@ -634,7 +711,7 @@ export default function BudgetDetailScreen() {
           if (row.kind === "header") {
             return (
               <View style={styles.sectionHeader}>
-                <SectionHeader title={t(row.titleKey)} count={row.count} />
+                <SectionHeader title={row.title} total={row.total} />
               </View>
             );
           }
@@ -648,6 +725,37 @@ export default function BudgetDetailScreen() {
                   currency={currency}
                 />
               </View>
+            );
+          }
+          if (row.kind === "rollover") {
+            const { previousBudgetId } = row.view;
+            return (
+              <LedgerSegment isFirst={row.isFirst} isLast={row.isLast}>
+                <RolloverRow
+                  title={row.view.title}
+                  subtitle={row.view.subtitle}
+                  amount={row.view.amount}
+                  amountLabel={row.view.amountLabel}
+                  // Push, not replace: reading where the carry-over came from
+                  // is a step back in time the user expects to return from,
+                  // unlike the month list's sideways moves.
+                  onPress={
+                    previousBudgetId === null
+                      ? undefined
+                      : () => router.push(`/budget/${previousBudgetId}`)
+                  }
+                />
+              </LedgerSegment>
+            );
+          }
+          if (row.kind === "add") {
+            return (
+              <LedgerSegment isFirst={row.isFirst} isLast={row.isLast}>
+                <AddForecastRow
+                  accessibilityLabel={row.title}
+                  onPress={() => overlays.current?.showForecast(row.section)}
+                />
+              </LedgerSegment>
             );
           }
           if (row.kind === "transaction") {
@@ -665,6 +773,7 @@ export default function BudgetDetailScreen() {
                     tags.data ?? [],
                   )}
                   envelopeName={row.envelopeName}
+                  isUnplanned={row.envelopeName === undefined}
                   // An allocated operation opens its envelope: that is what
                   // explains the allocation, the operation is one tap further.
                   onPress={() =>
@@ -707,6 +816,9 @@ export default function BudgetDetailScreen() {
                   row.item.line.tagIds ?? [],
                   tags.data ?? [],
                 )}
+                // A month still to come keeps no rail and no pointing: every
+                // row opens its detail, and says so.
+                hasChevron={isUpcoming}
                 onPress={() => {
                   dismissTip("gestures");
                   push(`/budget/${id}/line/${row.item.line.id}`);
@@ -744,39 +856,22 @@ export default function BudgetDetailScreen() {
         }
         ListHeaderComponent={
           <View>
-            <Text
-              variant="bodyMedium"
-              style={[styles.period, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {periodLine}
-            </Text>
+            <BudgetDetailHero
+              metrics={metrics}
+              currency={currency}
+              overrun={overrun}
+              note={note}
+              isUpcoming={isUpcoming}
+              onPressCalculation={() => overlays.current?.showRealizedBalance()}
+              onCover={
+                isTight ? () => overlays.current?.showWithdrawal() : undefined
+              }
+            />
 
-            {isUpcoming && <UpcomingBanner />}
-
-            <HeroZone>
-              <BudgetDetailHero
-                metrics={metrics}
-                currency={currency}
-                rollover={budget.rollover ?? 0}
-                projectedReportMonth={projectedReportMonth}
-                onPressCalculation={() =>
-                  overlays.current?.showRealizedBalance()
-                }
-                onPressRollover={
-                  budget.previousBudgetId == null
-                    ? undefined
-                    : // Push, not replace: reading where the carry-over came from
-                      // is a step back in time the user expects to return from,
-                      // unlike the pager's sideways moves.
-                      () => router.push(`/budget/${budget.previousBudgetId}`)
-                }
-              />
-            </HeroZone>
-
-            <ContentZone style={styles.zone}>
+            <View style={styles.zone}>
               {/* Only after the user has actually pointed an envelope for less
-                than it planned — before that it answers a question nobody
-                asked. */}
+                  than it planned — before that it answers a question nobody
+                  asked. */}
               {isPessimisticTipArmed && (
                 <View style={styles.gutter}>
                   <Tooltip
@@ -788,25 +883,13 @@ export default function BudgetDetailScreen() {
                 </View>
               )}
 
-              {isTight && (
-                <View style={styles.gutter}>
-                  <TightMonthCard
-                    onWithdraw={() => overlays.current?.showWithdrawal()}
-                    onDismiss={() => {
-                      dismissWithdrawal(id);
-                      setCardDismissed(true);
-                    }}
-                  />
-                </View>
+              {!isUpcoming && (
+                <DetailsFilterBar
+                  filters={filters}
+                  checkedCounts={stateCounts}
+                  onChange={setFilters}
+                />
               )}
-
-              <DetailsFilterBar
-                filters={filters}
-                counts={counts}
-                checkedCounts={stateCounts}
-                hideChecked={isUpcoming}
-                onChange={setFilters}
-              />
 
               {filters.checked === "over" && canCatchUp && (
                 <View style={styles.gutter}>
@@ -828,8 +911,18 @@ export default function BudgetDetailScreen() {
                   message={t("budgets.detail.gesturesMessage")}
                 />
               </View>
-            </ContentZone>
+            </View>
           </View>
+        }
+        ListFooterComponent={
+          isUpcoming ? (
+            <Text
+              variant="bodySmall"
+              style={[styles.footer, { color: hero.support }]}
+            >
+              {t("budgets.detail.upcomingFooter")}
+            </Text>
+          ) : null
         }
       />
 
@@ -858,12 +951,11 @@ const styles = StyleSheet.create({
   // The rhythm is per row rather than a container `gap`, which a virtualised
   // list has no single container to hold.
   content: { flexGrow: 1, paddingBottom: FAB_CLEARANCE },
-  pager: { zIndex: 1 },
   // No horizontal padding on the zone: the gutter belongs to each block, so
   // that the chip rail inside it can still run the full width of the display.
-  zone: { paddingHorizontal: 0, paddingBottom: 0, gap: SPACING.md },
+  zone: { gap: SPACING.md, paddingTop: SPACING.md },
+  footer: { paddingHorizontal: SCREEN_PADDING, paddingVertical: SPACING.md },
   gutter: { paddingHorizontal: SCREEN_PADDING },
-  period: { paddingHorizontal: SCREEN_PADDING, paddingBottom: SPACING.sm },
   sectionHeader: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: SPACING.lg,

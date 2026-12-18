@@ -10,8 +10,9 @@ import {
   DEFAULT_FILTERS,
   detailsSections,
   freeTransactions,
-  kindCounts,
+  overrunTotal,
   pointedAllocatedTransactions,
+  sectionTotals,
   separatedSections,
   type DetailsFilters,
 } from "./budget-details-selectors";
@@ -239,6 +240,56 @@ describe("freeTransactions", () => {
       freeTransactions(transactions, filters()).map((row) => row.id),
     ).toEqual(["newer", "older"]);
   });
+
+  it("follows the kind filter, so a nature's section shows only its own", () => {
+    const transactions = [
+      transaction("coffee", 6.5),
+      transaction("gift", 40, { kind: "income" }),
+    ];
+
+    expect(
+      freeTransactions(transactions, filters({ kind: "income" })).map(
+        (row) => row.id,
+      ),
+    ).toEqual(["gift"]);
+  });
+});
+
+describe("overrunTotal", () => {
+  it("sums what each overrun envelope went past, and nothing else", () => {
+    const lines = [
+      line("courses", "expense", 600),
+      line("sorties", "expense", 200),
+      line("transport", "expense", 120),
+    ];
+    const transactions = [
+      transaction("a", 664.2, { budgetLineId: "courses" }),
+      transaction("b", 238, { budgetLineId: "sorties" }),
+      transaction("c", 32, { budgetLineId: "transport" }),
+    ];
+
+    expect(overrunTotal(lines, transactions)).toBeCloseTo(102.2);
+  });
+
+  it("is zero when no envelope overran", () => {
+    expect(overrunTotal([line("loyer", "expense", 1850)], [])).toBe(0);
+  });
+});
+
+describe("sectionTotals", () => {
+  it("gives each section the total the boards print beside its title", () => {
+    expect(
+      sectionTotals({
+        totalIncome: 6200,
+        totalExpenses: 5182.8,
+        totalSavings: 1088,
+        available: 6540,
+        endingBalance: 1357.2,
+        remaining: 1357.2,
+        rollover: 340,
+      }),
+    ).toEqual({ income: 6540, saving: 1088, expense: 4094.8 });
+  });
 });
 
 describe("pointedAllocatedTransactions", () => {
@@ -277,24 +328,6 @@ describe("pointedAllocatedTransactions", () => {
     expect(ids({ checked: "checked", kind: "income" })).toEqual([]);
     expect(ids({ checked: "checked", search: "courses" })).toEqual(["visible"]);
     expect(ids({ checked: "checked", search: "loyer" })).toEqual([]);
-  });
-});
-
-describe("kindCounts", () => {
-  it("counts what the checked filter leaves visible", () => {
-    const lines = [
-      line("a", "expense", 100),
-      line("b", "expense", 100, { checkedAt: "2026-08-06T00:00:00.000Z" }),
-      line("c", "income", 200),
-    ];
-
-    expect(kindCounts(lines, [], "unchecked")).toEqual({
-      all: 2,
-      income: 1,
-      saving: 0,
-      expense: 1,
-    });
-    expect(kindCounts(lines, [], "all").all).toBe(3);
   });
 });
 

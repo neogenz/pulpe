@@ -5,8 +5,8 @@ import { Icon, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { hapticCommit } from "@/core/ui/haptics";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatRelativeDay } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
 import {
   BRAND_TYPE,
@@ -33,6 +33,8 @@ interface TransactionRowProps {
   tagSummary: string | null;
   /** The envelope the operation is allocated to; absent for a free one. */
   envelopeName?: string;
+  /** Said « Imprévu » under its name: only the month's list, where a free movement stands among forecasts. */
+  isUnplanned?: boolean;
   onToggle: () => void;
   /** Opens the operation for correction; absent where it cannot be edited. */
   onPress?: () => void;
@@ -54,6 +56,7 @@ export function TransactionRow({
   isSyncing,
   tagSummary,
   envelopeName,
+  isUnplanned = false,
   onToggle,
   onPress,
   onLongPress,
@@ -65,7 +68,15 @@ export function TransactionRow({
   const isChecked = transaction.checkedAt !== null;
   const accent = financial[KIND_ACCENTS[transaction.kind]];
   const muted = theme.colors.onSurfaceVariant;
-  const day = formatDayMonth(new Date(transaction.transactionDate), locale);
+  const day = formatRelativeDay(
+    new Date(transaction.transactionDate),
+    new Date(),
+    locale,
+  );
+  // A movement tied to no envelope says so, the way the board names it.
+  const when = isUnplanned
+    ? `${t("budgets.detail.row.unplanned")} · ${day}`
+    : day;
 
   return (
     <SwipeToPoint
@@ -118,7 +129,7 @@ export function TransactionRow({
               numberOfLines={1}
               style={{ color: muted }}
             >
-              {tagSummary === null ? day : `${day} · ${tagSummary}`}
+              {tagSummary === null ? when : `${when} · ${tagSummary}`}
             </Text>
             {envelopeName === undefined ? null : (
               // The envelope it belongs to: what sets it apart from a free
@@ -148,14 +159,16 @@ export function TransactionRow({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            // Read with its currency: the printed figure carries none.
+            accessibilityLabel={formatCurrency(transaction.amount, currency)}
             style={[
               BRAND_TYPE.rowAmount,
               TABULAR_DIGITS,
               styles.amount,
-              { color: transaction.kind === "expense" ? muted : accent },
+              { color: theme.colors.onSurface },
             ]}
           >
-            {formatCurrency(transaction.amount, currency)}
+            {`${transaction.kind === "income" ? "+" : ""}${formatAmount(transaction.amount, currency)}`}
           </Text>
         </Pressable>
       )}

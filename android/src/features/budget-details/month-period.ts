@@ -20,13 +20,13 @@ export interface PeriodProgress {
   end: Date;
   /** Days left before the period starts; `null` once it has. */
   startsIn: number | null;
-  /** « jour 10 sur 31 », only while the period is running. */
-  day: { current: number; count: number } | null;
+  /** Days from today to the last day of the period, only while it is running. */
+  daysLeft: number | null;
 }
 
 /**
- * Where "now" falls in a budget's period, for the line under the month's title
- * (`BudgetDetailsView.periodSubtitle`).
+ * Where "now" falls in a budget's period, for the note beside the month's
+ * figure and the line under its title.
  */
 export function periodProgress(
   month: number,
@@ -48,17 +48,8 @@ export function periodProgress(
     start: startDate,
     end: endDate,
     startsIn: untilStart > 0 ? untilStart : null,
-    day: isRunning ? { current: elapsed + 1, count } : null,
+    daysLeft: isRunning ? daysBetween(now, endDate) : null,
   };
-}
-
-/** The month before, when this one has not started: the page reads as a projection. */
-export function upcomingReportMonth(
-  month: number,
-  progress: PeriodProgress,
-): number | null {
-  if (progress.startsIn === null) return null;
-  return month === 1 ? 12 : month - 1;
 }
 
 /** French writes « d'avril » rather than « de avril »: the other languages translate both keys alike. */
@@ -68,27 +59,31 @@ export function elidesMonth(monthName: string): boolean {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-/** « 25 oct. au 24 nov. · jour 10 sur 31 » — the day count only while the period runs. */
-export function periodSubtitle(
+/** « 25 oct. au 24 nov. », under the month's title. */
+export function periodRange(
   progress: PeriodProgress,
   formatDate: (date: Date) => string,
   t: Translate,
 ): string {
-  const range = t("budgets.detail.period.range", {
+  return t("budgets.detail.period.range", {
     start: formatDate(progress.start),
     end: formatDate(progress.end),
   });
+}
+
+/**
+ * The hand note beside the figure: « pour 21 jours » while the month runs,
+ * « dans 22 jours » before it starts, nothing once it is over or on its last
+ * day, when there is no time left to speak of.
+ */
+export function periodNote(
+  progress: PeriodProgress,
+  t: Translate,
+): string | null {
   if (progress.startsIn !== null) {
-    return t("budgets.detail.period.startsIn", {
-      range,
-      count: progress.startsIn,
-    });
+    return t("budgets.detail.note.upcoming", { count: progress.startsIn });
   }
-  return progress.day === null
-    ? range
-    : t("budgets.detail.period.day", {
-        range,
-        day: progress.day.current,
-        count: progress.day.count,
-      });
+  return progress.daysLeft === null || progress.daysLeft === 0
+    ? null
+    : t("budgets.detail.note.remaining", { count: progress.daysLeft });
 }

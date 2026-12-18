@@ -5,6 +5,7 @@ import {
   type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
+  type TransactionKind,
 } from "pulpe-shared";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { router } from "expo-router";
@@ -34,6 +35,10 @@ export interface BudgetDetailOverlaysHandle {
     anchor: { x: number; y: number },
   ) => void;
   showWithdrawal: () => void;
+  /** « Comparer mes comptes »: the current month's own check against the bank. */
+  showReconcile: () => void;
+  /** Opens the forecast sheet, on one nature when a section's « Ajouter » asked. */
+  showForecast: (kind?: TransactionKind) => void;
   showRealizedBalance: () => void;
   showCatchUp: () => void;
   showToggleFailure: () => void;
@@ -79,6 +84,9 @@ export const BudgetDetailOverlays = forwardRef<
   // Held against the bank today: a past or a future month offers no comparison.
   const isCurrentMonth = useCurrentMonth().budgetId === budgetId;
   const [isLineSheetVisible, setLineSheetVisible] = useState(false);
+  const [forecastKind, setForecastKind] = useState<TransactionKind | undefined>(
+    undefined,
+  );
   const [isTransactionSheetVisible, setTransactionSheetVisible] =
     useState(false);
   const [edited, setEdited] = useState<Transaction | null>(null);
@@ -107,7 +115,7 @@ export const BudgetDetailOverlays = forwardRef<
     undo: () => void;
   } | null>(null);
   const [isFabOpen, setFabOpen] = useState(false);
-  // A closed month has no model to write into: « Mensuel » would be a lie.
+  // A closed month has no model to write into: « Chaque mois » would be a lie.
   const isClosedMonth =
     budgetTiming(period, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
     "past";
@@ -137,6 +145,11 @@ export const BudgetDetailOverlays = forwardRef<
     showTransactionMenu: (transaction, anchor) =>
       setContextual({ transaction, anchor }),
     showWithdrawal: () => setWithdrawalVisible(true),
+    showReconcile: () => setReconcileBudgetId(budgetId),
+    showForecast: (kind) => {
+      setForecastKind(kind);
+      setLineSheetVisible(true);
+    },
     showRealizedBalance: () => setRealizedVisible(true),
     showCatchUp: () => setCatchUpVisible(true),
     showToggleFailure: () => setToggleFailed(true),
@@ -164,6 +177,7 @@ export const BudgetDetailOverlays = forwardRef<
             icon: "calendar-check",
             label: t("budgets.mutations.forecastAction"),
             onPress: () => {
+              setForecastKind(undefined);
               setLineSheetVisible(true);
             },
             testID: "budget-add-forecast",
@@ -246,6 +260,9 @@ export const BudgetDetailOverlays = forwardRef<
       )}
 
       <BudgetLineSheet
+        // Remounted per nature: the draft starts from it once, at mount.
+        key={forecastKind ?? "any"}
+        initialKind={forecastKind}
         isVisible={isLineSheetVisible}
         onDismiss={() => setLineSheetVisible(false)}
         budgetId={budgetId}

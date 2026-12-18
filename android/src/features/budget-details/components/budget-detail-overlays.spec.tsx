@@ -49,8 +49,13 @@ jest.mock("@/features/transactions/components/transaction-sheet", () => {
 jest.mock("./budget-line-sheet", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    BudgetLineSheet: ({ isVisible }: { isVisible: boolean }) =>
-      isVisible ? <Text>add-line</Text> : null,
+    BudgetLineSheet: ({
+      isVisible,
+      initialKind,
+    }: {
+      isVisible: boolean;
+      initialKind?: string;
+    }) => (isVisible ? <Text>{`add-line:${initialKind}`}</Text> : null),
   };
 });
 jest.mock("../savings-withdrawal/components/savings-withdrawal-sheet", () => ({
@@ -150,7 +155,7 @@ it("adds a forecast or a loose operation from its FAB menu", async () => {
   await fireEvent.press(
     view.getByTestId("budget-add-forecast", { includeHiddenElements: true }),
   );
-  expect(view.getByText("add-line")).toBeTruthy();
+  expect(view.getByText("add-line:undefined")).toBeTruthy();
 });
 
 it("offers the loose operation as the menu's second action", async () => {
@@ -221,4 +226,20 @@ it("stops holding the gap against a month that is no longer the current one", as
   // Any state change re-renders the overlays on the new period.
   await act(() => ref.current?.showRealizedBalance());
   expect(view.getByText("budget-10:undefined")).toBeTruthy();
+});
+
+it("opens the forecast sheet on the nature of the section that asked, and on none from the FAB", async () => {
+  const { ref, view } = await renderOverlays();
+
+  await act(() => ref.current?.showForecast("saving"));
+  expect(view.getByText("add-line:saving")).toBeTruthy();
+});
+
+it("compares the viewed month with the bank straight from the month's menu", async () => {
+  mockCurrentMonth.budgetId = "budget-10";
+  const { ref, view } = await renderOverlays(10);
+
+  await act(() => ref.current?.showReconcile());
+
+  expect(view.getByText("budget-10:-120")).toBeTruthy();
 });

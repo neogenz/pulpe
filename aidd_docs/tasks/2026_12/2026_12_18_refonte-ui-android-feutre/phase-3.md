@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Budget du mois : haut annoté, menu du mois, deux états de dépassement
@@ -56,17 +56,14 @@ status: pending
                 │   ├── details-filter-bar.tsx  ✏️
                 │   ├── month-menu.spec.tsx  ✅
                 │   ├── month-menu.tsx  ✅
-                │   ├── month-pager.spec.ts  ✏️
-                │   ├── month-pager.tsx  ✏️
+                │   ├── month-picker-sheet.spec.ts  ✅
+                │   ├── month-picker-sheet.tsx  ✅
                 │   ├── month-split.spec.tsx  ✏️
                 │   ├── month-split.tsx  ✏️
-                │   ├── transaction-row.tsx  ✏️
-                │   └── upcoming-banner.tsx  ❌
+                │   └── transaction-row.tsx  ✏️
                 └── savings-withdrawal/
                     ├── withdrawal-gate.spec.ts  ✏️
-                    ├── withdrawal-gate.ts  ✏️
-                    └── components/
-                        └── tight-month-card.tsx  ❌
+                    └── withdrawal-gate.ts  ✏️
 ```
 
 ## Test Scope
@@ -168,7 +165,8 @@ status: pending
 8. Ajouter une ligne « Ajouter » en fin de section sur le mois en cours, qui ouvre la feuille de prévision avec la nature de la section (`budget-detail-overlays.tsx`) ; le bouton flottant et ses identifiants `budget-add`, `budget-add-forecast`, `budget-add-activity` restent.
 9. Supprimer `upcoming-banner.tsx` et poser le pied « Tu peux déjà pointer une prévision payée d'avance. » sous la liste d'un mois à venir.
 10. Dans `transaction-row.tsx`, écrire « Imprévu · aujourd'hui » pour un mouvement hors prévision, avec la date existante.
-11. Sous-titre « Lissé · 1’440 sur 12 mois » ou « Lissé · 2e mois sur 12 » : seulement si la ligne porte déjà le total et le rang du lissage ; sinon garder « Lissé » et écrire l'écart dans le commit.
+11. Montants des lignes sans « CHF » (prévisions et mouvements) : le montant imprimé est le prévu (600 même dépassé), la devise reste dans le libellé lu par TalkBack ; les sous-titres de récurrence disent « Chaque mois » et « Une fois ». Tests dans `budget-line-row.spec.tsx` et `transaction-row.spec.tsx`.
+12. Sous-titre « Lissé · 1’440 sur 12 mois » ou « Lissé · 2e mois sur 12 » : seulement si la ligne porte déjà le total et le rang du lissage ; sinon garder « Lissé » et écrire l'écart dans le commit.
 
 ### `5)` Mois à combler
 
@@ -187,6 +185,7 @@ status: pending
 3. Retirer les textes de la carte supprimée, de la bannière du mois à venir et du filtre « Pointé » après avoir vérifié qu'ils n'ont pas d'autre appel.
 4. Mettre à jour `budget-detail-screen.spec.tsx` (bannière, rails), `budget-line-row.spec.tsx`, `budget-detail-overlays.spec.tsx` et `phase5-budget-detail-i18n.spec.ts` (valeurs épinglées).
 5. Dans `android/DESIGN.md`, réécrire la zone du haut (plus de carte blanche), le surlignage (un par écran, sur du texte) et les deux états de dépassement.
+6. Dans le `CLAUDE.md` racine (ligne du vocabulaire, `AGENTS.md` en est le lien), écrire `fixed` → « Chaque mois » (web : « Mensuel ») et `one_off` → « Une fois » (web : « Ponctuel »).
 
 ### `7)` Preuves et commit
 
@@ -205,5 +204,6 @@ status: pending
 | 3    | La capture du menu posée à côté de `Mois-menu` montre les mêmes entrées dans le même ordre, plus « Rechercher » et « Suivi du budget » ; « Aller à un autre mois » ouvre un autre mois |
 | 4    | Avec deux prévisions dépassées et un mois positif, la capture ressemble à `Budget-mois-previsions-depassees` et le chiffre reste surligné ; sous « À pointer », la ligne de report est là et ouvre le mois précédent ; `budget-details-selectors.spec.ts` passe |
 | 5    | Avec un mois négatif en cours, la capture ressemble à `Budget-mois-a-combler` et le bouton ouvre « Couvrir avec mon épargne » ; sur un mois passé négatif, pas de bouton ; `withdrawal-gate.spec.ts` passe |
+| 4 (ajout) | Aucune ligne de prévision ni de mouvement n'imprime « CHF » ; une dépense dépassée imprime son prévu ; les récurrences se lisent « Chaque mois » et « Une fois » ; la puce sélectionnée porte l'anneau vert de la planche (le texte de la tâche 4.2 disait « sans anneau » : la planche l'emporte) |
 | 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe (égalité des catalogues comprise) ; en allemand, anglais et italien, aucun des nouveaux textes n'apparaît en français |
 | 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les huit paires capture et planche existent ; les parcours `check-operation` et `add-operation` passent |

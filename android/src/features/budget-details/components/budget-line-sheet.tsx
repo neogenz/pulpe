@@ -73,15 +73,17 @@ interface BudgetLineSheetProps {
   currency: SupportedCurrency;
   /** Absent when creating; the line being corrected otherwise. */
   line?: BudgetLine;
-  /** « Mensuel » writes into the model, so a closed month cannot take it. */
+  /** « Chaque mois » writes into the model, so a closed month cannot take it. */
   isEveryMonthDisabled?: boolean;
+  /** The nature a new forecast opens on, when the user asked from one section's « Ajouter ». */
+  initialKind?: TransactionKind;
   onSaved: () => void;
 }
 
 /**
  * One sheet for both writing a forecast and correcting one. They ask the same
  * four questions in the same order, and splitting them would have meant two
- * files drifting apart over the wording of "Mensuel".
+ * files drifting apart over the wording of "Chaque mois".
  */
 export function BudgetLineSheet({
   isVisible,
@@ -91,6 +93,7 @@ export function BudgetLineSheet({
   currency,
   line,
   isEveryMonthDisabled = false,
+  initialKind,
   onSaved,
 }: BudgetLineSheetProps) {
   const theme = useTheme();
@@ -102,6 +105,7 @@ export function BudgetLineSheet({
     line === undefined
       ? {
           ...emptyBudgetLineDraft(),
+          ...(initialKind !== undefined && { kind: initialKind }),
           ...(isEveryMonthDisabled && { recurrence: "one_off" as const }),
         }
       : budgetLineDraftFrom(line);

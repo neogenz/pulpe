@@ -78,7 +78,7 @@ export const BudgetLineDetailOverlays = forwardRef<
   ref,
 ) {
   const { locale, t } = useTranslation();
-  // A closed month has no model to write into: « Mensuel » would be a lie.
+  // A closed month has no model to write into: « Chaque mois » would be a lie.
   const isClosedMonth =
     budgetTiming(period, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
     "past";

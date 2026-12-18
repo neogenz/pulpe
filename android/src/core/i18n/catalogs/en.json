@@ -115,19 +115,17 @@
       "goalShort": "Goal",
       "hero": {
         "available": "Available to spend",
-        "availableProjected": "Planned available to spend",
+        "availableProjected": "Planned available",
         "calculation": "The calculation",
         "calculationHint": "Open the calculation details",
-        "rolloverIncluded": "Includes %{amount} carried over",
-        "rolloverEstimated": "With the carry-over from %{month}, estimated at %{amount}",
-        "viewPrevious": "See previous budget",
         "split": {
           "engaged": "**%{percent} %** committed",
           "expenses": "Expenses",
           "savings": "Savings",
           "summary": "Out of %{income}: expenses %{expenses}, savings %{savings}, available %{available}",
           "summaryShort": "Out of %{income}: expenses %{expenses}, savings %{savings}, %{missing} short"
-        }
+        },
+        "short": "To cover"
       },
       "inEnvelope": "In forecast %{name}",
       "loadErrorHint": "Check your connection, then try again.",
@@ -141,10 +139,6 @@
       "protectedMessage": "When you spend less than planned, Pulpe keeps the planned amount to protect your budget.",
       "protectedTitle": "Protected budget",
       "search": "Search",
-      "sections": {
-        "free": "Outside forecasts",
-        "pointedAllocated": "Checked within a forecast"
-      },
       "spread": "Spread",
       "withdrawnFrom": "Withdrawn from: %{name}",
       "tracking": "Budget tracking",
@@ -153,23 +147,45 @@
         "unpoint": "Uncheck"
       },
       "noOver": "Nothing is over this month anymore.",
-      "upcomingBanner": "This month has not started. Its forecasts come from your template: adjust them now if you already know what changes.",
       "period": {
-        "range": "%{start} to %{end}",
-        "day": "%{range} · day %{day} of %{count}",
-        "startsIn": {
-          "one": "%{range} · starts in %{count} day",
-          "other": "%{range} · starts in %{count} days"
-        }
+        "range": "%{start} to %{end}"
       },
       "withdrawal": "Taken from your savings",
       "row": {
         "remaining": "%{amount} left",
-        "overrun": "%{amount} over plan"
+        "overrun": "%{amount} over plan",
+        "unplanned": "Unplanned"
       },
       "separated": {
         "totals": "Income %{income} · Spending %{expenses}",
         "note": "Doesn't count in Available to spend"
+      },
+      "note": {
+        "remaining": {
+          "one": "for %{count} day",
+          "other": "for %{count} days"
+        },
+        "upcoming": {
+          "one": "in %{count} day",
+          "other": "in %{count} days"
+        }
+      },
+      "rollover": {
+        "title": "Carried over from %{month}",
+        "titleElided": "Carried over from %{month}",
+        "subtitle": "What was left at the end of %{month}",
+        "estimated": "Estimated, %{month} in progress"
+      },
+      "upcomingFooter": "You can already check off a forecast paid in advance.",
+      "menu": {
+        "goToMonth": "Go to another month",
+        "compareAccounts": "Compare my accounts",
+        "show": "Show",
+        "showAll": "Show all"
+      },
+      "add": {
+        "label": "Add",
+        "toSection": "Add a forecast to %{section}"
       }
     },
     "actions": {
@@ -253,17 +269,12 @@
         }
       },
       "withdrawal": {
-        "cardAction": "Cover this month with my savings",
-        "cardMessage": "You can cover this month with your savings.",
-        "cardReminder": "Put it back next month: I'll remind you.",
-        "cardTitle": "A tight month?",
         "chosenMonth": "%{month} · selected month",
         "confirm": "Confirm",
         "defaultSource": "My savings",
         "error": "We couldn't set this up. Try again.",
         "incomeFootnote": "↪ taken from your savings",
         "incomeNote": "arrives in your budget",
-        "later": "Later",
         "missing": "%{amount} missing",
         "nextMonth": "%{month} · next month",
         "previewTitle": "Here's what we'll set up",
@@ -271,7 +282,8 @@
         "repaymentName": "Put back into your savings",
         "savingNote": "set aside to put the money back into your savings",
         "sourceLabel": "Where is the money coming from? (optional)",
-        "title": "How much are you short?"
+        "title": "How much are you short?",
+        "cover": "Cover with my savings"
       }
     },
     "mutations": {
@@ -2200,8 +2212,8 @@
       "saving": "Savings"
     },
     "recurrence": {
-      "fixed": "Monthly",
-      "one_off": "One-off"
+      "fixed": "Every month",
+      "one_off": "Once"
     }
   }
 }

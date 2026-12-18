@@ -22,11 +22,15 @@ interface MonthSplitProps {
   currency: SupportedCurrency;
   /** Names the expenses part where the screen says something else, as a model does. */
   expensesLabel?: string;
+  /** What the overrun envelopes went past: the tip of the ink turns ochre. */
+  overrun?: number;
 }
 
 interface MonthGauge {
-  /** The share of the track drawn in ink, 0 to 1. */
+  /** The share of the track drawn in ink, 0 to 1, the ochre tip included. */
   inkShare: number;
+  /** The last part of the ink that went past what was planned, 0 to `inkShare`. */
+  overrunShare: number;
   /** A month that is short: the whole track is ochre. */
   isShort: boolean;
   /** The income already committed, rounded; null when there is no income to share. */
@@ -42,6 +46,7 @@ export function monthGauge(
   expenses: number,
   savings: number,
   available: number,
+  overrun = 0,
 ): MonthGauge {
   const committed = expenses + savings;
   const income = committed + available;
@@ -51,12 +56,17 @@ export function monthGauge(
   if (available < 0) {
     return {
       inkShare: committed > 0 ? Math.max(income, 0) / committed : 0,
+      // The whole track is already ochre: a tip would not show.
+      overrunShare: 0,
       isShort: true,
       engagedPercent,
     };
   }
+  const inkShare = income > 0 ? Math.max(committed, 0) / income : 0;
   return {
-    inkShare: income > 0 ? Math.max(committed, 0) / income : 0,
+    inkShare,
+    overrunShare:
+      income > 0 ? Math.min(Math.max(overrun, 0) / income, inkShare) : 0,
     isShort: false,
     engagedPercent,
   };
@@ -74,17 +84,23 @@ export function MonthSplit({
   available,
   currency,
   expensesLabel,
+  overrun = 0,
 }: MonthSplitProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const hero = useHeroColors();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
-  const gauge = monthGauge(expenses, savings, available);
+  const gauge = monthGauge(expenses, savings, available, overrun);
   const income = expenses + savings + available;
   const amount = (value: number) => formatAmount(value, currency);
   const label = { color: theme.colors.onSurfaceVariant };
   const figure = [BRAND_TYPE.legendFigure, { color: hero.ink }];
+  // The paper the gauge lies on: the month no longer sits in a white card.
+  const joint = {
+    width: JOINT_WIDTH,
+    backgroundColor: hero.surfaceTop,
+  };
 
   return (
     <View style={styles.split}>
@@ -119,13 +135,23 @@ export function MonthSplit({
           <>
             <View
               style={{
-                width: `${gauge.inkShare * 100}%`,
+                width: `${(gauge.inkShare - gauge.overrunShare) * 100}%`,
                 backgroundColor: hero.ink,
               }}
             />
-            <View
-              style={{ width: JOINT_WIDTH, backgroundColor: hero.surface }}
-            />
+            <View style={joint} />
+            {gauge.overrunShare > 0 && (
+              <>
+                <View
+                  testID="gauge-overrun"
+                  style={{
+                    width: `${gauge.overrunShare * 100}%`,
+                    backgroundColor: financial.overBudget,
+                  }}
+                />
+                <View style={joint} />
+              </>
+            )}
           </>
         )}
       </View>

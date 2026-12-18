@@ -172,6 +172,8 @@ export const V2_COLORS = {
     handMark: "#0E3A1C",
     /** What is left of the month in the two-tone gauge. */
     gaugeRemaining: "#AAEC96",
+    /** The felt-tip band behind the one highlighted figure of a screen. */
+    highlight: "#C2F3B5",
     line: "#E6E2DA",
     line2: "#CFC8BC",
   },
@@ -185,6 +187,7 @@ export const V2_COLORS = {
     ink3: "#A39C94",
     handMark: "#CFE8D6",
     gaugeRemaining: "#3E8E52",
+    highlight: "#2E6B3C",
     line: "#3A3733",
     line2: "#4A4640",
   },
@@ -416,7 +419,7 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 60,
     lineHeight: 72,
-    letterSpacing: -2.4,
+    letterSpacing: -2.8,
   },
   monthCents: {
     fontFamily: DISPLAY_FAMILY.extraBold,

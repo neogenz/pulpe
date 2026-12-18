@@ -2,6 +2,7 @@ import {
   BRAND_TYPE,
   DISPLAY_FAMILY,
   elevationLadder,
+  HERO_COLORS,
   pulpeDarkTheme,
   pulpeLightTheme,
   V2_COLORS,
@@ -94,4 +95,37 @@ describe("the marks of the feutre boards", () => {
     expect(V2_COLORS.light.gaugeRemaining).toBe("#AAEC96");
     expect(V2_COLORS.dark.gaugeRemaining).toBe("#3E8E52");
   });
+});
+
+/** WCAG relative luminance, enough to hold the band to the contrast floor. */
+function contrast(foreground: string, background: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((start) => {
+      const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+      return channel <= 0.03928
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort(
+    (a, b) => b - a,
+  );
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+describe("the highlight band", () => {
+  it("is the felt-tip green of the boards, deeper in the dark", () => {
+    expect(V2_COLORS.light.highlight).toBe("#C2F3B5");
+    expect(V2_COLORS.dark.highlight).toBe("#2E6B3C");
+  });
+
+  it.each(["light", "dark"] as const)(
+    "keeps the figure readable on it in the %s theme",
+    (scheme) => {
+      expect(
+        contrast(HERO_COLORS[scheme].ink, V2_COLORS[scheme].highlight),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

@@ -1,8 +1,9 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import type { BudgetLine } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { TOUCH_TARGET } from "@/core/ui/theme";
+import { FINANCIAL_COLORS, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { DEFAULT_FILTERS, detailsSections } from "../budget-details-selectors";
 import { BudgetLineRow } from "./budget-line-row";
@@ -106,7 +107,7 @@ it.each([1, 1.5, 2])(
     const { view } = await renderRow();
     const title = view.getByText("Loyer");
     const metadata = view.getByText(/Maison/);
-    const amount = view.getByText(/CHF/);
+    const amount = view.getByText("100");
     const stacked = fontScale > 1;
 
     expect(title.props.numberOfLines).toBe(stacked ? undefined : 2);
@@ -145,4 +146,102 @@ it("shows a pointed line by its tick alone: name not struck, no « pointé » in
   expect(
     view.getByTestId("hand-tick", { includeHiddenElements: true }),
   ).toBeTruthy();
+});
+
+describe("the envelope's meter", () => {
+  async function renderSpent(spent: number, hasChevron = false) {
+    const line: BudgetLine = {
+      id: "courses",
+      budgetId: "budget-1",
+      templateLineId: null,
+      savingsGoalId: null,
+      assetId: null,
+      name: "Courses",
+      amount: 600,
+      kind: "expense",
+      recurrence: "fixed",
+      isManuallyAdjusted: false,
+      checkedAt: null,
+      createdAt: "2026-11-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
+    };
+    const transaction = {
+      id: "t1",
+      budgetId: "budget-1",
+      budgetLineId: "courses",
+      name: "Migros",
+      amount: spent,
+      kind: "expense" as const,
+      transactionDate: "2026-11-02T10:00:00Z",
+      checkedAt: null,
+      createdAt: "2026-11-02T10:00:00Z",
+      updatedAt: "2026-11-02T10:00:00Z",
+    };
+    const [section] = detailsSections([line], [transaction], {
+      ...DEFAULT_FILTERS,
+      checked: "all",
+    });
+    return render(
+      <BudgetLineRow
+        item={section.items[0]}
+        currency="CHF"
+        isSyncing={false}
+        tagSummary={null}
+        onPress={jest.fn()}
+        onToggle={jest.fn()}
+        hasChevron={hasChevron}
+      />,
+    );
+  }
+
+  it("fills to what is used and says what is left, without the currency", async () => {
+    const view = await renderSpent(384.3);
+
+    const fill = view.getByTestId("budget-row-meter")
+      .children[0] as unknown as {
+      props: { style: { width: string; backgroundColor: string } };
+    };
+    expect(parseFloat(fill.props.style.width)).toBeCloseTo(64.05);
+    expect(fill.props.style.backgroundColor).not.toBe(
+      FINANCIAL_COLORS.light.overBudget,
+    );
+    expect(view.getByText("215.70 left")).toBeOnTheScreen();
+    expect(view.queryByText(/CHF/)).toBeNull();
+  });
+
+  it("goes full and ochre past the plan, the amount staying in ink", async () => {
+    const view = await renderSpent(664.2);
+
+    const fill = view.getByTestId("budget-row-meter")
+      .children[0] as unknown as {
+      props: { style: { width: string; backgroundColor: string } };
+    };
+    expect(fill.props.style).toMatchObject({
+      width: "100%",
+      backgroundColor: FINANCIAL_COLORS.light.overBudget,
+    });
+    expect(
+      StyleSheet.flatten(view.getByText(/^64\.20 /).props.style),
+    ).toMatchObject({
+      color: FINANCIAL_COLORS.light.overBudget,
+      fontWeight: "700",
+    });
+    expect(
+      StyleSheet.flatten(view.getByText("600").props.style).color,
+    ).not.toBe(FINANCIAL_COLORS.light.overBudget);
+  });
+
+  it("draws no meter on an envelope nothing was spent in", async () => {
+    const view = await renderRow();
+
+    expect(view.view.queryByTestId("budget-row-meter")).toBeNull();
+  });
+
+  it("carries a chevron only when asked", async () => {
+    const plain = await renderSpent(0);
+    const month = await renderSpent(0, true);
+
+    expect(plain.queryByTestId("budget-row-chevron")).toBeNull();
+    expect(month.getByTestId("budget-row-chevron")).toBeTruthy();
+  });
 });

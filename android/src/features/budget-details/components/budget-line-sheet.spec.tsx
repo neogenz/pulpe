@@ -301,7 +301,7 @@ it("asks « Quand ? » once, with the amount captioned by what it covers", async
   expect(view.getByText("budgets.mutations.forecast.perMonth")).toBeTruthy();
 });
 
-it("starts a closed month on « Ponctuel » and keeps « Mensuel » out of reach", async () => {
+it("starts a closed month on « Une fois » and keeps « Chaque mois » out of reach", async () => {
   const view = await render(
     <BudgetLineSheet {...baseProps} isEveryMonthDisabled />,
   );
@@ -311,6 +311,20 @@ it("starts a closed month on « Ponctuel » and keeps « Mensuel » out of reach
   await fireEvent.press(view.getByText("budgets.mutations.add"));
   expect(mockCreate.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ recurrence: "one_off" }),
+    expect.any(Object),
+  );
+});
+
+it("opens on the nature of the section that asked for a new forecast", async () => {
+  const view = await render(
+    <BudgetLineSheet {...baseProps} initialKind="saving" />,
+  );
+  await fill(view);
+
+  await fireEvent.press(view.getByText("budgets.mutations.add"));
+
+  expect(mockCreate.mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: "saving" }),
     expect.any(Object),
   );
 });

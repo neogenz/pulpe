@@ -5,12 +5,15 @@ import { Text, useTheme } from "react-native-paper";
 import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { IconDisc } from "@/core/ui/icon-disc";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCurrency } from "@/core/ui/amount-format";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
 import {
   ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
+  ICON_SIZE,
+  RADIUS,
   ROW,
   SPACING,
   TABULAR_DIGITS,
@@ -29,6 +32,8 @@ interface BudgetLineRowProps {
   tagSummary: string | null;
   onPress: () => void;
   onToggle: () => void;
+  /** The disclosure mark of a row that opens a page, drawn on a month still to come. */
+  hasChevron?: boolean;
 }
 
 /**
@@ -45,8 +50,10 @@ export function BudgetLineRow({
   tagSummary,
   onPress,
   onToggle,
+  hasChevron = false,
 }: BudgetLineRowProps) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
   const ripple = useRipple();
   const financial = useFinancialColors();
@@ -82,14 +89,23 @@ export function BudgetLineRow({
       ? [fact, tagSummary]
       : [
           t(`budgets.detail.row.${consumed.kind}`, {
-            amount: formatCurrency(Math.abs(consumed.amount), currency),
+            amount: formatAmount(Math.abs(consumed.amount), currency),
           }),
           tagSummary,
         ];
   const metadata = subtitle
     .filter((part): part is string => part !== null)
     .join(" · ");
-  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatCurrency(item.shownAmount, currency)}`;
+  // The planned amount, without its currency (the hero says it once): what went
+  // past it is the subtitle's to say, and the section's total already counts it.
+  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatAmount(line.amount, currency)}`;
+  // How much of the plan the movements have used; full, and ochre, past it.
+  const usedShare =
+    consumed === null || line.amount <= 0
+      ? null
+      : item.isOverBudget
+        ? 1
+        : Math.min(item.consumption.allocated / line.amount, 1);
 
   const isPointable = line.sourceSavingsGoalId == null;
   const amount = (
@@ -137,7 +153,7 @@ export function BudgetLineRow({
               t(`vocabulary.kind.${line.kind}`),
               line.name,
               metadata,
-              formatCurrency(item.shownAmount, currency),
+              formatCurrency(line.amount, currency),
             ].join(" · ")}
             accessibilityHint={t("budgets.detail.openForecast")}
           >
@@ -155,18 +171,47 @@ export function BudgetLineRow({
               >
                 {line.name}
               </Text>
+              {usedShare !== null && (
+                <View
+                  testID="budget-row-meter"
+                  style={[styles.meter, { backgroundColor: v2.sunk }]}
+                >
+                  <View
+                    style={{
+                      width: `${usedShare * 100}%`,
+                      height: METER_HEIGHT,
+                      backgroundColor: item.isOverBudget
+                        ? financial.overBudget
+                        : muted,
+                    }}
+                  />
+                </View>
+              )}
               <Text
                 variant="bodySmall"
                 numberOfLines={stacksAmount ? undefined : 1}
-                style={{
-                  color: item.isOverBudget ? financial.overBudget : muted,
-                }}
+                style={[
+                  { color: muted },
+                  item.isOverBudget && {
+                    color: financial.overBudget,
+                    fontWeight: "700",
+                  },
+                ]}
               >
                 {metadata}
               </Text>
               {stacksAmount && amount}
             </View>
             {!stacksAmount && amount}
+            {hasChevron && (
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={ICON_SIZE.lg}
+                color={v2.ink3}
+                testID="budget-row-chevron"
+                importantForAccessibility="no"
+              />
+            )}
           </Pressable>
         </View>
       )}
@@ -181,7 +226,15 @@ export function BudgetLineRow({
 const TARGET_INSET = (TOUCH_TARGET - ROW.disc) / 2;
 const DISC_GAP = SPACING.sm + SPACING.xs - TARGET_INSET;
 
+const METER_HEIGHT = 4;
+
 const styles = StyleSheet.create({
+  meter: {
+    height: METER_HEIGHT,
+    borderRadius: RADIUS.full,
+    overflow: "hidden",
+    marginVertical: SPACING.xxs,
+  },
   row: { flexDirection: "row", alignItems: "center" },
   discInset: { paddingLeft: SPACING.md - TARGET_INSET },
   open: {

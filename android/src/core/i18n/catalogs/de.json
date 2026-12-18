@@ -118,16 +118,14 @@
         "availableProjected": "Geplant verfügbar",
         "calculation": "Die Rechnung",
         "calculationHint": "Rechendetails öffnen",
-        "rolloverIncluded": "Übertrag von %{amount} enthalten",
-        "rolloverEstimated": "Mit dem Übertrag aus %{month}, geschätzt auf %{amount}",
-        "viewPrevious": "Vorheriges Budget anzeigen",
         "split": {
           "engaged": "**%{percent} %** gebunden",
           "expenses": "Ausgaben",
           "savings": "Sparen",
           "summary": "Von %{income}: Ausgaben %{expenses}, Sparen %{savings}, verfügbar %{available}",
           "summaryShort": "Von %{income}: Ausgaben %{expenses}, Sparen %{savings}, es fehlen %{missing}"
-        }
+        },
+        "short": "Zu decken"
       },
       "inEnvelope": "In der Planung %{name}",
       "loadErrorHint": "Prüfe deine Verbindung und versuche es erneut.",
@@ -141,10 +139,6 @@
       "protectedMessage": "Wenn du weniger als geplant ausgibst, behält Pulpe den geplanten Betrag bei, um dein Budget zu schützen.",
       "protectedTitle": "Geschütztes Budget",
       "search": "Suchen",
-      "sections": {
-        "free": "Ohne Planung",
-        "pointedAllocated": "In einer Planung abgehakt"
-      },
       "spread": "Verteilt",
       "withdrawnFrom": "Entnommen aus: %{name}",
       "tracking": "Budgetverlauf",
@@ -153,23 +147,45 @@
         "unpoint": "Nicht mehr abhaken"
       },
       "noOver": "Diesen Monat ist nichts mehr überschritten.",
-      "upcomingBanner": "Dieser Monat hat noch nicht begonnen. Seine Planungen stammen aus deiner Vorlage: Passe sie jetzt an, wenn du schon weisst, was sich ändert.",
       "period": {
-        "range": "%{start} bis %{end}",
-        "day": "%{range} · Tag %{day} von %{count}",
-        "startsIn": {
-          "one": "%{range} · beginnt in %{count} Tag",
-          "other": "%{range} · beginnt in %{count} Tagen"
-        }
+        "range": "%{start} bis %{end}"
       },
       "withdrawal": "Aus deinem Ersparten geholt",
       "row": {
         "remaining": "%{amount} übrig",
-        "overrun": "%{amount} über dem Plan"
+        "overrun": "%{amount} über dem Plan",
+        "unplanned": "Ungeplant"
       },
       "separated": {
         "totals": "Einnahmen %{income} · Ausgaben %{expenses}",
         "note": "Zählt nicht zu Verfügbar zum Ausgeben"
+      },
+      "note": {
+        "remaining": {
+          "one": "für %{count} Tag",
+          "other": "für %{count} Tage"
+        },
+        "upcoming": {
+          "one": "in %{count} Tag",
+          "other": "in %{count} Tagen"
+        }
+      },
+      "rollover": {
+        "title": "Übertrag aus %{month}",
+        "titleElided": "Übertrag aus %{month}",
+        "subtitle": "Was dir Ende %{month} übrig blieb",
+        "estimated": "Geschätzt, %{month} läuft noch"
+      },
+      "upcomingFooter": "Du kannst eine im Voraus bezahlte Planung schon abhaken.",
+      "menu": {
+        "goToMonth": "Zu einem anderen Monat",
+        "compareAccounts": "Meine Konten abgleichen",
+        "show": "Anzeigen",
+        "showAll": "Alles zeigen"
+      },
+      "add": {
+        "label": "Hinzufügen",
+        "toSection": "Planung zu %{section} hinzufügen"
       }
     },
     "actions": {
@@ -253,17 +269,12 @@
         }
       },
       "withdrawal": {
-        "cardAction": "Diesen Monat mit meinen Ersparnissen decken",
-        "cardMessage": "Du kannst diesen Monat mit deinen Ersparnissen decken.",
-        "cardReminder": "Im nächsten Monat zurücklegen: Ich erinnere dich.",
-        "cardTitle": "Ein knapper Monat?",
         "chosenMonth": "%{month} · gewählter Monat",
         "confirm": "Bestätigen",
         "defaultSource": "Meine Ersparnisse",
         "error": "Das konnte nicht eingerichtet werden. Versuche es erneut.",
         "incomeFootnote": "↪ aus deinen Ersparnissen genommen",
         "incomeNote": "kommt in deinem Budget an",
-        "later": "Später",
         "missing": "%{amount} fehlen",
         "nextMonth": "%{month} · nächster Monat",
         "previewTitle": "Das richten wir ein",
@@ -271,7 +282,8 @@
         "repaymentName": "Zurück in deine Ersparnisse",
         "savingNote": "zur Seite gelegt, um das Geld in deine Ersparnisse zurückzulegen",
         "sourceLabel": "Woher kommt das Geld? (optional)",
-        "title": "Wie viel fehlt dir?"
+        "title": "Wie viel fehlt dir?",
+        "cover": "Mit meinen Ersparnissen decken"
       }
     },
     "mutations": {
@@ -2200,7 +2212,7 @@
       "saving": "Sparen"
     },
     "recurrence": {
-      "fixed": "Monatlich",
+      "fixed": "Jeden Monat",
       "one_off": "Einmalig"
     }
   }

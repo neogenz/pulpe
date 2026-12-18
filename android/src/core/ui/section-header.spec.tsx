@@ -28,3 +28,12 @@ it("names a section in Poppins Bold 21", async () => {
     expect.objectContaining({ fontFamily: "Poppins-Bold", fontSize: 21 }),
   );
 });
+
+it("sets the section's total at the right of its title", async () => {
+  const view = await render(<SectionHeader title="Revenus" total="6’540" />);
+
+  expect(view.getByText("6’540")).toBeOnTheScreen();
+  expect(StyleSheet.flatten(view.getByText("6’540").props.style)).toEqual(
+    expect.objectContaining({ fontFamily: "Poppins-Bold", fontSize: 16 }),
+  );
+});

@@ -58,13 +58,6 @@ export interface CheckedCounts {
   over: number;
 }
 
-export interface KindCounts {
-  all: number;
-  income: number;
-  saving: number;
-  expense: number;
-}
-
 /**
  * Sections, filtered and pre-shaped. A kind with nothing left to show is
  * dropped rather than rendered as an empty header.
@@ -96,7 +89,7 @@ export function detailsSections(
     .filter((section) => section.items.length > 0);
 }
 
-/** Transactions attached to no envelope — they get their own section. */
+/** Transactions attached to no envelope: each rides in its nature's section. */
 export function freeTransactions(
   transactions: Transaction[],
   filters: DetailsFilters,
@@ -106,6 +99,10 @@ export function freeTransactions(
 
   return transactions
     .filter((transaction) => transaction.budgetLineId === null)
+    .filter(
+      (transaction) =>
+        filters.kind === "all" || transaction.kind === filters.kind,
+    )
     .filter((transaction) => matchesCheckedFilter(transaction, filters.checked))
     .filter(
       (transaction) =>
@@ -202,27 +199,6 @@ export function pointedAllocatedTransactions(
 }
 
 /**
- * What each kind filter would show against the *checked* filter already in
- * force — so a chip reading "0" is the truth about what tapping it does.
- */
-export function kindCounts(
-  budgetLines: BudgetLine[],
-  transactions: Transaction[],
-  checked: CheckedFilter,
-): KindCounts {
-  const visible = budgetLines.filter((line) =>
-    matchesLineFilter(line, transactions, checked),
-  );
-
-  return {
-    all: visible.length,
-    income: visible.filter((line) => line.kind === "income").length,
-    saving: visible.filter((line) => line.kind === "saving").length,
-    expense: visible.filter((line) => line.kind === "expense").length,
-  };
-}
-
-/**
  * What each state chip would show given the kind filter in force — the rail
  * `BudgetTypeFilter` counts "À pointer" and "Dépassées" the same way.
  */
@@ -257,6 +233,37 @@ export function isOverrun(
       0,
     ) < 0
   );
+}
+
+/**
+ * What the overrun envelopes went past, summed from the amounts each row
+ * already prints as « … au-delà du prévu »: the tip of the month's gauge.
+ */
+export function overrunTotal(
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
+): number {
+  return budgetLines.reduce((sum, line) => {
+    const { consumed } = toLineItem(line, transactions);
+    return consumed?.kind === "overrun" ? sum + consumed.amount : sum;
+  }, 0);
+}
+
+type Metrics = ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
+
+/**
+ * The total at the right of each section's title, from the month's own
+ * metrics. Revenus is what the month had (the carry-over included), Dépenses
+ * what is spent without the savings, which have their own section.
+ */
+export function sectionTotals(
+  metrics: Metrics,
+): Record<TransactionKind, number> {
+  return {
+    income: metrics.available,
+    saving: metrics.totalSavings,
+    expense: metrics.totalExpenses - metrics.totalSavings,
+  };
 }
 
 /**

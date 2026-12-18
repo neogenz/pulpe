@@ -77,7 +77,9 @@ no role for (`accentWash`, `accentInk`, `sunk`, `overWash`, `coral`, `pointRing`
 
 The Two-Zone Rule is `core/ui/hero.tsx`. Home, the budget list, budget detail and a savings goal
 open on a white hero card (`HeroZone`, radius `RADIUS.zone`) laid on the paper canvas, with the
-content (`ContentZone`) flat on the same canvas below it. There is no coloured ground: the state
+content (`ContentZone`) flat on the same canvas below it. The month's page is the exception: it
+has no card and no zone at all, its figure sits flat on the paper (see « The month's top »), and
+`HeroZone` stays for the screens whose redesign has not come yet. There is no coloured ground: the state
 shows in the ink of the figure and its verdict (`HERO_COLORS`: positive, caution, deficit), never
 in a background. Templates, the goal list and settings have no dominant state and stay on the
 canvas with `ScreenAppBar` / `TabHeader`.
@@ -86,6 +88,34 @@ A hero is composed, never drawn: `HeroFigure` (eyebrow, Poppins figure, smaller 
 same line), `HeroTile`, `HeroProgress`, `HeroVerdict` (one sentence, its accent the only place the
 state shows, optionally ending in a named link). The status bar follows the scheme on every route
 (`RouteStatusBar`).
+
+## The month's top
+
+The budget detail opens on paper, not on a card: `NavTitle` (Material back arrow, the month's name
+in Poppins SemiBold 17 with its period under it, one « … » menu), then `BudgetDetailHero`.
+
+- The figure (`HeroAmount`) is Poppins ExtraBold 60 with its cents at 32 and the currency at 16.
+  While the month holds, a green band (`TextHighlight`, `V2_COLORS.highlight`, `#C2F3B5`, dark
+  `#2E6B3C`) sits behind it: **one highlight per screen, on text, never on a number that is
+  negative**. A hand note (`HandNote`, « pour 21 jours », an arrow pointing at the figure) leans
+  out beside it; a month still to come says « dans 22 jours », a month that is over says nothing.
+- A month that is short loses the band and the note: the figure is ochre with a true minus
+  (`−71.50`), its caption reads « À combler », and a secondary button offers « Couvrir avec mon
+  épargne ».
+- The gauge has two overrun states. Envelopes that went past their plan add an ochre tip after the
+  ink (what the rows print as « au-delà du prévu »), the track staying green; a month that is short
+  turns the whole track ochre. Its 2dp joint takes the colour of the paper, since the gauge lies
+  on the canvas.
+- The rail asks one question, « what is left to do »: « À pointer », « Tout », « Dépassées ». A chip
+  is 36 high, its count in 13 Bold, the selected one in `accentWash` with a 1.5dp green ring. The
+  nature to show lives in the menu (« Afficher »), not in a second rail.
+- Each nature is a section in the order Revenus, Épargne, Dépenses, its total at the right of its
+  title. Loose movements sit inside their nature's card (« Imprévu · aujourd'hui »), the carry-over
+  is Revenus's last line, and the month being lived closes every section with a green « Ajouter ».
+- A recurrence reads « Chaque mois » / « Une fois » in the app (the web keeps « Mensuel » /
+  « Ponctuel »), and an amount inside a row carries no currency: the hero and the totals say it.
+- A forecast with a spend carries a 4dp meter under its subtitle, ink while it holds, ochre and full
+  once it is over.
 
 ## Ledger
 
@@ -112,7 +142,7 @@ flips whatever it holds; only a bounce under 300 ms is dropped.
 The month's gauge (`MonthSplit`, under the budget's figure) is two tones, not three parts: a
 10dp bar with straight joints, ink for what is committed (expenses plus savings, over the income),
 `gaugeRemaining` green (`#AAEC96`, dark `#3E8E52`) for what remains, a 2dp joint in the colour
-of the surface between them. A month that is short turns the whole track ochre and the ink is the
+of the paper between them (the gauge lies on the canvas). A month that is short turns the whole track ochre and the ink is the
 income's share of what is committed. One legend line sits under it — « 79 % engagé », then
 « Dépenses 4’094.80 · Épargne 1’088 », a part at zero not cited — and it wraps under the
 percentage when it does not fit (large text, long German words). The bar reads as one image,
@@ -120,6 +150,9 @@ with the income first.
 
 A row that opens something carries no chevron: the disclosure mark is UIKit's table-view idiom,
 and a Material list says "tap me" with its ripple. A section's link is a Material text button.
+Two exceptions come from the boards: on a month still to come, where nothing can be pointed and
+every row opens its detail, each row carries a chevron; and the carry-over line, which opens the
+month it came from.
 
 ## Primary actions
 
