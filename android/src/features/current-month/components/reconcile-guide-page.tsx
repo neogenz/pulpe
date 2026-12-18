@@ -16,6 +16,7 @@ import Animated, {
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { StepDots } from "@/core/ui/step-dots";
 import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
@@ -38,6 +39,9 @@ const BEAT_MS = 150;
 const MOVE_MS = 450;
 const COUNT_MS = 600;
 const EASE_OUT = Easing.out(Easing.cubic);
+/** A row's ring and tick (28 and 26), a little smaller for the sample. */
+const GUIDE_CIRCLE_SIZE = 24;
+const GUIDE_TICK_SIZE = 22;
 
 interface ReconcileGuideOptions {
   /** `null` while the guide is not showing. */
@@ -455,20 +459,15 @@ function CheckScene({ currency }: { currency: SupportedCurrency }) {
         </Fold>
         {/* Same edges as the figures above: the ring hangs outside the row. */}
         <View style={styles.figures}>
-          <View style={[styles.circle, { borderColor: v2.pointRing }]}>
-            <Beat at={4} kind="pop" style={styles.circleFill}>
-              <View
-                style={[
-                  styles.circleFill,
-                  { backgroundColor: theme.colors.primary },
-                ]}
-              >
-                <Icon
-                  source="check"
-                  size={ICON_SIZE.sm}
-                  color={theme.colors.onPrimary}
-                />
-              </View>
+          <View style={styles.circle}>
+            {/* As on a real row: the ring gives way to the tick, on one beat. */}
+            <Beat
+              at={4}
+              kind="out"
+              style={[styles.circleRing, { borderColor: v2.pointRing }]}
+            />
+            <Beat at={4} kind="pop" style={styles.circleTick}>
+              <HandTick size={GUIDE_TICK_SIZE} />
             </Beat>
           </View>
           <Text variant="bodyMedium" style={styles.grow}>
@@ -619,16 +618,14 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: RADIUS.sm,
   },
-  circle: {
-    width: 24,
-    height: 24,
+  circle: { width: GUIDE_CIRCLE_SIZE, height: GUIDE_CIRCLE_SIZE },
+  circleRing: {
+    ...StyleSheet.absoluteFill,
     borderRadius: RADIUS.full,
     borderWidth: 2,
   },
-  circleFill: {
+  circleTick: {
     ...StyleSheet.absoluteFill,
-    margin: -2,
-    borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -122,9 +122,11 @@
         "rolloverEstimated": "Con il riporto di %{month}, stimato a %{amount}",
         "viewPrevious": "Vedi il budget precedente",
         "split": {
+          "engaged": "**%{percent} %** impegnato",
           "expenses": "Spese",
           "savings": "Risparmio",
-          "available": "Disponibile"
+          "summary": "Su %{income}: spese %{expenses}, risparmio %{savings}, disponibile %{available}",
+          "summaryShort": "Su %{income}: spese %{expenses}, risparmio %{savings}, mancano %{missing}"
         }
       },
       "inEnvelope": "Nella previsione %{name}",
@@ -160,7 +162,6 @@
           "other": "%{range} · inizia tra %{count} giorni"
         }
       },
-      "pointed": "spuntato",
       "withdrawal": "Preso dal tuo risparmio",
       "row": {
         "remaining": "Restano %{amount}",

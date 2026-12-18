@@ -109,10 +109,7 @@ export function TransactionRow({
             <Text
               variant="titleMedium"
               numberOfLines={1}
-              style={[
-                { color: isChecked ? muted : theme.colors.onSurface },
-                isChecked && styles.struck,
-              ]}
+              style={{ color: theme.colors.onSurface }}
             >
               {transaction.name}
             </Text>
@@ -182,8 +179,6 @@ const styles = StyleSheet.create({
     paddingRight: SPACING.md,
     paddingVertical: SPACING.xs,
   },
-  /** Struck through and receding, never faded — a pointed row is re-read. */
-  struck: { textDecorationLine: "line-through" },
   labels: { flex: 1, gap: SPACING.xxs, paddingVertical: SPACING.sm },
   envelope: { flexDirection: "row", alignItems: "center", gap: SPACING.xxs },
   envelopeName: { flexShrink: 1 },

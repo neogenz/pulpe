@@ -122,9 +122,11 @@
         "rolloverEstimated": "With the carry-over from %{month}, estimated at %{amount}",
         "viewPrevious": "See previous budget",
         "split": {
+          "engaged": "**%{percent} %** committed",
           "expenses": "Expenses",
           "savings": "Savings",
-          "available": "Available"
+          "summary": "Out of %{income}: expenses %{expenses}, savings %{savings}, available %{available}",
+          "summaryShort": "Out of %{income}: expenses %{expenses}, savings %{savings}, %{missing} short"
         }
       },
       "inEnvelope": "In forecast %{name}",
@@ -160,7 +162,6 @@
           "other": "%{range} · starts in %{count} days"
         }
       },
-      "pointed": "checked",
       "withdrawal": "Taken from your savings",
       "row": {
         "remaining": "%{amount} left",

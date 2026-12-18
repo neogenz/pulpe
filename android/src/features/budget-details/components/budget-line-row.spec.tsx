@@ -30,7 +30,10 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   },
 }));
 
-async function renderRow(sourceSavingsGoalId?: string) {
+async function renderRow(
+  sourceSavingsGoalId?: string,
+  checkedAt: string | null = null,
+) {
   const line: BudgetLine = {
     id: "line-1",
     budgetId: "budget-1",
@@ -43,11 +46,14 @@ async function renderRow(sourceSavingsGoalId?: string) {
     kind: sourceSavingsGoalId === undefined ? "expense" : "income",
     recurrence: "fixed",
     isManuallyAdjusted: false,
-    checkedAt: null,
+    checkedAt,
     createdAt: "2026-11-01T00:00:00Z",
     updatedAt: "2026-11-01T00:00:00Z",
   };
-  const [section] = detailsSections([line], [], DEFAULT_FILTERS);
+  const [section] = detailsSections([line], [], {
+    ...DEFAULT_FILTERS,
+    checked: "all",
+  });
   const onPress = jest.fn();
   const onToggle = jest.fn();
   const view = await render(
@@ -123,4 +129,20 @@ it("speaks an income's nature in words and never a sign before masked digits", a
   } finally {
     useAmountVisibility.setState({ areAmountsHidden: false });
   }
+});
+
+it("shows a pointed line by its tick alone: name not struck, no « pointé » in the subtitle", async () => {
+  const { view } = await renderRow(undefined, "2026-11-02T08:00:00Z");
+
+  expect(view.getByText("Loyer")).not.toHaveStyle({
+    textDecorationLine: "line-through",
+  });
+  expect(view.getByText(/Maison/).props.children).not.toMatch(/point/i);
+  expect(view.getByRole("checkbox")).toHaveProp("accessibilityState", {
+    checked: true,
+    busy: false,
+  });
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
 });

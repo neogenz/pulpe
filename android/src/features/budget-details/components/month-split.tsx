@@ -4,98 +4,198 @@ import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import {
+  useFinancialColors,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
+import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 
 const BAR_HEIGHT = 10;
-const DOT_SIZE = 8;
+/** The paper left between the ink and what remains. */
+const JOINT_WIDTH = 2;
 
 interface MonthSplitProps {
   expenses: number;
   savings: number;
   available: number;
   currency: SupportedCurrency;
+  /** Names the expenses part where the screen says something else, as a model does. */
+  expensesLabel?: string;
+}
+
+interface MonthGauge {
+  /** The share of the track drawn in ink, 0 to 1. */
+  inkShare: number;
+  /** A month that is short: the whole track is ochre. */
+  isShort: boolean;
+  /** The income already committed, rounded; null when there is no income to share. */
+  engagedPercent: number | null;
 }
 
 /**
- * Where a month's money goes: one bar (Dépenses / Épargne / Disponible) and its
- * three-column legend — `AvailableSplit.swift`. A negative share draws nothing
- * but keeps its figure in the legend.
+ * What the gauge draws, from the same totals as the hero. The income is what is
+ * spent, saved and left: a negative `available` is the month's shortfall, and
+ * the ink is then the share of the income in what the month committed.
+ */
+export function monthGauge(
+  expenses: number,
+  savings: number,
+  available: number,
+): MonthGauge {
+  const committed = expenses + savings;
+  const income = committed + available;
+  const engagedPercent =
+    income > 0 ? Math.round((committed / income) * 100) : null;
+
+  if (available < 0) {
+    return {
+      inkShare: committed > 0 ? Math.max(income, 0) / committed : 0,
+      isShort: true,
+      engagedPercent,
+    };
+  }
+  return {
+    inkShare: income > 0 ? Math.max(committed, 0) / income : 0,
+    isShort: false,
+    engagedPercent,
+  };
+}
+
+/**
+ * Where a month's money goes, in two tones: ink for what is already committed,
+ * green for what remains, a joint of paper between them, and one legend line —
+ * `AvailableSplit.swift`. A part at zero is not cited; the line wraps under the
+ * percentage when it does not fit (large text, long German words).
  */
 export function MonthSplit({
   expenses,
   savings,
   available,
   currency,
+  expensesLabel,
 }: MonthSplitProps) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const hero = useHeroColors();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
-  const parts = [
-    { key: "expenses", amount: expenses, color: financial.expense },
-    { key: "savings", amount: savings, color: financial.savings },
-    { key: "available", amount: available, color: theme.colors.onSurface },
-  ];
+  const gauge = monthGauge(expenses, savings, available);
+  const income = expenses + savings + available;
+  const amount = (value: number) => formatAmount(value, currency);
+  const label = { color: theme.colors.onSurfaceVariant };
+  const figure = [BRAND_TYPE.legendFigure, { color: hero.ink }];
 
   return (
     <View style={styles.split}>
-      <View style={[styles.track, { backgroundColor: v2.sunk }]}>
-        {parts.map((part) => (
-          <View
-            key={part.key}
-            style={{
-              flex: Math.max(part.amount, 0),
-              backgroundColor: part.color,
-            }}
-          />
-        ))}
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={
+          gauge.isShort
+            ? t("budgets.detail.hero.split.summaryShort", {
+                income: amount(Math.max(income, 0)),
+                expenses: amount(expenses),
+                savings: amount(savings),
+                missing: amount(-available),
+              })
+            : t("budgets.detail.hero.split.summary", {
+                income: amount(income),
+                expenses: amount(expenses),
+                savings: amount(savings),
+                available: amount(available),
+              })
+        }
+        style={[
+          styles.track,
+          {
+            backgroundColor: gauge.isShort
+              ? financial.overBudget
+              : v2.gaugeRemaining,
+          },
+        ]}
+      >
+        {gauge.inkShare > 0 && (
+          <>
+            <View
+              style={{
+                width: `${gauge.inkShare * 100}%`,
+                backgroundColor: hero.ink,
+              }}
+            />
+            <View
+              style={{ width: JOINT_WIDTH, backgroundColor: hero.surface }}
+            />
+          </>
+        )}
       </View>
 
       <View style={styles.legend}>
-        {parts.map((part) => (
-          <View
-            key={part.key}
-            style={styles.column}
-            accessible
-            accessibilityLabel={`${t(`budgets.detail.hero.split.${part.key}`)} ${formatAmount(part.amount, currency)}`}
-          >
-            <View style={styles.label}>
-              <View style={[styles.dot, { backgroundColor: part.color }]} />
-              <Text
-                variant="bodySmall"
-                numberOfLines={1}
-                style={{ color: theme.colors.onSurfaceVariant }}
-              >
-                {t(`budgets.detail.hero.split.${part.key}`)}
-              </Text>
-            </View>
-            <Text
-              variant="titleSmall"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={TABULAR_DIGITS}
-            >
-              {formatAmount(part.amount, currency)}
+        {gauge.engagedPercent !== null && (
+          <Text style={[LEGEND_LABEL, label]}>
+            {t("budgets.detail.hero.split.engaged", {
+              percent: gauge.engagedPercent,
+            })
+              .split("**")
+              .map((part, index) =>
+                index % 2 === 1 ? (
+                  <Text key={index} style={figure}>
+                    {part}
+                  </Text>
+                ) : (
+                  part
+                ),
+              )}
+          </Text>
+        )}
+        <View style={styles.figures}>
+          {expenses > 0 && (
+            <Text style={[LEGEND_LABEL, label]}>
+              {expensesLabel ?? t("budgets.detail.hero.split.expenses")}{" "}
+              <Text style={figure}>{amount(expenses)}</Text>
             </Text>
-          </View>
-        ))}
+          )}
+          {expenses > 0 && savings > 0 && (
+            <Text
+              importantForAccessibility="no"
+              accessibilityElementsHidden
+              style={[LEGEND_LABEL, label]}
+            >
+              ·
+            </Text>
+          )}
+          {savings > 0 && (
+            <Text style={[LEGEND_LABEL, label]}>
+              {t("budgets.detail.hero.split.savings")}{" "}
+              <Text style={figure}>{amount(savings)}</Text>
+            </Text>
+          )}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  split: { gap: SPACING.md },
+  split: { gap: SPACING.sm },
   track: {
     flexDirection: "row",
     height: BAR_HEIGHT,
     borderRadius: RADIUS.full,
     overflow: "hidden",
   },
-  legend: { flexDirection: "row", gap: SPACING.md },
-  column: { flex: 1, gap: SPACING.xxs },
-  label: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
-  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: RADIUS.full },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: SPACING.md,
+    rowGap: SPACING.xs,
+  },
+  figures: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: SPACING.xs,
+  },
 });

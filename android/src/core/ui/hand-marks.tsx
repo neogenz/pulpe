@@ -1,0 +1,102 @@
+import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
+import { useEffect, useMemo, useState } from "react";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
+
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { HAND_MARKS } from "@/core/ui/theme";
+
+/** The tick of the `Coche` board, in its 24-unit box. */
+const TICK_PATH =
+  "M5.6 12.7 C7 14 8.6 16 9.9 18.4 C12.2 13.4 15.3 9.2 19.4 5.6";
+const BOX = 24;
+/** The ring is already fading when the pen starts, as on iOS. */
+const TRACE_DELAY_MS = 80;
+const TRACE_MS = 220;
+
+/**
+ * How much of the stroke the pen has drawn, 0 to 1. Driven from JS, one frame
+ * at a time for a fifth of a second, rather than by Reanimated: its worklets
+ * runtime cannot load in a test, and with it every spec that lists a row. With
+ * the system's animations off (the setting Reduce Motion reads on Android) the
+ * tick appears at once.
+ */
+function useTraceProgress(isTraced: boolean) {
+  const [progress, setProgress] = useState(isTraced ? 0 : 1);
+
+  useEffect(() => {
+    if (!isTraced) return;
+    let isCancelled = false;
+    let frame = 0;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => true)
+      .then((isReduced) => {
+        if (isCancelled) return;
+        if (isReduced) {
+          setProgress(1);
+          return;
+        }
+        let startedAt: number | undefined;
+        const step = (now: number) => {
+          startedAt ??= now + TRACE_DELAY_MS;
+          const elapsed = Math.min((now - startedAt) / TRACE_MS, 1);
+          setProgress(Math.max(elapsed, 0));
+          if (elapsed < 1) frame = requestAnimationFrame(step);
+        };
+        frame = requestAnimationFrame(step);
+      });
+    return () => {
+      isCancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [isTraced]);
+
+  return progress;
+}
+
+interface HandTickProps {
+  size?: number;
+  /** Trace the stroke as it appears; a tick that was already there just shows. */
+  isTraced?: boolean;
+}
+
+/**
+ * The mark of a pointed row: one stroke drawn by hand, alone, with no ring or
+ * disc behind it. A fixed path rather than a wobble, so iOS draws the same
+ * line. Hidden from TalkBack: the checkbox around it says « Pointé ».
+ */
+export function HandTick({
+  size = HAND_MARKS.tickSize,
+  isTraced = false,
+}: HandTickProps) {
+  const v2 = useV2Colors();
+  const path = useMemo(() => Skia.Path.MakeFromSVGString(TICK_PATH), []);
+  const end = useTraceProgress(isTraced);
+
+  if (path === null) return null;
+  const scale = size / BOX;
+
+  return (
+    <View
+      testID="hand-tick"
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{ width: size, height: size }}
+    >
+      <Canvas style={StyleSheet.absoluteFill}>
+        <Group transform={[{ scale }]}>
+          <Path
+            path={path}
+            style="stroke"
+            strokeWidth={HAND_MARKS.lineWidth / scale}
+            strokeCap="round"
+            strokeJoin="round"
+            color={v2.handMark}
+            start={0}
+            end={end}
+          />
+        </Group>
+      </Canvas>
+    </View>
+  );
+}

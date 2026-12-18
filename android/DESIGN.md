@@ -96,13 +96,27 @@ title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`
 
 On a budget, the pointing control (`PointCircle`) takes the disc's place, the same circle as iOS:
 to point, an empty `pointRing` circle, never tinted by the row's nature, so it reads as a box to
-tick; pointed, a filled primary disc with a check, and the name struck through. The circle is 28,
-the target Material's 48.
+tick; pointed, the ring gives way to a hand-drawn tick alone (`HandTick`, in `handMark` ink, no
+ring and no disc), and the name keeps its ink, neither struck nor dimmed — the tick says it. The
+row's subtitle never repeats « pointé ». The tick is one fixed path from the `Coche` board, drawn
+by Skia in a 24-unit box at 26dp with a 2dp round pen (`HAND_MARKS`), traced once when a tap
+points the row and drawn at once when the system's animations are off or the row scrolls in
+already pointed. It is hidden from TalkBack: the checkbox's « Pointé · nom » speaks for it. The
+circle is 28, the target Material's 48.
 
 Dragging a row to the right is the second path to the same toggle (`SwipeToPoint`): past its
 threshold, letting go points the row — or takes the pointing back — and it springs home, nothing
 left uncovered to tap. The circle is never disabled while a pointing is in flight, since the server
 flips whatever it holds; only a bounce under 300 ms is dropped.
+
+The month's gauge (`MonthSplit`, under the budget's figure) is two tones, not three parts: a
+10dp bar with straight joints, ink for what is committed (expenses plus savings, over the income),
+`gaugeRemaining` green (`#AAEC96`, dark `#3E8E52`) for what remains, a 2dp joint in the colour
+of the surface between them. A month that is short turns the whole track ochre and the ink is the
+income's share of what is committed. One legend line sits under it — « 79 % engagé », then
+« Dépenses 4’094.80 · Épargne 1’088 », a part at zero not cited — and it wraps under the
+percentage when it does not fit (large text, long German words). The bar reads as one image,
+with the income first.
 
 A row that opens something carries no chevron: the disclosure mark is UIKit's table-view idiom,
 and a Material list says "tap me" with its ripple. A section's link is a Material text button.

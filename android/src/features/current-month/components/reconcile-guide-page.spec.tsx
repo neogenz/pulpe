@@ -188,6 +188,8 @@ it("ends the last scene on the checked expense, then the verdict, its question a
   expect(
     within(scene).queryByText("home.reconcile.guide.sample.question", hidden),
   ).toBeNull();
+  // The same hand-drawn tick as a pointed row, not a redrawn green disc.
+  expect(within(scene).getByTestId("hand-tick", hidden)).toBeTruthy();
   expect(
     within(scene)
       .getAllByText(/sample\.(expense|matched)$/, hidden)

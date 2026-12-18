@@ -168,6 +168,10 @@ export const V2_COLORS = {
     coral: "#C45028",
     pointRing: "#8F877C",
     ink3: "#77706A",
+    /** The pen of the hand-drawn tick of a pointed row. */
+    handMark: "#0E3A1C",
+    /** What is left of the month in the two-tone gauge. */
+    gaugeRemaining: "#AAEC96",
     line: "#E6E2DA",
     line2: "#CFC8BC",
   },
@@ -179,6 +183,8 @@ export const V2_COLORS = {
     coral: "#E8825A",
     pointRing: "#8A837A",
     ink3: "#A39C94",
+    handMark: "#CFE8D6",
+    gaugeRemaining: "#3E8E52",
     line: "#3A3733",
     line2: "#4A4640",
   },
@@ -262,6 +268,16 @@ export const TINT_ALPHA = { subtle: "14", surface: "1F", icon: "26" } as const;
  * call made once, in one file, against nothing.
  */
 export const ICON_SIZE = { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 } as const;
+
+/** The words of a legend, in the system face, around its Poppins figures. */
+export const LEGEND_LABEL = { fontSize: 13, lineHeight: 18 } as const;
+
+/** The pen of the hand-drawn marks, from the validated `Coche` board. */
+export const HAND_MARKS = {
+  /** The tick, drawn a little smaller than the 28dp ring it replaces. */
+  tickSize: 26,
+  lineWidth: 2,
+} as const;
 
 /**
  * The only two opacities allowed to dim anything, and neither dims text that

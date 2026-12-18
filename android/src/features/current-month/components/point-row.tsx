@@ -60,14 +60,7 @@ export function PointRow({
           <Text
             variant="titleMedium"
             numberOfLines={1}
-            style={[
-              {
-                color: isPointed
-                  ? theme.colors.onSurfaceVariant
-                  : theme.colors.onSurface,
-              },
-              isPointed && styles.struck,
-            ]}
+            style={{ color: theme.colors.onSurface }}
           >
             {title}
           </Text>
@@ -116,5 +109,4 @@ const styles = StyleSheet.create({
     paddingLeft: SPACING.xs,
   },
   text: { flex: 1, gap: SPACING.xxs },
-  struck: { textDecorationLine: "line-through" },
 });

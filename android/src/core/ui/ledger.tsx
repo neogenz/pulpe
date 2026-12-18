@@ -76,8 +76,6 @@ interface LedgerRowProps {
   trailing?: ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
-  /** Pointed: the title struck through, the row receding without fading. */
-  isStruck?: boolean;
   /** Mid-request: the row steps back until the server answers. */
   isPending?: boolean;
   accessibilityLabel?: string;
@@ -100,7 +98,6 @@ export function LedgerRow({
   trailing,
   onPress,
   onLongPress,
-  isStruck = false,
   isPending = false,
   accessibilityLabel,
   accessibilityHint,
@@ -117,14 +114,7 @@ export function LedgerRow({
         <Text
           variant="titleMedium"
           numberOfLines={wrapsTitle ? undefined : 1}
-          style={[
-            {
-              color: isStruck
-                ? theme.colors.onSurfaceVariant
-                : theme.colors.onSurface,
-            },
-            isStruck && styles.struck,
-          ]}
+          style={{ color: theme.colors.onSurface }}
         >
           {title}
         </Text>
@@ -201,7 +191,6 @@ const styles = StyleSheet.create({
   leading: { width: ROW.disc, alignItems: "center" },
   text: { flex: 1, gap: SPACING.xxs },
   trailing: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
-  struck: { textDecorationLine: "line-through" },
   pending: { opacity: EMPHASIS.pending },
   segment: {
     marginHorizontal: SPACING.md,

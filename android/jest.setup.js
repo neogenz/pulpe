@@ -37,3 +37,27 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
   });
   return { __esModule: true, default: Swipeable };
 });
+
+/**
+ * Skia draws on a native canvas no JS test environment has. A pointed row
+ * draws its tick with it, so every spec that lists rows would need its own
+ * stand-in: the canvas renders as an empty view and the path as a plain object.
+ * A spec that mocks Skia itself keeps its own, which takes precedence.
+ */
+jest.mock("@shopify/react-native-skia", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  const Nothing = () => null;
+  return {
+    __esModule: true,
+    Canvas: (props) => createElement(View, { style: props.style }),
+    Group: Nothing,
+    Path: Nothing,
+    Skia: {
+      Path: {
+        MakeFromSVGString: (svg) => ({ svg }),
+        Make: () => ({ addArc: () => undefined }),
+      },
+    },
+  };
+});

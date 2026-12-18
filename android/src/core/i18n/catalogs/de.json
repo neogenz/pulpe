@@ -122,9 +122,11 @@
         "rolloverEstimated": "Mit dem Übertrag aus %{month}, geschätzt auf %{amount}",
         "viewPrevious": "Vorheriges Budget anzeigen",
         "split": {
+          "engaged": "**%{percent} %** gebunden",
           "expenses": "Ausgaben",
           "savings": "Sparen",
-          "available": "Verfügbar"
+          "summary": "Von %{income}: Ausgaben %{expenses}, Sparen %{savings}, verfügbar %{available}",
+          "summaryShort": "Von %{income}: Ausgaben %{expenses}, Sparen %{savings}, es fehlen %{missing}"
         }
       },
       "inEnvelope": "In der Planung %{name}",
@@ -160,7 +162,6 @@
           "other": "%{range} · beginnt in %{count} Tagen"
         }
       },
-      "pointed": "abgehakt",
       "withdrawal": "Aus deinem Ersparten geholt",
       "row": {
         "remaining": "%{amount} übrig",

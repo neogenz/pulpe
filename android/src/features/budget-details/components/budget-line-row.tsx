@@ -64,7 +64,7 @@ export function BudgetLineRow({
           : financial.expense;
   const { line, consumed } = item;
   // Consumption speaks first (« Reste 188.50 »); an untouched line names where
-  // it comes from instead, then whether it is pointed.
+  // it comes from instead.
   const fact =
     line.spreadGroupId != null
       ? t("budgets.detail.spread")
@@ -79,7 +79,7 @@ export function BudgetLineRow({
             : recurrenceLabel(t, line.recurrence);
   const subtitle =
     consumed === null
-      ? [fact, item.isChecked ? t("budgets.detail.pointed") : null, tagSummary]
+      ? [fact, tagSummary]
       : [
           t(`budgets.detail.row.${consumed.kind}`, {
             amount: formatCurrency(Math.abs(consumed.amount), currency),
@@ -151,10 +151,7 @@ export function BudgetLineRow({
               <Text
                 variant="titleMedium"
                 numberOfLines={stacksAmount ? undefined : 2}
-                style={[
-                  { color: item.isChecked ? muted : theme.colors.onSurface },
-                  item.isChecked && styles.struck,
-                ]}
+                style={{ color: theme.colors.onSurface }}
               >
                 {line.name}
               </Text>
@@ -201,7 +198,6 @@ const styles = StyleSheet.create({
     width: TOUCH_TARGET,
     alignItems: "center",
   },
-  struck: { textDecorationLine: "line-through" },
   labels: { flex: 1, gap: SPACING.xxs, paddingVertical: SPACING.sm },
   // The row's gap is shaved for the disc's touch target; the amount takes the
   // shave back, or a long name ellipsized 6dp from it and the two read as one.

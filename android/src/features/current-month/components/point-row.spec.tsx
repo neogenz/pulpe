@@ -8,14 +8,14 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 
-async function renderRow(isIncome?: boolean) {
+async function renderRow(isIncome?: boolean, isPointed = false) {
   return render(
     <PaperProvider>
       <PointRow
         title="Remboursement"
         amount="42.00 CHF"
         isIncome={isIncome}
-        isPointed={false}
+        isPointed={isPointed}
         isSyncing={false}
         onToggle={jest.fn()}
         onOpen={jest.fn()}
@@ -36,4 +36,16 @@ it("leaves an outflow unsigned", async () => {
 
   expect(view.getByText("42.00 CHF")).toBeTruthy();
   expect(view.queryByText("+42.00 CHF")).toBeNull();
+});
+
+// The tick says « pointé »: the name keeps its ink and is never struck through.
+it("keeps a pointed row's name readable, with a tick and no strike", async () => {
+  const view = await renderRow(false, true);
+
+  expect(view.getByText("Remboursement")).not.toHaveStyle({
+    textDecorationLine: "line-through",
+  });
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
 });

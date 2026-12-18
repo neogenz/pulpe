@@ -4,6 +4,7 @@ import {
   elevationLadder,
   pulpeDarkTheme,
   pulpeLightTheme,
+  V2_COLORS,
 } from "./theme";
 
 describe("elevationLadder", () => {
@@ -80,5 +81,17 @@ describe("Poppins", () => {
   it("paints the paper of the boards, light and dark", () => {
     expect(pulpeLightTheme.colors.background).toBe("#F7F6F3");
     expect(pulpeDarkTheme.colors.background).toBe("#121611");
+  });
+});
+
+describe("the marks of the feutre boards", () => {
+  it("draw the tick in forest ink, pale in the dark", () => {
+    expect(V2_COLORS.light.handMark).toBe("#0E3A1C");
+    expect(V2_COLORS.dark.handMark).toBe("#CFE8D6");
+  });
+
+  it("fill what remains of the month's gauge in green, deeper in the dark", () => {
+    expect(V2_COLORS.light.gaugeRemaining).toBe("#AAEC96");
+    expect(V2_COLORS.dark.gaugeRemaining).toBe("#3E8E52");
   });
 });
