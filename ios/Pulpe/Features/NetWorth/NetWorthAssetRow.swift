@@ -46,6 +46,11 @@ enum NetWorthDefaultAccount {
     }
 
     /// Only an account that is not the default has the entry: the badge takes the role off.
+    static func menuOffersDefault(hasAction: Bool, isDefault: Bool) -> Bool { hasAction && !isDefault }
+
+    /// Read before archiving, which clears the setting server-side: « Annuler » needs it to give the role back.
+    static func wasDefault(_ asset: Asset, defaultId: String?) -> Bool { asset.id == defaultId }
+
     static var menuTitle: String { AppLocale.string("Utiliser par défaut…") }
 
     /// « Annuler » after archiving: unarchives, and gives the default role back (archiving cleared it
@@ -198,7 +203,10 @@ struct NetWorthAssetRow: View {
     private func menu(_ actions: NetWorthAssetActions) -> some View {
         Menu {
             let entries = asset.rowMenuEntries(
-                offersDefault: actions.toggleDefault != nil && !isDefault, offersTransfer: actions.transfer != nil
+                offersDefault: NetWorthDefaultAccount.menuOffersDefault(
+                    hasAction: actions.toggleDefault != nil, isDefault: isDefault
+                ),
+                offersTransfer: actions.transfer != nil
             )
             ForEach(entries, id: \.self) { entry in
                 menuButton(entry, actions)

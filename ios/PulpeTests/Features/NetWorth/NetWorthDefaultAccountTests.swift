@@ -42,6 +42,21 @@ struct NetWorthDefaultAccountTests {
         #expect(NetWorthDefaultAccount.menuTitle == "Utiliser par défaut…")
     }
 
+    @Test("CA28: the menu offers « Utiliser par défaut… » to an account that is not the default, never « Ne plus… »")
+    func ca28_menuEntryFollowsTheRole() {
+        #expect(NetWorthDefaultAccount.menuOffersDefault(hasAction: true, isDefault: false))
+        #expect(!NetWorthDefaultAccount.menuOffersDefault(hasAction: true, isDefault: true))
+        #expect(!NetWorthDefaultAccount.menuOffersDefault(hasAction: false, isDefault: false))
+        #expect(Self.revolut.rowMenuEntries(offersDefault: true).contains(.toggleDefault))
+    }
+
+    @Test("CA32: archiving remembers the role only for the default account")
+    func ca32_wasDefaultCapture() {
+        #expect(NetWorthDefaultAccount.wasDefault(Self.checking, defaultId: "checking"))
+        #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: "checking"))
+        #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: nil))
+    }
+
     @Test("CA29, CA30: the sheet takes the account for « set » and clears it for « unset »")
     func ca29_toggle() {
         #expect(DefaultAccountMode.set.setting(for: Self.revolut) == "revolut")

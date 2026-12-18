@@ -330,7 +330,7 @@ extension NetWorthView {
             }
             return
         }
-        let wasDefault = userSettingsStore.defaultAccountId == asset.id
+        let wasDefault = NetWorthDefaultAccount.wasDefault(asset, defaultId: userSettingsStore.defaultAccountId)
         run {
             try await store.setArchived(id: asset.id, true)
             await userSettingsStore.forceRefresh()

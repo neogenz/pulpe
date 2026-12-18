@@ -185,6 +185,20 @@ extension ReconcileCompareStepView {
         }
     }
 
+    /// The buttons under the rows: before any check « Aucun … ne correspond » stands alone; once a row was checked
+    /// « Continuer » is the only filled button and the dismiss turns into a text button, and at a zero gap only the
+    /// filled « C'est bon, pareil des deux côtés » is left.
+    enum SuggestionsActions: Equatable {
+        case dismissOnly
+        case continueAndDismiss
+        case sameBothSides
+
+        static func of(hasTouched: Bool, gap: Decimal) -> Self {
+            guard hasTouched else { return .dismissOnly }
+            return gap == 0 ? .sameBothSides : .continueAndDismiss
+        }
+    }
+
     /// Once a row was tapped, a button leaves the list for the screen the figures call for: « Continuer » while a
     /// gap remains, « C'est bon, pareil des deux côtés » at zero. Before any tap the buttons are the first ones.
     @ViewBuilder
@@ -193,19 +207,20 @@ extension ReconcileCompareStepView {
         let leaveList = {
             withAnimation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseOut) { flow.dismissSuggestions() }
         }
-        if !flow.hasTouched {
+        let actions = SuggestionsActions.of(hasTouched: flow.hasTouched, gap: comparison.gap)
+        if actions == .dismissOnly {
             Button(dismiss, action: leaveList)
                 .disabled(flow.isChecking)
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("reconcileDismissSuggestions")
         } else {
-            let title = comparison.gap == 0
+            let title = actions == .sameBothSides
                 ? AppLocale.string("C'est bon, pareil des deux côtés") : AppLocale.string("Continuer")
             Button(title, action: leaveList)
                 .disabled(flow.isBusy)
                 .primaryButtonStyle(isEnabled: !flow.isBusy)
                 .accessibilityIdentifier("reconcileContinue")
-            if comparison.gap != 0 {
+            if actions == .continueAndDismiss {
                 Button(dismiss, action: leaveList)
                     .disabled(flow.isBusy)
                     .tertiaryButtonStyle()
