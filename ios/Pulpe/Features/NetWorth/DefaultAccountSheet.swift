@@ -47,6 +47,17 @@ struct DefaultAccountSheet: View {
     private var timeline: ReconcileGuideTimeline { .init(isPlaying: isPlaying, reduceMotion: reduceMotion) }
 
     var body: some View {
+        // Scrolls once the largest text sizes make it taller than the screen, so « Annuler » stays reachable.
+        ScrollView {
+            content
+                .padding(DesignTokens.Spacing.lg)
+                .intrinsicSheetPresentation()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onAppear { isPlaying = true }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
             Text("Compte par défaut")
                 .font(PulpeTypography.stepTitle)
@@ -67,9 +78,6 @@ struct DefaultAccountSheet: View {
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("defaultAccountCancel")
         }
-        .padding(DesignTokens.Spacing.lg)
-        .intrinsicSheetPresentation()
-        .onAppear { isPlaying = true }
     }
 
     /// Decorative: the text below says the same thing.
