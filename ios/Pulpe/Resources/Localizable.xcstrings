@@ -22897,7 +22897,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Riavvia l'animazione"
+            "value" : "Riproduci di nuovo l'animazione"
           }
         }
       }
@@ -43422,7 +43422,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Va bene, uguale da entrambe le parti"
+            "value" : "Va bene, uguale da entrambi i lati"
           }
         }
       }

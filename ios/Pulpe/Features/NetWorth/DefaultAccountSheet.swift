@@ -89,7 +89,7 @@ struct DefaultAccountSheet: View {
             }
             .overlay(
                 RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button)
-                    .stroke(Color.pulpePrimary, lineWidth: 2)
+                    .stroke(Color.pulpePrimary, lineWidth: DesignTokens.BorderWidth.thick)
                     .opacity(timeline.isSettled ? 1 : 0)
                     .animation(timeline.animation(at: 2), value: timeline.isPlaying)
             )
@@ -97,7 +97,8 @@ struct DefaultAccountSheet: View {
         .padding(DesignTokens.Spacing.lg)
         .background(Color.surfaceContainerLowest, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md))
         .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md).stroke(Color.outlineVariant, lineWidth: 1)
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
+                .stroke(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
         )
         .accessibilityHidden(true)
     }
@@ -114,7 +115,7 @@ struct DefaultAccountSheet: View {
             .padding(.horizontal, DesignTokens.Spacing.md)
             .overlay(
                 RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button)
-                .stroke(Color.outlineVariant, lineWidth: 1)
+                .stroke(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
             )
     }
 }
