@@ -13,40 +13,6 @@ extension ReconcileAccountsFlow {
 
     var hasTouched: Bool { !touched.isEmpty }
 
-    /// Sends the check, or the uncheck of a row already checked, that `beginCheck(at:)` started through the
-    /// screen that opened me: the month's items move the balance the screen already reads. `false` when
-    /// refused, the row back as it was.
-    func check(
-        _ suggestion: Suggestion, checked: Bool = true, realizedBalance: Decimal,
-        reloadSeparated: () async -> [Asset]? = { nil },
-        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
-        using toggle: () async -> Bool
-    ) async -> Bool {
-        guard isChecking else { return false }
-        defer { isChecking = false }
-        onList = true
-        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
-        let isFirstTouch = !touched.contains { $0.suggestion.id == suggestion.id }
-        if isFirstTouch { touched.append(Touched(suggestion: suggestion, index: pendingIndex, isChecked: !checked)) }
-        guard await toggle() else {
-            // A refused first tap touched nothing: the footer must not read as « a line was checked ».
-            if isFirstTouch { touched.removeAll { $0.suggestion.id == suggestion.id } }
-            return false
-        }
-        if let position = touched.firstIndex(where: { $0.suggestion.id == suggestion.id }) {
-            touched[position].isChecked = checked
-        }
-        await reloadSeparatedValues(using: reloadSeparated)
-        if suggestion.earlierMonth != nil {
-            if checked { forgetEarlier(suggestion.target) }
-            await loadEarlier(using: reloadEarlier)
-        }
-        if beforeChecks?.compared == nil {
-            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
-        }
-        return true
-    }
-
     /// The ranked suggestions where each touched row keeps its place and the others fill the remaining
     /// ones in their order, without duplicates.
     static func suggestionList(ranked: [Suggestion], touched: [Suggestion], places: [Int]) -> [Suggestion] {

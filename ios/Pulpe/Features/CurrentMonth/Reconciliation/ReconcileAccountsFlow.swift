@@ -204,14 +204,6 @@ final class ReconcileAccountsFlow {
         return (ownAccounts ?? []).filter { !taken.contains($0.id) }
     }
 
-    /// The free rows to remember for next time: names and sides.
-    var freeAccountEntries: [ReconcileFreeAccountsStore.Entry] {
-        accounts.filter { assetIds[$0.id] == nil }.compactMap {
-            let name = String($0.label.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-            return name.isEmpty ? nil : .init(name: name, isOwed: $0.isOwed)
-        }
-    }
-
     var linkPlan: LinkPlan {
         guard let ownAccounts else { return LinkPlan() }
         var plan = LinkPlan()
@@ -272,7 +264,7 @@ final class ReconcileAccountsFlow {
     // MARK: - Comparison
 
     /// One check at a time, from the tap that fills its circle to the store's answer.
-    var isChecking = false
+    private(set) var isChecking = false
     /// « Aucune … ne correspond » was tapped in this comparison.
     private(set) var isDismissed = false
     /// The figures at this comparison's first check: « trouvés » counts from the compared one, and the
@@ -283,13 +275,13 @@ final class ReconcileAccountsFlow {
         let realized: Decimal
     }
 
-    var beforeChecks: BeforeChecks?
+    private(set) var beforeChecks: BeforeChecks?
     /// Rows tapped in this comparison, each with the place it held at its first tap.
-    var touched: [Touched] = []
+    private(set) var touched: [Touched] = []
     /// The place the tapped row held in the list, kept if this tap is its first.
-    var pendingIndex = 0
+    private(set) var pendingIndex = 0
     /// A row was checked or unchecked: only a button leaves the list from then on.
-    var onList = false
+    private(set) var onList = false
     /// « Voir les autres » was tapped: the rest of the month's items to check join the suggestions.
     private(set) var isShowingOthers = false
 
@@ -443,22 +435,38 @@ extension ReconcileAccountsFlow {
         return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
     }
 
-    // MARK: - Draft
-
-    /// Everything typed so far, to reopen on after a lock rebuilt the screen.
-    struct Draft: Equatable {
-        let budgetId: String
-        let accounts: [AccountReconciliation.Account]
-        let assetIds: [AccountReconciliation.Account.ID: String]
-        var chosenSeparatedIds: Set<String> = []
-    }
-
-    /// `nil` once finished: a completed reconciliation leaves nothing to reopen.
-    var draft: Draft? {
-        guard !isCompleted else { return nil }
-        return Draft(
-            budgetId: budgetId, accounts: accounts, assetIds: assetIds, chosenSeparatedIds: chosenSeparatedIds
-        )
+    /// Sends the check, or the uncheck of a row already checked, that `beginCheck(at:)` started through the
+    /// screen that opened me: the month's items move the balance the screen already reads. `false` when
+    /// refused, the row back as it was.
+    func check(
+        _ suggestion: Suggestion, checked: Bool = true, realizedBalance: Decimal,
+        reloadSeparated: () async -> [Asset]? = { nil },
+        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
+        using toggle: () async -> Bool
+    ) async -> Bool {
+        guard isChecking else { return false }
+        defer { isChecking = false }
+        onList = true
+        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
+        let isFirstTouch = !touched.contains { $0.suggestion.id == suggestion.id }
+        if isFirstTouch { touched.append(Touched(suggestion: suggestion, index: pendingIndex, isChecked: !checked)) }
+        guard await toggle() else {
+            // A refused first tap touched nothing: the footer must not read as « a line was checked ».
+            if isFirstTouch { touched.removeAll { $0.suggestion.id == suggestion.id } }
+            return false
+        }
+        if let position = touched.firstIndex(where: { $0.suggestion.id == suggestion.id }) {
+            touched[position].isChecked = checked
+        }
+        await reloadSeparatedValues(using: reloadSeparated)
+        if suggestion.earlierMonth != nil {
+            if checked { forgetEarlier(suggestion.target) }
+            await loadEarlier(using: reloadEarlier)
+        }
+        if beforeChecks?.compared == nil {
+            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
+        }
+        return true
     }
 }
 
