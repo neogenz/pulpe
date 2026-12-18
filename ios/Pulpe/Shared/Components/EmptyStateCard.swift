@@ -1,11 +1,11 @@
 import SwiftUI
 
 /// The empty state of a root page that keeps its header (V2 `empty` on a white card): a pale-green
-/// disc, a title, one sentence and one action, centered in a surface card.
+/// disc, a title, an optional sentence and one action, centered in a surface card.
 struct EmptyStateCard: View {
     let systemImage: String
     let title: String
-    let message: String
+    var message: String?
     let actionTitle: String
     let action: () -> Void
 
@@ -20,9 +20,11 @@ struct EmptyStateCard: View {
             Text(title)
                 .font(PulpeTypography.statusTitle)
                 .foregroundStyle(Color.textPrimary)
-            Text(message)
-                .font(PulpeTypography.bannerText)
-                .foregroundStyle(Color.textSecondary)
+            if let message {
+                Text(message)
+                    .font(PulpeTypography.bannerText)
+                    .foregroundStyle(Color.textSecondary)
+            }
             Button(actionTitle, action: action)
                 .primaryButtonStyle(size: .small)
                 .padding(.top, DesignTokens.Spacing.sm)

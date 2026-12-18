@@ -183,6 +183,7 @@ struct BudgetGoalSpreadUITestHarness: View {
     private let routeService: BudgetGoalSpreadUITestService
     private let savingsGoalService: SavingsGoalIntervalUITestService
     @State private var appState: AppState
+    @State private var uiPreferences = UIPreferencesState()
     @State private var savingsGoalStore: SavingsGoalStore
     @State private var userSettingsStore = UserSettingsStore()
     @State private var currentMonthStore = CurrentMonthStore()
@@ -320,6 +321,7 @@ struct BudgetGoalSpreadUITestHarness: View {
         .environment(\.dynamicTypeSize, dynamicTypeSize)
         .preferredColorScheme(preferredColorScheme)
         .environment(appState)
+        .environment(uiPreferences)
         .environment(userSettingsStore)
         .environment(currentMonthStore)
         .environment(budgetListStore)

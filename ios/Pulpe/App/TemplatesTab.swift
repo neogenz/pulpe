@@ -16,16 +16,19 @@ struct TemplatesTab: View {
                         .ignoresForeignKeyboardInset()
                 } detail: {
                     NavigationStack(path: $state.templatePath) {
-                        if let selectedTemplateId {
-                            TemplateDetailsView(templateId: selectedTemplateId)
-                                .id(selectedTemplateId)
-                                .accessibilityIdentifier("templateDetailsRoot")
-                                .ignoresForeignKeyboardInset()
-                        } else {
-                            ContentUnavailableView("Choisis un modèle", systemImage: "doc.on.doc")
-                                .pulpeBackground()
-                                .ignoresForeignKeyboardInset()
+                        Group {
+                            if let selectedTemplateId {
+                                TemplateDetailsView(templateId: selectedTemplateId)
+                                    .id(selectedTemplateId)
+                                    .accessibilityIdentifier("templateDetailsRoot")
+                                    .ignoresForeignKeyboardInset()
+                            } else {
+                                ContentUnavailableView("Choisis un modèle", systemImage: "doc.on.doc")
+                                    .pulpeBackground()
+                                    .ignoresForeignKeyboardInset()
+                            }
                         }
+                        .accountDestination()
                     }
                 }
             } else {
@@ -44,6 +47,7 @@ struct TemplatesTab: View {
                                     .onAppear { selectedTemplateId = templateId }
                             }
                         }
+                        .accountDestination()
                 }
             }
         }

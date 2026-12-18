@@ -35,6 +35,13 @@ struct TemplateListView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The page states its name in its own header.
         .toolbar(removing: .title)
+        .toolbar {
+            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
+            if !viewModel.templates.isEmpty {
+                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
+                    .sharedBackgroundHiddenWhereAvailable()
+            }
+        }
         .pulpeBackground()
         .sheet(isPresented: $showCreateTemplate) {
             CreateTemplateView { template in
@@ -71,11 +78,7 @@ struct TemplateListView: View {
     }
 
     private var header: some View {
-        PageHeader(
-            title: AppLocale.string("Modèles"),
-            subtitle: AppLocale.string("Le point de départ de chaque nouveau mois")
-        )
-        .padding(.top, DesignTokens.Spacing.sm)
+        PageHeader(title: AppLocale.string("Modèles"))
     }
 
     // MARK: - Empty
@@ -87,7 +90,6 @@ struct TemplateListView: View {
                 EmptyStateCard(
                     systemImage: "doc.text",
                     title: AppLocale.string("Pas encore de modèle"),
-                    message: AppLocale.string("Crée-en un pour préparer tes prochains budgets plus vite."),
                     actionTitle: AppLocale.string("Créer un modèle")
                 ) { showCreateTemplate = true }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -116,7 +118,7 @@ struct TemplateListView: View {
                     count: viewModel.templates.count,
                     limit: AppConfiguration.maxTemplates
                 ))
-                .font(PulpeTypography.caption)
+                .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
                 .padding(.horizontal, DesignTokens.Spacing.xl)
 
@@ -169,18 +171,11 @@ private struct TemplateListSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.mediumTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
+                SkeletonShape(
+                    width: DesignTokens.Skeleton.mediumTextWidth,
+                    height: DesignTokens.Spacing.sectionGap
+                )
                 .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.top, DesignTokens.Spacing.sm)
 
                 VStack(spacing: DesignTokens.Spacing.none) {
                     ForEach(0..<3, id: \.self) { index in
@@ -265,12 +260,10 @@ struct TemplateRow: View {
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
-                if let subtitle = template.subtitle(lineCount: summary?.lineCount) {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                }
+                subtitle
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -294,6 +287,26 @@ struct TemplateRow: View {
         }
         .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
         .frame(minHeight: DesignTokens.ListRow.minHeight)
+    }
+
+    /// The default model wears its flag as a tag (V2 `.p-def`), then its line count.
+    @ViewBuilder
+    private var subtitle: some View {
+        if template.isDefaultTemplate {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                Text("Par défaut")
+                    .font(PulpeTypography.captionSemibold)
+                    .foregroundStyle(Color.accentInk)
+                    .padding(.horizontal, DesignTokens.Spacing.sm)
+                    .padding(.vertical, DesignTokens.Spacing.xxs)
+                    .background(Color.accentWash, in: Capsule())
+                if let lineCount = summary?.lineCount {
+                    Text("\(lineCount) lignes")
+                }
+            }
+        } else if let subtitle = template.subtitle(lineCount: summary?.lineCount) {
+            Text(subtitle)
+        }
     }
 }
 
@@ -344,7 +357,8 @@ final class TemplateListViewModel {
                 try await DesignTokens.Animation.ensureMinimumSkeletonTime(since: loadStart)
             }
 
-            templates = fetched
+            // The default model leads; the others keep the order the server gives.
+            templates = fetched.filter(\.isDefaultTemplate) + fetched.filter { !$0.isDefaultTemplate }
             summaries = fetchedSummaries
             lastLoadTime = Date()
         } catch is CancellationError {

@@ -64,6 +64,10 @@ extension Color {
     /// Light #ECEAE4, dark #2A2826.
     static let sunk = Color(light: Color(hex: 0xECEAE4), dark: Color(hex: 0x2A2826))
 
+    /// A cell lifted out of a recessed grid (V2 `.p-cell.now`, `.p-cell.next`): white by day,
+    /// the line colour by night, where a card colour would sink back into the `sunk` cells.
+    static let raisedCell = Color(light: .white, dark: Color(hex: 0x3A3733))
+
     // MARK: - Surface (V2: card = white, canvas = bg, sheet, sunk — ios/DESIGN.md §2)
 
     static let surface = Color(light: .white, dark: Color(hex: 0x1A1816))

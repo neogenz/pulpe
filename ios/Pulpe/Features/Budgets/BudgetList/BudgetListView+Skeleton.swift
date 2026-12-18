@@ -30,50 +30,28 @@ struct BudgetListSkeletonView: View {
         .accessibilityLabel("Chargement des budgets")
     }
 
-    /// The page title, the year segments and the recap card, as `yearHeader` lays them out.
+    /// The page title, the year segments and the twelve cells, as `yearHeader` and `yearGrid`
+    /// lay them out.
     private var heroZone: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            pageHeaderSkeleton
+            SkeletonShape(width: DesignTokens.Skeleton.mediumTextWidth, height: DesignTokens.Spacing.sectionGap)
+                .padding(.horizontal, DesignTokens.Spacing.xl - DesignTokens.Spacing.lg)
             SkeletonShape(height: DesignTokens.TapTarget.minimum, cornerRadius: DesignTokens.CornerRadius.button)
-            yearRecapSkeleton
-                .padding(DesignTokens.Spacing.xl)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pulpeSurfaceCard()
+            Grid(horizontalSpacing: DesignTokens.YearGrid.gap, verticalSpacing: DesignTokens.YearGrid.gap) {
+                ForEach(0..<3, id: \.self) { _ in
+                    GridRow {
+                        ForEach(0..<DesignTokens.YearGrid.columns, id: \.self) { _ in
+                            SkeletonShape(
+                                height: DesignTokens.YearGrid.cellMinHeight,
+                                cornerRadius: DesignTokens.CornerRadius.inset
+                            )
+                        }
+                    }
+                }
+            }
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.top, DesignTokens.Spacing.sm)
-    }
-
-    /// `PageHeader`: title over subtitle, on the page's own `xl` margin (`yearHeader` pulls it
-    /// back by `lg` first).
-    private var pageHeaderSkeleton: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            SkeletonShape(width: DesignTokens.Skeleton.mediumTextWidth, height: DesignTokens.Spacing.sectionGap)
-            SkeletonShape(width: DesignTokens.Skeleton.longTextWidth, height: DesignTokens.Spacing.md)
-        }
-        .padding(.horizontal, DesignTokens.Spacing.xl - DesignTokens.Spacing.lg)
-    }
-
-    /// `YearRecapCard`: eyebrow over the display figure, then the sentence.
-    private var yearRecapSkeleton: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.shortTextWidth,
-                    height: DesignTokens.Spacing.md
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.longTextWidth,
-                    height: DesignTokens.Spacing.sectionGap
-                )
-            }
-
-            SkeletonShape(
-                width: DesignTokens.Skeleton.extraLongTextWidth,
-                height: DesignTokens.Skeleton.lineHeight
-            )
-            .frame(minHeight: DesignTokens.TapTarget.minimum)
-        }
     }
 
     private var sectionHeaderSkeleton: some View {

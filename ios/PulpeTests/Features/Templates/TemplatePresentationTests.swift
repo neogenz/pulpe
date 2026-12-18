@@ -30,22 +30,6 @@ struct TemplatePresentationTests {
         #expect(split.available == 3250)
     }
 
-    @Test func detailSubtitleSaysHowOftenTheTemplateWasUsed() {
-        let standard = BudgetTemplate(
-            id: "t", name: "Standard", description: nil, userId: nil, isDefault: true,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-        )
-        let festive = BudgetTemplate(
-            id: "t2", name: "Fêtes", description: "Cadeaux et repas", userId: nil, isDefault: false,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-        )
-
-        #expect(TemplatePresentation.detailSubtitle(template: standard, usedBudgetCount: 9)?.contains("9") == true)
-        let used = TemplatePresentation.detailSubtitle(template: festive, usedBudgetCount: 0)
-        #expect(used?.hasPrefix("Cadeaux et repas") == true)
-        #expect(TemplatePresentation.detailSubtitle(template: festive, usedBudgetCount: nil) == "Cadeaux et repas")
-    }
-
     @Test func deleteIsExplainedByTheCountOfBudgetsUsingTheTemplate() {
         #expect(TemplatePresentation.deleteSubtitle(usedBudgetCount: 0).contains("Aucun budget"))
         #expect(TemplatePresentation.deleteSubtitle(usedBudgetCount: 9).contains("9"))

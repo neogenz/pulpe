@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One whole-sentence key per variant: "disponible non défini" is a sentence, not
 /// "disponible" glued to "non défini": word order and agreement differ per language.
-private func availabilityLabel(
+func availabilityLabel(
     remaining: Decimal?,
     amountsHidden: Bool,
     currency: SupportedCurrency
@@ -19,14 +19,13 @@ private func availabilityLabel(
 /// bar of what is already planned out.
 struct BudgetMonthRow: View {
     enum Role {
-        case current, upcoming, closed
+        case current, upcoming
 
-        /// Under the amount: what the figure is. A closed month only keeps its figure.
-        var amountCaption: String? {
+        /// Under the amount: what the figure is.
+        var amountCaption: String {
             switch self {
             case .current: AppLocale.string("disponible")
             case .upcoming: AppLocale.string("disponible prévu")
-            case .closed: nil
             }
         }
     }
@@ -66,7 +65,6 @@ struct BudgetMonthRow: View {
     private var accessibilityStatus: String {
         switch role {
         case .current: ", " + AppLocale.string("en cours")
-        case .closed: ", " + AppLocale.string("clos")
         case .upcoming: ""
         }
     }
@@ -92,7 +90,7 @@ struct BudgetMonthRow: View {
         HStack(spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(monthName)
-                    .font(role == .closed ? PulpeTypography.rowTitleRegular : PulpeTypography.rowTitle)
+                    .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
                     // A month name never hyphenates: « Sep-tembre » stops reading as a date.
                     .lineLimit(1)
@@ -132,11 +130,9 @@ struct BudgetMonthRow: View {
                     // The month name wraps first: an amount split over two lines misreads.
                     .lineLimit(1)
                     .sensitiveAmount()
-                if let caption = role.amountCaption {
-                    Text(caption)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                }
+                Text(role.amountCaption)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }

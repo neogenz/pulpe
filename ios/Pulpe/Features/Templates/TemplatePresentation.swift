@@ -23,24 +23,12 @@ enum TemplatePresentation {
 
     // MARK: - List
 
-    /// « 3 sur 5 modèles. À droite, ce que chaque modèle laisse à dépenser au départ d'un mois. »
+    /// « 3 modèles sur 5 possibles ».
     static func listFooter(count: Int, limit: Int) -> String {
-        AppLocale.string("""
-            \(count) sur \(limit) modèles. À droite, ce que chaque modèle laisse à dépenser \
-            au départ d'un mois.
-            """)
+        AppLocale.string("\(count) modèles sur \(limit) possibles")
     }
 
     // MARK: - Detail
-
-    /// « Par défaut · a servi à 9 budgets », « Cadeaux et repas · jamais utilisé ».
-    static func detailSubtitle(template: BudgetTemplate, usedBudgetCount: Int?) -> String? {
-        let usage = usedBudgetCount.map {
-            $0 == 0 ? AppLocale.string("jamais utilisé") : AppLocale.string("a servi à \($0) budgets")
-        }
-        let parts = [template.distinguishingText, usage].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
 
     /// « Chaque mois », « Chaque mois · liée à l'objectif », « Une fois ».
     static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String {

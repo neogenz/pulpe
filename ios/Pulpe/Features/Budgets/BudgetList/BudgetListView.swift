@@ -14,7 +14,6 @@ struct BudgetListView: View {
     @State private var showsBudgetPlanner = false
     @State private var hasAppeared = false
     @State private var selectedYear: Int = Calendar.current.component(.year, from: Date())
-    @State private var showsClosedMonths = true
 
     var body: some View {
         Group {
@@ -47,6 +46,13 @@ struct BudgetListView: View {
         .localizedNavigationTitle("Budgets")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
+        .toolbar {
+            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
+            if !store.budgets.isEmpty {
+                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
+                    .sharedBackgroundHiddenWhereAvailable()
+            }
+        }
         .sheet(isPresented: Binding(
             get: { createBudgetTarget != nil },
             set: { if !$0 { createBudgetTarget = nil } }
@@ -152,8 +158,16 @@ struct BudgetListView: View {
     /// Never changes the year, so picking another year's chip is not undone.
     private func scrollToSelectedMonth(proxy: ScrollViewProxy) {
         guard selectsInPlace, let selectedBudgetId,
-              store.budgets.first(where: { $0.id == selectedBudgetId })?.year == selectedYear else { return }
-        withAnimation(DesignTokens.Animation.smoothEaseInOut) { proxy.scrollTo(selectedBudgetId) }
+              let budget = store.budgets.first(where: { $0.id == selectedBudgetId }),
+              budget.year == selectedYear else { return }
+        let currentPeriod = BudgetPeriodCalculator.periodForDate(
+            Date(), payDayOfMonth: userSettingsStore.payDayOfMonth
+        )
+        // A closed month has no row under the grid, only its cell.
+        let hasRow = BudgetListPresentation.sections(of: [budget], currentPeriod: currentPeriod) != .init()
+        withAnimation(DesignTokens.Animation.smoothEaseInOut) {
+            proxy.scrollTo(hasRow ? selectedBudgetId : Self.yearGridId)
+        }
     }
 
     private var showsSkeleton: Bool {
@@ -171,11 +185,11 @@ struct BudgetListView: View {
         return ScrollViewReader { proxy in
             Group {
                 if selectsInPlace {
-                    // Beside a month only the title and the years stay put: the year's balance
-                    // scrolls with the months, so the list keeps its height for the rows.
+                    // Beside a month only the title and the years stay put: the grid scrolls
+                    // with the months, so the list keeps its height for the rows.
                     ScrollView {
                         VStack(spacing: DesignTokens.Spacing.none) {
-                            yearRecap(budgets: yearBudgets, currentPeriod: currentPeriod)
+                            yearGrid(budgets: yearBudgets, currentPeriod: currentPeriod)
                             monthsSection(budgets: yearBudgets, currentPeriod: currentPeriod)
                         }
                     }
@@ -184,7 +198,7 @@ struct BudgetListView: View {
                     ScrollView {
                         VStack(spacing: DesignTokens.Spacing.none) {
                             yearHeader
-                            yearRecap(budgets: yearBudgets, currentPeriod: currentPeriod)
+                            yearGrid(budgets: yearBudgets, currentPeriod: currentPeriod)
                                 .padding(.top, DesignTokens.Spacing.lg)
                             monthsSection(budgets: yearBudgets, currentPeriod: currentPeriod)
                         }
@@ -205,10 +219,7 @@ struct BudgetListView: View {
 
     private var yearHeader: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            PageHeader(
-                title: AppLocale.string("Budgets"),
-                subtitle: BudgetListPresentation.payDaySubtitle(payDayOfMonth: userSettingsStore.payDayOfMonth)
-            )
+            PageHeader(title: AppLocale.string("Budgets"))
             .padding(.horizontal, -DesignTokens.Spacing.lg)
 
             if store.availableYears.count > 1 {
@@ -224,26 +235,36 @@ struct BudgetListView: View {
         .padding(.top, DesignTokens.Spacing.sm)
     }
 
-    private func yearRecap(budgets: [BudgetSparse], currentPeriod: BudgetPeriod) -> some View {
-        YearRecapCard(
-            year: selectedYear,
-            budgets: budgets,
-            isPastYear: selectedYear < currentPeriod.year
-        )
+    /// The twelve months, each opening its budget or, still ahead and missing, creating it.
+    private func yearGrid(budgets: [BudgetSparse], currentPeriod: BudgetPeriod) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.YearGrid.captionGap) {
+            YearMonthGrid(
+                cells: BudgetListPresentation.monthCells(
+                    year: selectedYear, budgets: budgets, currentPeriod: currentPeriod
+                ),
+                selectedBudgetId: selectsInPlace ? selectedBudgetId : nil,
+                onOpen: open,
+                onCreate: { createBudgetTarget = ($0.month, $0.year) }
+            )
+            Text("Reste à la fin de chaque mois")
+                .font(PulpeTypography.captionRegular)
+                .foregroundStyle(Color.textSecondary)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
+        }
         .padding(.horizontal, DesignTokens.Spacing.lg)
+        .id(Self.yearGridId)
     }
+
+    static let yearGridId = "budgetYearGrid"
 }
 
 // MARK: - Month Blocks
 
 extension BudgetListView {
-    /// The months as they are lived: the one in progress, the ones still ahead with the
-    /// next free month, then the closed ones, folded on the year being lived since a
-    /// closed month is history. Beside a month (the open Duo) they stay unfolded: the list
-    /// has to show whichever month is picked on the other side.
+    /// The months still lived: the one in progress, then the ones ahead with the next free
+    /// month. A closed month opens from its cell in the grid above.
     private func monthsSection(budgets: [BudgetSparse], currentPeriod: BudgetPeriod) -> some View {
         let sections = BudgetListPresentation.sections(of: budgets, currentPeriod: currentPeriod)
-        let foldsClosed = selectedYear == currentPeriod.year && !selectsInPlace
 
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
             if !sections.current.isEmpty {
@@ -259,27 +280,6 @@ extension BudgetListView {
                     onCreate: { createBudgetTarget = store.nextAvailableMonth },
                     onPlan: { showsBudgetPlanner = true }
                 )
-            }
-            if !sections.closed.isEmpty {
-                let isOpen = !foldsClosed || showsClosedMonths
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    SectionHeader(
-                        title: AppLocale.string("Mois clos"),
-                        subtitle: AppLocale.string("Ce qu'il restait à la fin de chaque mois"),
-                        link: foldsClosed
-                            ? (showsClosedMonths ? AppLocale.string("Masquer") : AppLocale.string("Afficher"), {
-                                withAnimation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut) {
-                                    showsClosedMonths.toggle()
-                                }
-                            })
-                            : nil,
-                        linkAccessibilityIdentifier: "closedMonthsToggle",
-                        linkSystemImage: showsClosedMonths ? "chevron.up" : "chevron.down"
-                    )
-                    if isOpen {
-                        monthsCard(budgets: sections.closed, role: .closed)
-                    }
-                }
             }
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -302,8 +302,7 @@ extension BudgetListView {
                 }
                 BudgetMonthRow(
                     budget: budget,
-                    // A closed month needs no dates under it: the block names its state.
-                    periodLabel: role == .closed ? nil : periodLabel(for: budget),
+                    periodLabel: periodLabel(for: budget),
                     role: role,
                     selection: rowSelection(for: budget)
                 ) {

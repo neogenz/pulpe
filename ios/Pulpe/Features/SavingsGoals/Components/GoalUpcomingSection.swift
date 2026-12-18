@@ -41,18 +41,30 @@ enum GoalUpcomingItem: Identifiable, Equatable {
     static func == (lhs: GoalUpcomingItem, rhs: GoalUpcomingItem) -> Bool { lhs.id == rhs.id }
 }
 
-/// « À venir » of the goal detail.
+/// « À venir » or « Historique » of the goal detail: a titled run list with its total
+/// beside the title (V2 `Objectif`).
 struct GoalUpcomingSection: View {
+    var title = AppLocale.string("À venir")
     let items: [GoalUpcomingItem]
+    /// Beside the title: what the runs add up to.
+    var total: Decimal?
     let currency: SupportedCurrency
     /// The withdrawals could not load: the list may be missing some.
-    let withdrawalsFailed: Bool
-    let onOpenBudget: (String) -> Void
-    let onRetry: () -> Void
+    var withdrawalsFailed = false
+    var identifier = "savingsGoalUpcomingSection"
+    /// What a run that holds money opens: an action, or a page of the stack. Neither leaves
+    /// its rows without a chevron.
+    var onOpenRun: ((GoalMonthByMonthPresentation.Segment) -> Void)?
+    var runLink: SavingsGoalDestination?
+    var runIdentifier: (GoalMonthByMonthPresentation.Segment) -> String = { segment in
+        segment.months.first.map { "savingsGoalPlanMonthRow-\($0.year)-\($0.month)" } ?? "savingsGoalPlanMonthRow"
+    }
+    var onOpenBudget: (String) -> Void = { _ in }
+    var onRetry: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SectionHeader(title: AppLocale.string("À venir"))
+            SectionHeader(title: title, trailingAmount: total.map { $0.asAmount(for: currency) })
             if !items.isEmpty {
                 VStack(spacing: DesignTokens.Spacing.none) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -75,29 +87,45 @@ struct GoalUpcomingSection: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("savingsGoalUpcomingSection")
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder
     private func row(_ item: GoalUpcomingItem) -> some View {
         switch item {
         case .months(let segment):
-            PulpeListRow(title: segment.title, subtitle: segment.subtitle, showsChevron: false) {
-                if let amount = segment.amount {
-                    Text(amount.asAmount(for: currency))
-                        .monospacedDigit()
-                        .sensitiveAmount()
-                } else {
-                    GoalFactChip(label: AppLocale.string("Rien de prévu"))
-                }
+            if let runLink, segment.amount != nil {
+                NavigationLink(value: runLink) { runRow(segment, opens: true) }
+                    .plainPressedButtonStyle()
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier(runIdentifier(segment))
+            } else if let onOpenRun, segment.amount != nil {
+                Button { onOpenRun(segment) } label: { runRow(segment, opens: true) }
+                    .plainPressedButtonStyle()
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier(runIdentifier(segment))
+            } else {
+                runRow(segment, opens: false)
+                    .accessibilityIdentifier(runIdentifier(segment))
             }
-            // One VoiceOver stop per run: its months, what they hold, and the amount.
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(segment.months.first.map {
-                "savingsGoalPlanMonthRow-\($0.year)-\($0.month)"
-            } ?? "savingsGoalPlanMonthRow")
         case .withdrawal(let withdrawal):
             GoalPlannedWithdrawalRow(item: withdrawal, currency: currency, onOpenBudget: onOpenBudget)
         }
+    }
+
+    private func runRow(_ segment: GoalMonthByMonthPresentation.Segment, opens: Bool) -> some View {
+        PulpeListRow(title: segment.title, subtitle: segment.subtitle, showsChevron: opens) {
+            if let amount = segment.amount {
+                Text(amount.asAmount(for: currency))
+                    .monospacedDigit()
+                    .sensitiveAmount()
+            } else {
+                GoalFactChip(label: AppLocale.string("Rien de prévu"))
+            }
+        }
+        // The subtitle can name money too (« Départ 400 + 3 mois pointés »).
+        .sensitiveAmount()
+        // One VoiceOver stop per run: its months, what they hold, and the amount.
+        .accessibilityElement(children: .combine)
     }
 }

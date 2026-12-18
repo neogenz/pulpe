@@ -17,8 +17,8 @@ struct SavingsGoalDetailView: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(ToastManager.self) private var toastManager
     // Sibling aggregate stores invalidated after a plan apply (PUL-270 seam).
-    @Environment(CurrentMonthStore.self) private var currentMonthStore
-    @Environment(BudgetListStore.self) private var budgetListStore
+    @Environment(CurrentMonthStore.self) var currentMonthStore
+    @Environment(BudgetListStore.self) var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestGoalWithdrawal) var requestGoalWithdrawal
@@ -63,10 +63,10 @@ struct SavingsGoalDetailView: View {
         }
         .navigationTitle(currentGoal.name)
         .navigationBarTitleDisplayMode(.inline)
-        // The page states the name in its own header.
-        .toolbar(removing: .title)
         .background { Color.appBackground.ignoresSafeArea() }
         .toolbar {
+            // The name and its dates in the middle of the bar, as on a month's page.
+            ToolbarItem(placement: .principal) { navTitle }
             ToolbarItem(placement: .primaryAction) { goalMenu }
         }
         .sheet(isPresented: $showDeletion) {
@@ -133,23 +133,32 @@ struct SavingsGoalDetailView: View {
 
     // MARK: - Content
 
+    /// Keeps the identifier the detail UI tests read to tell which date variant a goal renders.
+    @ViewBuilder
+    private var navTitle: some View {
+        let dateLine = viewModel.progress.flatMap {
+            GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency).dateLine
+        }
+        NavTitle(title: currentGoal.name, caption: dateLine?.text)
+            .ifLet(dateLine?.identifier) { view, id in view.accessibilityIdentifier(id) }
+    }
+
     @ViewBuilder
     private func content(progress: SavingsGoalProgress) -> some View {
         let hero = GoalHeroPresentation(progress: progress, status: currentGoal.status, currency: currency)
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                PageHeader(title: currentGoal.name, subtitle: hero.dateLine?.text)
-                    .ifLet(hero.dateLine?.identifier) { view, id in view.accessibilityIdentifier(id) }
-                    .padding(.top, DesignTokens.Spacing.sm)
-                    .padding(.bottom, DesignTokens.Spacing.md)
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    GoalProgressHero(presentation: hero, currency: currency)
-                    sections(progress, hero: hero)
-                }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-                .padding(.bottom, DesignTokens.Spacing.lg)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                GoalProgressHero(
+                    presentation: hero,
+                    currency: currency,
+                    onAdjust: adjustsFromHero(progress) ? { isSimulating = true } : nil
+                )
+                sections(progress, hero: hero)
             }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            // Room above the figure for the note that leans over it.
+            .padding(.top, hero.note == nil ? DesignTokens.Spacing.sm : DesignTokens.HeroAmount.pageTopInset)
+            .padding(.bottom, DesignTokens.Spacing.lg)
         }
         .scrollContentBackground(.hidden)
         .pulpeRootBottomInset()
@@ -185,7 +194,7 @@ struct SavingsGoalDetailView: View {
 
             thisMonthCard(progress, hero: hero)
             upcomingSection(progress)
-            historyRow(progress)
+            historySection(progress)
         }
     }
 

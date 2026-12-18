@@ -96,32 +96,8 @@ struct CurrentMonthView: View {
                     NavTitle(title: title.title, caption: title.caption)
                 }
             }
-            // One item, out of the bar's shared glass: the eye and the avatar are two 44pt rounds
-            // 8pt apart (V2 `.grp`). Shared glass would wrap the pair in one wider capsule, and
-            // the month in the middle would slide off centre to make room.
             ToolbarItem(placement: .primaryAction) {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    if showsAmountsToggle {
-                        HomeAmountsToggle()
-                    }
-                    Button {
-                        appState.currentMonthPath.append(CurrentMonthDestination.account)
-                    } label: {
-                        ProfileAvatar(
-                            firstName: appState.currentUser?.firstName,
-                            email: appState.currentUser?.email,
-                            avatarUrl: appState.currentUser?.avatarUrl,
-                            diameter: DesignTokens.TapTarget.minimum,
-                            background: .accentWash,
-                            foreground: .accentInk,
-                            font: PulpeTypography.avatarInitial
-                        )
-                    }
-                    .plainPressedButtonStyle()
-                    .contentShape(Circle())
-                    .accessibilityLabel("Mon compte")
-                    .accessibilityIdentifier("homeAccountButton")
-                }
+                TabBarAccountItems(showsAmountsToggle: showsAmountsToggle)
             }
             .sharedBackgroundHiddenWhereAvailable()
         }

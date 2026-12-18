@@ -208,9 +208,6 @@ struct CurrentMonthTab: View {
                         ToPointPage()
                             .environment(\.requestEditMovement, openEditedMovement)
                             .ignoresForeignKeyboardInset()
-                    case .account:
-                        AccountView()
-                            .ignoresForeignKeyboardInset()
                     }
                 }
         }
@@ -341,6 +338,7 @@ private struct SectionStackDestinations: ViewModifier {
             .navigationDestination(for: BudgetDestination.self) { destination in
                 budgetDestination(destination)
             }
+            .accountDestination()
     }
 }
 
@@ -484,5 +482,16 @@ private struct BudgetStackDestinations: ViewModifier {
             .navigationDestination(for: SavingsGoalDestination.self) { destination in
                 savingsGoalDestination(destination, service: savingsGoalService)
             }
+            .accountDestination()
+    }
+}
+
+extension View {
+    /// « Mon compte », reached from the avatar every tab's bar carries.
+    func accountDestination() -> some View {
+        navigationDestination(for: AccountDestination.self) { _ in
+            AccountView()
+                .ignoresForeignKeyboardInset()
+        }
     }
 }

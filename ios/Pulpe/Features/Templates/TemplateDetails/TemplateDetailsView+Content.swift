@@ -5,14 +5,7 @@ extension TemplateDetailsView {
         let split = TemplatePresentation.Split(lines: viewModel.lines)
         return ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(
-                    title: template.name,
-                    subtitle: TemplatePresentation.detailSubtitle(
-                        template: template,
-                        usedBudgetCount: viewModel.usedBudgetCount
-                    )
-                )
-                heroCard(split)
+                hero(split)
                     .padding(.horizontal, DesignTokens.Spacing.lg)
 
                 lineSection(title: AppLocale.string("Revenus"), lines: viewModel.incomeLines, kind: .income)
@@ -35,35 +28,21 @@ extension TemplateDetailsView {
 
     // MARK: - Hero
 
-    /// What the model leaves to spend at the start of a month (V2 `Modele`): the figure,
-    /// the sentence that says what it is, then where the money goes.
-    private func heroCard(_ split: TemplatePresentation.Split) -> some View {
+    /// What the model leaves to spend at the start of a month (V2 `Modele`), flat on the paper as
+    /// the month's figure is: highlighted, what it is, then where the money goes.
+    private func hero(_ split: TemplatePresentation.Split) -> some View {
         let currency = userSettingsStore.currency
-        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Disponible de départ")
-                    .font(PulpeTypography.labelMedium)
-                    .foregroundStyle(Color.textSecondary)
-                (Text(verbatim: split.available.asAmount(for: currency))
-                    .font(PulpeTypography.heroAmount)
-                    .tracking(DesignTokens.Tracking.hero)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.heroCurrencySuffix)
-                    .foregroundStyle(Color.textTertiary))
-                    .monospacedDigit()
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .lineLimit(1)
-                    .foregroundStyle(split.available < 0 ? Color.financialOverBudget : Color.textPrimary)
-                    .sensitiveAmount()
-                    .accessibilityIdentifier("templateDetailsHeroAmount")
-                Text("""
-                    Ce que ce modèle laisse à dépenser sur \(split.income.asAmount(for: currency)) de revenus, \
-                    avant le report du mois précédent.
-                    """)
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(Color.textSecondary)
-                    .sensitiveAmount()
-            }
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            HeroAmount(
+                amount: split.available,
+                currency: currency,
+                isHighlighted: true,
+                accessibilityIdentifier: "templateDetailsHeroAmount"
+            )
+            Text("Disponible de départ, hors report")
+                .font(PulpeTypography.subheadline)
+                .foregroundStyle(Color.textSecondary)
+                .frame(minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
             AvailableSplit(
                 expenses: split.expenses,
                 savings: split.savings,
@@ -71,9 +50,9 @@ extension TemplateDetailsView {
                 currency: currency
             )
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
+        .padding(.top, DesignTokens.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
     }
 
     // MARK: - Lines

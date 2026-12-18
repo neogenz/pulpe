@@ -11,7 +11,7 @@ struct SavingsGoalsListView: View {
 
     @Environment(SavingsGoalStore.self) private var store
     @Environment(UserSettingsStore.self) private var userSettingsStore
-    @Environment(CurrentMonthStore.self) private var currentMonthStore
+    @Environment(\.amountsHidden) private var amountsHidden
 
     @State private var isCreatingGoal = false
     /// The « Pour commencer » preset the form opens with.
@@ -38,6 +38,13 @@ struct SavingsGoalsListView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The page states its name in its own header.
         .toolbar(removing: .title)
+        .toolbar {
+            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
+            if !store.goals.isEmpty {
+                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
+                    .sharedBackgroundHiddenWhereAvailable()
+            }
+        }
         .pulpeBackground()
         .sheet(isPresented: $isCreatingGoal, onDismiss: clearPreset) {
             SavingsGoalFormSheet(
@@ -101,11 +108,24 @@ struct SavingsGoalsListView: View {
     }
 
     private var header: some View {
-        PageHeader(
-            title: AppLocale.string("Objectifs"),
-            subtitle: AppLocale.string("Tes projets d'épargne, mois après mois")
-        )
-            .padding(.top, DesignTokens.Spacing.sm)
+        PageHeader(title: AppLocale.string("Objectifs"))
+    }
+
+    /// « 9’400 mis de côté »: what every goal holds, the tab's one highlighted figure.
+    private var totalLine: some View {
+        let total = store.progressById.values.reduce(Decimal.zero) { $0 + $1.confirmed }
+        let amount = total.asAmount(for: userSettingsStore.currency)
+        return Text(highlighting: AppLocale.attributed("**\(amount)** mis de côté")) { figure in
+            figure.font(PulpeTypography.subtitleFigure).foregroundStyle(Color.textPrimary)
+        }
+        .font(PulpeTypography.bodyLarge)
+        .foregroundStyle(Color.textSecondary)
+        // Hidden amounts: the band's width would tell the number of digits.
+        .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold", isActive: !amountsHidden))
+        .sensitiveAmount()
+        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.top, -DesignTokens.Spacing.md)
+        .accessibilityIdentifier("savingsGoalsTotal")
     }
 
     /// « Pour commencer »: three starting points; each opens the form with its name.
@@ -129,9 +149,6 @@ struct SavingsGoalsListView: View {
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
-            Text("Je pré-remplis le nom, tu choisis le montant et la date.")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textSecondary)
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
     }
@@ -150,16 +167,10 @@ struct SavingsGoalsListView: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                 if onSelect == nil {
                     header
-                    SavingsGoalsTotalCard(
-                        goals: store.goals,
-                        progressById: store.progressById,
-                        currentMonthLines: currentMonthStore.budgetLines,
-                        currentMonth: currentMonthStore.budget?.month,
-                        currency: userSettingsStore.currency
-                    )
-                    .padding(.horizontal, DesignTokens.Spacing.lg)
+                    totalLine
                 }
-                ForEach(SavingsGoalStatus.listOrder, id: \.self) { status in
+                activeTiles
+                ForEach(SavingsGoalStatus.listOrder.filter { $0 != .active }, id: \.self) { status in
                     let goals = store.goals.filter { $0.status == status }
                     if !goals.isEmpty {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -169,18 +180,48 @@ struct SavingsGoalsListView: View {
                         .padding(.horizontal, DesignTokens.Spacing.lg)
                     }
                 }
-                Button { createGoal() } label: {
-                    Label("Nouvel objectif", systemImage: "plus").frame(maxWidth: .infinity)
-                }
-                .secondaryButtonStyle()
-                .accessibilityIdentifier("savingsGoalsAddButton")
-                .padding(.horizontal, DesignTokens.Spacing.lg)
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
         .refreshable { await store.forceRefresh() }
         .accessibilityIdentifier("savingsGoalsListRoot")
+    }
+
+    /// The goals in progress, two by two, then the tile that adds one.
+    private var activeTiles: some View {
+        let goals = store.goals.filter { $0.status == .active }
+        let gap = DesignTokens.GoalTile.gap
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            if !goals.isEmpty {
+                SectionHeader(title: SavingsGoalStatus.active.sectionTitle)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: 2), spacing: gap) {
+                ForEach(goals) { goal in
+                    tile(goal).accessibilityIdentifier("savingsGoalRow-\(goal.id)")
+                }
+                NewGoalTile { createGoal() }
+                    .accessibilityIdentifier("savingsGoalsAddButton")
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+    }
+
+    @ViewBuilder
+    private func tile(_ goal: SavingsGoal) -> some View {
+        let isSelected = onSelect != nil && goal.id == selectedGoalId
+        let content = SavingsGoalTile(
+            goal: goal,
+            progress: store.progressById[goal.id],
+            currency: userSettingsStore.currency,
+            isSelected: isSelected
+        )
+        if let onSelect {
+            content.selectsBesidePane(isSelected: isSelected) { onSelect(goal.id) }
+        } else {
+            NavigationLink(value: SavingsGoalDestination.detail(goal)) { content }
+                .buttonStyle(.plain)
+        }
     }
 
     @ViewBuilder

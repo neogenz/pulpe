@@ -8256,28 +8256,6 @@
         }
       }
     },
-    "Aucun mois budgétisé. Commence dès maintenant." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch kein Monat budgetiert. Leg jetzt los."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No month budgeted yet. Start now."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun mese con un budget. Inizia adesso."
-          }
-        }
-      }
-    },
     "Aucun objectif" : {
       "localizations" : {
         "de" : {
@@ -8868,28 +8846,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Benvenuto"
-          }
-        }
-      }
-    },
-    "Bilan %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilanz %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Summary %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilancio %@"
           }
         }
       }
@@ -13308,28 +13264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponibile da spendere, %@"
-          }
-        }
-      }
-    },
-    "Dont %@ de départ" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Davon %@ Startbetrag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Including %@ you started with"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di cui %@ di partenza"
           }
         }
       }
@@ -18476,28 +18410,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mese corrente"
-          }
-        }
-      }
-    },
-    "Mois clos" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abgeschlossene Monate"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Closed months"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mesi chiusi"
           }
         }
       }
@@ -24938,28 +24850,6 @@
         }
       }
     },
-    "Solde fin d'année %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldo zum Jahresende %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Year-end balance %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldo di fine anno %@"
-          }
-        }
-      }
-    },
     "Solde final" : {
       "localizations" : {
         "de" : {
@@ -29158,28 +29048,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "questo mese"
-          }
-        }
-      }
-    },
-    "clos" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "abgeschlossen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "closed"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "chiuso"
           }
         }
       }
@@ -35270,152 +35138,6 @@
         }
       }
     },
-    "Chaque mois va du %lld au %lld, ton jour de paie" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each month runs from the %lld to the %lld, your payday"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeder Monat läuft vom %lld. bis zum %lld., dein Zahltag"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni mese va dal %lld al %lld, il tuo giorno di paga"
-          }
-        }
-      }
-    },
-    "Les 12 mois de %@ ont leur budget." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All 12 months of %@ have their budget."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle 12 Monate von %@ haben ihr Budget."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I 12 mesi del %@ hanno il loro budget."
-          }
-        }
-      }
-    },
-    "%lld mois sur 12 ont leur budget." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mois sur 12 a son budget."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mois sur 12 ont leur budget."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld month of 12 has its budget."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld months of 12 have their budget."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld von 12 Monaten hat sein Budget."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld von 12 Monaten haben ihr Budget."
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mese su 12 ha il suo budget."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mesi su 12 hanno il loro budget."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Estimé fin décembre, si la suite de l'année suit le plan." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimated for the end of December, if the rest of the year follows the plan."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschätzt für Ende Dezember, wenn der Rest des Jahres dem Plan folgt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stima a fine dicembre, se il resto dell'anno segue il piano."
-          }
-        }
-      }
-    },
     "%lld lignes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35604,29 +35326,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pianifica più mesi"
-          }
-        }
-      }
-    },
-    "Ce qu'il restait à la fin de chaque mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What was left at the end of each month"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was am Ende jedes Monats übrig blieb"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quello che restava alla fine di ogni mese"
           }
         }
       }
@@ -36562,35 +36261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stimato"
-          }
-        }
-      }
-    },
-    "sur %@ · dont %@ de départ" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sur %@ · dont %@ de départ"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %@ · including %@ to start"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von %@ · davon %@ Startbetrag"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "su %@ · di cui %@ iniziali"
           }
         }
       }
@@ -37581,35 +37251,6 @@
         }
       }
     },
-    "Tes projets d'épargne, mois après mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes projets d'épargne, mois après mois"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your savings projects, month after month"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Sparprojekte, Monat für Monat"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I tuoi progetti di risparmio, mese dopo mese"
-          }
-        }
-      }
-    },
     "Suis tes projets d'épargne long terme, sans recalculer à la main." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37842,35 +37483,6 @@
         }
       }
     },
-    "Je pré-remplis le nom, tu choisis le montant et la date." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je pré-remplis le nom, tu choisis le montant et la date."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I fill in the name, you choose the amount and the date."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich trage den Namen ein, du wählst Betrag und Datum."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compilo io il nome, tu scegli importo e data."
-          }
-        }
-      }
-    },
     "Atteints" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37983,64 +37595,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scadenza passata"
-          }
-        }
-      }
-    },
-    "Mis de côté pour tes objectifs" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mis de côté pour tes objectifs"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set aside for your goals"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für deine Ziele zurückgelegt"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Messo da parte per i tuoi obiettivi"
-          }
-        }
-      }
-    },
-    "En %@, tu as pointé %@ pour %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En %@, tu as pointé %@ pour %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In %@, you checked %@ for %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im %@ hast du %@ für %@ abgehakt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A %@ hai spuntato %@ per %@."
           }
         }
       }
@@ -38346,160 +37900,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld mesi da pianificare"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Sur %lld objectifs." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Sur %lld objectif."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Sur %lld objectifs."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Across %lld goal."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Across %lld goals."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Über %lld Ziel."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Über %lld Ziele."
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Su %lld obiettivo."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Su %lld obiettivi."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld objectifs" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld objectif"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld objectifs"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld goal"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld goals"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Ziel"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Ziele"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld obiettivo"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld obiettivi"
                 }
               }
             }
@@ -39627,83 +39027,6 @@
         }
       }
     },
-    "a servi à %lld budgets" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "a servi à %lld budget"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "a servi à %lld budgets"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "used for %lld budget"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "used for %lld budgets"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "hat %lld Budget gedient"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "hat %lld Budgets gedient"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "è servito per %lld budget"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "è servito per %lld budget"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Impossible : il a servi à %lld budgets" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39858,29 +39181,6 @@
         }
       }
     },
-    "jamais utilisé" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nie verwendet"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "never used"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mai usato"
-          }
-        }
-      }
-    },
     "Je vérifie s'il est utilisé" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39950,75 +39250,6 @@
         }
       }
     },
-    "%lld sur %lld modèles. À droite, ce que chaque modèle laisse à dépenser au départ d'un mois." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld Vorlagen. Rechts steht, was jede Vorlage zu Monatsbeginn zum Ausgeben lässt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld of %lld templates. On the right, what each template leaves to spend at the start of a month."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld modelli su %lld. A destra, quanto ogni modello lascia da spendere all'inizio del mese."
-          }
-        }
-      }
-    },
-    "Le point de départ de chaque nouveau mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Ausgangspunkt jedes neuen Monats"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The starting point of every new month"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il punto di partenza di ogni nuovo mese"
-          }
-        }
-      }
-    },
-    "Crée-en un pour préparer tes prochains budgets plus vite." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erstelle eine, um deine nächsten Budgets schneller vorzubereiten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create one to prepare your next budgets faster."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creane uno per preparare più in fretta i prossimi budget."
-          }
-        }
-      }
-    },
     "Un modèle liste tes revenus, tes dépenses et ton épargne habituels. Chaque nouveau mois part de lui, tu ajustes ensuite." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -40061,29 +39292,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponibile di partenza"
-          }
-        }
-      }
-    },
-    "Ce que ce modèle laisse à dépenser sur %@ de revenus, avant le report du mois précédent." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was diese Vorlage von %@ Einnahmen zum Ausgeben lässt, vor dem Übertrag des Vormonats."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What this template leaves to spend out of %@ of income, before the previous month's carry-over."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quanto questo modello lascia da spendere su %@ di entrate, prima del riporto del mese precedente."
           }
         }
       }
@@ -52208,6 +51416,374 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una volta"
+          }
+        }
+      }
+    },
+    "Reste à la fin de chaque mois" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Ende jedes Monats übrig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left at the end of each month"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimasto alla fine di ogni mese"
+          }
+        }
+      }
+    },
+    "%lld modèles sur %lld possibles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@templates@"
+          },
+          "substitutions" : {
+            "templates" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg modèle sur %2$lld possibles"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg modèles sur %2$lld possibles"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@templates@"
+          },
+          "substitutions" : {
+            "templates" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg template of %2$lld possible"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg templates of %2$lld possible"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@templates@"
+          },
+          "substitutions" : {
+            "templates" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Vorlage von %2$lld möglichen"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Vorlagen von %2$lld möglichen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@templates@"
+          },
+          "substitutions" : {
+            "templates" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg modello su %2$lld possibili"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg modelli su %2$lld possibili"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "encore %lld mois" : {
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "encore %lld mois"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "encore %lld mois"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more months"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "noch %lld Monat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "noch %lld Monate"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ancora %lld mese"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ancora %lld mesi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "**%@** mis de côté" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%@** zurückgelegt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%@** set aside"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%@** messi da parte"
+          }
+        }
+      }
+    },
+    "Disponible de départ, hors report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbar zum Start, ohne Übertrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting available, before carry-over"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponibile di partenza, senza riporto"
+          }
+        }
+      }
+    },
+    "Épargné sur %@ · dont %@ de départ" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespart von %1$@ · davon %2$@ Startbetrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved of %1$@ · including %2$@ to start"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmiato su %1$@ · di cui %2$@ iniziali"
+          }
+        }
+      }
+    },
+    "Épargné sur %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespart von %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved of %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmiato su %@"
+          }
+        }
+      }
+    },
+    "Épargné, dont %@ de départ" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespart, davon %@ Startbetrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved, including %@ to start"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmiato, di cui %@ iniziali"
+          }
+        }
+      }
+    },
+    "**%@** par mois · Reste **%@**" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%1$@** pro Monat · noch **%2$@**"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%1$@** per month · **%2$@** to go"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%1$@** al mese · restano **%2$@**"
+          }
+        }
+      }
+    },
+    "Reste **%@**" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch **%@**"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%@** to go"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restano **%@**"
           }
         }
       }

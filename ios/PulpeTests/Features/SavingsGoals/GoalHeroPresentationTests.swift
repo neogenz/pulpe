@@ -80,7 +80,7 @@ struct GoalHeroPresentationTests {
     @Test func ordinaryActiveGoalShowsTheSentence() {
         let hero = GoalHeroPresentation(progress: makeProgress(), status: .active, currency: currency)
         #expect(hero.sentence?.contains("320") == true)
-        #expect(hero.caption == AppLocale.string("sur \(Decimal(3_000).asAmount(for: currency))"))
+        #expect(hero.caption == AppLocale.string("Épargné sur \(Decimal(3_000).asAmount(for: currency))"))
         #expect(hero.dateLine?.identifier == "savingsGoalDeadlineRange")
     }
 
@@ -113,7 +113,20 @@ struct GoalHeroPresentationTests {
         let hero = GoalHeroPresentation(progress: makeProgress(initialAmount: 400), status: .active, currency: currency)
         let target = Decimal(3_000).asAmount(for: currency)
         let initial = Decimal(400).asAmount(for: currency)
-        #expect(hero.caption == AppLocale.string("sur \(target) · dont \(initial) de départ"))
+        #expect(hero.caption == AppLocale.string("Épargné sur \(target) · dont \(initial) de départ"))
+    }
+
+    @Test func goalInProgressCarriesItsNoteAndPaceWhileASettledOneDoesNot() {
+        let ordinary = GoalHeroPresentation(progress: makeProgress(), status: .active, currency: currency)
+        // `monthsRemaining` 6 counts the month being lived: five are left after it.
+        #expect(ordinary.note == AppLocale.string("encore \(5) mois"))
+        #expect(!ordinary.isSettled)
+        let pace = Decimal(320).asAmount(for: currency)
+        let left = Decimal(900).asAmount(for: currency)
+        #expect(ordinary.paceLegend == AppLocale.attributed("**\(pace)** par mois · Reste **\(left)**"))
+
+        let paused = GoalHeroPresentation(progress: makeProgress(), status: .paused, currency: currency)
+        #expect(paused.isSettled && paused.note == nil && paused.paceLegend == nil)
     }
 
     @Test func noTargetMeansNoBar() {

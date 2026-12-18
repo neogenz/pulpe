@@ -61,6 +61,10 @@ extension DesignTokens {
         static let homeUnitsTracking: CGFloat = -3.6
         static let homeCentsTracking: CGFloat = -1.6
         static let homeCurrencyGap: CGFloat = 8
+        /// A settled figure (V2 `.big-num`): a goal reached, paused or late.
+        static let compactUnitsSize: CGFloat = 36
+        static let compactTracking: CGFloat = -1.7
+        static let compactCurrencyGap: CGFloat = 4
     }
 }
 

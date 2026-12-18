@@ -89,12 +89,13 @@ struct HighlightedRun: TextAttribute {}
 extension Text {
     /// A translated sentence whose `**marked**` run is handed to the highlighter instead of being
     /// set bold. The sentence stays one catalog entry in every language; only its drawing is split.
-    init(highlighting sentence: AttributedString) {
+    /// `marked` styles that run apart from the rest, as a figure set in its own face.
+    init(highlighting sentence: AttributedString, marked: (Text) -> Text = { $0 }) {
         self = sentence.runs.reduce(Text(verbatim: "")) { text, run in
             var piece = AttributedString(sentence[run.range])
             let isMarked = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
             piece.inlinePresentationIntent = nil
-            return text + (isMarked ? Text(piece).customAttribute(HighlightedRun()) : Text(piece))
+            return text + (isMarked ? marked(Text(piece)).customAttribute(HighlightedRun()) : Text(piece))
         }
     }
 }
@@ -103,10 +104,11 @@ extension Text {
 /// follows the marked words when they wrap. `fontName` names the face that places the baseline.
 struct TextHighlightRenderer: TextRenderer {
     let fontName: String
+    var isActive = true
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         let ascender = UIFont(name: fontName, size: 100).map { $0.ascender / 100 } ?? 1
-        for line in layout {
+        for line in layout where isActive {
             let marked = line.filter { $0[HighlightedRun.self] != nil }
             guard let first = marked.first else { continue }
             let bounds = marked.dropFirst().reduce(first.typographicBounds.rect) {

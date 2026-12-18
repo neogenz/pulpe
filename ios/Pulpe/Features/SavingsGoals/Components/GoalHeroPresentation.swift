@@ -27,11 +27,21 @@ struct GoalHeroPresentation: Equatable {
     }
 
     let confirmedAmount: Decimal
-    /// « sur 6'000 · dont 400 de départ ».
-    let caption: String?
+    /// « Épargné sur 6'000 · dont 400 de départ ».
+    let caption: String
     let dateLine: DateLine?
     let bar: Bar?
     let sentence: String?
+    /// A goal reached, paused or late: its figure is settled and set smaller, without a note,
+    /// since the card below says what to do (V2 `Objectif-atteint`, `-en-pause`, `-retard`).
+    let isSettled: Bool
+    /// « encore 7 mois », written by hand over the figure of a goal in progress.
+    let note: String?
+    /// « **500** par mois · Reste **3'500** », the legend of a goal in progress; the figures
+    /// are the marked runs.
+    let paceLegend: AttributedString?
+    /// The legend names the monthly amount the deadline asks for, not only what is left.
+    let showsRequiredPace: Bool
 
     init(
         progress: SavingsGoalProgress,
@@ -47,6 +57,31 @@ struct GoalHeroPresentation: Equatable {
         // already says what to do when the goal is reached, late or paused.
         let isOrdinary = status == .active && !progress.isOverdue && progress.suggestCompletion != true
         sentence = isOrdinary ? Self.makeSentence(progress, currency: currency) : nil
+        isSettled = !isOrdinary
+        note = isOrdinary ? Self.makeNote(progress) : nil
+        paceLegend = isOrdinary ? Self.makePaceLegend(progress, currency: currency) : nil
+        showsRequiredPace = paceLegend != nil && (progress.required ?? 0) > 0
+    }
+
+    /// `monthsRemaining` counts the month being lived; the note counts the ones after it.
+    private static func makeNote(_ progress: SavingsGoalProgress) -> String? {
+        guard progress.targetDateValue != nil, let remaining = progress.monthsRemaining, remaining > 1 else {
+            return nil
+        }
+        return AppLocale.string("encore \(remaining - 1) mois")
+    }
+
+    private static func makePaceLegend(
+        _ progress: SavingsGoalProgress,
+        currency: SupportedCurrency
+    ) -> AttributedString? {
+        guard let target = progress.targetAmount, target > progress.confirmed else { return nil }
+        let left = (target - progress.confirmed).asAmount(for: currency)
+        guard let required = progress.required, required > 0 else {
+            return AppLocale.attributed("Reste **\(left)**")
+        }
+        let pace = required.rounded(2, .up).asAmount(for: currency)
+        return AppLocale.attributed("**\(pace)** par mois · Reste **\(left)**")
     }
 
     /// « Juin 2027 », or « juin 2027 » inside a sentence.
@@ -60,13 +95,13 @@ struct GoalHeroPresentation: Equatable {
         return (parts.month ?? 1, parts.year ?? 0)
     }
 
-    private static func makeCaption(_ progress: SavingsGoalProgress, currency: SupportedCurrency) -> String? {
+    private static func makeCaption(_ progress: SavingsGoalProgress, currency: SupportedCurrency) -> String {
         let initial = progress.initialAmount > 0 ? progress.initialAmount.asAmount(for: currency) : nil
         switch (progress.targetAmount.map { $0.asAmount(for: currency) }, initial) {
-        case let (target?, initial?): return AppLocale.string("sur \(target) · dont \(initial) de départ")
-        case let (target?, nil): return AppLocale.string("sur \(target)")
-        case let (nil, initial?): return AppLocale.string("Dont \(initial) de départ")
-        case (nil, nil): return nil
+        case let (target?, initial?): return AppLocale.string("Épargné sur \(target) · dont \(initial) de départ")
+        case let (target?, nil): return AppLocale.string("Épargné sur \(target)")
+        case let (nil, initial?): return AppLocale.string("Épargné, dont \(initial) de départ")
+        case (nil, nil): return AppLocale.string("Épargné")
         }
     }
 

@@ -13,10 +13,14 @@ extension SavingsGoalStatus {
     }
 }
 
-/// One fact under a goal row's bar: a grey chip with its context, or a plain line.
+/// One fact under a goal's name: a grey chip with its context, or a plain line.
 struct SavingsGoalRowFact: Equatable {
     let chip: String?
     let text: String?
+    /// « Juin 2027 », for a goal in progress with a deadline.
+    private(set) var deadline: String?
+    /// « 2 mois à planifier », when months still ahead have no prévision.
+    private(set) var toPlan: String?
 
     init(goal: SavingsGoal, progress: SavingsGoalProgress?) {
         let deadline = goal.targetDateValue.map {
@@ -39,6 +43,8 @@ struct SavingsGoalRowFact: Equatable {
             let toPlan = open > 0 ? AppLocale.string("\(open) mois à planifier") : nil
             chip = nil
             text = [date, toPlan].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+            self.deadline = date
+            self.toPlan = toPlan
         }
     }
 }
@@ -47,8 +53,156 @@ private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
-/// V2 goal row: name and saved amount, the bar, then one fact and « sur <cible> ».
-/// No category icon (Fondations 07).
+/// A goal in progress (V2 `.pot`): name, its deadline or what is left to plan, then the amount
+/// saved over its target, on a wash that rises to how far the goal has come.
+struct SavingsGoalTile: View {
+    let goal: SavingsGoal
+    let progress: SavingsGoalProgress?
+    let currency: SupportedCurrency
+    /// Beside the projection, the goal shown is outlined.
+    var isSelected = false
+
+    private typealias Tokens = DesignTokens.GoalTile
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface, style: .continuous)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+            Text(goal.name)
+                .font(PulpeTypography.rowTitle)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(2)
+            factLine
+            Spacer(minLength: DesignTokens.Spacing.sm)
+            if let progress {
+                Text(verbatim: progress.confirmed.asAmount(for: currency))
+                    .font(PulpeTypography.tileAmount)
+                    .tracking(Tokens.amountTracking)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .sensitiveAmount()
+            }
+            if let target = goal.targetAmount {
+                Text("sur \(target.asAmount(for: currency))")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
+                    .sensitiveAmount()
+            }
+        }
+        .monospacedDigit()
+        .padding(Tokens.padding)
+        .frame(maxWidth: .infinity, minHeight: Tokens.minHeight, alignment: .topLeading)
+        .background {
+            ZStack {
+                Color.surface
+                GoalTileFill(fraction: progress?.confirmedFraction ?? 0)
+                    .fill(Color.accentWash)
+            }
+            .clipShape(shape)
+            .pulpeSurfaceShadow()
+        }
+        .overlay {
+            if isSelected {
+                shape.strokeBorder(Color.accentInk, lineWidth: DesignTokens.HandMarks.lineWidth)
+            }
+        }
+        .contentShape(shape)
+    }
+
+    @ViewBuilder
+    private var factLine: some View {
+        let fact = SavingsGoalRowFact(goal: goal, progress: progress)
+        Group {
+            if let chip = fact.chip {
+                // Stacked: a half-width tile cuts « Échéance passée » when the month sits beside it.
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    GoalFactChip(label: chip)
+                    // « à confirmer », or the month a late goal was due.
+                    if let text = fact.text {
+                        Text(text)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                }
+            } else if let toPlan = fact.toPlan {
+                HStack(spacing: DesignTokens.Spacing.xxs) {
+                    Text(toPlan)
+                    Image(systemName: "chevron.right")
+                        .font(PulpeTypography.metricMini)
+                }
+                .font(PulpeTypography.captionSemibold)
+                .foregroundStyle(Color.pulpePrimary)
+            } else if let deadline = fact.deadline {
+                Text(deadline)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+/// The wash of a goal tile: from the bottom up to `fraction` of the height, its top edge a soft
+/// wave, as water settling in a jar.
+struct GoalTileFill: Shape {
+    let fraction: Double
+
+    func path(in rect: CGRect) -> Path {
+        let level = min(max(fraction, 0), 1)
+        guard level > 0 else { return Path() }
+        let top = rect.maxY - rect.height * level
+        let wave = DesignTokens.GoalTile.waveHeight
+        let unit = CGAffineTransform(translationX: rect.minX, y: top - wave)
+            .scaledBy(x: rect.width / Self.waveWidth, y: wave / Self.waveBox)
+        var crest = Path()
+        crest.move(to: CGPoint(x: 0, y: 7))
+        crest.addLine(to: CGPoint(x: 0, y: 3.5))
+        crest.addCurve(to: CGPoint(x: 86, y: 3.5), control1: CGPoint(x: 29, y: 0), control2: CGPoint(x: 57, y: 0))
+        crest.addCurve(to: CGPoint(x: 172, y: 3.5), control1: CGPoint(x: 115, y: 7), control2: CGPoint(x: 143, y: 7))
+        crest.addLine(to: CGPoint(x: 172, y: 7))
+        crest.closeSubpath()
+        var path = crest.applying(unit)
+        path.addRect(CGRect(x: rect.minX, y: top, width: rect.width, height: rect.maxY - top))
+        return path
+    }
+
+    /// The validated wave is drawn in a 172 by 7 box.
+    private static let waveWidth: CGFloat = 172
+    private static let waveBox: CGFloat = 7
+}
+
+/// The tile that creates a goal, closing the grid of goals in progress (V2 `.p-new`).
+struct NewGoalTile: View {
+    let action: () -> Void
+
+    private typealias Tokens = DesignTokens.GoalTile
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface, style: .continuous)
+        Button(action: action) {
+            VStack(spacing: DesignTokens.Spacing.md) {
+                Image(systemName: "plus")
+                    .font(PulpeTypography.actionIcon)
+                    .foregroundStyle(Color.accentInk)
+                    .frame(width: Tokens.newGoalDisc, height: Tokens.newGoalDisc)
+                    .background(Color.accentWash, in: Circle())
+                Text("Nouvel objectif")
+                    .font(PulpeTypography.rowTitle)
+                    .foregroundStyle(Color.pulpePrimary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(Tokens.padding)
+            .frame(maxWidth: .infinity, minHeight: Tokens.minHeight)
+            .overlay { shape.strokeBorder(Color.outline, lineWidth: Tokens.newGoalLineWidth) }
+            .contentShape(shape)
+        }
+        .plainPressedButtonStyle()
+        .contentShape(shape)
+    }
+}
+
+/// A paused or reached goal (V2 `Objectifs`, « Atteints »): name over its state, then the amount.
 struct SavingsGoalRow: View {
     let goal: SavingsGoal
     let progress: SavingsGoalProgress?
@@ -59,41 +213,22 @@ struct SavingsGoalRow: View {
     var body: some View {
         let fact = SavingsGoalRowFact(goal: goal, progress: progress)
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(goal.name)
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    if let progress {
-                        Text(progress.confirmed.asAmount(for: currency))
-                            .font(PulpeTypography.rowAmount)
-                            .foregroundStyle(Color.textPrimary)
-                            .lineLimit(1)
-                            .layoutPriority(1)
-                            .sensitiveAmount()
-                    }
-                }
-                if let fraction = progress?.confirmedFraction {
-                    GoalProgressTrack(fraction: fraction, isMuted: goal.status == .paused)
-                        .frame(height: DesignTokens.ProgressBar.height)
-                }
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    if let chip = fact.chip { GoalFactChip(label: chip) }
-                    if let text = fact.text {
-                        Text(text).lineLimit(1)
-                    }
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    if let target = goal.targetAmount {
-                        Text("sur \(target.asAmount(for: currency))")
-                            .lineLimit(1)
-                            .sensitiveAmount()
-                    }
-                }
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                Text(goal.name)
+                    .font(PulpeTypography.rowTitle)
+                    .foregroundStyle(Color.textPrimary)
+                if let chip = fact.chip { GoalFactChip(label: chip) }
             }
-            .monospacedDigit()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let progress {
+                Text(progress.confirmed.asAmount(for: currency))
+                    .font(PulpeTypography.rowAmount)
+                    .foregroundStyle(Color.textPrimary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                    .sensitiveAmount()
+            }
             if !isBesideDetail {
                 RowChevron()
             }
@@ -101,59 +236,5 @@ struct SavingsGoalRow: View {
         .padding(.vertical, DesignTokens.Spacing.md)
         .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
         .contentShape(Rectangle())
-    }
-}
-
-/// « Mis de côté pour tes objectifs »: the confirmed total, then what was pointed this
-/// month toward a goal.
-struct SavingsGoalsTotalCard: View {
-    let goals: [SavingsGoal]
-    let progressById: [String: SavingsGoalProgress]
-    let currentMonthLines: [BudgetLine]
-    let currentMonth: Int?
-    let currency: SupportedCurrency
-
-    var body: some View {
-        let total = progressById.values.reduce(Decimal.zero) { $0 + $1.confirmed }
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Mis de côté pour tes objectifs")
-                .font(PulpeTypography.labelMedium.weight(.semibold))
-                .foregroundStyle(Color.textSecondary)
-            (Text(verbatim: total.asAmount(for: currency))
-                .font(PulpeTypography.heroAmount)
-                .tracking(DesignTokens.Tracking.hero)
-                + Text(verbatim: " \(currency.symbol)")
-                .font(PulpeTypography.heroCurrencySuffix)
-                .foregroundStyle(Color.textTertiary))
-                .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .lineLimit(1)
-            Text(summary)
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textSecondary)
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .sensitiveAmount()
-        .padding(DesignTokens.Spacing.xl)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("savingsGoalsTotalCard")
-    }
-
-    /// « Sur 4 objectifs. En novembre, tu as pointé 500 pour Voyage au Japon. »
-    private var summary: String {
-        let count = AppLocale.string("Sur \(goals.count) objectifs.")
-        let pointed = currentMonthLines.filter { $0.savingsGoalId != nil && $0.checkedAt != nil }
-        guard let currentMonth, !pointed.isEmpty else { return count }
-        let amount = pointed.reduce(Decimal.zero) { $0 + $1.amount }.asAmount(for: currency)
-        let month = Formatters.monthNameInText(for: currentMonth)
-        let goalIds = Set(pointed.compactMap(\.savingsGoalId))
-        let target = goalIds.count == 1
-            ? goals.first { $0.id == goalIds.first }?.name ?? ""
-            : AppLocale.string("\(goalIds.count) objectifs")
-        return count + " " + AppLocale.string("En \(month), tu as pointé \(amount) pour \(target).")
     }
 }
