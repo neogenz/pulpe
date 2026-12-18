@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// What an action does to a figure, shown before the user validates (V2 `impact`):
-/// a caption title, then the "before" figure struck through in `ink3` → the "after" figure,
-/// and an optional note. Without `before`, only the "after" figure is shown.
+/// What an action does to a figure, shown before the user validates (V2 `impact`), laid out
+/// like the web's `movement-effect-block`: a grey trend icon before the sentence, then under it
+/// the "before" figure in grey → the "after" figure in bold, and an optional note. Without
+/// `before`, only the "after" figure is shown.
 struct ImpactBlock: View {
     /// The block's mood: `.neutral` when the figure does not move, `.over` (ocre) when the
     /// action lowers it, `.ok` (green) when it raises it.
@@ -14,14 +15,6 @@ struct ImpactBlock: View {
             case .neutral: .sunk
             case .over: .overWash
             case .ok: .accentWash
-            }
-        }
-
-        fileprivate var titleColor: Color {
-            switch self {
-            case .neutral: .textSecondary
-            case .over: .financialOverBudget
-            case .ok: .accentInk
             }
         }
     }
@@ -113,28 +106,19 @@ struct ImpactBlock: View {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
-            titleView
-                .font(PulpeTypography.metricLabel)
-                .foregroundStyle(tone.titleColor)
-
-            if showsFigures {
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                    if let before {
-                        Text(before.asAmount(for: currency))
-                            .strikethrough(true, color: Color.textTertiary)
-                            .foregroundStyle(Color.textTertiary)
-                        Image(systemName: "arrow.right")
-                            .font(PulpeTypography.metricMini)
-                            .foregroundStyle(Color.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    Text(after.asAmount(for: currency))
-                        .foregroundStyle(Color.textPrimary)
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                if let trendSymbol {
+                    Image(systemName: trendSymbol)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityHidden(true)
                 }
-                .font(PulpeTypography.impactAmount)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .lineLimit(1)
-                .sensitiveAmount()
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    titleView
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    if showsFigures { figures }
+                }
             }
 
             if let note {
@@ -194,6 +178,43 @@ struct ImpactBlock: View {
             Text(title)
         }
     }
+
+    /// « 4'000 → 3'400 » under the sentence: the old figure in grey, the new one in bold.
+    private var figures: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+            if let before {
+                Text(before.asAmount(for: currency))
+                    .font(PulpeTypography.metricLabel)
+                    .foregroundStyle(Color.textSecondary)
+                arrow("arrow.right")
+            }
+            Text(after.asAmount(for: currency))
+                .font(PulpeTypography.metricLabelBold)
+                .foregroundStyle(Color.textPrimary)
+        }
+        .monospacedDigit()
+        .minimumScaleFactor(DesignTokens.TextScale.floor)
+        .lineLimit(1)
+        .sensitiveAmount()
+    }
+
+    /// The web's trend icon: the way the figure goes when both ends are known, else the block's
+    /// mood; `nil` for a block that states a figure without a move.
+    var trendSymbol: String? {
+        if let before {
+            let delta = (after - before).rounded(2)
+            return delta < 0 ? Self.trendDown : delta > 0 ? Self.trendUp : Self.trendFlat
+        }
+        return switch tone {
+        case .over: Self.trendDown
+        case .ok: Self.trendUp
+        case .neutral: nil
+        }
+    }
+
+    static let trendDown = "chart.line.downtrend.xyaxis"
+    static let trendUp = "chart.line.uptrend.xyaxis"
+    static let trendFlat = "chart.line.flattrend.xyaxis"
 
     private var accountSection: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {

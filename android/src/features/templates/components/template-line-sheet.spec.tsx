@@ -140,6 +140,7 @@ jest.mock("@/core/ui/vocabulary", () => ({
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPACING: { xs: 4, sm: 8, md: 16 },
+  ICON_SIZE: { md: 20 },
   RADIUS: { card: 16, full: 999 },
   V2_COLORS: {
     light: { card: "white", ink: "black", muted: "gray" },

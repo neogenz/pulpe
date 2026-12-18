@@ -25,7 +25,15 @@ import {
   impactBlockFor,
   ImpactBlock,
   ImpactConfirmSheet,
+  TREND_ICONS,
 } from "./impact-confirm-sheet";
+
+jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return ({ name }: { name: string }) =>
+    createElement(View, { testID: `icon-${name}` });
+});
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
@@ -55,6 +63,57 @@ async function renderBlock(accounts: ImpactAccountLine[]) {
 
 const inkOf = (element: { props: { style?: unknown } }) =>
   (StyleSheet.flatten(element.props.style as TextStyle) ?? {}).color;
+
+describe("the verdict of the impact block", () => {
+  it.each([
+    ["over", 4000, 3400, "trending-down"],
+    ["ok", 4000, 4600, "trending-up"],
+    ["neutral", undefined, undefined, "trending-neutral"],
+  ] as const)(
+    "PUL-409 shows the web's trend icon for a %s move",
+    async (tone, before, after, icon) => {
+      const view = await render(
+        <PaperProvider>
+          <ImpactBlock
+            title="Ton disponible"
+            tone={tone}
+            before={before}
+            after={after}
+            currency="CHF"
+          />
+        </PaperProvider>,
+      );
+
+      expect(TREND_ICONS[tone]).toBe(icon);
+      expect(view.getByTestId(`icon-${icon}`)).toBeTruthy();
+    },
+  );
+
+  it("PUL-409 keeps the sentence and the old figure plain, and reads before then after", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible baisse de 600"
+          tone="over"
+          before={4000}
+          after={3400}
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(inkOf(view.getByText("Ton disponible baisse de 600"))).not.toBe(
+      FINANCIAL_COLORS.light.overBudget,
+    );
+    expect(
+      StyleSheet.flatten(view.getByText("4’000").props.style as TextStyle)
+        .textDecorationLine,
+    ).toBeUndefined();
+    expect(
+      view.getByLabelText("Ton disponible baisse de 600, 4’000, 3’400"),
+    ).toBeTruthy();
+  });
+});
 
 describe("the account lines of the impact block", () => {
   it("CA26 turns ochre with a minus below zero", async () => {

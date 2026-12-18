@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   moneyDifference,
   type SupportedCurrency,
@@ -13,7 +14,7 @@ import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import { FormModal } from "@/core/ui/sheet";
-import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { ICON_SIZE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
 import type {
   DisponibleImpact,
@@ -67,10 +68,18 @@ interface ImpactBlockProps extends ImpactBlockContent {
   currency: SupportedCurrency;
 }
 
+/** The web's trend icon before the verdict: the way the disponible goes. */
+export const TREND_ICONS = {
+  over: "trending-down",
+  ok: "trending-up",
+  neutral: "trending-neutral",
+} as const satisfies Record<ImpactTone, string>;
+
 /**
- * What an action does to a figure, shown before the user validates —
- * `ImpactBlock.swift`: a caption, the « before » struck through, an arrow, the
- * « after ». A neutral block repeats no figure: its caption says nothing moves.
+ * What an action does to a figure, shown before the user validates, laid out like
+ * the web's `movement-effect-block`: a grey trend icon before the sentence, then
+ * under it the « before » in grey, an arrow, the « after » in bold. A neutral
+ * block repeats no figure: its caption says nothing moves.
  */
 export function ImpactBlock({
   eyebrow,
@@ -119,12 +128,6 @@ export function ImpactBlock({
   };
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
-  const titleColor =
-    tone === "over"
-      ? financial.overBudget
-      : tone === "ok"
-        ? v2.accentInk
-        : theme.colors.onSurfaceVariant;
 
   return (
     <View
@@ -165,29 +168,41 @@ export function ImpactBlock({
           {eyebrow}
         </Text>
       )}
-      <Text variant="labelMedium" style={{ color: titleColor }}>
-        {title}
-      </Text>
+      <View style={styles.verdict}>
+        <MaterialCommunityIcons
+          name={TREND_ICONS[tone]}
+          size={ICON_SIZE.md}
+          color={theme.colors.onSurfaceVariant}
+        />
+        <Text variant="titleMedium" style={styles.verdictText}>
+          {title}
+        </Text>
+      </View>
       {after !== undefined && (
-        <View style={styles.figures}>
+        <View style={[styles.figures, styles.underVerdict]}>
           {before !== undefined && (
             <>
               <Text
-                variant="titleMedium"
+                variant="bodyMedium"
                 style={[
                   TABULAR_DIGITS,
-                  styles.before,
-                  { color: v2.ink3, textDecorationColor: v2.ink3 },
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 {formatAmount(before, currency)}
               </Text>
-              <Text variant="titleMedium" style={{ color: v2.ink3 }}>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
                 →
               </Text>
             </>
           )}
-          <Text variant="titleMedium" style={TABULAR_DIGITS}>
+          <Text
+            variant="bodyMedium"
+            style={[TABULAR_DIGITS, styles.accountAfter]}
+          >
             {formatAmount(after, currency)}
           </Text>
         </View>
@@ -522,8 +537,11 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: RADIUS.card,
   },
-  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.sm },
-  before: { textDecorationLine: "line-through" },
+  verdict: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  verdictText: { flex: 1 },
+  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
+  // Lined up under the sentence, past the trend icon.
+  underVerdict: { marginStart: ICON_SIZE.md + SPACING.sm },
   divider: { marginVertical: SPACING.xs },
   accountRow: {
     flexDirection: "row",
