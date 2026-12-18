@@ -69,9 +69,9 @@ export function AccountChoiceList({
                   label={asset.name}
                   accessibilityLabel={asset.name}
                 />
-                {/* Told only when the list also holds accounts apart from the budget. */}
+                {/* « Dans le budget » marks what I have, and only when the list also holds accounts apart from the budget. */}
                 {(group.key === "separated" ||
-                  choices.separated.length > 0) && (
+                  (group.key === "own" && choices.separated.length > 0)) && (
                   <View style={styles.badge}>
                     <StateChip tint={theme.colors.primary}>
                       {t(
