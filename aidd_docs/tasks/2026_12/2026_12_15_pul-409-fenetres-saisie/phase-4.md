@@ -45,14 +45,14 @@ status: done
 
 > Une seule clé et un seul chargeur pour le premier page du détail.
 
-1. `core/asset/asset-history.ts` : `assetHistoryKey(id)` = `['assets', 'history', id]`, `loadAssetHistory$(api, id)` = `api.getHistory$(id).pipe(map((r) => r.data))`, `prefetchAssetHistory(api, id)` qui sort si `api.cache.get(key)?.fresh`, sinon `cache.prefetch(...)` avec l'erreur attrapée.
+1. `core/asset/asset-history.ts` : `assetHistoryKey(id)` = `['assets', 'history', id]`, `loadAssetHistory$(api, id)` = `api.getHistory$(id).pipe(map((r) => r.data))`, `injectAssetHistoryPrefetch()` qui rend une fonction `(id) => void` : elle sort si `api.cache.get(key)?.fresh`, sinon `cache.prefetch(...)` avec l'erreur attrapée.
 2. `AssetHistoryStore.firstPage` lit la clé et le chargeur du helper.
 
 ### `2)` Déclencheurs sur la ligne
 
 > Survol, focus ou toucher lancent le chargement.
 
-1. Sur le bouton `asset-row-open-button` : `(pointerenter)` (souris, stylet, toucher) et `(focus)` appellent `prefetchAssetHistory`.
+1. Sur le bouton `asset-row-open-button` : `(pointerenter)` (souris, stylet, toucher) et `(focus)` appellent la fonction rendue par `injectAssetHistoryPrefetch()`.
 2. Aucun préchargement de tous les éléments à l'arrivée.
 
 ### `3)` Tests

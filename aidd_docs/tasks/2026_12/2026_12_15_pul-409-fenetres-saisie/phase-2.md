@@ -33,6 +33,7 @@ status: done
 | Setup | Ouvrir « Noter un virement » depuis « Compte courant » avec « Épargne » dans la même devise | « De » et « Vers » remplis | system |
 | Happy path | Appuyer sur le bouton d'inversion | « De » = Épargne, « Vers » = Compte courant, le résumé suit | system |
 | Edge case | « Vers » vide | Bouton grisé | system |
+| Edge case | Édition d'un virement dont le « Vers » enregistré est archivé | Bouton grisé | system |
 | Edge case | Ligne « Création de … » ou virement dont un compte a été supprimé | Bouton absent | system |
 | Edge case | Inverser « budget → compte séparé » | Le choix Épargne ou Dépense disparaît, la description par défaut devient « Virement de … », le résumé dit revenu | system |
 | Edge case | Description tapée à la main puis inversion | La description tapée reste | system |
@@ -58,7 +59,7 @@ status: done
 
 1. Titre de la fenêtre (inchangé).
 2. Champ « De » (inchangé).
-3. Bouton d'inversion `swap_vert`, centré entre les deux champs, grisé si un champ est vide, absent si les comptes sont verrouillés.
+3. Bouton d'inversion `swap_vert`, centré entre les deux champs, grisé si un champ est vide ou quand « De » ne propose pas le « Vers » actuel (`isAccountOffered`), absent si les comptes sont verrouillés.
 4. Champ « Vers » et son indice (inchangés).
 5. Choix Épargne ou Dépense, seulement pour budget → compte séparé (inchangé).
 6. Résumé de la phase 1, avec la ligne `countedAs` quand le choix est visible.
@@ -70,7 +71,7 @@ status: done
 > Un appui échange les deux comptes avec la règle d'échange existante.
 
 1. `swap()` appelle `setFrom(this.toId())` : `keptTransferTo` renvoie déjà l'ancien « De » comme « Vers » quand il est proposé, sinon `null`.
-2. Bouton `matIconButton` `swap_vert` entre les deux `pulpe-account-picker-field`, `aria-label` traduit, `data-testid="transfer-swap-button"`, `[disabled]` si `fromId()` ou `toId()` est `null`, rendu seulement hors `areAccountsLocked()`.
+2. Bouton `matIconButton` `swap_vert` entre les deux `pulpe-account-picker-field`, `aria-label` traduit, `data-testid="transfer-swap-button"`, `[disabled]` si `fromId()` ou `toId()` est `null` ou quand « De » ne propose pas le « Vers » actuel (`isAccountOffered`), rendu seulement hors `areAccountsLocked()`.
 3. Clé `netWorth.transfer.swap` en fr, en, de, it.
 
 ### `2)` Ligne « Compté dans »
@@ -89,7 +90,7 @@ status: done
 
 | Task | Acceptance criteria |
 | ---- | ------------------- |
-| 1 | Le bouton échange « De » et « Vers », il est grisé si un champ est vide et absent quand les comptes sont verrouillés. |
+| 1 | Le bouton échange « De » et « Vers », il est grisé si un champ est vide ou quand « De » ne propose pas le « Vers » actuel (`isAccountOffered`), et absent quand les comptes sont verrouillés. |
 | 1 | Inverser un virement budget → compte séparé retire le choix Épargne ou Dépense. |
 | 2 | Basculer Épargne ou Dépense change la ligne « Compté dans … » du résumé. |
 | 3 | `ng test --include "**/transfer-form-dialog.spec.ts"` passe. |

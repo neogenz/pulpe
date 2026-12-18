@@ -27,6 +27,7 @@ status: done
 | Setup | Simulateur, compte seed, « Noter un virement » | Feuille ouverte | system |
 | Happy path | Lire le résumé d'un virement de 43 | Lignes par compte en colonnes avec −43 et +43 | system |
 | Happy path | Bouton d'inversion | « De » et « Vers » échangés | system |
+| Edge case | Édition d'un virement dont le « Vers » enregistré est archivé | Bouton grisé | system |
 | Edge case | Inversion budget → compte séparé | Choix « Compté comme » retiré | system |
 | Happy path | Basculer Épargne ou Dépense | Ligne « Compté dans … » qui change | system |
 | Edge case | Solde négatif, clair et sombre | Ambre, contraste ≥ 4,5:1 | system |
@@ -43,7 +44,7 @@ status: done
 
 > Même bouton et même piège que le web.
 
-1. Bouton `arrow.up.arrow.down` entre « De » et « Vers », grisé si un champ est vide, absent si verrouillé, échange par la règle de `TransferFormDraft`.
+1. Bouton `arrow.up.arrow.down` entre « De » et « Vers », grisé si un champ est vide ou quand « De » ne propose pas le « Vers » actuel (`isAccountOffered`), absent si verrouillé, échange par la règle de `TransferFormDraft`.
 
 ### `3)` Ombre et préchargement
 
