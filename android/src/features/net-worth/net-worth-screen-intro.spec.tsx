@@ -45,7 +45,7 @@ jest.mock("@/features/net-worth/net-worth-intro-gate", () => ({
     mockHasSeenIntro = true;
   },
 }));
-const mockUpdateAsset = { mutate: jest.fn() };
+const mockUpdateAsset = { mutate: jest.fn(), mutateAsync: jest.fn() };
 const mockUpdateSettings = { mutate: jest.fn() };
 const mockInvalidateSettings = jest.fn();
 let mockDefaultAccountId: string | null = null;
@@ -309,15 +309,20 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
 
   it("CA35 reads the setting again once an element is archived", async () => {
     const view = await renderTab();
+    let land = () => {};
+    mockUpdateAsset.mutateAsync.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
     await fireEvent.press(view.getByTestId("row-archive"));
 
-    const [changes, options] = mockUpdateAsset.mutate.mock.calls[0];
-    expect(changes).toEqual({
+    expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith({
       assetId: compteCourant.id,
       changes: { archived: true },
     });
     expect(mockInvalidateSettings).not.toHaveBeenCalled();
-    await act(async () => options.onSuccess());
+    await act(async () => land());
     expect(mockInvalidateSettings).toHaveBeenCalledTimes(1);
     expect(view.getByText("netWorth.account.archivedNotice")).toBeTruthy();
   });
