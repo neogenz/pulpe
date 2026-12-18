@@ -50,6 +50,15 @@ struct HeroContrastTests {
         assertPairs(Self.nonTextPairs, schemes: [.light])
     }
 
+    /// The hand-drawn tick sits on the paper, with no disc behind it to carry the contrast.
+    @Test func handMarkClearsGraphicFloorOnPaper() {
+        let tick = Pair(
+            name: "handMark on appBackground",
+            foreground: .handMark, background: .appBackground, floor: Self.nonTextFloor
+        )
+        assertPairs([tick])
+    }
+
     private func assertPairs(_ pairs: [Pair], schemes: [UIUserInterfaceStyle] = schemes) {
         for scheme in schemes {
             for pair in pairs {

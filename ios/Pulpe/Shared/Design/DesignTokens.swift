@@ -280,12 +280,11 @@ enum DesignTokens {
         static let size: CGFloat = 28
         /// Ring around an unpointed circle.
         static let ringWidth: CGFloat = 2
-        /// Check glyph inside the pointed disc.
+        /// Check glyph on the small marks that still use a symbol (choice cards, add rows, widget).
         static let glyphSize: CGFloat = 14
-        /// Lets the filled disc and check register before an unchecked-only list removes the row.
+        /// Lets the drawn tick register before an unchecked-only list removes the row.
         static let completionHold: Double = 0.5
-        static let fillStartScale: CGFloat = 0.12
-        /// Disc scale while pressed (`PointCircle`).
+        /// Circle scale while pressed (`PointCircle`).
         static let pressedScale: CGFloat = 0.92
     }
 

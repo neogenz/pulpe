@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The control that points a ledger row: always the same 28pt circle (V2 `check`).
 ///
-/// Unpointed: a plain 2pt ring in `pointRing`. Pointed: a `pulpePrimary` disc with a white
-/// check. Never tinted by nature, never dashed. 44×44 hit area around the 28pt circle;
+/// Unpointed: a plain 2pt ring in `pointRing`. Pointed: the ring gives way to a hand-drawn tick
+/// alone (`HandTick`). Never tinted by nature, never dashed. 44×44 hit area around the 28pt circle;
 /// the parent owns the state. Uses `Button` so the tap is visible to VoiceOver
 /// independently of the row's own target.
 struct PointCircle: View {
@@ -24,11 +24,11 @@ struct PointCircle: View {
         .easeOut(duration: reduceMotion ? DesignTokens.Animation.microFadeIn : DesignTokens.Animation.normal)
     }
 
-    private var checkAnimation: Animation {
+    /// The pen traces the tick once the ring has started to fade; under Reduce Motion it only fades in.
+    private var tickAnimation: Animation {
         reduceMotion
             ? fillAnimation
-            : .spring(response: DesignTokens.Animation.quickSnap, dampingFraction: 0.9)
-                .delay(DesignTokens.Animation.microFadeOut)
+            : .easeOut(duration: DesignTokens.Animation.quickSnap).delay(DesignTokens.Animation.microFadeOut)
     }
 
     private var completionAnimation: Animation {
@@ -49,23 +49,12 @@ struct PointCircle: View {
                     .opacity(displayedIsPointed ? 0 : 1)
                     .animation(fillAnimation, value: displayedIsPointed)
 
-                Circle()
-                    .fill(Color.pulpePrimary)
-                    .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
-                    .scaleEffect(
-                        reduceMotion || displayedIsPointed ? 1 : DesignTokens.Checkbox.fillStartScale
-                    )
+                HandTick()
+                    .trim(from: 0, to: reduceMotion || displayedIsPointed ? 1 : 0)
+                    .handMarkStroke()
+                    .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
                     .opacity(displayedIsPointed ? 1 : 0)
-                    .animation(fillAnimation, value: displayedIsPointed)
-
-                Image(systemName: "checkmark")
-                    .font(.system(size: DesignTokens.Checkbox.glyphSize, weight: .heavy))
-                    .foregroundStyle(Color.textOnPrimary)
-                    .scaleEffect(
-                        reduceMotion || displayedIsPointed ? 1 : DesignTokens.Animation.settleScale
-                    )
-                    .opacity(displayedIsPointed ? 1 : 0)
-                    .animation(checkAnimation, value: displayedIsPointed)
+                    .animation(tickAnimation, value: displayedIsPointed)
             }
             .frame(
                 width: DesignTokens.TapTarget.minimum,
@@ -81,7 +70,7 @@ struct PointCircle: View {
             if isPointed { finishCompletion() }
         }
         // A parent that points only once the server confirms (an announced withdrawal)
-        // may end its sync unpointed: release the completion, or the disc stays filled.
+        // may end its sync unpointed: release the completion, or the tick stays drawn.
         .onChange(of: isSyncing) {
             if !isSyncing, !isPointed { finishCompletion() }
         }
@@ -119,7 +108,7 @@ final class PointCompletionGate {
     var isPending = false
 }
 
-/// A flick under the finger: the disc dips while pressed and springs back, faster out than
+/// A flick under the finger: the circle dips while pressed and springs back, faster out than
 /// in. Nothing moves under Reduce Motion.
 private struct PointCirclePressStyle: ButtonStyle {
     let reduceMotion: Bool

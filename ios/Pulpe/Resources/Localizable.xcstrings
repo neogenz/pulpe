@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "**%lld %%** engagé" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%lld %%** gebunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%lld %%** committed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**%lld %%** impegnato"
+          }
+        }
+      }
+    },
     "%@ a la valeur de l'écart : son argent est sur ce compte ?" : {
       "extractionState" : "manual",
       "localizations" : {

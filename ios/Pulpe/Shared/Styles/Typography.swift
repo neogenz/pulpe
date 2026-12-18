@@ -36,6 +36,8 @@ enum PulpeTypography {
     static let rowTitleRegular: Font = .system(.callout)
     /// Trailing amount of a row (Poppins 700, 16pt).
     static let rowAmount = Font.custom("Poppins-Bold", size: 16, relativeTo: .callout).monospacedDigit()
+    /// Figures in the gauge legend (Poppins 700, 14pt).
+    static let legendAmount = Font.custom("Poppins-Bold", size: 14, relativeTo: .footnote).monospacedDigit()
     /// Total line of a formula card (Poppins 800, 18pt).
     static let totalAmount = Font.custom("Poppins-ExtraBold", size: 18, relativeTo: .callout).monospacedDigit()
     /// "After" figure of an impact block (Poppins 700, 17pt).

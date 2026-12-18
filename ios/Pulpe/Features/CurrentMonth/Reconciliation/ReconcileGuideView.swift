@@ -420,18 +420,16 @@ private struct CheckScene: View {
 
     private var expenseRow: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
-            // Same circle as the real row's pointing control, drawn at rest
+            // Same ring and tick as the real row's pointing control, drawn at rest
             ZStack {
                 Circle()
                     .strokeBorder(Color.pointRing, lineWidth: DesignTokens.Checkbox.ringWidth)
                     .opacity(state.isExpenseChecked ? 0 : 1)
-                Circle()
-                    .fill(Color.pulpePrimary)
+                HandTick()
+                    .trim(from: 0, to: state.isExpenseChecked ? 1 : 0)
+                    .handMarkStroke()
+                    .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
                     .opacity(state.isExpenseChecked ? 1 : 0)
-                Image(systemName: "checkmark")
-                    .font(.system(size: DesignTokens.Checkbox.glyphSize, weight: .heavy))
-                    .foregroundStyle(Color.textOnPrimary)
-                    .scaleEffect(state.isExpenseChecked ? 1 : 0)
             }
             .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
             .animation(timeline.animation(at: 3), value: isPlaying)

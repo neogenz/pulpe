@@ -105,6 +105,10 @@ extension Color {
     static let outlineVariant = Color(light: Color(hex: 0xE6E2DA), dark: Color(hex: 0x3A3733))
     /// V2 `ring`: the unpointed pointing circle's ring (#8F877C light, #8A837A dark), 3:1 on white.
     static let pointRing = Color(light: Color(hex: 0x8F877C), dark: Color(hex: 0x8A837A))
+    /// Ink of the hand-drawn tick (#0E3A1C light, #CFE8D6 dark), 3:1 on `appBackground`.
+    static let handMark = Color(light: Color(hex: 0x0E3A1C), dark: Color(hex: 0xCFE8D6))
+    /// What remains of the month on the two-tone gauge (#AAEC96 light, #3E8E52 dark).
+    static let gaugeRemaining = Color(light: Color(hex: 0xAAEC96), dark: Color(hex: 0x3E8E52))
 
     // MARK: - Destructive Colors (true red for irreversible actions)
 
