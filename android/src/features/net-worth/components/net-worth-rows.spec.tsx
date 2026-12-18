@@ -246,6 +246,17 @@ describe("« Noter un virement » in the menu (PUL-393 CA1)", () => {
     ).toEqual(["Modifier", "Noter un virement", "Archiver", "Supprimer"]);
   });
 
+  it("says under « Archiver » and « Supprimer » what each does (PUL-398 CA31)", async () => {
+    const view = await menuOf("Compte courant");
+
+    expect(
+      view.getByText(
+        "Ne compte plus dans ta fortune. Tu le retrouves dans Archives.",
+      ),
+    ).toBeTruthy();
+    expect(view.getByText("Disparaît avec tout son historique.")).toBeTruthy();
+  });
+
   it("opens the transfer of that account", async () => {
     const view = await menuOf("Revolut");
 

@@ -642,3 +642,77 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
     checked(true);
   });
 });
+
+describe("the footer once a row was checked (PUL-398 CA9)", () => {
+  const first = buildComparison(happyPath);
+  const touchedRow = [{ row: first.suggestions[1], index: 1, isChecked: true }];
+  const renderActions = (
+    comparison: ReturnType<typeof buildComparison>,
+    hasTouched: boolean,
+  ) => {
+    const onDismiss = jest.fn();
+    const view = render(
+      <ReconcileCompareActions
+        comparison={comparison}
+        currency="CHF"
+        isBusy={false}
+        isRecordBlocked={false}
+        isRecording={false}
+        onLeave={jest.fn()}
+        onDismiss={onDismiss}
+        onRecord={jest.fn()}
+        onShowReasons={jest.fn()}
+        hasTouched={hasTouched}
+      />,
+    );
+    return { view, onDismiss };
+  };
+
+  it("offers « Continuer » beside « Aucune dépense ne correspond » while a gap remains", async () => {
+    const remaining = buildComparison({
+      ...happyPath,
+      touched: touchedRow,
+      onList: true,
+    });
+    expect(remaining.screen).toBe("suggestions");
+    expect(remaining.gap).not.toBe(0);
+    const { view, onDismiss } = renderActions(remaining, true);
+    const actions = await view;
+
+    expect(
+      actions.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
+    expect(actions.getByText("home.reconcile.compare.leaveAsIs")).toBeTruthy();
+    expect(
+      actions.queryByText("home.reconcile.compare.matchedContinue"),
+    ).toBeNull();
+    await fireEvent.press(actions.getByText("home.reconcile.compare.continue"));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the first buttons before any check, and shows only « C'est bon » at gap zero", async () => {
+    const untouched = await renderActions(first, false).view;
+    expect(untouched.queryByText("home.reconcile.compare.continue")).toBeNull();
+    expect(
+      untouched.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
+
+    const closed = await renderActions(
+      buildComparison({
+        ...happyPath,
+        realizedBalance: 950,
+        transactions: [{ ...essence, checkedAt: STAMP }],
+        touched: touchedRow,
+        onList: true,
+      }),
+      true,
+    ).view;
+    expect(
+      closed.getByText("home.reconcile.compare.matchedContinue"),
+    ).toBeTruthy();
+    expect(
+      closed.queryByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeNull();
+    expect(closed.queryByText("home.reconcile.compare.continue")).toBeNull();
+  });
+});
