@@ -142,6 +142,8 @@ interface StepGuideOptions {
   exit?: ReactNode;
   scene: (step: number) => ReactNode;
   sceneBackground: string;
+  /** False for a guide kept mounted while hidden: its scene only starts playing once it opens. */
+  isOpen?: boolean;
 }
 
 /**
@@ -167,12 +169,13 @@ export function useStepGuide({
   exit,
   scene,
   sceneBackground,
+  isOpen = true,
 }: StepGuideOptions) {
   const { t } = useTranslation();
   const theme = useTheme();
   const isReduced = useReducedMotion();
   const [replayCount, setReplayCount] = useState(0);
-  const sceneKey = `${step}-${replayCount}`;
+  const sceneKey = `${step}-${replayCount}-${isOpen}`;
   // The scene that has played out, by key: a timer left from an earlier scene can never mark this one finished.
   const [finishedKey, setFinishedKey] = useState<string | null>(null);
   // Coming back to a step remounts its scene: one it had finished plays again, without « Rejouer » meanwhile.
@@ -184,14 +187,15 @@ export function useStepGuide({
   const sceneHasFinished = finishedKey === sceneKey;
 
   useEffect(() => {
+    if (!isOpen) return;
     const timer = setTimeout(
-      () => setFinishedKey(`${step}-${replayCount}`),
+      () => setFinishedKey(`${step}-${replayCount}-${isOpen}`),
       sceneDurationMs(step),
     );
     return () => clearTimeout(timer);
     // The duration is read once per scene: a new function each render must not restart the timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, replayCount]);
+  }, [step, replayCount, isOpen]);
 
   function move(target: number | null) {
     if (target !== null) onStepChange(target);

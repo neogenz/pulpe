@@ -121,6 +121,7 @@ export function useReconcileGuidePage({
     ),
     scene: (step) => <Example scene={GUIDE_SCENES[step]} currency={currency} />,
     sceneBackground: ground,
+    isOpen: source !== null,
   });
 
   if (source === null) return null;

@@ -79,7 +79,13 @@ function Scene({ index }: { index: number }) {
   return <Text testID="scene-content">{`scene ${index}`}</Text>;
 }
 
-function Harness({ onComplete = jest.fn() }: { onComplete?: () => void }) {
+function Harness({
+  onComplete = jest.fn(),
+  isOpen = true,
+}: {
+  onComplete?: () => void;
+  isOpen?: boolean;
+}) {
   const [step, setStep] = useState(0);
   const guide = useStepGuide({
     step,
@@ -96,6 +102,7 @@ function Harness({ onComplete = jest.fn() }: { onComplete?: () => void }) {
     exit: <Text>exit</Text>,
     scene: (index) => <Scene index={index} />,
     sceneBackground: "#eee",
+    isOpen,
   });
   return (
     <View>
@@ -171,6 +178,16 @@ describe("step guide frame", () => {
 
     expect(sceneMounted).toHaveBeenCalledTimes(2);
     expect(view.queryByTestId("step-guide-replay")).toBeNull();
+  });
+
+  it("keeps « Rejouer » away until the first scene has played once the hidden guide opens", async () => {
+    const view = await render(<Harness isOpen={false} />);
+    await act(async () => jest.advanceTimersByTime(5000));
+
+    await view.rerender(<Harness isOpen />);
+    expect(view.queryByTestId("step-guide-replay")).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(view.getByTestId("step-guide-replay")).toBeTruthy();
   });
 
   it("hides « Rejouer » while a finished step plays again after Suivant then Retour", async () => {
