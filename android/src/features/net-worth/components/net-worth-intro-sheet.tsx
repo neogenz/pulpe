@@ -15,7 +15,7 @@ import Animated, {
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatSampleCurrency } from "@/core/ui/amount-format";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import {
@@ -103,7 +103,7 @@ export function NetWorthIntroSheet({
     title: (index) => t(`netWorth.intro.steps.${INTRO_STEPS[index]}.title`),
     message: (index) =>
       t(`netWorth.intro.steps.${INTRO_STEPS[index]}.body`, {
-        line: formatCurrency(INTRO_SAMPLE.savingsLine, currency),
+        line: formatSampleCurrency(INTRO_SAMPLE.savingsLine, currency),
       }),
     caption: (index) => sceneLabel(INTRO_STEPS[index], currency, t),
     stepLabel: (index) =>
@@ -142,7 +142,7 @@ function sceneLabel(
   currency: SupportedCurrency,
   t: ReturnType<typeof useTranslation>["t"],
 ): string {
-  const money = (value: number) => formatCurrency(value, currency);
+  const money = (value: number) => formatSampleCurrency(value, currency);
   return t(`netWorth.intro.steps.${step}.scene`, {
     checking: money(TOTALS.checking),
     savings: money(TOTALS.savings),
@@ -263,7 +263,7 @@ function OverviewScene({ currency }: { currency: SupportedCurrency }) {
   return (
     <>
       <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="hero">
-        {formatCurrency(total, currency)}
+        {formatSampleCurrency(total, currency)}
       </Amount>
       {INTRO_SAMPLE.assets.map((line, index) => (
         <ScatteredRow
@@ -302,7 +302,7 @@ function ScatteredRow({
         {t(labelKey)}
       </SampleText>
       <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="row">
-        {formatCurrency(value, currency)}
+        {formatSampleCurrency(value, currency)}
       </Amount>
     </Animated.View>
   );
@@ -334,7 +334,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           {t("netWorth.have")}
         </SampleText>
         <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="row">
-          {formatCurrency(TOTALS.gross, currency)}
+          {formatSampleCurrency(TOTALS.gross, currency)}
         </Amount>
       </Animated.View>
       <Animated.View style={[styles.row, owe]}>
@@ -350,7 +350,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           size="row"
           tone="overBudget"
         >
-          {`−${formatCurrency(INTRO_SAMPLE.debt, currency)}`}
+          {`−${formatSampleCurrency(INTRO_SAMPLE.debt, currency)}`}
         </Amount>
       </Animated.View>
       <View style={[styles.bar, { backgroundColor: theme.colors.primary }]}>
@@ -379,7 +379,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           variant="headlineMedium"
           style={[styles.netAmount, { color: theme.colors.onPrimary }]}
         >
-          {formatCurrency(net, currency)}
+          {formatSampleCurrency(net, currency)}
         </SampleText>
       </Animated.View>
     </>
@@ -401,6 +401,7 @@ function UpdateScene({ currency }: { currency: SupportedCurrency }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const isChecked = useReached(UPDATE_BEATS.check);
+  const haveBalancesMoved = useReached(UPDATE_BEATS.balances);
   const isStemLit = useReached(UPDATE_BEATS.stem);
   const isForkLit = useReached(UPDATE_BEATS.fork);
   const line = (isLit: boolean) =>
@@ -429,7 +430,7 @@ function UpdateScene({ currency }: { currency: SupportedCurrency }) {
           style={[styles.hubTitle, { color: theme.colors.onSurfaceVariant }]}
         >
           {t(
-            isChecked
+            haveBalancesMoved
               ? "netWorth.intro.sample.balancesAfter"
               : "netWorth.intro.sample.balancesBefore",
           )}
@@ -519,7 +520,7 @@ function SavingsLine({
         </SampleText>
       </View>
       <Amount size="row" maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}>
-        {formatCurrency(INTRO_SAMPLE.savingsLine, currency)}
+        {formatSampleCurrency(INTRO_SAMPLE.savingsLine, currency)}
       </Amount>
     </View>
   );
@@ -600,7 +601,7 @@ function AccountCard({
         {t(line.labelKey)}
       </SampleText>
       <Amount size="row" maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}>
-        {formatCurrency(balance, currency)}
+        {formatSampleCurrency(balance, currency)}
       </Amount>
       {hasTag && (
         <Beat
