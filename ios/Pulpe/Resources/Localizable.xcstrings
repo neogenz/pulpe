@@ -3018,6 +3018,29 @@
         }
       }
     },
+    "Dans le budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Budget"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the budget"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel budget"
+          }
+        }
+      }
+    },
     "Dans quelle prévision ?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27949,6 +27972,29 @@
         }
       }
     },
+    "Tu gardes %@ sur un de ces comptes ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liegt %@ auf einem dieser Konten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do you keep %@ on one of these accounts?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni %@ su uno di questi conti?"
+          }
+        }
+      }
+    },
     "Tu es large ce mois-ci." : {
       "localizations" : {
         "de" : {
@@ -51082,28 +51128,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una volta spuntata:"
-          }
-        }
-      }
-    },
-    "Une partie de cet argent est à un compte séparé ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehört ein Teil dieses Geldes zu einem getrennten Konto?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Is part of this money in a separate account?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una parte di questi soldi è su un conto separato?"
           }
         }
       }

@@ -68,7 +68,9 @@ struct ReconcileAccountsStepView: View {
                 .font(PulpeTypography.rowTitleRegular)
                 .foregroundStyle(Color.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                Image(systemName: "calendar").foregroundStyle(Color.pulpePrimary)
+                Image(systemName: "calendar")
+                    .foregroundStyle(Color.pulpePrimary)
+                    .accessibilityHidden(true)
                 Text("Le plus simple : compare le jour de ta paie, juste après le débit de ta carte.")
                     .foregroundStyle(Color.textPrimary)
             }
@@ -174,7 +176,7 @@ struct ReconcileAccountsStepView: View {
     private var separatedQuestion: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             HStack(spacing: DesignTokens.Spacing.md) {
-                Text("Une partie de cet argent est à un compte séparé ?")
+                Text(Self.separatedQuestion(offering: flow.separatedAccounts.map(\.name)))
                     .font(PulpeTypography.rowTitleRegular)
                     .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -190,6 +192,14 @@ struct ReconcileAccountsStepView: View {
             }
         }
         .padding(.top, DesignTokens.Spacing.sm)
+    }
+
+    /// Names the accounts offered, joined with « ou » in the app's language: « Tu gardes A ou B sur un de ces comptes ? ».
+    static func separatedQuestion(offering names: [String], locale: Locale = AppLocale.currentUILocale) -> String {
+        // The language alone, so English keeps its serial comma on every region (« A, B, or C »), like the web and Android.
+        let language = Locale(identifier: locale.language.languageCode?.identifier ?? SupportedLocale.fallback.rawValue)
+        let list = names.formatted(.list(type: .or).locale(language))
+        return AppLocale.string("Tu gardes \(list) sur un de ces comptes ?", locale: locale)
     }
 
     private var footer: some View {

@@ -57,6 +57,16 @@ struct AssetLinkTests {
         #expect(!AssetPickerField.isShown(flagEnabled: true, choices: none))
     }
 
+    @Test("The own accounts are tagged « Dans le budget » only next to separated ones")
+    func inBudgetTag_onlyWithSeparatedAccounts() {
+        let own = TestDataFactory.makeAsset(id: "courant")
+        let separated = TestDataFactory.makeAsset(id: "chantier", separatedFromBudget: true)
+        let mixed = AccountChoices(own: [own], owe: [], separated: [separated])
+        let withoutSeparated = AccountChoices(own: [own], owe: [], separated: [])
+        #expect(AccountChoiceSections.inBudgetTag(mixed) == AppLocale.string("Dans le budget"))
+        #expect(AccountChoiceSections.inBudgetTag(withoutSeparated) == nil)
+    }
+
     @Test("A Revenu carries no link of this kind; the others carry theirs")
     func assetLink_perKind() {
         #expect(TransactionKind.income.assetLink("a1") == nil)
