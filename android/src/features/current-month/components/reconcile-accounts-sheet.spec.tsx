@@ -2457,6 +2457,26 @@ describe("separated accounts (PUL-391)", () => {
       );
     });
 
+    it("checks the earlier movement at the tap, and unchecks it if the server refuses (CA12)", async () => {
+      let refuse: () => void = () => undefined;
+      mockToggle.mutateAsync.mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            refuse = () => reject(new Error("refused"));
+          }),
+      );
+      const view = await openWithEarlier([earlierMonth(10, 2026, [october])]);
+      const isChecked = () =>
+        view.getByTestId("reconcile-suggestion").props.accessibilityState
+          ?.checked;
+
+      await fireEvent.press(view.getByTestId("reconcile-suggestion"));
+      expect(isChecked()).toBe(true);
+
+      await act(() => refuse());
+      expect(isChecked()).toBe(false);
+    });
+
     it("adds the year when it is not the compared month's", async () => {
       const view = await openWithEarlier([earlierMonth(10, 2025, [october])]);
 

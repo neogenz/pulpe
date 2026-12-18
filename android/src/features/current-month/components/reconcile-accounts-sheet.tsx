@@ -545,12 +545,15 @@ export function ReconcileAccountsSheet({
     setPointFailed(false);
     setOnList(true);
     setCheckingId(row.id);
-    if (isFirstTouch) {
-      setTouched((current) => [
-        ...current,
-        { row, index, isChecked: wasChecked },
-      ]);
-    }
+    // An earlier month's row shows only this entry's state: it flips at the tap, as a loaded month's row does.
+    const shown = row.earlier === null ? wasChecked : !wasChecked;
+    setTouched((current) =>
+      isFirstTouch
+        ? [...current, { row, index, isChecked: shown }]
+        : current.map((entry) =>
+            entry.row.id === row.id ? { ...entry, isChecked: shown } : entry,
+          ),
+    );
     setBefore((current) => ({
       realized: current?.realized ?? comparison.realized,
       compared: current?.compared ?? comparison.compared,
@@ -580,11 +583,15 @@ export function ReconcileAccountsSheet({
       hapticFailure();
       setPointFailed(true);
       // A refused first tap touched nothing: the footer must not read as « a line was checked ».
-      if (isFirstTouch) {
-        setTouched((current) =>
-          current.filter((entry) => entry.row.id !== row.id),
-        );
-      }
+      setTouched((current) =>
+        isFirstTouch
+          ? current.filter((entry) => entry.row.id !== row.id)
+          : current.map((entry) =>
+              entry.row.id === row.id
+                ? { ...entry, isChecked: wasChecked }
+                : entry,
+            ),
+      );
     } finally {
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
