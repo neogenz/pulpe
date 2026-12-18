@@ -35,7 +35,7 @@ struct ImpactBlockTrendTests {
             title: "Ton disponible baisse de 600", before: 4000, after: 3400, currency: .chf, titleFigure: "600"
         )
 
-        #expect(sentence.beforeFont == PulpeTypography.metricLabel)
+        #expect(sentence.beforeFont == PulpeTypography.captionRegular)
         #expect(sentence.afterFont == PulpeTypography.metricLabelBold)
     }
 

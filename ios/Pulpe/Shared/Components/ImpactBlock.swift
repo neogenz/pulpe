@@ -183,7 +183,9 @@ struct ImpactBlock: View {
     /// figures small under it. A title that only names the figure (« Disponible de départ ») keeps the
     /// figure as the block's largest text.
     private var readsAsSentence: Bool { titleParts != nil }
-    var beforeFont: Font { readsAsSentence ? PulpeTypography.metricLabel : PulpeTypography.impactAmount }
+    /// Regular against the bold "after", as on the web: a semibold "before" reads almost as heavy.
+    static let smallBeforeFont = PulpeTypography.captionRegular
+    var beforeFont: Font { readsAsSentence ? Self.smallBeforeFont : PulpeTypography.impactAmount }
     var afterFont: Font { readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount }
 
     /// « 4'000 → 3'400 » under the title: the old figure in grey, the new one in bold.
@@ -293,7 +295,7 @@ struct ImpactBlock: View {
 
     private func beforeFigure(_ line: AccountLine) -> some View {
         Text(figure(line.before, line))
-            .font(PulpeTypography.metricLabel)
+            .font(Self.smallBeforeFont)
             .foregroundStyle(AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textSecondary)
             .sensitiveAmount()
     }
