@@ -154,7 +154,10 @@ targets:
               - com.googleusercontent.apps.894420283180-534drgml29aruk8ceqr1gecc5mn66gmg
             CFBundleURLName: google-sign-in
         UIAppFonts:
-          - Manrope-VariableFont_wght.ttf
+          - Poppins-Medium.ttf
+          - Poppins-SemiBold.ttf
+          - Poppins-Bold.ttf
+          - Poppins-ExtraBold.ttf
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
@@ -203,8 +206,11 @@ targets:
       - path: Pulpe/Shared/Styles
         excludes:
           - "**/.DS_Store"
-      # Amounts are set in Manrope like the app's; an extension only loads the fonts it bundles.
-      - path: Pulpe/Resources/Fonts/Manrope-VariableFont_wght.ttf
+      # Amounts are set in Poppins like the app's; an extension only loads the fonts it bundles.
+      - path: Pulpe/Resources/Fonts/Poppins-Medium.ttf
+      - path: Pulpe/Resources/Fonts/Poppins-SemiBold.ttf
+      - path: Pulpe/Resources/Fonts/Poppins-Bold.ttf
+      - path: Pulpe/Resources/Fonts/Poppins-ExtraBold.ttf
     entitlements:
       path: PulpeWidget/PulpeWidget.entitlements
       properties:
@@ -230,7 +236,10 @@ targets:
         CFBundlePackageType: XPC!
         CFBundleExecutable: $(EXECUTABLE_NAME)
         UIAppFonts:
-          - Manrope-VariableFont_wght.ttf
+          - Poppins-Medium.ttf
+          - Poppins-SemiBold.ttf
+          - Poppins-Bold.ttf
+          - Poppins-ExtraBold.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 

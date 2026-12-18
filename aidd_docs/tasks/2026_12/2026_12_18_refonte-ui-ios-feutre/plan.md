@@ -1,6 +1,6 @@
 ---
 objective: "L'app iOS affiche les 106 écrans validés de la direction « feutre hybride », en clair et en sombre, sans changer un seul calcul."
-status: pending
+status: in-progress
 ---
 
 # Plan: Refonte de l'interface iOS, direction « feutre hybride »

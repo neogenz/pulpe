@@ -10,7 +10,7 @@ colors:
   financial-expense: "#B35800"
   financial-savings: "#157038"
   financial-over-budget: "#905800"
-  app-background: "#F2F1EC"
+  app-background: "#F7F6F3"
   sheet-background: "#F6F5F1"
   surface: "#FFFFFF"
   sunk: "#ECEAE4"
@@ -29,7 +29,7 @@ colors:
   hero-comfortable: "#14AD45"
   hero-tight: "#D88010"
   hero-deficit: "#C45028"
-  home-background: "#F2F1EC" # alias of app-background — the shared canvas
+  home-background: "#F7F6F3" # alias of app-background — the shared canvas
   home-hero-surface: "#CFE8D6"
   home-hero-ink: "#0E3A1C"
   home-hero-support: "#2C5136"
@@ -38,25 +38,25 @@ colors:
   destructive: "#C62828"
 typography:
   display:
-    fontFamily: "Manrope, -apple-system, sans-serif"
+    fontFamily: "Poppins, -apple-system, sans-serif"
     fontSize: "72px"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "-3px"
   headline:
-    fontFamily: "Manrope, -apple-system, sans-serif"
+    fontFamily: "Poppins, -apple-system, sans-serif"
     fontSize: "34px"
     fontWeight: 700
     lineHeight: 1.05
     letterSpacing: "-0.6px"
   amount-hero:
-    fontFamily: "Manrope, -apple-system, sans-serif"
+    fontFamily: "Poppins, -apple-system, sans-serif"
     fontSize: "34px"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "-1.2px"
   amount-card:
-    fontFamily: "Manrope, -apple-system, sans-serif"
+    fontFamily: "Poppins, -apple-system, sans-serif"
     fontSize: "20px"
     fontWeight: 800
     lineHeight: 1.1
@@ -81,7 +81,7 @@ typography:
     fontWeight: 700
     lineHeight: 1.2
   kind-tag:
-    fontFamily: "Manrope, -apple-system, sans-serif"
+    fontFamily: "Poppins, -apple-system, sans-serif"
     fontSize: "10px"
     fontWeight: 800
     lineHeight: 1.1
@@ -278,7 +278,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 ### Surface
 
-- **Canvas / bg** (`#F2F1EC`): `Color.appBackground`. Dark: `#121611`. Warm paper, the default surface of every screen.
+- **Canvas / bg** (`#F7F6F3`): `Color.appBackground`. Dark: `#121611`. Warm paper, the default surface of every screen.
 - **Card** (`#FFFFFF`, dark `#1A1816`): `Color.surface`. Radius 22, soft two-layer shadow (`pulpeSurfaceCard()`).
 - **Sheet** (`#F6F5F1`): `Color.sheetBackground`.
 - **Sunk** (`#ECEAE4`, dark `#2A2826`): `Color.sunk` (= `surfaceContainerHigh`). Segmented track, impact block, neutral banner, settings tile.
@@ -305,7 +305,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 **The One Hero Rule (legacy).** Every surface with a dominant financial state (home, budget detail, yearly view, savings-goal detail) composes its hero from the shared `HeroZone` family (`heroZone()` / `contentZone()`, `HeroFigure`, `HeroMetricTile`). No screen draws its own hero grammar.
 
-**The One Ledger Rule.** Every list is a grouped card, rows separated by hairlines (`Color.outlineVariant`). A row is `PulpeListRow`: leading 28pt `PointCircle` (2pt `pointRing` ring; pointed = `pulpePrimary` disc + white check), 16pt semibold title, one 13pt `ink2` fact, trailing Manrope 700 16pt amount in ink, `RowChevron` when the row opens something, 60pt minimum. No category icons in rows. A pointed row keeps full opacity: no dim, no strikethrough. The circle is the pointing control; a leading swipe on the row is the second path to the same toggle.
+**The One Ledger Rule.** Every list is a grouped card, rows separated by hairlines (`Color.outlineVariant`). A row is `PulpeListRow`: leading 28pt `PointCircle` (2pt `pointRing` ring; pointed = `pulpePrimary` disc + white check), 16pt semibold title, one 13pt `ink2` fact, trailing Poppins 700 16pt amount in ink, `RowChevron` when the row opens something, 60pt minimum. No category icons in rows. A pointed row keeps full opacity: no dim, no strikethrough. The circle is the pointing control; a leading swipe on the row is the second path to the same toggle.
 
 **The Three Families Rule.** At most three chip families are visible on a screen. Any 1-of-N choice is a `SegmentedPicker`. `PulpeChip.muted` never sits on the bare canvas. Hero stat pills are `HeroMetricTile`s, not chips.
 
@@ -313,19 +313,24 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 ## 3. Typography: iOS Resolved Scale
 
-Manrope for display + Pulpe amounts; SF Pro (system) for everything else. Dynamic Type respected on all body and label roles.
+Poppins for titles and amounts; SF Pro (system) for everything else: labels, captions, buttons, body text. Dynamic Type respected on all body and label roles.
+
+Poppins ships as four static files, one weight each: Medium (500), SemiBold (600), Bold (700), ExtraBold (800). A role names its face by PostScript name (`Font.custom("Poppins-Bold", …)`), never through `.weight()`: SwiftUI does not synthesize a bolder weight, and a missing face falls back to the system font without any error. `TypographyTests` proves the four files are bundled and registered; a misspelled name inside a role is caught only on screen.
 
 ### Hierarchy (iOS values)
 
-- **Hero** (Manrope 800, 52pt, tracking `-2`, tabular): `PulpeTypography.heroAmount`; currency suffix 0.42em, ink2 (`heroCurrencySuffix`).
-- **Big** (Manrope 800, 36pt, tabular): `bigAmount`, with its 15pt currency suffix `bigCurrencySuffix`.
-- **Large title** (SF 34 bold, tracking `-0.4`): `pageTitle`, with a 15pt ink2 subtitle (`PageHeader`).
-- **Section** (20pt bold): `sectionTitle` / `statusTitle`.
+- **Hero** (Poppins 800, 52pt, tracking `-2`): `PulpeTypography.heroAmount`; currency suffix 0.42em, ink2 (`heroCurrencySuffix`).
+- **Big** (Poppins 800, 36pt): `bigAmount`, with its 15pt currency suffix `bigCurrencySuffix`.
+- **Large title** (Poppins 800, 34pt, tracking `-0.4`): `pageTitle`, with a 15pt ink2 subtitle (`PageHeader`).
+- **Section** (Poppins 700, 21pt): `sectionTitle`. **Status title** (SF 20 bold): `statusTitle`.
+- **Home verdict sentence** (Poppins 600, 20pt): `verdictSentence`.
+- **Hand note** (Poppins 500, 15pt): `handNote`.
 - **Body** (SF 17): default content. **Button** (SF 17 semibold); small button and chip 15 semibold (`chipLabel`).
-- **Row title** (SF 16 semibold): `rowTitle`. **Row amount** (Manrope 700, 16pt, tabular): `rowAmount`.
+- **Row title** (SF 16 semibold): `rowTitle`. **Row amount** (Poppins 700, 16pt): `rowAmount`.
 - **Caption** (SF 13, ink2): `captionRegular`. 13pt is the floor for any text.
-- **Impact "after"** (Manrope 700, 17pt): `impactAmount`.
-- Every amount uses tabular digits. All roles scale with Dynamic Type (`relativeTo:`).
+- **Impact "after"** (Poppins 700, 17pt): `impactAmount`.
+- All roles scale with Dynamic Type (`relativeTo:`).
+- Poppins has no fixed-width digits: `.monospacedDigit()` on a Poppins role changes nothing, so a figure that changes under the finger can shift its width.
 
 Legacy display roles (`displayYear`, `dashboardHeroAmount`, `amountHero`…) remain for screens not yet rebuilt.
 
@@ -337,7 +342,7 @@ Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
 **Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount uses the user's currency, with its cents whenever it has some, so a one-cent gap reads `0.01`.
 
-**The Hero Flat Rule.** The Budget Detail hero amount is `Manrope ExtraBold` rendered in `Color.textPrimary` (black on neutral). The hero is **flat** on the warm canvas — no surface, no border, no shadow. Color comes from the financial-state pill row beneath it, never from the hero number itself. The savings-goal detail hero obeys the same rule: the confirmed amount is `amountHero` in `Color.textPrimary`, and the only colour on it comes from the progress bar underneath.
+**The Hero Flat Rule.** The Budget Detail hero amount is `Poppins ExtraBold` rendered in `Color.textPrimary` (black on neutral). The hero is **flat** on the warm canvas — no surface, no border, no shadow. Color comes from the financial-state pill row beneath it, never from the hero number itself. The savings-goal detail hero obeys the same rule: the confirmed amount is `amountHero` in `Color.textPrimary`, and the only colour on it comes from the progress bar underneath.
 
 ## 4. Elevation
 
@@ -404,13 +409,13 @@ families around them.
 
 ### Kind Tag (Inline Label)
 
-- **Style:** 10pt Manrope ExtraBold, uppercased, tracking `0.7px`, semantic financial color (income blue, saving green, expense neutral `textSecondary`).
+- **Style:** 10pt Poppins ExtraBold, uppercased, tracking `0.7px`, semantic financial color (income blue, saving green, expense neutral `textSecondary`).
 - **Why neutral expense color:** _Le rouge n'est pas punitif_. Even the kind tag for expense lines uses neutral ink rather than amber, because the _amount column_ already carries the amber.
 
 ### Cards / Containers
 
 - **Per-Row Card (Budget Line / Transaction Row):** a `PulpeListRow` inside a grouped white card. Pointed rows keep full opacity (no dim, no strikethrough). Tap on circle toggles pointed; tap on row opens the detail sheet.
-- **Hero Card (Budget Detail):** **Flat** — no surface, no border, no shadow. Sits flush on `appBackground`. Content: eyebrow (`DISPONIBLE · CHF`), hero amount (Manrope 72pt black on neutral), inline progress bar + percent, horizontal scroll of stat pills.
+- **Hero Card (Budget Detail):** **Flat** — no surface, no border, no shadow. Sits flush on `appBackground`. Content: eyebrow (`DISPONIBLE · CHF`), hero amount (Poppins 72pt black on neutral), inline progress bar + percent, horizontal scroll of stat pills.
 - **Hero Surface (Dashboard — `HomeHeroCard`):** Estimated month-end summary with no card, border or shadow, on a mint surface bounded by the hero's own content: the gradient stops at the block's measured bottom edge and its lower corners are rounded, so nothing depends on a fraction of the screen height. The estimate is unsigned unless negative, split into a dominant figure and a secondary currency suffix on one baseline. Two metrics — unchecked count, variance against plan — each carry their value over their own label. One plain-language verdict ends in the drill-in to budget detail, marked by ink and a chevron; the unchecked count is stated once per screen and never duplicated by a section header.
 
   The 120pt burn-down holds no text of its own, so its height is fixed and its two labels are capped rather than scaled. The tracked series is `homeHeroInk` at full strength; the projection is the same ink at `heroInkMuted`, with dashes as a secondary signal only — every graphic element clears 3:1 against the surface in both schemes. No rule is drawn for the plan or for today: the line's first reading is the plan and the dot is today. Past today the dashed stroke is the trend — the pace at which the month has left its plan, carried over the days left and shrunk toward the plan by how few days are known (`BalanceTrajectory.trendBalance`, `Chart.trendPriorDays`) — and names its landing `à ce rythme …` once it is visibly apart from the estimate. When the backend has closed months to read, the trend leans toward where this user usually lands (`DriftHistory`: usual drift rate, its strength in days, a cap), flat before day 7; while the server settles an entry added from the home, the dashed stroke and its label pulse at the skeleton's low opacity, then spring to the new end (crossfade under reduced motion). The hero figure stays the estimate; the trend is the second number, never the first. The anchor point names the gap to the plan when the plot has room for it, `Aujourd’hui` otherwise, pushed back inside the plot when a late-period anchor would clip it, and the destination point carries no label. With nothing pointed the trajectory is flat, so no connector is drawn and the empty band says what it waits for. Amount masking, a spoken trajectory for VoiceOver and Dynamic Type stacking are mandatory.
@@ -427,7 +432,7 @@ families around them.
 ### V2 building blocks
 
 - **`PulpeListRow`:** the row grammar above. **`SectionAddRow`:** 52pt "add a prévision" row, green 15pt semibold text, 28pt `accentWash` disc with a plus.
-- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, caption title, struck-through "before" in ink3 → "after" Manrope 700 17pt, optional caption.
+- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, caption title, struck-through "before" in ink3 → "after" Poppins 700 17pt, optional caption.
 - **`InfoBanner`:** radius 16, 15pt; `.neutral` (sunk), `.over` (over-wash, ocre glyph), `.ok` (accent wash), `.err` (red wash, red glyph). Never a button.
 - **`PulpeEmptyState`:** 56pt `accentWash` disc, 20pt bold title, one 15pt ink2 sentence, one small primary action. **`StatusScreen`:** the full-screen version for maintenance, error and update.
 - **`NetWorthBreakdownCard`:** « Répartition aujourd'hui », a drawn flow diagram (assets, categories, gross, then debts and net worth) in a `surface` card; sideways scroll below `sankeyMinWidth`, bands at `sankeyBandOpacity`, debts and net worth below zero in the ocre ink, never red; one VoiceOver summary for the whole drawing: the totals, then each Type and each debt Type with its amount, once (the legend stays hidden from VoiceOver). At accessibility sizes the drawing keeps only its bands and the labels move to a legend under it, since points-sized bands cannot hold large text.
@@ -436,7 +441,7 @@ families around them.
 
 ### Widgets (home screen)
 
-- **Ground:** `surface` behind the whole widget (`pulpeWidgetBackground()`), never the system material, so a widget reads as a Pulpe card in light and dark. Manrope ships in the widget extension: amounts use the same `rowAmount` / `amountXL` as the app.
+- **Ground:** `surface` behind the whole widget (`pulpeWidgetBackground()`), never the system material, so a widget reads as a Pulpe card in light and dark. Poppins ships in the widget extension: amounts use the same `rowAmount` / `amountXL` as the app.
 - **Ledger grammar:** titles in `rowTitle`, so the amounts dominate, not the header; rows split by the app's `outlineVariant` hairline (`WidgetHairline`), none after the last row, one above the add row in medium and large.
 - **« 12 prochains mois » (`YearOverviewWidget`):** the current month and the 11 after it, each with its disponible. Small: the current disponible in `amountXL`, then 3 months. Medium: « Prochains mois » (it shows 6) with a 44pt green plus aligned on the amounts' right edge, then 2 columns of 3. Large: « 12 prochains mois », 2 columns of 6, then « Noter une dépense ». Each month leads with an 8pt mark: green disc = current month, `pointRing` ring = budget exists, dashed ring and « à créer » = no budget yet. The current month's name is `rowTitle` in `textPrimary`, the others `rowTitleRegular` in `textSecondary`. The first month of a new year carries its year under the name. In medium and large, a month with a budget opens it; the small widget opens the current budget.
 - **« Ajout et pointage » (`CurrentMonthWidget`):** « À pointer · N » in `metricLabel` `textSecondary` with the disponible, then the next lines to point (small 1, medium 2, large 5, each in a fixed slot so a short list keeps its rows in place) with the app's point circle: 28pt `pointRing` ring, green disc with check once pointed, 44pt target. A tap on the circle points the line through `PointItemIntent` without opening Pulpe; elsewhere the medium and large open the budget, the small opens « Noter une dépense ». Incomes keep their `+` as in `PointRow`.
@@ -477,8 +482,8 @@ families around them.
 - **Do** put `frame(minHeight: 44)` on the **Button** (not the label) and pair with `.contentShape()`.
 - **Do** use `Color.financialIncome` / `Color.financialSavings` / `Color.financialExpense` for category accents, and `Color.financialOverBudget` for envelopes that have actually overrun.
 - **Do** use `PrimaryButtonStyle` / `SecondaryButtonStyle` / `TertiaryButtonStyle` / `DestructiveButtonStyle` / `IconButtonStyle` / `TextLinkButtonStyle` / `PlainPressedButtonStyle` / `CircleIconButtonStyle` — never hand-roll a button.
-- **Do** use Manrope (`PulpeTypography.amountHero`, `.headline`, `.kindTag`) for display, brand titles, and amount text. Use SF Pro (system) for everything else.
-- **Do** use `monospacedDigit()` on every `Text` rendering a Decimal.
+- **Do** use Poppins (`PulpeTypography.amountHero`, `.pageTitle`, `.sectionTitle`) for display, brand titles, and amount text. Use SF Pro (system) for everything else.
+- **Do** keep `monospacedDigit()` on every `Text` rendering a Decimal: an amount set in SF (`amountMedium`) still gets fixed-width digits, while on Poppins it changes nothing.
 - **Do** use `PulpeChip(...)` for any chip / pill / filter / badge in feature code.
 - **Do** keep green for actions and ink for reading; say "dépassé" in ocre, never red.
 - **Do** address the user with "tu", always.

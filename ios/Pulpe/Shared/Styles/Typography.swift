@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Typography system for Pulpe
 ///
-/// - **Manrope**: brand titles + financial amounts (bold/extrabold)
+/// - **Poppins**: titles + financial amounts
 /// - **System (SF Pro)**: all content, labels, captions, buttons
 ///
 /// Exceptions outside this file are limited to:
@@ -10,19 +10,22 @@ import SwiftUI
 /// - SF Symbols sizing on `Image(systemName:)`
 /// - Technical accessibility/rendering cases that cannot be expressed with an existing token
 ///
-/// Weights go through `.weight(_:)`: a home-screen widget draws `.system(_:weight:)` at regular weight.
+/// System weights go through `.weight(_:)`: a home-screen widget draws `.system(_:weight:)` at regular weight.
+/// A Poppins role names its weight's file by PostScript name instead: SwiftUI never synthesizes a
+/// bolder Poppins, and a misspelled name silently falls back to the system font.
+/// Poppins has no fixed-width digits, so `.monospacedDigit()` on a Poppins role changes nothing.
 enum PulpeTypography {
-    // MARK: - V2 roles (ds.css: tabular digits on every amount)
+    // MARK: - V2 roles
 
-    /// Hero figure (Manrope 800, 52pt, tracking `DesignTokens.Tracking.heroV2`).
-    static let heroAmount = Font.custom("Manrope", size: 52, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
+    /// Hero figure (Poppins 800, 52pt, tracking `DesignTokens.Tracking.heroV2`).
+    static let heroAmount = Font.custom("Poppins-ExtraBold", size: 52, relativeTo: .largeTitle).monospacedDigit()
     /// Currency suffix beside the hero figure: 0.42em, ink2, bold.
-    static let heroCurrencySuffix = Font.custom("Manrope", size: 22, relativeTo: .largeTitle).weight(.bold)
-    /// Big figure (Manrope 800, 36pt).
-    static let bigAmount = Font.custom("Manrope", size: 36, relativeTo: .largeTitle).weight(.heavy).monospacedDigit()
-    static let bigCurrencySuffix = Font.custom("Manrope", size: 15, relativeTo: .largeTitle).weight(.bold)
-    /// Large title of a root screen (SF 34 bold).
-    static let pageTitle: Font = .system(.largeTitle).weight(.bold)
+    static let heroCurrencySuffix = Font.custom("Poppins-Bold", size: 22, relativeTo: .largeTitle)
+    /// Big figure (Poppins 800, 36pt).
+    static let bigAmount = Font.custom("Poppins-ExtraBold", size: 36, relativeTo: .largeTitle).monospacedDigit()
+    static let bigCurrencySuffix = Font.custom("Poppins-Bold", size: 15, relativeTo: .largeTitle)
+    /// Large title of a root screen (Poppins 800, 34pt).
+    static let pageTitle = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
     /// Subtitle under a large title (15pt).
     static let pageSubtitle: Font = .subheadline
     /// Title of an empty state or a status screen (20pt bold).
@@ -31,53 +34,57 @@ enum PulpeTypography {
     static let rowTitle: Font = .system(.callout).weight(.semibold)
     /// Value line of a settings row and a form line (16pt regular).
     static let rowTitleRegular: Font = .system(.callout)
-    /// Trailing amount of a row (Manrope 700, 16pt).
-    static let rowAmount = Font.custom("Manrope", size: 16, relativeTo: .callout).weight(.bold).monospacedDigit()
-    /// Total line of a formula card (Manrope 800, 18pt).
-    static let totalAmount = Font.custom("Manrope", size: 18, relativeTo: .callout).weight(.heavy).monospacedDigit()
-    /// "After" figure of an impact block (Manrope 700, 17pt).
-    static let impactAmount = Font.custom("Manrope", size: 17, relativeTo: .body).weight(.bold).monospacedDigit()
+    /// Trailing amount of a row (Poppins 700, 16pt).
+    static let rowAmount = Font.custom("Poppins-Bold", size: 16, relativeTo: .callout).monospacedDigit()
+    /// Total line of a formula card (Poppins 800, 18pt).
+    static let totalAmount = Font.custom("Poppins-ExtraBold", size: 18, relativeTo: .callout).monospacedDigit()
+    /// "After" figure of an impact block (Poppins 700, 17pt).
+    static let impactAmount = Font.custom("Poppins-Bold", size: 17, relativeTo: .body).monospacedDigit()
     /// Caption, 13pt minimum, in ink2.
     static let captionRegular: Font = .footnote
     /// Chip label and small button (15pt semibold).
     static let chipLabel: Font = .system(.subheadline).weight(.semibold)
     /// Banner text (15pt).
     static let bannerText: Font = .subheadline
+    /// Note written beside a figure, as if by hand (Poppins 500, 15pt).
+    static let handNote = Font.custom("Poppins-Medium", size: 15, relativeTo: .subheadline)
+    /// State sentence under the Home figure (Poppins 600, 20pt).
+    static let verdictSentence = Font.custom("Poppins-SemiBold", size: 20, relativeTo: .title3)
 
-    // MARK: - Brand Titles (Manrope Bold)
+    // MARK: - Brand Titles (Poppins Bold)
 
-    static let brandTitle = Font.custom("Manrope", size: 34, relativeTo: .largeTitle).weight(.bold)
-    static let onboardingTitle = Font.custom("Manrope", size: 28, relativeTo: .title).weight(.bold)
-    static let stepTitle = Font.custom("Manrope", size: 22, relativeTo: .title2).weight(.bold)
-    /// Heading that opens a section of content. The brand face at 20pt is what tells a
+    static let brandTitle = Font.custom("Poppins-Bold", size: 34, relativeTo: .largeTitle)
+    static let onboardingTitle = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
+    static let stepTitle = Font.custom("Poppins-Bold", size: 22, relativeTo: .title2)
+    /// Heading that opens a section of content. The brand face at 21pt is what tells a
     /// section from the rows under it — without it the two sit 2pt apart in the same
     /// family and weight, and only a rule between them can say which is which.
-    static let sectionTitle = Font.custom("Manrope", size: 20, relativeTo: .title3).weight(.bold)
+    static let sectionTitle = Font.custom("Poppins-Bold", size: 21, relativeTo: .title3)
 
-    // MARK: - Display (Manrope ExtraBold — large decorative/hero)
+    // MARK: - Display (Poppins ExtraBold — large decorative/hero)
 
     /// Year display number in budget list (72pt)
-    static let displayYear = Font.custom("Manrope", size: 72, relativeTo: .largeTitle).weight(.heavy)
-    static let heroIcon = Font.custom("Manrope", size: 48, relativeTo: .largeTitle).weight(.heavy)
+    static let displayYear = Font.custom("Poppins-ExtraBold", size: 72, relativeTo: .largeTitle)
+    static let heroIcon = Font.custom("Poppins-ExtraBold", size: 48, relativeTo: .largeTitle)
     /// Welcome/onboarding hero text (64pt)
-    static let welcomeEmoji = Font.custom("Manrope", size: 64, relativeTo: .largeTitle).weight(.bold)
+    static let welcomeEmoji = Font.custom("Poppins-Bold", size: 64, relativeTo: .largeTitle)
 
-    // MARK: - Dashboard Hero (Manrope — split amount)
+    // MARK: - Dashboard Hero (Poppins — split amount)
 
     /// Dominant figure of the dashboard hero amount (48pt).
-    static let dashboardHeroAmount = Font.custom("Manrope", size: 48, relativeTo: .largeTitle).weight(.heavy)
+    static let dashboardHeroAmount = Font.custom("Poppins-ExtraBold", size: 48, relativeTo: .largeTitle)
     /// Currency suffix beside it — same baseline, deliberately secondary (24pt).
     /// Scales against `.largeTitle` like the figure so the pair keeps its ratio.
-    static let dashboardHeroCurrency = Font.custom("Manrope", size: 24, relativeTo: .largeTitle).weight(.bold)
+    static let dashboardHeroCurrency = Font.custom("Poppins-Bold", size: 24, relativeTo: .largeTitle)
 
-    // MARK: - Financial Amounts (Manrope ExtraBold — hero numbers)
+    // MARK: - Financial Amounts (Poppins ExtraBold — hero numbers)
 
-    static let amountHero = Font.custom("Manrope", size: 34, relativeTo: .largeTitle).weight(.heavy)
-    static let amountDisplayLarge = Font.custom("Manrope", size: 32, relativeTo: .largeTitle).weight(.heavy)
-    static let amountLarge = Font.custom("Manrope", size: 28, relativeTo: .title).weight(.heavy)
-    static let previewAmount = Font.custom("Manrope", size: 28, relativeTo: .title).weight(.bold)
-    static let amountXL = Font.custom("Manrope", size: 24, relativeTo: .title2).weight(.heavy)
-    static let amountCard = Font.custom("Manrope", size: 20, relativeTo: .title3).weight(.heavy)
+    static let amountHero = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
+    static let amountDisplayLarge = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .largeTitle)
+    static let amountLarge = Font.custom("Poppins-ExtraBold", size: 28, relativeTo: .title)
+    static let previewAmount = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
+    static let amountXL = Font.custom("Poppins-ExtraBold", size: 24, relativeTo: .title2)
+    static let amountCard = Font.custom("Poppins-ExtraBold", size: 20, relativeTo: .title3)
 
     // MARK: - Display / Amount (SF Pro — auxiliary)
 

@@ -44,10 +44,10 @@ extension DesignTokens {
 }
 
 extension PulpeTypography {
-    /// Question of an onboarding card (V2 `cz h1`): Manrope 800 26.
-    static let entryTitle = Font.custom("Manrope", size: 26, relativeTo: .title).weight(.heavy)
-    /// Live greeting in the zone (V2): Manrope 800 56.
-    static let entryGreeting = Font.custom("Manrope", size: 56, relativeTo: .largeTitle).weight(.heavy)
-    /// Amount inside the ring (V2): Manrope 800 32.
-    static let ringAmount = Font.custom("Manrope", size: 32, relativeTo: .title).weight(.heavy).monospacedDigit()
+    /// Question of an onboarding card (V2 `cz h1`): Poppins 800 26.
+    static let entryTitle = Font.custom("Poppins-ExtraBold", size: 26, relativeTo: .title)
+    /// Live greeting in the zone (V2): Poppins 800 56.
+    static let entryGreeting = Font.custom("Poppins-ExtraBold", size: 56, relativeTo: .largeTitle)
+    /// Amount inside the ring (V2): Poppins 800 32.
+    static let ringAmount = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .title).monospacedDigit()
 }

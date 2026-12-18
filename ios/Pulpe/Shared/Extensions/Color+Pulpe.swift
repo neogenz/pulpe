@@ -53,8 +53,8 @@ extension Color {
     static let primaryContainerDisabled = Color(light: Color(hex: 0xD6E8DC), dark: Color(hex: 0x2D3D31))
 
     // MARK: - App Background
-    // V2 `bg`: warm paper canvas. Light #F2F1EC. Dark #121611 (warm near-black, not pure #000).
-    static let appBackground = Color(light: Color(hex: 0xF2F1EC), dark: Color(hex: 0x121611))
+    // V2 `bg`: warm paper canvas. Light #F7F6F3. Dark #121611 (warm near-black, not pure #000).
+    static let appBackground = Color(light: Color(hex: 0xF7F6F3), dark: Color(hex: 0x121611))
 
     // MARK: - Sheet Background
     // V2 `sheet`. Light #F6F5F1. Dark #111111 (darker than the card surface).

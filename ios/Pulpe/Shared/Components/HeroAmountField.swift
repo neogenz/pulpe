@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The amount a sheet asks for, typed as the hero figure (V2 `hero-num`): Manrope 800 52pt in
+/// The amount a sheet asks for, typed as the hero figure (V2 `hero-num`): Poppins 800 52pt in
 /// ink, a green caret while focused, the currency as a suffix, a caption under it.
 /// A hidden TextField takes the keyboard input; the visible figure animates its digits.
 struct HeroAmountField<Field: Hashable>: View {
