@@ -110,8 +110,54 @@ describe("the verdict of the impact block", () => {
         .textDecorationLine,
     ).toBeUndefined();
     expect(
-      view.getByLabelText("Ton disponible baisse de 600, 4’000, 3’400"),
+      view.getByLabelText(
+        "Ton disponible baisse de 600, avant 4’000, après 3’400",
+      ),
     ).toBeTruthy();
+  });
+
+  const sizeOf = (element: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(element.props.style as TextStyle).fontSize;
+
+  it("PUL-409 keeps the figures small under a sentence that states the move", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible baisse de 600"
+          tone="over"
+          before={4000}
+          after={3400}
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(sizeOf(view.getByText("3’400"))).toBe(
+      MD3LightTheme.fonts.bodyMedium.fontSize,
+    );
+  });
+
+  it("PUL-409 keeps the figure as the largest text under a title that only names it", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible de décembre"
+          hasLabelTitle
+          tone="over"
+          before={4000}
+          after={3400}
+          note="Courses passe de 400 à 1’000 en décembre"
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(sizeOf(view.getByText("4’000"))).toBe(
+      MD3LightTheme.fonts.titleMedium.fontSize,
+    );
+    expect(sizeOf(view.getByText("3’400"))).toBe(
+      MD3LightTheme.fonts.titleMedium.fontSize,
+    );
   });
 });
 

@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Sobald abgehakt:",
       "owedOn": "Noch geschuldet bei %{name}",
       "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "figuresReading": "vorher %{before}, nachher %{after}",
       "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",

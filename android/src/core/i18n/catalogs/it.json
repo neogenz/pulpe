@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Una volta spuntato:",
       "owedOn": "Resta da pagare su %{name}",
       "accountReading": "%{name}, prima %{before}, dopo %{after}.",
+      "figuresReading": "prima %{before}, dopo %{after}",
       "included": "%{name}: già compreso nel tuo inserimento del %{date}",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget.",

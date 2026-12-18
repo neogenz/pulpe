@@ -51,6 +51,11 @@ export interface ImpactBlockContent {
   /** Optional month context shown above the title (e.g. « Budget · novembre 2026 »). */
   eyebrow?: string;
   title: string;
+  /**
+   * The title names the figure (« Ton disponible de décembre ») instead of stating its move
+   * (« Ton disponible baisse de 600 »): the figure stays the block's largest text.
+   */
+  hasLabelTitle?: boolean;
   tone: ImpactTone;
   before?: number;
   after?: number;
@@ -84,6 +89,7 @@ export const TREND_ICONS = {
 export function ImpactBlock({
   eyebrow,
   title,
+  hasLabelTitle = false,
   tone,
   before,
   after,
@@ -128,6 +134,7 @@ export function ImpactBlock({
   };
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
+  const figureVariant = hasLabelTitle ? "titleMedium" : "bodyMedium";
 
   return (
     <View
@@ -136,8 +143,14 @@ export function ImpactBlock({
         [
           eyebrow ?? null,
           title,
-          before === undefined ? null : formatAmount(before, currency),
-          after === undefined ? null : formatAmount(after, currency),
+          after === undefined
+            ? null
+            : before === undefined
+              ? formatAmount(after, currency)
+              : t("budgets.impact.figuresReading", {
+                  before: formatAmount(before, currency),
+                  after: formatAmount(after, currency),
+                }),
           note ?? null,
           separatedNote ?? null,
           countedAs ?? null,
@@ -183,7 +196,7 @@ export function ImpactBlock({
           {before !== undefined && (
             <>
               <Text
-                variant="bodyMedium"
+                variant={figureVariant}
                 style={[
                   TABULAR_DIGITS,
                   { color: theme.colors.onSurfaceVariant },
@@ -192,7 +205,7 @@ export function ImpactBlock({
                 {formatAmount(before, currency)}
               </Text>
               <Text
-                variant="bodyMedium"
+                variant={figureVariant}
                 style={{ color: theme.colors.onSurfaceVariant }}
               >
                 →
@@ -200,7 +213,7 @@ export function ImpactBlock({
             </>
           )}
           <Text
-            variant="bodyMedium"
+            variant={figureVariant}
             style={[TABULAR_DIGITS, styles.accountAfter]}
           >
             {formatAmount(after, currency)}

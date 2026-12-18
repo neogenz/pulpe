@@ -1,6 +1,7 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { PaperProvider } from "react-native-paper";
+import { StyleSheet, type TextStyle } from "react-native";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { CatchUpSheet } from "./catch-up-sheet";
 
@@ -133,4 +134,13 @@ it("exposes the chosen forecast as selected, then locked once a write failed", a
   });
 
   expect(view.getByText("loisirs")).toBeDisabled();
+});
+
+it("PUL-409 keeps the disponible as the largest text, its title only naming it", async () => {
+  const { view } = await open();
+
+  const after = view.getByText("2’550");
+  expect(StyleSheet.flatten(after.props.style as TextStyle).fontSize).toBe(
+    MD3LightTheme.fonts.titleMedium.fontSize,
+  );
 });

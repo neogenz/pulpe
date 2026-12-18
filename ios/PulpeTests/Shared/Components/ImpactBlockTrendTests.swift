@@ -28,6 +28,26 @@ struct ImpactBlockTrendTests {
         #expect(block(before: nil, after: 4000).trendSymbol == nil)
     }
 
+    @Test("PUL-409: a title that states the move keeps the figures small, like the web")
+    func sentenceTitleReadsAsSentence() {
+        let sentence = ImpactBlock(
+            title: "Ton disponible baisse de 600", before: 4000, after: 3400, currency: .chf, titleFigure: "600"
+        )
+
+        #expect(sentence.readsAsSentence)
+    }
+
+    @Test("PUL-409: a title that only names the figure keeps the figure as the largest text")
+    func labelTitleKeepsBigFigure() {
+        let label = ImpactBlock(title: "Disponible de départ", before: nil, after: 4110, currency: .chf)
+        let figureElsewhere = ImpactBlock(
+            title: "Épargne mensuelle", before: 300, after: 450, currency: .chf, titleFigure: "150"
+        )
+
+        #expect(!label.readsAsSentence)
+        #expect(!figureElsewhere.readsAsSentence)
+    }
+
     @Test("PUL-409: the announcement still says « avant » then « après »")
     func announcementKeepsBeforeAndAfter() {
         let reading = block(before: 4000, after: 3400, tone: .over).accessibilitySummary(amountsHidden: false)

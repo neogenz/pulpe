@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What an action does to a figure, shown before the user validates (V2 `impact`), laid out
-/// like the web's `movement-effect-block`: a grey trend icon before the sentence, then under it
+/// like the web's `movement-effect-block`: a grey trend icon before the title, then under it
 /// the "before" figure in grey → the "after" figure in bold, and an optional note. Without
 /// `before`, only the "after" figure is shown.
 struct ImpactBlock: View {
@@ -179,17 +179,22 @@ struct ImpactBlock: View {
         }
     }
 
-    /// « 4'000 → 3'400 » under the sentence: the old figure in grey, the new one in bold.
+    /// A title that states the move (« Ton disponible baisse de 600 ») reads like the web, with the
+    /// figures small under it. A title that only names the figure (« Disponible de départ ») keeps the
+    /// figure as the block's largest text.
+    var readsAsSentence: Bool { titleParts != nil }
+
+    /// « 4'000 → 3'400 » under the title: the old figure in grey, the new one in bold.
     private var figures: some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
             if let before {
                 Text(before.asAmount(for: currency))
-                    .font(PulpeTypography.metricLabel)
+                    .font(readsAsSentence ? PulpeTypography.metricLabel : PulpeTypography.impactAmount)
                     .foregroundStyle(Color.textSecondary)
                 arrow("arrow.right")
             }
             Text(after.asAmount(for: currency))
-                .font(PulpeTypography.metricLabelBold)
+                .font(readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount)
                 .foregroundStyle(Color.textPrimary)
         }
         .monospacedDigit()

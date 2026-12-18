@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Une fois pointé :",
       "owedOn": "Reste dû sur %{name}",
       "accountReading": "%{name}, avant %{before}, après %{after}.",
+      "figuresReading": "avant %{before}, après %{after}",
       "included": "%{name} : déjà compris dans ta saisie du %{date}",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} est séparé de ton budget — ce mouvement reste hors budget.",
