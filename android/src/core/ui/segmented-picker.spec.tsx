@@ -83,10 +83,13 @@ it.each(
     expect(view.getByLabelText("when")).toHaveStyle({
       flexDirection: fontScale === 1 ? "row" : "column",
     });
-    // Stacked segments touch, so none may reach into its neighbour's taps.
-    expect(view.getByRole("radio", { name: "Einmalig" }).props.hitSlop).toEqual(
+    // Stacked segments touch, so none may reach into its neighbour's taps: each holds a full target.
+    const segment = view.getByRole("radio", { name: "Einmalig" });
+    expect(segment.props.hitSlop).toEqual(
       fontScale === 1 ? { top: SPACING.xs, bottom: SPACING.xs } : undefined,
     );
+    if (fontScale !== 1)
+      expect(segment).toHaveStyle({ minHeight: TOUCH_TARGET });
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
