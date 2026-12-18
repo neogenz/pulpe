@@ -9,11 +9,16 @@ struct BudgetLineCounterpart: Equatable {
 
     var text: String { "\(label) · \(name)" }
 
-    /// `nil` without a linked account found, and when a goal already fills the row's fact.
-    static func of(line: BudgetLine, assetsById: [String: Asset], hasGoalFact: Bool) -> Self? {
-        guard !hasGoalFact, let asset = line.assetId.flatMap({ assetsById[$0] }) else { return nil }
-        if line.kind == .income { return Self(label: AppLocale.string("Pris sur"), name: asset.name) }
-        let label = asset.direction == .owe ? AppLocale.string("Dette remboursée") : AppLocale.string("Versée sur")
+    /// `nil` without a linked account found, and for a line tied to a goal: the goal fills the row's fact.
+    static func of(line: BudgetLine, assetsById: [String: Asset], locale: Locale = AppLocale.currentUILocale) -> Self? {
+        guard line.savingsGoalId == nil, line.savingsGoalSource == nil,
+              let asset = line.assetId.flatMap({ assetsById[$0] }) else { return nil }
+        if line.kind == .income {
+            return Self(label: AppLocale.string("netWorth.link.drawnFrom", locale: locale), name: asset.name)
+        }
+        let label = asset.direction == .owe
+            ? AppLocale.string("Dette remboursée", locale: locale)
+            : AppLocale.string("Versée sur", locale: locale)
         return Self(label: label, name: asset.name)
     }
 }

@@ -795,6 +795,36 @@
         }
       }
     },
+    "netWorth.link.drawnFrom" : {
+      "comment" : "Prefix of the account a linked income forecast comes from, on its row: « Pris sur · Livret ». Not the expense or saving form's « Pris sur », translated differently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geholt von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taken from"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris sur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presa da"
+          }
+        }
+      }
+    },
     "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent." : {
       "extractionState" : "manual",
       "localizations" : {

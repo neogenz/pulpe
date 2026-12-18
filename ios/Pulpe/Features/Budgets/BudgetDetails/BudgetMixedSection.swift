@@ -96,11 +96,7 @@ struct BudgetMixedSection: View {
                         savingsGoalName: goalName(for: item.line),
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
                         savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
-                        counterpart: BudgetLineCounterpart.of(
-                            line: item.line,
-                            assetsById: assetsById,
-                            hasGoalFact: goalName(for: item.line) != nil || item.line.savingsGoalSource != nil
-                        ),
+                        counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: item.line.id == checkingTipLineId,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTap(item.line) },

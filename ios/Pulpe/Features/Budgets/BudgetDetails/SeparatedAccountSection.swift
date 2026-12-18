@@ -39,12 +39,7 @@ struct SeparatedAccountSection: View {
                         savingsGoalName: item.line.savingsGoalId.flatMap { goalNamesById[$0] },
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
                         savingsWithdrawalOriginMonthName: nil,
-                        counterpart: BudgetLineCounterpart.of(
-                            line: item.line,
-                            assetsById: assetsById,
-                            hasGoalFact: item.line.savingsGoalId.flatMap { goalNamesById[$0] } != nil
-                                || item.line.savingsGoalSource != nil
-                        ),
+                        counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: false,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTapLine(item.line) },
