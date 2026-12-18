@@ -12,6 +12,7 @@ struct BudgetDetailsView: View {
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
     @Environment(TagStore.self) var tagStore
     @Environment(AssetStore.self) private var assetStore
+    @Environment(FeatureFlagsStore.self) private var featureFlags
     // Internal so the routing extension can read it when it dispatches a toggle.
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,7 +57,8 @@ struct BudgetDetailsView: View {
 
     /// Every account of Mon patrimoine by id, so a prévision names the one it is linked to.
     var assetsById: [String: Asset] {
-        Dictionary(uniqueKeysWithValues: (assetStore.netWorth?.assets ?? []).map { ($0.id, $0) })
+        guard featureFlags.isNetWorthEnabled else { return [:] }
+        return Dictionary(uniqueKeysWithValues: (assetStore.netWorth?.assets ?? []).map { ($0.id, $0) })
     }
 
     private var checkedFilterBinding: Binding<CheckedFilterOption> {
@@ -119,6 +121,8 @@ struct BudgetDetailsView: View {
             // Resolve "Objectif" names for saving rows / the line detail chip.
             await savingsGoalStore.loadIfNeeded()
             await tagStore.loadIfNeeded()
+            // Names the account each linked prévision moves money to or from, like the web's budget page.
+            if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() }
         }
         // A movement filed on a separated account leaves the budget before the next reload.
         .onChange(of: assetStore.netWorth, initial: true) { _, netWorth in
