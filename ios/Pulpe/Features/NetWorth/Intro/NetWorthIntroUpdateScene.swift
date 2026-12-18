@@ -29,15 +29,15 @@ struct UpdateScene: View {
             ExampleHeader(title: AppLocale.string("Mon budget · décembre"))
                 .padding(.bottom, DesignTokens.Spacing.sm)
             savingsLine
-                .rise(timeline, beat: 0.4, isPlaying: isPlaying)
+                .rise(timeline, beat: 0.4, isShown: isPlaying)
             hub
-                .rise(timeline, beat: 0.8, isPlaying: isPlaying)
+                .rise(timeline, beat: 0.8, isShown: isPlaying)
             HStack(alignment: .top, spacing: Layout.cardGap) {
                 AccountCard(account: .checking, currency: currency, timeline: timeline, isPlaying: isPlaying)
                 AccountCard(account: .savings, currency: currency, timeline: timeline, isPlaying: isPlaying)
             }
             .padding(.top, DesignTokens.Spacing.md)
-            .rise(timeline, beat: 1.2, isPlaying: isPlaying)
+            .rise(timeline, beat: 1.2, isShown: isPlaying)
         }
         .onAppear { isPlaying = true }
     }
@@ -273,14 +273,5 @@ private struct Fork: Shape {
             path.addQuadCurve(to: CGPoint(x: x, y: radius), control: CGPoint(x: x, y: 0))
             path.addLine(to: CGPoint(x: x, y: rect.maxY))
         }
-    }
-}
-
-private extension View {
-    /// Fades and lifts in on its beat; under Reduce Motion it only fades.
-    func rise(_ timeline: IntroTimeline, beat: Double, isPlaying: Bool) -> some View {
-        opacity(isPlaying ? 1 : 0)
-            .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.sm)
-            .animation(timeline.animation(at: beat), value: isPlaying)
     }
 }

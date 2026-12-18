@@ -55,7 +55,7 @@ struct NetWorthIntroScene: View {
 
 /// Shared timing of the three pages: one flag flips on appear, every element animates to its
 /// end state on its own beat. Reduce Motion shows the end state at once and only fades.
-struct IntroTimeline {
+struct IntroTimeline: StepGuideTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
 

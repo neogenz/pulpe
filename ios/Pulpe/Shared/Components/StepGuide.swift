@@ -146,3 +146,19 @@ struct StepGuide<Scene: View>: View {
         isTitleFocused = true
     }
 }
+
+/// The timing a guide's scenes share: every element reaches its end state on its own beat.
+protocol StepGuideTimeline {
+    /// `true` once an element should show its end state.
+    var isSettled: Bool { get }
+    func animation(at beat: Double) -> SwiftUI.Animation
+}
+
+extension View {
+    /// Fades in with `isShown` and lifts into place on its beat; under Reduce Motion it is already in place.
+    func rise(_ timeline: some StepGuideTimeline, beat: Double, isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0)
+            .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.sm)
+            .animation(timeline.animation(at: beat), value: isShown)
+    }
+}

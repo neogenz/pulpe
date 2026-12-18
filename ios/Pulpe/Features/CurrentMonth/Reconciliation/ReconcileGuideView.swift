@@ -109,7 +109,7 @@ struct ReconcileGuideScene: View {
 
 /// Shared timing of the pages: one flag flips on appear, every element animates to its end
 /// state on its own beat. Reduce Motion shows the end state at once.
-struct ReconcileGuideTimeline {
+struct ReconcileGuideTimeline: StepGuideTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
 

@@ -87,7 +87,7 @@ enum SeparatedGuideGate {
 }
 
 /// Shared timing of the scenes: one flag flips on appear. Reduce Motion shows the end state at once.
-struct SeparatedGuideTimeline {
+struct SeparatedGuideTimeline: StepGuideTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
 

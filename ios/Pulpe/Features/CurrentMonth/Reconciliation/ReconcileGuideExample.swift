@@ -35,11 +35,11 @@ struct ReconcileGuideExample: View {
                 ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.compactGap))
                 : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
             layout {
-                bankCard.rise(timeline, at: 0)
+                bankCard.rise(timeline, beat: 0, isShown: timeline.isSettled)
                 sign
-                pulpeCard.rise(timeline, at: 1)
+                pulpeCard.rise(timeline, beat: 1, isShown: timeline.isSettled)
             }
-            matched.rise(timeline, at: beats.matched)
+            matched.rise(timeline, beat: beats.matched, isShown: timeline.isSettled)
         }
         .onAppear { isPlaying = true }
     }
@@ -65,10 +65,10 @@ struct ReconcileGuideExample: View {
                 case .same: EmptyView()
                 case .gap:
                     row("Essence", amount: Sample.essence, isChecked: timeline.isSettled, isCard: false)
-                        .rise(timeline, at: beats.row)
+                        .rise(timeline, beat: beats.row, isShown: timeline.isSettled)
                 case .card:
                     row("Restaurant", amount: Sample.restaurant, isChecked: true, isCard: true)
-                        .rise(timeline, at: beats.row)
+                        .rise(timeline, beat: beats.row, isShown: timeline.isSettled)
                 }
             }
         }
@@ -106,13 +106,13 @@ struct ReconcileGuideExample: View {
                 .foregroundStyle(Color.textPrimary)
             chip(AppLocale.string("Je dois \(Sample.restaurant.asAmount(for: currency))"), icon: nil,
                  tint: Color.warningPrimary)
-                .rise(timeline, at: 5)
+                .rise(timeline, beat: 5, isShown: timeline.isSettled)
             Text("Restaurant, pas encore sorti du compte")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
-                .rise(timeline, at: 5)
+                .rise(timeline, beat: 5, isShown: timeline.isSettled)
         }
-        .rise(timeline, at: 4)
+        .rise(timeline, beat: 4, isShown: timeline.isSettled)
     }
 
     private func chip(_ text: String, icon: String?, tint: Color) -> some View {
@@ -173,15 +173,6 @@ struct ReconcileGuideExample: View {
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.vertical, DesignTokens.Spacing.compactGap)
         .background(Color.accentWash, in: Capsule())
-    }
-}
-
-private extension View {
-    /// Fades and lifts in on its beat; settled at once under Reduce Motion.
-    func rise(_ timeline: ReconcileGuideTimeline, at beat: Double) -> some View {
-        opacity(timeline.isSettled ? 1 : 0)
-            .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.sm)
-            .animation(timeline.animation(at: beat), value: timeline.isPlaying)
     }
 }
 

@@ -19,22 +19,22 @@ struct SeparatedGuideScene: View {
             case .separate:
                 figureCard("Disponible à dépenser", from: Sample.available, to: Sample.available, beat: 0)
                 figureCard("Compte commun", from: Sample.account, to: Sample.account, beat: 1, isSeparated: true)
-                    .rise(timeline, beat: 1, isPlaying: isPlaying)
+                    .rise(timeline, beat: 1, isShown: isPlaying)
             case .spend:
                 figureCard("Disponible à dépenser", from: Sample.available, to: Sample.available, beat: 0) {
                     Text("Ton disponible ne bouge pas")
                         .font(PulpeTypography.bodyLarge)
                         .foregroundStyle(Color.accentInk)
-                        .rise(timeline, beat: 6, isPlaying: isPlaying)
+                        .rise(timeline, beat: 6, isShown: isPlaying)
                 }
                 figureCard(
                     "Compte commun", from: Sample.account, to: Sample.accountAfterRent, beat: 4, isSeparated: true
                 ) {
-                    rentLine.rise(timeline, beat: 2, isPlaying: isPlaying)
+                    rentLine.rise(timeline, beat: 2, isShown: isPlaying)
                 }
             case .share:
                 figureCard("Disponible à dépenser", from: Sample.available, to: Sample.availableAfterShare, beat: 3)
-                sharePill.rise(timeline, beat: 1, isPlaying: isPlaying)
+                sharePill.rise(timeline, beat: 1, isShown: isPlaying)
                 figureCard(
                     "Compte commun", from: Sample.accountAfterRent, to: Sample.accountAfterShare,
                     beat: 5, isSeparated: true
@@ -136,14 +136,5 @@ struct SeparatedGuideScene: View {
 
     private enum Layout {
         static let minHeight: CGFloat = 260
-    }
-}
-
-private extension View {
-    /// Fades and lifts in on its beat; under Reduce Motion it only fades.
-    func rise(_ timeline: SeparatedGuideTimeline, beat: Double, isPlaying: Bool) -> some View {
-        opacity(isPlaying ? 1 : 0)
-            .offset(y: timeline.isSettled ? 0 : DesignTokens.Spacing.sm)
-            .animation(timeline.animation(at: beat), value: isPlaying)
     }
 }
