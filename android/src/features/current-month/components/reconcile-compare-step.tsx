@@ -331,10 +331,7 @@ export function ReconcileCompareStep({
           )}
           <View style={[card, styles.list]}>
             {comparison.suggestions.map((row, index) => {
-              const isChecking = checkingId === row.id;
-              // An earlier month's row only reads its write once it lands: the tap shows meanwhile.
-              const isChecked =
-                row.isChecked !== (isChecking && row.earlier !== null);
+              const isChecked = row.isChecked;
               const amount = (
                 <View
                   style={[

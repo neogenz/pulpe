@@ -583,4 +583,62 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
       /earlierRow:Carreleur\|octobre 2025/,
     );
   });
+
+  it("keeps an earlier month's row checked while its write is still in flight", async () => {
+    const earlier = (checkedAt: string | null, touched = {}) =>
+      buildComparison({
+        ...touched,
+        ...happyPath,
+        budgetLines: [],
+        transactions: [],
+        realizedBalance: 5000,
+        onAccountsCents: 2_200_000,
+        chosen: [dupont],
+        offered: [dupont],
+        earlier: {
+          months: [
+            {
+              budgetId: "00000000-0000-4000-8000-0000000000b0",
+              month: 10,
+              year: 2025,
+              separatedAccounts: [
+                {
+                  accountId: "dupont",
+                  accountName: "",
+                  budgetLines: [],
+                  transactions: [{ ...carreleur, checkedAt }],
+                },
+              ],
+            },
+          ],
+          period: { month: 11, year: 2026 },
+        },
+      });
+    const before = earlier(null);
+    const { props, view: pending } = renderStep(before);
+    const view = await pending;
+    const after = earlier(STAMP, {
+      touched: [{ row: before.suggestions[0], index: 0, isChecked: true }],
+      onList: true,
+    });
+    const checked = (value: boolean) =>
+      expect(view.getByTestId("reconcile-suggestion")).toHaveProp(
+        "accessibilityState",
+        expect.objectContaining({ checked: value }),
+      );
+    checked(false);
+
+    await view.rerender(
+      <ReconcileCompareStep
+        {...props}
+        comparison={after}
+        checkingId="t-carreleur"
+      />,
+    );
+    checked(true);
+    await view.rerender(
+      <ReconcileCompareStep {...props} comparison={after} checkingId={null} />,
+    );
+    checked(true);
+  });
 });
