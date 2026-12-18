@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import BudgetLineDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]/line/[lineId]";
 
+let mockLineId = "missing-line";
 const mockDetails = jest.fn();
 const mockSettings = jest.fn();
 const mockDetailsRefetch = jest.fn(async () => undefined);
@@ -13,7 +14,7 @@ const mockUseBudgetPeriods = jest.fn((_year: number | null) => ({
 
 jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
-  useLocalSearchParams: () => ({ id: "budget-1", lineId: "missing-line" }),
+  useLocalSearchParams: () => ({ id: "budget-1", lineId: mockLineId }),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
@@ -27,6 +28,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
   useAmountMasking: jest.fn(),
+  areAmountsHidden: () => false,
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   useUserSettings: () => mockSettings(),
@@ -89,4 +91,77 @@ it("shows the missing-line state only after queries succeeded", async () => {
   expect(view.getByText("budgets.actions.line.missingTitle")).toBeTruthy();
   expect(view.queryByText("budgets.actions.line.loadError")).toBeNull();
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2027);
+});
+
+describe("an envelope that went past its plan", () => {
+  beforeEach(() => {
+    mockLineId = "line-1";
+    mockDetails.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        budget: { id: "budget-1", year: 2026, month: 11 },
+        budgetLines: [
+          {
+            id: "line-1",
+            name: "Courses",
+            kind: "expense",
+            recurrence: "fixed",
+            amount: 600,
+            checkedAt: null,
+            savingsGoalId: null,
+            spreadGroupId: null,
+          },
+        ],
+        transactions: [
+          {
+            id: "tx-1",
+            budgetLineId: "line-1",
+            name: "Migros",
+            kind: "expense",
+            amount: 664.2,
+            transactionDate: "2026-11-03T10:00:00.000Z",
+            checkedAt: null,
+            tagIds: [],
+          },
+        ],
+        separatedAccounts: [],
+      },
+      refetch: mockDetailsRefetch,
+    });
+  });
+
+  afterEach(() => {
+    mockLineId = "missing-line";
+  });
+
+  it("says what was spent against what was planned, without a verdict on the figure", async () => {
+    const view = await render(<BudgetLineDetailScreen />);
+
+    // The hero comes first; the movement below carries the same amount.
+    expect(view.getAllByLabelText("664.20 CHF")[0]).toBeTruthy();
+    expect(
+      view.getByText("budgets.actions.line.spentOf", { exact: false }),
+    ).toBeTruthy();
+    expect(view.getByText("budgets.catchUp.fromForecast")).toBeTruthy();
+    expect(view.getByTestId("line-catch-up")).toBeTruthy();
+  });
+
+  it("adds a movement from the link beside « Mouvements » and from a plus with no label", async () => {
+    const view = await render(<BudgetLineDetailScreen />);
+
+    expect(view.getByText("budgets.actions.line.add")).toBeTruthy();
+    expect(view.getByTestId("line-add-activity").props.accessibilityLabel).toBe(
+      "budgets.actions.line.note",
+    );
+    expect(view.queryByText("budgets.actions.line.note")).toBeNull();
+  });
+
+  it("edits and deletes the forecast from its own section", async () => {
+    const view = await render(<BudgetLineDetailScreen />);
+
+    expect(view.getByText("budgets.actions.line.forecast")).toBeTruthy();
+    expect(view.getByText("budgets.mutations.edit")).toBeTruthy();
+    expect(view.getByText("budgets.actions.line.deleteForecast")).toBeTruthy();
+  });
 });

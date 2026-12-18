@@ -7,16 +7,11 @@ import {
 } from "pulpe-shared";
 import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { IconButton, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import {
-  ContentZone,
-  HeroAppBar,
-  HeroAppBarAction,
-  HeroZone,
-} from "@/core/ui/hero";
 import { Menu } from "@/core/ui/menu";
+import { NavTitle } from "@/core/ui/nav-title";
 import { Notice } from "@/core/ui/notice";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useHeroColors } from "@/core/ui/scheme-colors";
@@ -28,6 +23,7 @@ import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { RADIUS, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
+import { useBudgetList } from "@/features/budgets/budget-queries";
 import { useCurrentMonth } from "@/features/current-month/current-month-queries";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
 import { GoalDeletionSheet } from "@/features/savings-goals/components/goal-deletion-sheet";
@@ -54,6 +50,8 @@ import {
   goalHistory,
   historySummary,
   monthRuns,
+  pastRuns,
+  pastTotal,
   planTitle,
   repairTitle,
   thisMonth,
@@ -98,6 +96,7 @@ export default function GoalDetailScreen() {
   const [isWithdrawVisible, setWithdrawVisible] = useState(false);
   // A withdrawal is an income of the current month: no month, no entry.
   const currentMonth = useCurrentMonth();
+  const budgets = useBudgetList();
   // A status change that did not happen has to say so: the button only
   // re-enabled, and nothing on the screen moved.
   const [hasStatusFailed, setStatusFailed] = useState(false);
@@ -117,7 +116,7 @@ export default function GoalDetailScreen() {
     [progress.data],
   );
 
-  const pendingBar = <HeroAppBar title="" onBack={() => router.back()} />;
+  const pendingBar = <NavTitle title="" onBack={() => router.back()} />;
 
   if (goal.isPending || progress.isPending || settings.isPending) {
     return (
@@ -128,12 +127,9 @@ export default function GoalDetailScreen() {
         accessibilityLabel={t("common.loading")}
       >
         {pendingBar}
-        <HeroZone>
+        <View style={styles.hero}>
           <View style={[styles.bone, { backgroundColor: hero.tile }]} />
-        </HeroZone>
-        <ContentZone>
-          <View />
-        </ContentZone>
+        </View>
       </View>
     );
   }
@@ -253,21 +249,67 @@ export default function GoalDetailScreen() {
       onPress: () => setRepairVisible(true),
     };
   }
+  // The plain « Ajuster mon plan » lives in the hero; the button under « Ce
+  // mois-ci » is for the plans that have something to explain.
+  const adjustPlan = plan !== null && !plan.explainsChoice ? plan : null;
+  const listedPlan = plan !== null && plan.explainsChoice ? plan : null;
   const summary =
     progress.data === undefined ? null : goalHero(progress.data, status, words);
   const history =
     progress.data === undefined
       ? null
       : goalHistory(progress.data, withdrawals.data?.data ?? [], payDayOfMonth);
+  // A whole plan reads its pace under the bar: the board draws no sentence for it.
+  const hasPaceInView = adjustPlan !== null && summary?.bar?.paceLine != null;
+  const past =
+    progress.data === undefined
+      ? []
+      : pastRuns(progress.data.months, progress.data.initialAmount, words);
+  // With no pointed run to open, one row sums the story up instead.
+  const hasPointedRun = past.some((run) => run.amount !== null);
+  const openHistory = () => router.push(`/goal/${id}/history`);
+  const monthBudgetId = (month: { month: number; year: number }) =>
+    budgets.data?.find(
+      (budget) => budget.month === month.month && budget.year === month.year,
+    )?.id;
+
+  const upcoming =
+    progress.data === undefined
+      ? []
+      : upcomingItems(
+          runs,
+          withdrawals.data?.planned ?? [],
+          withdrawals.data?.planOnly ?? [],
+          words,
+        );
+  const upcomingTotal = upcoming.reduce(
+    (sum, item) =>
+      item.kind === "months" ? sum + (item.run.amount ?? 0) : sum,
+    0,
+  );
+  const thisMonthRow =
+    progress.data === undefined
+      ? null
+      : thisMonth(progress.data.months, status, words);
+  const thisMonthBudgetId =
+    thisMonthRow === null ? undefined : monthBudgetId(thisMonthRow.month);
+  const openThisMonth =
+    thisMonthBudgetId === undefined
+      ? undefined
+      : () => router.push(`/budget/${thisMonthBudgetId}`);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <HeroAppBar title={goal.data.name} onBack={() => router.back()}>
+      <NavTitle
+        title={goal.data.name}
+        caption={summary?.dateLine ?? undefined}
+        onBack={() => router.back()}
+      >
         <Menu
           visible={isMenuVisible}
           onDismiss={() => setMenuVisible(false)}
           anchor={
-            <HeroAppBarAction
+            <IconButton
               icon="dots-vertical"
               onPress={() => setMenuVisible(true)}
               accessibilityLabel={t("common.moreOptions")}
@@ -318,23 +360,22 @@ export default function GoalDetailScreen() {
             }}
           />
         </Menu>
-      </HeroAppBar>
+      </NavTitle>
 
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <HeroZone>
-          {progress.data !== undefined && (
-            <GoalProgressCard
-              progress={progress.data}
-              status={status}
-              currency={currency}
-            />
-          )}
-        </HeroZone>
+        {progress.data !== undefined && (
+          <GoalProgressCard
+            progress={progress.data}
+            status={status}
+            currency={currency}
+            onAdjustPlan={adjustPlan?.onPress}
+          />
+        )}
 
-        <ContentZone>
+        <View style={styles.content}>
           {futureLines.isError && (
             <InlineQueryError
               message={t("goals.detail.futureLinesError")}
@@ -346,10 +387,13 @@ export default function GoalDetailScreen() {
             <GoalStateCards
               progress={progress.data}
               status={goal.data.status}
+              currency={currency}
+              payDayOfMonth={payDayOfMonth}
               futureLineCount={lines.length}
               isMutating={update.isPending}
               onEdit={() => setEditVisible(true)}
               onComplete={complete}
+              onResume={resume}
               onReopen={() =>
                 update.mutate(
                   { goalId: id, changes: { status: "ACTIVE" } },
@@ -358,6 +402,68 @@ export default function GoalDetailScreen() {
               }
               onManageFutureLines={() => setStopVisible(true)}
             />
+          )}
+
+          {progress.data !== undefined && (
+            <GoalThisMonth
+              month={thisMonthRow}
+              sentence={
+                status === "ACTIVE" && !hasPaceInView
+                  ? (summary?.sentence ?? null)
+                  : null
+              }
+              plan={listedPlan}
+              currency={currency}
+              onOpenMonth={openThisMonth}
+            />
+          )}
+
+          {progress.data !== undefined && (
+            <GoalUpcoming
+              title={t("goals.detail.upcoming")}
+              testID="goal-upcoming"
+              total={upcomingTotal > 0 ? upcomingTotal : null}
+              items={upcoming}
+              currency={currency}
+              hasWithdrawalsFailed={withdrawals.isError}
+              onRetry={() => void withdrawals.refetch()}
+              onOpenRun={
+                canAdjust ? () => setSimulatorVisible(true) : undefined
+              }
+            />
+          )}
+
+          {hasPointedRun && (
+            <GoalUpcoming
+              title={t("goals.detail.history")}
+              testID="goal-history"
+              total={pastTotal(past)}
+              items={past.map((run) => ({
+                id: `past-${run.months[0].year}-${run.months[0].month}`,
+                sortKey: run.months[0].year * 100 + run.months[0].month,
+                kind: "months" as const,
+                run,
+              }))}
+              currency={currency}
+              hasWithdrawalsFailed={false}
+              onRetry={() => undefined}
+              onOpenRun={
+                history !== null && history.months.length > 0
+                  ? openHistory
+                  : undefined
+              }
+            />
+          )}
+
+          {!hasPointedRun && history !== null && history.months.length > 0 && (
+            <LedgerCard>
+              <LedgerRow
+                title={t("goals.detail.history")}
+                subtitle={historySummary(history, words)}
+                hasChevron
+                onPress={openHistory}
+              />
+            </LedgerCard>
           )}
 
           {series !== null && series.hasDrawableLine && (
@@ -370,41 +476,7 @@ export default function GoalDetailScreen() {
               </View>
             </View>
           )}
-
-          {progress.data !== undefined && (
-            <GoalThisMonth
-              month={thisMonth(progress.data.months, status, words)}
-              sentence={
-                status === "ACTIVE" ? (summary?.sentence ?? null) : null
-              }
-              plan={plan}
-            />
-          )}
-
-          {progress.data !== undefined && (
-            <GoalUpcoming
-              items={upcomingItems(
-                runs,
-                withdrawals.data?.planned ?? [],
-                withdrawals.data?.planOnly ?? [],
-                words,
-              )}
-              currency={currency}
-              hasWithdrawalsFailed={withdrawals.isError}
-              onRetry={() => void withdrawals.refetch()}
-            />
-          )}
-
-          {history !== null && history.months.length > 0 && (
-            <LedgerCard>
-              <LedgerRow
-                title={t("goals.detail.history")}
-                subtitle={historySummary(history, words)}
-                onPress={() => router.push(`/goal/${id}/history`)}
-              />
-            </LedgerCard>
-          )}
-        </ContentZone>
+        </View>
       </ScrollView>
 
       <Notice
@@ -514,5 +586,12 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   section: { gap: SPACING.sm },
   card: { borderRadius: RADIUS.card, padding: SPACING.md },
+  hero: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xl },
   bone: { height: 160, borderRadius: RADIUS.sm },
+  content: {
+    paddingTop: SPACING.lg,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: SPACING.lg,
+  },
 });

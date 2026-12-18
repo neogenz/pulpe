@@ -256,6 +256,9 @@ export default function NetWorthScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <TabHeader
         title={t("netWorth.title")}
+        // Compte does not open in this tab's own stack.
+        hasAccount={false}
+        hasAmounts={false}
         trailing={sections !== null ? trailing : undefined}
       />
       {body}

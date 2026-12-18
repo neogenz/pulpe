@@ -11,7 +11,7 @@ import { AmountMaskBoundary } from "@/core/ui/amount-mask-boundary";
  * This one layout serves four tabs. The budget, goal and « À pointer » screens
  * it holds are shared, so a month opened from Accueil stays in Accueil and
  * « À pointer » opened from a month goes back to it; the other screens live in
- * the one tab's folder that reaches them (`(home)/settings`,
+ * the one tab's folder that reaches them (`(home,budgets,goals,templates)/settings`,
  * `(templates)/template`). Each tab's root comes first, whatever the entry.
  */
 export const unstable_settings = {

@@ -18,6 +18,8 @@ interface ActionButtonProps extends Omit<
    * place true red is allowed.
    */
   variant?: "primary" | "secondary" | "text" | "destructive";
+  /** `small` is the boards' 15-point pill, still held to the 48dp target. */
+  size?: "regular" | "small";
 }
 
 /**
@@ -27,6 +29,7 @@ interface ActionButtonProps extends Omit<
  */
 export function ActionButton({
   variant = "primary",
+  size = "regular",
   style,
   contentStyle,
   labelStyle,
@@ -63,7 +66,11 @@ export function ActionButton({
         },
         contentStyle,
       ]}
-      labelStyle={[styles.label, labelStyle]}
+      labelStyle={[
+        styles.label,
+        size === "small" && styles.smallLabel,
+        labelStyle,
+      ]}
     />
   );
 }
@@ -71,4 +78,5 @@ export function ActionButton({
 const styles = StyleSheet.create({
   pill: { borderRadius: RADIUS.full },
   label: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  smallLabel: { fontSize: 15, lineHeight: 20 },
 });

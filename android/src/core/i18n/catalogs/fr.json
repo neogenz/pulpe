@@ -206,11 +206,8 @@
         "missingTitle": "Cette prévision n'existe plus",
         "pairDescription": "+%{amount} sur %{incomeMonth} est lié à -%{amount} sur %{repaymentMonth}.",
         "pairTitle": "Ces deux lignes sont liées",
-        "plannedAmount": "sur %{amount} prévus",
         "postpone": "Reporter au mois suivant",
         "viewSpread": "Voir les mois lissés",
-        "leftEyebrow": "Il reste",
-        "overrunEyebrow": "Dépassement",
         "notedOf": "%{noted} noté sur %{planned} prévu",
         "movements": "Mouvements",
         "emptyTitle": "Rien de noté ici",
@@ -222,7 +219,14 @@
         },
         "deleteNoMove": "Ton disponible ne bouge pas.",
         "deleteTemplate": "Seul %{month} est concerné : ton modèle garde %{name}.",
-        "overrunSeparated": "Ces %{amount} sortent de %{account}."
+        "overrunSeparated": "Ces %{amount} sortent de %{account}.",
+        "spentOf": "dépensés sur %{amount} prévus",
+        "overrunBody": "<b>%{amount} au-delà du prévu.</b> Ils sortent de ton disponible.",
+        "add": "Ajouter",
+        "forecast": "Prévision",
+        "editHint": "Montant, nom, tags",
+        "deleteForecast": "Supprimer la prévision",
+        "deleteHint": "Ses mouvements deviennent des imprévus"
       },
       "spread": {
         "complete": "Objectif atteint",
@@ -408,32 +412,25 @@
       "emptyTitle": "Aucun budget pour l'instant",
       "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
       "loadErrorTitle": "On n'a pas pu charger tes budgets",
-      "planAccessibility": "Planifier plusieurs budgets",
       "title": "Budgets",
       "usage": "%{percent} % engagé",
-      "yearBalance": "Solde fin d'année %{year}",
-      "yearReview": "Bilan %{year}",
-      "verdict": {
-        "none": "Aucun mois budgétisé. Commence dès maintenant.",
-        "all": "Les 12 mois de %{year} ont leur budget.",
-        "some": {
-          "one": "%{count} mois sur 12 a son budget.",
-          "other": "%{count} mois sur 12 ont leur budget."
-        },
-        "estimated": "Estimé fin décembre, si la suite de l'année suit le plan."
-      },
       "yearSelector": "Choisir l'année",
-      "notCreated": "Pas encore de budget",
-      "createMonth": "Créer le budget",
       "monthDeleted": "Mois supprimé",
       "current": "En cours",
       "upcoming": "À venir",
-      "closed": "Mois clos",
-      "showClosed": "Afficher",
-      "hideClosed": "Masquer",
-      "showClosedAccessibility": "Afficher les mois clos",
-      "hideClosedAccessibility": "Masquer les mois clos",
-      "closedSubtitle": "Ce qu'il restait à la fin de chaque mois"
+      "yearCaption": "Reste à la fin de chaque mois",
+      "cell": {
+        "closed": "%{month}, clos, %{amount}",
+        "current": "%{month}, en cours, %{amount}",
+        "ahead": "%{month}, à venir, %{amount}",
+        "none": "%{month} : pas de budget",
+        "create": "%{month} : créer le budget"
+      },
+      "period": "%{start} au %{end}",
+      "nextFree": "Prochain mois libre : %{month}",
+      "createNamed": "Créer %{month}",
+      "planMany": "Planifier plusieurs mois",
+      "periodDay": "%{start} au %{end} · jour %{day} sur %{total}"
     },
     "plan": {
       "default": "par défaut",
@@ -580,12 +577,6 @@
       "emptyTitle": "Fixe ton premier objectif",
       "loadErrorTitle": "On n'a pas pu charger tes objectifs",
       "title": "Objectifs",
-      "subtitle": "Tes projets d'épargne, mois après mois",
-      "total": "Mis de côté pour tes objectifs",
-      "count": {
-        "one": "Sur %{count} objectif.",
-        "other": "Sur %{count} objectifs."
-      },
       "sections": {
         "ACTIVE": "En cours",
         "PAUSED": "En pause",
@@ -603,30 +594,26 @@
       },
       "starter": {
         "title": "Pour commencer",
-        "note": "Je pré-remplis le nom, tu choisis le montant et la date.",
         "cushion": "Coussin de sécurité",
         "cushionHint": "Trois mois de charges, sans échéance",
         "trip": "Voyage",
         "tripHint": "Un montant et une date de départ",
         "purchase": "Gros achat",
         "purchaseHint": "Voiture, canapé, ordinateur"
-      }
+      },
+      "newGoal": "Nouvel objectif",
+      "totalSet": "<mark>%{amount}</mark> mis de côté"
     },
     "intro": {
       "create": "Créer mon objectif",
-      "goalBody": "Voyage, appart, coussin de sécurité… donne-lui un montant et une date. Pulpe garde le cap avec toi.",
+      "goalBody": "Voyage, appart, coussin de sécurité… donne-lui un montant et une date. Je calcule ce qu'il faut mettre de côté chaque mois, et je te dis où tu en es.",
       "goalTitle": "Ce projet, tu vas l'atteindre",
       "later": "Plus tard",
-      "next": "Suivant",
-      "page": "Page %{current} sur %{total}",
-      "planBody": "Chaque mois s'ajuste tout seul. Zéro calcul, zéro doute — juste ta progression qui monte.",
-      "planned": "Prévu",
-      "planTitle": "Et tu sauras toujours où tu en es",
-      "sampleName": "Voyage Japon",
-      "sampleTarget": "sur %{amount} · échéance nov. 2027",
-      "skip": "Passer",
+      "sampleName": "Voyage",
       "skipAccessibility": "Passer l'introduction",
-      "thisMonth": "Ce mois"
+      "sampleTag": "Exemple",
+      "perMonth": "Requis par mois",
+      "dueDate": "Échéance"
     },
     "form": {
       "create": "Créer mon objectif",
@@ -679,7 +666,6 @@
         "withdraw": "Faire un retrait"
       },
       "month": {
-        "planned": "%{month} · %{amount} prévus",
         "checkedOn": "Pointé le %{date}",
         "notChecked": "Pas encore pointé dans ton budget",
         "partial": "%{amount} pointés pour l'instant"
@@ -700,19 +686,16 @@
       "run": {
         "noBudget": "Pas encore de budget",
         "noLine": "Aucune prévision liée",
-        "same": {
-          "one": "%{count} mois à %{amount}",
-          "other": "%{count} mois à %{amount}"
-        },
         "planned": {
-          "one": "%{count} mois prévus",
+          "one": "Prévu",
           "other": "%{count} mois prévus"
-        }
+        },
+        "startPlus": "Départ %{amount} + %{pointed}"
       }
     },
     "progress": {
       "initial": "Montant de départ",
-      "projection": "Projection du plan",
+      "projection": "Prévu",
       "saved": "Épargné",
       "target": "Cible %{amount}",
       "trajectory": "Ta trajectoire"
@@ -731,7 +714,16 @@
       "reachedPrompt": "Tu as mis de côté l'équivalent de ta cible. On le marque comme atteint ?",
       "reachedTitle": "Objectif atteint",
       "reopen": "Ré-ouvrir",
-      "reopenBody": "Tu peux le ré-ouvrir si tu veux continuer à épargner dessus."
+      "reopenBody": "Tu peux le ré-ouvrir si tu veux continuer à épargner dessus.",
+      "resume": "Reprendre l'objectif",
+      "increaseTarget": "Augmenter la cible",
+      "pausedTitle": "En pause",
+      "pausedBody": "Je ne prévois plus rien pour cet objectif. Tes %{amount} restent de côté.",
+      "resumeIn": "Si tu reprends en %{month}",
+      "resumePace": "<b>%{amount}</b> par mois jusqu'en %{date} %{year}",
+      "overdueFinish": "À %{amount} par mois, tu finis",
+      "finishMonth": "fin %{month}",
+      "reachedKeep": "Rien ne bouge sur ton compte : les %{amount} restent de côté."
     },
     "stop": {
       "cancel": "Ne rien changer",
@@ -828,8 +820,8 @@
       }
     },
     "hero": {
-      "captionBoth": "sur %{target} · dont %{initial} de départ",
-      "captionTarget": "sur %{target}",
+      "captionBoth": "Épargné sur %{target} · dont %{initial} de départ",
+      "captionTarget": "Épargné sur %{target}",
       "captionInitial": "Dont %{initial} de départ",
       "left": "il reste %{amount}",
       "short": "il manque %{amount}",
@@ -837,7 +829,12 @@
       "reached": "cible atteinte",
       "required": "Vise %{amount} par mois pour finir en %{month}.",
       "pace": "Depuis %{month}, tu mets %{amount} par mois.",
-      "barAccessibility": "%{percent} de la cible épargné"
+      "barAccessibility": "%{percent} de la cible épargné",
+      "paceLine": "<b>%{perMonth}</b> par mois · Reste <b>%{left}</b>",
+      "monthsLeft": {
+        "one": "encore %{count} mois",
+        "other": "encore %{count} mois"
+      }
     },
     "history": {
       "title": "Historique",
@@ -2044,17 +2041,23 @@
   },
   "templates": {
     "list": {
-      "addAccessibility": "Ajouter un modèle",
-      "count": "%{count}/%{max} modèles",
+      "count": {
+        "one": "%{count} modèle sur %{max} possibles",
+        "other": "%{count} modèles sur %{max} possibles"
+      },
       "create": "Créer un modèle",
-      "emptyHint": "Crée-en un pour préparer tes prochains budgets plus vite.",
       "emptyTitle": "Pas encore de modèle",
       "limit": "Tu as atteint la limite de %{count} modèles. Supprimes-en un pour en créer un autre.",
       "loadErrorTitle": "On n'a pas pu charger tes modèles",
       "title": "Modèles",
-      "subtitle": "Le point de départ de chaque nouveau mois",
       "available": "disponible",
-      "emptyExplainer": "Un modèle liste tes revenus, tes dépenses et ton épargne habituels. Chaque nouveau mois part de lui, tu ajustes ensuite."
+      "emptyExplainer": "Un modèle liste tes revenus, tes dépenses et ton épargne habituels. Chaque nouveau mois part de lui, tu ajustes ensuite.",
+      "new": "Nouveau modèle",
+      "default": "Par défaut",
+      "lineCount": {
+        "one": "%{count} ligne",
+        "other": "%{count} lignes"
+      }
     },
     "form": {
       "create": "Créer le modèle",
@@ -2131,14 +2134,7 @@
         "other": "%{count} budgets créés depuis ce modèle"
       },
       "usageError": "Impossible de vérifier les budgets liés à ce modèle.",
-      "heroLabel": "Disponible de départ",
-      "heroSentence": "Ce que ce modèle laisse à dépenser sur %{income} de revenus, avant le report du mois précédent.",
-      "defaultLabel": "Par défaut",
-      "usedFor": {
-        "one": "a servi à %{count} budget",
-        "other": "a servi à %{count} budgets"
-      },
-      "neverUsed": "jamais utilisé",
+      "heroLabel": "Disponible de départ, hors report",
       "deleteSection": "Modèle",
       "deleteChecking": "Je vérifie s'il est utilisé",
       "deleteFree": "Aucun budget ne l'utilise",

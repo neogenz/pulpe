@@ -7,6 +7,7 @@ import {
   formatIsoDate,
   formatMonthLabel,
   formatMonthName,
+  formatMonthShort,
   formatMonthYearShort,
   formatRelativeDay,
   ofMonth,
@@ -159,5 +160,15 @@ describe("day headings", () => {
     expect(formatRelativeDay(new Date(2026, 9, 25), now, "fr")).toBe(
       "25 octobre",
     );
+  });
+});
+
+describe("formatMonthShort", () => {
+  it.each([
+    ["fr", 1, "janv."],
+    ["fr", 3, "mars"],
+    ["en", 9, "Sep"],
+  ])("names month %s-%s in a few letters", (locale, month, expected) => {
+    expect(formatMonthShort(month, 2026, locale)).toBe(expected);
   });
 });

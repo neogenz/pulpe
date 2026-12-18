@@ -206,11 +206,8 @@
         "missingTitle": "Diese Planung existiert nicht mehr",
         "pairDescription": "+%{amount} in %{incomeMonth} ist mit -%{amount} in %{repaymentMonth} verknüpft.",
         "pairTitle": "Diese beiden Zeilen sind verknüpft",
-        "plannedAmount": "von %{amount} geplant",
         "postpone": "Auf nächsten Monat verschieben",
         "viewSpread": "Verteilte Monate anzeigen",
-        "leftEyebrow": "Übrig",
-        "overrunEyebrow": "Überschreitung",
         "notedOf": "%{noted} erfasst von %{planned} geplant",
         "movements": "Bewegungen",
         "emptyTitle": "Noch nichts erfasst",
@@ -222,7 +219,14 @@
         },
         "deleteNoMove": "Dein Verfügbares bleibt gleich.",
         "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}.",
-        "overrunSeparated": "Diese %{amount} gehen von %{account} ab."
+        "overrunSeparated": "Diese %{amount} gehen von %{account} ab.",
+        "spentOf": "ausgegeben von %{amount} geplant",
+        "overrunBody": "<b>%{amount} über dem Geplanten.</b> Das geht von deinem Verfügbaren ab.",
+        "add": "Hinzufügen",
+        "forecast": "Prognose",
+        "editHint": "Betrag, Name, Tags",
+        "deleteForecast": "Prognose löschen",
+        "deleteHint": "Die Bewegungen werden zu Ungeplantem"
       },
       "spread": {
         "complete": "Ziel erreicht",
@@ -408,32 +412,25 @@
       "emptyTitle": "Noch keine Budgets",
       "loadErrorHint": "Prüfe deine Verbindung und versuche es erneut.",
       "loadErrorTitle": "Deine Budgets konnten nicht geladen werden",
-      "planAccessibility": "Mehrere Budgets planen",
       "title": "Budgets",
       "usage": "%{percent} % verplant",
-      "yearBalance": "Saldo zum Jahresende %{year}",
-      "yearReview": "Bilanz %{year}",
-      "verdict": {
-        "none": "Noch kein Monat budgetiert. Fang jetzt an.",
-        "all": "Alle 12 Monate von %{year} haben ihr Budget.",
-        "some": {
-          "one": "%{count} von 12 Monaten hat sein Budget.",
-          "other": "%{count} von 12 Monaten haben ihr Budget."
-        },
-        "estimated": "Geschätzt für Ende Dezember, wenn der Rest des Jahres dem Plan folgt."
-      },
       "yearSelector": "Jahr wählen",
-      "notCreated": "Noch kein Budget",
-      "createMonth": "Budget erstellen",
       "monthDeleted": "Monat gelöscht",
       "current": "Laufend",
       "upcoming": "Kommend",
-      "closed": "Abgeschlossene Monate",
-      "showClosed": "Anzeigen",
-      "hideClosed": "Ausblenden",
-      "showClosedAccessibility": "Abgeschlossene Monate anzeigen",
-      "hideClosedAccessibility": "Abgeschlossene Monate ausblenden",
-      "closedSubtitle": "Was am Ende jedes Monats übrig blieb"
+      "yearCaption": "Rest am Ende jedes Monats",
+      "cell": {
+        "closed": "%{month}, abgeschlossen, %{amount}",
+        "current": "%{month}, laufend, %{amount}",
+        "ahead": "%{month}, kommend, %{amount}",
+        "none": "%{month}: kein Budget",
+        "create": "%{month}: Budget erstellen"
+      },
+      "period": "%{start} bis %{end}",
+      "nextFree": "Nächster freier Monat: %{month}",
+      "createNamed": "%{month} erstellen",
+      "planMany": "Mehrere Monate planen",
+      "periodDay": "%{start} bis %{end} · Tag %{day} von %{total}"
     },
     "plan": {
       "default": "Standard",
@@ -580,12 +577,6 @@
       "emptyTitle": "Lege dein erstes Ziel fest",
       "loadErrorTitle": "Deine Ziele konnten nicht geladen werden",
       "title": "Sparziele",
-      "subtitle": "Deine Sparprojekte, Monat für Monat",
-      "total": "Für deine Ziele zurückgelegt",
-      "count": {
-        "one": "Über %{count} Ziel.",
-        "other": "Über %{count} Ziele."
-      },
       "sections": {
         "ACTIVE": "Laufend",
         "PAUSED": "Pausiert",
@@ -603,30 +594,26 @@
       },
       "starter": {
         "title": "Für den Anfang",
-        "note": "Ich trage den Namen ein, du wählst Betrag und Datum.",
         "cushion": "Notgroschen",
         "cushionHint": "Drei Monate Fixkosten, ohne Frist",
         "trip": "Reise",
         "tripHint": "Ein Betrag und ein Abreisedatum",
         "purchase": "Grosse Anschaffung",
         "purchaseHint": "Auto, Sofa, Computer"
-      }
+      },
+      "newGoal": "Neues Ziel",
+      "totalSet": "<mark>%{amount}</mark> zurückgelegt"
     },
     "intro": {
       "create": "Mein Ziel erstellen",
-      "goalBody": "Reise, Wohnung, Notgroschen… gib einen Betrag und ein Datum an. Pulpe hält dich auf Kurs.",
+      "goalBody": "Reise, Wohnung, Notgroschen… gib einen Betrag und ein Datum an. Ich rechne aus, was du jeden Monat zurücklegen musst, und sage dir, wo du stehst.",
       "goalTitle": "Dieses Projekt erreichst du",
       "later": "Später",
-      "next": "Weiter",
-      "page": "Seite %{current} von %{total}",
-      "planBody": "Jeder Monat passt sich automatisch an. Keine Rechnerei, keine Zweifel — nur dein wachsender Fortschritt.",
-      "planned": "Geplant",
-      "planTitle": "Und du weisst immer, wo du stehst",
-      "sampleName": "Japanreise",
-      "sampleTarget": "von %{amount} · Zieldatum Nov. 2027",
-      "skip": "Überspringen",
+      "sampleName": "Reise",
       "skipAccessibility": "Einführung überspringen",
-      "thisMonth": "Dieser Monat"
+      "sampleTag": "Beispiel",
+      "perMonth": "Nötig pro Monat",
+      "dueDate": "Fälligkeit"
     },
     "form": {
       "create": "Mein Ziel erstellen",
@@ -679,7 +666,6 @@
         "withdraw": "Etwas entnehmen"
       },
       "month": {
-        "planned": "%{month} · %{amount} geplant",
         "checkedOn": "Abgehakt am %{date}",
         "notChecked": "Noch nicht in deinem Budget abgehakt",
         "partial": "%{amount} bisher abgehakt"
@@ -700,19 +686,16 @@
       "run": {
         "noBudget": "Noch kein Budget",
         "noLine": "Keine verknüpfte Planung",
-        "same": {
-          "one": "%{count} Monat zu %{amount}",
-          "other": "%{count} Monate zu %{amount}"
-        },
         "planned": {
-          "one": "%{count} Monat geplant",
+          "one": "Geplant",
           "other": "%{count} Monate geplant"
-        }
+        },
+        "startPlus": "Start %{amount} + %{pointed}"
       }
     },
     "progress": {
       "initial": "Startbetrag",
-      "projection": "Planprojektion",
+      "projection": "Geplant",
       "saved": "Gespart",
       "target": "Ziel %{amount}",
       "trajectory": "Dein Verlauf"
@@ -731,7 +714,16 @@
       "reachedPrompt": "Du hast den Gegenwert deines Ziels gespart. Als erreicht markieren?",
       "reachedTitle": "Ziel erreicht",
       "reopen": "Wieder öffnen",
-      "reopenBody": "Du kannst es wieder öffnen, wenn du weiter dafür sparen möchtest."
+      "reopenBody": "Du kannst es wieder öffnen, wenn du weiter dafür sparen möchtest.",
+      "resume": "Ziel fortsetzen",
+      "increaseTarget": "Ziel erhöhen",
+      "pausedTitle": "Pausiert",
+      "pausedBody": "Ich plane nichts mehr für dieses Ziel. Deine %{amount} bleiben zurückgelegt.",
+      "resumeIn": "Wenn du im %{month} fortfährst",
+      "resumePace": "<b>%{amount}</b> pro Monat bis %{date} %{year}",
+      "overdueFinish": "Mit %{amount} pro Monat bist du fertig",
+      "finishMonth": "Ende %{month}",
+      "reachedKeep": "Auf deinem Konto ändert sich nichts: die %{amount} bleiben zurückgelegt."
     },
     "stop": {
       "cancel": "Nichts ändern",
@@ -828,8 +820,8 @@
       }
     },
     "hero": {
-      "captionBoth": "von %{target} · davon %{initial} Startbetrag",
-      "captionTarget": "von %{target}",
+      "captionBoth": "Gespart von %{target} · davon %{initial} Startbetrag",
+      "captionTarget": "Gespart von %{target}",
       "captionInitial": "Davon %{initial} Startbetrag",
       "left": "noch %{amount}",
       "short": "es fehlen %{amount}",
@@ -837,7 +829,12 @@
       "reached": "Ziel erreicht",
       "required": "Peile %{amount} pro Monat an, um im %{month} fertig zu sein.",
       "pace": "Seit %{month} legst du %{amount} pro Monat zurück.",
-      "barAccessibility": "%{percent} des Ziels gespart"
+      "barAccessibility": "%{percent} des Ziels gespart",
+      "paceLine": "<b>%{perMonth}</b> pro Monat · noch <b>%{left}</b>",
+      "monthsLeft": {
+        "one": "noch %{count} Monat",
+        "other": "noch %{count} Monate"
+      }
     },
     "history": {
       "title": "Verlauf",
@@ -2044,17 +2041,23 @@
   },
   "templates": {
     "list": {
-      "addAccessibility": "Vorlage hinzufügen",
-      "count": "%{count}/%{max} Vorlagen",
+      "count": {
+        "one": "%{count} Vorlage von %{max} möglichen",
+        "other": "%{count} Vorlagen von %{max} möglichen"
+      },
       "create": "Vorlage erstellen",
-      "emptyHint": "Erstelle eine, um deine nächsten Budgets schneller vorzubereiten.",
       "emptyTitle": "Noch keine Vorlage",
       "limit": "Du hast das Limit von %{count} Vorlagen erreicht. Lösche eine, um eine neue zu erstellen.",
       "loadErrorTitle": "Deine Vorlagen konnten nicht geladen werden",
       "title": "Vorlagen",
-      "subtitle": "Der Ausgangspunkt jedes neuen Monats",
       "available": "verfügbar",
-      "emptyExplainer": "Eine Vorlage listet deine üblichen Einnahmen, Ausgaben und Ersparnisse auf. Jeder neue Monat startet damit, danach passt du an."
+      "emptyExplainer": "Eine Vorlage listet deine üblichen Einnahmen, Ausgaben und Ersparnisse auf. Jeder neue Monat startet damit, danach passt du an.",
+      "new": "Neue Vorlage",
+      "default": "Standard",
+      "lineCount": {
+        "one": "%{count} Zeile",
+        "other": "%{count} Zeilen"
+      }
     },
     "form": {
       "create": "Vorlage erstellen",
@@ -2131,14 +2134,7 @@
         "other": "%{count} Budgets aus dieser Vorlage erstellt"
       },
       "usageError": "Die mit dieser Vorlage verknüpften Budgets konnten nicht geprüft werden.",
-      "heroLabel": "Verfügbar zum Start",
-      "heroSentence": "Was diese Vorlage von %{income} Einnahmen zum Ausgeben lässt, vor dem Übertrag des Vormonats.",
-      "defaultLabel": "Standard",
-      "usedFor": {
-        "one": "hat %{count} Budget gedient",
-        "other": "hat %{count} Budgets gedient"
-      },
-      "neverUsed": "nie verwendet",
+      "heroLabel": "Verfügbar zum Start, ohne Übertrag",
       "deleteSection": "Vorlage",
       "deleteChecking": "Ich prüfe, ob sie verwendet wird",
       "deleteFree": "Kein Budget nutzt sie",

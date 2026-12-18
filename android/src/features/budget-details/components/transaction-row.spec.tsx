@@ -32,7 +32,11 @@ const today = movementOn("2026-11-07T00:00:00.000Z");
 
 async function renderRow(
   transaction: Transaction,
-  options: { envelopeName?: string; isUnplanned?: boolean } = {},
+  options: {
+    envelopeName?: string;
+    isUnplanned?: boolean;
+    isInEnvelope?: boolean;
+  } = {},
 ) {
   jest.useFakeTimers({ now: NOW, advanceTimers: true });
   const view = await render(
@@ -44,6 +48,7 @@ async function renderRow(
         tagSummary={null}
         envelopeName={options.envelopeName}
         isUnplanned={options.isUnplanned}
+        isInEnvelope={options.isInEnvelope}
         onToggle={jest.fn()}
       />
     </PaperProvider>,
@@ -84,4 +89,13 @@ it("prints an income's amount in ink with a plus, like the forecasts around it",
   const view = await renderRow({ ...today, kind: "income", amount: 2040 });
 
   expect(view.getByText("+2’040")).toBeOnTheScreen();
+});
+
+it("opens with the short date and a chevron on the envelope's own page", async () => {
+  const view = await renderRow(movementOn("2026-11-03T00:00:00.000Z"), {
+    isInEnvelope: true,
+  });
+
+  expect(view.getByText("3 nov.")).toBeOnTheScreen();
+  expect(view.getByTestId("transaction-chevron")).toBeOnTheScreen();
 });

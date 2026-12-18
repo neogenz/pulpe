@@ -20,7 +20,7 @@ describe("settings tags localization", () => {
 
   it("keeps query errors distinct and mutation targets locked while pending", () => {
     const settings = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/tags.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/tags.tsx",
       "utf8",
     );
     const picker = readFileSync("src/features/tags/tag-picker.tsx", "utf8");

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Budgets, Objectifs, Modèles et leurs détails
@@ -201,6 +201,13 @@ status: pending
 5. Dans `template/[id].tsx`, poser `NavTitle` (nom du modèle, nombre de lignes) et composer le haut sans carte blanche : `HeroAmount` surligné, « Disponible de départ, hors report », `MonthSplit` ; suivre `Modele` pour les lignes dans `template-lines.tsx` ; garder l'ajout et la suppression d'une ligne.
 6. Dans `budget/[id]/line/[lineId].tsx`, suivre `Enveloppe` : `NavTitle` (nom de la prévision, « Dépense · chaque mois »), chiffre avec `HeroAmount` sans surlignage, légende « dépensés sur … prévus », lien « Ajouter » à côté de « Mouvements », bouton d'ajout rond sans libellé (retirer le fichier de la liste de `fab-clearance.spec.ts`, qui exige alors qu'aucun bouton flottant ne porte de libellé) ; adapter `budget-line-detail-screen.spec.tsx`.
 
+7. Dans `budget/[id]/line/[lineId].tsx`, ce que la planche `Enveloppe` dessine en plus : le chiffre est ce qui est dépensé, un dépassement colore la barre en ocre et ajoute « … au-delà du prévu. Ils sortent de ton disponible. » avec le bouton « Rattraper sur une autre prévision » (la reprise du menu), et une section « Prévision » porte « Modifier » et « Supprimer la prévision », qui quittent le menu.
+8. Un composant `empty-card.tsx` pour l'état vide commun aux onglets Objectifs et Modèles (disque vert, titre Poppins 20, explication, un bouton).
+
+9. Ce que le passage sur l'émulateur a ajouté, planche contre capture : le bouton rond est vert foncé à glyphe blanc sur Budgets, Objectifs, Modèles et l'enveloppe (celui de Modèles s'ajoute au bouton « Nouveau modèle » dès que la liste n'est pas vide) ; le modèle par défaut passe en premier et les séparateurs de la liste sont en retrait ; le total d'Objectifs compte tous les objectifs, atteints compris ; les mouvements d'une enveloppe portent la date courte (« 3 nov. ») et un chevron ; la reprise d'un objectif en pause part du mois de paie en cours ; les icônes des cartes d'état et de l'état vide suivent les planches.
+
+10. Reprise après contrôle de la paire `Objectif` (même état que la planche : mois en cours pointé, mois restants planifiés) : la ligne « Ce mois-ci » ouvre son budget et porte le chevron ; « À venir » affiche le total de ses lignes, les groupes se lisent « Janvier à juin 2027 · 6 mois prévus » (« Prévu » pour un seul mois) et ouvrent le plan ; « Historique » devient une section avec son total et ses groupes (« Juillet à octobre · 4 mois pointés », « Départ X + N mois pointés » sur le premier), qui ouvrent l'histoire, la ligne unique ne servant plus que sans mois pointé ; « Ta trajectoire » passe en dernier et suit la courbe de l'Accueil : aire verte sous un trait à l'encre, projection en pointillé rond gris-encre, cible en trait fin, aucune teinte bleue, légende en libellés courts. L'état « jamais planifié » (boîte grise, bouton plein, phrase d'aide) n'a pas de planche : gardé, écart sans planche.
+
 ### `6)` Textes et règle écrite
 
 > Les textes nouveaux existent dans les quatre langues et le document de design suit.
@@ -225,6 +232,6 @@ status: pending
 | 2    | La capture posée à côté de `Budgets` montre la grille et l'anneau ; toucher une case ouvre le bon mois, clos compris ; `budgets-screen.spec.tsx` et `phase4-budgets-i18n.spec.ts` passent |
 | 3    | La capture posée à côté de `Objectifs` montre les tuiles ; une tuile à 42 % est remplie à 42 % ; un objectif en pause reste dans sa liste |
 | 4    | La capture ressemble à `Modeles` |
-| 5    | Les captures ressemblent à `Objectif`, `Objectif-retard`, `Objectif-en-pause`, `Objectif-atteint`, `Modele` et `Enveloppe`, sans carte blanche en haut |
+| 5    | Les captures ressemblent à `Objectif`, `Objectif-retard`, `Objectif-en-pause`, `Objectif-atteint`, `Modele` et `Enveloppe`, sans carte blanche en haut ; sur `Enveloppe` le chiffre est le dépensé et la section « Prévision » ouvre la modification et la suppression ; les mouvements portent date courte et chevron ; sur Modèles le modèle par défaut est le premier et `templates-fab` apparaît ; le total d'Objectifs additionne tous les objectifs ; le détail d'un objectif planifié a Ce mois-ci, À venir et Historique avec totaux et chevrons, et la courbe sans bleu |
 | 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit les quatre onglets |
 | 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les quinze paires capture et planche existent ; le parcours `i18n` passe |

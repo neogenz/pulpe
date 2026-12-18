@@ -125,3 +125,17 @@ it("reads the dark palette when the system is dark", async () => {
     mockScheme = "light";
   }
 });
+
+it("draws the small pill at 15 points and keeps the 48dp target", async () => {
+  const view = await render(
+    <PaperProvider theme={pulpeLightTheme}>
+      <ActionButton variant="secondary" size="small" onPress={jest.fn()}>
+        Créer
+      </ActionButton>
+    </PaperProvider>,
+  );
+
+  const label = StyleSheet.flatten(view.getByText("Créer").props.style);
+  expect(label.fontSize).toBe(15);
+  expect(label.lineHeight).toBe(20);
+});

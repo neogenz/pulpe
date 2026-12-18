@@ -8,8 +8,7 @@ import {
   budgetYearSections,
   currentBudgetLocation,
   initialBudgetYear,
-  nextMissingMonth,
-  yearRecap,
+  yearCells,
 } from "./budget-list-selectors";
 
 function budget(month: number, year: number): BudgetSparse {
@@ -177,7 +176,7 @@ describe("the year view", () => {
     expect(initialBudgetYear([], current)).toBe(2026);
   });
 
-  it("reads a year January first and closes it on its last month", () => {
+  it("reads a year January first", () => {
     const year = budgetsOfYear(
       [
         yearBudget(2026, 11, 300),
@@ -188,21 +187,44 @@ describe("the year view", () => {
     );
 
     expect(year.map((row) => row.month)).toEqual([2, 11]);
-    expect(yearRecap(year)).toEqual({ closingBalance: 300, budgetedMonths: 2 });
   });
 
-  it("offers the first month still missing from today on", () => {
-    const year = [yearBudget(2026, 10), yearBudget(2026, 11)];
+  it("draws the twelve months, each closed, in progress, ahead or empty", () => {
+    const cells = yearCells(
+      [yearBudget(2026, 2, 180), yearBudget(2026, 10), yearBudget(2026, 11)],
+      2026,
+      current,
+    );
 
-    expect(nextMissingMonth(year, 2026, current)).toBe(12);
-    expect(nextMissingMonth([], 2027, current)).toBe(1);
-    expect(nextMissingMonth([], 2025, current)).toBeNull();
-    expect(
-      nextMissingMonth(
-        [10, 11, 12].map((month) => yearBudget(2026, month)),
-        2026,
-        current,
-      ),
-    ).toBeNull();
+    expect(cells).toHaveLength(12);
+    expect(cells.map((cell) => cell.state)).toEqual([
+      "none",
+      "closed",
+      "none",
+      "none",
+      "none",
+      "none",
+      "none",
+      "none",
+      "none",
+      "current",
+      "ahead",
+      "none",
+    ]);
+    expect(cells[1].budget?.remaining).toBe(180);
+  });
+
+  it("lets only an empty month from today on open the creation form", () => {
+    const cells = yearCells([yearBudget(2026, 10)], 2026, current);
+
+    expect(cells.filter((cell) => cell.canCreate).map((c) => c.month)).toEqual([
+      11, 12,
+    ]);
+    expect(yearCells([], 2025, current).some((cell) => cell.canCreate)).toBe(
+      false,
+    );
+    expect(yearCells([], 2027, current).every((cell) => cell.canCreate)).toBe(
+      true,
+    );
   });
 });

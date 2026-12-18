@@ -172,6 +172,8 @@ export const V2_COLORS = {
     handMark: "#0E3A1C",
     /** What is left of the month in the two-tone gauge. */
     gaugeRemaining: "#AAEC96",
+    /** The empty track of a goal's progress bar. */
+    goalTrack: "#E3DFD5",
     /** The felt-tip band behind the one highlighted figure of a screen. */
     highlight: "#C2F3B5",
     line: "#E6E2DA",
@@ -187,6 +189,7 @@ export const V2_COLORS = {
     ink3: "#A39C94",
     handMark: "#CFE8D6",
     gaugeRemaining: "#3E8E52",
+    goalTrack: "#2A2826",
     highlight: "#2E6B3C",
     line: "#3A3733",
     line2: "#4A4640",
@@ -338,6 +341,8 @@ export const ROW_ACTION_ICON_SIZE = ICON_SIZE.md;
 export const RADIUS = {
   xs: 4,
   sm: 8,
+  /** A tile or a recessed block inside a card. */
+  tile: 16,
   card: 22,
   md: 24,
   /** The hero card and a toast: Material's extra-large shape. */
@@ -406,6 +411,13 @@ export const BRAND_TYPE = {
     fontSize: 21,
     lineHeight: 28,
     letterSpacing: -0.5,
+  },
+  /** The title of an empty-state card. */
+  emptyTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.3,
   },
   /** The title of a top bar or a sheet. */
   barTitle: {
@@ -500,6 +512,46 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 18,
     lineHeight: 24,
+  },
+  /** A figure inside a recessed block: « 400 », « juil. 2027 ». */
+  midFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 22,
+    lineHeight: 24,
+    letterSpacing: -0.5,
+  },
+  /** The title of the goals introduction. */
+  introTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 30,
+    lineHeight: 35,
+    letterSpacing: -0.3,
+  },
+  /** The amount set aside in the sentence that opens the goals tab. */
+  totalMark: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 17,
+    lineHeight: 24,
+  },
+  /** The remaining amount in a cell of the year grid. */
+  gridFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  /** The figure that answers a state card: « fin décembre ». */
+  stateFigure: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: -0.3,
+  },
+  /** A figure inside a sentence of a card: « 530.77 par mois ». */
+  bodyFigure: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 15,
+    lineHeight: 22,
+    letterSpacing: -0.3,
   },
   /** A figure in a legend or under a gauge. */
   legendFigure: {

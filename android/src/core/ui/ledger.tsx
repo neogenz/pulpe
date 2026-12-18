@@ -11,7 +11,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
 import { useRipple } from "@/core/ui/ripple";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { EMPHASIS, ICON_SIZE, RADIUS, ROW, SPACING } from "@/core/ui/theme";
 
 /** Between the disc, the text and the amount. */
@@ -78,6 +78,8 @@ interface LedgerRowProps {
   trailing?: ReactNode;
   /** The disclosure mark of a row that opens a page, as the boards draw it. */
   hasChevron?: boolean;
+  /** A row that deletes: its title is the one place true red is allowed. */
+  isDestructive?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   /** Mid-request: the row steps back until the server answers. */
@@ -100,6 +102,7 @@ export function LedgerRow({
   subtitle,
   trailing,
   hasChevron = false,
+  isDestructive = false,
   onPress,
   onLongPress,
   isPending = false,
@@ -111,6 +114,7 @@ export function LedgerRow({
   const theme = useTheme();
   const ripple = useRipple();
   const v2 = useV2Colors();
+  const financial = useFinancialColors();
 
   const body = (
     <>
@@ -119,7 +123,11 @@ export function LedgerRow({
         <Text
           variant="titleMedium"
           numberOfLines={wrapsTitle ? undefined : 1}
-          style={{ color: theme.colors.onSurface }}
+          style={{
+            color: isDestructive
+              ? financial.destructive
+              : theme.colors.onSurface,
+          }}
         >
           {title}
         </Text>

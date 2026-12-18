@@ -1,9 +1,13 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 
-import { HandNote, HandTick } from "./hand-marks";
+import { HandNote, HandRing, HandTick } from "./hand-marks";
 
-const mockPathProps: { end: number; strokeWidth: number }[] = [];
+const mockPathProps: {
+  end: number;
+  strokeWidth: number;
+  path?: { svg: string };
+}[] = [];
 
 jest.mock("@shopify/react-native-skia", () => {
   const { createElement } = jest.requireActual("react");
@@ -14,7 +18,11 @@ jest.mock("@shopify/react-native-skia", () => {
       createElement(View, null, children),
     Group: ({ children }: { children: unknown }) =>
       createElement(View, null, children),
-    Path: (props: { end: number; strokeWidth: number }) => {
+    Path: (props: {
+      end: number;
+      strokeWidth: number;
+      path?: { svg: string };
+    }) => {
       mockPathProps.push(props);
       return null;
     },
@@ -114,5 +122,32 @@ describe("HandNote", () => {
       view.getByTestId("hand-note-arrow", { includeHiddenElements: true }).props
         .accessibilityElementsHidden,
     ).toBe(true);
+  });
+});
+
+describe("HandRing", () => {
+  it("draws nothing until it knows the size of the cell it circles", async () => {
+    const view = await render(<HandRing />);
+
+    expect(mockPathProps).toHaveLength(0);
+    expect(
+      view.getByTestId("hand-ring", { includeHiddenElements: true }),
+    ).toHaveProp("importantForAccessibility", "no-hide-descendants");
+  });
+
+  it("stretches the board's ring to the box it is laid on", async () => {
+    const view = await render(<HandRing />);
+
+    await fireEvent(
+      view.getByTestId("hand-ring", { includeHiddenElements: true }),
+      "layout",
+      { nativeEvent: { layout: { width: 200, height: 140 } } },
+    );
+
+    // The board's first point is (14, 12) in a 100 x 70 box.
+    expect(mockPathProps.at(-1)?.path?.svg.startsWith("M28.00 24.00 ")).toBe(
+      true,
+    );
+    expect(mockPathProps.at(-1)?.strokeWidth).toBe(2.2);
   });
 });

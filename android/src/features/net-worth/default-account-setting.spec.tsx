@@ -1,8 +1,8 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import DefaultAccountScreen from "@/app/(main)/(tabs)/(home)/settings/default-account";
-import PreferencesScreen from "@/app/(main)/(tabs)/(home)/settings/preferences";
+import DefaultAccountScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/default-account";
+import PreferencesScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences";
 import {
   contractAssets,
   COMPTE_COURANT,

@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency, Transaction } from "pulpe-shared";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
@@ -35,6 +36,8 @@ interface TransactionRowProps {
   envelopeName?: string;
   /** Said « Imprévu » under its name: only the month's list, where a free movement stands among forecasts. */
   isUnplanned?: boolean;
+  /** The envelope's own list draws a chevron and the short date (`3 nov.`), as its board does. */
+  isInEnvelope?: boolean;
   onToggle: () => void;
   /** Opens the operation for correction; absent where it cannot be edited. */
   onPress?: () => void;
@@ -57,6 +60,7 @@ export function TransactionRow({
   tagSummary,
   envelopeName,
   isUnplanned = false,
+  isInEnvelope = false,
   onToggle,
   onPress,
   onLongPress,
@@ -72,6 +76,7 @@ export function TransactionRow({
     new Date(transaction.transactionDate),
     new Date(),
     locale,
+    isInEnvelope ? "short" : "long",
   );
   // A movement tied to no envelope says so, the way the board names it.
   const when = isUnplanned
@@ -170,6 +175,15 @@ export function TransactionRow({
           >
             {`${transaction.kind === "income" ? "+" : ""}${formatAmount(transaction.amount, currency)}`}
           </Text>
+          {isInEnvelope && (
+            <MaterialCommunityIcons
+              testID="transaction-chevron"
+              name="chevron-right"
+              size={ICON_SIZE.lg}
+              color={theme.colors.onSurfaceVariant}
+              importantForAccessibility="no"
+            />
+          )}
         </Pressable>
       )}
     </SwipeToPoint>

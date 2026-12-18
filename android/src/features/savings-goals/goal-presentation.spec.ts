@@ -8,10 +8,14 @@ import type {
 import {
   goalHistory,
   goalRowFact,
+  goalTileCaption,
   historySummary,
   monthRuns,
+  pastRuns,
+  pastTotal,
   planTitle,
   repairTitle,
+  thisMonth,
   type Words,
 } from "./goal-presentation";
 
@@ -107,6 +111,100 @@ describe("monthRuns", () => {
   });
 });
 
+describe("thisMonth", () => {
+  it("dates the pointing the short way, as the board does", () => {
+    const row = thisMonth(
+      [
+        month({
+          month: 12,
+          year: 2026,
+          state: "current",
+          plannedAmount: 500,
+          lines: [
+            {
+              budgetLineId: "11111111-1111-4111-8111-111111111111",
+              amount: 500,
+              checkedAt: "2026-12-18T12:00:00.000Z",
+              isManuallyAdjusted: false,
+            },
+          ],
+        }),
+      ],
+      "ACTIVE",
+      words,
+    );
+
+    expect(row?.subtitle).toMatch(/18 déc/);
+    expect(row?.subtitle).not.toMatch(/décembre/);
+  });
+});
+
+describe("pastRuns", () => {
+  const line = {
+    budgetLineId: "11111111-1111-4111-8111-111111111111",
+    amount: 500,
+    checkedAt: "2026-10-02T09:00:00.000Z",
+    isManuallyAdjusted: false,
+  };
+  const pointed = (monthNumber: number, cumulative: number) =>
+    month({
+      month: monthNumber,
+      year: 2026,
+      state: "past",
+      plannedAmount: 500,
+      confirmedAmount: 500,
+      confirmedCumulative: cumulative,
+      lines: [line],
+    });
+
+  it("groups the closed months into a run that adds up to the total beside the title", () => {
+    const months = [
+      pointed(7, 1000),
+      pointed(8, 1500),
+      pointed(9, 2000),
+      pointed(10, 2500),
+      month({ month: 11, year: 2026, state: "current" }),
+    ];
+
+    const runs = pastRuns(months, 500, words);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0].kind).toBe("past");
+    expect(runs[0].amount).toBe(2500);
+    expect(pastTotal(runs)).toBe(2500);
+    expect(runs[0].subtitle).toContain("goals.detail.run.startPlus");
+  });
+
+  it("gives each later pointed run only what it added", () => {
+    const months = [
+      pointed(5, 500),
+      month({ month: 6, year: 2026, state: "past", confirmedCumulative: 500 }),
+      pointed(7, 1000),
+    ];
+
+    const runs = pastRuns(months, 0, words);
+
+    expect(runs.map((run) => run.amount)).toEqual([500, null, 500]);
+    expect(runs[2].subtitle).toBe("goals.history.pointed:1");
+  });
+});
+
+describe("rangeTitle year", () => {
+  it("names the year of a run that ends after the current year", () => {
+    const months = [
+      month({ month: 12, year: 2026, state: "current" }),
+      month({ month: 1, year: 2027, plannedAmount: 500, lines: [{} as never] }),
+      month({ month: 2, year: 2027, plannedAmount: 500, lines: [{} as never] }),
+      month({ month: 3, year: 2027, plannedAmount: 500, lines: [{} as never] }),
+    ];
+
+    const [run] = monthRuns(months, words);
+
+    expect(run.title).toBe("goals.detail.range.to:Janvier|mars 2027");
+    expect(run.subtitle).toBe("goals.detail.run.planned:3");
+  });
+});
+
 describe("goalHistory", () => {
   it("adds up to the saved figure and lists the newest month first", () => {
     const withdrawal: SavingsGoalWithdrawal = {
@@ -189,6 +287,52 @@ describe("goalRowFact", () => {
     expect(goalRowFact(goal({ status: "PAUSED" }), undefined, words)).toEqual({
       chip: "goals.list.sections.PAUSED",
       text: null,
+    });
+  });
+});
+
+describe("goalTileCaption", () => {
+  const goal = (overrides: Partial<SavingsGoal> = {}) =>
+    ({
+      status: "ACTIVE",
+      targetDate: "2027-06-30",
+      ...overrides,
+    }) as SavingsGoal;
+  const calm = {
+    isOverdue: false,
+    suggestCompletion: false,
+    months: [month({ lines: [{} as never] })],
+  } as SavingsGoalProgress;
+
+  it("gives the deadline when nothing is left to plan", () => {
+    expect(goalTileCaption(goal(), calm, words)).toEqual({
+      text: "Juin 2027",
+      isAction: false,
+    });
+  });
+
+  it("offers the months to plan in place of the deadline, as an action", () => {
+    const progress = { ...calm, months: [month(), month()] };
+
+    expect(goalTileCaption(goal(), progress, words)).toEqual({
+      text: "goals.list.fact.toPlan:2",
+      isAction: true,
+    });
+  });
+
+  it("says a passed deadline and a reached target plainly, never as an alert", () => {
+    expect(
+      goalTileCaption(goal(), { ...calm, isOverdue: true }, words),
+    ).toEqual({ text: "goals.list.fact.overdue", isAction: false });
+    expect(
+      goalTileCaption(goal(), { ...calm, suggestCompletion: true }, words),
+    ).toEqual({ text: "goals.list.fact.reached", isAction: false });
+  });
+
+  it("says nothing for a goal with no deadline and nothing to plan", () => {
+    expect(goalTileCaption(goal({ targetDate: null }), calm, words)).toEqual({
+      text: null,
+      isAction: false,
     });
   });
 });

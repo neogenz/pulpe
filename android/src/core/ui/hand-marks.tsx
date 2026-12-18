@@ -1,6 +1,12 @@
 import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
 import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, HAND_MARKS } from "@/core/ui/theme";
@@ -162,7 +168,85 @@ export function HandNote({ children, hasArrow = false }: HandNoteProps) {
   );
 }
 
+/** The ring of the `Budgets` board, in the 100 x 70 box its SVG stretches. */
+const RING_PATH =
+  "M14 12 C32 1 76 0 91 13 C103 26 99 55 78 63 C52 72 12 68 4 47 C-2 28 12 9 38 5";
+const RING_BOX = { width: 100, height: 70 } as const;
+/** How far the ring goes beyond the cell it circles, on each side. */
+const RING_BLEED = 9;
+const RING_STROKE = 2.2;
+
+/** The ring's path with every point stretched to the size it is drawn at. */
+function stretchedRing(width: number, height: number): string {
+  let index = 0;
+  return RING_PATH.replace(/-?\d+(\.\d+)?/g, (value) => {
+    const isX = index % 2 === 0;
+    index += 1;
+    return String(
+      (
+        Number(value) *
+        (isX ? width / RING_BOX.width : height / RING_BOX.height)
+      ).toFixed(2),
+    );
+  });
+}
+
+/**
+ * A ring drawn round the box it is placed in, as if with a pen: it spills a
+ * few points beyond the box on every side. Only a gesture, hidden from
+ * TalkBack; the cell it circles says « en cours » itself.
+ */
+export function HandRing() {
+  const v2 = useV2Colors();
+  const [size, setSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
+  const path = useMemo(
+    () =>
+      size === null
+        ? null
+        : Skia.Path.MakeFromSVGString(stretchedRing(size.width, size.height)),
+    [size],
+  );
+
+  return (
+    <View
+      testID="hand-ring"
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      onLayout={(event: LayoutChangeEvent) =>
+        setSize({
+          width: event.nativeEvent.layout.width,
+          height: event.nativeEvent.layout.height,
+        })
+      }
+      style={styles.ring}
+    >
+      {path !== null && (
+        <Canvas style={StyleSheet.absoluteFill}>
+          <Path
+            path={path}
+            style="stroke"
+            strokeWidth={RING_STROKE}
+            strokeCap="round"
+            strokeJoin="round"
+            color={v2.handMark}
+          />
+        </Canvas>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  ring: {
+    position: "absolute",
+    left: -RING_BLEED,
+    right: -RING_BLEED,
+    top: -RING_BLEED,
+    bottom: -RING_BLEED,
+  },
   note: { alignItems: "flex-end" },
   arrow: { ...ARROW_BOX, marginRight: 36, marginTop: -2 },
 });

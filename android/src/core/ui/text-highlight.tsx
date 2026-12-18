@@ -86,6 +86,8 @@ interface HighlightedSentenceProps {
   /** A translated sentence with one `<mark>…</mark>` around the piece to highlight. */
   children: string;
   style: TextStyle;
+  /** What the highlighted piece wears on top of the sentence's own style. */
+  markStyle?: TextStyle;
 }
 
 /**
@@ -97,6 +99,7 @@ interface HighlightedSentenceProps {
 export function HighlightedSentence({
   children,
   style,
+  markStyle,
 }: HighlightedSentenceProps) {
   const v2 = useV2Colors();
   const match = MARKED.exec(children);
@@ -116,7 +119,9 @@ export function HighlightedSentence({
       style={style}
     >
       {children.slice(0, match.index)}
-      <Text style={{ backgroundColor: v2.highlight }}>{match[1]}</Text>
+      <Text style={[markStyle, { backgroundColor: v2.highlight }]}>
+        {match[1]}
+      </Text>
       {children.slice(match.index + match[0].length)}
     </Text>
   );

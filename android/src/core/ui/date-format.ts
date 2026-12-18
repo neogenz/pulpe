@@ -39,6 +39,17 @@ export function formatMonthName(
   return formatter.format(new Date(year, month - 1, 1));
 }
 
+/** `janv.`, `mars`: the month in the few letters a grid cell has room for. */
+export function formatMonthShort(
+  month: number,
+  year: number,
+  locale: string = DATE_LOCALE,
+): string {
+  return new Intl.DateTimeFormat(locale, { month: "short" }).format(
+    new Date(year, month - 1, 1),
+  );
+}
+
 /**
  * `Août 2026` — the month where it opens a line, year included. `Intl` hands
  * the name back lowercase, which reads as a typo at the start of a label.

@@ -18,11 +18,11 @@ describe("settings security access localization", () => {
 
   it("classifies failures by stable codes and locks pending dialogs", () => {
     const pin = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/change-pin.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/change-pin.tsx",
       "utf8",
     );
     const screen = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/security.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/security.tsx",
       "utf8",
     );
     const password = readFileSync(

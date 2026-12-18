@@ -206,11 +206,8 @@
         "missingTitle": "This forecast no longer exists",
         "pairDescription": "+%{amount} in %{incomeMonth} is linked to -%{amount} in %{repaymentMonth}.",
         "pairTitle": "These two lines are linked",
-        "plannedAmount": "of %{amount} planned",
         "postpone": "Postpone to next month",
         "viewSpread": "View spread months",
-        "leftEyebrow": "Left",
-        "overrunEyebrow": "Overrun",
         "notedOf": "%{noted} noted of %{planned} planned",
         "movements": "Movements",
         "emptyTitle": "Nothing noted here",
@@ -222,7 +219,14 @@
         },
         "deleteNoMove": "Your available amount doesn't move.",
         "deleteTemplate": "Only %{month} is affected: your template keeps %{name}.",
-        "overrunSeparated": "These %{amount} come out of %{account}."
+        "overrunSeparated": "These %{amount} come out of %{account}.",
+        "spentOf": "spent of %{amount} planned",
+        "overrunBody": "<b>%{amount} over what was planned.</b> It comes out of your available.",
+        "add": "Add",
+        "forecast": "Forecast",
+        "editHint": "Amount, name, tags",
+        "deleteForecast": "Delete the forecast",
+        "deleteHint": "Its movements become unplanned"
       },
       "spread": {
         "complete": "Target reached",
@@ -408,32 +412,25 @@
       "emptyTitle": "No budgets yet",
       "loadErrorHint": "Check your connection, then try again.",
       "loadErrorTitle": "We couldn't load your budgets",
-      "planAccessibility": "Plan multiple budgets",
       "title": "Budgets",
       "usage": "%{percent}% committed",
-      "yearBalance": "Year-end balance %{year}",
-      "yearReview": "Summary %{year}",
-      "verdict": {
-        "none": "No month budgeted yet. Start now.",
-        "all": "All 12 months of %{year} have their budget.",
-        "some": {
-          "one": "%{count} month of 12 has its budget.",
-          "other": "%{count} months of 12 have their budget."
-        },
-        "estimated": "Estimated for the end of December, if the rest of the year follows the plan."
-      },
       "yearSelector": "Choose the year",
-      "notCreated": "No budget yet",
-      "createMonth": "Create the budget",
       "monthDeleted": "Month deleted",
       "current": "In progress",
       "upcoming": "Upcoming",
-      "closed": "Closed months",
-      "showClosed": "Show",
-      "hideClosed": "Hide",
-      "showClosedAccessibility": "Show closed months",
-      "hideClosedAccessibility": "Hide closed months",
-      "closedSubtitle": "What was left at the end of each month"
+      "yearCaption": "Left at the end of each month",
+      "cell": {
+        "closed": "%{month}, closed, %{amount}",
+        "current": "%{month}, in progress, %{amount}",
+        "ahead": "%{month}, upcoming, %{amount}",
+        "none": "%{month}: no budget",
+        "create": "%{month}: create the budget"
+      },
+      "period": "%{start} to %{end}",
+      "nextFree": "Next free month: %{month}",
+      "createNamed": "Create %{month}",
+      "planMany": "Plan several months",
+      "periodDay": "%{start} to %{end} · day %{day} of %{total}"
     },
     "plan": {
       "default": "default",
@@ -580,12 +577,6 @@
       "emptyTitle": "Set your first goal",
       "loadErrorTitle": "We couldn't load your goals",
       "title": "Goals",
-      "subtitle": "Your savings projects, month after month",
-      "total": "Set aside for your goals",
-      "count": {
-        "one": "Across %{count} goal.",
-        "other": "Across %{count} goals."
-      },
       "sections": {
         "ACTIVE": "In progress",
         "PAUSED": "Paused",
@@ -603,30 +594,26 @@
       },
       "starter": {
         "title": "To get started",
-        "note": "I fill in the name, you choose the amount and the date.",
         "cushion": "Safety cushion",
         "cushionHint": "Three months of bills, no deadline",
         "trip": "Trip",
         "tripHint": "An amount and a departure date",
         "purchase": "Big purchase",
         "purchaseHint": "Car, sofa, computer"
-      }
+      },
+      "newGoal": "New goal",
+      "totalSet": "<mark>%{amount}</mark> set aside"
     },
     "intro": {
       "create": "Create my goal",
-      "goalBody": "A trip, a home, an emergency fund… give it an amount and a date. Pulpe keeps you on track.",
+      "goalBody": "A trip, a home, an emergency fund… give it an amount and a date. I work out what to set aside each month, and tell you where you stand.",
       "goalTitle": "You can reach this project",
       "later": "Later",
-      "next": "Next",
-      "page": "Page %{current} of %{total}",
-      "planBody": "Each month adjusts automatically. No calculations, no doubt — just your progress going up.",
-      "planned": "Planned",
-      "planTitle": "And you'll always know where you stand",
-      "sampleName": "Trip to Japan",
-      "sampleTarget": "of %{amount} · deadline Nov 2027",
-      "skip": "Skip",
+      "sampleName": "Trip",
       "skipAccessibility": "Skip introduction",
-      "thisMonth": "This month"
+      "sampleTag": "Example",
+      "perMonth": "Needed per month",
+      "dueDate": "Due date"
     },
     "form": {
       "create": "Create my goal",
@@ -679,7 +666,6 @@
         "withdraw": "Make a withdrawal"
       },
       "month": {
-        "planned": "%{month} · %{amount} planned",
         "checkedOn": "Checked on %{date}",
         "notChecked": "Not checked in your budget yet",
         "partial": "%{amount} checked so far"
@@ -700,19 +686,16 @@
       "run": {
         "noBudget": "No budget yet",
         "noLine": "No linked forecast",
-        "same": {
-          "one": "%{count} month at %{amount}",
-          "other": "%{count} months at %{amount}"
-        },
         "planned": {
-          "one": "%{count} month planned",
+          "one": "Planned",
           "other": "%{count} months planned"
-        }
+        },
+        "startPlus": "Start %{amount} + %{pointed}"
       }
     },
     "progress": {
       "initial": "Starting amount",
-      "projection": "Plan projection",
+      "projection": "Planned",
       "saved": "Saved",
       "target": "Target %{amount}",
       "trajectory": "Your trajectory"
@@ -731,7 +714,16 @@
       "reachedPrompt": "You have saved the equivalent of your target. Mark it as reached?",
       "reachedTitle": "Goal reached",
       "reopen": "Reopen",
-      "reopenBody": "You can reopen it if you want to keep saving toward it."
+      "reopenBody": "You can reopen it if you want to keep saving toward it.",
+      "resume": "Resume the goal",
+      "increaseTarget": "Raise the target",
+      "pausedTitle": "Paused",
+      "pausedBody": "I plan nothing more for this goal. Your %{amount} stays set aside.",
+      "resumeIn": "If you resume in %{month}",
+      "resumePace": "<b>%{amount}</b> a month until %{date} %{year}",
+      "overdueFinish": "At %{amount} a month, you finish",
+      "finishMonth": "end of %{month}",
+      "reachedKeep": "Nothing moves in your account: the %{amount} stays set aside."
     },
     "stop": {
       "cancel": "Change nothing",
@@ -828,8 +820,8 @@
       }
     },
     "hero": {
-      "captionBoth": "of %{target} · including %{initial} to start",
-      "captionTarget": "of %{target}",
+      "captionBoth": "Saved of %{target} · including %{initial} to start",
+      "captionTarget": "Saved of %{target}",
       "captionInitial": "Including %{initial} you started with",
       "left": "%{amount} to go",
       "short": "%{amount} short",
@@ -837,7 +829,12 @@
       "reached": "target reached",
       "required": "Aim for %{amount} a month to finish in %{month}.",
       "pace": "Since %{month}, you put aside %{amount} a month.",
-      "barAccessibility": "%{percent} of the target saved"
+      "barAccessibility": "%{percent} of the target saved",
+      "paceLine": "<b>%{perMonth}</b> a month · <b>%{left}</b> to go",
+      "monthsLeft": {
+        "one": "%{count} month to go",
+        "other": "%{count} months to go"
+      }
     },
     "history": {
       "title": "History",
@@ -2044,17 +2041,23 @@
   },
   "templates": {
     "list": {
-      "addAccessibility": "Add a template",
-      "count": "%{count}/%{max} templates",
+      "count": {
+        "one": "%{count} template of %{max} possible",
+        "other": "%{count} templates of %{max} possible"
+      },
       "create": "Create a template",
-      "emptyHint": "Create one to prepare your next budgets faster.",
       "emptyTitle": "No template yet",
       "limit": "You have reached the limit of %{count} templates. Delete one to create another.",
       "loadErrorTitle": "We couldn't load your templates",
       "title": "Templates",
-      "subtitle": "The starting point of every new month",
       "available": "available",
-      "emptyExplainer": "A template lists your usual income, expenses and savings. Every new month starts from it, then you adjust."
+      "emptyExplainer": "A template lists your usual income, expenses and savings. Every new month starts from it, then you adjust.",
+      "new": "New template",
+      "default": "Default",
+      "lineCount": {
+        "one": "%{count} line",
+        "other": "%{count} lines"
+      }
     },
     "form": {
       "create": "Create template",
@@ -2131,14 +2134,7 @@
         "other": "%{count} budgets created from this template"
       },
       "usageError": "Couldn't check the budgets linked to this template.",
-      "heroLabel": "Starting available",
-      "heroSentence": "What this template leaves to spend out of %{income} of income, before the previous month's carry-over.",
-      "defaultLabel": "Default",
-      "usedFor": {
-        "one": "used for %{count} budget",
-        "other": "used for %{count} budgets"
-      },
-      "neverUsed": "never used",
+      "heroLabel": "Available at the start, before carry-over",
       "deleteSection": "Template",
       "deleteChecking": "Checking whether it is used",
       "deleteFree": "No budget uses it",

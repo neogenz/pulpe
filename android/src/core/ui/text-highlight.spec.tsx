@@ -78,6 +78,18 @@ describe("HighlightedSentence", () => {
     ).toBe("Tu es pile sur ton plan.");
   });
 
+  it("dresses the tagged piece in its own style, over the sentence's", async () => {
+    const view = await render(
+      <HighlightedSentence style={style} markStyle={{ fontWeight: "700" }}>
+        {"<mark>9’400</mark> mis de côté"}
+      </HighlightedSentence>,
+    );
+
+    const marked = StyleSheet.flatten(view.getByText("9’400").props.style);
+    expect(marked.fontWeight).toBe("700");
+    expect(marked.backgroundColor).toBe(V2_COLORS.light.highlight);
+  });
+
   it.each([
     ["<mark>Pile</mark> sur ton plan", "Pile", " sur ton plan"],
     ["Tu es pile <mark>sur ton plan</mark>", "sur ton plan", "Tu es pile "],

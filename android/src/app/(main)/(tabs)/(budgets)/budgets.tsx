@@ -1,7 +1,7 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   BudgetFormulas,
-  CURRENCY_METADATA,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   type BudgetSparse,
@@ -13,9 +13,11 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  type StyleProp,
   View,
+  type ViewStyle,
 } from "react-native";
-import { FAB, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
 
 import { usePushOnce } from "@/core/navigation/push-once";
 import {
@@ -24,29 +26,35 @@ import {
 } from "@/core/user-settings/user-settings-queries";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import { formatAmount, formatSignedCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
 import {
-  ContentZone,
-  HeroAppBar,
-  HeroAppBarAction,
-  HeroFigure,
-  HeroVerdict,
-  HeroZone,
-} from "@/core/ui/hero";
-import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
+  capitalizeFirst,
+  formatDayMonthShort,
+  formatMonthName,
+  formatMonthShort,
+} from "@/core/ui/date-format";
+import { HandRing } from "@/core/ui/hand-marks";
+import { LedgerCard } from "@/core/ui/ledger";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { Notice } from "@/core/ui/notice";
 import { useRipple } from "@/core/ui/ripple";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
+import { SegmentedPicker } from "@/core/ui/segmented-picker";
+import {
+  useFinancialColors,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
+import { TabHeader } from "@/core/ui/tab-header";
 import {
   BRAND_TYPE,
   FAB_CLEARANCE,
+  ICON_SIZE,
+  LEGEND_LABEL,
   RADIUS,
+  SCREEN_PADDING,
   SPACING,
-  TABULAR_DIGITS,
-  TOUCH_TARGET,
 } from "@/core/ui/theme";
 import type { translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -54,44 +62,42 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
   type BudgetTiming,
   type Period,
+  type YearCell,
   budgetsOfYear,
   budgetTiming,
   budgetYears,
   initialBudgetYear,
-  nextMissingMonth,
-  yearRecap,
+  yearCells,
 } from "@/features/budgets/budget-list-selectors";
+import { availableMonths } from "@/features/budgets/available-months";
 import {
   invalidateBudgetData,
   refetchStaleBudgetList,
   useBudgetList,
 } from "@/features/budgets/budget-queries";
 import { budgetUsagePercentage } from "@/features/budget-details/budget-details-selectors";
-import { monthSubtitle } from "@/features/budgets/month-subtitle";
 import { useNow } from "@/features/current-month/current-month-queries";
 
-/** Below this, the period is the calendar month and printing its dates says nothing. */
-const CALENDAR_PAY_DAY = 1;
-const MONTHS_PER_YEAR = 12;
-/** The drift card's bar: the content zone's thinner sibling of the hero's. */
-const USAGE_BAR_HEIGHT = 8;
+const MONTHS_PER_ROW = 4;
+const MS_PER_DAY = 86_400_000;
+const USAGE_BAR_HEIGHT = 4;
+/** The grid's cell: the board's 60dp tall block with its 10dp padding. */
+const CELL_MIN_HEIGHT = 60;
 
 /**
- * The year as a whole, then its months — `BudgetListView.swift`. The hero says
- * where the year closes and how much of it is planned; the months follow as
- * they are lived: the one in progress, the ones still ahead (the next one
- * missing included, so the way forward is in the list rather than behind an
- * icon), then the closed ones — folded in the year being lived in, since a
- * closed month is history and the list is opened for the month now.
+ * The year as twelve cells, then the months being lived in and the ones ahead
+ * — `Budgets` on the boards. The grid is how a closed month is reached and how
+ * a missing one is seen; below it only the month in progress and the months to
+ * come keep a row, and the next free month offers itself in a card.
  */
 export default function BudgetsScreen() {
   // Repaints this screen when amounts are hidden or shown; the masking
   // itself lives in the formatters.
   useAmountMasking();
   const theme = useTheme();
-  const financial = useFinancialColors();
   const { locale, t } = useTranslation();
   const fab = useFabOnScroll();
+  const push = usePushOnce();
   const navigationResult = useLocalSearchParams<{
     createdCount?: string;
     skippedCount?: string;
@@ -100,7 +106,6 @@ export default function BudgetsScreen() {
   const settings = useUserSettings();
   const budgets = useBudgetList();
   const [chosenYear, setChosenYear] = useState<number | null>(null);
-  const [showsClosedMonths, setShowsClosedMonths] = useState(false);
   // Read again on every return to the foreground: a period frozen at mount
   // kept "en cours" on last month after the pay day.
   const [now, readClock] = useNow();
@@ -150,15 +155,7 @@ export default function BudgetsScreen() {
   const showsGenerationResult = createdCount !== null && skippedCount !== null;
   const showsMonthDeleted = navigationResult.deletedMonth === "1";
 
-  const header = (
-    <HeroAppBar title={t("budgets.list.title")}>
-      <HeroAppBarAction
-        icon="calendar-multiple"
-        onPress={() => router.push("/budget/plan")}
-        accessibilityLabel={t("budgets.list.planAccessibility")}
-      />
-    </HeroAppBar>
-  );
+  const header = <TabHeader title={t("budgets.list.title")} />;
 
   if (budgets.isPending || settings.isPending) {
     return (
@@ -166,12 +163,9 @@ export default function BudgetsScreen() {
         style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
         {header}
-        <HeroZone>
-          <YearSkeleton />
-        </HeroZone>
-        <ContentZone>
-          <View />
-        </ContentZone>
+        <View style={styles.loading}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
       </View>
     );
   }
@@ -214,57 +208,35 @@ export default function BudgetsScreen() {
       ? chosenYear
       : initialBudgetYear(years, currentPeriod);
   const yearBudgets = budgetsOfYear(budgets.data ?? [], year);
-  const recap = yearRecap(yearBudgets);
-  const missingMonth = nextMissingMonth(yearBudgets, year, currentPeriod);
-  const isPastYear = year < currentPeriod.year;
-  const rows = buildRows(yearBudgets, missingMonth, year);
-  // The missing month is never behind today: `nextMissingMonth` starts there.
-  const timingOf = (row: ListRow): BudgetTiming =>
-    row.kind === "budget" ? budgetTiming(row.budget, currentPeriod) : "future";
-  const currentRows = rows.filter((row) => timingOf(row) === "current");
-  const upcomingRows = rows.filter((row) => timingOf(row) === "future");
-  const closedRows = rows.filter((row) => timingOf(row) === "past");
-  // A past year is nothing but closed months: folding them would hide it all.
-  const foldsClosed = year === currentPeriod.year;
-  const monthsCard = (blockRows: ListRow[]) => (
+  const cells = yearCells(yearBudgets, year, currentPeriod);
+  const timingOf = (budget: BudgetSparse): BudgetTiming =>
+    budgetTiming(budget, currentPeriod);
+  const currentRows = yearBudgets.filter(
+    (budget) => timingOf(budget) === "current",
+  );
+  const upcomingRows = yearBudgets.filter(
+    (budget) => timingOf(budget) === "future",
+  );
+  // The next month without a budget, whichever year it falls in: the card
+  // offers it from the year being lived in and the ones after it.
+  const nextFree =
+    year < currentPeriod.year
+      ? undefined
+      : availableMonths(budgets.data ?? [], now, 1, payDayOfMonth)[0];
+  const rowsCard = (rows: BudgetSparse[]) => (
     <LedgerCard dividerInset={SPACING.md}>
-      {blockRows.map((row) =>
-        row.kind === "budget" ? (
-          <BudgetRow
-            key={row.budget.id}
-            budget={row.budget}
-            currency={currency}
-            payDayOfMonth={payDayOfMonth}
-            timing={budgetTiming(row.budget, currentPeriod)}
-            locale={locale}
-            t={t}
-          />
-        ) : (
-          <LedgerRow
-            key={`missing-${row.month}`}
-            testID="budgets-create-missing"
-            title={capitalized(
-              formatMonthName(row.month, year, locale),
-              locale,
-            )}
-            subtitle={t("budgets.list.notCreated")}
-            trailing={
-              <Text
-                variant="labelLarge"
-                style={{ color: theme.colors.primary }}
-              >
-                {t("budgets.list.createMonth")}
-              </Text>
-            }
-            onPress={() =>
-              router.push({
-                pathname: "/budget/create",
-                params: { month: row.month, year },
-              })
-            }
-          />
-        ),
-      )}
+      {rows.map((budget) => (
+        <BudgetRow
+          key={budget.id}
+          budget={budget}
+          currency={currency}
+          payDayOfMonth={payDayOfMonth}
+          isCurrent={timingOf(budget) === "current"}
+          now={now}
+          locale={locale}
+          t={t}
+        />
+      ))}
     </LedgerCard>
   );
 
@@ -289,101 +261,79 @@ export default function BudgetsScreen() {
           {...fab.scrollProps}
           refreshControl={<RefreshControl {...pull} />}
         >
-          <HeroZone>
-            {years.length > 1 && (
-              <YearPicker
-                years={years}
-                selected={year}
-                onSelect={setChosenYear}
-              />
-            )}
-            <HeroFigure
-              eyebrow={t(
-                isPastYear
-                  ? "budgets.list.yearReview"
-                  : "budgets.list.yearBalance",
-                { year },
-              )}
-              // The full amount, unsigned and red below zero, as on iOS: it is
-              // money the year leaves, not a variation.
-              amount={formatAmount(recap.closingBalance, currency)}
-              currency={CURRENCY_METADATA[currency].symbol}
-              tint={
-                Math.round(recap.closingBalance * 100) < 0
-                  ? financial.overBudget
-                  : undefined
-              }
+          {years.length > 1 && (
+            <SegmentedPicker
+              value={String(year)}
+              onValueChange={(value) => setChosenYear(Number(value))}
+              accessibilityLabel={t("budgets.list.yearSelector")}
+              buttons={years.map((value) => ({
+                value: String(value),
+                label: String(value),
+              }))}
             />
-            {/* No progress bar for the month count: the current month's row
-                carries the screen's only bar, the money spent, and two bars
-                read as one measure. */}
-            <HeroVerdict
-              sentence={
-                recap.budgetedMonths === 0
-                  ? t("budgets.list.verdict.none")
-                  : [
-                      // The figure rests on the rest of the year following the plan.
-                      isPastYear ? null : t("budgets.list.verdict.estimated"),
-                      recap.budgetedMonths >= MONTHS_PER_YEAR
-                        ? t("budgets.list.verdict.all", { year })
-                        : t("budgets.list.verdict.some", {
-                            count: recap.budgetedMonths,
-                          }),
-                    ]
-                      .filter((part) => part !== null)
-                      .join(" ")
-              }
-            />
-          </HeroZone>
+          )}
 
-          <ContentZone style={styles.content}>
-            {currentRows.length > 0 && (
-              <View style={styles.section}>
-                <SectionHeader title={t("budgets.list.current")} />
-                {monthsCard(currentRows)}
+          <View style={styles.grid}>
+            {Array.from({ length: cells.length / MONTHS_PER_ROW }, (_, row) => (
+              <View key={row} style={styles.gridRow}>
+                {cells
+                  .slice(row * MONTHS_PER_ROW, (row + 1) * MONTHS_PER_ROW)
+                  .map((cell) => (
+                    <MonthCell
+                      key={cell.month}
+                      cell={cell}
+                      year={year}
+                      currency={currency}
+                      locale={locale}
+                      t={t}
+                      onOpen={() =>
+                        cell.budget !== null
+                          ? push(`/budget/${cell.budget.id}`)
+                          : push({
+                              pathname: "/budget/create",
+                              params: { month: cell.month, year },
+                            })
+                      }
+                    />
+                  ))}
               </View>
-            )}
-            {upcomingRows.length > 0 && (
-              <View style={styles.section}>
-                <SectionHeader
-                  title={t("budgets.list.upcoming")}
-                  count={upcomingRows.length}
-                />
-                {monthsCard(upcomingRows)}
-              </View>
-            )}
-            {closedRows.length > 0 && (
-              <View style={styles.section}>
-                <SectionHeader
-                  title={t("budgets.list.closed")}
-                  subtitle={t("budgets.list.closedSubtitle")}
-                  count={closedRows.length}
-                  link={
-                    foldsClosed
-                      ? {
-                          label: t(
-                            showsClosedMonths
-                              ? "budgets.list.hideClosed"
-                              : "budgets.list.showClosed",
-                          ),
-                          accessibilityLabel: t(
-                            showsClosedMonths
-                              ? "budgets.list.hideClosedAccessibility"
-                              : "budgets.list.showClosedAccessibility",
-                          ),
-                          icon: showsClosedMonths
-                            ? "chevron-up"
-                            : "chevron-down",
-                          onPress: () =>
-                            setShowsClosedMonths((shown) => !shown),
-                        }
-                      : undefined
+            ))}
+          </View>
+          <Text
+            style={[
+              LEGEND_LABEL,
+              styles.caption,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
+            {t("budgets.list.yearCaption")}
+          </Text>
+
+          {currentRows.length > 0 && (
+            <View style={styles.section}>
+              <SectionHeader title={t("budgets.list.current")} />
+              {rowsCard(currentRows)}
+            </View>
+          )}
+          {(upcomingRows.length > 0 || nextFree !== undefined) && (
+            <View style={styles.section}>
+              <SectionHeader title={t("budgets.list.upcoming")} />
+              {upcomingRows.length > 0 && rowsCard(upcomingRows)}
+              {nextFree !== undefined && (
+                <NextFreeCard
+                  label={`${formatMonthName(nextFree.month, nextFree.year, locale)} ${nextFree.year}`}
+                  t={t}
+                  onCreate={() =>
+                    router.push({
+                      pathname: "/budget/create",
+                      params: { month: nextFree.month, year: nextFree.year },
+                    })
                   }
+                  onPlan={() => router.push("/budget/plan")}
                 />
-                {(!foldsClosed || showsClosedMonths) && monthsCard(closedRows)}
-              </View>
-            )}
-          </ContentZone>
+              )}
+            </View>
+          )}
         </ScrollView>
       )}
 
@@ -394,7 +344,8 @@ export default function BudgetsScreen() {
         testID="budgets-create"
         visible={fab.isFabVisible}
         icon="plus"
-        style={styles.fab}
+        color={theme.colors.onPrimary}
+        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={() => router.push("/budget/create")}
         accessibilityLabel={t("budgets.list.createAccessibility")}
       />
@@ -432,165 +383,194 @@ export default function BudgetsScreen() {
   );
 }
 
-type ListRow =
-  | { kind: "budget"; budget: BudgetSparse }
-  | { kind: "missing"; month: number };
-
-/** The year's budgets with the next missing month slotted in at its place. */
-function buildRows(
-  yearBudgets: BudgetSparse[],
-  missingMonth: number | null,
-  year: number,
-): ListRow[] {
-  const rows: ListRow[] = yearBudgets.map((budget) => ({
-    kind: "budget",
-    budget,
-  }));
-  if (missingMonth === null) return rows;
-  const at = rows.findIndex(
-    (row) =>
-      row.kind === "budget" &&
-      (row.budget.year ?? year) === year &&
-      (row.budget.month ?? 0) > missingMonth,
-  );
-  rows.splice(at === -1 ? rows.length : at, 0, {
-    kind: "missing",
-    month: missingMonth,
-  });
-  return rows;
-}
-
-/**
- * The years as Material tabs on the forest — the label over a moving indicator,
- * as the month pager draws its months — rather than a row of pills.
- */
-function YearPicker({
-  years,
-  selected,
-  onSelect,
-}: {
-  years: number[];
-  selected: number;
-  onSelect: (year: number) => void;
-}) {
-  const hero = useHeroColors();
-  const { t } = useTranslation();
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.years}
-      accessibilityRole="tablist"
-      accessibilityLabel={t("budgets.list.yearSelector")}
-    >
-      {years.map((year) => {
-        const isSelected = year === selected;
-        return (
-          <Pressable
-            key={year}
-            onPress={() => onSelect(year)}
-            android_ripple={{ color: hero.tile }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isSelected }}
-            style={styles.year}
-          >
-            <Text
-              variant="titleSmall"
-              style={[
-                TABULAR_DIGITS,
-                { color: isSelected ? hero.ink : hero.support },
-              ]}
-            >
-              {year}
-            </Text>
-            <View
-              style={[
-                styles.yearIndicator,
-                { backgroundColor: isSelected ? hero.ink : "transparent" },
-              ]}
-            />
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-/** The year's shape before its numbers, on the forest it will land on. */
-function YearSkeleton() {
-  const hero = useHeroColors();
-  const { t } = useTranslation();
-  const tone = { backgroundColor: hero.tile };
-
-  return (
-    <View
-      style={styles.skeleton}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t("common.loading")}
-    >
-      <View style={[styles.bone, styles.boneEyebrow, tone]} />
-      <View style={[styles.bone, styles.boneFigure, tone]} />
-      <View style={[styles.bone, styles.boneProgress, tone]} />
-    </View>
-  );
-}
-
 function navigationCount(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function capitalized(value: string, locale: string): string {
-  return value.charAt(0).toLocaleUpperCase(locale) + value.slice(1);
+/**
+ * One month of the grid: its name, and what the budget leaves at the end of it.
+ * A closed month sinks into the paper, the month in progress and the ones
+ * ahead stand on a white card, the month in progress circled by hand; a month
+ * with no budget is a dashed outline, and opens the creation form when it can
+ * still be created.
+ */
+function MonthCell({
+  cell,
+  year,
+  currency,
+  locale,
+  t,
+  onOpen,
+}: {
+  cell: YearCell;
+  year: number;
+  currency: SupportedCurrency;
+  locale: string;
+  t: typeof translate;
+  onOpen: () => void;
+}) {
+  const theme = useTheme();
+  const hero = useHeroColors();
+  const v2 = useV2Colors();
+  const financial = useFinancialColors();
+  const ripple = useRipple();
+  const month = formatMonthShort(cell.month, year, locale);
+  const remaining = cell.budget?.remaining ?? 0;
+  const amount = formatAmount(remaining, currency);
+  const isEmpty = cell.state === "none";
+  const isCurrent = cell.state === "current";
+  const ink = isEmpty ? v2.ink3 : isCurrent ? hero.ink : hero.support;
+  const surface =
+    cell.state === "closed"
+      ? v2.sunk
+      : isEmpty
+        ? "transparent"
+        : theme.colors.surface;
+  const label = isEmpty
+    ? t(
+        cell.canCreate ? "budgets.list.cell.create" : "budgets.list.cell.none",
+        {
+          month,
+        },
+      )
+    : t(`budgets.list.cell.${cell.state}`, { month, amount });
+
+  const body = (
+    <>
+      <Text
+        importantForAccessibility="no"
+        style={[
+          LEGEND_LABEL,
+          {
+            color: isCurrent ? v2.accentInk : ink,
+            fontWeight: isCurrent ? "700" : "600",
+          },
+        ]}
+      >
+        {month}
+      </Text>
+      <Text
+        importantForAccessibility="no"
+        style={[
+          BRAND_TYPE.gridFigure,
+          {
+            color:
+              remaining < 0 && !isEmpty
+                ? financial.overBudget
+                : isCurrent
+                  ? hero.ink
+                  : ink,
+          },
+        ]}
+      >
+        {isEmpty ? "–" : amount}
+      </Text>
+      {isCurrent && <HandRing />}
+    </>
+  );
+  const cellStyle: StyleProp<ViewStyle> = [
+    styles.cell,
+    { backgroundColor: surface },
+    isEmpty && {
+      borderColor: v2.line2,
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+    },
+  ];
+
+  if (isEmpty && !cell.canCreate) {
+    return (
+      <View accessible accessibilityLabel={label} style={cellStyle}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={
+        cell.budget === null
+          ? `budget-cell-new-${cell.month}`
+          : `budget-cell-${cell.budget.id}`
+      }
+      onPress={onOpen}
+      android_ripple={ripple}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={cellStyle}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+/** « Prochain mois libre »: the way forward, in a card under the months ahead. */
+function NextFreeCard({
+  label,
+  t,
+  onCreate,
+  onPlan,
+}: {
+  label: string;
+  t: typeof translate;
+  onCreate: () => void;
+  onPlan: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.free, { backgroundColor: theme.colors.surface }]}>
+      <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
+        {t("budgets.list.nextFree", { month: label })}
+      </Text>
+      <ActionButton
+        testID="budgets-create-missing"
+        variant="secondary"
+        size="small"
+        onPress={onCreate}
+      >
+        {t("budgets.list.createNamed", { month: label })}
+      </ActionButton>
+      <ActionButton testID="budgets-plan" variant="text" onPress={onPlan}>
+        {t("budgets.list.planMany")}
+      </ActionButton>
+    </View>
+  );
 }
 
 /**
- * A month, what it leaves, and — only when the pay cycle is not the calendar —
- * the dates it actually spans. On a pay day of 1 that range restates the month
- * name, and the encouragement iOS prints there says more.
- *
- * The block a row sits in already names it in progress, ahead or closed. A
- * month that is over steps back to the quiet ink on one line, figure included —
- * it is a record, not a state; the month in progress carries the budget page's
- * consumption bar, as the one still moving.
+ * A month in progress or ahead: its name, the dates it spans, what it leaves
+ * and, for the month being lived, the share of the money already committed.
  */
 function BudgetRow({
   budget,
   currency,
   payDayOfMonth,
-  timing,
+  isCurrent,
+  now,
   locale,
   t,
 }: {
   budget: BudgetSparse;
   currency: SupportedCurrency;
   payDayOfMonth: number | null;
-  timing: BudgetTiming;
+  isCurrent: boolean;
+  now: Date;
   locale: string;
   t: typeof translate;
 }) {
   const theme = useTheme();
+  const hero = useHeroColors();
+  const v2 = useV2Colors();
   const financial = useFinancialColors();
   const ripple = useRipple();
   const push = usePushOnce();
   const month = budget.month ?? 1;
   const year = budget.year ?? new Date().getFullYear();
   const remaining = budget.remaining ?? 0;
-  const isPositive = remaining >= 0;
-  const isCurrent = timing === "current";
-  const isPast = timing === "past";
   const state = BudgetFormulas.emotionState(budget);
-  const amountColor = isPast
-    ? theme.colors.onSurfaceVariant
-    : state === "comfortable"
-      ? theme.colors.primary
-      : state === "tight"
-        ? financial.expense
-        : financial.overBudget;
-  const name = capitalized(formatMonthName(month, year, locale), locale);
+  const name = capitalizeFirst(formatMonthName(month, year, locale), locale);
   const usagePercentage = budgetUsagePercentage({
     totalExpenses: budget.totalExpenses ?? 0,
     available: (budget.totalIncome ?? 0) + (budget.rollover ?? 0),
@@ -606,24 +586,41 @@ function BudgetRow({
     >
       <View style={styles.rowLine}>
         <View style={styles.rowText}>
-          <Text
-            variant="titleMedium"
-            style={{
-              color: isPast
-                ? theme.colors.onSurfaceVariant
-                : theme.colors.onSurface,
-            }}
-          >
+          <Text variant="titleMedium" style={{ color: hero.ink }}>
             {name}
           </Text>
-          {!isPast && (
-            <Text
-              variant="bodySmall"
-              numberOfLines={1}
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {periodLabel(t, locale, month, year, payDayOfMonth, isPositive)}
-            </Text>
+          <Text
+            numberOfLines={1}
+            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {periodLabel(t, locale, month, year, payDayOfMonth, isCurrent, now)}
+          </Text>
+          {isCurrent && (
+            <View style={styles.usage}>
+              <View style={[styles.usageTrack, { backgroundColor: v2.sunk }]}>
+                <View
+                  style={[
+                    styles.usageFill,
+                    {
+                      backgroundColor:
+                        state === "deficit" ? financial.overBudget : hero.ink,
+                      width: `${Math.min(Math.max(usagePercentage, 0), 100)}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text
+                style={[
+                  LEGEND_LABEL,
+                  styles.usageLabel,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {t("budgets.list.usage", {
+                  percent: Math.round(Math.max(usagePercentage, 0)),
+                })}
+              </Text>
+            </View>
           )}
         </View>
 
@@ -632,17 +629,14 @@ function BudgetRow({
             numberOfLines={1}
             style={[
               BRAND_TYPE.rowAmount,
-              TABULAR_DIGITS,
-              { color: amountColor },
+              { color: remaining < 0 ? financial.overBudget : hero.ink },
             ]}
           >
-            {formatSignedCurrency(remaining, currency)}
+            {formatAmount(remaining, currency)}
           </Text>
-          {/* A closed month is a record, so its amount stands alone. */}
-          {!isPast && budget.remaining != null && (
+          {budget.remaining != null && (
             <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
+              style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
             >
               {t(
                 isCurrent
@@ -652,90 +646,85 @@ function BudgetRow({
             </Text>
           )}
         </View>
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={ICON_SIZE.lg}
+          color={v2.ink3}
+          importantForAccessibility="no"
+          style={styles.chevron}
+        />
       </View>
-
-      {isCurrent && (
-        <View style={styles.usage}>
-          <View
-            style={[
-              styles.usageTrack,
-              { backgroundColor: theme.colors.surfaceVariant },
-            ]}
-          >
-            <View
-              style={[
-                styles.usageFill,
-                {
-                  backgroundColor: amountColor,
-                  width: `${Math.min(Math.max(usagePercentage, 0), 100)}%`,
-                },
-              ]}
-            />
-          </View>
-          <Text
-            variant="labelMedium"
-            style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {t("budgets.list.usage", {
-              percent: Math.round(Math.max(usagePercentage, 0)),
-            })}
-          </Text>
-        </View>
-      )}
     </Pressable>
   );
 }
 
+/** « 25 oct. au 24 nov. », and for the month being lived « · jour 10 sur 31 ». */
 function periodLabel(
-  t: (key: string) => string,
+  t: typeof translate,
   locale: string,
   month: number,
   year: number,
   payDayOfMonth: number | null,
-  isPositive: boolean,
+  isCurrent: boolean,
+  now: Date,
 ): string {
-  if (payDayOfMonth === null || payDayOfMonth <= CALENDAR_PAY_DAY) {
-    return monthSubtitle(t, month, isPositive);
-  }
   const { startDate, endDate } = getBudgetPeriodDates(
     month,
     year,
     payDayOfMonth,
   );
-  return `${formatDayMonth(startDate, locale)} – ${formatDayMonth(endDate, locale)}`;
+  const dates = {
+    start: formatDayMonthShort(startDate, locale),
+    end: formatDayMonthShort(endDate, locale),
+  };
+  if (!isCurrent) return t("budgets.list.period", dates);
+  const day = (date: Date) =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return t("budgets.list.periodDay", {
+    ...dates,
+    day: Math.round((day(now) - day(startDate)) / MS_PER_DAY) + 1,
+    total: Math.round((day(endDate) - day(startDate)) / MS_PER_DAY) + 1,
+  });
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scroll: { flexGrow: 1 },
-  content: { paddingBottom: FAB_CLEARANCE },
-  section: { gap: SPACING.sm },
-  // The hero's gutter moves onto each tab, so the first label lines up with the
-  // figure below while its target still reaches the display edge.
-  years: { marginHorizontal: -SPACING.md, flexGrow: 0 },
-  year: {
-    minHeight: TOUCH_TARGET,
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: SPACING.md,
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: SCREEN_PADDING,
     paddingTop: SPACING.sm,
-    gap: SPACING.sm,
+    paddingBottom: FAB_CLEARANCE,
+    gap: SPACING.lg,
   },
-  /** M3's primary tab indicator. */
-  yearIndicator: {
-    alignSelf: "stretch",
-    height: 3,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
+  section: { gap: SPACING.sm },
+  grid: { gap: SPACING.sm },
+  gridRow: { flexDirection: "row", gap: SPACING.sm },
+  cell: {
+    flex: 1,
+    minHeight: CELL_MIN_HEIGHT,
+    justifyContent: "space-between",
+    gap: SPACING.xs + SPACING.xxs,
+    paddingHorizontal: SPACING.sm + SPACING.xxs,
+    paddingTop: SPACING.sm + SPACING.xxs,
+    paddingBottom: SPACING.sm + 1,
+    borderRadius: RADIUS.tile,
+  },
+  // Sits closer to the grid than the sections do, as the board draws it.
+  caption: { marginTop: -SPACING.md, paddingHorizontal: SPACING.xs },
+  free: {
+    gap: SPACING.sm + SPACING.xxs,
+    padding: SPACING.md,
+    borderRadius: RADIUS.card,
   },
   row: {
     justifyContent: "center",
-    gap: SPACING.sm,
     minHeight: 64,
     paddingVertical: SPACING.sm + SPACING.xs,
     paddingHorizontal: SPACING.md,
   },
   rowLine: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  rowText: { flex: 1, gap: SPACING.xxs },
   usage: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   usageTrack: {
     flex: 1,
@@ -744,12 +733,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   usageFill: { height: "100%", borderRadius: RADIUS.full },
-  rowText: { flex: 1, gap: SPACING.xxs },
+  usageLabel: { fontWeight: "600" },
   amount: { alignItems: "flex-end", gap: SPACING.xxs },
-  skeleton: { gap: SPACING.md },
-  bone: { borderRadius: RADIUS.sm },
-  boneEyebrow: { width: 140, height: 14 },
-  boneFigure: { width: 180, height: 48 },
-  boneProgress: { alignSelf: "stretch", height: 10, borderRadius: RADIUS.full },
+  // Pulled into the row's padding: the mark ends where the amounts above it end.
+  chevron: { marginRight: -SPACING.xs, marginLeft: -SPACING.sm },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

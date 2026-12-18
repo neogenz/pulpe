@@ -36,7 +36,7 @@ screen is _operated_ is Android's, never a copy of UIKit:
 
 | iOS does                                                         | Android does                                                                                                         |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The main act as a button in the content, `+` in a navigation bar | A FAB: extended where the act is the screen's purpose, a plus otherwise                                              |
+| The main act as a button in the content, `+` in a navigation bar | A FAB, always a plain plus, its name in the accessibility label                                                      |
 | A chevron at the end of a row that opens something               | A chevron where a board draws one (`hasChevron`): Mouvements, À pointer, « À faire »; the home's movements have none |
 | Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, `titleSmall` in the primary colour over settings                      |
 | `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                                             |
@@ -102,6 +102,43 @@ stroke, a dotted trend to the month's end, the dot with « aujourd'hui » in han
 dates under the corners; on the first day it is the dot and the dotted line alone. The state sentence and the rhythm sentence under it (« À ce rythme… ») are one block, like the iOS home: it goes whole while forecasts are overrun or the month is short. « À faire »
 follows with its hand note and rows (overrun forecasts first, labels without sentences). The `+` is a
 round FAB without label, which « À pointer » and « Mouvements » carry too (`MonthAddFab`).
+
+## The four tabs
+
+Budgets, Objectifs and Modèles open on paper under the same header (`TabHeader`; Accueil keeps its `NavTitle`): the tab's
+name in Poppins ExtraBold 34 on the left, the eye and the avatar (a round `accentWash` action, the
+account's initial) on the right. The avatar opens Compte **inside the tab it was tapped from**:
+`settings/` lives in the stack shared by the four tabs, so the system back returns to that tab.
+Each tab has its own composition, and none of them has a hero card.
+
+- **Accueil**: the month's figure, its sentence, the chart, then « À faire ».
+- **Budgets, a grid**: the year's twelve months in four columns (`MonthCell`): a closed month is sunk,
+  the current one is white with its name circled by hand (`HandRing`), a month still to come is
+  white, a month with no budget is dashed. A cell opens its month, a missing one offers its
+  creation. Under it, « En cours » and « À venir » as rows with a usage meter, then the next free
+  month with « Créer » and « Planifier plusieurs mois ».
+- **Objectifs, tiles**: one highlighted amount (« 9’400 mis de côté », every goal's saved amount, reached ones included) then two
+  columns of `GoalTile`: the tile fills from the bottom to the goal's share, topped by a soft wave;
+  the last tile is « Nouvel objectif ». Paused and reached goals stay as rows with a tag.
+- **Modèles, a list**: no hero, no highlight. A row is the name, a green « Par défaut » tag, the
+  number of lines, what the model leaves to spend and « disponible ». « 3 modèles sur 5 possibles »
+  and a secondary « Nouveau modèle » close the list.
+
+An empty tab is one white card (`EmptyCard`): a green disc, the title in Poppins Bold 20, a line of
+explanation, one button. A row that opens a screen carries a chevron wherever its board draws one.
+
+The details follow the month's top: a goal opens on `NavTitle` (its name, its span), its saved
+amount highlighted at 60 with « encore N mois » in the margin, « Épargné sur … » beside « Ajuster
+mon plan », a 10dp bar and « 42 % · 500 par mois · Reste 3’500 ». A goal that is late, paused or
+reached draws its figure at 36 and says what to do in a white card below (sunk block for the
+numbers, one button). Below the hero, a goal reads as three lists on one line of time:
+« Ce mois-ci » (the month's row, ticked and dated, opening its budget), « À venir » with the sum of
+its runs (« Janvier à juin 2027 · 6 mois prévus », opening the plan) and « Historique » with the
+sum already put aside (« Juillet à octobre · 4 mois pointés », opening the story). « Ta trajectoire »
+closes the page and follows the home chart: an area of the highlight under the real stroke in ink,
+the plan as round grey-ink dots, the target as a thin rule, no blue, short legend labels. A model opens like a month: its available figure highlighted, then the split
+gauge. An envelope's figure is what was spent, not highlighted; an overrun turns the bar ochre and
+offers « Rattraper sur une autre prévision ».
 
 ## The month's top
 
@@ -170,14 +207,13 @@ month it came from.
 
 ## Primary actions
 
-A screen's main act is a floating action button, where an Android hand looks for it. The
-extended form — icon and label — is spent only where the act is what the screen is for:
-`Noter un montant` on a line's page; the home's `+` is round and unlabelled, as its board draws it. Writing a budget, a goal or a
-model happens rarely and each empty state already names it, so those lists carry a plain
-plus. A budget's two ways to grow — a forecast or a loose operation — sit behind one
-`FAB.Group`. `fab-clearance.spec.ts` holds both rules: a screen with a FAB leaves
-`FAB_CLEARANCE` under its content, and only the line page labels its own. On the four
-tabs the FAB steps aside while the list goes down and returns as soon as it goes up
+A screen's main act is a floating action button, where an Android hand looks for it, and the
+boards draw it as a plain plus: no floating button carries a label. A line's page names its act in
+the « Ajouter » link beside « Mouvements » and keeps the round plus; the lists of goals and budgets
+carry the plus, and the models list carries both its « Nouveau modèle » button and the plus. Every plus is dark green with a white glyph. A budget's two ways to
+grow, a forecast or a loose operation, sit behind one `FAB.Group`. `fab-clearance.spec.ts` holds
+both rules: a screen with a FAB leaves `FAB_CLEARANCE` under its content, and no FAB labels
+itself. On the tabs the FAB steps aside while the list goes down and returns as soon as it goes up
 (`useFabOnScroll`), so it never sits on a section's link.
 
 One notice slot per screen: the most pressing news wins, so a failure never hides under an undo.

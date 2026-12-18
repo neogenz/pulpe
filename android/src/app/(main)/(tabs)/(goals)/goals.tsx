@@ -5,14 +5,8 @@ import type {
   SupportedCurrency,
 } from "pulpe-shared";
 import { useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FAB, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { usePushOnce } from "@/core/navigation/push-once";
@@ -23,17 +17,13 @@ import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { StateChip } from "@/core/ui/state-chip";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { TabHeader } from "@/core/ui/tab-header";
-import { useRipple } from "@/core/ui/ripple";
-import {
-  FAB_CLEARANCE,
-  RADIUS,
-  SPACING,
-  TABULAR_DIGITS,
-} from "@/core/ui/theme";
-import { ActionButton } from "@/core/ui/action-button";
+import { BRAND_TYPE, FAB_CLEARANCE, SPACING } from "@/core/ui/theme";
+import { EmptyCard } from "@/core/ui/empty-card";
+import { useHeroColors } from "@/core/ui/scheme-colors";
+import { HighlightedSentence } from "@/core/ui/text-highlight";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { GoalFormSheet } from "@/features/savings-goals/components/goal-form-sheet";
@@ -42,9 +32,11 @@ import {
   hasSeenGoalsIntro,
   markGoalsIntroSeen,
 } from "@/features/savings-goals/goals-intro-gate";
-import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
+import {
+  GoalTile,
+  NewGoalTile,
+} from "@/features/savings-goals/components/goal-tile";
 import { goalRowFact } from "@/features/savings-goals/goal-presentation";
-import { confirmedFraction } from "@/features/savings-goals/goals-vm";
 import {
   useSavingsGoals,
   useSavingsGoalsProgress,
@@ -57,6 +49,8 @@ export default function GoalsScreen() {
   // itself lives in the formatters.
   useAmountMasking();
   const theme = useTheme();
+  const hero = useHeroColors();
+  const push = usePushOnce();
   const { t } = useTranslation();
   const fab = useFabOnScroll();
   const settings = useUserSettings();
@@ -129,14 +123,17 @@ export default function GoalsScreen() {
   }
 
   const list = goals.data ?? [];
-  const sections = STATUS_ORDER.map((status) => ({
+  const activeGoals = list.filter((goal) => goal.status === "ACTIVE");
+  const otherSections = RESTING_ORDER.map((status) => ({
     status,
     goals: list.filter((goal) => goal.status === status),
   })).filter((section) => section.goals.length > 0);
-  const total = Object.values(progressById).reduce(
-    (sum, progress) => sum + progress.confirmed,
+  // The board's one highlight: all that is set aside, reached goals included.
+  const total = list.reduce(
+    (sum, goal) => sum + (progressById[goal.id]?.confirmed ?? 0),
     0,
   );
+  const open = (goal: SavingsGoal) => push(`/goal/${goal.id}`);
 
   return (
     // The app bar carries the status bar inset; asking the safe area for the
@@ -145,18 +142,15 @@ export default function GoalsScreen() {
       {header}
       {list.length === 0 ? (
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.empty}>
-            <Text variant="titleLarge">{t("goals.list.emptyTitle")}</Text>
-            <Text
-              variant="bodyMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("goals.list.emptyHint")}
-            </Text>
-            <ActionButton variant="primary" onPress={() => create()}>
-              {t("goals.list.create")}
-            </ActionButton>
-          </View>
+          <EmptyCard
+            icon="bullseye"
+            title={t("goals.list.emptyTitle")}
+            hint={t("goals.list.emptyHint")}
+            action={{
+              label: t("goals.list.create"),
+              onPress: () => create(),
+            }}
+          />
           <Starters onPick={create} />
         </ScrollView>
       ) : (
@@ -165,14 +159,33 @@ export default function GoalsScreen() {
           {...fab.scrollProps}
           refreshControl={<RefreshControl {...pull} />}
         >
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
+          <HighlightedSentence
+            style={{ ...styles.total, color: hero.support }}
+            markStyle={{ ...styles.totalMark, color: hero.ink }}
           >
-            {t("goals.list.subtitle")}
-          </Text>
-          <TotalCard total={total} count={list.length} currency={currency} />
-          {sections.map((section) => (
+            {t("goals.list.totalSet", {
+              amount: formatAmount(total, currency),
+            })}
+          </HighlightedSentence>
+          <View style={styles.section}>
+            <SectionHeader title={t("goals.list.sections.ACTIVE")} />
+            <View style={styles.tiles}>
+              {activeGoals.map((goal) => (
+                <View key={goal.id} style={styles.tileSlot}>
+                  <GoalTile
+                    goal={goal}
+                    progress={progressById[goal.id]}
+                    currency={currency}
+                    onPress={() => open(goal)}
+                  />
+                </View>
+              ))}
+              <View style={styles.tileSlot}>
+                <NewGoalTile onPress={() => create()} />
+              </View>
+            </View>
+          </View>
+          {otherSections.map((section) => (
             <View key={section.status} style={styles.section}>
               <SectionHeader
                 title={t(`goals.list.sections.${section.status}`)}
@@ -184,6 +197,7 @@ export default function GoalsScreen() {
                     goal={goal}
                     progress={progressById[goal.id]}
                     currency={currency}
+                    onPress={() => open(goal)}
                   />
                 ))}
               </LedgerCard>
@@ -199,7 +213,8 @@ export default function GoalsScreen() {
           testID="goals-create"
           visible={fab.isFabVisible}
           icon="plus"
-          style={styles.fab}
+          color={theme.colors.onPrimary}
+          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
           onPress={() => create()}
           accessibilityLabel={t("goals.list.addAccessibility")}
         />
@@ -218,121 +233,56 @@ export default function GoalsScreen() {
   );
 }
 
-const STATUS_ORDER: SavingsGoalStatus[] = ["ACTIVE", "PAUSED", "COMPLETED"];
+const HALF_GUTTER = SPACING.xs + SPACING.xxs;
 
-/** « Mis de côté pour tes objectifs »: the confirmed total over every goal. */
-function TotalCard({
-  total,
-  count,
-  currency,
-}: {
-  total: number;
-  count: number;
-  currency: SupportedCurrency;
-}) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-
-  return (
-    <View style={[styles.total, { backgroundColor: theme.colors.surface }]}>
-      <Text
-        variant="labelLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("goals.list.total")}
-      </Text>
-      <Amount size="hero">{formatCurrency(total, currency)}</Amount>
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("goals.list.count", { count })}
-      </Text>
-    </View>
-  );
-}
+const RESTING_ORDER: SavingsGoalStatus[] = ["PAUSED", "COMPLETED"];
 
 /**
- * A goal as a row: name and what is confirmed, the bar, then one fact and the
- * target it aims at (`SavingsGoalRow` on iOS).
+ * A paused or reached goal as a quiet row: its name, a tag for its state, what
+ * it holds, and the chevron that opens it. Only active goals are tiles.
  */
 function GoalRow({
   goal,
   progress,
   currency,
+  onPress,
 }: {
   goal: SavingsGoal;
   progress: SavingsGoalProgress | undefined;
   currency: SupportedCurrency;
+  onPress: () => void;
 }) {
   const theme = useTheme();
-  const ripple = useRipple();
-  const push = usePushOnce();
   const { locale, t } = useTranslation();
   const fact = goalRowFact(goal, progress, { t, locale, currency });
-  const fraction = progress === undefined ? null : confirmedFraction(progress);
 
   return (
-    <Pressable
+    <LedgerRow
       testID={`goal-row-${goal.id}`}
-      android_ripple={ripple}
-      accessibilityRole="button"
-      onPress={() => push(`/goal/${goal.id}`)}
-      style={styles.row}
-    >
-      <View style={styles.rowLine}>
-        <Text variant="titleMedium" numberOfLines={1} style={styles.rowName}>
-          {goal.name}
-        </Text>
-        {progress !== undefined && (
+      title={goal.name}
+      subtitle={
+        fact.chip === null ? undefined : (
+          <StateChip tint={theme.colors.onSurfaceVariant}>
+            {fact.chip}
+          </StateChip>
+        )
+      }
+      trailing={
+        progress === undefined ? undefined : (
           <Amount size="row" numberOfLines={1}>
             {formatAmount(progress.confirmed, currency)}
           </Amount>
-        )}
-      </View>
-      {fraction !== null && (
-        <GoalProgressTrack
-          fraction={fraction}
-          isMuted={goal.status === "PAUSED"}
-        />
-      )}
-      <View style={[styles.rowLine, styles.rowFooter]}>
-        <View style={styles.fact}>
-          {fact.chip !== null && (
-            <StateChip tint={theme.colors.onSurfaceVariant}>
-              {fact.chip}
-            </StateChip>
-          )}
-          {fact.text !== null && (
-            <Text
-              variant="bodySmall"
-              numberOfLines={1}
-              style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {fact.text}
-            </Text>
-          )}
-        </View>
-        {goal.targetAmount !== null && (
-          <Text
-            variant="bodySmall"
-            numberOfLines={1}
-            style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {t("goals.list.ofTarget", {
-              amount: formatCurrency(goal.targetAmount, currency),
-            })}
-          </Text>
-        )}
-      </View>
-    </Pressable>
+        )
+      }
+      hasChevron
+      onPress={onPress}
+    />
   );
 }
 
 /** « Pour commencer »: three starting points; each opens the form with its name. */
 function Starters({ onPick }: { onPick: (name: string) => void }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const starters = [
     ["cushion", "cushionHint"],
     ["trip", "tripHint"],
@@ -348,16 +298,11 @@ function Starters({ onPick }: { onPick: (name: string) => void }) {
             key={name}
             title={t(`goals.list.starter.${name}`)}
             subtitle={t(`goals.list.starter.${hint}`)}
+            hasChevron
             onPress={() => onPick(t(`goals.list.starter.${name}`))}
           />
         ))}
       </LedgerCard>
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("goals.list.starter.note")}
-      </Text>
     </View>
   );
 }
@@ -371,22 +316,14 @@ const styles = StyleSheet.create({
     paddingBottom: FAB_CLEARANCE,
   },
   section: { gap: SPACING.sm },
-  empty: { gap: SPACING.sm },
-  total: { borderRadius: RADIUS.card, padding: SPACING.lg, gap: SPACING.xs },
-  row: { padding: SPACING.md, gap: SPACING.sm },
-  rowLine: {
+  total: { fontSize: 17, lineHeight: 24 },
+  totalMark: BRAND_TYPE.totalMark,
+  // Two columns with a 12dp gutter: half-width slots padded by half of it.
+  tiles: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.sm,
+    flexWrap: "wrap",
+    marginHorizontal: -HALF_GUTTER,
   },
-  rowName: { flexShrink: 1 },
-  fact: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-  },
-  // The target drops under the fact rather than truncating it on a narrow row.
-  rowFooter: { flexWrap: "wrap", rowGap: SPACING.xxs },
+  tileSlot: { width: "50%", padding: HALF_GUTTER },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

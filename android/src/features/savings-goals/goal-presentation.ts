@@ -10,9 +10,9 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import {
-  formatDayMonth,
+  formatDayMonthShort,
   formatMonthLabel,
   formatMonthName,
   parseIsoDate,
@@ -65,8 +65,15 @@ export interface GoalHero {
     percent: number;
     /** « il reste X », « il manque X » or « cible atteinte le … ». */
     trailing: string | null;
+    /**
+     * Where a goal on its ordinary path has its pace in view:
+     * « <b>500</b> par mois · Reste <b>3’500</b> ».
+     */
+    paceLine: string | null;
     isMuted: boolean;
   } | null;
+  /** The note in the margin of the figure: months the plan still runs. */
+  monthsLeft: number | null;
   /** « Vise X par mois pour finir en juin. Depuis août, tu mets Y par mois. » */
   sentence: string | null;
 }
@@ -86,17 +93,20 @@ export function goalHero(
   const target = progress.targetAmount;
   const initial = progress.initialAmount > 0 ? progress.initialAmount : null;
   const money = (value: number) => formatCurrency(value, currency);
+  // The boards print the figures of the hero and its bar bare: the currency
+  // is already beside the big figure.
+  const bare = (value: number) => formatAmount(value, currency);
 
   let caption: string | null = null;
   if (target !== null && initial !== null) {
     caption = t("goals.hero.captionBoth", {
-      target: money(target),
-      initial: money(initial),
+      target: bare(target),
+      initial: bare(initial),
     });
   } else if (target !== null) {
-    caption = t("goals.hero.captionTarget", { target: money(target) });
+    caption = t("goals.hero.captionTarget", { target: bare(target) });
   } else if (initial !== null) {
-    caption = t("goals.hero.captionInitial", { initial: money(initial) });
+    caption = t("goals.hero.captionInitial", { initial: bare(initial) });
   }
 
   const start =
@@ -128,13 +138,13 @@ export function goalHero(
         reachedOn === null
           ? t("goals.hero.reached")
           : t("goals.hero.reachedOn", {
-              date: formatDayMonth(reachedOn, locale),
+              date: formatDayMonthShort(reachedOn, locale),
             });
     } else {
       trailing = t(
         progress.isOverdue ? "goals.hero.short" : "goals.hero.left",
         {
-          amount: money(left),
+          amount: bare(left),
         },
       );
     }
@@ -142,6 +152,7 @@ export function goalHero(
       fraction: (progress.achievementPercent ?? 0) / 100,
       percent: progress.achievementPercent ?? 0,
       trailing,
+      paceLine: null,
       isMuted: status === "PAUSED",
     };
   }
@@ -150,6 +161,20 @@ export function goalHero(
     status === "ACTIVE" &&
     !progress.isOverdue &&
     progress.suggestCompletion !== true;
+  if (
+    bar !== null &&
+    target !== null &&
+    isOrdinary &&
+    progress.required !== null
+  ) {
+    const required = roundUpToCentime(progress.required);
+    if (required > 0 && target - progress.confirmed > 0) {
+      bar.paceLine = t("goals.hero.paceLine", {
+        perMonth: bare(required),
+        left: bare(target - progress.confirmed),
+      });
+    }
+  }
   const parts: string[] = [];
   if (isOrdinary && end !== null && progress.required !== null) {
     const required = roundUpToCentime(progress.required);
@@ -180,12 +205,34 @@ export function goalHero(
     caption,
     dateLine,
     bar,
+    monthsLeft:
+      isOrdinary &&
+      progress.monthsRemaining !== null &&
+      progress.monthsRemaining > 0
+        ? progress.monthsRemaining
+        : null,
     sentence: parts.length === 0 ? null : parts.join(" "),
   };
 }
 
-/** « Mars à octobre », « Août et septembre », « Mars 2025 à septembre ». */
+/** « Mars à octobre », « Août et septembre », « Mars 2025 à septembre », « Janvier à juin 2027 ». */
 export function rangeTitle(
+  months: SavingsGoalPlanMonth[],
+  capitalized: boolean,
+  words: Words,
+  currentYear?: number,
+): string {
+  const range = rangeName(months, capitalized, words);
+  const last = months[months.length - 1];
+  // « Janvier à juin 2027 »: a run that ends in another year than today's says so.
+  if (last === undefined || currentYear === undefined) return range;
+  const first = months[0];
+  return first.year === last.year && last.year !== currentYear
+    ? `${range} ${last.year}`
+    : range;
+}
+
+function rangeName(
   months: SavingsGoalPlanMonth[],
   capitalized: boolean,
   words: Words,
@@ -254,8 +301,8 @@ export function repairTitle(
 }
 
 export interface MonthRun {
-  /** `empty` carries no forecast: what « Planifier … » fills. */
-  kind: "planned" | "empty";
+  /** `empty` carries no forecast: what « Planifier … » fills; `past` is a closed run. */
+  kind: "planned" | "empty" | "past";
   months: SavingsGoalPlanMonth[];
   title: string;
   subtitle: string;
@@ -272,10 +319,27 @@ export function monthRuns(
   months: SavingsGoalPlanMonth[],
   words: Words,
 ): MonthRun[] {
-  const { t, currency } = words;
+  const { t } = words;
+  const currentYear = months.find((month) => month.state === "current")?.year;
+  return groupRuns(
+    months.filter((month) => month.state === "future" || month.state === "gap"),
+  ).map((run) => {
+    const title = rangeTitle(run, true, words, currentYear);
+    if (run[0].lines.length === 0) return emptyRun(run, title, t);
+    return {
+      kind: "planned",
+      months: run,
+      title,
+      subtitle: t("goals.detail.run.planned", { count: run.length }),
+      amount: run.reduce((total, month) => total + month.plannedAmount, 0),
+    };
+  });
+}
+
+/** Consecutive months that all carry a forecast, or all carry none. */
+function groupRuns(months: SavingsGoalPlanMonth[]): SavingsGoalPlanMonth[][] {
   const runs: SavingsGoalPlanMonth[][] = [];
   for (const month of months) {
-    if (month.state !== "future" && month.state !== "gap") continue;
     const run = runs[runs.length - 1];
     if (
       run !== undefined &&
@@ -286,40 +350,76 @@ export function monthRuns(
       runs.push([month]);
     }
   }
-  return runs.map((run) => {
-    const title = rangeTitle(run, true, words);
-    if (run[0].lines.length === 0) {
-      return {
-        kind: "empty",
-        months: run,
-        title,
-        subtitle: t(
-          run.every((month) => month.hasBudget !== true)
-            ? "goals.detail.run.noBudget"
-            : "goals.detail.run.noLine",
-        ),
-        amount: null,
-      };
-    }
-    const isUniform = run.every(
-      (month) => month.plannedAmount === run[0].plannedAmount,
-    );
+  return runs;
+}
+
+function emptyRun(
+  run: SavingsGoalPlanMonth[],
+  title: string,
+  t: Words["t"],
+): MonthRun {
+  return {
+    kind: "empty",
+    months: run,
+    title,
+    subtitle: t(
+      run.every((month) => month.hasBudget !== true)
+        ? "goals.detail.run.noBudget"
+        : "goals.detail.run.noLine",
+    ),
+    amount: null,
+  };
+}
+
+/**
+ * The closed months as runs, « Historique » of the board: each pointed run
+ * shows what it added since the last pointed one, so the rows add up to the
+ * total beside the title, and the starting amount stays with the first.
+ */
+export function pastRuns(
+  months: SavingsGoalPlanMonth[],
+  initialAmount: number,
+  words: Words,
+): MonthRun[] {
+  const { t, currency } = words;
+  const currentYear = months.find((month) => month.state === "current")?.year;
+  const runs = groupRuns(months.filter((month) => month.state === "past"));
+  const firstPointed = runs.findIndex((run) => run[0].lines.length > 0);
+  return runs.map((run, index) => {
+    const title = rangeTitle(run, true, words, currentYear);
+    if (run[0].lines.length === 0) return emptyRun(run, title, t);
+    const before =
+      runs
+        .slice(0, index)
+        .findLast((earlier) => earlier[0].lines.length > 0)
+        ?.at(-1)?.confirmedCumulative ?? 0;
+    const pointed = t("goals.history.pointed", {
+      count: run.filter((month) => month.confirmedAmount > 0).length,
+    });
     return {
-      kind: "planned",
+      kind: "past",
       months: run,
       title,
-      subtitle: isUniform
-        ? t("goals.detail.run.same", {
-            count: run.length,
-            amount: formatCurrency(run[0].plannedAmount, currency),
-          })
-        : t("goals.detail.run.planned", { count: run.length }),
-      amount: run.reduce((total, month) => total + month.plannedAmount, 0),
+      subtitle:
+        index === firstPointed && initialAmount > 0
+          ? t("goals.detail.run.startPlus", {
+              amount: formatCurrency(initialAmount, currency),
+              pointed,
+            })
+          : pointed,
+      amount: run[run.length - 1].confirmedCumulative - before,
     };
   });
 }
 
-/** « Planifier décembre à juin »: what the first empty run ahead would take. */
+/** What the plan holds until the last closed month, as « Historique » totals it. */
+export function pastTotal(runs: MonthRun[]): number | null {
+  const last = runs.findLast((run) => run.kind === "past");
+  return last === undefined
+    ? null
+    : last.months[last.months.length - 1].confirmedCumulative;
+}
+
 export function planTitle(runs: MonthRun[], words: Words): string | null {
   const empty = runs.find((run) => run.kind === "empty");
   return empty === undefined
@@ -405,7 +505,9 @@ export function upcomingItems(
 
 export interface ThisMonth {
   month: SavingsGoalPlanMonth;
+  /** The month's name, « Novembre »: the amount it asks sits in its own column. */
   title: string;
+  amount: number;
   subtitle: string;
   isPointed: boolean;
 }
@@ -427,7 +529,7 @@ export function thisMonth(
   let subtitle: string;
   if (isPointed && checked !== null) {
     subtitle = t("goals.detail.month.checkedOn", {
-      date: formatDayMonth(checked, locale),
+      date: formatDayMonthShort(checked, locale),
     });
   } else if (month.confirmedAmount > 0) {
     subtitle = t("goals.detail.month.partial", {
@@ -439,13 +541,11 @@ export function thisMonth(
   return {
     month,
     isPointed,
-    title: t("goals.detail.month.planned", {
-      month: formatMonthLabel(month.month, month.year, locale).replace(
-        ` ${month.year}`,
-        "",
-      ),
-      amount: formatCurrency(month.plannedAmount, currency),
-    }),
+    title: formatMonthLabel(month.month, month.year, locale).replace(
+      ` ${month.year}`,
+      "",
+    ),
+    amount: month.plannedAmount,
     subtitle,
   };
 }
@@ -625,10 +725,7 @@ export function goalRowFact(
             ),
     };
   }
-  const open =
-    progress?.months.filter(
-      (month) => month.state !== "past" && month.lines.length === 0,
-    ).length ?? 0;
+  const open = openMonthCount(progress);
   const parts = [
     deadline === null
       ? null
@@ -640,4 +737,55 @@ export function goalRowFact(
     open > 0 ? t("goals.list.fact.toPlan", { count: open }) : null,
   ].filter((part): part is string => part !== null);
   return { chip: null, text: parts.length === 0 ? null : parts.join(" · ") };
+}
+
+/** Months from today on that hold no forecast yet: what « Planifier » would fill. */
+function openMonthCount(progress: SavingsGoalProgress | undefined): number {
+  return (
+    progress?.months.filter(
+      (month) => month.state !== "past" && month.lines.length === 0,
+    ).length ?? 0
+  );
+}
+
+export interface GoalTileCaption {
+  text: string | null;
+  /** A months-to-plan line is a way into the goal, drawn as one. */
+  isAction: boolean;
+}
+
+/**
+ * The line under an active goal's name on its tile: what asks to be done
+ * (months to plan), else what to know (a reached target to confirm, a passed
+ * deadline), else the deadline. Nothing here is an alert: saving is never one.
+ */
+export function goalTileCaption(
+  goal: SavingsGoal,
+  progress: SavingsGoalProgress | undefined,
+  words: Words,
+): GoalTileCaption {
+  const { t, locale } = words;
+  if (progress?.suggestCompletion === true) {
+    return { text: t("goals.list.fact.reached"), isAction: false };
+  }
+  if (progress?.isOverdue === true) {
+    return { text: t("goals.list.fact.overdue"), isAction: false };
+  }
+  const open = openMonthCount(progress);
+  if (open > 0) {
+    return {
+      text: t("goals.list.fact.toPlan", { count: open }),
+      isAction: true,
+    };
+  }
+  if (goal.targetDate === null) return { text: null, isAction: false };
+  const deadline = parseIsoDate(goal.targetDate);
+  return {
+    text: formatMonthLabel(
+      deadline.getMonth() + 1,
+      deadline.getFullYear(),
+      locale,
+    ),
+    isAction: false,
+  };
 }

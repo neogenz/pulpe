@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import type { SavingsGoalProgress } from "pulpe-shared";
 
 import { GoalProgressCard } from "./goal-progress-card";
@@ -41,12 +41,46 @@ const progress: SavingsGoalProgress = {
   exchangeRate: null,
 };
 
-it("says the percent and what is left on the bar", async () => {
+it("says the percent, the pace and the months still to run", async () => {
   const view = await render(
     <GoalProgressCard progress={progress} status="ACTIVE" currency="CHF" />,
   );
 
   expect(view.getByText("25 %")).toBeTruthy();
-  expect(view.getByText(/goals\.hero\.left/)).toBeTruthy();
+  expect(view.getByText(/goals\.hero\.paceLine/)).toBeTruthy();
   expect(view.getByText(/goals\.hero\.captionTarget/)).toBeTruthy();
+  expect(view.getByText(/goals\.hero\.monthsLeft/)).toBeTruthy();
+});
+
+it("offers to adjust the plan only where it can be adjusted", async () => {
+  const onAdjustPlan = jest.fn();
+  const view = await render(
+    <GoalProgressCard
+      progress={progress}
+      status="ACTIVE"
+      currency="CHF"
+      onAdjustPlan={onAdjustPlan}
+    />,
+  );
+
+  await fireEvent.press(view.getByTestId("goal-adjust-plan"));
+  expect(onAdjustPlan).toHaveBeenCalledTimes(1);
+  await view.rerender(
+    <GoalProgressCard progress={progress} status="ACTIVE" currency="CHF" />,
+  );
+  expect(view.queryByTestId("goal-adjust-plan")).toBeNull();
+});
+
+it("drops the note and the pace on a goal that is late, and says what is missing", async () => {
+  const view = await render(
+    <GoalProgressCard
+      progress={{ ...progress, isOverdue: true }}
+      status="ACTIVE"
+      currency="CHF"
+    />,
+  );
+
+  expect(view.getByText(/goals\.hero\.short/)).toBeTruthy();
+  expect(view.queryByText(/goals\.hero\.monthsLeft/)).toBeNull();
+  expect(view.queryByText(/goals\.hero\.paceLine/)).toBeNull();
 });

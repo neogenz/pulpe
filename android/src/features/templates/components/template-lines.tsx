@@ -6,14 +6,12 @@ import {
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 
-import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
+import { recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { SPACING } from "@/core/ui/theme";
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 
@@ -47,34 +45,29 @@ export function TemplateLines({
   onDelete,
 }: TemplateLinesProps) {
   const { t } = useTranslation();
-  const financial = useFinancialColors();
-  const tint = {
-    income: financial.income,
-    expense: financial.expense,
-    saving: financial.savings,
-  } as const;
+  // The board's rows carry no recurrence for the usual « chaque mois »: only
+  // what sets a line apart is said.
+  const subtitleOf = (line: TemplateLine) => {
+    const parts = [
+      line.recurrence === "fixed" ? null : recurrenceLabel(t, line.recurrence),
+      line.savingsGoalId !== null && goalIds.has(line.savingsGoalId)
+        ? t("templates.detail.linkedToGoal")
+        : null,
+    ].filter((part): part is string => part !== null);
+    return parts.length === 0 ? undefined : parts.join(" · ");
+  };
 
   const row = (line: TemplateLine) => (
     <LedgerRow
       key={line.id}
-      leading={<IconDisc name={KIND_ICONS[line.kind]} tint={tint[line.kind]} />}
       title={line.name}
-      subtitle={
-        line.savingsGoalId !== null && goalIds.has(line.savingsGoalId)
-          ? `${recurrenceLabel(t, line.recurrence)} · ${t("templates.detail.linkedToGoal")}`
-          : recurrenceLabel(t, line.recurrence)
-      }
+      subtitle={subtitleOf(line)}
       trailing={
-        <Amount
-          size="row"
-          numberOfLines={1}
-          style={
-            line.kind === "expense" ? undefined : { color: tint[line.kind] }
-          }
-        >
-          {formatCurrency(line.amount, currency)}
+        <Amount size="row" numberOfLines={1}>
+          {`${line.kind === "income" ? "+" : ""}${formatAmount(line.amount, currency)}`}
         </Amount>
       }
+      hasChevron
       onPress={() => onEdit(line)}
       onLongPress={isDeleting ? undefined : () => onDelete(line)}
       accessibilityLabel={t("templates.lines.editAccessibility", {
@@ -90,8 +83,7 @@ export function TemplateLines({
         <View key={section.kind} style={styles.section}>
           <SectionHeader
             title={t(`templates.sections.${section.kind}`)}
-            count={section.lines.length}
-            subtitle={formatCurrency(section.total, currency)}
+            total={formatAmount(section.total, currency)}
           />
 
           <LedgerCard>{section.lines.map(row)}</LedgerCard>

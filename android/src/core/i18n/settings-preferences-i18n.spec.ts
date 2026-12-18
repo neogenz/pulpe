@@ -53,11 +53,11 @@ describe("settings preferences localization", () => {
 
   it("keeps the existing language row and localizes both touched surfaces", () => {
     const preferences = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/preferences.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences.tsx",
       "utf8",
     );
     const payDay = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/pay-day.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/pay-day.tsx",
       "utf8",
     );
 
