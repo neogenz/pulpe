@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { Icon, Text, useTheme } from "react-native-paper";
 
 import { hapticSelection } from "@/core/ui/haptics";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   ACCESSIBLE_FONT_SCALE,
   EMPHASIS,
+  ICON_SIZE,
   RADIUS,
   SPACING,
   TOUCH_TARGET,
@@ -61,6 +62,11 @@ export function SegmentedPicker<T extends string>({
       {buttons.map((segment) => {
         const isSelected = segment.value === value;
         const isDisabled = segment.disabled === true;
+        const color = !isSelected
+          ? theme.colors.onSurfaceVariant
+          : isOnCard
+            ? theme.colors.onSecondaryContainer
+            : theme.colors.onSurface;
         return (
           <Pressable
             key={segment.value}
@@ -72,6 +78,7 @@ export function SegmentedPicker<T extends string>({
               onValueChange(segment.value);
             }}
             accessibilityRole="radio"
+            accessibilityLabel={segment.label}
             accessibilityState={{ checked: isSelected, disabled: isDisabled }}
             android_ripple={{ color: v2.line2, borderless: false }}
             hitSlop={{ top: SPACING.xs, bottom: SPACING.xs }}
@@ -89,22 +96,30 @@ export function SegmentedPicker<T extends string>({
               isDisabled && { opacity: EMPHASIS.disabled },
             ]}
           >
-            <Text
-              variant="labelLarge"
-              numberOfLines={wrapsLabels ? undefined : 1}
-              adjustsFontSizeToFit={!wrapsLabels}
-              minimumFontScale={0.8}
-              style={{
-                textAlign: "center",
-                color: !isSelected
-                  ? theme.colors.onSurfaceVariant
-                  : isOnCard
-                    ? theme.colors.onSecondaryContainer
-                    : theme.colors.onSurface,
-              }}
-            >
-              {segment.label}
-            </Text>
+            <View style={styles.content}>
+              {/* The check marks the choice without colour; its place is kept on every segment so a
+                  label never moves or rewraps when the choice changes. Paper hides the icon from
+                  TalkBack, which already says "checked". */}
+              <View style={styles.check}>
+                {isSelected && (
+                  <Icon
+                    testID="segmented-picker-check"
+                    source="check"
+                    size={ICON_SIZE.sm}
+                    color={color}
+                  />
+                )}
+              </View>
+              <Text
+                variant="labelLarge"
+                numberOfLines={wrapsLabels ? undefined : 1}
+                adjustsFontSizeToFit={!wrapsLabels}
+                minimumFontScale={0.8}
+                style={[styles.label, { color }]}
+              >
+                {segment.label}
+              </Text>
+            </View>
           </Pressable>
         );
       })}
@@ -132,4 +147,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   fullTarget: { minHeight: TOUCH_TARGET },
+  content: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  check: { width: ICON_SIZE.sm, height: ICON_SIZE.sm },
+  label: { flexShrink: 1, textAlign: "center" },
 });

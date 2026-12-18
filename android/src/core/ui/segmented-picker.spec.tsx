@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { SegmentedPicker } from "./segmented-picker";
@@ -112,3 +112,30 @@ it.each([pulpeLightTheme, pulpeDarkTheme])(
     }
   },
 );
+
+it("checks the chosen option only, out of the screen reader's reach", async () => {
+  mockFontScale = 1;
+  const picker = (value: string) => (
+    <SegmentedPicker
+      value={value}
+      onValueChange={jest.fn()}
+      buttons={[
+        { value: "own", label: "J'ai" },
+        { value: "owe", label: "Je dois" },
+      ]}
+    />
+  );
+  const checks = (name: string) =>
+    within(view.getByRole("radio", { name })).queryAllByTestId(
+      "segmented-picker-check",
+      { includeHiddenElements: true },
+    );
+  const view = await render(picker("own"));
+  expect(checks("J'ai")).toHaveLength(1);
+  expect(checks("Je dois")).toHaveLength(0);
+  expect(view.queryByTestId("segmented-picker-check")).toBeNull();
+
+  await view.rerender(picker("owe"));
+  expect(checks("J'ai")).toHaveLength(0);
+  expect(checks("Je dois")).toHaveLength(1);
+});
