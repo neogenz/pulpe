@@ -53,7 +53,7 @@ export interface ImpactBlockContent {
   title: string;
   /**
    * The title names the figure (« Ton disponible de décembre ») instead of stating its move
-   * (« Ton disponible baisse de 600 »): the figure stays the block's largest text.
+   * (« Ton disponible baisse de 600 »): the figure keeps the title's size instead of shrinking under it.
    */
   hasLabelTitle?: boolean;
   tone: ImpactTone;

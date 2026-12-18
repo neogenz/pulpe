@@ -1,5 +1,6 @@
 import Foundation
 @testable import Pulpe
+import SwiftUI
 import Testing
 
 /// PUL-409: the trend icon before the verdict, as on the web's `movement-effect-block`.
@@ -34,7 +35,8 @@ struct ImpactBlockTrendTests {
             title: "Ton disponible baisse de 600", before: 4000, after: 3400, currency: .chf, titleFigure: "600"
         )
 
-        #expect(sentence.readsAsSentence)
+        #expect(sentence.beforeFont == PulpeTypography.metricLabel)
+        #expect(sentence.afterFont == PulpeTypography.metricLabelBold)
     }
 
     @Test("PUL-409: a title that only names the figure keeps the figure as the largest text")
@@ -44,8 +46,9 @@ struct ImpactBlockTrendTests {
             title: "Épargne mensuelle", before: 300, after: 450, currency: .chf, titleFigure: "150"
         )
 
-        #expect(!label.readsAsSentence)
-        #expect(!figureElsewhere.readsAsSentence)
+        #expect(label.afterFont == PulpeTypography.impactAmount)
+        #expect(figureElsewhere.beforeFont == PulpeTypography.impactAmount)
+        #expect(figureElsewhere.afterFont == PulpeTypography.impactAmount)
     }
 
     @Test("PUL-409: the announcement still says « avant » then « après »")

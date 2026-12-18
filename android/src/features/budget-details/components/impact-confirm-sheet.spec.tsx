@@ -132,12 +132,12 @@ describe("the verdict of the impact block", () => {
       </PaperProvider>,
     );
 
-    expect(sizeOf(view.getByText("3’400"))).toBe(
-      MD3LightTheme.fonts.bodyMedium.fontSize,
+    expect(sizeOf(view.getByText("3’400"))).toBeLessThan(
+      sizeOf(view.getByText("Ton disponible baisse de 600")) ?? 0,
     );
   });
 
-  it("PUL-409 keeps the figure as the largest text under a title that only names it", async () => {
+  it("PUL-409 keeps the figures at the title's size under a title that only names them", async () => {
     const view = await render(
       <PaperProvider>
         <ImpactBlock
@@ -152,12 +152,9 @@ describe("the verdict of the impact block", () => {
       </PaperProvider>,
     );
 
-    expect(sizeOf(view.getByText("4’000"))).toBe(
-      MD3LightTheme.fonts.titleMedium.fontSize,
-    );
-    expect(sizeOf(view.getByText("3’400"))).toBe(
-      MD3LightTheme.fonts.titleMedium.fontSize,
-    );
+    const titleSize = sizeOf(view.getByText("Ton disponible de décembre"));
+    expect(sizeOf(view.getByText("4’000"))).toBe(titleSize);
+    expect(sizeOf(view.getByText("3’400"))).toBe(titleSize);
   });
 });
 

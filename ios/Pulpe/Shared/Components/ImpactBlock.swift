@@ -182,19 +182,21 @@ struct ImpactBlock: View {
     /// A title that states the move (« Ton disponible baisse de 600 ») reads like the web, with the
     /// figures small under it. A title that only names the figure (« Disponible de départ ») keeps the
     /// figure as the block's largest text.
-    var readsAsSentence: Bool { titleParts != nil }
+    private var readsAsSentence: Bool { titleParts != nil }
+    var beforeFont: Font { readsAsSentence ? PulpeTypography.metricLabel : PulpeTypography.impactAmount }
+    var afterFont: Font { readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount }
 
     /// « 4'000 → 3'400 » under the title: the old figure in grey, the new one in bold.
     private var figures: some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
             if let before {
                 Text(before.asAmount(for: currency))
-                    .font(readsAsSentence ? PulpeTypography.metricLabel : PulpeTypography.impactAmount)
+                    .font(beforeFont)
                     .foregroundStyle(Color.textSecondary)
                 arrow("arrow.right")
             }
             Text(after.asAmount(for: currency))
-                .font(readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount)
+                .font(afterFont)
                 .foregroundStyle(Color.textPrimary)
         }
         .monospacedDigit()
