@@ -39,3 +39,19 @@ it("lets a row wrap as told and colours a tone from the financial palette", asyn
     MD3LightTheme.colors.onSurface,
   );
 });
+
+it("draws a row amount in Poppins Bold 16 and a meta amount in Poppins Bold 14", async () => {
+  const view = await render(
+    <>
+      <Amount size="row">84.30</Amount>
+      <Amount size="meta">79 %</Amount>
+    </>,
+  );
+
+  expect(StyleSheet.flatten(view.getByText("84.30").props.style)).toEqual(
+    expect.objectContaining({ fontFamily: "Poppins-Bold", fontSize: 16 }),
+  );
+  expect(StyleSheet.flatten(view.getByText("79 %").props.style)).toEqual(
+    expect.objectContaining({ fontFamily: "Poppins-Bold", fontSize: 14 }),
+  );
+});

@@ -31,17 +31,17 @@ Paper's primitives where useful.
 
 Parity with iOS stops where the platform starts. What the root doc and `ios/DESIGN.md` call
 Pulpe — the palette, the two zones, the hero's figure, tiles and verdict, the ledger card and
-its discs, the pointing circle, Manrope on figures, the voice — is drawn the same here. How a
+its discs, the pointing circle, Poppins on titles and figures, the voice — is drawn the same here. How a
 screen is _operated_ is Android's, never a copy of UIKit:
 
-| iOS does                                                         | Android does                                                                                 |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| The main act as a button in the content, `+` in a navigation bar | A FAB: extended where the act is the screen's purpose, a plus otherwise                      |
-| A chevron at the end of a row that opens something               | Nothing — the row ripples under the finger                                                   |
-| Section titles and settings headers in small capitals            | Sentence case: `titleLarge` over a section, `titleSmall` in the primary colour over settings |
-| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                     |
-| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives                                   |
-| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                                |
+| iOS does                                                         | Android does                                                                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The main act as a button in the content, `+` in a navigation bar | A FAB: extended where the act is the screen's purpose, a plus otherwise                         |
+| A chevron at the end of a row that opens something               | Nothing — the row ripples under the finger                                                      |
+| Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, `titleSmall` in the primary colour over settings |
+| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                        |
+| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives                                      |
+| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                                   |
 
 When a question is "how does iOS do it", the answer is a reference for _what_ the screen says,
 never for _how_ the hand gets there.
@@ -66,9 +66,9 @@ Two Android-specific consequences:
 it is tuned to clear 4.5:1 on the onboarding preview's mint surface, the darkest background it
 lands on.
 
-The canvas is the V2 warm paper `#F2F1EC` (`#121611` dark), the value iOS paints every screen
-with, rather than the root doc's neutral `#F7F6F3`: the two native apps read as one product, and
-cards sit on it in `surface` — white — so a list is paper on a calm ground. `Card` forces that fill
+The canvas is the paper of the « feutre hybride » boards, `#F7F6F3` (`#121611` dark), the root
+doc's `app-background`. Cards sit on it in `surface` — white — with no outline and a radius of 22
+(`RADIUS.card`), so a list is paper on a calm ground. `Card` forces that fill
 on Paper's contained mode, whose `surfaceVariant` vanishes into the canvas. The V2 tokens MD3 has
 no role for (`accentWash`, `accentInk`, `sunk`, `overWash`, `coral`, `pointRing`, `ink3`, `line`,
 `line2`) are `V2_COLORS`, read through `useV2Colors()`.
@@ -82,7 +82,7 @@ shows in the ink of the figure and its verdict (`HERO_COLORS`: positive, caution
 in a background. Templates, the goal list and settings have no dominant state and stay on the
 canvas with `ScreenAppBar` / `TabHeader`.
 
-A hero is composed, never drawn: `HeroFigure` (eyebrow, Manrope figure, smaller currency on the
+A hero is composed, never drawn: `HeroFigure` (eyebrow, Poppins figure, smaller currency on the
 same line), `HeroTile`, `HeroProgress`, `HeroVerdict` (one sentence, its accent the only place the
 state shows, optionally ending in a named link). The status bar follows the scheme on every route
 (`RouteStatusBar`).
@@ -91,7 +91,7 @@ state shows, optionally ending in a named link). The status bar follows the sche
 
 Every list is one `LedgerCard`: rows separated by hairlines that start under the text column, each
 row opening on a 36dp disc (`IconDisc`) in the colour of its nature. A virtualized list draws the
-same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — MD3 `titleLarge`
+same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — Poppins Bold 21
 title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
 
 On a budget, the pointing control (`PointCircle`) takes the disc's place, the same circle as iOS:
@@ -126,18 +126,20 @@ On a screen with a FAB the notice rises above it (`clearsFab`), where M3 puts a 
 
 Two families, per the Two-Family Rule:
 
-- **Manrope 800** on `display*` and `headline*` only — hero amounts, brand titles, headline
-  numbers. Shipped as the variable TTF in `assets/fonts/`, loaded by `useFonts`.
-- **The Android system font (Roboto)** on everything else: titles, body, labels, buttons —
-  section titles included, which are chrome (`SectionHeader` sets them in `titleLarge`).
-  It is what SF Pro is to iOS — the platform speaking, not a font choice — and it brings the
+- **Poppins** (Medium, SemiBold, Bold, ExtraBold) on titles and amounts: the large page title,
+  section titles, bar and sheet titles, every figure. One static TTF per weight in
+  `assets/fonts/`, each its own family (`DISPLAY_FAMILY`), loaded by `useFonts`; the roles and
+  their sizes are `BRAND_TYPE`, measured on the boards. Expo SDK 57 does not read variable fonts,
+  and Poppins has no tabular figures: digits are not promised to keep their width.
+- **The Android system font (Roboto)** on everything else: body, subtitles, labels, buttons. It
+  is what SF Pro is to iOS — the platform speaking, not a font choice — and it brings the
   user's own font-scale setting with it for free.
 
 A font that fails to load must not hold the splash forever; `_layout.tsx` treats a load error
 as ready and falls back to the system face.
 
-Amounts take `TABULAR_DIGITS` (`fontVariant: ["tabular-nums"]`), applied as a style rather
-than a component so it composes with whatever renders the amount.
+`TABULAR_DIGITS` (`fontVariant: ["tabular-nums"]`) is still applied to amounts, as a style
+rather than a component; it has no effect on Poppins and stays until each caller is revisited.
 
 ## Spacing, radius, shape
 
@@ -145,7 +147,7 @@ than a component so it composes with whatever renders the amount.
 tokens, never a raw number.
 
 Paper's `roundness` is set to `RADIUS.sm` (8) — it is a _multiplier base_ for Paper's own
-components, not the card radius. Cards use `RADIUS.card` (18) explicitly.
+components, not the card radius. Cards use `RADIUS.card` (22) explicitly.
 
 ## Dark mode
 
@@ -224,7 +226,7 @@ on its own:
 The adaptive background is `#C6F0BA`, the pale green sampled from the iOS icon's gradient.
 Android takes a flat colour here and a gradient is invisible at 48dp.
 
-The splash background is the app's own canvas (`#F2F1EC` light, `#121611` dark), not the iOS
+The splash background is the app's own canvas (`#F7F6F3` light, `#121611` dark), not the iOS
 launch screen's `#F8FAF9` — the splash hands off to the first rendered frame, and matching the
 canvas is what makes that handoff invisible.
 

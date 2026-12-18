@@ -1,7 +1,12 @@
 import { StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
-import { SPACING, TABULAR_DIGITS, TOUCH_TARGET } from "@/core/ui/theme";
+import {
+  BRAND_TYPE,
+  SPACING,
+  TABULAR_DIGITS,
+  TOUCH_TARGET,
+} from "@/core/ui/theme";
 
 interface SectionHeaderProps {
   title: string;
@@ -23,8 +28,8 @@ interface SectionHeaderProps {
  * The Home Ledger Rule: a section names itself on the canvas, outside the card
  * that carries its rows, so the card's edge marks where its content starts.
  *
- * The rule is Pulpe's; the pieces are Android's. The title is chrome, so it is
- * MD3's `titleLarge` on the system face, and a Material text button keeps the
+ * The rule is Pulpe's; the pieces are Android's. The title is Poppins Bold 21,
+ * as the boards draw a section's name, and a Material text button keeps the
  * link tappable when its label is short.
  */
 export function SectionHeader({
@@ -39,9 +44,11 @@ export function SectionHeader({
     <View style={styles.header}>
       <View style={styles.titleBlock}>
         <Text
-          variant="titleLarge"
           accessibilityRole="header"
-          style={[styles.title, { color: theme.colors.onBackground }]}
+          style={[
+            BRAND_TYPE.sectionTitle,
+            { color: theme.colors.onBackground },
+          ]}
         >
           {title}
           {count !== undefined && (
@@ -89,7 +96,6 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   titleBlock: { flexShrink: 1, gap: SPACING.xxs },
-  title: { fontWeight: "500" },
   // The button's own padding would push its label off the content's right edge.
   link: { minWidth: TOUCH_TARGET, marginRight: -SPACING.sm },
   linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },

@@ -1,6 +1,6 @@
 ---
 objective: "L'app Android affiche les écrans validés de la direction « feutre hybride », en clair et en sombre, avec les seuls ajustements que la plateforme impose, sans changer un calcul ni ajouter une fonction."
-status: pending
+status: in-progress
 ---
 
 # Plan: Refonte de l'interface Android, direction « feutre hybride »

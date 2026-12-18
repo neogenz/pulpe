@@ -1,4 +1,10 @@
-import { elevationLadder, pulpeDarkTheme, pulpeLightTheme } from "./theme";
+import {
+  BRAND_TYPE,
+  DISPLAY_FAMILY,
+  elevationLadder,
+  pulpeDarkTheme,
+  pulpeLightTheme,
+} from "./theme";
 
 describe("elevationLadder", () => {
   it("leaves the unelevated level uncoloured", () => {
@@ -34,5 +40,45 @@ describe("the themes", () => {
   it("give dialogs the plain card surface, not a tint", () => {
     expect(pulpeLightTheme.colors.elevation.level3).toBe("#FFFFFF");
     expect(pulpeDarkTheme.colors.elevation.level3).toBe("#1A1816");
+  });
+});
+
+/**
+ * `useFonts` names a font after the key it is given, and a wrong name loads
+ * without an error: the text silently falls back to Roboto. Nothing else in the
+ * suite renders a real font, so this is the one place a wrong name shows.
+ */
+const { existsSync } = jest.requireActual<{
+  existsSync(path: string): boolean;
+}>("node:fs");
+
+describe("Poppins", () => {
+  it("names one family per weight, each the name of its font file", () => {
+    expect(DISPLAY_FAMILY).toEqual({
+      medium: "Poppins-Medium",
+      semiBold: "Poppins-SemiBold",
+      bold: "Poppins-Bold",
+      extraBold: "Poppins-ExtraBold",
+    });
+    for (const family of Object.values(DISPLAY_FAMILY)) {
+      expect(existsSync(`assets/fonts/${family}.ttf`)).toBe(true);
+    }
+  });
+
+  it("draws every brand role and every display variant in one of them", () => {
+    const families = Object.values(DISPLAY_FAMILY);
+    for (const role of Object.values(BRAND_TYPE)) {
+      expect(families).toContain(role.fontFamily);
+    }
+    for (const theme of [pulpeLightTheme, pulpeDarkTheme]) {
+      expect(theme.fonts.displaySmall.fontFamily).toBe("Poppins-ExtraBold");
+      expect(theme.fonts.headlineMedium.fontFamily).toBe("Poppins-ExtraBold");
+      expect(theme.fonts.bodyLarge.fontFamily).not.toMatch(/Poppins/);
+    }
+  });
+
+  it("paints the paper of the boards, light and dark", () => {
+    expect(pulpeLightTheme.colors.background).toBe("#F7F6F3");
+    expect(pulpeDarkTheme.colors.background).toBe("#121611");
   });
 });

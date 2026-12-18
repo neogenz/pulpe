@@ -34,10 +34,10 @@ const PALETTE = {
     tertiaryContainer: "#D2E4FF",
     onTertiaryContainer: "#001D36",
 
-    // The warm paper canvas iOS paints every screen with (V2 `bg`,
-    // `Color.appBackground`). Cards sit on it in `surface`, white, so a list
-    // reads as a stack of paper on a calm ground rather than grey slabs on grey.
-    background: "#F2F1EC",
+    // The paper of the « feutre hybride » boards. Cards sit on it in `surface`,
+    // white, so a list reads as a stack of paper on a calm ground rather than
+    // grey slabs on grey.
+    background: "#F7F6F3",
     onBackground: "#1A1C19",
     surface: "#FFFFFF",
     onSurface: "#1A1C19",
@@ -122,8 +122,8 @@ export const FINANCIAL_COLORS = {
     overBudget: "#905800",
     /** Irreversible actions only — never over-budget feedback. */
     destructive: "#C62828",
-    /** The surface an irreversible action sits on, from `Color+Pulpe.swift`. */
-    destructiveContainer: "#FDECEA",
+    /** The pale red under an irreversible action, as the boards draw it. */
+    destructiveContainer: "#FBE7E6",
     /** The home's "Ça dérive" bars and figures — `driftAccent` on iOS. */
     drift: "#AA4522",
     /** An envelope past half its budget, before it overruns. */
@@ -193,7 +193,7 @@ export const V2_COLORS = {
  */
 export const HERO_COLORS = {
   light: {
-    surfaceTop: "#F2F1EC",
+    surfaceTop: "#F7F6F3",
     surface: "#FFFFFF",
     ink: "#1A1C19",
     support: "#4A4540",
@@ -244,6 +244,9 @@ export const TOUCH_TARGET = 48;
 
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;
+
+/** The tall pill every full-width action is drawn as, and its shorter text form. */
+export const ACTION_HEIGHT = { pill: 52, text: TOUCH_TARGET } as const;
 
 /**
  * How much of an accent a surface takes when tinted by it, as a hex alpha
@@ -316,7 +319,7 @@ export const ROW_ACTION_ICON_SIZE = ICON_SIZE.md;
 export const RADIUS = {
   xs: 4,
   sm: 8,
-  card: 18,
+  card: 22,
   md: 24,
   /** The hero card and a toast: Material's extra-large shape. */
   zone: 28,
@@ -338,22 +341,24 @@ export const ROW = {
 } as const;
 
 /**
- * Manrope as one static file per weight, each its own family. Android matches a
- * custom family by name and weight, and a style asking the single variable file
- * for 800 fell back to Roboto: every figure was drawn in the system face.
- * Regenerate from the variable source with
- * `fonttools varLib.instancer Manrope.ttf wght=800 --update-name-table`.
+ * Poppins as one static file per weight, each its own family. Android matches a
+ * custom family by name and weight, and a style asking a single variable file
+ * for 800 fell back to Roboto: every figure was drawn in the system face. Expo
+ * SDK 57 does not read variable fonts, so each weight is its own `.ttf`, always
+ * used with `fontWeight: "normal"`.
  */
 export const DISPLAY_FAMILY = {
-  extraBold: "Manrope-ExtraBold",
-  bold: "Manrope-Bold",
+  medium: "Poppins-Medium",
+  semiBold: "Poppins-SemiBold",
+  bold: "Poppins-Bold",
+  extraBold: "Poppins-ExtraBold",
 } as const;
 
 /**
- * The few brand roles MD3's scale has no slot for — `Typography.swift` on iOS.
- * Manrope carries the figures; every title, label, button and body line stays
- * on the system face, section titles included — they are chrome, and on iOS
- * they are SF Pro for the same reason.
+ * The brand roles MD3's scale has no slot for, each measured on the validated
+ * boards (computed style, not by eye). Poppins carries titles and figures;
+ * everything else stays on the system face. Line heights run about 1.2 times
+ * the size: Poppins is tall, and a tighter box clips its figures.
  */
 export const BRAND_TYPE = {
   /** The one number a hero exists to show. */
@@ -369,18 +374,108 @@ export const BRAND_TYPE = {
     fontSize: 22,
     lineHeight: 28,
   },
-  /** A ledger row's amount, the one figure the row exists for. */
-  rowAmount: {
+  /** A tab's or a settings screen's large title. */
+  pageTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 34,
+    lineHeight: 41,
+    letterSpacing: -1.4,
+  },
+  /** « À faire », « Revenus »: the name of a section above its card. */
+  sectionTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 21,
+    lineHeight: 28,
+    letterSpacing: -0.5,
+  },
+  /** The title of a top bar or a sheet. */
+  barTitle: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 17,
     lineHeight: 22,
+    letterSpacing: -0.2,
+  },
+  /** A month's figure, its cents and its currency. */
+  monthFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 60,
+    lineHeight: 72,
+    letterSpacing: -2.4,
+  },
+  monthCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 32,
+    lineHeight: 40,
+    letterSpacing: -1.2,
+  },
+  monthCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  /** The Home's figure, its cents and its currency. */
+  homeFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 78,
+    lineHeight: 94,
+    letterSpacing: -3.1,
+  },
+  homeCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 40,
+    lineHeight: 48,
+    letterSpacing: -1.6,
+  },
+  homeCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  /** The figure on a goal or month tile. */
+  tileFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -1.4,
+  },
+  /** The big amount typed in a sheet. */
+  entryAmount: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 52,
+    lineHeight: 62,
+    letterSpacing: -2,
+  },
+  /** A ledger row's amount, the one figure the row exists for. */
+  rowAmount: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  /** A figure in a legend or under a gauge. */
+  legendFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  /** The sentence that says where the month stands. */
+  statusPhrase: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.4,
+  },
+  /** The note written beside a figure, like a margin remark. */
+  handNote: {
+    fontFamily: DISPLAY_FAMILY.medium,
+    fontSize: 15,
+    lineHeight: 18,
   },
 } as const satisfies Record<string, TextStyle>;
 
 /**
- * Two families, per the Two-Family Rule. Manrope carries the brand on display
- * and headline sizes; everything that is chrome — titles, body, labels,
- * buttons — stays on the Android system font, which is what SF Pro is to iOS.
+ * Two families, per the Two-Family Rule. Poppins carries the brand on display
+ * and headline sizes; everything that is chrome — body, labels, buttons — stays
+ * on the Android system font, which is what SF Pro is to iOS.
  */
 function pulpeFonts(base: MD3Theme["fonts"]): MD3Theme["fonts"] {
   const brandVariants = [
@@ -470,9 +565,8 @@ export const pulpeDarkTheme: MD3Theme = {
 };
 
 /**
- * Amounts use tabular figures everywhere, so digits stop wobbling between
- * updates — the Tabular Digits Rule. Applied through a style rather than a
- * component so it composes with whatever renders the amount.
+ * Tabular figures for the system face. Poppins has none, so this no longer
+ * steadies an amount drawn in it; it is kept until each caller is revisited.
  */
 export const TABULAR_DIGITS: TextStyle = {
   fontVariant: ["tabular-nums"],

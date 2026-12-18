@@ -44,14 +44,7 @@ export function LedgerCard({
   return (
     <View
       testID={testID}
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.dark ? theme.colors.outlineVariant : "transparent",
-        },
-        style,
-      ]}
+      style={[styles.card, { backgroundColor: theme.colors.surface }, style]}
     >
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>
@@ -189,7 +182,6 @@ export function LedgerRow({
 const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
   divider: {
@@ -213,8 +205,6 @@ const styles = StyleSheet.create({
   pending: { opacity: EMPHASIS.pending },
   segment: {
     marginHorizontal: SPACING.md,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
   segmentFirst: {
@@ -245,18 +235,12 @@ export function LedgerSegment({
   isLast,
 }: LedgerSegmentProps) {
   const theme = useTheme();
-  const border = theme.dark ? theme.colors.outlineVariant : "transparent";
 
   return (
     <View
       style={[
         styles.segment,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: border,
-          borderTopWidth: isFirst ? StyleSheet.hairlineWidth : 0,
-          borderBottomWidth: isLast ? StyleSheet.hairlineWidth : 0,
-        },
+        { backgroundColor: theme.colors.surface },
         isFirst && styles.segmentFirst,
         isLast && styles.segmentLast,
       ]}

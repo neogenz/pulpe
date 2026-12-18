@@ -19,6 +19,7 @@ jest.mock("@/core/ui/theme", () => ({
   TOUCH_TARGET: 48,
   ICON_SIZE: {},
   RADIUS: {},
+  BRAND_TYPE: { rowAmount: {}, legendFigure: {} },
 }));
 jest.mock("@/core/ui/sheet", () => {
   const { Text, View } = jest.requireActual("react-native");

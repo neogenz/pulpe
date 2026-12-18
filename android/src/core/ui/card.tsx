@@ -10,7 +10,7 @@ type PaperCardProps = ComponentProps<typeof PaperCard>;
  *
  * Paper derives a card's corner from `3 × roundness`, and the app's roundness
  * is 8 — so a Paper card came out at 24 while every card written by hand used
- * `RADIUS.card`, 18. Six points, on ten screens, next to each other: that gap
+ * `RADIUS.card`, 22. Two points, on ten screens, next to each other: that gap
  * is the whole of the "two apps stuck together" feeling, and it is invisible
  * in any single screenshot.
  *

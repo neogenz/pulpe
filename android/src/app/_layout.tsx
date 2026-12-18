@@ -61,8 +61,10 @@ function RootLayout() {
   const hasSeenHandoff = useOnboardingStore((state) => state.hasSeenHandoff);
   const prefersSignIn = useLandingPreference((state) => state.prefersSignIn);
   const [areFontsLoaded, fontError] = useFonts({
-    [DISPLAY_FAMILY.extraBold]: require("../../assets/fonts/Manrope-ExtraBold.ttf"),
-    [DISPLAY_FAMILY.bold]: require("../../assets/fonts/Manrope-Bold.ttf"),
+    [DISPLAY_FAMILY.medium]: require("../../assets/fonts/Poppins-Medium.ttf"),
+    [DISPLAY_FAMILY.semiBold]: require("../../assets/fonts/Poppins-SemiBold.ttf"),
+    [DISPLAY_FAMILY.bold]: require("../../assets/fonts/Poppins-Bold.ttf"),
+    [DISPLAY_FAMILY.extraBold]: require("../../assets/fonts/Poppins-ExtraBold.ttf"),
   });
   const groups = openGroups({
     status,

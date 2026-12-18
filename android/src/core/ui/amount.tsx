@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { StyleProp, TextStyle } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
-import { TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 
 /**
@@ -14,12 +14,14 @@ import { useFinancialColors } from "@/core/ui/scheme-colors";
  * every surface.
  *
  * `hero` is the one number a screen exists to show. `row` is an amount in a
- * list, the majority case. `meta` is an amount that qualifies another one.
+ * list, the majority case. `meta` is an amount that qualifies another one. The
+ * hero takes Paper's display variant, which is already Poppins ExtraBold; the
+ * other two are Poppins Bold roles of their own.
  */
 const SIZES = {
   hero: "displaySmall",
-  row: "titleMedium",
-  meta: "labelLarge",
+  row: BRAND_TYPE.rowAmount,
+  meta: BRAND_TYPE.legendFigure,
 } as const;
 
 /**
@@ -80,14 +82,20 @@ export function Amount({
   // into, and — because Android turns the ellipsis off while autosizing — runs
   // straight out of its card. Whoever places a hero owes it a bounded width.
   const isHero = size === "hero";
+  const role = SIZES[size];
 
   return (
     <Text
-      variant={SIZES[size]}
+      variant={typeof role === "string" ? role : undefined}
       numberOfLines={isHero ? 1 : numberOfLines}
       adjustsFontSizeToFit={isHero}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
-      style={[TABULAR_DIGITS, { color }, style]}
+      style={[
+        TABULAR_DIGITS,
+        typeof role === "string" ? undefined : role,
+        { color },
+        style,
+      ]}
     >
       {children}
     </Text>

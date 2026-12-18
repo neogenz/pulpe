@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Fondations : papier, Poppins, boutons
@@ -16,8 +16,6 @@ status: pending
     ├── app.json  ✏️
     ├── assets/
     │   └── fonts/
-    │       ├── Manrope-Bold.ttf  ❌
-    │       ├── Manrope-ExtraBold.ttf  ❌
     │       ├── OFL.txt  ✅
     │       ├── Poppins-Bold.ttf  ✅
     │       ├── Poppins-ExtraBold.ttf  ✅

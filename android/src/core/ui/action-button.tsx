@@ -1,7 +1,9 @@
 import type { ComponentProps } from "react";
+import { StyleSheet } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { ACTION_HEIGHT, RADIUS } from "@/core/ui/theme";
 
 type PaperButtonProps = ComponentProps<typeof Button>;
 
@@ -10,38 +12,63 @@ interface ActionButtonProps extends Omit<
   "mode" | "buttonColor"
 > {
   /**
-   * `primary` is the one filled action a screen has. `secondary` sits beside or
-   * under it. `destructive` is reserved for what cannot be undone — it is the
-   * only place true red is allowed.
+   * `primary` is the one green pill a screen has. `secondary` is the pale green
+   * pill beside or under it. `text` is a green label with no fill. `destructive`
+   * is reserved for what cannot be undone — pale red with red text, the only
+   * place true red is allowed.
    */
-  variant?: "primary" | "secondary" | "destructive";
+  variant?: "primary" | "secondary" | "text" | "destructive";
 }
 
 /**
- * Paper's own M3 button, named by intent: `contained` for the primary action,
- * `outlined` for the one beside it, and the destructive red as the only colour
- * a caller cannot pick by accident. Its height, shape and label are Material's —
- * the screen's main act is the FAB, so this is never dressed up to replace it.
+ * Paper's own M3 button, named by intent and drawn as the boards draw it: a
+ * 52dp pill, its label 17 semibold in the system face. The 48dp target and the
+ * ripple stay Paper's.
  */
 export function ActionButton({
   variant = "primary",
+  style,
+  contentStyle,
+  labelStyle,
   ...rest
 }: ActionButtonProps) {
   const theme = useTheme();
   const financial = useFinancialColors();
+  const wash = useV2Colors();
 
-  const mode = variant === "secondary" ? "outlined" : "contained";
-  const buttonColor =
-    variant === "destructive" ? financial.destructive : undefined;
-  const textColor =
-    variant === "destructive" ? theme.colors.onError : rest.textColor;
+  const look = {
+    primary: {
+      buttonColor: theme.colors.primary,
+      textColor: theme.colors.onPrimary,
+    },
+    secondary: { buttonColor: wash.accentWash, textColor: wash.accentInk },
+    text: { buttonColor: undefined, textColor: theme.colors.primary },
+    destructive: {
+      buttonColor: financial.destructiveContainer,
+      textColor: financial.destructive,
+    },
+  }[variant];
 
   return (
     <Button
       {...rest}
-      mode={mode}
-      buttonColor={buttonColor}
-      textColor={textColor}
+      mode={variant === "text" ? "text" : "contained"}
+      buttonColor={look.buttonColor}
+      textColor={rest.textColor ?? look.textColor}
+      style={[styles.pill, style]}
+      contentStyle={[
+        {
+          minHeight:
+            variant === "text" ? ACTION_HEIGHT.text : ACTION_HEIGHT.pill,
+        },
+        contentStyle,
+      ]}
+      labelStyle={[styles.label, labelStyle]}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  pill: { borderRadius: RADIUS.full },
+  label: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+});
