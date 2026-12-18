@@ -4,7 +4,6 @@ import { Icon, Text, useTheme } from "react-native-paper";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
-  ACCESSIBLE_FONT_SCALE,
   EMPHASIS,
   ICON_SIZE,
   RADIUS,
@@ -32,6 +31,11 @@ interface SegmentedPickerProps<T extends string> {
   isOnCard?: boolean;
 }
 
+// From Android's 1.3 text size, three German labels behind their check no longer fit a 360 dp phone,
+// and Android shrinks text with no floor: the segments stack before a label has to shrink. The
+// threshold sits below 1.3 because Android hands that size over as the float 1.2999999…
+const STACKED_FONT_SCALE = 1.25;
+
 /**
  * A choice among two or three, on the V2 board: a recessed capsule track and a
  * white capsule under the one in force — `SegmentedPicker` on iOS. Takes the
@@ -48,7 +52,7 @@ export function SegmentedPicker<T extends string>({
   const theme = useTheme();
   const v2 = useV2Colors();
   const fontScale = useWindowDimensions().fontScale;
-  const isStacked = fontScale >= ACCESSIBLE_FONT_SCALE;
+  const isStacked = fontScale >= STACKED_FONT_SCALE;
   // The check grows with the text, as the iOS symbol does.
   const checkSize = Math.round(ICON_SIZE.sm * fontScale);
 
@@ -86,7 +90,10 @@ export function SegmentedPicker<T extends string>({
             accessibilityLabel={segment.label}
             accessibilityState={{ checked: isSelected, disabled: isDisabled }}
             android_ripple={{ color: v2.line2, borderless: false }}
-            hitSlop={{ top: SPACING.xs, bottom: SPACING.xs }}
+            // Stacked segments touch: a slop would let one segment take the taps of its neighbour.
+            hitSlop={
+              isStacked ? undefined : { top: SPACING.xs, bottom: SPACING.xs }
+            }
             style={[
               styles.segment,
               isStacked && styles.stackedSegment,
@@ -146,15 +153,19 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET - SPACING.sm,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
     paddingVertical: SPACING.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "transparent",
     borderRadius: RADIUS.full,
     overflow: "hidden",
   },
-  stackedSegment: { flex: 0, borderRadius: RADIUS.card - SPACING.xs },
+  stackedSegment: {
+    flex: 0,
+    minHeight: TOUCH_TARGET,
+    borderRadius: RADIUS.card - SPACING.xs,
+  },
   fullTarget: { minHeight: TOUCH_TARGET },
-  content: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  content: { flexDirection: "row", alignItems: "center", gap: SPACING.xxs },
   label: { flexShrink: 1, textAlign: "center" },
 });

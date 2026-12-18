@@ -53,7 +53,12 @@ it("extends each segment's touch area into the track padding", async () => {
 
 it.each(
   [pulpeLightTheme, pulpeDarkTheme].flatMap((theme) =>
-    [1, 2].map((fontScale) => ({ theme, fontScale, dark: theme.dark })),
+    // Android hands its 1.3 text size over as a float, just under 1.3.
+    [1, Math.fround(1.3)].map((fontScale) => ({
+      theme,
+      fontScale,
+      dark: theme.dark,
+    })),
   ),
 )(
   "stacks the segments and lets long labels wrap at large sizes (dark: $dark, scale: $fontScale)",
@@ -78,6 +83,10 @@ it.each(
     expect(view.getByLabelText("when")).toHaveStyle({
       flexDirection: fontScale === 1 ? "row" : "column",
     });
+    // Stacked segments touch, so none may reach into its neighbour's taps.
+    expect(view.getByRole("radio", { name: "Einmalig" }).props.hitSlop).toEqual(
+      fontScale === 1 ? { top: SPACING.xs, bottom: SPACING.xs } : undefined,
+    );
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
