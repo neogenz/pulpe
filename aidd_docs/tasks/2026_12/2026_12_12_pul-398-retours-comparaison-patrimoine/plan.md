@@ -151,7 +151,8 @@ Source: PUL-398 (https://linear.app/pulpe/issue/PUL-398) (Linear fait foi). Suit
 | CA | iOS | Android |
 | -- | --- | ------- |
 | CA1, CA4, CA13 | Web seulement | Web seulement |
-| CA2, CA3 | Main, clair et sombre ; rôles par les tests | Main, clair et sombre ; rôles par les tests |
+| CA2 | Main, clair et sombre ; rôles par les tests | Main, clair et sombre ; rôles par les tests |
+| CA3 | Coche devant l'option choisie de chaque `SegmentedPicker`, masquée à VoiceOver, sa place gardée sur chaque segment (test `SegmentedPickerLabelTests`). Main le 2026-12-18 : « Sens », « Devise », nature du mouvement, « Quand ? » ; clair, sombre, AX5, allemand ; aucun libellé coupé ni déplacé. Contraste de la coche 17,2:1 (clair), 16,0:1 (sombre) | Même coche, masquée à TalkBack (test `segmented-picker.spec.tsx`) ; à `font_scale` ≥ 1.5 les segments s'empilent comme sur iOS. Main le 2026-12-18 : « Ce que j'ai / Ce que je dois », « Devise » dans Réglages, nature de la dépense ; clair, sombre, `font_scale` 2.0. Contraste ≥ 7,2:1 |
 | CA5, CA6, CA8, CA9 | Main : coche, décoche, écart 0, « Continuer » et « C'est bon, pareil des deux côtés » | Main, mêmes cas |
 | CA7, CA10, CA12 | Tests seuls | Tests seuls |
 | CA11, CA16 | Tests seuls (VoiceOver non joué) | Tests seuls (TalkBack non joué) |
