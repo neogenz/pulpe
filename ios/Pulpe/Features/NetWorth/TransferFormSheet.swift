@@ -295,7 +295,7 @@ private extension TransferFormSheet {
 
     /// Sits on the hairline between « De » and « Vers »: an overlay keeps its 44pt tap area out of the layout.
     var swapButton: some View {
-        let isEnabled = draft.canSwap && !store.isSaving && !isSubmitting
+        let isEnabled = draft.canSwap(accounts: accounts) && !store.isSaving && !isSubmitting
         return Button {
             draft.swapAccounts(accounts: accounts)
         } label: {

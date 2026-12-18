@@ -23,6 +23,7 @@ import {
   CHANTIER_MARTIN,
   COMPTE_COURANT,
   netWorthResponse,
+  OLD_ACCOUNT,
   REVOLUT_TRANSFER,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
@@ -907,6 +908,15 @@ describe('TransferFormDialog', () => {
       expect(select(fixture, 'from')).toBe('Revolut');
       expect(select(fixture, 'to')).toBe('Aucun');
       expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('is disabled when the stored « Vers » is archived, since « De » cannot offer it', async () => {
+      const fixture = await render({
+        transfer: stored({ toAssetId: OLD_ACCOUNT.id }),
+      });
+
+      expect(select(fixture, 'to')).toBe('Ancien compte');
+      expect(swapButton(fixture)!.disabled).toBe(true);
     });
 
     it('changes the « Compté dans » line when Épargne or Dépense is picked', async () => {

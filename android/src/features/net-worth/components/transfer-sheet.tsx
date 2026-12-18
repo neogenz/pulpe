@@ -1,8 +1,10 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   accountChoices,
+  type AccountListRequest,
   type AssetHistoryTransfer,
   getBudgetPeriodForDate,
+  isAccountOffered,
   type NetWorth,
   nameStartsWithVowel,
   separatedAccountIds,
@@ -136,10 +138,16 @@ export function TransferSheet({
       (transfer.fromAssetId === null || transfer.toAssetId === null));
   const deletedLabel = t("netWorth.transfer.deletedAccount");
 
-  const fromChoices = accountChoices(accounts, {
+  const fromRequest: AccountListRequest = {
     list: "transferFrom",
     selectedId: transfer?.fromAssetId,
-  });
+  };
+  const fromChoices = accountChoices(accounts, fromRequest);
+  // An archived « Vers » stays listed as the stored choice, but « De » never offers it.
+  const canSwap =
+    draft.fromId !== null &&
+    draft.toId !== null &&
+    isAccountOffered(accounts, fromRequest, draft.toId);
   const toChoices = accountChoices(accounts, {
     list: "transferTo",
     fromId: draft.fromId,
@@ -463,9 +471,7 @@ export function TransferSheet({
               <IconButton
                 icon="swap-vertical"
                 accessibilityLabel={t("netWorth.transfer.swap")}
-                disabled={
-                  isSaving || draft.fromId === null || draft.toId === null
-                }
+                disabled={isSaving || !canSwap}
                 // « Vers » picked as « De » is already a swap (`keptTransferTo`).
                 onPress={() =>
                   setDraft((current) =>

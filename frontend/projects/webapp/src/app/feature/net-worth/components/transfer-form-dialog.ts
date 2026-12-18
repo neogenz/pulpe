@@ -26,6 +26,7 @@ import { cachedResource } from 'ngx-ziflux';
 import { map } from 'rxjs';
 import {
   getBudgetPeriodForDate,
+  isAccountOffered,
   isCrossSideTransfer,
   keptTransferTo,
   movementEffect,
@@ -200,7 +201,7 @@ export type TransferFormDialogData = {
                 type="button"
                 matIconButton
                 (click)="swap()"
-                [disabled]="isSaving() || fromId() === null || toId() === null"
+                [disabled]="isSaving() || !canSwap()"
                 [attr.aria-label]="'netWorth.transfer.swap' | transloco"
                 data-testid="transfer-swap-button"
               >
@@ -511,6 +512,16 @@ export class TransferFormDialog {
       allowCrossSide: !this.isEdit,
     }),
   );
+
+  // An archived « Vers » stays listed as the stored choice, but « De » never offers it.
+  protected readonly canSwap = computed(() => {
+    const toId = this.toId();
+    return (
+      this.fromId() !== null &&
+      toId !== null &&
+      isAccountOffered(this.#assets(), this.fromRequest(), toId)
+    );
+  });
 
   protected readonly isCrossSide = computed(
     () =>

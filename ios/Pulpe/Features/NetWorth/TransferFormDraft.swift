@@ -64,12 +64,16 @@ struct TransferFormDraft: Equatable {
         keepTypedDescription()
     }
 
-    /// Both sides are filled and free to change.
-    var canSwap: Bool { !locksAccounts && fromId != nil && toId != nil }
+    /// Both sides are filled and free to change, and « De » offers the current « Vers »:
+    /// an archived « Vers » stays listed as the stored choice, but « De » never offers it.
+    func canSwap(accounts: [Asset]) -> Bool {
+        guard !locksAccounts, fromId != nil, let toId else { return false }
+        return AccountSides.isAccountOffered(accounts, request: fromRequest, accountId: toId)
+    }
 
     /// « De » takes the current « Vers »; `keptTransferTo` then moves the old « De » into « Vers ».
     mutating func swapAccounts(accounts: [Asset]) {
-        guard canSwap else { return }
+        guard canSwap(accounts: accounts) else { return }
         selectFrom(toId, accounts: accounts)
     }
 

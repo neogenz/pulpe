@@ -315,6 +315,16 @@ describe("swapping De and Vers (PUL-409)", () => {
     expect(swap(view).props.accessibilityState?.disabled).toBe(true);
   });
 
+  it("is disabled when the stored Vers is archived, since De cannot offer it", async () => {
+    const { view } = await open({
+      fromId: undefined,
+      transfer: storedTransfer({ toAssetId: ANCIEN }),
+    });
+
+    expect(view.getByRole("button", { name: "Vers, Ancien" })).toBeTruthy();
+    expect(swap(view).props.accessibilityState?.disabled).toBe(true);
+  });
+
   it("is absent when the accounts are locked", async () => {
     const { view } = await open({
       netWorth: twoBudgetChf(),
