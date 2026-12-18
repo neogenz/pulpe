@@ -16,6 +16,23 @@ struct SegmentedPickerLabelTests {
         #expect(size(isSelected: true) == size(isSelected: false))
     }
 
+    @Test func segments_sideBySide_onlyWhileEveryLabelFitsAtFullSize() {
+        // 335pt is a 375pt phone less the sheet's margins, 303pt the same inside a card.
+        let owning = ["Was ich habe", "Was ich schulde"]
+        #expect(!isStacked(owning, width: 335, size: .large))
+        #expect(isStacked(owning, width: 335, size: .xxxLarge))
+        #expect(!isStacked(["2025", "2026", "2027"], width: 335, size: .xxxLarge))
+        #expect(isStacked(["Aus einem Sparziel", "Zurückzulegen", "Mein Vermögen"], width: 303, size: .large))
+    }
+
+    private func isStacked(_ labels: [String], width: CGFloat, size: DynamicTypeSize) -> Bool {
+        let picker = SegmentedPicker(selection: .constant(labels[0]), title: nil, options: labels) {
+            Text(verbatim: $0)
+        }
+        let height = ImageRenderer(content: picker.frame(width: width).dynamicTypeSize(size)).cgImage?.height ?? 0
+        return CGFloat(height) > 2 * DesignTokens.FrameHeight.chip
+    }
+
     private func renderer(isSelected: Bool) -> ImageRenderer<some View> {
         let renderer = ImageRenderer(
             content: SegmentedPickerLabel(label: Text(verbatim: ""), isSelected: isSelected)

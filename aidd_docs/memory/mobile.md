@@ -25,7 +25,7 @@ flowchart LR
 
 ## UI controls
 
-- Every 1-of-N selector goes through `SegmentedPicker`, built from buttons on a `sunk` capsule track rather than the native `Picker(.segmented)`; Android's `SegmentedPicker` mirrors it. A check marks the chosen option, its place kept on every segment so no label moves when the choice changes; at large text sizes the segments stack one per line. Labels are plain `Text`. A non-nil title must be resolved with `AppLocale.string(...)` before it reaches the wrapper because its `String` title does not localize against Pulpe's explicit app locale.
+- Every 1-of-N selector goes through `SegmentedPicker`, built from buttons on a `sunk` capsule track rather than the native `Picker(.segmented)`; Android's `SegmentedPicker` mirrors it. A check marks the chosen option, its place kept on every segment so no label moves when the choice changes; the segments stack one per line at accessibility sizes and whenever a label would not fit its share at full size. Labels are plain `Text`. A non-nil title must be resolved with `AppLocale.string(...)` before it reaches the wrapper because its `String` title does not localize against Pulpe's explicit app locale.
 
 ## State and storage
 
