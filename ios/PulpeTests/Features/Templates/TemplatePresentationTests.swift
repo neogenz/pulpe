@@ -54,10 +54,10 @@ struct TemplatePresentationTests {
 
     @Test func lineSubtitleAddsTheGoalOnlyWhenLinked() {
         typealias Presentation = TemplatePresentation
-        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == "Mensuel")
-        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: false) == "Ponctuel")
+        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == "Chaque mois")
+        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: false) == "Une fois")
         let linked = Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: true)
-        #expect(linked.hasPrefix("Mensuel · "))
+        #expect(linked.hasPrefix("Chaque mois · "))
     }
 
     private func item(

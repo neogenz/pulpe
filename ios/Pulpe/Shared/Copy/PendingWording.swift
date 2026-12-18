@@ -9,7 +9,7 @@ enum PendingWording {
     /// The answer to "C'était prévu dans ton budget ?" when no prévision covers the movement.
     static var unplannedAnswer: String { AppLocale.string("Non, c'est un imprévu") }
 
-    /// The third answer of "Quand ?" on a new prévision, beside « Mensuel » and « Ponctuel »
+    /// The third answer of "Quand ?" on a new prévision, beside « Chaque mois » and « Une fois »
     /// (`TransactionRecurrence.label`).
     static var spread: String { AppLocale.string("Lissé") }
 }

@@ -64,7 +64,7 @@ struct AvailableSplit: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             SegmentedBar(
                 segments: gauge.segments,
                 trackColor: gauge.trackColor,

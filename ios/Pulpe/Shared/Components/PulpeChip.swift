@@ -75,6 +75,10 @@ struct PulpeChip<Trailing: View>: View {
     let style: Style
     let size: Size
     let isDisabled: Bool
+    /// Ink of the count, when it says more than a number (the ochre of « Dépassées 2 »).
+    var countColor: Color?
+    /// The leading check of `.selected`; a filter rail whose ring already says it drops it.
+    var marksSelection = true
     let trailing: Trailing
 
     // MARK: - Init
@@ -136,7 +140,7 @@ struct PulpeChip<Trailing: View>: View {
             if let icon {
                 Image(systemName: icon)
                     .contentTransition(.symbolEffect(.replace))
-            } else if style == .selected {
+            } else if style == .selected, marksSelection {
                 Image(systemName: "checkmark")
                     .font(PulpeTypography.metricMini)
                     .accessibilityHidden(true)
@@ -156,10 +160,10 @@ struct PulpeChip<Trailing: View>: View {
         }
     }
 
-    /// V2 `.chip .n`: a plain bold count beside the label, no pill.
+    /// V2 `.chip .n`: a plain bold count beside the label, no pill; semibold in its ochre.
     private func countBadge(_ value: Int) -> some View {
         Text("\(value)")
-            .font(PulpeTypography.metricLabelBold)
+            .font(countColor == nil ? PulpeTypography.metricLabelBold : PulpeTypography.metricLabel)
             .monospacedDigit()
             .foregroundStyle(countBadgeForeground)
     }
@@ -196,7 +200,8 @@ struct PulpeChip<Trailing: View>: View {
     }
 
     private var countBadgeForeground: Color {
-        switch style {
+        if let countColor { return countColor }
+        return switch style {
         case .selected: Color.accentInk
         case .outlined, .muted, .tinted: Color.textSecondary
         }

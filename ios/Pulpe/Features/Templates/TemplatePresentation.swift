@@ -42,7 +42,7 @@ enum TemplatePresentation {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// « Mensuel », « Mensuel · liée à l'objectif », « Ponctuel ».
+    /// « Chaque mois », « Chaque mois · liée à l'objectif », « Une fois ».
     static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String {
         let when = recurrence.label
         return isLinkedToGoal ? when + " · " + AppLocale.string("liée à l'objectif") : when

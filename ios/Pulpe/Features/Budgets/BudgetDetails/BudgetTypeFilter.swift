@@ -42,6 +42,15 @@ enum BudgetLineKindFilter: String, CaseIterable, Identifiable {
         }
     }
 
+    func allows(_ kind: TransactionKind) -> Bool {
+        switch self {
+        case .all: true
+        case .income: kind == .income
+        case .saving: kind == .saving
+        case .expense: kind == .expense
+        }
+    }
+
     var accessibilityLabel: String {
         switch self {
         case .all: AppLocale.string("Afficher tous les types")
@@ -95,13 +104,23 @@ struct CheckedFilterCounts: Equatable {
 
 // MARK: - Filter rail
 
-/// "Tout / À pointer N / Dépassées N" (V2 `Budget-mois`). The kind filter lives in the
-/// month menu. "Pointé" stays a stored option but has no chip of its own.
+/// "À pointer N / Tout / Dépassées N" (V2 `Budget-mois`). The kind filter lives in the
+/// month menu. "Pointé" stays a stored option but has no chip of its own. « Dépassées » shows
+/// its count in ochre, and none at zero: a « 0 » would read as something to look at.
 struct BudgetTypeFilter: View {
     @Binding var checked: CheckedFilterOption
     let counts: CheckedFilterCounts
 
-    private static let options: [CheckedFilterOption] = [.all, .unchecked, .over]
+    private static let options: [CheckedFilterOption] = [.unchecked, .all, .over]
+
+    /// The count a chip shows: none on « Tout », none on « Dépassées » at zero.
+    static func shownCount(for option: CheckedFilterOption, in counts: CheckedFilterCounts) -> Int? {
+        switch option {
+        case .all: nil
+        case .over: counts.over > 0 ? counts.over : nil
+        case .unchecked: counts.unchecked
+        }
+    }
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -110,11 +129,7 @@ struct BudgetTypeFilter: View {
                     Button {
                         checked = option
                     } label: {
-                        PulpeChip(
-                            label: option.label,
-                            count: option == .all ? nil : counts.count(for: option),
-                            style: checked == option ? .selected : .outlined
-                        )
+                        filterChip(option)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(checked == option ? .isSelected : [])
@@ -126,6 +141,17 @@ struct BudgetTypeFilter: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .sensoryFeedback(.selection, trigger: checked)
+    }
+
+    private func filterChip(_ option: CheckedFilterOption) -> some View {
+        var chip = PulpeChip(
+            label: option.label,
+            count: Self.shownCount(for: option, in: counts),
+            style: checked == option ? .selected : .outlined
+        )
+        chip.countColor = option == .over ? .financialOverBudget : nil
+        chip.marksSelection = false
+        return chip
     }
 }
 

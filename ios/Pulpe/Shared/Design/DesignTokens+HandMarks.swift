@@ -8,5 +8,58 @@ extension DesignTokens {
         static let lineWidth: CGFloat = 2
         /// The tick is drawn a little smaller than the 28pt pointing circle it replaces.
         static let tickSize: CGFloat = 26
+        /// A note written beside a figure leans back, as a pen does.
+        static let noteTilt: Angle = .degrees(-3)
+        /// Arrow drawn from a note down to its figure.
+        static let noteArrowSize = CGSize(width: 40, height: 44)
+        /// The note sits this far above the top of its figure, over the page's top margin.
+        static let noteLift: CGFloat = 31
+        /// The note's text ends this far before the trailing edge of the figure's row.
+        static let noteTrailingInset: CGFloat = 18
+        /// The arrow starts under the note, this much further from the trailing edge.
+        static let noteArrowTrailingInset: CGFloat = 36
+        /// The arrow's tail tucks under the note's last letters.
+        static let noteArrowOverlap: CGFloat = 2
     }
+
+    /// The highlighter pass behind a figure, in fractions of the font size (V2 `.mk`).
+    enum Highlight {
+        /// Height of the band.
+        static let height: CGFloat = 0.92
+        /// The band reaches this far past each side of the text.
+        static let overhang: CGFloat = 0.16
+        /// Of that overhang, what the layout makes room for; the rest bleeds over its neighbours.
+        static let layoutOverhang: CGFloat = 0.08
+        /// Top of the band above the baseline.
+        static let aboveBaseline: CGFloat = 0.78
+        /// The pass is drawn on a slight slope, never ruled straight.
+        static let slope: CGFloat = 0.061
+        /// Corner radii: a felt tip never lifts twice the same way.
+        static let corners = RectangleCornerRadii(
+            topLeading: 0.12, bottomLeading: 0.06, bottomTrailing: 0.1, topTrailing: 0.08
+        )
+    }
+
+    /// The month's figure (V2 `.m-num.m-xl`): units, cents a little over half their size, currency.
+    enum HeroAmount {
+        static let unitsSize: CGFloat = 60
+        static let centsSize: CGFloat = 32
+        static let currencySize: CGFloat = 16
+        static let unitsTracking: CGFloat = -2.8
+        static let centsTracking: CGFloat = -1.2
+        /// Gap between the figure and its currency.
+        static let currencyGap: CGFloat = 10
+        /// Room above the figure for the note that leans over it.
+        static let pageTopInset: CGFloat = 41
+        /// Share of the units size trimmed above and below the figure: Poppins lays a line out
+        /// 1.4em tall, the board 1.05em, so the figure sat 10pt too far from what surrounds it.
+        static let lineBoxTrim: CGFloat = 0.175
+    }
+}
+
+extension DesignTokens.Checkbox {
+    /// How far the 44pt touch area of a pointing circle reaches past its 28pt drawing on each side.
+    /// A month row lays the circle out at its drawn size (V2 `check`: text 12pt after it) and lets
+    /// the touch area overhang into the margins.
+    static let touchOverhang: CGFloat = (DesignTokens.TapTarget.minimum - size) / 2
 }

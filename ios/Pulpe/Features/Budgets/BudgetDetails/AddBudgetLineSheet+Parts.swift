@@ -10,7 +10,7 @@ extension AddBudgetLineSheet {
         return anchorYear * 12 + anchorMonth < live.year * 12 + live.month
     }
 
-    /// "Mensuel" writes into the model, so it needs one and an open month. A withdrawal, planned
+    /// "Chaque mois" writes into the model, so it needs one and an open month. A withdrawal, planned
     /// from a goal or repaid next month, happens once: the model cannot carry its origin.
     var offersEveryMonth: Bool {
         Self.offersEveryMonth(

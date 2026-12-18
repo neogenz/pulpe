@@ -12110,28 +12110,6 @@
         }
       }
     },
-    "Couvrir ce mois avec mon épargne" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diesen Monat mit meinem Sparen abdecken"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cover this month with my savings"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copri questo mese con il mio risparmio"
-          }
-        }
-      }
-    },
     "Création..." : {
       "localizations" : {
         "de" : {
@@ -17954,28 +17932,6 @@
         }
       }
     },
-    "Mensuel" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monatlich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monthly"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mensile"
-          }
-        }
-      }
-    },
     "Mes prévisions" : {
       "localizations" : {
         "de" : {
@@ -23124,28 +23080,6 @@
         }
       }
     },
-    "Report de %@ inclus" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übertrag von %@ enthalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Includes %@ carried over"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riporto di %@ incluso"
-          }
-        }
-      }
-    },
     "Report du mois précédent" : {
       "localizations" : {
         "de" : {
@@ -28128,28 +28062,6 @@
         }
       }
     },
-    "Tu peux couvrir ce mois avec ton épargne." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst diesen Monat mit deinem Sparen abdecken."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can cover this month with your savings."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puoi coprire questo mese con il tuo risparmio."
-          }
-        }
-      }
-    },
     "Tu peux encore corriger le tir" : {
       "localizations" : {
         "de" : {
@@ -28322,28 +28234,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Per questo account esiste già un codice PIN — inseriscilo"
-          }
-        }
-      }
-    },
-    "Un mois un peu juste ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Monat, der etwas knapp wird?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A month that's a bit tight?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un mese un po' stretto?"
           }
         }
       }
@@ -30390,34 +30280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "previsto %@"
-          }
-        }
-      }
-    },
-    "recurrence.oneOff" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einmalig"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One-off"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ponctuel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una tantum"
           }
         }
       }
@@ -33701,28 +33563,6 @@
         }
       }
     },
-    "Sans prévision, ils sortent de ton disponible" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ohne Planung gehen sie von deinem verfügbaren Betrag ab"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With no forecast, they come out of your available amount"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senza previsione, escono dal tuo disponibile"
-          }
-        }
-      }
-    },
     "Ce qu'il te restait fin %@" : {
       "localizations" : {
         "de" : {
@@ -36670,75 +36510,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meglio ripartire %@"
-          }
-        }
-      }
-    },
-    "Disponible à dépenser prévu" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned available to spend"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplant verfügbar"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponibile da spendere previsto"
-          }
-        }
-      }
-    },
-    "Avec le report de %@, estimé à %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With the carry-over from %@, estimated at %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit dem Übertrag aus %@, geschätzt auf %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con il riporto di %@, stimato a %@"
-          }
-        }
-      }
-    },
-    "Ce mois n'a pas commencé. Ses prévisions viennent de ton modèle : ajuste-les dès maintenant si tu sais déjà ce qui change." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This month has not started. Its forecasts come from your template: adjust them now if you already know what changes."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Monat hat noch nicht begonnen. Seine Planungen stammen aus deiner Vorlage: Passe sie jetzt an, wenn du schon weisst, was sich ändert."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo mese non è ancora iniziato. Le sue previsioni vengono dal tuo modello: modificale subito se sai già cosa cambia."
           }
         }
       }
@@ -52166,6 +51937,128 @@
         }
       }
     },
+    "Ajouter une prévision à %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planposten zu %@ hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a planned item to %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi una previsione a %@"
+          }
+        }
+      }
+    },
+    "dans %lld jours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "dans %lld jour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "dans %lld jours"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld Tag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld Tagen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "tra %lld giorno"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "tra %lld giorni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Disponible prévu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voraussichtlich verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected available"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponibile previsto"
+          }
+        }
+      }
+    },
     "Pointe une ligne d'un tap et note une dépense" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52281,6 +52174,29 @@
         }
       }
     },
+    "Imprévu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungeplant"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unplanned"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprevisto"
+          }
+        }
+      }
+    },
     "Origine" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52323,6 +52239,129 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spunta il resto nell'app"
+          }
+        }
+      }
+    },
+    "pour %lld jours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "pour %lld jour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "pour %lld jours"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "für %lld Tag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "für %lld Tage"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "for %lld days"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "per %lld giorno"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "per %lld giorni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Tu peux déjà pointer une prévision payée d'avance." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst einen im Voraus bezahlten Planposten schon abhaken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can already tick off a planned item paid in advance."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puoi già spuntare una previsione pagata in anticipo."
+          }
+        }
+      }
+    },
+    "Une fois" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una volta"
           }
         }
       }

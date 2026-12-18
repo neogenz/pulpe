@@ -17,13 +17,12 @@ struct DeleteMenuButton: View {
     var body: some View {
         Group {
             if let subtitle {
+                // Two plain texts: a menu draws the second as a subtitle, disabled or not; inside a
+                // `Label` it was dropped.
                 Button(role: .destructive, action: onDelete) {
-                    Label {
-                        Text(title)
-                        Text(subtitle)
-                    } icon: {
-                        Image(systemName: "trash")
-                    }
+                    Text(title)
+                    Text(subtitle)
+                    Image(systemName: "trash")
                 }
             } else {
                 Button(title, systemImage: "trash", role: .destructive) {

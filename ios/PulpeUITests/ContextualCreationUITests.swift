@@ -34,7 +34,7 @@ final class ContextualCreationUITests: XCTestCase {
     func testBudgetSectionAddRowsStayReachableAtLargeText() {
         launch("UITEST_CONTEXTUAL_CREATION_BUDGET")
 
-        // Each section ends on its own « Ajouter une prévision » row; the expense one is
+        // Each section ends on its own « Ajouter » row; the expense one is
         // always there on a seeded month.
         let addForecast = app.buttons["budgetSectionAdd-expense"]
         scrollUntilHittable(addForecast)

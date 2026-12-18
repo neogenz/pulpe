@@ -24,8 +24,8 @@ struct BudgetLinePresentationTests {
     @Test(
         "the row speaks its recurrence between the kind and the name",
         arguments: [
-            (TransactionRecurrence.fixed, "Mensuel"),
-            (TransactionRecurrence.oneOff, "Ponctuel"),
+            (TransactionRecurrence.fixed, "Chaque mois"),
+            (TransactionRecurrence.oneOff, "Une fois"),
         ]
     )
     func accessibilityLabel_whenRecurrence_speaksItAfterTheKind(
@@ -46,7 +46,7 @@ struct BudgetLinePresentationTests {
                 isSavingsWithdrawalIncome: false
             ) == nil
         )
-        #expect(label().contains("Mensuel"))
+        #expect(label().contains("Chaque mois"))
     }
 
     /// Only one rhythm has a glyph. The word is the whole of what a ponctuel line
@@ -181,14 +181,14 @@ struct BudgetLinePresentationTests {
         )
     }
 
-    @Test("an overspent prévision says by how much, in the ocre, and shows what was spent")
+    @Test("an overspent prévision says by how much, in the ocre, and keeps its forecast")
     func row_whenOverspent_statesTheOverrun() {
         let result = row(amount: 600, allocated: 664.20)
 
         #expect(result.subtitle == "64.20 au-delà du prévu")
         #expect(result.isOver)
         #expect(result.progress == 1)
-        #expect(result.amount == "664.20")
+        #expect(result.amount == "600")
     }
 
     @Test("a prévision being consumed says what is left and keeps its planned amount")
@@ -200,10 +200,10 @@ struct BudgetLinePresentationTests {
         #expect(result.amount == "120")
     }
 
-    @Test("an untouched line states its rhythm, then that it is pointed; an income keeps its +")
+    @Test("an untouched line states its rhythm alone, pointed or not; an income keeps its +")
     func row_whenUntouched_statesTheRhythm() {
-        #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Ponctuel")
-        #expect(row(amount: 6200, allocated: 0, kind: .income, isPointed: true).subtitle == "Mensuel · pointé")
+        #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Une fois")
+        #expect(row(amount: 6200, allocated: 0, kind: .income, isPointed: true).subtitle == "Chaque mois")
         #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200")
         #expect(row(amount: 80, allocated: 0).progress == nil)
     }

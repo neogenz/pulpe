@@ -89,8 +89,9 @@ struct SectionHeader: View {
     @ViewBuilder
     private var trailingAmountText: some View {
         if let trailingAmount {
+            // In the amounts' face, like the rows under it (V2 `.sec-h .amt`).
             Text(trailingAmount)
-                .font(PulpeTypography.bodyLarge)
+                .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
                 .contentTransition(.numericText())

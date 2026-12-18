@@ -18,9 +18,6 @@ struct BudgetDetailsView: View {
     @State var coordinator: BudgetDetailsCoordinator
     // Internal so the savings-withdrawal extension can read its screen state.
     @State var projector: BudgetDetailsProjector
-    /// Budget ids for which the "mois un peu juste" card was dismissed via
-    /// "Plus tard" (PUL-292), comma-joined. Non-private for the card extension.
-    @AppStorage(SavingsWithdrawalCardGate.storageKey) var dismissedWithdrawalBudgetIds = ""
     init(
         budgetId: String,
         budgetService: any BudgetServicing = BudgetService.shared,
@@ -92,10 +89,14 @@ struct BudgetDetailsView: View {
         }
         .trackScreen("BudgetDetails")
         .animation(DesignTokens.Animation.smoothEaseOut, value: screenState.content)
-        // Kept for the back button of pushed pages; the page states the month in its header.
+        // Kept for the back button of pushed pages; the bar shows the month and its period.
         .navigationTitle(screenState.monthYear.isEmpty ? "Budget" : screenState.monthYear)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                NavTitle(title: pageTitle, caption: periodRange)
+            }
+        }
         .task(id: screenState.budgetId) {
             coordinator.bind(
                 budgetListStore: budgetListStore,
@@ -151,10 +152,11 @@ struct BudgetDetailsView: View {
         .modifier(BudgetSidebarSelectionSync(budgetId: budgetId, coordinator: coordinator))
     }
 
-    /// The report as a row of Revenus, under "Tout" only: it is never a thing to point.
+    /// The report as a row of Revenus, under « À pointer » as under « Tout »: the top no longer
+    /// states it, so this row is the way to the month before. It is never a thing to point.
     private var sectionRollover: SectionRollover? {
         let screenState = projector.screenState
-        guard screenState.checkedFilter == .all,
+        guard screenState.checkedFilter != .over,
               let rollover = screenState.rollover, rollover.amount.rounded(2) != 0,
               let month = screenState.hero.month, let year = screenState.hero.year else { return nil }
         return SectionRollover(
@@ -174,38 +176,20 @@ struct BudgetDetailsView: View {
 
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: pageTitle, subtitle: periodSubtitle)
-                    .padding(.top, DesignTokens.Spacing.sm)
-
-                if upcomingReportMonth != nil {
-                    InfoBanner(.neutral, systemImage: "calendar", text: AppLocale.string("""
-                        Ce mois n'a pas commencé. Ses prévisions viennent de ton modèle : \
-                        ajuste-les dès maintenant si tu sais déjà ce qui change.
-                        """))
-                    .padding(.horizontal, DesignTokens.Spacing.lg)
-                    .padding(.top, DesignTokens.Spacing.lg)
-                }
-
                 BudgetDetailHero(
                     metrics: screenState.hero.metrics,
-                    rolloverAmount: screenState.rollover?.amount,
-                    onRolloverTap: screenState.rollover?.previousBudgetId.map { id in
-                        { router.present(.previousBudget(PreviousBudgetItem(id: id))) }
-                    },
+                    overrun: screenState.hero.overrun,
+                    note: heroNote,
+                    isUpcoming: upcomingReportMonth != nil,
                     onTapCalculation: { router.present(.realizedBalance) },
-                    projectedReportMonth: upcomingReportMonth
+                    onCover: coverWithSavings
                 )
                 .padding(.horizontal, DesignTokens.Spacing.lg)
-                .padding(.top, DesignTokens.Spacing.lg)
-
-                if let prefill = tightMonthCardPrefill {
-                    tightMonthCard(prefill: prefill)
-                        .padding(.top, DesignTokens.Spacing.lg)
-                }
+                .padding(.top, DesignTokens.HeroAmount.pageTopInset)
 
                 if upcomingReportMonth == nil {
                     BudgetTypeFilter(checked: checkedFilterBinding, counts: screenState.checkedCounts)
-                        .padding(.top, DesignTokens.Spacing.xl)
+                        .padding(.top, DesignTokens.Spacing.xxl)
                 }
 
                 if screenState.checkedFilter == .over, screenState.canCatchUp {
@@ -238,6 +222,7 @@ struct BudgetDetailsView: View {
                     BudgetMixedSection(
                         kind: section.kind,
                         items: section.items,
+                        free: section.free,
                         total: section.total + (section.kind == .income ? rollover?.amount ?? 0 : 0),
                         rollover: section.kind == .income ? rollover : nil,
                         // The page « + » notes a movement; these footers add a prévision.
@@ -251,7 +236,9 @@ struct BudgetDetailsView: View {
                         onTap: { line in
                             router.push(.lineDetail(lineId: line.id))
                         },
-                        onTogglePointed: { line in handlePointGesture(on: line) }
+                        onTogglePointed: { line in handlePointGesture(on: line) },
+                        onTapMovement: { router.present(.movement(lineId: nil, transactionId: $0.id)) },
+                        onToggleMovement: toggleTransaction
                     )
                 }
 
@@ -267,6 +254,15 @@ struct BudgetDetailsView: View {
                 }
 
                 movementLists
+
+                if upcomingReportMonth != nil {
+                    Text("Tu peux déjà pointer une prévision payée d'avance.")
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, DesignTokens.Spacing.xxxl)
+                        .padding(.top, DesignTokens.Spacing.tightGap)
+                }
 
                 Color.clear.frame(height: DesignTokens.Spacing.lg)
             }

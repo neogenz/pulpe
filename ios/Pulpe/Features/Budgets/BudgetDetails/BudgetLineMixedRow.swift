@@ -1,8 +1,8 @@
 import SwiftUI
 import TipKit
 
-/// One ledger row of the budget detail (V2 `row`): pointing ring, name over one fact, amount,
-/// chevron. Lives inside the section's grouped card; it carries no card of its own.
+/// One ledger row of the budget detail (V2 `row`): pointing ring, name over one fact, amount; no
+/// chevron, the whole row opens. Lives inside the section's grouped card; it carries no card of its own.
 /// The ring remains independently actionable.
 struct BudgetLineMixedRow: View {
     let line: BudgetLine
@@ -72,7 +72,7 @@ struct BudgetLineMixedRow: View {
     // MARK: - Body
 
     /// V2 `row`: the neutral ring points, the rest of the row opens. No kind colour, no
-    /// strikethrough: a pointed line keeps full ink and says "pointé" in its one fact.
+    /// strikethrough: a pointed line keeps full ink, the tick alone says it is pointed.
     var body: some View {
         let presentation = presentation
         // At accessibility sizes the amount goes under the name: beside it, a narrow screen
@@ -87,6 +87,7 @@ struct BudgetLineMixedRow: View {
                     onCompletionStateChange: { pointCompletionGate.isPending = $0 },
                     onToggle: handleTogglePointed
                 )
+                .padding(.horizontal, -DesignTokens.Checkbox.touchOverhang)
                 .popoverTip(showsCheckingTip ? ProductTips.checking : nil)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
@@ -100,7 +101,7 @@ struct BudgetLineMixedRow: View {
                         consumptionBar(progress: progress, isOver: presentation.isOver)
                     }
                     Text(presentation.subtitle)
-                        .font(PulpeTypography.captionRegular)
+                        .font(presentation.isOver ? PulpeTypography.captionSemibold : PulpeTypography.captionRegular)
                         .foregroundStyle(presentation.isOver ? Color.financialOverBudget : Color.textSecondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .truncationMode(.tail)
@@ -110,8 +111,6 @@ struct BudgetLineMixedRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !stacksAmount { amountText(presentation.amount).layoutPriority(1) }
-
-                RowChevron()
             }
             .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
@@ -151,12 +150,13 @@ struct BudgetLineMixedRow: View {
             .sensitiveAmount()
     }
 
-    /// Thin bar under the name of a prévision being consumed; ocre once it overflows.
+    /// Thin bar under the name of a prévision being consumed, in secondary ink (V2 `.meter`);
+    /// ocre once it overflows.
     private func consumptionBar(progress: Double, isOver: Bool) -> some View {
         ZStack(alignment: .leading) {
             Color.progressTrack.clipShape(.capsule)
             ProgressBarShape(progress: CGFloat(progress))
-                .fill(isOver ? Color.financialOverBudget : Color.textPrimary)
+                .fill(isOver ? Color.financialOverBudget : Color.textSecondary)
         }
         .frame(height: DesignTokens.ProgressBar.height)
         .padding(.vertical, DesignTokens.Spacing.xxs)

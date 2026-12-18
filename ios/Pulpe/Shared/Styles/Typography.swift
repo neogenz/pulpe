@@ -21,6 +21,18 @@ enum PulpeTypography {
     static let heroAmount = Font.custom("Poppins-ExtraBold", size: 52, relativeTo: .largeTitle).monospacedDigit()
     /// Currency suffix beside the hero figure: 0.42em, ink2, bold.
     static let heroCurrencySuffix = Font.custom("Poppins-Bold", size: 22, relativeTo: .largeTitle)
+    /// Units of the month's figure (Poppins 800, 60pt); its cents and currency below.
+    static let monthHeroUnits = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.unitsSize, relativeTo: .largeTitle
+    )
+    static let monthHeroCents = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.centsSize, relativeTo: .largeTitle
+    )
+    static let monthHeroCurrency = Font.custom(
+        "Poppins-Bold", size: DesignTokens.HeroAmount.currencySize, relativeTo: .largeTitle
+    )
+    /// Title of the month in the navigation bar (Poppins 600, 17pt).
+    static let navTitle = Font.custom("Poppins-SemiBold", size: 17, relativeTo: .headline)
     /// Big figure (Poppins 800, 36pt).
     static let bigAmount = Font.custom("Poppins-ExtraBold", size: 36, relativeTo: .largeTitle).monospacedDigit()
     static let bigCurrencySuffix = Font.custom("Poppins-Bold", size: 15, relativeTo: .largeTitle)
@@ -44,6 +56,8 @@ enum PulpeTypography {
     static let impactAmount = Font.custom("Poppins-Bold", size: 17, relativeTo: .body).monospacedDigit()
     /// Caption, 13pt minimum, in ink2.
     static let captionRegular: Font = .footnote
+    /// A caption that states an overrun (13pt semibold, in ochre).
+    static let captionSemibold: Font = .system(.footnote).weight(.semibold)
     /// Chip label and small button (15pt semibold).
     static let chipLabel: Font = .system(.subheadline).weight(.semibold)
     /// Banner text (15pt).

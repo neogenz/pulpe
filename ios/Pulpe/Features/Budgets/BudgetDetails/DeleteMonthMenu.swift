@@ -160,12 +160,19 @@ struct DeleteMonthMenu: ViewModifier {
         }
         .accessibilityIdentifier("budgetTrackingButton")
 
-        Picker(AppLocale.string("Afficher"), selection: typeFilter) {
+        // A menu drops a section's title when it holds an inline picker (iOS 27) but draws it over
+        // plain items: toggles give the same checkmark and keep « Afficher » over the choices.
+        Section(AppLocale.string("Afficher")) {
             ForEach(Self.kindOrder) { option in
-                Text(option == .all ? AppLocale.string("Tout voir") : option.label).tag(option)
+                Toggle(
+                    option == .all ? AppLocale.string("Tout voir") : option.label,
+                    isOn: Binding(
+                        get: { typeFilter.wrappedValue == option },
+                        set: { if $0 { typeFilter.wrappedValue = option } }
+                    )
+                )
             }
         }
-        .pickerStyle(.inline)
 
         Section {
             DeleteMenuButton(

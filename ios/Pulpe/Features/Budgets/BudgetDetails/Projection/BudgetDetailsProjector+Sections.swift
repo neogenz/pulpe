@@ -12,38 +12,64 @@ extension BudgetDetailsProjector {
         filtersStore: FiltersStore,
         syncStore: SyncStateStore,
         searchText: String,
-        consumptionByLineId: [String: BudgetFormulas.Consumption]
+        consumptionByLineId: [String: BudgetFormulas.Consumption],
+        free: [BudgetDetailsScreenState.FreeTransactionItem] = []
     ) -> [BudgetDetailsScreenState.Section] {
         let syncing = syncStore.syncingBudgetLineIds
-        var sections: [BudgetDetailsScreenState.Section] = []
+        var linesByKind: [TransactionKind: [BudgetLine]] = [:]
         let displayed = filtersStore.displayedSections(
             for: dataStore.budgetLines,
             consumptionByLineId: consumptionByLineId
         )
-        sections.reserveCapacity(displayed.count)
         for section in displayed {
-            let searchFiltered = filtersStore.filteredLines(
+            linesByKind[section.kind] = filtersStore.filteredLines(
                 section.items,
                 searchText: searchText,
                 transactions: dataStore.transactions
             )
-            guard !searchFiltered.isEmpty else { continue }
-            let items = searchFiltered.map { line in
+        }
+        let freeByKind = Dictionary(grouping: free) { $0.transaction.kind }
+        // The kind filter of the month menu hides an unplanned movement like a forecast.
+        let kinds: [TransactionKind] = [.income, .saving, .expense].filter { filtersStore.typeFilter.allows($0) }
+        // The report is a row of Revenus and the only way back to the month before: Revenus stays
+        // when everything in it is pointed, the report alone (« Dépassées » shows no report).
+        let keepsIncome = filtersStore.checkedFilter != .over
+            && (dataStore.rolloverInfo?.amount.rounded(2) ?? 0) != 0
+        return kinds.compactMap { kind in
+            let items = (linesByKind[kind] ?? []).map { line in
                 BudgetDetailsScreenState.LineItem(
                     line: line,
                     consumption: consumptionByLineId[line.id] ?? zeroConsumption(for: line),
                     isSyncing: syncing.contains(line.id)
                 )
             }
-            sections.append(
-                BudgetDetailsScreenState.Section(
-                    kind: section.kind,
-                    items: items,
-                    total: items.reduce(0) { $0 + max($1.line.amount, $1.consumption.allocated) }
-                )
+            let kindFree = freeByKind[kind] ?? []
+            guard !items.isEmpty || !kindFree.isEmpty || (kind == .income && keepsIncome) else { return nil }
+            let planned = items.reduce(Decimal(0)) { $0 + max($1.line.amount, $1.consumption.allocated) }
+            return BudgetDetailsScreenState.Section(
+                kind: kind,
+                items: items,
+                free: kindFree,
+                total: kindFree.reduce(planned) { $0 + $1.transaction.amount }
             )
         }
-        return sections
+    }
+
+    /// The « À pointer » and « Tout » counts take the unplanned movements too: they are rows of the
+    /// month like the forecasts, and a movement still to point is something left to do.
+    static func addingFreeMovements(
+        to counts: CheckedFilterCounts,
+        dataStore: BudgetDataStore,
+        typeFilter: BudgetLineKindFilter
+    ) -> CheckedFilterCounts {
+        let separatedFree = dataStore.separatedSections.flatMap(\.transactions).filter { $0.budgetLineId == nil }
+        let free = (dataStore.freeTransactions + separatedFree).filter { typeFilter.allows($0.kind) }
+        let unchecked = free.filter { $0.checkedAt == nil }.count
+        return CheckedFilterCounts(
+            unchecked: counts.unchecked + unchecked,
+            all: counts.all + free.count,
+            over: counts.over
+        )
     }
 
     static func makeFreeItems(

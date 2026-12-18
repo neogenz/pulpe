@@ -95,12 +95,14 @@ extension Decimal {
     }
 }
 
-private extension Decimal {
+extension Decimal {
     /// Signs are decided at the cent, like the figure they prefix: `-0.001` must not read `−0`.
     var isNegativeAtCent: Bool {
         rounded(2) < 0
     }
+}
 
+private extension Decimal {
     var signPrefix: String {
         rounded(2) > 0 ? "+" : ""
     }

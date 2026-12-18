@@ -27,7 +27,7 @@ struct SeparatedAccountSection: View {
             VStack(spacing: 0) {
                 ForEach(section.items) { item in
                     if item.id != section.items.first?.id {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        Divider()
                     }
                     BudgetLineMixedRow(
                         line: item.line,
@@ -45,7 +45,7 @@ struct SeparatedAccountSection: View {
                 }
                 ForEach(section.free) { item in
                     if !section.items.isEmpty || item.id != section.free.first?.id {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        Divider()
                     }
                     BudgetDetailsFreeTransactionRow(
                         transaction: item.transaction,

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Budget du mois : haut annoté et deux états de dépassement
@@ -29,8 +29,7 @@ status: pending
     │   │           │   └── BudgetDetailsProjector+Overrun.swift  ✅
     │   │           └── SavingsWithdrawal/
     │   │               ├── BudgetDetailsView+SavingsWithdrawalCard.swift  ✏️
-    │   │               ├── SavingsWithdrawalGate.swift  ✅
-    │   │               └── TightMonthCard.swift  ❌
+    │   │               └── SavingsWithdrawalGate.swift  ✅
     │   └── Shared/
     │       ├── Components/
     │       │   ├── TextHighlight.swift  ✅
@@ -44,7 +43,7 @@ status: pending
         ├── Features/
         │   └── Budgets/
         │       └── BudgetDetails/
-        │           ├── SavingsWithdrawalCardGateTests.swift  ✏️
+        │           ├── SavingsWithdrawalGateTests.swift  ✏️
         │           └── Projection/
         │               └── BudgetDetailsScreenStateProjectionTests.swift  ✏️
         └── Shared/
@@ -150,6 +149,24 @@ status: pending
 2. Retirer les trois textes propres à la carte supprimée (« Un mois un peu juste ? », « Tu peux couvrir ce mois avec ton épargne. », « Couvrir ce mois avec mon épargne ») après avoir vérifié qu'ils n'ont pas d'autre appel ; garder « Plus tard », utilisé ailleurs.
 3. Dans `ios/DESIGN.md`, réécrire la règle Hero Flat et la carte du héros du mois ; ajouter les règles du surlignage (un par écran, sur du texte) et des deux états de dépassement.
 
+### `6)` Écarts relevés sur les planches
+
+> Relevés en posant les captures de la phase 2 à côté des planches « Budget du mois », « prévisions dépassées », « à combler », « Mois-menu », « Mois-futur » et leurs versions sombres. La planche gagne ; les écarts laissés sont dits ici.
+
+1. Sous-titre d'une ligne : « Chaque mois » et « Une fois » (90 et 12 occurrences sur les planches), jamais « Mensuel » ni « Ponctuel ». Le libellé vient de `TransactionRecurrence.label` ; « Une fois » entre au catalogue avec son allemand, son anglais et son italien. Dans `AGENTS.md`, la règle de vocabulaire devient `fixed` → "Chaque mois" (web : "Mensuel") | `one_off` → "Une fois" (web : "Ponctuel"), mot pour mot comme la branche Android ; `pnpm test:lexicon` passe.
+2. Ligne pointée : son sous-titre seul, sans « · pointé » ; le libellé VoiceOver dit toujours « Pointé ».
+3. Chevrons : aucune ligne de prévision n'en porte (planches « Budget du mois », sept sur huit) ; la ligne de report garde le sien. « Mois-futur » en dessine un sur chaque ligne : écart dit, non suivi.
+4. Légende de la jauge sur une ligne à la taille de texte par défaut, carte blanche retirée.
+5. Jauge des deux états de dépassement, en clair et en sombre, réglée sur les planches sombres : le bout ocre (`#E5A33A` en sombre) touche le vert de la piste à 1.85:1, mais un filet de 2 points couleur du fond les sépare, comme sur la planche, et le dépassement se lit aussi en texte (compte ocre de « Dépassées », sous-titre ocre des lignes).
+6. Le surlignage couvre le nombre entier, centimes compris (`.mk` de la planche), pas la devise.
+7. La puce choisie des filtres du mois n'a pas de coche (planches du mois) ; les autres puces de l'app gardent la leur (planche « Mouvements »).
+8. Total d'une section en Poppins gras 16 en encre secondaire, comme les montants des lignes ; le changement vit dans `SectionHeader` et vaut pour tous ses écrans.
+9. Jauge d'une ligne : remplissage en encre secondaire (`.meter > i`), ocre une fois dépassée ; sous-titre de dépassement en semi-gras ocre.
+10. Pied d'une section : « Ajouter », VoiceOver « Ajouter une prévision à Revenus ».
+11. Un mouvement sans prévision est une ligne de la section de sa nature, sous-titre « Imprévu · date », compté dans le total de la section ; le bloc « Hors prévision » disparaît du mois.
+12. Légende du chiffre « Disponible à dépenser » en 15 points, comme la planche.
+13. Mois à venir : le bandeau « Ce mois n'a pas commencé… » laisse place à la phrase de pied « Tu peux déjà pointer une prévision payée d'avance. » (planche « Mois-futur »). Écart dit, non suivi : la planche range Dépenses avant Épargne, les planches du mois en cours font l'inverse.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -159,3 +176,4 @@ status: pending
 | 3    | Avec deux prévisions dépassées et un mois positif, l'écran ressemble à « Budget du mois · prévisions dépassées » et le chiffre reste surligné ; `BudgetDetailsArchitectureTests` passe |
 | 4    | Avec un mois négatif en cours, l'écran ressemble à « Budget du mois · à combler » et le bouton ouvre « Couvrir avec mon épargne » ; sur un mois passé négatif, pas de bouton |
 | 5    | En allemand, anglais et italien, aucun des nouveaux textes n'apparaît en français ; « Plus tard » s'affiche toujours sur la demande de notifications ; `ios/DESIGN.md` décrit le haut livré |
+| 6    | Sur les captures du mois en cours, des deux dépassements, du menu et du mois à venir, posées à côté de leur planche, en clair et en sombre : sous-titres « Chaque mois » et « Une fois », pas de « · pointé », pas de chevron sur les prévisions, légende d'une ligne, nombre surligné centimes compris, puce sans coche, totaux en Poppins, mouvements imprévus dans leur section, « Ajouter » en pied ; `pnpm test:lexicon` passe ; VoiceOver dit « Pointé » sur une ligne pointée ; chaque écart restant est nommé dans le commit |

@@ -59,6 +59,15 @@ struct HeroContrastTests {
         assertPairs([tick])
     }
 
+    /// The highlighted figure is read through the highlighter: ink on the green band.
+    @Test func inkClearsAAOnHighlight() {
+        let figure = Pair(
+            name: "textPrimary on highlight",
+            foreground: .textPrimary, background: .highlight, floor: Self.textFloor
+        )
+        assertPairs([figure])
+    }
+
     private func assertPairs(_ pairs: [Pair], schemes: [UIUserInterfaceStyle] = schemes) {
         for scheme in schemes {
             for pair in pairs {

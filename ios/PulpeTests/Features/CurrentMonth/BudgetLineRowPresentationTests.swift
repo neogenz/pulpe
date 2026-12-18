@@ -53,7 +53,7 @@ struct BudgetLineRowPresentationTests {
         #expect(text?.hasPrefix("sur ") == true)
     }
 
-    /// Ponctuel is the case that matters: with no sentence and no `repeat` glyph either,
+    /// « Une fois » is the case that matters: with no sentence and no `repeat` glyph either,
     /// the tertiary line has nothing at all to draw, and the row must drop it rather than
     /// keep an empty one — the `VStack` pads an empty child on both sides.
     @Test(

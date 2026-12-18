@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Template Line Row
 
 /// One ledger row of the template detail (V2 `row`): the name, a words-only subtitle
-/// (« Mensuel », the linked goal, the tag count) and the amount in ink, no icon.
+/// (« Chaque mois », the linked goal, the tag count) and the amount in ink, no icon.
 struct TemplateLineRow: View {
     let line: TemplateLine
     let tagNamesById: [String: String]

@@ -1,69 +1,100 @@
 import SwiftUI
 
-/// Budget month hero (V2 `Budget-mois`): a white card on the light page.
+/// Budget month hero (V2 `Budget-mois`), flat on the paper: a note on the time left, the figure
+/// left to spend, to the cent and highlighted, its label beside « Le calcul », then the two-tone
+/// gauge and its one-line legend.
 ///
-/// What is left to spend, to the cent (Stable Amount rule), the report it already includes,
-/// then where the month's money goes: one split bar (Dépenses / Épargne / Disponible) and its
-/// three-column legend. « Le calcul » opens the detail of the figure.
+/// A month whose figure is negative (V2 `Budget-mois · à combler`) writes it in ochre with its
+/// minus, without highlight or note, under « À combler », and offers to cover it from savings.
 struct BudgetDetailHero: View {
     let metrics: BudgetFormulas.Metrics
-    var rolloverAmount: Decimal?
-    var onRolloverTap: (() -> Void)?
+    /// Expenses already beyond their forecast: the end of the gauge's ink turns ochre.
+    var overrun: Decimal = 0
+    /// « pour 21 jours », « dans 22 jours »; nil on a past month.
+    var note: String?
+    /// The month has not started: its figure is a projection.
+    var isUpcoming = false
     var onTapCalculation: () -> Void = {}
-    /// The previous month, when this one has not started: the figure is a projection and
-    /// its report an estimate.
-    var projectedReportMonth: Int?
+    /// Offers to cover a short month from savings; nil hides the button.
+    var onCover: (() -> Void)?
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var tapTrigger = false
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
-
-    /// Gate on the value rounded to the cent, the display precision, not `!= 0`: a
-    /// sub-cent residual rollover would otherwise render "0".
-    private var roundedRollover: Decimal? {
-        guard let rolloverAmount, rolloverAmount.rounded(2) != 0 else { return nil }
-        return rolloverAmount.rounded(2)
-    }
+    private var isShort: Bool { metrics.remaining.isNegativeAtCent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                headerRow
-                figure
-                if let roundedRollover {
-                    rolloverLine(amount: roundedRollover)
-                }
-            }
-
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            figure
+            captionRow
             // Savings are counted inside `totalExpenses`: the expense part is what is left of it.
             AvailableSplit(
                 expenses: metrics.totalExpenses - metrics.totalSavings,
                 savings: metrics.totalSavings,
                 available: metrics.remaining,
-                currency: currency
+                currency: currency,
+                overrun: overrun
             )
+            if let onCover, isShort {
+                // Full width like the board; the small style alone hugs its label.
+                Button(action: onCover) {
+                    Text(AppLocale.string("Couvrir avec mon épargne")).frame(maxWidth: .infinity)
+                }
+                .secondaryButtonStyle(size: .small)
+                    .padding(.top, DesignTokens.Spacing.xxs)
+                    .accessibilityIdentifier("budgetCoverWithSavingsButton")
+            }
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
+    }
+
+    /// The note leans over the page's top margin, its arrow beside the figure. At accessibility
+    /// sizes the figure fills the row, so the note takes a line of its own and loses its arrow.
+    @ViewBuilder
+    private var figure: some View {
+        let amount = HeroAmount(
+            amount: metrics.remaining,
+            currency: currency,
+            isHighlighted: true,
+            accessibilityIdentifier: "budgetDetailHeroAmount"
+        )
+        if let note, !isShort {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
+                    HandNote(text: note)
+                    amount
+                }
+            } else {
+                amount.overlay(alignment: .topTrailing) {
+                    HandNote(text: note, showsArrow: true)
+                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
+                        .offset(y: -DesignTokens.HandMarks.noteLift)
+                }
+            }
+        } else {
+            amount
+        }
+    }
+
+    private var caption: LocalizedStringKey {
+        if isShort { return "À combler" }
+        return isUpcoming ? "Disponible prévu" : "Disponible à dépenser"
     }
 
     /// Label and link side by side, or the link under the label at accessibility sizes, where
     /// sharing the line broke the label mid-word on a narrow screen (folded iPhone Duo).
-    private var headerRow: some View {
+    private var captionRow: some View {
         let stacks = dynamicTypeSize.isAccessibilitySize
         let layout = stacks
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md))
         return layout {
-            let eyebrow: LocalizedStringKey = projectedReportMonth == nil
-                ? "Disponible à dépenser"
-                : "Disponible à dépenser prévu"
-            Text(eyebrow)
-                .font(PulpeTypography.labelMedium)
+            Text(caption)
+                .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.textSecondary)
             if !stacks { Spacer(minLength: DesignTokens.Spacing.sm) }
             Button {
@@ -84,52 +115,6 @@ struct BudgetDetailHero: View {
             .accessibilityHint("Ouvrir le détail du calcul")
             .accessibilityIdentifier("budgetCalculationLink")
         }
-    }
-
-    private var figure: some View {
-        (Text(verbatim: metrics.remaining.asAmount(for: currency))
-            .font(PulpeTypography.heroAmount)
-            .tracking(DesignTokens.Tracking.hero)
-            + Text(verbatim: " \(currency.symbol)")
-            .font(PulpeTypography.heroCurrencySuffix)
-            .foregroundStyle(Color.textTertiary))
-            .monospacedDigit()
-            .minimumScaleFactor(DesignTokens.TextScale.floor)
-            .lineLimit(1)
-            // Ocre only when the month is over its plan.
-            .foregroundStyle(metrics.remaining < 0 ? Color.financialOverBudget : Color.textPrimary)
-            .contentTransition(.numericText())
-            .sensitiveAmount()
-            .accessibilityIdentifier("budgetDetailHeroAmount")
-    }
-
-    @ViewBuilder
-    private func rolloverLine(amount: Decimal) -> some View {
-        let label = Text(projectedReportMonth.map {
-            AppLocale.string(
-                "Avec le report de \(Formatters.monthNameInText(for: $0)), estimé à \(amount.asAmount(for: currency))"
-            )
-        } ?? AppLocale.string("Report de \(amount.asAmount(for: currency)) inclus"))
-            .monospacedDigit()
-            .sensitiveAmount()
-        if let onRolloverTap {
-            // Styled like « Le calcul › »: in grey with no chevron it read as a caption.
-            Button(action: onRolloverTap) {
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xxs) {
-                    label
-                    Image(systemName: "chevron.right").font(PulpeTypography.metricLabel)
-                }
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.pulpePrimary)
-            }
-            // 44pt hit area without growing the stack (swiftui-hit-areas.md).
-            .expandedTapArea()
-            .plainPressedButtonStyle()
-            .accessibilityAction(named: "Voir le budget précédent", onRolloverTap)
-        } else {
-            label
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textSecondary)
-        }
+        .frame(minHeight: DesignTokens.TapTarget.minimum)
     }
 }

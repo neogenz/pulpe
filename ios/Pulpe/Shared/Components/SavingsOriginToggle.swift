@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which savings an income is drawn from, once the user says it comes from savings.
-/// Copy is contractual: never "avance" nor "emprunt" (see `TightMonthCard`).
+/// Copy is contractual: never "avance" nor "emprunt" (PUL-292).
 enum SavingsOrigin: CaseIterable, Hashable {
     /// A definitive withdrawal from one goal (PUL-329).
     case goal

@@ -109,6 +109,8 @@ extension Color {
     static let handMark = Color(light: Color(hex: 0x0E3A1C), dark: Color(hex: 0xCFE8D6))
     /// What remains of the month on the two-tone gauge (#AAEC96 light, #3E8E52 dark).
     static let gaugeRemaining = Color(light: Color(hex: 0xAAEC96), dark: Color(hex: 0x3E8E52))
+    /// The highlighter pass behind the one figure a screen marks (#C2F3B5 light, #2E6B3C dark).
+    static let highlight = Color(light: Color(hex: 0xC2F3B5), dark: Color(hex: 0x2E6B3C))
 
     // MARK: - Destructive Colors (true red for irreversible actions)
 
