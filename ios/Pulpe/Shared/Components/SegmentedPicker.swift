@@ -67,7 +67,7 @@ struct SegmentedPicker<T: Hashable>: View {
                 selection = item
             }
         } label: {
-            itemLabel(item)
+            SegmentedPickerLabel(label: itemLabel(item), isSelected: isSelected)
                 .font(PulpeTypography.chipLabel)
                 .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
                 .lineLimit(isStacked ? nil : 1)
@@ -94,6 +94,24 @@ struct SegmentedPicker<T: Hashable>: View {
         .disabled(disabledOptions.contains(item))
         .opacity(disabledOptions.contains(item) ? DesignTokens.Opacity.disabled : 1)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A check marks the chosen option without relying on colour, as on the web's toggles. Its place
+/// is kept on every segment, so a label neither moves nor shrinks when the choice changes.
+struct SegmentedPickerLabel: View {
+    let label: Text
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+            Image(systemName: "checkmark")
+                .imageScale(.small)
+                .opacity(isSelected ? 1 : 0)
+                // VoiceOver already reads the segment as selected.
+                .accessibilityHidden(true)
+            label
+        }
     }
 }
 
