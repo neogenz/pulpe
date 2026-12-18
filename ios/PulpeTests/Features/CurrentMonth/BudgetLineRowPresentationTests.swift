@@ -89,3 +89,31 @@ struct BudgetLineRowPresentationTests {
         )
     }
 }
+
+@Suite("Budget line counterpart")
+struct BudgetLineCounterpartTests {
+    private static let assets = [
+        "own": TestDataFactory.makeAsset(id: "own", name: "Pilier 3a"),
+        "owe": TestDataFactory.makeAsset(id: "owe", name: "Crédit auto", direction: .owe),
+    ]
+
+    private func counterpart(kind: TransactionKind, assetId: String?, hasGoalFact: Bool = false) -> String? {
+        var line = TestDataFactory.createBudgetLine(kind: kind)
+        line.assetId = assetId
+        return BudgetLineCounterpart.of(line: line, assetsById: Self.assets, hasGoalFact: hasGoalFact)?.text
+    }
+
+    @Test("the label follows the kind and the side of the linked account")
+    func labelFollowsKindAndSide() {
+        #expect(counterpart(kind: .saving, assetId: "own") == "\(AppLocale.string("Versée sur")) · Pilier 3a")
+        #expect(counterpart(kind: .expense, assetId: "owe") == "\(AppLocale.string("Dette remboursée")) · Crédit auto")
+        #expect(counterpart(kind: .income, assetId: "own") == "\(AppLocale.string("Pris sur")) · Pilier 3a")
+    }
+
+    @Test("nothing without a found account, nor when a goal fills the fact")
+    func absentWhenUnlinkedOrGoalFact() {
+        #expect(counterpart(kind: .saving, assetId: nil) == nil)
+        #expect(counterpart(kind: .saving, assetId: "missing") == nil)
+        #expect(counterpart(kind: .saving, assetId: "own", hasGoalFact: true) == nil)
+    }
+}

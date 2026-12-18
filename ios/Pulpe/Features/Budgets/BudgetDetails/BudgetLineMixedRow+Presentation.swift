@@ -2,6 +2,22 @@ import SwiftUI
 
 // MARK: - What the row says (V2 `row`)
 
+/// The account of Mon patrimoine a prévision moves money to or from, named on its row: « Versée sur · Pilier 3a ».
+struct BudgetLineCounterpart: Equatable {
+    let label: String
+    let name: String
+
+    var text: String { "\(label) · \(name)" }
+
+    /// `nil` without a linked account found, and when a goal already fills the row's fact.
+    static func of(line: BudgetLine, assetsById: [String: Asset], hasGoalFact: Bool) -> Self? {
+        guard !hasGoalFact, let asset = line.assetId.flatMap({ assetsById[$0] }) else { return nil }
+        if line.kind == .income { return Self(label: AppLocale.string("Pris sur"), name: asset.name) }
+        let label = asset.direction == .owe ? AppLocale.string("Dette remboursée") : AppLocale.string("Versée sur")
+        return Self(label: label, name: asset.name)
+    }
+}
+
 /// One fact under the name, the figure on the right, and a thin bar for a prévision that is
 /// being consumed. Pure, so the rules read without standing a view up.
 struct BudgetLineRowPresentation: Equatable {

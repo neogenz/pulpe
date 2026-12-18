@@ -54,6 +54,11 @@ struct BudgetDetailsView: View {
         return names
     }
 
+    /// Every account of Mon patrimoine by id, so a prévision names the one it is linked to.
+    var assetsById: [String: Asset] {
+        Dictionary(uniqueKeysWithValues: (assetStore.netWorth?.assets ?? []).map { ($0.id, $0) })
+    }
+
     private var checkedFilterBinding: Binding<CheckedFilterOption> {
         let coord = coordinator
         return Binding(
@@ -245,6 +250,7 @@ struct BudgetDetailsView: View {
                         currency: userSettingsStore.currency,
                         goalNamesById: savingsGoalNamesById,
                         tagNamesById: tagStore.namesById,
+                        assetsById: assetsById,
                         savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
                         checkingTipLineId: screenState.checkingTipLineId,
                         onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
