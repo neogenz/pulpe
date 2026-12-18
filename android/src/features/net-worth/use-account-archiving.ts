@@ -29,19 +29,23 @@ export function useAccountArchiving(
     );
   }
 
+  // Writes are awaited rather than given `mutate` callbacks: TanStack skips those when another archiving started meanwhile.
   return {
     archive: (asset: Asset) => {
       const wasDefault = defaultAccountId === asset.id;
-      updateAsset.mutate(
-        { assetId: asset.id, changes: { archived: true } },
-        {
-          onError,
-          onSuccess: () => {
-            void invalidateUserSettings();
-            setArchived({ asset, wasDefault });
-          },
-        },
-      );
+      void (async () => {
+        try {
+          await updateAsset.mutateAsync({
+            assetId: asset.id,
+            changes: { archived: true },
+          });
+        } catch {
+          onError();
+          return;
+        }
+        void invalidateUserSettings();
+        setArchived({ asset, wasDefault });
+      })();
     },
     unarchive,
     notice: archived?.asset ?? null,
@@ -49,7 +53,6 @@ export function useAccountArchiving(
       if (archived === null) return;
       const { asset, wasDefault } = archived;
       setArchived(null);
-      // Awaited rather than in a `mutate` callback: TanStack skips those when another archiving started meanwhile.
       void (async () => {
         try {
           await updateAsset.mutateAsync({

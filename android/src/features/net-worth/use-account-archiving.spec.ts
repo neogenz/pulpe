@@ -18,11 +18,16 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
 const asset = { id: "a1", name: "Compte courant" } as Asset;
 const onError = jest.fn();
 
-/** Runs the success callback the screen handed to the last `mutate`. */
-const succeed = async () => {
-  const [, options] = mockUpdateAsset.mutate.mock.lastCall;
-  await act(async () => options.onSuccess());
-};
+/** Holds the next asset write until the returned function lands it. */
+function holdNextWrite() {
+  let land = () => {};
+  mockUpdateAsset.mutateAsync.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      land = resolve;
+    }),
+  );
+  return () => land();
+}
 
 beforeEach(() => {
   mockUpdateAsset.mutate.mockClear();
@@ -34,21 +39,32 @@ beforeEach(() => {
 it("archives, then names the archived account in the notice", async () => {
   const { result } = await renderHook(() => useAccountArchiving(null, onError));
 
+  const land = holdNextWrite();
+
   await act(async () => result.current.archive(asset));
   expect(result.current.notice).toBeNull();
-  await succeed();
+  await act(async () => land());
 
-  expect(mockUpdateAsset.mutate.mock.calls[0][0]).toEqual({
+  expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith({
     assetId: "a1",
     changes: { archived: true },
   });
   expect(result.current.notice).toBe(asset);
 });
 
+it("reports a failed archiving once, and shows no notice", async () => {
+  const { result } = await renderHook(() => useAccountArchiving(null, onError));
+  mockUpdateAsset.mutateAsync.mockRejectedValueOnce(new Error("offline"));
+
+  await act(async () => result.current.archive(asset));
+
+  expect(onError).toHaveBeenCalledTimes(1);
+  expect(result.current.notice).toBeNull();
+});
+
 it("gives the default role back when the archived default account is restored", async () => {
   const { result } = await renderHook(() => useAccountArchiving("a1", onError));
   await act(async () => result.current.archive(asset));
-  await succeed();
 
   await act(async () => result.current.undo());
 
@@ -65,7 +81,6 @@ it("gives the default role back when the archived default account is restored", 
 it("still gives the role back when another archiving starts before the restore lands", async () => {
   const { result } = await renderHook(() => useAccountArchiving("a1", onError));
   await act(async () => result.current.archive(asset));
-  await succeed();
   let land = () => {};
   mockUpdateAsset.mutateAsync.mockReturnValue(
     new Promise<void>((resolve) => {
@@ -86,7 +101,6 @@ it("still gives the role back when another archiving starts before the restore l
 it("reports a failed restore once, and leaves the default role alone", async () => {
   const { result } = await renderHook(() => useAccountArchiving("a1", onError));
   await act(async () => result.current.archive(asset));
-  await succeed();
   mockUpdateAsset.mutateAsync.mockRejectedValue(new Error("offline"));
 
   await act(async () => result.current.undo());
@@ -100,7 +114,6 @@ it("leaves the default role alone when the account was not the default", async (
     useAccountArchiving("other", onError),
   );
   await act(async () => result.current.archive(asset));
-  await succeed();
 
   await act(async () => result.current.undo());
 
