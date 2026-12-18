@@ -59,9 +59,11 @@ struct UpdateScene: View {
                     .contentTransition(.opacity)
             }
             Spacer(minLength: DesignTokens.Spacing.sm)
-            Text(verbatim: Sample.savingsLine.asAmount(for: currency))
+            Text(verbatim: Sample.savingsLine.asCurrency(currency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
         }
         .padding(DesignTokens.Spacing.md)
         .background(Color.sunk, in: shape)
@@ -112,12 +114,17 @@ struct UpdateScene: View {
             }
             .multilineTextAlignment(.center)
             .padding(.vertical, DesignTokens.Spacing.xs)
-            Wire(
-                shape: Fork(gap: Layout.cardGap),
-                isLit: timeline.isSettled,
-                animation: timeline.animation(at: Beat.fork)
-            )
-                .frame(height: DesignTokens.Spacing.xl)
+            // Two halves drawn from the centre, so the fork opens on both sides at once like the web's.
+            ZStack {
+                ForEach(Fork.Side.allCases, id: \.self) { side in
+                    Wire(
+                        shape: Fork(side: side, gap: Layout.cardGap),
+                        isLit: timeline.isSettled,
+                        animation: timeline.animation(at: Beat.fork)
+                    )
+                }
+            }
+            .frame(height: DesignTokens.Spacing.xl)
         }
     }
 
@@ -160,9 +167,11 @@ private struct AccountCard: View {
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
-            Text(verbatim: (timeline.isSettled ? after : before).asAmount(for: currency))
+            Text(verbatim: (timeline.isSettled ? after : before).asCurrency(currency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
                 .contentTransition(.numericText(countsDown: !isGain))
                 .animation(timeline.animation(at: Beat.balances), value: isPlaying)
             tag
@@ -244,21 +253,25 @@ private struct Stem: Shape {
     }
 }
 
-/// Splits toward the centres of two cards of equal width separated by `gap`.
+/// One half of the split toward the centre of a card, the two cards being of equal width separated by `gap`.
+/// It starts at the top centre, so trimming it opens the fork outward.
 private struct Fork: Shape {
+    enum Side: CaseIterable { case leading, trailing }
+
+    let side: Side
     let gap: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        let left = (rect.width - gap) / 4
-        let right = rect.width - left
+        let cardCentre = (rect.width - gap) / 4
+        let isLeading = side == .leading
+        let x = isLeading ? cardCentre : rect.width - cardCentre
         let radius = rect.height / 2
+        let bend = isLeading ? x + radius : x - radius
         return Path { path in
-            path.move(to: CGPoint(x: left, y: rect.maxY))
-            path.addLine(to: CGPoint(x: left, y: radius))
-            path.addQuadCurve(to: CGPoint(x: left + radius, y: 0), control: CGPoint(x: left, y: 0))
-            path.addLine(to: CGPoint(x: right - radius, y: 0))
-            path.addQuadCurve(to: CGPoint(x: right, y: radius), control: CGPoint(x: right, y: 0))
-            path.addLine(to: CGPoint(x: right, y: rect.maxY))
+            path.move(to: CGPoint(x: rect.midX, y: 0))
+            path.addLine(to: CGPoint(x: bend, y: 0))
+            path.addQuadCurve(to: CGPoint(x: x, y: radius), control: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: rect.maxY))
         }
     }
 }
