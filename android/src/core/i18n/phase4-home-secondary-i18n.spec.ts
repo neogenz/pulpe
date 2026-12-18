@@ -6,10 +6,10 @@ const { readFileSync } = jest.requireActual<{
 
 describe("phase 4 current-month secondary localization", () => {
   it.each([
-    ["fr", "Suivi du budget", "On te fait signe le jour de paie ?"],
-    ["en", "Budget tracking", "Shall we remind you on payday?"],
-    ["de", "Budgetverlauf", "Sollen wir dich am Zahltag erinnern?"],
-    ["it", "Andamento del budget", "Ti avvisiamo il giorno di paga?"],
+    ["fr", "Suivi du budget", "Je te fais signe ?"],
+    ["en", "Budget tracking", "Want a nudge?"],
+    ["de", "Budgetverlauf", "Soll ich mich melden?"],
+    ["it", "Andamento del budget", "Ti faccio un cenno?"],
   ])("serves secondary sheet copy in %s", (locale, tracking, reminder) => {
     i18n.locale = locale;
     expect(translate("home.realized.title")).toBe(tracking);

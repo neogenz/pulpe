@@ -13,6 +13,8 @@ interface FilterChipProps extends Omit<ChipProps, "mode" | "children"> {
   count?: number;
   /** Writes the count in ochre: what it counts went past its plan. */
   isCountOver?: boolean;
+  /** Marks the selected chip with a check, as a single-choice filter does on the boards. */
+  hasCheck?: boolean;
 }
 
 /**
@@ -21,8 +23,8 @@ interface FilterChipProps extends Omit<ChipProps, "mode" | "children"> {
  *
  * Idle, a white pill ringed by a hairline; selected, the pale green wash ringed
  * in the action green. The ring and the wash are the two signals, so the
- * selection survives a colour-blind eye and a dark theme alike; no check mark
- * takes room from the label.
+ * selection survives a colour-blind eye and a dark theme alike; a check mark
+ * is added only where a board draws one (`hasCheck`).
  */
 export function FilterChip({
   selected,
@@ -30,6 +32,7 @@ export function FilterChip({
   children,
   count,
   isCountOver = false,
+  hasCheck = false,
   ...rest
 }: FilterChipProps) {
   const theme = useTheme();
@@ -42,7 +45,7 @@ export function FilterChip({
     <Chip
       {...rest}
       selected={selected}
-      showSelectedCheck={false}
+      showSelectedCheck={hasCheck}
       mode="outlined"
       selectedColor={ink}
       textStyle={styles.label}

@@ -103,6 +103,23 @@ export function formatDayMonth(
   return `${ordinal} ${month}`;
 }
 
+/** `25 oct.`, with the same ordinal as `formatDayMonth` on the first. */
+export function formatDayMonthShort(
+  date: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const language = locale.slice(0, 2).toLowerCase();
+  const ordinal = FIRST_DAY_ORDINALS[language];
+  const short = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+  }).format(date);
+  // The first reads « 1er » in French and « 1º » in Italian.
+  return date.getDate() === 1 && ordinal !== undefined
+    ? short.replace(/^1(?=\D)/, ordinal)
+    : short;
+}
+
 const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
   fr: "1er",
   it: "1º",
@@ -117,13 +134,40 @@ export function formatRelativeDay(
   date: Date,
   now: Date,
   locale: string = DATE_LOCALE,
+  format: "long" | "short" = "long",
 ): string {
   const days = countDaysBetween(startOfDay(date), startOfDay(now));
   if (days === 0 || days === 1) {
     const language = locale.toLowerCase().split("-")[0];
     return (RELATIVE_DAY_LABELS[language] ?? RELATIVE_DAY_LABELS.fr)[days];
   }
-  return formatDayMonth(date, locale);
+  return format === "short"
+    ? formatDayMonthShort(date, locale)
+    : formatDayMonth(date, locale);
+}
+
+export function capitalizeFirst(text: string, locale: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+/**
+ * The heading of a day's group: `Aujourd'hui · 3 nov.`, `Hier · 2 nov.`, then
+ * the weekday, `Samedi 1er nov.`.
+ */
+export function formatDayHeading(
+  date: Date,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const short = formatDayMonthShort(date, locale);
+  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  if (days === 0 || days === 1) {
+    return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)} · ${short}`;
+  }
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
+    date,
+  );
+  return `${capitalizeFirst(weekday, locale)} ${short}`;
 }
 
 /**

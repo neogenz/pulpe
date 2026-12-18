@@ -2,28 +2,43 @@ import type { BalanceTrajectoryPoint as Point } from "pulpe-shared";
 
 import type { TrendedTrajectory } from "./current-month-view-model";
 
-export interface CaptionWidths {
-  row: number;
-  start: number;
-  today: number;
-  end: number;
+/** The area under the real stroke needs a stroke: two readings at least. */
+export function chartHasArea(trajectory: TrendedTrajectory): boolean {
+  return trajectory.real.length >= 2;
 }
 
+interface TodayLabelInput {
+  /** Of the plot, in dp. */
+  plotWidth: number;
+  plotHeight: number;
+  domain: [number, number];
+  totalDays: number;
+  dot: Point;
+  label: { width: number; height: number };
+}
+
+/** How far right of the dot the label starts, and how far above it ends. */
+const LABEL_OFFSET = { x: 16, y: 6 } as const;
+
 /**
- * Where the "today" caption starts, in the captions row under the plot. It is
- * centred on the marker's x — the same fraction of the row the canvas uses,
- * since the plot has no padding — and clamped so it never runs into the date
- * at either end. A row too narrow for all three keeps it beside the start.
+ * Where « aujourd'hui » sits: up and to the right of the dot, as the boards
+ * write it, pulled back inside the plot when the dot is near an edge.
  */
-export function todayCaptionLeft(
-  widths: CaptionWidths,
-  fraction: number,
-  gap: number,
-): number {
-  const centred = fraction * widths.row - widths.today / 2;
-  const min = widths.start + gap;
-  const max = widths.row - widths.end - gap - widths.today;
-  return Math.max(min, Math.min(centred, max));
+export function todayLabelPosition({
+  plotWidth,
+  plotHeight,
+  domain,
+  totalDays,
+  dot,
+  label,
+}: TodayLabelInput): { left: number; top: number } {
+  const [low, high] = domain;
+  const x = totalDays > 0 ? (dot.day / totalDays) * plotWidth : 0;
+  const y = ((high - dot.balance) / (high - low)) * plotHeight;
+  return {
+    left: Math.max(0, Math.min(x + LABEL_OFFSET.x, plotWidth - label.width)),
+    top: Math.max(0, y - label.height - LABEL_OFFSET.y),
+  };
 }
 
 /**

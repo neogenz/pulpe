@@ -1,17 +1,23 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
-import type { BudgetPeriodDates, SupportedCurrency } from "pulpe-shared";
+import type { SupportedCurrency } from "pulpe-shared";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { StateChip } from "@/core/ui/state-chip";
+import {
+  BRAND_TYPE,
+  ICON_SIZE,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 import { useCreateBudget } from "@/features/budgets/create-budget-mutation";
 import {
   useTemplateLines,
@@ -25,7 +31,6 @@ interface HomeNoBudgetViewProps {
   year: number;
   /** The lowercase name the button says: « Créer le budget de novembre ». */
   monthName: string;
-  period: BudgetPeriodDates;
   currency: SupportedCurrency;
 }
 
@@ -38,12 +43,11 @@ export function HomeNoBudgetView({
   month,
   year,
   monthName,
-  period,
   currency,
 }: HomeNoBudgetViewProps) {
   const theme = useTheme();
   const v2 = useV2Colors();
-  const { locale, t } = useTranslation();
+  const { t } = useTranslation();
   const templates = useTemplates();
   const create = useCreateBudget();
   const template =
@@ -57,16 +61,6 @@ export function HomeNoBudgetView({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text
-        variant="bodyLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("home.noBudget.period", {
-          start: formatDayMonth(period.startDate, locale),
-          end: formatDayMonth(period.endDate, locale),
-        })}
-      </Text>
-
       <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
         <View style={[styles.disc, { backgroundColor: v2.accentWash }]}>
           <MaterialCommunityIcons
@@ -76,17 +70,14 @@ export function HomeNoBudgetView({
           />
         </View>
         <Text
-          variant="titleLarge"
           accessibilityRole="header"
-          style={styles.centered}
+          style={[
+            BRAND_TYPE.sectionTitle,
+            styles.centered,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {t("home.states.emptyTitle")}
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}
-        >
-          {t("home.states.emptyHint")}
         </Text>
 
         {hasFailed ? (
@@ -104,12 +95,9 @@ export function HomeNoBudgetView({
             <View style={styles.row}>
               <Text variant="titleMedium">{template.name}</Text>
               {template.isDefault === true && (
-                <Text
-                  variant="labelLarge"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
+                <StateChip tint={theme.colors.onSurfaceVariant}>
                   {t("home.noBudget.default")}
-                </Text>
+                </StateChip>
               )}
             </View>
             {(
@@ -133,8 +121,17 @@ export function HomeNoBudgetView({
                 >
                   {t(`home.noBudget.${key}`)}
                 </Text>
-                <Text variant="titleMedium" style={styles.amount}>
-                  {formatCurrency(amount, currency)}
+                <Text
+                  accessibilityLabel={formatCurrency(amount, currency)}
+                  style={[
+                    key === "available"
+                      ? BRAND_TYPE.totalAmount
+                      : BRAND_TYPE.rowAmount,
+                    TABULAR_DIGITS,
+                    { color: theme.colors.onSurface },
+                  ]}
+                >
+                  {formatAmount(amount, currency)}
                 </Text>
               </View>
             ))}
@@ -200,6 +197,5 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth },
-  amount: { fontVariant: ["tabular-nums"] },
   actions: { gap: SPACING.sm },
 });

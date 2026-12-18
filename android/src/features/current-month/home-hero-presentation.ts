@@ -60,6 +60,18 @@ export function heroPresentation({
 }
 
 /**
+ * The month's state sentence is said only while nothing else says it better:
+ * overrun forecasts open « À faire » and a short month is told by its ochre
+ * figure and its button.
+ */
+export function showsVerdict(
+  presentation: HeroPresentation,
+  overrunCount: number,
+): boolean {
+  return overrunCount === 0 && presentation.estimatedBalance >= 0;
+}
+
+/**
  * The one thing the chart cannot draw and the metrics cannot show: *when* the
  * month left its plan. The size of the gap is in `vs prévu` and its shape is in
  * the line, so repeating either here would waste the sentence.

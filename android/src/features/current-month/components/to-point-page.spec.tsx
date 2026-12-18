@@ -47,6 +47,10 @@ jest.mock("../use-pointing-notice", () => ({
 jest.mock("./reconcile-accounts-sheet", () => ({
   ReconcileAccountsSheet: () => null,
 }));
+jest.mock("./month-add-fab", () => ({
+  MONTH_FAB_CLEARANCE: 96,
+  MonthAddFab: () => null,
+}));
 jest.mock("./month-page", () => ({
   MonthPage: ({
     children,

@@ -34,14 +34,14 @@ Pulpe — the palette, the two zones, the hero's figure, tiles and verdict, the 
 its discs, the pointing circle, Poppins on titles and figures, the voice — is drawn the same here. How a
 screen is _operated_ is Android's, never a copy of UIKit:
 
-| iOS does                                                         | Android does                                                                                    |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The main act as a button in the content, `+` in a navigation bar | A FAB: extended where the act is the screen's purpose, a plus otherwise                         |
-| A chevron at the end of a row that opens something               | Nothing — the row ripples under the finger                                                      |
-| Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, `titleSmall` in the primary colour over settings |
-| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                        |
-| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives                                      |
-| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                                   |
+| iOS does                                                         | Android does                                                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The main act as a button in the content, `+` in a navigation bar | A FAB: extended where the act is the screen's purpose, a plus otherwise                                              |
+| A chevron at the end of a row that opens something               | A chevron where a board draws one (`hasChevron`): Mouvements, À pointer, « À faire »; the home's movements have none |
+| Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, `titleSmall` in the primary colour over settings                      |
+| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                                             |
+| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives                                                           |
+| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                                                        |
 
 When a question is "how does iOS do it", the answer is a reference for _what_ the screen says,
 never for _how_ the hand gets there.
@@ -77,9 +77,9 @@ no role for (`accentWash`, `accentInk`, `sunk`, `overWash`, `coral`, `pointRing`
 
 The Two-Zone Rule is `core/ui/hero.tsx`. Home, the budget list, budget detail and a savings goal
 open on a white hero card (`HeroZone`, radius `RADIUS.zone`) laid on the paper canvas, with the
-content (`ContentZone`) flat on the same canvas below it. The month's page is the exception: it
-has no card and no zone at all, its figure sits flat on the paper (see « The month's top »), and
-`HeroZone` stays for the screens whose redesign has not come yet. There is no coloured ground: the state
+content (`ContentZone`) flat on the same canvas below it. The month's page and the home are the
+exceptions: no card and no zone at all, the figure sits flat on the paper (see « The month's top »
+and « The home »), and `HeroZone` stays for the screens whose redesign has not come yet. There is no coloured ground: the state
 shows in the ink of the figure and its verdict (`HERO_COLORS`: positive, caution, deficit), never
 in a background. Templates, the goal list and settings have no dominant state and stay on the
 canvas with `ScreenAppBar` / `TabHeader`.
@@ -88,6 +88,20 @@ A hero is composed, never drawn: `HeroFigure` (eyebrow, Poppins figure, smaller 
 same line), `HeroTile`, `HeroProgress`, `HeroVerdict` (one sentence, its accent the only place the
 state shows, optionally ending in a named link). The status bar follows the scheme on every route
 (`RouteStatusBar`).
+
+## The home
+
+The home opens on paper under a centred `NavTitle` (the month, `Jour N sur M`, the eye and the
+account as round actions of `bar-actions.tsx`). Its figure is `HeroAmount size="home"`
+(Poppins ExtraBold 78, centred), « à dépenser d'ici le … » under it, then the verdict as one
+sentence whose key words sit on the highlight (`HighlightedSentence`: the catalog carries
+`<mark>…</mark>`, so a translation chooses its own words). The verdict goes quiet, and so does
+the rhythm line, while forecasts are overrun or the month is short; a short month turns the figure
+ochre and offers « Couvrir avec mon épargne ». The chart runs edge to edge: an area under the real
+stroke, a dotted trend to the month's end, the dot with « aujourd'hui » in hand writing, the two
+dates under the corners; on the first day it is the dot and the dotted line alone. The state sentence and the rhythm sentence under it (« À ce rythme… ») are one block, like the iOS home: it goes whole while forecasts are overrun or the month is short. « À faire »
+follows with its hand note and rows (overrun forecasts first, labels without sentences). The `+` is a
+round FAB without label, which « À pointer » and « Mouvements » carry too (`MonthAddFab`).
 
 ## The month's top
 
@@ -148,9 +162,9 @@ income's share of what is committed. One legend line sits under it — « 79 % e
 percentage when it does not fit (large text, long German words). The bar reads as one image,
 with the income first.
 
-A row that opens something carries no chevron: the disclosure mark is UIKit's table-view idiom,
-and a Material list says "tap me" with its ripple. A section's link is a Material text button.
-Two exceptions come from the boards: on a month still to come, where nothing can be pointed and
+A row carries a chevron only where a board draws one (`LedgerRow`/`PointRow` `hasChevron`: « À faire »,
+À pointer, Mouvements); elsewhere a Material list says "tap me" with its ripple. A section's link
+is a Material text button. Two further cases come from the boards: on a month still to come, where nothing can be pointed and
 every row opens its detail, each row carries a chevron; and the carry-over line, which opens the
 month it came from.
 
@@ -158,11 +172,11 @@ month it came from.
 
 A screen's main act is a floating action button, where an Android hand looks for it. The
 extended form — icon and label — is spent only where the act is what the screen is for:
-`Ajouter` on the home, `Noter un montant` on a line's page. Writing a budget, a goal or a
+`Noter un montant` on a line's page; the home's `+` is round and unlabelled, as its board draws it. Writing a budget, a goal or a
 model happens rarely and each empty state already names it, so those lists carry a plain
 plus. A budget's two ways to grow — a forecast or a loose operation — sit behind one
 `FAB.Group`. `fab-clearance.spec.ts` holds both rules: a screen with a FAB leaves
-`FAB_CLEARANCE` under its content, and only those two screens label theirs. On the four
+`FAB_CLEARANCE` under its content, and only the line page labels its own. On the four
 tabs the FAB steps aside while the list goes down and returns as soon as it goes up
 (`useFabOnScroll`), so it never sits on a section's link.
 

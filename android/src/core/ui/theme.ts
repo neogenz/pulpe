@@ -450,6 +450,24 @@ export const BRAND_TYPE = {
     fontSize: 20,
     lineHeight: 26,
   },
+  /** The pointed balance on « À pointer »: a figure under a label, not a hero. */
+  balanceFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -1.2,
+  },
+  balanceCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 20,
+    lineHeight: 28,
+    letterSpacing: -0.8,
+  },
+  balanceCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 15,
+    lineHeight: 20,
+  },
   /** The figure on a goal or month tile. */
   tileFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
@@ -469,6 +487,19 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 16,
     lineHeight: 22,
+  },
+  /** The sentence that says where the month stands, under the Home figure. */
+  verdict: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 20,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+  },
+  /** The total that closes a short table: heavier than the rows above it. */
+  totalAmount: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 18,
+    lineHeight: 24,
   },
   /** A figure in a legend or under a gauge. */
   legendFigure: {

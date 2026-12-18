@@ -75,3 +75,14 @@ it("grows with the system text size rather than clipping its label", async () =>
   expect(chipStyle(view)).toEqual(expect.objectContaining({ minHeight: 36 }));
   expect(chipStyle(view)).not.toHaveProperty("height");
 });
+
+it("draws a check on the selected chip only where a board asks for it", async () => {
+  const plain = await render(<FilterChip selected>Tout</FilterChip>);
+  const checked = await render(
+    <FilterChip selected hasCheck>
+      Tout
+    </FilterChip>,
+  );
+
+  expect(checked.toJSON()).not.toEqual(plain.toJSON());
+});

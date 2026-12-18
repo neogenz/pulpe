@@ -869,7 +869,6 @@
   },
   "home": {
     "accountAccessibility": "Il mio account",
-    "add": "Aggiungi",
     "addAccessibility": "Aggiungi un movimento",
     "checking": {
       "pointFailure": "Non è stato possibile segnare il movimento. Riprova.",
@@ -882,12 +881,12 @@
       "verdict": {
         "gain": "Ti resta più del previsto.",
         "gainDated": "Dal %{date} ti resta più del previsto.",
-        "onPlan": "Sei perfettamente in linea col piano.",
+        "onPlan": "Sei <mark>perfettamente in linea col piano</mark>.",
         "overrun": "Ti resta meno del previsto.",
         "overrunDated": "Dal %{date} ti resta meno del previsto."
       },
       "chart": {
-        "today": "Oggi",
+        "today": "oggi",
         "accessibility": {
           "plannedAvailable": "Disponibile previsto %{amount}.",
           "plannedEnd": "Previsto a fine periodo %{amount}.",
@@ -907,15 +906,13 @@
         "lessHidden": "Il %{date} ti resterà meno del previsto.",
         "moreHidden": "Il %{date} ti resterà più del previsto."
       },
-      "eyebrow": "Disponibile da spendere",
       "hideAmounts": "Nascondi gli importi",
       "showAmounts": "Mostra gli importi",
       "calculation": "Il calcolo",
       "calculationHint": "Apri il dettaglio del calcolo",
-      "fresh": {
-        "verdict": "Proprio come previsto.",
-        "tail": "Aggiungi le tue spese durante il mese: questa cifra si aggiorna subito."
-      }
+      "caption": "da spendere entro il %{date}",
+      "captionShort": "da colmare entro il %{date}",
+      "eyebrow": "Disponibile da spendere"
     },
     "recap": {
       "rowTitle": "%{month} è finito",
@@ -1147,10 +1144,10 @@
       }
     },
     "reminderPrime": {
-      "body": "Un promemoria al mese per spuntare le spese e vedere quanto hai a disposizione. Nient'altro — niente spam e puoi disattivarlo quando vuoi.",
+      "body": "Il lunedì mattina, il riepilogo della settimana. Il giorno di paga, il tuo nuovo mese.",
       "enable": "Attiva i promemoria",
       "later": "Più tardi",
-      "title": "Ti avvisiamo il giorno di paga?"
+      "title": "Ti faccio un cenno?"
     },
     "savingsDone": {
       "accessibility": "Risparmio mensile versato, %{amount}",
@@ -1159,12 +1156,11 @@
     },
     "states": {
       "createBudget": "Crea il budget di %{month}",
-      "emptyHint": "Parto dal tuo modello: aggiusti ciò che cambia ed è pronto.",
       "emptyTitle": "Nessun budget per questo mese",
       "loadErrorHint": "Riprova. Se il problema continua, controlla la connessione.",
       "loadErrorTitle": "Non è stato possibile caricare il tuo mese"
     },
-    "periodCaption": "Giorno %{day} di %{total} · fino al %{date}",
+    "periodCaption": "Giorno %{day} di %{total}",
     "todo": {
       "title": "Da fare",
       "toPoint": "%{count} da spuntare",
@@ -1172,14 +1168,13 @@
         "one": "%{count} movimento da spuntare",
         "other": "%{count} movimenti da spuntare"
       },
-      "toPointHint": "Spunta ciò che è già passato sul tuo conto.",
-      "driftOne": "%{name} è superato",
-      "driftTwo": "%{first} e %{second} sono superati",
-      "driftMany": "%{name} e altri %{count} sono superati",
-      "driftHint": "%{amount} oltre il previsto, da recuperare"
+      "hint": "parti da qui",
+      "drift": {
+        "one": "%{count} previsione superata",
+        "other": "%{count} previsioni superate"
+      }
     },
     "start": {
-      "title": "Per iniziare",
       "addTitle": "Aggiungi la tua prima spesa",
       "addHint": "Un caffè, un pieno, la spesa",
       "pointTitle": "Spunta ciò che è già passato",
@@ -1202,32 +1197,29 @@
       "filter": {
         "all": "Tutti",
         "unpointed": "Da spuntare",
-        "unplanned": "Fuori previsioni"
+        "unplanned": "Imprevisti"
       },
       "nothing": "Niente da mostrare qui.",
       "noMatch": "Nessun movimento corrisponde.",
       "unplanned": "Fuori previsioni",
       "saving": "Risparmio",
-      "pointed": "spuntato",
       "added": "Movimento aggiunto"
     },
     "toPoint": {
       "title": "Da spuntare",
-      "subtitle": "Spunta ciò che è già passato sul tuo conto.",
       "balance": "Il tuo saldo spuntato",
-      "compare": "Confronta con i miei conti",
+      "compare": "Confronta",
       "balanceHint": "Si muove a ogni spunta. Il tuo disponibile da spendere, invece, non cambia.",
       "remaining": "%{count} da spuntare",
       "forecasts": "Previsioni del mese",
-      "forecastsHint": "Spuntale appena l'addebito è passato",
       "done": "Tutto è spuntato.",
       "over": "%{amount} oltre il previsto",
       "left": "Restano %{amount}",
       "saving": "Risparmio · %{rhythm}",
-      "pointedNow": "spuntato ora"
+      "pointedNow": "ora"
     },
     "noBudget": {
-      "period": "Dal %{start} al %{end}",
+      "period": "%{start} al %{end}",
       "default": "Predefinito",
       "income": "Entrate",
       "expenses": "Spese previste",

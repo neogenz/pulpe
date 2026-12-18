@@ -2,7 +2,7 @@ import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { getBudgetPeriodDates } from "pulpe-shared";
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Button, FAB, Text, useTheme } from "react-native-paper";
+import { Button, FAB, useTheme } from "react-native-paper";
 
 import { usePushOnce } from "@/core/navigation/push-once";
 import { useShowTabRoot } from "@/core/navigation/tab-route";
@@ -16,18 +16,14 @@ import { dismissTip } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
+import { AccountAction, AmountsToggleAction } from "@/core/ui/bar-actions";
 import { formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
+import { formatDayMonthShort, formatMonthName } from "@/core/ui/date-format";
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
-import {
-  ContentZone,
-  HeroAppBar,
-  HeroAppBarAction,
-  HeroZone,
-} from "@/core/ui/hero";
+import { NavTitle } from "@/core/ui/nav-title";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { useHeroColors } from "@/core/ui/scheme-colors";
-import { FAB_CLEARANCE, SPACING } from "@/core/ui/theme";
+import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { Notice } from "@/core/ui/notice";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
@@ -36,6 +32,7 @@ import {
   useBudgetList,
 } from "@/features/budgets/budget-queries";
 import { hasAvailableMonth } from "@/features/budgets/available-months";
+import { shouldOfferWithdrawal } from "@/features/budget-details/savings-withdrawal/withdrawal-gate";
 import { latestMovements } from "@/features/current-month/activity-window";
 import { CalculationSheet } from "@/features/current-month/components/calculation-sheet";
 import { HomeNoBudgetView } from "@/features/current-month/components/home-no-budget-view";
@@ -168,17 +165,15 @@ export default function HomeScreen() {
   // The account lives in the bar, in every state: an empty or failed month
   // used to drop the header with it, and with it the only way to the
   // settings — sign out, pay day, the very setting that can empty a month.
-  const header = (
-    <HeroAppBar
+  // The eye only where there is an amount to hide.
+  const headerFor = (caption: string | undefined, hasAmounts: boolean) => (
+    <NavTitle
       title={monthName.charAt(0).toLocaleUpperCase(locale) + monthName.slice(1)}
+      caption={caption}
     >
-      <HeroAppBarAction
-        testID="home-account"
-        icon="account-circle-outline"
-        onPress={() => push("/settings")}
-        accessibilityLabel={t("home.accountAccessibility")}
-      />
-    </HeroAppBar>
+      {hasAmounts && <AmountsToggleAction />}
+      <AccountAction onPress={() => push("/settings")} />
+    </NavTitle>
   );
 
   function noticeMessage(current: HomeNotice | null): string {
@@ -293,14 +288,9 @@ export default function HomeScreen() {
         <View
           style={[styles.screen, { backgroundColor: theme.colors.background }]}
         >
-          {header}
+          {headerFor(undefined, false)}
           <ScrollView contentContainerStyle={styles.scroll}>
-            <HeroZone>
-              <HomeHeroSkeleton />
-            </HeroZone>
-            <ContentZone>
-              <View />
-            </ContentZone>
+            <HomeHeroSkeleton />
           </ScrollView>
         </View>
         {persistent}
@@ -314,7 +304,7 @@ export default function HomeScreen() {
         <View
           style={[styles.screen, { backgroundColor: theme.colors.background }]}
         >
-          {header}
+          {headerFor(undefined, false)}
           <PlaceholderScreen
             icon="cloud-off-outline"
             title={t("home.states.loadErrorTitle")}
@@ -336,12 +326,17 @@ export default function HomeScreen() {
         <View
           style={[styles.screen, { backgroundColor: theme.colors.background }]}
         >
-          {header}
+          {headerFor(
+            t("home.noBudget.period", {
+              start: formatDayMonthShort(period.startDate, locale),
+              end: formatDayMonthShort(period.endDate, locale),
+            }),
+            false,
+          )}
           <HomeNoBudgetView
             month={month}
             year={year}
             monthName={monthName}
-            period={period}
             currency={currentMonth.currency}
           />
         </View>
@@ -431,7 +426,7 @@ export default function HomeScreen() {
       <View
         style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        {header}
+        {headerFor(periodCaption(t, viewModel.periodProgress), true)}
         <ScrollView
           contentContainerStyle={styles.scroll}
           {...fab.scrollProps}
@@ -443,28 +438,27 @@ export default function HomeScreen() {
             />
           }
         >
-          <View style={[styles.caption, { backgroundColor: hero.surfaceTop }]}>
-            <Text variant="bodyMedium" style={{ color: hero.support }}>
-              {periodCaption(
-                t,
-                locale,
-                viewModel.periodProgress,
-                period.endDate,
-              )}
-            </Text>
-          </View>
-          <HeroZone>
-            <HomeHeroCard
-              presentation={presentation}
-              trajectory={viewModel.trajectory}
-              period={period}
-              currency={currency}
-              startsFresh={isFirstMonthStart}
-              onPressCalculation={() => setCalculationVisible(true)}
-            />
-          </HeroZone>
+          <HomeHeroCard
+            presentation={presentation}
+            trajectory={viewModel.trajectory}
+            period={period}
+            currency={currency}
+            overrunCount={viewModel.driftLines.length}
+            startsFresh={isFirstMonthStart}
+            onPressCalculation={() => setCalculationVisible(true)}
+            onCover={
+              currentMonth.budgetId !== null &&
+              shouldOfferWithdrawal({
+                available: viewModel.metrics.remaining,
+                viewedPeriod: { year, month },
+                payDayOfMonth: currentMonth.payDayOfMonth,
+              })
+                ? () => push(`/budget/${currentMonth.budgetId}?cover=1`)
+                : undefined
+            }
+          />
 
-          <ContentZone style={styles.content}>
+          <View style={styles.content}>
             {isFirstMonthStart ? (
               <HomeStartCard
                 uncheckedNames={[
@@ -490,7 +484,6 @@ export default function HomeScreen() {
                   uncheckedCount={viewModel.uncheckedCount}
                   uncheckedMovementCount={viewModel.uncheckedMovementCount}
                   drifts={viewModel.driftLines}
-                  driftTotal={viewModel.driftTotal}
                   currency={currency}
                   isPending={isPendingCheck}
                   onPoint={() => push("/to-point")}
@@ -566,7 +559,7 @@ export default function HomeScreen() {
                 {t("home.prepareNextMonth")}
               </Button>
             )}
-          </ContentZone>
+          </View>
         </ScrollView>
 
         {/* Recording an operation is what the app is opened for, so it is the
@@ -583,8 +576,8 @@ export default function HomeScreen() {
               testID="home-add-entry"
               visible={fab.isFabVisible}
               icon="plus"
-              label={t("home.add")}
-              style={styles.fab}
+              color={theme.colors.onPrimary}
+              style={[styles.fab, { backgroundColor: theme.colors.primary }]}
               onPress={() => setAddOpen(true)}
               accessibilityLabel={t("home.addAccessibility")}
             />
@@ -676,9 +669,18 @@ type HomeNotice =
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flexGrow: 1 },
-  caption: { paddingHorizontal: SPACING.md + SPACING.xs },
-  content: { paddingBottom: FAB_CLEARANCE },
+  content: {
+    gap: SPACING.lg,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.lg,
+    paddingBottom: FAB_CLEARANCE,
+  },
   checking: { gap: SPACING.md },
   prepare: { alignSelf: "center" },
-  fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
+  fab: {
+    position: "absolute",
+    right: SPACING.md,
+    bottom: SPACING.md,
+    borderRadius: RADIUS.full,
+  },
 });

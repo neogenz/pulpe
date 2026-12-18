@@ -7,10 +7,12 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
 import { useRipple } from "@/core/ui/ripple";
-import { EMPHASIS, RADIUS, ROW, SPACING } from "@/core/ui/theme";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { EMPHASIS, ICON_SIZE, RADIUS, ROW, SPACING } from "@/core/ui/theme";
 
 /** Between the disc, the text and the amount. */
 const ROW_GAP = SPACING.sm + SPACING.xs;
@@ -74,6 +76,8 @@ interface LedgerRowProps {
   subtitle?: ReactNode;
   /** The amount column. */
   trailing?: ReactNode;
+  /** The disclosure mark of a row that opens a page, as the boards draw it. */
+  hasChevron?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   /** Mid-request: the row steps back until the server answers. */
@@ -86,9 +90,8 @@ interface LedgerRowProps {
 }
 
 /**
- * A row that opens something says so the Android way: the whole row ripples
- * under the finger. No trailing chevron — that disclosure mark is UIKit's
- * table-view idiom, and a Material list leaves it out.
+ * A row that opens something ripples under the finger, and may carry the
+ * boards' chevron (`hasChevron`).
  */
 export function LedgerRow({
   leading,
@@ -96,6 +99,7 @@ export function LedgerRow({
   wrapsTitle = false,
   subtitle,
   trailing,
+  hasChevron = false,
   onPress,
   onLongPress,
   isPending = false,
@@ -106,6 +110,7 @@ export function LedgerRow({
 }: LedgerRowProps) {
   const theme = useTheme();
   const ripple = useRipple();
+  const v2 = useV2Colors();
 
   const body = (
     <>
@@ -132,6 +137,15 @@ export function LedgerRow({
       </View>
       {trailing !== undefined && (
         <View style={styles.trailing}>{trailing}</View>
+      )}
+      {hasChevron && (
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={ICON_SIZE.lg}
+          color={v2.ink3}
+          importantForAccessibility="no"
+          style={styles.chevron}
+        />
       )}
     </>
   );
@@ -191,6 +205,8 @@ const styles = StyleSheet.create({
   leading: { width: ROW.disc, alignItems: "center" },
   text: { flex: 1, gap: SPACING.xxs },
   trailing: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
+  // Pulled into the row's padding: the mark ends where the amounts above it end.
+  chevron: { marginRight: -SPACING.xs, marginLeft: -SPACING.sm },
   pending: { opacity: EMPHASIS.pending },
   segment: {
     marginHorizontal: SPACING.md,

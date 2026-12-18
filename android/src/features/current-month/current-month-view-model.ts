@@ -93,7 +93,6 @@ export interface TrendedTrajectory extends BalanceTrajectory {
 export interface CurrentMonthViewModel {
   metrics: ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
   driftLines: DriftLine[];
-  driftTotal: number;
   uncheckedCount: number;
   /** The part of `uncheckedCount` that is movements; the rest are forecasts. */
   uncheckedMovementCount: number;
@@ -208,10 +207,6 @@ export function buildCurrentMonthViewModel(
   return {
     metrics,
     driftLines,
-    driftTotal: driftLines.reduce(
-      (total, drift) => total - drift.consumption.available,
-      0,
-    ),
     uncheckedCount:
       countUnchecked(budgetLines, transactions) +
       separatedToPoint.reduce((sum, { items }) => sum + items.length, 0),

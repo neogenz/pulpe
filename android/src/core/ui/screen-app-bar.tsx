@@ -1,8 +1,18 @@
 import type { ReactNode } from "react";
-import { Appbar, useTheme } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Appbar, Text, useTheme } from "react-native-paper";
+
+import { BRAND_TYPE, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 
 interface ScreenAppBarProps {
   children: ReactNode;
+  /**
+   * The « grand titre » form of the boards: the bar keeps its actions alone and
+   * the title, in Poppins ExtraBold, opens the content under it.
+   */
+  largeTitle?: string;
+  /** One quiet line under the large title. */
+  caption?: string;
 }
 
 /**
@@ -19,16 +29,44 @@ interface ScreenAppBarProps {
  * `<Appbar.Header>` and seven wrote `<Appbar.Header mode="small"
  * elevated={false}>`, which are not the same bar. There is one now.
  */
-export function ScreenAppBar({ children }: ScreenAppBarProps) {
+export function ScreenAppBar({
+  children,
+  largeTitle,
+  caption,
+}: ScreenAppBarProps) {
   const theme = useTheme();
 
   return (
-    <Appbar.Header
-      mode="small"
-      elevated={false}
-      style={{ backgroundColor: theme.colors.background }}
-    >
-      {children}
-    </Appbar.Header>
+    <>
+      <Appbar.Header
+        mode="small"
+        elevated={false}
+        style={{ backgroundColor: theme.colors.background }}
+      >
+        {children}
+      </Appbar.Header>
+      {largeTitle !== undefined && (
+        <View style={styles.large}>
+          <Text
+            accessibilityRole="header"
+            style={[BRAND_TYPE.pageTitle, { color: theme.colors.onBackground }]}
+          >
+            {largeTitle}
+          </Text>
+          {caption !== undefined && (
+            <Text
+              variant="bodyLarge"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {caption}
+            </Text>
+          )}
+        </View>
+      )}
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  large: { paddingHorizontal: SCREEN_PADDING, paddingBottom: SPACING.sm },
+});

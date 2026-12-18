@@ -3,6 +3,7 @@ import { Button, Text, useTheme } from "react-native-paper";
 
 import {
   BRAND_TYPE,
+  LEGEND_LABEL,
   SPACING,
   TABULAR_DIGITS,
   TOUCH_TARGET,
@@ -16,6 +17,8 @@ interface SectionHeaderProps {
   subtitle?: string;
   /** The section's total, already formatted, aligned to the right of the title. */
   total?: string;
+  /** A quiet word at the right of the title: `3 à pointer`, `8`. */
+  caption?: string;
   /** Where the section leads, named — `Tout voir`. */
   link?: {
     label: string;
@@ -39,6 +42,7 @@ export function SectionHeader({
   count,
   subtitle,
   total,
+  caption,
   link,
 }: SectionHeaderProps) {
   const theme = useTheme();
@@ -84,6 +88,18 @@ export function SectionHeader({
           ]}
         >
           {total}
+        </Text>
+      )}
+      {caption !== undefined && (
+        <Text
+          style={[
+            LEGEND_LABEL,
+            TABULAR_DIGITS,
+            styles.total,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {caption}
         </Text>
       )}
       {link !== undefined && (

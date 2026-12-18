@@ -1,19 +1,14 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { HERO_COLORS } from "@/core/ui/theme";
+import { FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
 
 import type { HeroPresentation } from "../home-hero-presentation";
 import { HomeHeroCard } from "./home-hero-card";
 
-jest.mock("@shopify/react-native-skia", () => ({
-  Circle: () => null,
-  DashPathEffect: () => null,
-  Line: () => null,
-  vec: jest.fn(),
-}));
 jest.mock("victory-native", () => ({
   CartesianChart: () => null,
+  Area: () => null,
   Line: () => null,
 }));
 jest.mock("@/core/ui/haptics", () => ({
@@ -39,7 +34,10 @@ const presentation: HeroPresentation = {
 
 const trajectory = {
   landing: [{ day: 0, balance: 1000 }],
-  real: [{ day: 0, balance: 1000 }],
+  real: [
+    { day: 0, balance: 1000 },
+    { day: 12, balance: 900 },
+  ],
   plannedAvailable: 1000,
   driftDate: null,
   plannedOutflows: 800,
@@ -63,24 +61,32 @@ function renderHero(props: Partial<React.ComponentProps<typeof HomeHeroCard>>) {
       trajectory={trajectory}
       period={period}
       currency="CHF"
+      overrunCount={0}
       onPressCalculation={jest.fn()}
       {...props}
     />,
   );
 }
 
+async function layOutChart(view: Awaited<ReturnType<typeof renderHero>>) {
+  await fireEvent(view.getByRole("image"), "layout", {
+    nativeEvent: { layout: { width: 390, height: 150 } },
+  });
+}
+
 beforeEach(() => useAmountVisibility.setState({ areAmountsHidden: false }));
 
-it("shows the estimate, the verdict and the three chart captions", async () => {
+it("shows the estimate, what it is, the verdict, the rhythm and the chart's words", async () => {
   const onPressCalculation = jest.fn();
   const view = await renderHero({ onPressCalculation });
+  await layOutChart(view);
 
   // The figure keeps its centimes; the thousands separator is the locale's.
-  expect(view.getByText(/1.?240\.50/)).toBeTruthy();
-  expect(view.getByText("home.hero.eyebrow")).toBeTruthy();
+  expect(view.getByText(/1.?240/)).toBeTruthy();
+  expect(view.getByText(/^home\.hero\.caption:/)).toBeTruthy();
   expect(view.getByText(/^home\.hero\.verdict\.gain/)).toBeTruthy();
   expect(view.getByText(/^home\.hero\.rhythm\.pace:/)).toBeTruthy();
-  expect(view.getByText("25 juillet")).toBeTruthy();
+  expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
   expect(view.getByText("24 août")).toBeTruthy();
 
@@ -88,40 +94,69 @@ it("shows the estimate, the verdict and the three chart captions", async () => {
   expect(onPressCalculation).toHaveBeenCalledTimes(1);
 });
 
-it("hides and shows the amounts from the eye beside the eyebrow", async () => {
+it("leaves the eye to the bar: the card holds no control but its link", async () => {
   const view = await renderHero({});
 
-  await fireEvent.press(view.getByLabelText("home.hero.hideAmounts"));
-  expect(useAmountVisibility.getState().areAmountsHidden).toBe(true);
-  expect(view.getByLabelText("home.hero.showAmounts")).toBeTruthy();
+  expect(view.queryByLabelText("home.hero.hideAmounts")).toBeNull();
 });
 
-it("invites instead of judging on the first month, with no plot", async () => {
-  const view = await renderHero({ startsFresh: true });
+it("goes quiet while forecasts are overrun: « À faire » says it", async () => {
+  const view = await renderHero({ overrunCount: 2 });
 
-  expect(view.getByText(/^home\.hero\.fresh\.verdict/)).toBeTruthy();
-  expect(view.getByText(/home\.hero\.fresh\.tail/)).toBeTruthy();
-  expect(view.queryByText("home.hero.chart.today")).toBeNull();
+  expect(view.queryByText(/^home\.hero\.verdict/)).toBeNull();
+  expect(view.queryByText(/^home\.hero\.rhythm/)).toBeNull();
+  expect(view.getByText(/1.?240/)).toBeTruthy();
+});
+
+it("turns a short month ochre, drops the sentence and offers the savings", async () => {
+  const onCover = jest.fn();
+  const view = await renderHero({
+    presentation: {
+      ...presentation,
+      estimatedBalance: -71.5,
+      verdict: "overrun",
+      tone: "deficit",
+    },
+    onCover,
+  });
+
+  expect(view.getByText(/^home\.hero\.captionShort:/)).toBeTruthy();
+  expect(view.getByText(/71\.50/)).toHaveStyle({
+    color: FINANCIAL_COLORS.light.overBudget,
+  });
+  expect(view.queryByText(/^home\.hero\.verdict/)).toBeNull();
+
+  await fireEvent.press(view.getByText("budgets.actions.withdrawal.cover"));
+  expect(onCover).toHaveBeenCalledTimes(1);
+});
+
+it("says « pile sur ton plan » with its tag on the first month, chart included", async () => {
+  const view = await renderHero({ startsFresh: true });
+  await layOutChart(view);
+
+  expect(view.getByText(/^home\.hero\.verdict\.onPlan/)).toBeTruthy();
+  expect(view.queryByText(/home\.hero\.rhythm/)).toBeNull();
+  expect(view.getByText("home.hero.chart.today")).toBeTruthy();
 });
 
 it("keeps the captions while the amounts are masked", async () => {
   useAmountVisibility.setState({ areAmountsHidden: true });
   const view = await renderHero({});
+  await layOutChart(view);
 
   expect(view.queryByText(/1.?240/)).toBeNull();
   // The mask alone, like every other masked amount: no currency read out.
   expect(view.getByLabelText("•••")).toBeTruthy();
   expect(view.getByText(/^home\.hero\.rhythm\.moreHidden:/)).toBeTruthy();
-  expect(view.getByText("25 juillet")).toBeTruthy();
+  expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
 });
 
-it("reads the verdict bold in the accent and the rhythm tail in the support ink", async () => {
+it("reads the verdict in the accent and the rhythm tail in the support ink", async () => {
   const view = await renderHero({});
 
   expect(view.getByText(/^home\.hero\.verdict\.gain/)).toHaveStyle({
     color: HERO_COLORS.light.positive,
-    fontWeight: "700",
   });
   expect(view.getByText(/home\.hero\.rhythm\.pace:/)).toHaveStyle({
     color: HERO_COLORS.light.support,

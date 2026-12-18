@@ -869,7 +869,6 @@
   },
   "home": {
     "accountAccessibility": "Mon compte",
-    "add": "Ajouter",
     "addAccessibility": "Ajouter un mouvement",
     "checking": {
       "pointFailure": "Le pointage n'a pas été enregistré. Réessaie.",
@@ -882,12 +881,12 @@
       "verdict": {
         "gain": "Il te reste plus que prévu.",
         "gainDated": "Depuis le %{date}, il te reste plus que prévu.",
-        "onPlan": "Tu es pile sur ton plan.",
+        "onPlan": "Tu es <mark>pile sur ton plan</mark>.",
         "overrun": "Il te reste moins que prévu.",
         "overrunDated": "Depuis le %{date}, il te reste moins que prévu."
       },
       "chart": {
-        "today": "Aujourd’hui",
+        "today": "aujourd’hui",
         "accessibility": {
           "plannedAvailable": "Disponible prévu %{amount}.",
           "plannedEnd": "Prévu fin de période %{amount}.",
@@ -907,15 +906,13 @@
         "lessHidden": "Le %{date}, il te restera moins que prévu.",
         "moreHidden": "Le %{date}, il te restera plus que prévu."
       },
-      "eyebrow": "Disponible à dépenser",
       "hideAmounts": "Masquer les montants",
       "showAmounts": "Afficher les montants",
       "calculation": "Le calcul",
       "calculationHint": "Ouvrir le détail du calcul",
-      "fresh": {
-        "verdict": "Pile sur ton plan.",
-        "tail": "Ajoute tes dépenses au fil du mois : ce chiffre se met à jour aussitôt."
-      }
+      "caption": "à dépenser d’ici le %{date}",
+      "captionShort": "à combler d’ici le %{date}",
+      "eyebrow": "Disponible à dépenser"
     },
     "recap": {
       "rowTitle": "%{month} est terminé",
@@ -1147,10 +1144,10 @@
       }
     },
     "reminderPrime": {
-      "body": "Un rappel par mois pour pointer tes dépenses et voir ton disponible. C'est tout — jamais de spam, et tu coupes quand tu veux.",
+      "body": "Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois.",
       "enable": "Activer les rappels",
       "later": "Plus tard",
-      "title": "On te fait signe le jour de paie ?"
+      "title": "Je te fais signe ?"
     },
     "savingsDone": {
       "accessibility": "Épargne du mois versée, %{amount}",
@@ -1159,12 +1156,11 @@
     },
     "states": {
       "createBudget": "Créer le budget de %{month}",
-      "emptyHint": "Je pars de ton modèle : tu ajustes ce qui change, et c'est prêt.",
       "emptyTitle": "Pas encore de budget ce mois-ci",
       "loadErrorHint": "Réessaie — si ça persiste, vérifie ta connexion.",
       "loadErrorTitle": "On n'a pas pu charger ton mois"
     },
-    "periodCaption": "Jour %{day} sur %{total} · jusqu'au %{date}",
+    "periodCaption": "Jour %{day} sur %{total}",
     "todo": {
       "title": "À faire",
       "toPoint": "%{count} à pointer",
@@ -1172,14 +1168,13 @@
         "one": "%{count} mouvement à pointer",
         "other": "%{count} mouvements à pointer"
       },
-      "toPointHint": "Pointe ce qui est déjà passé sur ton compte.",
-      "driftOne": "%{name} dépasse",
-      "driftTwo": "%{first} et %{second} dépassent",
-      "driftMany": "%{name} et %{count} autres dépassent",
-      "driftHint": "%{amount} au-delà du prévu, à rattraper"
+      "hint": "commence par là",
+      "drift": {
+        "one": "%{count} prévision dépassée",
+        "other": "%{count} prévisions dépassées"
+      }
     },
     "start": {
-      "title": "Pour bien démarrer",
       "addTitle": "Ajoute ta première dépense",
       "addHint": "Un café, un plein, des courses",
       "pointTitle": "Pointe ce qui est déjà passé",
@@ -1202,32 +1197,29 @@
       "filter": {
         "all": "Tout",
         "unpointed": "À pointer",
-        "unplanned": "Hors prévision"
+        "unplanned": "Imprévus"
       },
       "nothing": "Rien à afficher ici.",
       "noMatch": "Aucun mouvement ne correspond.",
       "unplanned": "Hors prévision",
       "saving": "Épargne",
-      "pointed": "pointé",
       "added": "Mouvement ajouté"
     },
     "toPoint": {
       "title": "À pointer",
-      "subtitle": "Pointe ce qui est déjà passé sur ton compte.",
       "balance": "Ton solde pointé",
-      "compare": "Comparer avec mes comptes",
+      "compare": "Comparer",
       "balanceHint": "Il bouge à chaque pointage. Ton disponible à dépenser, lui, ne change pas.",
       "remaining": "%{count} à pointer",
       "forecasts": "Prévisions du mois",
-      "forecastsHint": "Pointe-les dès que le prélèvement est passé",
       "done": "Tout est pointé.",
       "over": "%{amount} au-delà du prévu",
       "left": "Reste %{amount}",
       "saving": "Épargne · %{rhythm}",
-      "pointedNow": "pointé à l'instant"
+      "pointedNow": "à l'instant"
     },
     "noBudget": {
-      "period": "Du %{start} au %{end}",
+      "period": "%{start} au %{end}",
       "default": "Par défaut",
       "income": "Revenus",
       "expenses": "Dépenses prévues",

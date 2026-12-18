@@ -2,11 +2,11 @@ import type { BudgetLine, Transaction } from "pulpe-shared";
 
 import {
   countMovements,
+  driftNames,
   driftTitle,
   filterMovements,
   isPointedNow,
   lineFact,
-  movementSubtitle,
   periodCaption,
   startSubtitle,
   toPointMovementFact,
@@ -31,12 +31,11 @@ function movement(id: string, rest: Partial<Transaction> = {}): Transaction {
   };
 }
 
-describe("driftTitle", () => {
-  it("names the worst two and counts the rest", () => {
-    expect(driftTitle(t, [])).toBe("");
-    expect(driftTitle(t, ["A"])).toContain("driftOne");
-    expect(driftTitle(t, ["A", "B"])).toContain("driftTwo");
-    expect(driftTitle(t, ["A", "B", "C", "D"])).toContain('"count":3');
+describe("drift row", () => {
+  it("counts the overruns and lists their names", () => {
+    expect(driftTitle(t, 3)).toBe('home.todo.drift:{"count":3}');
+    expect(driftNames(["Courses", "Sorties"])).toBe("Courses, Sorties");
+    expect(driftNames([])).toBe("");
   });
 });
 
@@ -84,40 +83,31 @@ describe("lineFact rhythm", () => {
 describe("movement wording", () => {
   const now = new Date("2026-08-11T12:00:00.000Z");
 
-  it("names the prévision, else « Hors prévision » even for a saving", () => {
+  it("names the prévision, else « Imprévu » even for a saving", () => {
     const saving = movement("s", { kind: "saving" });
 
-    expect(
-      toPointMovementFact(t, "fr-CH", saving, undefined, false, now),
-    ).toMatch(/^home\.movements\.unplanned · /);
+    expect(toPointMovementFact(t, "fr-CH", saving, undefined, false, now)).toBe(
+      "budgets.detail.row.unplanned · aujourd'hui",
+    );
     expect(toPointMovementFact(t, "fr-CH", saving, "Courses", true, now)).toBe(
-      "Courses · home.toPoint.pointedNow",
+      "Courses home.toPoint.pointedNow",
     );
   });
 
-  it("tells a pointed row from an unpointed one", () => {
-    expect(movementSubtitle(t, movement("a"), "Courses")).toBe("Courses");
-    expect(
-      movementSubtitle(
-        t,
-        movement("a", { checkedAt: "2026-08-11" }),
-        "Courses",
-      ),
-    ).toBe("Courses · home.movements.pointed");
-    expect(
-      movementSubtitle(t, movement("s", { kind: "saving" }), undefined),
-    ).toBe("home.movements.saving");
+  it("reads an older day as a short date", () => {
+    const older = movement("o", {
+      transactionDate: "2026-07-31T09:00:00.000Z",
+    });
+
+    expect(toPointMovementFact(t, "fr-CH", older, "Sorties", false, now)).toBe(
+      "Sorties · 31 juil.",
+    );
   });
 
-  it("captions the day of the period", () => {
-    expect(
-      periodCaption(
-        t,
-        "fr-CH",
-        { day: 10, totalDays: 31 },
-        new Date(2026, 10, 24),
-      ),
-    ).toContain('"day":10,"total":31');
+  it("captions the day of the period, without the end date", () => {
+    expect(periodCaption(t, { day: 10, totalDays: 31 })).toBe(
+      'home.periodCaption:{"day":10,"total":31}',
+    );
   });
 });
 

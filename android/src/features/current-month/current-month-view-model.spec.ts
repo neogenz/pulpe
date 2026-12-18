@@ -180,7 +180,6 @@ describe("drift", () => {
       "leisure",
       "groceries",
     ]);
-    expect(model.driftTotal).toBe(250);
   });
 
   // Dividing by a plan of zero reports 0 %, so the percentage cannot be the test.
@@ -191,7 +190,6 @@ describe("drift", () => {
     );
 
     expect(model.driftLines).toHaveLength(1);
-    expect(model.driftTotal).toBe(90);
   });
 
   it("leaves the carry-over line out of the drift", () => {

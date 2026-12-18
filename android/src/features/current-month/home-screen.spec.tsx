@@ -7,6 +7,7 @@ import {
   pendingReconcileResume,
 } from "@/features/current-month/reconcile-draft";
 
+const mockWithdrawal = { isOffered: false };
 const mockRefresh = jest.fn(async () => undefined);
 const mockCurrentMonth = { status: "loading" } as Record<string, unknown>;
 // Counted by the mocked sheet itself, so a remount cannot pass for the same
@@ -153,7 +154,47 @@ jest.mock("@/core/ui/action-button", () => {
     ),
   };
 });
-jest.mock("@/core/ui/theme", () => ({ SPACING: { md: 16 } }));
+jest.mock("@/core/ui/theme", () => ({
+  SPACING: { md: 16, lg: 24 },
+  RADIUS: { full: 999 },
+  FAB_CLEARANCE: 96,
+}));
+jest.mock("@/core/ui/nav-title", () => {
+  const { Text, View } = jest.requireActual("react-native");
+  return {
+    NavTitle: ({
+      title,
+      children,
+    }: {
+      title: string;
+      children?: React.ReactNode;
+    }) => (
+      <View>
+        <Text>{title}</Text>
+        {children}
+      </View>
+    ),
+  };
+});
+jest.mock("@/core/ui/bar-actions", () => {
+  const { Pressable } = jest.requireActual("react-native");
+  return {
+    AmountsToggleAction: ({ testID = "home-amounts-toggle" }) => (
+      <Pressable testID={testID} />
+    ),
+    AccountAction: ({
+      onPress,
+      testID = "home-account",
+    }: {
+      onPress: () => void;
+      testID?: string;
+    }) => <Pressable onPress={onPress} testID={testID} />,
+  };
+});
+jest.mock(
+  "@/features/budget-details/savings-withdrawal/withdrawal-gate",
+  () => ({ shouldOfferWithdrawal: () => mockWithdrawal.isOffered }),
+);
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),
 }));
@@ -231,12 +272,21 @@ jest.mock("@/features/current-month/components/home-hero-card", () => {
   return {
     HomeHeroCard: ({
       onPressCalculation,
+      onCover,
     }: {
       onPressCalculation: () => void;
+      onCover?: () => void;
     }) => (
-      <Pressable onPress={onPressCalculation}>
-        <Text>open-calculation</Text>
-      </Pressable>
+      <>
+        <Pressable onPress={onPressCalculation}>
+          <Text>open-calculation</Text>
+        </Pressable>
+        {onCover !== undefined && (
+          <Pressable onPress={onCover}>
+            <Text>cover-month</Text>
+          </Pressable>
+        )}
+      </>
     ),
   };
 });
@@ -434,7 +484,6 @@ function readyMonth() {
       plannedRemaining: 150,
       trajectory: [],
       driftLines: [],
-      driftTotal: 0,
       savings: { isComplete: false, totalRealized: 0 },
       uncheckedCount: 1,
       separatedToPoint: [],
@@ -448,6 +497,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(mockCurrentMonth, { status: "loading" });
   mockBudgets.data = [];
+  mockWithdrawal.isOffered = false;
   mockDeepLink.isAddExpenseRequested = false;
   Object.assign(mockReminders, { isVisible: false });
   Object.assign(mockSheetLifecycle, { mounts: 0, unmounts: 0 });
@@ -504,6 +554,23 @@ it.each(["loading", "failed", "empty"])(
     expect(router.push).toHaveBeenCalledWith("/settings");
   },
 );
+
+it("offers no cover button while the month holds", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  const view = await render(<HomeScreen />);
+
+  expect(view.queryByText("cover-month")).toBeNull();
+});
+
+it("offers to cover a short month and opens it with the savings sheet", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  mockWithdrawal.isOffered = true;
+  const view = await render(<HomeScreen />);
+
+  await fireEvent.press(view.getByText("cover-month"));
+
+  expect(router.push).toHaveBeenCalledWith("/budget/budget-1?cover=1");
+});
 
 it("opens addition from its action and a pending deep link", async () => {
   Object.assign(mockCurrentMonth, readyMonth());

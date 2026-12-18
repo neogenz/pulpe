@@ -37,3 +37,11 @@ it("sets the section's total at the right of its title", async () => {
     expect.objectContaining({ fontFamily: "Poppins-Bold", fontSize: 16 }),
   );
 });
+
+it("prints a quiet caption beside the title", async () => {
+  const view = await render(
+    <SectionHeader title="À pointer" caption="3 à pointer" />,
+  );
+
+  expect(view.getByText("3 à pointer")).toBeOnTheScreen();
+});

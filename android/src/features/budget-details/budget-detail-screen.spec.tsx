@@ -38,6 +38,7 @@ const mockPeriodsByYear = new Map<
 const mockUseBudgetPeriods = jest.fn((year: number | null) => ({
   data: year === null ? [] : (mockPeriodsByYear.get(year) ?? []),
 }));
+const mockParams: Record<string, string> = { id: "budget-1" };
 const mockToggle = {
   mutateAsync: jest.fn(async () => undefined),
   isPending: false,
@@ -48,7 +49,7 @@ jest.mock("expo-router", () => {
   const React = jest.requireActual("react");
   return {
     router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
-    useLocalSearchParams: () => ({ id: "budget-1" }),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect: () => void | (() => void)) =>
       React.useEffect(effect, [effect]),
   };
@@ -639,6 +640,8 @@ function readyDetails(): BudgetDetailsResponse["data"] {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams.id = "budget-1";
+  delete mockParams.cover;
   Object.assign(mockDetails, {
     data: undefined,
     isPending: false,
@@ -735,6 +738,21 @@ it("loads the previous-year neighbor when January opens directly", async () => {
   expect(view.getByText("month:budget-0")).toBeTruthy();
   expect(view.getByText("month:budget-1")).toBeTruthy();
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2025);
+});
+
+it("opens the savings sheet once when the home asks to cover the month", async () => {
+  mockParams.cover = "1";
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+
+  await waitFor(() => expect(view.getByText("withdrawal")).toBeTruthy());
+});
+
+it("opens no sheet on its own without the cover parameter", async () => {
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.queryByText("withdrawal")).toBeNull();
 });
 
 it("uses overlay handles for editing, metrics and rejected pointing", async () => {

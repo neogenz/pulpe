@@ -1,5 +1,8 @@
 import {
+  capitalizeFirst,
+  formatDayHeading,
   formatDayMonth,
+  formatDayMonthShort,
   formatInstantDay,
   formatIsoDate,
   formatMonthLabel,
@@ -115,6 +118,46 @@ describe("formatInstantDay", () => {
 
     expect(formatInstantDay(instant, "fr-CH")).toBe(
       formatIsoDate("2026-10-02", "fr-CH"),
+    );
+  });
+});
+
+describe("formatDayMonthShort", () => {
+  it("abbreviates the month and keeps the ordinal of the first", () => {
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "fr")).toBe("25 oct.");
+    expect(formatDayMonthShort(new Date(2026, 10, 1), "fr")).toBe("1er nov.");
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "en")).toBe("Oct 25");
+  });
+
+  it("puts the point after a German day and keeps the Italian ordinal", () => {
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "de")).toBe("25. Okt.");
+    expect(formatDayMonthShort(new Date(2026, 10, 1), "it")).toBe("1º nov");
+  });
+});
+
+describe("day headings", () => {
+  const now = new Date(2026, 10, 3, 12);
+
+  it.each([
+    ["fr", new Date(2026, 10, 3), "Aujourd'hui · 3 nov."],
+    ["fr", new Date(2026, 10, 2), "Hier · 2 nov."],
+    ["fr", new Date(2026, 10, 1), "Dimanche 1er nov."],
+    ["fr", new Date(2026, 9, 31), "Samedi 31 oct."],
+    ["en", new Date(2026, 10, 3), "Today · Nov 3"],
+  ])("writes %s %s as %s", (locale, date, expected) => {
+    expect(formatDayHeading(date, now, locale)).toBe(expected);
+  });
+
+  it("capitalises the first letter in the locale", () => {
+    expect(capitalizeFirst("hier", "fr")).toBe("Hier");
+  });
+
+  it("reads an older relative day as a short date on request", () => {
+    expect(formatRelativeDay(new Date(2026, 9, 25), now, "fr", "short")).toBe(
+      "25 oct.",
+    );
+    expect(formatRelativeDay(new Date(2026, 9, 25), now, "fr")).toBe(
+      "25 octobre",
     );
   });
 });

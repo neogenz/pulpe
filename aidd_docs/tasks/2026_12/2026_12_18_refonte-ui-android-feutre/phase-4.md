@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Accueil, « À pointer » et Mouvements
@@ -27,13 +27,24 @@ status: pending
         │   │       ├── fr.json  ✏️
         │   │       └── it.json  ✏️
         │   └── ui/
+        │       ├── bar-actions.spec.tsx  ✅
+        │       ├── bar-actions.tsx  ✅
+        │       ├── date-format.spec.ts  ✏️
+        │       ├── date-format.ts  ✏️
         │       ├── fab-clearance.spec.ts  ✏️
-        │       ├── hero.tsx  ✏️
+        │       ├── filter-chip.spec.tsx  ✏️
+        │       ├── filter-chip.tsx  ✏️
+        │       ├── hero-amount.tsx  ✏️
+        │       ├── ledger.tsx  ✏️
         │       ├── screen-app-bar.tsx  ✏️
+        │       ├── section-header.spec.tsx  ✏️
+        │       ├── section-header.tsx  ✏️
         │       ├── text-highlight.spec.tsx  ✏️
-        │       └── text-highlight.tsx  ✏️
+        │       ├── text-highlight.tsx  ✏️
+        │       └── theme.ts  ✏️
         └── features/
             └── current-month/
+                ├── balance-chart-scale.ts  ✏️
                 ├── home-hero-presentation.spec.ts  ✏️
                 ├── home-hero-presentation.ts  ✏️
                 ├── home-presentation.spec.ts  ✏️
@@ -49,13 +60,16 @@ status: pending
                     ├── home-no-budget-view.tsx  ✏️
                     ├── home-start-card.tsx  ✏️
                     ├── home-todo-card.tsx  ✏️
+                    ├── month-add-fab.tsx  ✅
+                    ├── month-add-fab.spec.tsx  ✅
                     ├── month-page.tsx  ✏️
+                    ├── movement-row.spec.tsx  ✅
                     ├── movement-row.tsx  ✏️
                     ├── movements-page.tsx  ✏️
                     ├── notification-prime-sheet.tsx  ✏️
-                    ├── recent-movements-section.tsx  ✏️
-                    ├── savings-done-card.tsx  ✏️
-                    ├── to-point-page.spec.tsx  ✏️
+                    ├── notification-prime-sheet.spec.tsx  ✅
+                    ├── point-row.spec.tsx  ✏️
+                    ├── point-row.tsx  ✏️
                     └── to-point-page.tsx  ✏️
 ```
 
@@ -175,6 +189,17 @@ status: pending
 3. Mettre à jour `home-screen.spec.tsx`, `home-presentation.spec.ts`, `to-point-page.spec.tsx` et les trois tests `phase4-home-*-i18n.spec.ts`.
 4. Dans `android/DESIGN.md`, réécrire la description de l'Accueil (chiffre centré sans carte, courbe bord à bord, « À faire ») et la règle du bouton d'ajout (rond, sans libellé).
 
+### `9)` Écarts relevés en comparant les planches au code
+
+> Ce que le plan ne disait pas et que les planches dessinent.
+
+1. Courbe (`Main`) : hauteur 150, aire `highlight` à 62 % d'opacité sous le trait réel qui s'arrête au point du jour, trait réel en encre plus épais, tendance en pointillé gris rond, point plein de rayon 4.5 sans halo, « aujourd'hui » à la main près du point, « 25 oct. » et « 24 nov. » dans la courbe, aux deux bouts.
+2. « À pointer » (`A-pointer`) : le solde pointé est à plat sur le papier (sans carte), son chiffre surligné avec la devise, l'ancien chiffre barré à côté ; « Comparer » court avec chevron ; plus de phrase sous la barre ; sections « Mouvements » (légende « 3 à pointer » à droite) et « Prévisions du mois » (compte à droite, plus de sous-titre) ; chevron en bout de ligne.
+3. Mouvements (`Mouvements`) : filtre « Imprévus » (et non « Hors prévision »), pastille « Imprévu » sous le nom d'un mouvement hors prévision, coche dans la pastille sélectionnée, chevron en bout de ligne, en-têtes de jour sans majuscule d'étiquette.
+4. Accueil sans budget (`Accueil-vide`) : la période sous le mois dans la barre (« 25 nov. au 24 déc. »), pas d'œil, carte avec disque, titre Poppins centré, tableau du modèle (libellés, montants Poppins), bouton « Créer le budget de décembre », lien « Partir d'un autre modèle ».
+5. Rappels (`Accueil-rappels`) : titre « Je te fais signe ? » et texte « Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois. », feuille du bas sans poignée (décision de plateforme).
+6. Dates : la période sous un titre de mois s'abrège comme les planches (« 25 nov. au 24 déc. »).
+
 ### `8)` Preuves et commit
 
 > Chaque planche de la phase a sa capture.
@@ -195,3 +220,4 @@ status: pending
 | 6    | Les captures ressemblent à `A-pointer` et `Mouvements`, grand titre Poppins compris ; `fab-clearance.spec.ts` passe |
 | 7    | `cd android && pnpm exec jest src/core/i18n src/features/current-month --coverage=false` passe ; `android/DESIGN.md` décrit l'Accueil livré |
 | 8    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les douze paires capture et planche existent ; les parcours `login-vault` et `add-operation` passent |
+| 9    | Les captures de la courbe, de `A-pointer`, de `Mouvements`, d'`Accueil-vide` et d'`Accueil-rappels` ne montrent plus l'écart décrit ; les specs de `to-point-page`, `movements-page` et de la courbe passent |

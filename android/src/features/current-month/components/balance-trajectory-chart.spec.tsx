@@ -4,7 +4,7 @@ import {
   fireGestureHandler,
   getByGestureTestId,
 } from "react-native-gesture-handler/jest-utils";
-import { todayCaptionLeft } from "../balance-chart-scale";
+import { chartHasArea, todayLabelPosition } from "../balance-chart-scale";
 import type { TrendedTrajectory } from "../current-month-view-model";
 import { BalanceTrajectoryChart } from "./balance-trajectory-chart";
 
@@ -13,9 +13,12 @@ jest.mock("@shopify/react-native-skia", () => ({
   DashPathEffect: () => null,
   Line: () => null,
   vec: jest.fn(),
+  Skia: { Path: { MakeFromSVGString: () => null } },
+  Path: () => null,
 }));
 jest.mock("victory-native", () => ({
   CartesianChart: () => null,
+  Area: () => null,
   Line: () => null,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -52,27 +55,25 @@ async function renderMeasured(today: number) {
     <BalanceTrajectoryChart
       trajectory={trajectory(today)}
       period={period}
-      accent="green"
       reading={null}
       accessibilityLabel="spoken trajectory"
     />,
   );
-  const todayCaption = view.getByTestId("chart-caption-today");
-  await fireEvent(todayCaption.parent as never, "layout", layout(300));
-  await fireEvent(view.getByText("25 juillet"), "layout", layout(60));
-  await fireEvent(todayCaption, "layout", layout(70));
-  await fireEvent(view.getByText("24 août"), "layout", layout(50));
+  await fireEvent(view.getByRole("image"), "layout", layout(300));
+  await fireEvent(
+    view.getByTestId("chart-caption-today"),
+    "layout",
+    layout(70),
+  );
   return view;
 }
 
-it("prints the period's first and last day and today under the plot", async () => {
+it("prints the period's two ends in short form and today beside the dot", async () => {
   const view = await renderMeasured(15);
 
-  expect(view.getByText("25 juillet")).toBeTruthy();
+  expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("24 août")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
-  // Centred on the marker: half the row minus half the caption.
-  expect(view.getByTestId("chart-caption-today")).toHaveStyle({ left: 115 });
 });
 
 it("exposes the label it is given on the image element", async () => {
@@ -84,19 +85,12 @@ it("exposes the label it is given on the image element", async () => {
   );
 });
 
-it("keeps the today caption clear of the start date on the first day", async () => {
-  const view = await renderMeasured(0);
-
-  expect(view.getByTestId("chart-caption-today")).toHaveStyle({ left: 68 });
-});
-
 it("reads the day under a held finger before it moves", async () => {
   const onScrub = jest.fn();
   const view = await render(
     <BalanceTrajectoryChart
       trajectory={trajectory(15)}
       period={period}
-      accent="green"
       reading={null}
       accessibilityLabel="spoken trajectory"
       onScrub={onScrub}
@@ -114,18 +108,44 @@ it("reads the day under a held finger before it moves", async () => {
   expect(onScrub.mock.calls).toEqual([[15], [null]]);
 });
 
-describe("todayCaptionLeft", () => {
-  const widths = { row: 300, start: 60, today: 70, end: 50 };
+describe("todayLabelPosition", () => {
+  const input = {
+    plotWidth: 300,
+    plotHeight: 150,
+    domain: [0, 100] as [number, number],
+    totalDays: 30,
+    dot: { day: 15, balance: 50 },
+    label: { width: 70, height: 20 },
+  };
 
-  it("centres on the marker when there is room", () => {
-    expect(todayCaptionLeft(widths, 0.5, 8)).toBe(115);
+  it("sits up and to the right of the dot", () => {
+    expect(todayLabelPosition(input)).toEqual({ left: 166, top: 49 });
   });
 
-  it("stops at the end date on the last day", () => {
-    expect(todayCaptionLeft(widths, 1, 8)).toBe(172);
+  it("is pulled back inside the plot near the right edge", () => {
+    expect(
+      todayLabelPosition({ ...input, dot: { day: 30, balance: 50 } }).left,
+    ).toBe(230);
   });
 
-  it("sits beside the start date when the row cannot hold all three", () => {
-    expect(todayCaptionLeft({ ...widths, row: 120 }, 0.5, 8)).toBe(68);
+  it("never rises above the plot", () => {
+    expect(
+      todayLabelPosition({ ...input, dot: { day: 15, balance: 100 } }).top,
+    ).toBe(0);
+  });
+});
+
+describe("chartHasArea", () => {
+  it("needs two real points: the first day draws a dot alone", () => {
+    expect(chartHasArea(trajectory(0))).toBe(false);
+    expect(
+      chartHasArea({
+        ...trajectory(5),
+        real: [
+          { day: 0, balance: 500 },
+          { day: 5, balance: 450 },
+        ],
+      }),
+    ).toBe(true);
   });
 });

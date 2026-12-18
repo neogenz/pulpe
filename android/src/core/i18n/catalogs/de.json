@@ -869,7 +869,6 @@
   },
   "home": {
     "accountAccessibility": "Mein Konto",
-    "add": "Hinzufügen",
     "addAccessibility": "Bewegung hinzufügen",
     "checking": {
       "pointFailure": "Der Eintrag konnte nicht abgehakt werden. Versuche es erneut.",
@@ -882,12 +881,12 @@
       "verdict": {
         "gain": "Dir bleibt mehr als geplant.",
         "gainDated": "Seit dem %{date} bleibt dir mehr als geplant.",
-        "onPlan": "Du bist genau auf Plan.",
+        "onPlan": "Du bist <mark>genau auf Plan</mark>.",
         "overrun": "Dir bleibt weniger als geplant.",
         "overrunDated": "Seit dem %{date} bleibt dir weniger als geplant."
       },
       "chart": {
-        "today": "Heute",
+        "today": "heute",
         "accessibility": {
           "plannedAvailable": "Geplant verfügbar %{amount}.",
           "plannedEnd": "Geplant zum Periodenende %{amount}.",
@@ -907,15 +906,13 @@
         "lessHidden": "Am %{date} bleibt dir weniger als geplant.",
         "moreHidden": "Am %{date} bleibt dir mehr als geplant."
       },
-      "eyebrow": "Verfügbar zum Ausgeben",
       "hideAmounts": "Beträge ausblenden",
       "showAmounts": "Beträge anzeigen",
       "calculation": "Die Rechnung",
       "calculationHint": "Rechendetails öffnen",
-      "fresh": {
-        "verdict": "Genau nach Plan.",
-        "tail": "Trag deine Ausgaben im Lauf des Monats ein: Diese Zahl aktualisiert sich sofort."
-      }
+      "caption": "zu verbrauchen bis zum %{date}",
+      "captionShort": "auszugleichen bis zum %{date}",
+      "eyebrow": "Verfügbar zum Ausgeben"
     },
     "recap": {
       "rowTitle": "%{month} ist vorbei",
@@ -1147,10 +1144,10 @@
       }
     },
     "reminderPrime": {
-      "body": "Eine Erinnerung pro Monat, um deine Ausgaben abzugleichen und deinen verfügbaren Betrag zu sehen. Mehr nicht — kein Spam, und du kannst sie jederzeit ausschalten.",
+      "body": "Am Montagmorgen die Wochenübersicht. Am Zahltag dein neuer Monat.",
       "enable": "Erinnerungen aktivieren",
       "later": "Später",
-      "title": "Sollen wir dich am Zahltag erinnern?"
+      "title": "Soll ich mich melden?"
     },
     "savingsDone": {
       "accessibility": "Monatliches Sparen überwiesen, %{amount}",
@@ -1159,12 +1156,11 @@
     },
     "states": {
       "createBudget": "Budget für %{month} erstellen",
-      "emptyHint": "Ich starte mit deiner Vorlage: Du passt an, was sich ändert, und fertig.",
       "emptyTitle": "Noch kein Budget für diesen Monat",
       "loadErrorHint": "Versuche es erneut. Falls es weiter nicht klappt, prüfe deine Verbindung.",
       "loadErrorTitle": "Dein Monat konnte nicht geladen werden"
     },
-    "periodCaption": "Tag %{day} von %{total} · bis %{date}",
+    "periodCaption": "Tag %{day} von %{total}",
     "todo": {
       "title": "Zu erledigen",
       "toPoint": "%{count} abzuhaken",
@@ -1172,14 +1168,13 @@
         "one": "%{count} Bewegung abzuhaken",
         "other": "%{count} Bewegungen abzuhaken"
       },
-      "toPointHint": "Hak ab, was schon auf deinem Konto durch ist.",
-      "driftOne": "%{name} ist überschritten",
-      "driftTwo": "%{first} und %{second} sind überschritten",
-      "driftMany": "%{name} und %{count} weitere sind überschritten",
-      "driftHint": "%{amount} über dem Plan, aufzuholen"
+      "hint": "fang hier an",
+      "drift": {
+        "one": "%{count} Planposition überschritten",
+        "other": "%{count} Planpositionen überschritten"
+      }
     },
     "start": {
-      "title": "Zum Einstieg",
       "addTitle": "Trag deine erste Ausgabe ein",
       "addHint": "Ein Kaffee, eine Tankfüllung, Einkäufe",
       "pointTitle": "Hak ab, was schon durch ist",
@@ -1202,32 +1197,29 @@
       "filter": {
         "all": "Alle",
         "unpointed": "Offen",
-        "unplanned": "Ausserhalb der Planung"
+        "unplanned": "Ungeplant"
       },
       "nothing": "Hier gibt es nichts anzuzeigen.",
       "noMatch": "Keine Bewegung passt.",
       "unplanned": "Ausserhalb der Planung",
       "saving": "Sparen",
-      "pointed": "abgehakt",
       "added": "Bewegung hinzugefügt"
     },
     "toPoint": {
       "title": "Offen",
-      "subtitle": "Hak ab, was schon auf deinem Konto durch ist.",
       "balance": "Dein abgehakter Saldo",
-      "compare": "Mit meinen Konten vergleichen",
+      "compare": "Vergleichen",
       "balanceHint": "Er ändert sich bei jedem Abhaken. Dein Verfügbares ändert sich nicht.",
       "remaining": "%{count} abzuhaken",
       "forecasts": "Planung des Monats",
-      "forecastsHint": "Hak sie ab, sobald die Abbuchung durch ist",
       "done": "Alles ist abgehakt.",
       "over": "%{amount} über dem Plan",
       "left": "%{amount} übrig",
       "saving": "Ersparnis · %{rhythm}",
-      "pointedNow": "gerade abgehakt"
+      "pointedNow": "gerade eben"
     },
     "noBudget": {
-      "period": "Vom %{start} bis %{end}",
+      "period": "%{start} bis %{end}",
       "default": "Standard",
       "income": "Einnahmen",
       "expenses": "Geplante Ausgaben",

@@ -8,7 +8,14 @@ import {
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
-import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { BackHandler, RefreshControl, StyleSheet, View } from "react-native";
 import { Button, Searchbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -307,7 +314,7 @@ export default function BudgetDetailScreen() {
   // Repaints this screen when amounts are hidden or shown; the masking
   // itself lives in the formatters.
   useAmountMasking();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, cover } = useLocalSearchParams<{ id: string; cover?: string }>();
   const theme = useTheme();
   const hero = useHeroColors();
   const push = usePushOnce();
@@ -355,6 +362,16 @@ export default function BudgetDetailScreen() {
   // does after a deletion: the row is still pointed, and under "À pointer" out
   // of sight, so the notice is the only way left to ask again.
   const overlays = useRef<BudgetDetailOverlaysHandle>(null);
+  // « Couvrir avec mon épargne » on the Home opens this month with the sheet
+  // already up: once, and only after the month it belongs to has loaded.
+  const hasOpenedCover = useRef(false);
+  const isLoaded = details.data !== undefined;
+  useEffect(() => {
+    if (cover !== "1" || !isLoaded || hasOpenedCover.current) return;
+    if (overlays.current === null) return;
+    hasOpenedCover.current = true;
+    overlays.current.showWithdrawal();
+  }, [cover, isLoaded]);
   const latestToggle = useRef(0);
   function pointWithUndo(
     target: ToggleTarget,

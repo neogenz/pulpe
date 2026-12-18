@@ -50,6 +50,8 @@ interface AmountProps {
   size: keyof typeof SIZES;
   tone?: Tone;
   numberOfLines?: number;
+  /** What a screen reader says when the printed amount leaves its currency out. */
+  accessibilityLabel?: string;
   style?: StyleProp<TextStyle>;
 }
 
@@ -63,6 +65,7 @@ export function Amount({
   size,
   tone = "neutral",
   numberOfLines,
+  accessibilityLabel,
   style,
 }: AmountProps) {
   const theme = useTheme();
@@ -87,6 +90,7 @@ export function Amount({
   return (
     <Text
       variant={typeof role === "string" ? role : undefined}
+      accessibilityLabel={accessibilityLabel}
       numberOfLines={isHero ? 1 : numberOfLines}
       adjustsFontSizeToFit={isHero}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}

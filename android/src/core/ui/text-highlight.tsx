@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { PixelRatio, StyleSheet, View } from "react-native";
+import {
+  PixelRatio,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
 
 import { useV2Colors } from "@/core/ui/scheme-colors";
 
@@ -73,3 +79,45 @@ export function TextHighlight({
 const styles = StyleSheet.create({
   host: { alignSelf: "flex-start", flexShrink: 1 },
 });
+
+const MARKED = /<mark>(.*?)<\/mark>/;
+
+interface HighlightedSentenceProps {
+  /** A translated sentence with one `<mark>…</mark>` around the piece to highlight. */
+  children: string;
+  style: TextStyle;
+}
+
+/**
+ * A sentence with one highlighted piece, drawn as a nested text with a
+ * background so the band follows the words onto a second line. The corners are
+ * square and the band takes the whole line height: a nested text offers no
+ * more. TalkBack reads the sentence without its tags.
+ */
+export function HighlightedSentence({
+  children,
+  style,
+}: HighlightedSentenceProps) {
+  const v2 = useV2Colors();
+  const match = MARKED.exec(children);
+  const plain = children.replace(/<\/?mark>/g, "");
+  if (match === null) {
+    return (
+      <Text testID="highlighted-sentence" style={style}>
+        {plain}
+      </Text>
+    );
+  }
+
+  return (
+    <Text
+      testID="highlighted-sentence"
+      accessibilityLabel={plain}
+      style={style}
+    >
+      {children.slice(0, match.index)}
+      <Text style={{ backgroundColor: v2.highlight }}>{match[1]}</Text>
+      {children.slice(match.index + match[0].length)}
+    </Text>
+  );
+}

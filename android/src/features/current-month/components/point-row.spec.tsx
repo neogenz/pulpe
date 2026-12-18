@@ -49,3 +49,21 @@ it("keeps a pointed row's name readable, with a tick and no strike", async () =>
     view.getByTestId("hand-tick", { includeHiddenElements: true }),
   ).toBeTruthy();
 });
+
+it("prints the pill it is given", async () => {
+  const view = await render(
+    <PaperProvider>
+      <PointRow
+        title="Café"
+        badge="Imprévu"
+        amount="4.50 CHF"
+        isPointed={false}
+        isSyncing={false}
+        onToggle={jest.fn()}
+        onOpen={jest.fn()}
+      />
+    </PaperProvider>,
+  );
+
+  expect(view.getByText("Imprévu")).toBeTruthy();
+});

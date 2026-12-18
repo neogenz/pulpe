@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react-native";
 import { PixelRatio, StyleSheet, Text } from "react-native";
 
-import { TextHighlight } from "./text-highlight";
+import { HighlightedSentence, TextHighlight } from "./text-highlight";
 import { V2_COLORS } from "./theme";
 
 // Jest's PixelRatio reports a font scale of 2: pin the one the boards were measured at.
@@ -57,4 +57,56 @@ it("follows the system font size, so the band keeps covering the figure", async 
   } finally {
     fontScale.mockRestore();
   }
+});
+
+describe("HighlightedSentence", () => {
+  const style = { fontSize: 20 };
+
+  it("highlights the tagged piece in the middle of a sentence", async () => {
+    const view = await render(
+      <HighlightedSentence style={style}>
+        {"Tu es <mark>pile sur ton plan</mark>."}
+      </HighlightedSentence>,
+    );
+
+    const marked = view.getByText("pile sur ton plan");
+    expect(StyleSheet.flatten(marked.props.style).backgroundColor).toBe(
+      V2_COLORS.light.highlight,
+    );
+    expect(
+      view.getByTestId("highlighted-sentence").props.accessibilityLabel,
+    ).toBe("Tu es pile sur ton plan.");
+  });
+
+  it.each([
+    ["<mark>Pile</mark> sur ton plan", "Pile", " sur ton plan"],
+    ["Tu es pile <mark>sur ton plan</mark>", "sur ton plan", "Tu es pile "],
+  ])("handles a tag at the edge: %s", async (sentence, marked, other) => {
+    const view = await render(
+      <HighlightedSentence style={style}>{sentence}</HighlightedSentence>,
+    );
+
+    expect(
+      StyleSheet.flatten(view.getByText(marked).props.style).backgroundColor,
+    ).toBe(V2_COLORS.light.highlight);
+    expect(view.getByTestId("highlighted-sentence")).toHaveTextContent(
+      other.trim(),
+      { exact: false },
+    );
+  });
+
+  it("draws a sentence without a tag as plain text", async () => {
+    const view = await render(
+      <HighlightedSentence style={style}>
+        Il te reste plus que prévu.
+      </HighlightedSentence>,
+    );
+
+    expect(view.getByText("Il te reste plus que prévu.")).toBeOnTheScreen();
+    expect(
+      view.queryByText("Il te reste", { exact: false })?.props.style,
+    ).not.toEqual(
+      expect.objectContaining({ backgroundColor: V2_COLORS.light.highlight }),
+    );
+  });
 });

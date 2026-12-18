@@ -869,7 +869,6 @@
   },
   "home": {
     "accountAccessibility": "My account",
-    "add": "Add",
     "addAccessibility": "Add a movement",
     "checking": {
       "pointFailure": "This could not be checked off. Try again.",
@@ -882,12 +881,12 @@
       "verdict": {
         "gain": "You have more left than planned.",
         "gainDated": "Since %{date}, you have more left than planned.",
-        "onPlan": "You're right on plan.",
+        "onPlan": "You're <mark>right on plan</mark>.",
         "overrun": "You have less left than planned.",
         "overrunDated": "Since %{date}, you have less left than planned."
       },
       "chart": {
-        "today": "Today",
+        "today": "today",
         "accessibility": {
           "plannedAvailable": "Planned available %{amount}.",
           "plannedEnd": "Planned at period end %{amount}.",
@@ -907,15 +906,13 @@
         "lessHidden": "On %{date}, you'll have less left than planned.",
         "moreHidden": "On %{date}, you'll have more left than planned."
       },
-      "eyebrow": "Available to spend",
       "hideAmounts": "Hide amounts",
       "showAmounts": "Show amounts",
       "calculation": "The calculation",
       "calculationHint": "Open the calculation details",
-      "fresh": {
-        "verdict": "Right on plan.",
-        "tail": "Add your expenses as the month goes: this figure updates right away."
-      }
+      "caption": "to spend by %{date}",
+      "captionShort": "to make up by %{date}",
+      "eyebrow": "Available to spend"
     },
     "recap": {
       "rowTitle": "%{month} is over",
@@ -1147,10 +1144,10 @@
       }
     },
     "reminderPrime": {
-      "body": "One reminder a month to check off your expenses and see what is available. That's all — no spam, and you can turn it off whenever you like.",
+      "body": "On Monday morning, your week's recap. On payday, your new month.",
       "enable": "Enable reminders",
       "later": "Later",
-      "title": "Shall we remind you on payday?"
+      "title": "Want a nudge?"
     },
     "savingsDone": {
       "accessibility": "Monthly savings transferred, %{amount}",
@@ -1159,12 +1156,11 @@
     },
     "states": {
       "createBudget": "Create the %{month} budget",
-      "emptyHint": "I start from your template: you adjust what changes, and it's ready.",
       "emptyTitle": "No budget for this month yet",
       "loadErrorHint": "Try again — if it continues, check your connection.",
       "loadErrorTitle": "We couldn't load your month"
     },
-    "periodCaption": "Day %{day} of %{total} · until %{date}",
+    "periodCaption": "Day %{day} of %{total}",
     "todo": {
       "title": "To do",
       "toPoint": "%{count} to check",
@@ -1172,14 +1168,13 @@
         "one": "%{count} movement to check",
         "other": "%{count} movements to check"
       },
-      "toPointHint": "Check off what already went through on your account.",
-      "driftOne": "%{name} is over",
-      "driftTwo": "%{first} and %{second} are over",
-      "driftMany": "%{name} and %{count} others are over",
-      "driftHint": "%{amount} over plan, to catch up"
+      "hint": "start here",
+      "drift": {
+        "one": "%{count} forecast overrun",
+        "other": "%{count} forecasts overrun"
+      }
     },
     "start": {
-      "title": "To get started",
       "addTitle": "Add your first expense",
       "addHint": "A coffee, a tank of fuel, groceries",
       "pointTitle": "Check off what already went through",
@@ -1202,32 +1197,29 @@
       "filter": {
         "all": "All",
         "unpointed": "To check",
-        "unplanned": "Outside planned items"
+        "unplanned": "Unplanned"
       },
       "nothing": "Nothing to show here.",
       "noMatch": "No movement matches.",
       "unplanned": "Outside planned items",
       "saving": "Savings",
-      "pointed": "checked",
       "added": "Movement added"
     },
     "toPoint": {
       "title": "To check",
-      "subtitle": "Check off what already went through on your account.",
       "balance": "Your checked balance",
-      "compare": "Compare with my accounts",
+      "compare": "Compare",
       "balanceHint": "It moves with every check. Your available to spend doesn't change.",
       "remaining": "%{count} to check",
       "forecasts": "This month's forecasts",
-      "forecastsHint": "Check them once the payment has gone through",
       "done": "Everything is checked.",
       "over": "%{amount} over plan",
       "left": "%{amount} left",
       "saving": "Savings · %{rhythm}",
-      "pointedNow": "checked just now"
+      "pointedNow": "just now"
     },
     "noBudget": {
-      "period": "From %{start} to %{end}",
+      "period": "%{start} to %{end}",
       "default": "Default",
       "income": "Income",
       "expenses": "Planned expenses",
