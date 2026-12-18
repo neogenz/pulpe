@@ -50,7 +50,7 @@ struct UpdateScene: View {
         return HStack(spacing: DesignTokens.Spacing.md) {
             checkbox
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text("Épargne")
+                Text("netWorth.intro.sample.savings")
                     .font(PulpeTypography.bodyLarge)
                     .foregroundStyle(Color.textPrimary)
                 Text(status)

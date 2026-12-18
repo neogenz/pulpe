@@ -795,6 +795,36 @@
         }
       }
     },
+    "netWorth.intro.sample.savings" : {
+      "comment" : "Name of the sample saving forecast on the « Pointer déplace l'argent » slide of the Mon patrimoine intro. Not the saving kind « Épargne », translated differently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersparnisse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épargne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmi"
+          }
+        }
+      }
+    },
     "netWorth.link.drawnFrom" : {
       "comment" : "Prefix of the account a linked income forecast comes from, on its row: « Pris sur · Livret ». Not the expense or saving form's « Pris sur », translated differently.",
       "extractionState" : "manual",
@@ -52045,7 +52075,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preso da"
+            "value" : "Prelevato da"
           }
         }
       }
