@@ -49,11 +49,20 @@ export function useAccountArchiving(
       if (archived === null) return;
       const { asset, wasDefault } = archived;
       setArchived(null);
-      unarchive(asset, () => {
-        if (wasDefault) {
-          updateSettings.mutate({ defaultAccountId: asset.id }, { onError });
+      // Awaited rather than in a `mutate` callback: TanStack skips those when another archiving started meanwhile.
+      void (async () => {
+        try {
+          await updateAsset.mutateAsync({
+            assetId: asset.id,
+            changes: { archived: false },
+          });
+          if (wasDefault) {
+            await updateSettings.mutateAsync({ defaultAccountId: asset.id });
+          }
+        } catch {
+          onError();
         }
-      });
+      })();
     },
     dismissNotice: () => setArchived(null),
   };
