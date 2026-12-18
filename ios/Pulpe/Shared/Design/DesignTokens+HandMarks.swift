@@ -54,6 +54,13 @@ extension DesignTokens {
         /// Share of the units size trimmed above and below the figure: Poppins lays a line out
         /// 1.4em tall, the board 1.05em, so the figure sat 10pt too far from what surrounds it.
         static let lineBoxTrim: CGFloat = 0.175
+        /// The Home's figure (V2 `.k1 .num`), larger than the month's.
+        static let homeUnitsSize: CGFloat = 78
+        static let homeCentsSize: CGFloat = 40
+        static let homeCurrencySize: CGFloat = 20
+        static let homeUnitsTracking: CGFloat = -3.6
+        static let homeCentsTracking: CGFloat = -1.6
+        static let homeCurrencyGap: CGFloat = 8
     }
 }
 

@@ -4,14 +4,26 @@ import SwiftUI
 /// size, the currency after it in secondary ink. Highlighted when the screen marks it; a negative
 /// figure reads in ochre with a true minus and is never highlighted, the ochre is the mark.
 struct HeroAmount: View {
+    /// The month's figure, or the Home's larger one whose cents step back in secondary ink
+    /// (V2 `.k1 .num`).
+    enum Size {
+        case month
+        case home
+    }
+
     let amount: Decimal
     let currency: SupportedCurrency
     var isHighlighted = false
     var alignment: HorizontalAlignment = .leading
+    var size: Size = .month
     var accessibilityIdentifier: String?
 
     @Environment(\.amountsHidden) private var amountsHidden
-    @ScaledMetric(relativeTo: .largeTitle) private var unitsSize = DesignTokens.HeroAmount.unitsSize
+    @ScaledMetric(relativeTo: .largeTitle) private var monthUnitsSize = DesignTokens.HeroAmount.unitsSize
+    @ScaledMetric(relativeTo: .largeTitle) private var homeUnitsSize = DesignTokens.HeroAmount.homeUnitsSize
+
+    private var isHome: Bool { size == .home }
+    private var unitsSize: CGFloat { isHome ? homeUnitsSize : monthUnitsSize }
 
     /// The written figure, split where the cents begin. `cents` keeps its separator (".20").
     struct Parts: Equatable {
@@ -36,17 +48,20 @@ struct HeroAmount: View {
 
     var body: some View {
         let parts = Self.parts(of: amount, currency: currency)
-        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.HeroAmount.currencyGap) {
+        HStack(
+            alignment: .firstTextBaseline,
+            spacing: isHome ? DesignTokens.HeroAmount.homeCurrencyGap : DesignTokens.HeroAmount.currencyGap
+        ) {
             figure(parts)
                 .textHighlight(
                     fontName: "Poppins-ExtraBold",
-                    fontSize: DesignTokens.HeroAmount.unitsSize,
+                    fontSize: isHome ? DesignTokens.HeroAmount.homeUnitsSize : DesignTokens.HeroAmount.unitsSize,
                     relativeTo: .largeTitle,
                     // Hidden amounts: the band's width would tell the number of digits.
                     isActive: isHighlighted && !isNegative && !amountsHidden
                 )
             Text(verbatim: currency.symbol)
-                .font(PulpeTypography.monthHeroCurrency)
+                .font(isHome ? PulpeTypography.homeHeroCurrency : PulpeTypography.monthHeroCurrency)
                 .foregroundStyle(Color.textSecondary)
         }
         .padding(.vertical, -unitsSize * DesignTokens.HeroAmount.lineBoxTrim)
@@ -65,12 +80,14 @@ struct HeroAmount: View {
 
     private func figure(_ parts: Parts) -> Text {
         let units = Text(verbatim: parts.sign + parts.units)
-            .font(PulpeTypography.monthHeroUnits)
-            .tracking(DesignTokens.HeroAmount.unitsTracking)
+            .font(isHome ? PulpeTypography.homeHeroUnits : PulpeTypography.monthHeroUnits)
+            .tracking(isHome ? DesignTokens.HeroAmount.homeUnitsTracking : DesignTokens.HeroAmount.unitsTracking)
         guard let cents = parts.cents else { return units }
-        return units + Text(verbatim: cents)
-            .font(PulpeTypography.monthHeroCents)
-            .tracking(DesignTokens.HeroAmount.centsTracking)
+        let centsText = Text(verbatim: cents)
+            .font(isHome ? PulpeTypography.homeHeroCents : PulpeTypography.monthHeroCents)
+            .tracking(isHome ? DesignTokens.HeroAmount.homeCentsTracking : DesignTokens.HeroAmount.centsTracking)
+        // The Home's cents step back, unless the figure is short and the ochre carries it whole.
+        return units + (isHome && !isNegative ? centsText.foregroundStyle(Color.textSecondary) : centsText)
     }
 }
 

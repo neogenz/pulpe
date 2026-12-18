@@ -82,3 +82,49 @@ extension View {
         modifier(TextHighlightModifier(fontName: fontName, fontSize: fontSize, relativeTo: style, isActive: isActive))
     }
 }
+
+/// Marks the run of a sentence the highlighter passes behind.
+struct HighlightedRun: TextAttribute {}
+
+extension Text {
+    /// A translated sentence whose `**marked**` run is handed to the highlighter instead of being
+    /// set bold. The sentence stays one catalog entry in every language; only its drawing is split.
+    init(highlighting sentence: AttributedString) {
+        self = sentence.runs.reduce(Text(verbatim: "")) { text, run in
+            var piece = AttributedString(sentence[run.range])
+            let isMarked = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
+            piece.inlinePresentationIntent = nil
+            return text + (isMarked ? Text(piece).customAttribute(HighlightedRun()) : Text(piece))
+        }
+    }
+}
+
+/// Draws one highlighter band per line behind the runs of a `Text(highlighting:)`, so the band
+/// follows the marked words when they wrap. `fontName` names the face that places the baseline.
+struct TextHighlightRenderer: TextRenderer {
+    let fontName: String
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        let ascender = UIFont(name: fontName, size: 100).map { $0.ascender / 100 } ?? 1
+        for line in layout {
+            let marked = line.filter { $0[HighlightedRun.self] != nil }
+            guard let first = marked.first else { continue }
+            let bounds = marked.dropFirst().reduce(first.typographicBounds.rect) {
+                $0.union($1.typographicBounds.rect)
+            }
+            let em = first.typographicBounds.ascent / ascender
+            let baseline = bounds.minY + first.typographicBounds.ascent
+            let bleed = em * DesignTokens.Highlight.overhang
+            let band = CGRect(
+                x: bounds.minX - bleed,
+                y: baseline - em * DesignTokens.Highlight.aboveBaseline,
+                width: bounds.width + 2 * bleed,
+                height: em * DesignTokens.Highlight.height
+            )
+            context.fill(HighlightBand(em: em).path(in: band), with: .color(Color.highlight))
+        }
+        for line in layout {
+            context.draw(line)
+        }
+    }
+}

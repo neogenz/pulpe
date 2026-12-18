@@ -50,16 +50,12 @@ struct ContextualCreationUITestHarness: View {
         ]
         let transactions = marketingGainTransactions(budgetId: budgetId, period: period, now: now)
 
-        let currentMonthStore = CurrentMonthStore()
+        _currentMonthStore = State(initialValue: makeHarnessCurrentMonthStore(
+            budget: budget, lines: lines, transactions: transactions
+        ))
         #if DEBUG
-        if ProcessInfo.processInfo.environment["UITEST_HOME_SKELETON"] == "1" {
-            currentMonthStore.prepareLoadingForTesting()
-        } else {
-            currentMonthStore.populateForTesting(budget: budget, budgetLines: lines, transactions: transactions)
-        }
         FirstTransactionTracker.shared.answerForTesting(hasTransaction: !isFreshSignup)
         #endif
-        _currentMonthStore = State(initialValue: currentMonthStore)
 
         // Warm on purpose: these tests exercise contextual creation and the home, and
         // `testHomeShortcutPushesTheBudgetDetail` opens the page without a stub service.
@@ -178,10 +174,8 @@ struct ContextualCreationUITestHarness: View {
                 metrics: fixture.metrics,
                 fallbackPlannedBalance: fixture.plannedBalance,
                 trajectory: fixture.trajectory,
-                monthName: fixture.monthName,
                 onTapCalculation: {}
             )
-            .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.top, DesignTokens.Spacing.xxxl)
         }
         .background(Color.appBackground.ignoresSafeArea())
@@ -192,7 +186,6 @@ struct ContextualCreationUITestHarness: View {
         let referenceDate = chartReferenceDate(for: state)
         let payDay = isShiftedPeriod ? 27 : nil
         let budgetMonth = isShiftedPeriod ? 3 : 7
-        let monthName = isShiftedPeriod ? "mars" : "juillet"
         let budget = Budget(
             id: budgetId, month: budgetMonth, year: 2026,
             description: "Chart UI Test", userId: "ui-test-user", templateId: "ui-test-template",
@@ -221,8 +214,7 @@ struct ContextualCreationUITestHarness: View {
         return ChartFixture(
             metrics: metrics,
             plannedBalance: trajectory.plannedBalance,
-            trajectory: trajectory,
-            monthName: monthName
+            trajectory: trajectory
         )
     }
 
@@ -362,8 +354,26 @@ struct ContextualCreationUITestHarness: View {
         let metrics: BudgetFormulas.Metrics
         let plannedBalance: Decimal
         let trajectory: BudgetFormulas.BalanceTrajectory
-        let monthName: String
     }
+}
+
+@MainActor
+private func makeHarnessCurrentMonthStore(
+    budget: Budget, lines: [BudgetLine], transactions: [Transaction]
+) -> CurrentMonthStore {
+    let store = CurrentMonthStore()
+    #if DEBUG
+    let environment = ProcessInfo.processInfo.environment
+    if environment["UITEST_HOME_SKELETON"] == "1" {
+        store.prepareLoadingForTesting()
+    } else if environment["UITEST_HOME_NO_BUDGET"] == "1" {
+        // The month has no budget yet: the Accueil offers to create it.
+        store.populateForTesting(isFresh: true)
+    } else {
+        store.populateForTesting(budget: budget, budgetLines: lines, transactions: transactions)
+    }
+    #endif
+    return store
 }
 
 private func marketingGainTransactions(

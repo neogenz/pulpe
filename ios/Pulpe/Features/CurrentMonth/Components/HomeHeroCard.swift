@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Month-end estimate hero. Financial formulas stay in `BudgetFormulas`; this view only
-/// translates their results into the signed, glanceable comparison shown on the dashboard.
-/// The trajectory plot and its spoken description live in `HomeHeroCard+Chart.swift`.
+/// Month-end estimate hero, flat on the paper (V2 `Main`): the figure centred, when it lasts
+/// until, the state sentence with its one highlighted run, « Le calcul », then the month's curve
+/// from one edge of the screen to the other. Formulas stay in `BudgetFormulas`.
+/// The curve and its spoken description live in `HomeHeroCard+Chart.swift`.
 struct HomeHeroCard: View {
     let metrics: BudgetFormulas.Metrics
     /// Used only when there is no trajectory to read the plan's own origin from — a period
@@ -10,15 +11,14 @@ struct HomeHeroCard: View {
     /// caller can see at the call site that this value does not always reach the screen.
     let fallbackPlannedBalance: Decimal
     let trajectory: BudgetFormulas.BalanceTrajectory?
-    let monthName: String
     /// A home entry is still on its way to the server: the projection is drawn from an
     /// optimistic store and says so by shimmering until the response lands.
     var isSettling = false
-    /// The first month of an account with nothing recorded: no plot to read yet, and the
-    /// sentence invites instead of judging.
-    var startsFresh = false
-    /// Hides or shows every amount: the eye sits beside the figure it hides.
-    var onToggleAmounts: (() -> Void)?
+    /// Prévisions already beyond their plan: « À faire » says so on its first row, so the
+    /// sentence steps aside rather than say the month is fine.
+    var hasOverrunForecasts = false
+    /// Offers to cover a short month from savings; nil hides the button.
+    var onCover: (() -> Void)?
     var onTapCalculation: () -> Void
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
@@ -47,125 +47,114 @@ struct HomeHeroCard: View {
         )
     }
 
-    /// One accent for the card, spent on the sentence's verdict and the projected stroke.
-    var accentColor: Color { presentation.lightAccent }
+    /// The whole month is short: the figure turns ochre and the curve's area grey.
+    var isShort: Bool { metrics.remaining.isNegativeAtCent }
 
     // MARK: - Body
 
-    /// One read order, top to bottom: what is available, the picture of the month, then the
-    /// sentence that reads it. The figure leads; the sentence is the plot's caption, not a
-    /// second headline. A white card on the page, no forest.
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                headerRow
-                figure
+        VStack(spacing: DesignTokens.Spacing.none) {
+            VStack(spacing: DesignTokens.Spacing.none) {
+                HeroAmount(
+                    amount: scrubReading.map(Self.scrubFigure) ?? metrics.remaining,
+                    currency: currency,
+                    alignment: .center,
+                    size: .home,
+                    accessibilityIdentifier: "homeProjectedBalanceAmount"
+                )
+                caption
+                    .padding(.top, DesignTokens.HomeHero.noteGap)
+                if !hasOverrunForecasts, !isShort {
+                    verdictSentence
+                        .padding(.top, DesignTokens.HomeHero.sentenceGap)
+                }
+                if let onCover, isShort {
+                    Button(AppLocale.string("Couvrir avec mon épargne"), action: onCover)
+                        .secondaryButtonStyle(size: .small)
+                        .fixedSize()
+                        .padding(.top, DesignTokens.HomeHero.coverGap)
+                        .accessibilityIdentifier("homeCoverWithSavingsButton")
+                }
+                calculationLink
             }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
 
-            VStack(spacing: DesignTokens.Spacing.xs) {
-                balanceChart
-                chartTimeAxis
-            }
-
-            verdictSentence
+            balanceChart
         }
-        .padding(DesignTokens.Spacing.xl)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
+        .padding(.top, DesignTokens.HomeHero.topInset)
+        .frame(maxWidth: .infinity)
         // Drives the digit morph of the figure: `contentTransition` is inert unless the value
         // change happens inside an animation, so the two ship together or neither works.
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
         .animation(reduceMotion ? nil : DesignTokens.Animation.quickEaseInOut, value: scrubDay)
     }
 
-    // MARK: - Figure
+    // MARK: - Caption
 
-    /// While the plot is scrubbed the eyebrow hands itself to the finger: the day and the
-    /// plan's reading, and the figure becomes the day's reading.
-    private var headerRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
-            Text(scrubReading.map { Self.scrubEyebrow($0, currency: currency, amountsHidden: amountsHidden) }
-                ?? AppLocale.string("Disponible à dépenser"))
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textSecondary)
-                .lineLimit(2)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
-            if let onToggleAmounts, scrubReading == nil {
-                amountsToggle(onToggleAmounts)
-            }
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            Button {
-                tapTrigger.toggle()
-                onTapCalculation()
-            } label: {
-                HStack(spacing: DesignTokens.Spacing.xxs) {
-                    Text("Le calcul")
-                    Image(systemName: "chevron.right").font(PulpeTypography.metricLabel)
-                }
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.pulpePrimary)
-                // 44pt hit area without growing the row (swiftui-hit-areas.md).
-                .expandedTapArea()
-            }
-            .textLinkButtonStyle()
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: tapTrigger)
-            .accessibilityHint("Ouvrir le détail du calcul")
-            .accessibilityIdentifier("homeHeroMetrics")
-        }
+    /// Until when the figure lasts; while the plot is scrubbed, the day and the plan's reading.
+    private var caption: some View {
+        Text(scrubReading.map { Self.scrubEyebrow($0, currency: currency, amountsHidden: amountsHidden) }
+            ?? Self.lastingCaption(isShort: isShort, periodEnd: trajectory?.periodEnd))
+            .font(PulpeTypography.callout)
+            .foregroundStyle(Color.textSecondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(DesignTokens.TextScale.compact)
     }
 
-    /// The action, like the password field: a slashed eye while the amounts show.
-    private func amountsToggle(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: amountsHidden ? "eye" : "eye.slash")
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(amountsHidden ? Color.accentInk : Color.textSecondary)
-                .contentTransition(.symbolEffect(.replace))
-                // 44pt hit area without growing the row (swiftui-hit-areas.md).
-                .expandedTapArea(.all)
+    /// « à dépenser d'ici le 24 novembre », or « à combler … » once the month is short.
+    static func lastingCaption(isShort: Bool, periodEnd: Date?) -> String {
+        guard let periodEnd else {
+            return isShort ? AppLocale.string("À combler") : AppLocale.string("Disponible à dépenser")
         }
-        .plainPressedButtonStyle()
-        .accessibilityLabel(amountsHidden ? "Afficher les montants" : "Masquer les montants")
-        .accessibilityIdentifier("homeAmountsToggle")
+        let day = Formatters.dayMonthLabel(for: periodEnd)
+        return isShort ? AppLocale.string("à combler d’ici le \(day)") : AppLocale.string("à dépenser d’ici le \(day)")
     }
 
-    private var figure: some View {
-        let amount = scrubReading.map(Self.scrubFigure) ?? metrics.remaining
-        return (Text(verbatim: amount.asAmount(for: currency))
-            .font(PulpeTypography.heroAmount)
-            .tracking(DesignTokens.Tracking.hero)
-            + Text(verbatim: " \(currency.symbol)")
-            .font(PulpeTypography.heroCurrencySuffix)
-            .foregroundStyle(Color.textTertiary))
-            .monospacedDigit()
-            .minimumScaleFactor(DesignTokens.TextScale.floor)
-            .lineLimit(1)
-            .foregroundStyle(Color.textPrimary)
-            .contentTransition(.numericText())
-            .sensitiveAmount()
-            .accessibilityIdentifier("homeProjectedBalanceAmount")
+    private var calculationLink: some View {
+        Button {
+            tapTrigger.toggle()
+            onTapCalculation()
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.xxs) {
+                Text("Le calcul")
+                Image(systemName: "chevron.right").font(PulpeTypography.metricLabel)
+            }
+            .font(PulpeTypography.labelLarge)
+            .foregroundStyle(Color.pulpePrimary)
+        }
+        // The board's link is a 44pt row of its own: the frame sets both the hit area and the gap.
+        .frame(minHeight: DesignTokens.TapTarget.minimum)
+        .contentShape(Rectangle())
+        .textLinkButtonStyle()
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: tapTrigger)
+        .accessibilityHint("Ouvrir le détail du calcul")
+        .accessibilityIdentifier("homeHeroMetrics")
     }
 
     // MARK: - Verdict
 
-    /// The one sentence the card spends on the rhythm: the verdict in the accent, then where
-    /// the month lands if it keeps its pace, quieter. Figures drop out under the privacy mode.
+    /// The one sentence the hero spends on the month. On plan, its run is highlighted; off plan,
+    /// where the month lands if it keeps its pace follows, quieter. Figures drop out under the
+    /// privacy mode.
     private var verdictSentence: some View {
         let rhythm = trajectory.flatMap {
             Self.rhythmSentence(for: $0, currency: currency, amountsHidden: amountsHidden)
         }
-        let verdict = startsFresh ? AppLocale.string("Pile sur ton plan.") : presentation.verdictText
-        let tail = startsFresh
-            ? AppLocale.string("Ajoute tes dépenses au fil du mois : ce chiffre se met à jour aussitôt.")
-            : rhythm
-        return (Text(verdict)
-            .fontWeight(.semibold)
-            .foregroundStyle(startsFresh ? Color.pulpePrimary : accentColor)
-            + Text(tail.map { " \($0)" } ?? "")
-            .foregroundStyle(Color.textSecondary))
-            .font(PulpeTypography.callout)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("homeHeroVerdict")
+        return VStack(spacing: DesignTokens.Spacing.xs) {
+            Text(highlighting: presentation.verdictSentence)
+                .font(PulpeTypography.verdictSentence)
+                .foregroundStyle(Color.textPrimary)
+                .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold"))
+                .accessibilityIdentifier("homeHeroVerdict")
+            if let rhythm {
+                Text(rhythm)
+                    .font(PulpeTypography.callout)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -204,7 +193,6 @@ struct HomeHeroCard: View {
             ),
             fallbackPlannedBalance: 632,
             trajectory: gainTrajectory,
-            monthName: "juillet",
             onTapCalculation: {}
         )
         .padding(DesignTokens.Spacing.lg)

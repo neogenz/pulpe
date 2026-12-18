@@ -47,6 +47,22 @@ struct HandNoteArrow: Shape {
     }
 }
 
+/// The arrow of « commence par là »: down the card's trailing side to its first row
+/// (validated path, 40 × 52 box).
+struct HandNoteDownArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: rect.width / 40, y: rect.height / 52)
+        var path = Path()
+        path.move(to: CGPoint(x: 30, y: 3))
+        path.addCurve(to: CGPoint(x: 13, y: 42), control1: CGPoint(x: 36, y: 17), control2: CGPoint(x: 31, y: 33))
+        path.move(to: CGPoint(x: 18.5, y: 31.5))
+        path.addLine(to: CGPoint(x: 13, y: 42))
+        path.addLine(to: CGPoint(x: 24.5, y: 43.5))
+        return path.applying(unit)
+    }
+}
+
 #Preview {
     HandNote(text: "pour 21 jours", showsArrow: true)
         .padding()

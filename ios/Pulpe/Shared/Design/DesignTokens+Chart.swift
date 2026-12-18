@@ -9,27 +9,14 @@ extension DesignTokens {
     enum Chart {
         static let dash: [CGFloat] = [5, 4]
         static let markerDash: [CGFloat] = [3, 3]
-        static let pointSymbolArea: CGFloat = 100
-        /// Home hero trajectory (V2 board: 96pt plot).
-        static let dashboardHeight: CGFloat = 96
         /// A savings goal spans ~24 months and is read for its shape, not for a
-        /// value at a date — it needs more room than the dashboard's 96pt strip,
+        /// value at a date — it needs more room than a strip,
         /// and the same room in the detail and in the simulator.
         static let goalHeight: CGFloat = 160
-        static let domainPaddingRatio = 0.12
         /// How long the finger rests before the scrub rule takes it: shorter and the page
         /// scroll loses its vertical drags, longer and the plot feels asleep.
         static let scrubHoldDuration: Double = 0.15
         static let minimumDomainPadding = 1.0
-
-        /// The plotted range never shrinks below this share of what the period planned to
-        /// spend. Without it a month held to a couple of hundred francs of its plan fills
-        /// the frame edge to edge and reads as an accident.
-        static let landingScaleFloorRatio = 0.05
-
-        /// Below this share of the plotted range, the trend and the plan end on one point:
-        /// VoiceOver does not speak the trend apart.
-        static let gapLabelMinimumRatio = 0.08
 
         /// Days of plan-as-prior the trend pace is shrunk against when the user has no
         /// drift history yet: a week, so the first few days of a month bend the projection

@@ -230,6 +230,52 @@
         }
       }
     },
+    "Ce qu’il te reste jour après jour : %@ à la paie du %@, %@ aujourd’hui, %@ estimés le %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was dir Tag für Tag bleibt: %1$@ am Zahltag, dem %2$@, %3$@ heute, %4$@ geschätzt am %5$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you have left day by day: %1$@ on payday, %2$@, %3$@ today, %4$@ estimated on %5$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quello che ti resta giorno per giorno: %1$@ il giorno di paga, il %2$@, %3$@ oggi, %4$@ stimati il %5$@."
+          }
+        }
+      }
+    },
+    "Ce qu’il te reste jour après jour : %@ à la paie du %@, %@ estimés le %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was dir Tag für Tag bleibt: %1$@ am Zahltag, dem %2$@, %3$@ geschätzt am %4$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you have left day by day: %1$@ on payday, %2$@, %3$@ estimated on %4$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quello che ti resta giorno per giorno: %1$@ il giorno di paga, il %2$@, %3$@ stimati il %4$@."
+          }
+        }
+      }
+    },
     "Ce type contient encore des éléments — déplace-les d'abord vers un autre type" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -775,6 +821,29 @@
         }
       }
     },
+    "Jour %lld sur %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld of %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giorno %lld di %lld"
+          }
+        }
+      }
+    },
     "Le compte du budget où cet argent se trouve à la banque." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -794,6 +863,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il conto del budget dove si trovano questi soldi in banca."
+          }
+        }
+      }
+    },
+    "Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montagmorgens die Übersicht deiner Woche. Am Zahltag dein neuer Monat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monday morning, your week in review. On payday, your new month."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il lunedì mattina, il riepilogo della tua settimana. Il giorno di paga, il tuo nuovo mese."
           }
         }
       }
@@ -1237,52 +1329,6 @@
         }
       }
     },
-    "Pile sur ton plan." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genau nach Plan."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Right on plan."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proprio come previsto."
-          }
-        }
-      }
-    },
-    "Ajoute tes dépenses au fil du mois : ce chiffre se met à jour aussitôt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trag deine Ausgaben im Lauf des Monats ein: Diese Zahl aktualisiert sich sofort."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add your expenses as the month goes: this figure updates right away."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi le tue spese durante il mese: questa cifra si aggiorna subito."
-          }
-        }
-      }
-    },
     "Le %@, il te restera moins que prévu." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1512,6 +1558,29 @@
         }
       }
     },
+    "Tu es **pile sur ton plan**." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist **genau auf Plan**."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're **right on plan**."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sei **perfettamente in linea col piano**."
+          }
+        }
+      }
+    },
     "Tu vois cette dépense dans l'app de ta banque ?" : {
       "localizations" : {
         "de" : {
@@ -1669,6 +1738,52 @@
         }
       }
     },
+    "aujourd’hui" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "oggi"
+          }
+        }
+      }
+    },
+    "commence par là" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fang hier an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "start here"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inizia da qui"
+          }
+        }
+      }
+    },
     "À ce rythme, il te restera %@ le %@ au lieu des %@ prévus." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1688,29 +1803,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Di questo passo ti resteranno %@ il %@ invece dei %@ previsti."
-          }
-        }
-      }
-    },
-    "Jour %lld sur %lld · jusqu'au %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tag %lld von %lld · bis %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Day %lld of %lld · until %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giorno %lld di %lld · fino al %@"
           }
         }
       }
@@ -1780,29 +1872,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Da fare"
-          }
-        }
-      }
-    },
-    "Pour bien démarrer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Einstieg"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To get started"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per iniziare"
           }
         }
       }
@@ -1895,98 +1964,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ e %@"
-          }
-        }
-      }
-    },
-    "%@ dépasse" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist überschritten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ is over"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è superato"
-          }
-        }
-      }
-    },
-    "%@ et %@ dépassent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ und %@ sind überschritten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and %@ are over"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ e %@ sono superati"
-          }
-        }
-      }
-    },
-    "%@ et %lld autres dépassent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ und %lld weitere sind überschritten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and %lld others are over"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ e altri %lld sono superati"
-          }
-        }
-      }
-    },
-    "%@ au-delà du prévu, à rattraper" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ über dem Plan, aufzuholen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ over plan, to catch up"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ oltre il previsto, da recuperare"
           }
         }
       }
@@ -2102,29 +2079,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parti da un altro modello"
-          }
-        }
-      }
-    },
-    "Je pars de ton modèle : tu ajustes ce qui change, et c'est prêt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich starte mit deiner Vorlage: Du passt an, was sich ändert, und fertig."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I start from your template: you adjust what changes, and it's ready."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parto dal tuo modello: aggiusti ciò che cambia ed è pronto."
           }
         }
       }
@@ -13264,28 +13218,6 @@
         }
       }
     },
-    "Disponible prévu %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplant verfügbar %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned available %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponibile previsto %@."
-          }
-        }
-      }
-    },
     "Disponible · %@" : {
       "localizations" : {
         "de" : {
@@ -13398,28 +13330,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Di cui %@ di partenza"
-          }
-        }
-      }
-    },
-    "Du %@ au %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom %@ bis %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From %@ to %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dal %@ al %@"
           }
         }
       }
@@ -16692,28 +16602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La ripartizione non è riuscita — riprova"
-          }
-        }
-      }
-    },
-    "Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois. C'est tout : jamais de spam, et tu coupes quand tu veux." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am Montagmorgen ein Rückblick auf deine Woche. Am Zahltag dein neuer Monat. Das ist alles — nie Spam, und du schaltest sie ab, wann du willst."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On Monday morning, a recap of your week. On pay day, your new month. That's it — never any spam, and you can turn it off whenever you want."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il lunedì mattina, il riepilogo della tua settimana. Il giorno di paga, il tuo nuovo mese. Tutto qui — mai spam, e lo spegni quando vuoi."
           }
         }
       }
@@ -22542,28 +22430,6 @@
         }
       }
     },
-    "Prévu fin de période %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplant zum Periodenende %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned at period end %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsto a fine periodo %@."
-          }
-        }
-      }
-    },
     "Prévu: %@" : {
       "localizations" : {
         "de" : {
@@ -24256,28 +24122,6 @@
         }
       }
     },
-    "Réel aujourd’hui %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tatsächlich heute %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actual today %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reale oggi %@."
-          }
-        }
-      }
-    },
     "Réel le %@" : {
       "localizations" : {
         "de" : {
@@ -25002,28 +24846,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se continui così: %@"
-          }
-        }
-      }
-    },
-    "Si tu continues, %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du so weitermachst, %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If you keep going, %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se continui così, %@."
           }
         }
       }
@@ -27992,28 +27814,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questo mese hai ampio margine."
-          }
-        }
-      }
-    },
-    "Tu es pile sur ton plan." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du bist genau auf Plan."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You're right on plan."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sei perfettamente in linea col piano."
           }
         }
       }
@@ -31526,6 +31326,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a questo ritmo %@"
+          }
+        }
+      }
+    },
+    "à combler d’ici le %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auszugleichen bis %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to make up by %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "da coprire entro il %@"
+          }
+        }
+      }
+    },
+    "à dépenser d’ici le %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verfügbar bis %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to spend until %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "da spendere fino al %@"
           }
         }
       }

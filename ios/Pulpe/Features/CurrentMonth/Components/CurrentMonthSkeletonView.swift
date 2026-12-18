@@ -1,22 +1,20 @@
 import SwiftUI
 
-/// Loading state for the dashboard. Its regions deliberately follow the loaded screen — title,
-/// white hero card, « À faire » card, a few movement rows — so the transition keeps the same
-/// visual anchors.
+/// Loading state for the dashboard. Its regions deliberately follow the loaded screen — the
+/// centred figure and its lines, the curve from edge to edge, « À faire », a few movement rows —
+/// so the transition keeps the same visual anchors.
 struct CurrentMonthSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
-                    SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
+                heroSkeleton
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                    cardSkeleton(rows: 2)
+                    cardSkeleton(rows: 3)
                 }
-                heroCardSkeleton
-                cardSkeleton(rows: 2)
-                cardSkeleton(rows: 3)
+                .padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
-            .padding(.top, DesignTokens.Spacing.sm)
+            .padding(.top, DesignTokens.HomeHero.topInset)
             .padding(.bottom, DesignTokens.Spacing.lg)
         }
         .shimmering()
@@ -24,18 +22,15 @@ struct CurrentMonthSkeletonView: View {
         .accessibilityIdentifier("homeSkeletonRoot")
     }
 
-    /// Eyebrow, figure, sentence and the plot, in the white card the loaded hero is.
-    private var heroCardSkeleton: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(width: DesignTokens.Skeleton.greetingWidth / 2, height: DesignTokens.Spacing.md)
-                SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
-            }
-            SkeletonShape(height: DesignTokens.Skeleton.lineHeight)
-            SkeletonShape(height: DesignTokens.Chart.dashboardHeight, cornerRadius: DesignTokens.CornerRadius.card)
+    /// Figure, its caption and sentence centred, then the curve's band across the whole width.
+    private var heroSkeleton: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
+            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
+            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
+            SkeletonShape(height: DesignTokens.HomeChart.height, cornerRadius: DesignTokens.CornerRadius.none)
         }
-        .padding(DesignTokens.Spacing.xl)
-        .pulpeSurfaceCard()
+        .frame(maxWidth: .infinity)
     }
 
     private func cardSkeleton(rows: Int) -> some View {

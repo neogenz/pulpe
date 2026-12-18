@@ -46,24 +46,13 @@ struct HeroVerdictPresentation: Equatable {
         self.init(plannedBalance: plannedBalance, estimatedBalance: metrics.remaining, driftDate: driftDate)
     }
 
-    /// The same accent on a light card (the Accueil's white hero): green when ahead of the
-    /// plan, ocre behind it, coral once the month is in deficit, plain ink exactly on plan.
-    var lightAccent: Color {
-        guard verdict != .onPlan else { return .textPrimary }
-        return switch tone {
-        case .favorable: .pulpePrimary
-        case .caution: .financialOverBudget
-        case .deficit: .coral
-        }
-    }
-
     /// The one thing on the card the plot cannot draw and the metrics cannot show: *when*
     /// the month left its plan. The size of the gap is in `Imprévus`, its shape is in the
     /// line, so repeating either here would spend the sentence on something already said.
     var verdictText: String {
         switch verdict {
         case .onPlan:
-            AppLocale.string("Tu es pile sur ton plan.")
+            String(verdictSentence.characters)
         case .overrun:
             if let day = driftDay {
                 AppLocale.string("Depuis le \(day), il te reste moins que prévu.")
@@ -77,6 +66,12 @@ struct HeroVerdictPresentation: Equatable {
                 AppLocale.string("Il te reste plus que prévu.")
             }
         }
+    }
+
+    /// The sentence as the Home draws it: on plan, « pile sur ton plan » is marked in every
+    /// language for the highlighter (`Text(highlighting:)`); the other sentences carry no mark.
+    var verdictSentence: AttributedString {
+        verdict == .onPlan ? AppLocale.attributed("Tu es **pile sur ton plan**.") : AttributedString(verdictText)
     }
 
     /// The drift day, already formatted. Whole sentences carry it rather than a

@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Accueil : chiffre centré, courbe bord à bord, deux états
@@ -149,6 +149,24 @@ status: pending
 2. Retirer les clés devenues sans appel après vérification.
 3. Dans `ios/DESIGN.md`, réécrire la règle Home Ledger et la description de la surface du héros de l'Accueil.
 
+### `7)` Écarts relevés sur les planches
+
+> Relevés en lisant les planches « Accueil », « prévisions dépassées », « à combler », « premier jour », « montants masqués », « rappels », « sans budget » et leurs versions sombres contre le code. La planche gagne ; les écarts laissés sont dits ici.
+
+1. Le chiffre de l'Accueil est plus grand que celui du mois : unités 78, centimes 40 en encre secondaire, devise 20 (`.k1 .num`). `HeroAmount` reçoit une taille « accueil » ; le mois garde la sienne.
+2. Courbe : 150 points de haut, échelle qui part de zéro, trait réel épais de 4.2 à l'encre de la coche (`handMark`), point de 9, pointillé de tendance en encre tertiaire (trait de 2.4, pas de 1 sur 9), aire verte claire (`#D6F4CD`, sombre `#1F3B27`) ou grise à combler (`#E3DFD5`, sombre `#2A2826`). Les dates abrégées « 25 oct. » et « 24 nov. » sont dans la courbe, en bas aux deux bouts ; la date de début prend le vert de l'aire (`#2C5136`, sombre `#A6E6AA`), grise quand le mois est à combler. La ligne « Aujourd'hui » sous la courbe disparaît.
+3. « aujourd'hui » s'écrit en Poppins 14, penché, au-dessus et à droite du point ; en dessous le premier jour, faute de place au-dessus.
+4. VoiceOver lit la courbe comme la planche : « Ce qu'il te reste jour après jour : 6’540 à la paie du 25 octobre, 4’873 aujourd'hui, 1’357.20 estimés le 24 novembre. », sans « aujourd'hui » le premier jour.
+5. Pendant la lecture au doigt, la légende « Réel le … · Prévu … » prend la place de « à dépenser d'ici le … » sous le chiffre.
+6. Bouton œil : rond de verre avec l'œil ouvert quand les montants sont visibles ; rond `accentWash` avec l'œil barré en `accentInk` quand ils sont masqués (planche « montants masqués »).
+7. Premier jour : la phrase est « Tu es pile sur ton plan. » surlignée, comme la planche « Accueil, premier jour » ; l'ancienne phrase de premier mois « Pile sur ton plan. Ajoute tes dépenses au fil du mois… » disparaît. Écart avec la décision du plan qui gardait la phrase de premier mois.
+8. Lignes de « À faire » : disque de 36, séparateurs sur toute la largeur de la carte (marges de 16), comme `.rows`.
+9. Sans budget (planche « sans budget ») : le mois et sa période (« 25 nov. au 24 déc. ») au centre de la barre avec `NavTitle`, l'avatar seul à droite ; la phrase « Je pars de ton modèle… » disparaît de la carte ; titre de la carte en Poppins 20.
+10. Rappels (planche « rappels ») : la cloche dans un disque `accentWash` de 56, le titre en Poppins 20, et le texte réduit à « Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois. »
+11. Écart dit, non suivi : les planches posent le bouton « + » sur la ligne de la barre d'onglets, à sa droite ; l'app garde la barre d'onglets native et le bouton au-dessus (`FloatingAddFlow.swift`). Taille, couleur et marge du bouton sont celles de la planche.
+12. Écart dit, non suivi : l'onglet Patrimoine (`isNetWorthEnabled`) n'est sur aucune planche ; la phase 7 le traite.
+13. Écart dit, non suivi : les planches dessinent les marques à la main avec un filtre de tremblement (`feTurbulence`) ; le plan a décidé des tracés fixes.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -159,3 +177,4 @@ status: pending
 | 4    | Les planches « Accueil · prévisions dépassées » et « Accueil · à combler » sont reproduites ; le bouton ouvre le mois puis « Couvrir avec mon épargne » ; une simple dépense hors prévision garde sa phrase |
 | 5    | « N à pointer » n'a plus de phrase ; la note apparaît et disparaît avec les lignes d'action ; le premier jour affiche « À faire » |
 | 6    | En allemand, anglais et italien, aucun des textes changés n'apparaît en français ; `ios/DESIGN.md` décrit l'Accueil livré |
+| 7    | Sur les captures de l'Accueil (dans le plan, prévisions dépassées, à combler, premier jour, montants masqués, rappels, sans budget), posées à côté de leur planche en clair et en sombre où une planche sombre existe : chiffre 78, courbe de 150 partant de zéro avec ses deux dates, « aujourd'hui » à la main, œil qui change d'état, disques de 36, sans budget et rappels conformes ; VoiceOver lit la courbe avec la phrase de la planche ; chaque écart restant est nommé dans le commit |

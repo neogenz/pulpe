@@ -116,15 +116,15 @@ final class ContextualCreationUITests: XCTestCase {
     func testFreshSignupHomeIsFilledAndSaysWhatIsMissing() {
         launch("UITEST_CONTEXTUAL_CREATION_HOME", dynamicType: "large", freshSignup: true)
 
-        // The estimate: the page has a subject, not an empty frame. A first month has no
-        // slope to draw yet, so the hero leaves its plot out and keeps the figure.
+        // The estimate: the page has a subject, not an empty frame. The curve stays, with only
+        // pay day's dot and the dashed way to the period's end (V2 `Accueil-debut`).
         let amount = app.descendants(matching: .any)["homeProjectedBalanceAmount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(
             amount.label.contains(Self.currencyCode),
             "The hero announces no figure: \(amount.label)"
         )
-        XCTAssertFalse(app.descendants(matching: .any)["home-balance-chart"].exists, app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["home-balance-chart"].exists, app.debugDescription)
 
         // The verdict sentence's own copy is asserted in `HomeHeroCardTests`: it lives in a
         // Button whose accessibility label is its action, so its text reaches no query here.
@@ -170,17 +170,18 @@ final class ContextualCreationUITests: XCTestCase {
         let chart = app.descendants(matching: .any)["home-balance-chart"]
         XCTAssertTrue(chart.waitForExistence(timeout: 10), app.debugDescription)
 
-        // The hero figure is dropped from the accessibility tree while hidden (visible, its
-        // label carries the currency: `testFreshSignupHomeIsFilledAndSaysWhatIsMissing`), and
-        // the hero is still on screen, so a missing card cannot pass for a masked one.
+        // The hero figure stays in the tree but says it is masked (visible, its label carries
+        // the currency: `testFreshSignupHomeIsFilledAndSaysWhatIsMissing`).
         XCTAssertTrue(app.buttons["homeHeroMetrics"].waitForExistence(timeout: 10), app.debugDescription)
+        let amount = app.descendants(matching: .any)["homeProjectedBalanceAmount"]
+        XCTAssertTrue(amount.exists, app.debugDescription)
         XCTAssertFalse(
-            app.descendants(matching: .any)["homeProjectedBalanceAmount"].exists,
-            "Le héros annonce encore son montant"
+            amount.label.contains(Self.currencyCode) || amount.label.contains(where: \.isNumber),
+            "Le héros annonce encore son montant : \(amount.label)"
         )
         // The plot too — it is one accessibility element with its whole trajectory inside.
         XCTAssertFalse(
-            chart.label.contains(Self.currencyCode),
+            chart.label.contains(where: \.isNumber),
             "Le graphe annonce encore sa trajectoire : \(chart.label)"
         )
         // And the « À faire » rows below, which each carry an amount of their own (formatted

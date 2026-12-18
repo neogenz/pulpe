@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The accueil of a month that has no budget yet (V2 `Accueil-vide`): a preview of the default
 /// template, then « Créer le budget de … » in one tap. Another template is one link away.
+/// The month and its period sit in the bar, which `CurrentMonthView` owns.
 struct HomeNoBudgetView: View {
     let month: Int
     let year: Int
@@ -38,33 +39,32 @@ struct HomeNoBudgetView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(title: Formatters.monthName(for: month).capitalized, subtitle: periodCaption)
-
-                VStack(spacing: DesignTokens.Spacing.xxl) {
-                    card
-                    VStack(spacing: DesignTokens.Spacing.sm) {
-                        Button(AppLocale.string("Créer le budget de \(monthName)")) {
-                            Task {
-                                if let budget = await viewModel.createBudget() { onCreated(budget) }
-                            }
+            VStack(spacing: DesignTokens.Spacing.lg) {
+                card
+                VStack(spacing: DesignTokens.Spacing.sm) {
+                    Button(AppLocale.string("Créer le budget de \(monthName)")) {
+                        Task {
+                            if let budget = await viewModel.createBudget() { onCreated(budget) }
                         }
-                        .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
-                        .disabled(!viewModel.canCreate || !isCreationAvailable)
-                        .accessibilityIdentifier("homeCreateBudgetButton")
+                    }
+                    .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
+                    .disabled(!viewModel.canCreate || !isCreationAvailable)
+                    .accessibilityIdentifier("homeCreateBudgetButton")
 
-                        Button("Partir d'un autre modèle", action: onPickOtherTemplate)
-                            .textLinkButtonStyle()
-                            .disabled(!isCreationAvailable)
-                            .accessibilityIdentifier("homeOtherTemplateButton")
-                    }
-                    if let error = viewModel.error {
-                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) { viewModel.error = nil }
-                    }
+                    Button("Partir d'un autre modèle", action: onPickOtherTemplate)
+                        .textLinkButtonStyle()
+                        .font(PulpeTypography.buttonPrimary)
+                        .foregroundStyle(Color.pulpePrimary)
+                        .frame(minHeight: DesignTokens.TapTarget.minimum)
+                        .disabled(!isCreationAvailable)
+                        .accessibilityIdentifier("homeOtherTemplateButton")
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
+                if let error = viewModel.error {
+                    ErrorBanner(message: DomainErrorLocalizer.localize(error)) { viewModel.error = nil }
+                }
             }
-            .padding(.top, DesignTokens.Spacing.sm)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.top, DesignTokens.Spacing.lg)
             .padding(.bottom, DesignTokens.Spacing.lg)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -75,16 +75,6 @@ struct HomeNoBudgetView: View {
                 templateLines = (try? await TemplateService.shared.getTemplateLines(templateId: id)) ?? []
             }
         }
-    }
-
-    /// "Du 25 nov. au 24 déc.": the period the budget would cover.
-    private var periodCaption: String {
-        let dates = BudgetPeriodCalculator.periodDates(
-            month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth
-        )
-        return AppLocale.string(
-            "Du \(Formatters.dayMonthLabel(for: dates.startDate)) au \(Formatters.dayMonthLabel(for: dates.endDate))"
-        )
     }
 
     private var card: some View {
@@ -103,10 +93,6 @@ struct HomeNoBudgetView: View {
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("Je pars de ton modèle : tu ajustes ce qui change, et c'est prêt.")
-                    .font(PulpeTypography.bannerText)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
             }
 
             if let template {
@@ -132,7 +118,7 @@ struct HomeNoBudgetView: View {
                 SkeletonShape(height: DesignTokens.Skeleton.lineHeight * 4).shimmering()
             }
         }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(DesignTokens.Spacing.xxl)
         .frame(maxWidth: .infinity)
         .pulpeSurfaceCard()
         .animation(DesignTokens.Animation.smoothEaseOut, value: template?.id)

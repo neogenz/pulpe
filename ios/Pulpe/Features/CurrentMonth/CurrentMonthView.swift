@@ -19,7 +19,6 @@ struct CurrentMonthView: View {
     @Environment(AssetStore.self) private var assetStore
     @Environment(ToastManager.self) var toastManager
     @State var activeSheet: CurrentMonthSheet?
-    @Environment(UIPreferencesState.self) var uiPreferences
     @State var navigateToBudget = false
     @State var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -87,28 +86,44 @@ struct CurrentMonthView: View {
         .background { Color.appBackground.ignoresSafeArea() }
         .trackScreen("Dashboard")
         .animation(DesignTokens.Animation.smoothEaseOut, value: animationPhase)
-        // The month is the page's own large title; the bar keeps only its buttons, and the
-        // title it would show stays for the « back » label of pushed pages.
-        .navigationTitle(Tab.currentMonth.title)
+        // Only the « back » label of pushed pages reads it; the bar shows the month and the day
+        // in the middle, and nothing while the month loads.
+        .navigationTitle(navTitle == nil ? "" : Tab.currentMonth.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    appState.currentMonthPath.append(CurrentMonthDestination.account)
-                } label: {
-                    ProfileAvatar(
-                        firstName: appState.currentUser?.firstName,
-                        email: appState.currentUser?.email,
-                        avatarUrl: appState.currentUser?.avatarUrl,
-                        diameter: DesignTokens.IconSize.compact,
-                        background: .accentWash,
-                        foreground: .accentInk
-                    )
+            ToolbarItem(placement: .principal) {
+                if let title = navTitle {
+                    NavTitle(title: title.title, caption: title.caption)
                 }
-                .accessibilityLabel("Mon compte")
-                .accessibilityIdentifier("homeAccountButton")
             }
+            // One item, out of the bar's shared glass: the eye and the avatar are two 44pt rounds
+            // 8pt apart (V2 `.grp`). Shared glass would wrap the pair in one wider capsule, and
+            // the month in the middle would slide off centre to make room.
+            ToolbarItem(placement: .primaryAction) {
+                HStack(spacing: DesignTokens.Spacing.sm) {
+                    if showsAmountsToggle {
+                        HomeAmountsToggle()
+                    }
+                    Button {
+                        appState.currentMonthPath.append(CurrentMonthDestination.account)
+                    } label: {
+                        ProfileAvatar(
+                            firstName: appState.currentUser?.firstName,
+                            email: appState.currentUser?.email,
+                            avatarUrl: appState.currentUser?.avatarUrl,
+                            diameter: DesignTokens.TapTarget.minimum,
+                            background: .accentWash,
+                            foreground: .accentInk,
+                            font: PulpeTypography.avatarInitial
+                        )
+                    }
+                    .plainPressedButtonStyle()
+                    .contentShape(Circle())
+                    .accessibilityLabel("Mon compte")
+                    .accessibilityIdentifier("homeAccountButton")
+                }
+            }
+            .sharedBackgroundHiddenWhereAvailable()
         }
         .sheet(item: $activeSheet, onDismiss: handOverPendingWithdrawal) { sheet in
             Group {
@@ -254,6 +269,30 @@ extension CurrentMonthView {
     }
 
     // MARK: - Copy Helpers
+
+    /// « Novembre » over « Jour 10 sur 31 »; with no budget, the month it would cover over its
+    /// period (V2 `Accueil-vide`). Nothing while the month is still loading.
+    var navTitle: (title: String, caption: String?)? {
+        switch store.contentState {
+        case .loaded:
+            return (currentMonthName.capitalized, store.periodDayProgress().map {
+                AppLocale.string("Jour \($0.day) sur \($0.totalDays)")
+            })
+        case .empty:
+            let month = noBudgetMonth
+            return (
+                Formatters.monthName(for: month.month).capitalized,
+                HomePresentation.periodRange(
+                    month: month.month, year: month.year, payDayOfMonth: userSettingsStore.payDayOfMonth
+                )
+            )
+        case .idle, .loading, .failed:
+            return nil
+        }
+    }
+
+    /// The eye only where there are amounts to hide (V2 `Accueil-vide` has none).
+    private var showsAmountsToggle: Bool { store.contentState == .loaded }
 
     var currentMonthName: String {
         guard let budget = store.budget else { return "" }

@@ -3,8 +3,8 @@ import SwiftUI
 // MARK: - Dashboard
 
 extension CurrentMonthView {
-    /// The first month of an account that has not recorded anything: the hero drops its plot
-    /// and « À faire » gives way to « Pour bien démarrer ».
+    /// The first month of an account that has not recorded anything: « À faire » offers the
+    /// first expense and the prévisions already gone through.
     var isFirstMonthStart: Bool {
         FirstTransactionTracker.shared.isAwaitingFirstTransaction && store.transactions.isEmpty
     }
@@ -15,12 +15,10 @@ extension CurrentMonthView {
         // a width kept in state: both held the open iPhone Duo's width once it closed.
         GeometryReader { geometry in
             ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    homeHeader
+                VStack(alignment: .leading, spacing: DesignTokens.HomeHero.todoGap) {
                     heroCard
                     dashboardDetails
                 }
-                .padding(.top, DesignTokens.Spacing.sm)
                 .animation(DesignTokens.Animation.smoothEaseOut, value: conditionalBlocksState)
                 .frame(width: geometry.size.width)
             }
@@ -41,17 +39,14 @@ extension CurrentMonthView {
             )
             HStack(alignment: .top, spacing: DesignTokens.Spacing.none) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                        homeHeader
-                        heroCard
-                    }
-                    .frame(width: heroWidth)
+                    heroCard
+                        .frame(width: heroWidth)
                 }
                 .frame(width: heroWidth)
 
                 ScrollView {
                     dashboardDetails
-                        .padding(.top, DesignTokens.Spacing.xxl)
+                        .padding(.top, DesignTokens.HomeHero.topInset)
                         .animation(DesignTokens.Animation.smoothEaseOut, value: conditionalBlocksState)
                         .frame(width: geometry.size.width - heroWidth)
                 }
@@ -61,31 +56,32 @@ extension CurrentMonthView {
         }
     }
 
-    /// The month as a large title, with where the period stands under it.
-    private var homeHeader: some View {
-        PageHeader(
-            title: currentMonthName.capitalized,
-            subtitle: HomePresentation.periodCaption(
-                progress: store.periodDayProgress(),
-                periodEnd: store.balanceTrajectory?.periodEnd
-            )
-        )
-        .staggeredEntrance(isVisible: hasAppeared, index: 0)
-    }
-
     private var heroCard: some View {
         HomeHeroCard(
             metrics: store.metrics,
             fallbackPlannedBalance: store.plannedRemaining,
-            trajectory: isFirstMonthStart ? nil : store.balanceTrajectory,
-            monthName: currentMonthName,
+            trajectory: store.balanceTrajectory,
             isSettling: store.isSettling,
-            startsFresh: isFirstMonthStart,
-            onToggleAmounts: uiPreferences.toggleAmountsVisibility,
+            hasOverrunForecasts: !store.driftLines.isEmpty,
+            onCover: requestSavingsWithdrawal == nil ? nil : { coverWithSavings() },
             onTapCalculation: { activeSheet = .calculation }
         )
-        .staggeredEntrance(isVisible: hasAppeared, index: 1)
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .staggeredEntrance(isVisible: hasAppeared, index: 0)
+    }
+
+    /// « Couvrir avec mon épargne », shown by the hero only while the month is short: the
+    /// month's page opens with the withdrawal prefilled at what is missing. The Home month is
+    /// always the current one, so the budget page's « current or future » gate holds here.
+    private func coverWithSavings() {
+        guard let budget = store.budget, store.metrics.remaining < 0 else { return }
+        requestSavingsWithdrawal?(SavingsWithdrawalRequest(
+            budgetId: budget.id,
+            month: budget.month,
+            year: budget.year,
+            amount: abs(store.metrics.remaining),
+            inputCurrency: userSettingsStore.currency,
+            source: nil
+        ))
     }
 
     private var dashboardDetails: some View {
@@ -96,7 +92,7 @@ extension CurrentMonthView {
                     onAddFirstExpense: { activeSheet = .addTransaction(.activationPrompt) },
                     onPoint: { appState.pushOnActiveStack(CurrentMonthDestination.toPoint) }
                 )
-                .staggeredEntrance(isVisible: hasAppeared, index: 2)
+                .staggeredEntrance(isVisible: hasAppeared, index: 1)
             } else {
                 HomeTodoCard(
                     onPoint: { appState.pushOnActiveStack(CurrentMonthDestination.toPoint) },
@@ -104,7 +100,7 @@ extension CurrentMonthView {
                     onOpenItem: openItem,
                     onCatchUp: { navigateToBudget = true }
                 )
-                .staggeredEntrance(isVisible: hasAppeared, index: 2)
+                .staggeredEntrance(isVisible: hasAppeared, index: 1)
             }
 
             RecentMovementsSection(
@@ -115,10 +111,10 @@ extension CurrentMonthView {
                 onEdit: editTransaction,
                 onViewAll: { appState.pushOnActiveStack(CurrentMonthDestination.movements) }
             )
-            .staggeredEntrance(isVisible: hasAppeared, index: 3)
+            .staggeredEntrance(isVisible: hasAppeared, index: 2)
         }
-        // One content margin for the whole screen, on the rail the hero card hangs off.
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        // The cards' rail (V2 `.kb`): 16pt from the screen's edges, under a hero that spans it.
+        .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.bottom, DesignTokens.Spacing.lg)
     }
 

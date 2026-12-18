@@ -502,8 +502,11 @@ extension CurrentMonthStore {
         transactions: [Transaction] = [],
         history: DriftHistory? = nil,
         checkingDays: [String: Int] = [:],
-        separatedAccounts: [String: String] = [:]
+        separatedAccounts: [String: String] = [:],
+        isFresh: Bool = false
     ) {
+        // Fresh data keeps the screen's own load from replacing it with the signed-in account's.
+        if isFresh { lastLoadTime = Date() }
         self.budget = budget
         self.month = MonthMovements(
             storedLines: budgetLines, storedTransactions: transactions, accountNames: separatedAccounts
@@ -595,8 +598,8 @@ extension CurrentMonthStore {
     }
 
     /// Expense envelopes consumed beyond their plan ("Ça dérive"), biggest overrun first.
-    /// Cached like the sibling aggregates: a render reads this 4× (guard, card input,
-    /// `driftTotal`, `conditionalBlocksState`) and each recompute walks lines × transactions.
+    /// Cached like the sibling aggregates: a render reads this several times (guard, card
+    /// input, `conditionalBlocksState`) and each recompute walks lines × transactions.
     var driftLines: [(line: BudgetLine, consumption: BudgetFormulas.Consumption)] {
         cachedDriftLines ?? computeDriftLines()
     }
@@ -611,11 +614,6 @@ extension CurrentMonthStore {
                 return (line, consumption)
             }
             .sorted { $0.1.available < $1.1.available }
-    }
-
-    /// Total amount consumed beyond plan across drifting envelopes.
-    var driftTotal: Decimal {
-        driftLines.reduce(.zero) { $0 - $1.consumption.available }
     }
 
     /// Uncapped unchecked count for the "à pointer" header (`uncheckedItems` is capped at 5

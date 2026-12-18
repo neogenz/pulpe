@@ -111,6 +111,13 @@ extension Color {
     static let gaugeRemaining = Color(light: Color(hex: 0xAAEC96), dark: Color(hex: 0x3E8E52))
     /// The highlighter pass behind the one figure a screen marks (#C2F3B5 light, #2E6B3C dark).
     static let highlight = Color(light: Color(hex: 0xC2F3B5), dark: Color(hex: 0x2E6B3C))
+    /// What the Home curve has spent so far, under its stroke: the highlighter at 62 % on paper
+    /// (#D6F4CD light, #1F3B27 dark).
+    static let chartArea = Color(light: Color(hex: 0xD6F4CD), dark: Color(hex: 0x1F3B27))
+    /// The same area once the month is short (#E3DFD5 light, #2A2826 dark).
+    static let chartAreaShort = Color(light: Color(hex: 0xE3DFD5), dark: Color(hex: 0x2A2826))
+    /// The date written on `chartArea` (#2C5136 light, #A6E6AA dark).
+    static let chartAreaInk = Color(light: Color(hex: 0x2C5136), dark: Color(hex: 0xA6E6AA))
 
     // MARK: - Destructive Colors (true red for irreversible actions)
 

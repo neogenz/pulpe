@@ -31,6 +31,20 @@ enum PulpeTypography {
     static let monthHeroCurrency = Font.custom(
         "Poppins-Bold", size: DesignTokens.HeroAmount.currencySize, relativeTo: .largeTitle
     )
+    /// The Home's figure (Poppins 800, 78pt), larger than the month's; cents and currency below.
+    static let homeHeroUnits = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.homeUnitsSize, relativeTo: .largeTitle
+    )
+    static let homeHeroCents = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.homeCentsSize, relativeTo: .largeTitle
+    )
+    static let homeHeroCurrency = Font.custom(
+        "Poppins-Bold", size: DesignTokens.HeroAmount.homeCurrencySize, relativeTo: .largeTitle
+    )
+    /// « aujourd'hui » written beside the Home curve's dot (Poppins 500, 14pt).
+    static let chartNote = Font.custom("Poppins-Medium", size: 14, relativeTo: .footnote)
+    /// The initial in the Home bar's avatar (V2 `.avatar`: 17pt, 700).
+    static let avatarInitial: Font = .system(.body).weight(.bold)
     /// Title of the month in the navigation bar (Poppins 600, 17pt).
     static let navTitle = Font.custom("Poppins-SemiBold", size: 17, relativeTo: .headline)
     /// Big figure (Poppins 800, 36pt).
@@ -40,8 +54,8 @@ enum PulpeTypography {
     static let pageTitle = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
     /// Subtitle under a large title (15pt).
     static let pageSubtitle: Font = .subheadline
-    /// Title of an empty state or a status screen (20pt bold).
-    static let statusTitle: Font = .system(.title3).weight(.bold)
+    /// Title of an empty state or a status screen (Poppins 700, 20pt, V2 `.k1 .empty h3`).
+    static let statusTitle = Font.custom("Poppins-Bold", size: 20, relativeTo: .title3)
     /// Row title (16pt semibold).
     static let rowTitle: Font = .system(.callout).weight(.semibold)
     /// Value line of a settings row and a form line (16pt regular).

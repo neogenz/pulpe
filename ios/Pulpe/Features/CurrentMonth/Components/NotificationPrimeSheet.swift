@@ -12,32 +12,35 @@ struct NotificationPrimeSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // V2 `Accueil-rappels`: the bell in its wash, the question, the two moments, then the choice.
         VStack(spacing: DesignTokens.Spacing.xl) {
             Spacer(minLength: 0)
 
-            Image(systemName: "bell.badge")
-                .font(.largeTitle)
-                .foregroundStyle(Color.pulpePrimary)
+            VStack(spacing: DesignTokens.Spacing.compactGap) {
+                Image(systemName: "bell")
+                    .font(.system(size: DesignTokens.Control.emptyGlyph, weight: .regular))
+                    .foregroundStyle(Color.accentInk)
+                    .frame(width: DesignTokens.IconSize.statusDisc, height: DesignTokens.IconSize.statusDisc)
+                    .background(Color.accentWash, in: Circle())
+                    .accessibilityHidden(true)
 
-            Text("Je te fais signe ?")
-                .font(PulpeTypography.stepTitle)
-                .foregroundStyle(Color.textPrimary)
-                .multilineTextAlignment(.center)
+                Text("Je te fais signe ?")
+                    .font(PulpeTypography.statusTitle)
+                    .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
 
-            // One literal, not two joined by `+`: a concatenation binds the verbatim `Text`
-            // overload, so neither half ever reaches the string catalog.
-            Text("""
-                Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois. \
-                C'est tout : jamais de spam, et tu coupes quand tu veux.
-                """)
-                .font(PulpeTypography.bodyLarge)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                Text("Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois.")
+                    .font(PulpeTypography.bodyLarge)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DesignTokens.Spacing.xxl)
+            }
 
             Spacer(minLength: 0)
 
-            VStack(spacing: DesignTokens.Spacing.md) {
+            VStack(spacing: DesignTokens.Spacing.sm) {
                 Button("Activer les rappels") {
                     onEnable()
                     dismiss()
@@ -45,10 +48,10 @@ struct NotificationPrimeSheet: View {
                 .primaryButtonStyle()
 
                 Button("Plus tard") { dismiss() }
-                    .textLinkButtonStyle()
+                    .sheetDismissLinkStyle()
             }
         }
-        .padding(DesignTokens.Spacing.xxl)
+        .padding(DesignTokens.Spacing.xl)
         .standardSheetPresentation(detents: [.medium, .large])
     }
 }
