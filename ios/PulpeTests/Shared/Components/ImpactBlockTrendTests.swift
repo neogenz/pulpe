@@ -47,7 +47,7 @@ struct ImpactBlockTrendTests {
         )
 
         #expect(label.afterFont == PulpeTypography.impactAmount)
-        #expect(figureElsewhere.beforeFont == PulpeTypography.impactAmount)
+        #expect(figureElsewhere.beforeFont == PulpeTypography.impactAmountRegular)
         #expect(figureElsewhere.afterFont == PulpeTypography.impactAmount)
     }
 

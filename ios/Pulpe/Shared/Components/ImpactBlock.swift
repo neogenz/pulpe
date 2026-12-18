@@ -185,7 +185,7 @@ struct ImpactBlock: View {
     private var readsAsSentence: Bool { titleParts != nil }
     /// Regular against the bold "after", as on the web: a semibold "before" reads almost as heavy.
     static let smallBeforeFont = PulpeTypography.captionRegular
-    var beforeFont: Font { readsAsSentence ? Self.smallBeforeFont : PulpeTypography.impactAmount }
+    var beforeFont: Font { readsAsSentence ? Self.smallBeforeFont : PulpeTypography.impactAmountRegular }
     var afterFont: Font { readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount }
 
     /// « 4'000 → 3'400 » under the title: the old figure in grey, the new one in bold.
