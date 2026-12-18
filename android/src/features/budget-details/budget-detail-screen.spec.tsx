@@ -267,6 +267,12 @@ jest.mock("@/core/tips/tips-store", () => ({
   dismissTip: jest.fn(),
   useIsTipArmed: () => false,
 }));
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  useNetWorth: () => ({ data: undefined }),
+}));
+jest.mock("@/core/observability/feature-flags", () => ({
+  useFeatureFlag: () => false,
+}));
 jest.mock("@/core/tips/tooltip", () => ({ Tooltip: () => null }));
 jest.mock("@/features/tags/tag-selection", () => ({
   tagSummary: () => null,
