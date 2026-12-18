@@ -78,6 +78,16 @@ it("gives the default role back when the archived default account is restored", 
   expect(result.current.notice).toBeNull();
 });
 
+it("keeps the account's name on the notice while it fades out", async () => {
+  const { result } = await renderHook(() => useAccountArchiving(null, onError));
+  await act(async () => result.current.archive(asset));
+
+  await act(async () => result.current.dismissNotice());
+
+  expect(result.current.notice).toBeNull();
+  expect(result.current.noticeName).toBe("Compte courant");
+});
+
 it("still gives the role back when another archiving starts before the restore lands", async () => {
   const { result } = await renderHook(() => useAccountArchiving("a1", onError));
   await act(async () => result.current.archive(asset));

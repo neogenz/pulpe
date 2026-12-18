@@ -21,6 +21,8 @@ export function useAccountArchiving(
     asset: Asset;
     wasDefault: boolean;
   } | null>(null);
+  // Paper fades the notice out after `archived` turns null: the last name stays on it until it is gone.
+  const [noticeName, setNoticeName] = useState("");
 
   function unarchive(asset: Asset, onSuccess?: () => void) {
     updateAsset.mutate(
@@ -45,10 +47,12 @@ export function useAccountArchiving(
         }
         void invalidateUserSettings();
         setArchived({ asset, wasDefault });
+        setNoticeName(asset.name);
       })();
     },
     unarchive,
     notice: archived?.asset ?? null,
+    noticeName,
     undo: () => {
       if (archived === null) return;
       const { asset, wasDefault } = archived;

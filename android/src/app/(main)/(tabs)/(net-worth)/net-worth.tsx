@@ -326,9 +326,7 @@ export default function NetWorthScreen() {
         action={{ label: t("budgets.mutations.undo"), onPress: archiving.undo }}
         testID="net-worth-archived-notice"
       >
-        {t("netWorth.account.archivedNotice", {
-          name: archiving.notice?.name ?? "",
-        })}
+        {t("netWorth.account.archivedNotice", { name: archiving.noticeName })}
       </Notice>
 
       <Notice
