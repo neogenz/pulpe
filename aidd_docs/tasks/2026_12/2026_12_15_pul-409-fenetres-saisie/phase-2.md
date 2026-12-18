@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Web, inversion De/Vers et ligne « Compté dans »

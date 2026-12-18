@@ -1,6 +1,6 @@
 ---
 objective: "Les fenêtres de saisie se lisent d'un coup d'œil : un résumé des effets en colonnes avec −X et +X, un bouton qui inverse De et Vers, une ligne visible quand du contenu est caché au défilement, et le détail d'un élément du patrimoine déjà chargé au clic, sur le web puis sur iOS et Android pour le résumé et le virement."
-status: pending
+status: implemented
 ---
 
 # Plan: PUL-409 — Fenêtres de saisie plus lisibles
