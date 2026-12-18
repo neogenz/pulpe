@@ -172,9 +172,7 @@ extension ReconcileCompareStepView {
             do {
                 let didToggle = try await checking.check(suggestion)
                 if !didToggle {
-                    let message = isChecked
-                        ? AppLocale.string("\(suggestion.name) n'a pas pu être remis à pointer — réessaie")
-                        : AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
+                    let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
                     toastManager.show(message, type: .error)
                 }
                 return didToggle

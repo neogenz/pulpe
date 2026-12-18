@@ -4263,28 +4263,6 @@
         }
       }
     },
-    "%@ n'a pas pu être remis à pointer — réessaie" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ liess sich nicht wieder auf Offen setzen — versuch es noch einmal"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ could not be set back to To check — try again"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non è stato rimesso da spuntare — riprova"
-          }
-        }
-      }
-    },
     "%@ pointé" : {
       "localizations" : {
         "de" : {
