@@ -35,7 +35,8 @@ interface SegmentedPickerProps<T extends string> {
 /**
  * A choice among two or three, on the V2 board: a recessed capsule track and a
  * white capsule under the one in force — `SegmentedPicker` on iOS. Takes the
- * props of Paper's `SegmentedButtons`, which it replaces.
+ * props of Paper's `SegmentedButtons`, which it replaces. At large font sizes the
+ * segments stack, one per line as on iOS, so a label is never cut mid-word.
  */
 export function SegmentedPicker<T extends string>({
   value,
@@ -46,7 +47,10 @@ export function SegmentedPicker<T extends string>({
 }: SegmentedPickerProps<T>) {
   const theme = useTheme();
   const v2 = useV2Colors();
-  const wrapsLabels = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const fontScale = useWindowDimensions().fontScale;
+  const isStacked = fontScale >= ACCESSIBLE_FONT_SCALE;
+  // The check grows with the text, as the iOS symbol does.
+  const checkSize = Math.round(ICON_SIZE.sm * fontScale);
 
   return (
     <View
@@ -54,6 +58,7 @@ export function SegmentedPicker<T extends string>({
       accessibilityLabel={accessibilityLabel}
       style={[
         styles.track,
+        isStacked && styles.stackedTrack,
         isOnCard
           ? { ...styles.outlined, borderColor: theme.colors.outline }
           : { backgroundColor: v2.sunk },
@@ -84,6 +89,7 @@ export function SegmentedPicker<T extends string>({
             hitSlop={{ top: SPACING.xs, bottom: SPACING.xs }}
             style={[
               styles.segment,
+              isStacked && styles.stackedSegment,
               isOnCard && styles.fullTarget,
               isSelected &&
                 (isOnCard
@@ -100,20 +106,20 @@ export function SegmentedPicker<T extends string>({
               {/* The check marks the choice without colour; its place is kept on every segment so a
                   label never moves or rewraps when the choice changes. Paper hides the icon from
                   TalkBack, which already says "checked". */}
-              <View style={styles.check}>
+              <View style={{ width: checkSize, height: checkSize }}>
                 {isSelected && (
                   <Icon
                     testID="segmented-picker-check"
                     source="check"
-                    size={ICON_SIZE.sm}
+                    size={checkSize}
                     color={color}
                   />
                 )}
               </View>
               <Text
                 variant="labelLarge"
-                numberOfLines={wrapsLabels ? undefined : 1}
-                adjustsFontSizeToFit={!wrapsLabels}
+                numberOfLines={isStacked ? undefined : 1}
+                adjustsFontSizeToFit={!isStacked}
                 minimumFontScale={0.8}
                 style={[styles.label, { color }]}
               >
@@ -133,6 +139,7 @@ const styles = StyleSheet.create({
     padding: SPACING.xs,
     borderRadius: RADIUS.full,
   },
+  stackedTrack: { flexDirection: "column", borderRadius: RADIUS.card },
   outlined: { borderWidth: 1 },
   segment: {
     flex: 1,
@@ -146,8 +153,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
     overflow: "hidden",
   },
+  stackedSegment: { flex: 0, borderRadius: RADIUS.card - SPACING.xs },
   fullTarget: { minHeight: TOUCH_TARGET },
   content: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
-  check: { width: ICON_SIZE.sm, height: ICON_SIZE.sm },
   label: { flexShrink: 1, textAlign: "center" },
 });

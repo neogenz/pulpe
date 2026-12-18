@@ -56,7 +56,7 @@ it.each(
     [1, 2].map((fontScale) => ({ theme, fontScale, dark: theme.dark })),
   ),
 )(
-  "allows long labels to wrap at large sizes (dark: $dark, scale: $fontScale)",
+  "stacks the segments and lets long labels wrap at large sizes (dark: $dark, scale: $fontScale)",
   async ({ theme, fontScale }) => {
     mockFontScale = fontScale;
     const view = await render(
@@ -64,6 +64,7 @@ it.each(
         <SegmentedPicker
           value="monthly"
           onValueChange={jest.fn()}
+          accessibilityLabel="when"
           buttons={[
             { value: "monthly", label: "Monatlich" },
             { value: "once", label: "Einmalig" },
@@ -74,6 +75,9 @@ it.each(
     expect(view.getByText("Monatlich").props.numberOfLines).toBe(
       fontScale === 1 ? 1 : undefined,
     );
+    expect(view.getByLabelText("when")).toHaveStyle({
+      flexDirection: fontScale === 1 ? "row" : "column",
+    });
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
