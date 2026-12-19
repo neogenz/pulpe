@@ -8,10 +8,9 @@ import {
   type Transaction,
 } from "pulpe-shared";
 import { forwardRef, useImperativeHandle, useState } from "react";
-import { StyleSheet } from "react-native";
-import { Button, Dialog, Portal, Text } from "react-native-paper";
 
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { formatMonthName } from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
@@ -94,6 +93,17 @@ export const BudgetLineDetailOverlays = forwardRef<
   );
   const remove = useDeleteBudgetLine();
   const removePair = useDeleteSavingsWithdrawal();
+  const deletePair = (scope: "pair" | "repayment") =>
+    removePair.mutate(
+      { groupId: line.savingsWithdrawalGroupId as string, scope },
+      {
+        onSuccess: onLeave,
+        onError: () => {
+          setDeleteVisible(false);
+          setFailure("deletePair");
+        },
+      },
+    );
   const postpone = usePostponeBudgetLine();
   const removal = useTransactionRemoval();
   const [isEditVisible, setEditVisible] = useState(false);
@@ -369,73 +379,26 @@ export const BudgetLineDetailOverlays = forwardRef<
         />
       )}
 
-      <Portal>
-        {line.savingsWithdrawalGroupId != null && (
-          <Dialog
-            visible={isDeleteVisible}
-            onDismiss={() => setDeleteVisible(false)}
-          >
-            <Dialog.Title>{t("budgets.actions.line.pairTitle")}</Dialog.Title>
-            <Dialog.Content>
-              <Text variant="bodyMedium">
-                {t("budgets.actions.line.pairDescription", {
-                  amount: formatCurrency(line.amount, currency),
-                  incomeMonth: incomeMonthName,
-                  repaymentMonth: repaymentMonthName,
-                })}
-              </Text>
-            </Dialog.Content>
-            <Dialog.Actions style={styles.pairActions}>
-              <Button onPress={() => setDeleteVisible(false)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={removePair.isPending}
-                onPress={() =>
-                  removePair.mutate(
-                    {
-                      groupId: line.savingsWithdrawalGroupId as string,
-                      scope: "repayment",
-                    },
-                    {
-                      onSuccess: onLeave,
-                      onError: () => {
-                        setDeleteVisible(false);
-                        setFailure("deletePair");
-                      },
-                    },
-                  )
-                }
-              >
-                {t("budgets.actions.line.keepIncome", {
-                  month: incomeMonthName,
-                })}
-              </Button>
-              <Button
-                loading={removePair.isPending}
-                disabled={removePair.isPending}
-                onPress={() =>
-                  removePair.mutate(
-                    {
-                      groupId: line.savingsWithdrawalGroupId as string,
-                      scope: "pair",
-                    },
-                    {
-                      onSuccess: onLeave,
-                      onError: () => {
-                        setDeleteVisible(false);
-                        setFailure("deletePair");
-                      },
-                    },
-                  )
-                }
-              >
-                {t("budgets.actions.line.cancelPair")}
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        )}
-      </Portal>
+      {line.savingsWithdrawalGroupId != null && (
+        <ConfirmAlert
+          isVisible={isDeleteVisible}
+          onDismiss={() => setDeleteVisible(false)}
+          title={t("budgets.actions.line.pairTitle")}
+          message={t("budgets.actions.line.pairDescription", {
+            amount: formatCurrency(line.amount, currency),
+            incomeMonth: incomeMonthName,
+            repaymentMonth: repaymentMonthName,
+          })}
+          confirmLabel={t("budgets.actions.line.cancelPair")}
+          isDestructive
+          isBusy={removePair.isPending}
+          onConfirm={() => deletePair("pair")}
+          secondaryLabel={t("budgets.actions.line.keepIncome", {
+            month: incomeMonthName,
+          })}
+          onSecondary={() => deletePair("repayment")}
+        />
+      )}
     </>
   );
 });
@@ -445,5 +408,3 @@ function previousPeriod(period: BudgetPeriod): BudgetPeriod {
     ? { year: period.year - 1, month: 12 }
     : { year: period.year, month: period.month - 1 };
 }
-
-const styles = StyleSheet.create({ pairActions: { flexWrap: "wrap" } });

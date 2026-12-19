@@ -21,6 +21,24 @@ jest.mock("@/core/ui/theme", () => ({
   RADIUS: {},
   BRAND_TYPE: { rowAmount: {}, legendFigure: {} },
 }));
+jest.mock("@/core/ui/action-button", () => {
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    ActionButton: ({
+      children,
+      onPress,
+      testID,
+    }: {
+      children: React.ReactNode;
+      onPress: () => void;
+      testID?: string;
+    }) => (
+      <Pressable accessibilityRole="button" onPress={onPress} testID={testID}>
+        <Text>{children}</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock("@/core/ui/sheet", () => {
   const { Text, View } = jest.requireActual("react-native");
   return {

@@ -11,7 +11,6 @@ import {
 import {
   ActivityIndicator,
   Appbar,
-  Button,
   IconButton,
   useTheme,
 } from "react-native-paper";
@@ -33,7 +32,12 @@ import {
   useTags,
 } from "@/features/tags/tag-queries";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
-import { ROW_ACTION_ICON_SIZE, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import {
+  ROW_ACTION_ICON_SIZE,
+  SCREEN_PADDING,
+  SPACING,
+  TOUCH_SLOP,
+} from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { SettingsSectionTitle } from "@/features/account/components/settings-section";
@@ -85,6 +89,7 @@ export default function TagsSettingsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.tags.title")}>
         <Appbar.BackAction
+          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
@@ -132,9 +137,13 @@ export default function TagsSettingsScreen() {
         ) : hasLoadError ? (
           <View style={styles.loadError}>
             <FieldError visible>{t("settings.tags.loadError")}</FieldError>
-            <Button onPress={() => void tags.refetch()}>
+            <ActionButton
+              variant="secondary"
+              size="small"
+              onPress={() => void tags.refetch()}
+            >
               {t("common.retry")}
-            </Button>
+            </ActionButton>
           </View>
         ) : list.length === 0 ? (
           <Text
@@ -164,6 +173,7 @@ export default function TagsSettingsScreen() {
                         {tag.name}
                       </Text>
                       <IconButton
+                        hitSlop={TOUCH_SLOP}
                         icon="pencil-outline"
                         size={ROW_ACTION_ICON_SIZE}
                         iconColor={v2.ink3}
@@ -174,6 +184,7 @@ export default function TagsSettingsScreen() {
                         })}
                       />
                       <IconButton
+                        hitSlop={TOUCH_SLOP}
                         icon="delete-outline"
                         size={ROW_ACTION_ICON_SIZE}
                         iconColor={v2.ink3}

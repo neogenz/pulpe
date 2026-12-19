@@ -17,7 +17,7 @@ import {
   useState,
 } from "react";
 import { BackHandler, RefreshControl, StyleSheet, View } from "react-native";
-import { Button, Searchbar, Text, useTheme } from "react-native-paper";
+import { Searchbar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePushOnce } from "@/core/navigation/push-once";
@@ -30,6 +30,7 @@ import { armTip, dismissTip, useIsTipArmed } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import {
@@ -911,13 +912,14 @@ export default function BudgetDetailScreen() {
 
               {filters.checked === "over" && canCatchUp && (
                 <View style={styles.gutter}>
-                  <Button
-                    mode="outlined"
+                  <ActionButton
+                    variant="secondary"
+                    size="small"
                     icon="swap-horizontal"
                     onPress={() => overlays.current?.showCatchUp()}
                   >
                     {t("budgets.catchUp.fromMonth")}
-                  </Button>
+                  </ActionButton>
                 </View>
               )}
 

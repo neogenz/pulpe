@@ -30,7 +30,7 @@ import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FadingRail } from "@/core/ui/fading-rail";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { SPACING } from "@/core/ui/theme";
+import { SPACING, TOUCH_SLOP } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { MonthSplit } from "@/features/budget-details/components/month-split";
@@ -223,6 +223,7 @@ export default function TemplateDetailScreen() {
           onDismiss={() => setMenuVisible(false)}
           anchor={
             <IconButton
+              hitSlop={TOUCH_SLOP}
               icon="dots-vertical"
               onPress={() => setMenuVisible(true)}
               accessibilityLabel={t("common.moreOptions")}

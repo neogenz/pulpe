@@ -2,17 +2,17 @@ import type { Asset } from "pulpe-shared";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, Button, useTheme } from "react-native-paper";
+import { Appbar, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ContentZone } from "@/core/ui/hero";
+import { ActionButton } from "@/core/ui/action-button";
 import { Notice } from "@/core/ui/notice";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { SectionHeader } from "@/core/ui/section-header";
 import { TabHeader } from "@/core/ui/tab-header";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
 import {
   invalidateUserSettings,
   useUserSettings,
@@ -147,12 +147,14 @@ export default function NetWorthScreen() {
   const trailing = (
     <>
       <Appbar.Action
+        hitSlop={TOUCH_SLOP}
         icon="help-circle-outline"
         onPress={() => setRequestedIntro("help")}
         accessibilityLabel={t("netWorth.intro.help")}
       />
       {sections !== null && !sections.isEmpty && (
         <Appbar.Action
+          hitSlop={TOUCH_SLOP}
           icon="plus"
           onPress={() => setForm({ kind: "create" })}
           accessibilityLabel={t("netWorth.addAccessibility")}
@@ -215,7 +217,7 @@ export default function NetWorthScreen() {
         refreshControl={<RefreshControl {...pull} />}
       >
         <NetWorthHero sections={sections} />
-        <ContentZone style={styles.content}>
+        <View style={styles.content}>
           <NetWorthAllocation
             shares={allocationShares(sections.categories, sections.gross)}
             baseCurrency={sections.baseCurrency}
@@ -224,8 +226,8 @@ export default function NetWorthScreen() {
           {side(t("netWorth.owe"), sections.debtGroups)}
           {sections.archived.length > 0 && (
             <View style={styles.side}>
-              <Button
-                mode="text"
+              <ActionButton
+                variant="text"
                 icon={showsArchived ? "chevron-up" : "chevron-down"}
                 onPress={() => setShowsArchived((shown) => !shown)}
                 style={styles.archivedToggle}
@@ -235,7 +237,7 @@ export default function NetWorthScreen() {
                   : t("netWorth.showArchived", {
                       count: sections.archived.length,
                     })}
-              </Button>
+              </ActionButton>
               {showsArchived && (
                 <AssetRows
                   assets={sections.archived}
@@ -247,7 +249,7 @@ export default function NetWorthScreen() {
               )}
             </View>
           )}
-        </ContentZone>
+        </View>
       </ScrollView>
     );
   }
@@ -320,7 +322,11 @@ export default function NetWorthScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flexGrow: 1 },
-  content: { gap: SPACING.lg, paddingBottom: SPACING.xl },
+  content: {
+    gap: SPACING.lg,
+    padding: SCREEN_PADDING,
+    paddingBottom: SPACING.xl,
+  },
   side: { gap: SPACING.sm },
   archivedToggle: { alignSelf: "flex-start" },
 });

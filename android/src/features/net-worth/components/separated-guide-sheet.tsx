@@ -5,10 +5,11 @@ import {
 } from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Card } from "@/core/ui/card";
 import { FormModal } from "@/core/ui/sheet";
@@ -94,14 +95,14 @@ export function SeparatedGuideSheet({
       onDismiss={() => finish(false)}
       showsCloseButton={false}
       headerAction={
-        <Button
-          mode="text"
+        <ActionButton
+          variant="text"
           onPress={() => finish(false)}
           contentStyle={styles.buttonContent}
           testID="separated-guide-skip"
         >
           {t(`${BASE}.skip`)}
-        </Button>
+        </ActionButton>
       }
       footer={
         <View style={styles.footer}>
@@ -113,8 +114,7 @@ export function SeparatedGuideSheet({
               total: SEPARATED_GUIDE_STEPS.length,
             })}
           />
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={() =>
               action === "next" ? setIndex(index + 1) : finish(true)
             }
@@ -122,7 +122,7 @@ export function SeparatedGuideSheet({
             testID="separated-guide-primary"
           >
             {t(`${BASE}.${action}`)}
-          </Button>
+          </ActionButton>
         </View>
       }
     >

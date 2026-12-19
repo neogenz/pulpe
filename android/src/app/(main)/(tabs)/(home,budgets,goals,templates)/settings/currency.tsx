@@ -3,15 +3,10 @@ import { router } from "expo-router";
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, Appbar, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatIsoDate } from "@/core/ui/date-format";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
@@ -20,7 +15,7 @@ import {
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { convertTypedAmount } from "@/features/account/currency-converter";
 import { useCurrencyRate } from "@/features/account/currency-queries";
@@ -47,6 +42,7 @@ export default function CurrencyScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.currency.converter.title")}>
         <Appbar.BackAction
+          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
@@ -131,9 +127,9 @@ function RateFooter({
         <Text variant="bodySmall" style={muted}>
           {t("settings.currency.converter.failed")}
         </Text>
-        <Button mode="text" compact onPress={onRetry}>
+        <ActionButton variant="text" onPress={onRetry}>
           {t("settings.currency.converter.retry")}
-        </Button>
+        </ActionButton>
       </View>
     );
   }

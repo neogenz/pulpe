@@ -33,7 +33,13 @@ import { useV2Colors } from "@/core/ui/scheme-colors";
 import { SheetPageHeader } from "@/core/ui/sheet-page-header";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 import { splitTagged, stripTags } from "@/core/ui/tagged-text";
-import { BRAND_TYPE, ICON_SIZE, SHEET, SPACING } from "@/core/ui/theme";
+import {
+  BRAND_TYPE,
+  ICON_SIZE,
+  SHEET,
+  SPACING,
+  TOUCH_SLOP,
+} from "@/core/ui/theme";
 
 type Phase =
   | { kind: "preparing" }
@@ -386,6 +392,7 @@ function PasswordForm({
           editable={!isSubmitting}
           trailing={
             <IconButton
+              hitSlop={TOUCH_SLOP}
               icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
               size={ICON_SIZE.md - 2}
               iconColor={theme.colors.onSurfaceVariant}

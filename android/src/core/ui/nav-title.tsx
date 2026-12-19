@@ -8,6 +8,7 @@ import {
   SCREEN_PADDING,
   SPACING,
   TOUCH_TARGET,
+  TOUCH_SLOP,
 } from "@/core/ui/theme";
 
 interface NavTitleProps {
@@ -16,6 +17,8 @@ interface NavTitleProps {
   caption?: string;
   /** Present on a pushed screen. */
   onBack?: () => void;
+  /** Names where back leads, when « Retour » alone would not say it. */
+  backLabel?: string;
   /** `Appbar.Action`s, trailing. */
   children?: ReactNode;
 }
@@ -25,7 +28,13 @@ interface NavTitleProps {
  * under it. Paper's `subtitle` is deprecated, so the two lines are composed in
  * `title`. The bar is the paper of the screen: no tint, no elevation.
  */
-export function NavTitle({ title, caption, onBack, children }: NavTitleProps) {
+export function NavTitle({
+  title,
+  caption,
+  onBack,
+  backLabel,
+  children,
+}: NavTitleProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const [trailingWidth, setTrailingWidth] = useState(0);
@@ -48,9 +57,10 @@ export function NavTitle({ title, caption, onBack, children }: NavTitleProps) {
       )}
       {onBack !== undefined && (
         <Appbar.BackAction
+          hitSlop={TOUCH_SLOP}
           color={theme.colors.onBackground}
           onPress={onBack}
-          accessibilityLabel={t("common.back")}
+          accessibilityLabel={backLabel ?? t("common.back")}
         />
       )}
       <Appbar.Content

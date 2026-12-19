@@ -1,6 +1,7 @@
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { TOUCH_TARGET } from "@/core/ui/theme";
 
 export type ValuesNotice = {
@@ -36,14 +37,13 @@ export function useReconcileValuesNoticePage({
       </Text>
     ),
     footer: (
-      <Button
-        mode="contained"
+      <ActionButton
         onPress={onDone}
         contentStyle={{ minHeight: TOUCH_TARGET }}
         testID="reconcile-values-notice-done"
       >
         {t("home.reconcile.valuesNotice.done")}
-      </Button>
+      </ActionButton>
     ),
   };
 }

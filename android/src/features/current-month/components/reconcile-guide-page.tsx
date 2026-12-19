@@ -1,7 +1,7 @@
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { Button, Icon, Text, useTheme } from "react-native-paper";
+import { Icon, Text, useTheme } from "react-native-paper";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,12 +14,19 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
 import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { StepDots } from "@/core/ui/step-dots";
-import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import {
+  BRAND_TYPE,
+  ICON_SIZE,
+  RADIUS,
+  SPACING,
+  TOUCH_TARGET,
+} from "@/core/ui/theme";
 import { countAt } from "@/features/net-worth/net-worth-intro";
 
 import { markReconcileGuideSeen } from "../reconcile-guide-gate";
@@ -110,14 +117,14 @@ export function useReconcileGuidePage({
     skip: () => finish("skipped"),
     // « Passer » on every scene, in the header like web and iOS.
     skipAction: (
-      <Button
-        mode="text"
+      <ActionButton
+        variant="text"
         onPress={() => finish("skipped")}
         contentStyle={styles.buttonContent}
         testID="reconcile-guide-skip"
       >
         {t(`${base}.skip`)}
-      </Button>
+      </ActionButton>
     ),
     body: (
       <>
@@ -135,9 +142,9 @@ export function useReconcileGuidePage({
         {/* Live: TalkBack keeps its focus on « Suivant », so it reads the new scene out. */}
         <View accessibilityLiveRegion="polite" style={styles.text}>
           <Text
-            variant="headlineSmall"
             accessibilityRole="header"
             textBreakStrategy="balanced"
+            style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
           >
             {t(`${base}.scenes.${scene}.title`)}
           </Text>
@@ -162,8 +169,7 @@ export function useReconcileGuidePage({
           })}
         />
         <View style={styles.actions}>
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={() =>
               action === "next" ? setIndex(index + 1) : finish("completed")
             }
@@ -172,7 +178,7 @@ export function useReconcileGuidePage({
             testID="reconcile-guide-primary"
           >
             {t(`${base}.${action === "next" ? "next" : "start"}`)}
-          </Button>
+          </ActionButton>
         </View>
       </>
     ),
@@ -395,7 +401,7 @@ function TypeScene({ currency }: { currency: SupportedCurrency }) {
           <View style={styles.typed}>
             {digits.map((digit, i) => (
               <Beat key={i} at={5 + i}>
-                <Text variant="titleLarge" style={styles.digit}>
+                <Text style={[BRAND_TYPE.sectionTitle, styles.digit]}>
                   {digit}
                 </Text>
               </Beat>

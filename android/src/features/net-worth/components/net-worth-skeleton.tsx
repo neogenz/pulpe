@@ -2,9 +2,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ContentZone, HeroZone } from "@/core/ui/hero";
 import { useHeroColors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { RADIUS, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 
 const HERO_WIDTH = { eyebrow: 110, amount: 190, sideLabel: 84, sideValue: 100 };
 const ROW_WIDTH = {
@@ -22,9 +21,9 @@ const BAR_HEIGHT = {
 } as const;
 
 /**
- * Loading state for « Mon patrimoine »: quiet static tiles inside `HeroZone`
- * and `ContentZone` matching the hero figure and account group cards, without
- * shimmer (same convention as `HomeHeroSkeleton`).
+ * Loading state for « Mon patrimoine »: quiet static tiles matching the figure
+ * and the account group cards, flat on the paper, without shimmer (same
+ * convention as `HomeHeroSkeleton`).
  */
 export function NetWorthSkeleton() {
   const theme = useTheme();
@@ -42,7 +41,7 @@ export function NetWorthSkeleton() {
       accessibilityLabel={t("common.loading")}
       contentContainerStyle={styles.scroll}
     >
-      <HeroZone style={styles.hero}>
+      <View style={styles.hero}>
         <View style={[styles.bar, styles.eyebrow, heroTile]} />
         <View style={[styles.bar, styles.amount, heroTile]} />
         <View style={styles.sides}>
@@ -55,9 +54,9 @@ export function NetWorthSkeleton() {
             <View style={[styles.bar, styles.sideValue, heroTile]} />
           </View>
         </View>
-      </HeroZone>
+      </View>
 
-      <ContentZone style={styles.content}>
+      <View style={styles.content}>
         <View style={[styles.bar, styles.sectionTitle, surfaceTile]} />
         {[0, 1].map((card) => (
           <View key={card} style={[styles.card, cardSurface]}>
@@ -72,17 +71,21 @@ export function NetWorthSkeleton() {
             ))}
           </View>
         ))}
-      </ContentZone>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
-  hero: { gap: SPACING.md },
+  hero: { paddingHorizontal: SCREEN_PADDING, gap: SPACING.md },
   sides: { flexDirection: "row", gap: SPACING.xl },
   side: { gap: SPACING.xs },
-  content: { gap: SPACING.md, paddingBottom: SPACING.xl },
+  content: {
+    gap: SPACING.md,
+    padding: SCREEN_PADDING,
+    paddingBottom: SPACING.xl,
+  },
   card: {
     borderRadius: RADIUS.card,
     paddingHorizontal: SPACING.md,

@@ -2,7 +2,7 @@ import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { getBudgetPeriodDates } from "pulpe-shared";
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Button, FAB, useTheme } from "react-native-paper";
+import { FAB, useTheme } from "react-native-paper";
 
 import { usePushOnce } from "@/core/navigation/push-once";
 import { useShowTabRoot } from "@/core/navigation/tab-route";
@@ -26,6 +26,7 @@ import { useHeroColors } from "@/core/ui/scheme-colors";
 import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { Notice } from "@/core/ui/notice";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
   refetchStaleBudgetList,
@@ -550,14 +551,14 @@ export default function HomeScreen() {
             />
 
             {hasMonthToPrepare && (
-              <Button
-                mode="text"
+              <ActionButton
+                variant="text"
                 icon="calendar-plus"
                 onPress={() => router.push("/budget/create")}
                 style={styles.prepare}
               >
                 {t("home.prepareNextMonth")}
-              </Button>
+              </ActionButton>
             )}
           </View>
         </ScrollView>

@@ -33,6 +33,7 @@ import {
   RADIUS,
   SHEET,
   SPACING,
+  TOUCH_SLOP,
 } from "@/core/ui/theme";
 
 type Pending = "password" | "google" | null;
@@ -178,6 +179,7 @@ export default function SignInScreen() {
               isInvalid={refusal?.field === "password"}
               trailing={
                 <IconButton
+                  hitSlop={TOUCH_SLOP}
                   icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
                   size={ICON_SIZE.md - 2}
                   iconColor={theme.colors.onSurfaceVariant}

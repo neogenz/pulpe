@@ -34,6 +34,7 @@ import {
   SCREEN_PADDING,
   SETTINGS_ROW,
   SPACING,
+  TOUCH_SLOP,
 } from "@/core/ui/theme";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useConnections } from "@/features/connections/connections-queries";
@@ -97,6 +98,7 @@ export default function SettingsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.account.title")}>
         <Appbar.BackAction
+          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

@@ -31,7 +31,7 @@ import {
 } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 import { FormCard, FormRow, SheetTextField } from "@/core/ui/sheet-parts";
-import { SHEET, SPACING } from "@/core/ui/theme";
+import { BRAND_TYPE, SHEET, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
@@ -699,7 +699,7 @@ export function TransactionSheet({
             <Text variant="bodyMedium">
               {t(`vocabulary.kind.${submittedCreate.kind}`)}
             </Text>
-            <Text variant="headlineMedium">
+            <Text style={BRAND_TYPE.sheetHeading}>
               {formatCurrency(submittedCreate.amount, currency)}
             </Text>
             <Text variant="bodyMedium">

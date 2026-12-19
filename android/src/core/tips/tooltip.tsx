@@ -1,15 +1,11 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
-import {
-  Button,
-  IconButton,
-  Surface,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { IconButton, Surface, Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { ActionButton } from "@/core/ui/action-button";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { dismissTip, type TipId, useTipsStore } from "./tips-store";
 
@@ -35,7 +31,7 @@ interface TooltipProps {
  */
 export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const v2 = useV2Colors();
   const isDismissed = useTipsStore((state) => state.dismissedIds.includes(id));
 
   if (isDismissed) return null;
@@ -43,20 +39,17 @@ export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
   return (
     <Surface
       mode="flat"
-      style={[
-        styles.card,
-        { backgroundColor: theme.colors.secondaryContainer },
-      ]}
+      style={[styles.card, { backgroundColor: v2.accentWash }]}
     >
       <View style={styles.header}>
         <MaterialCommunityIcons
           name={icon}
           size={ICON_SIZE.md}
-          color={theme.colors.onSecondaryContainer}
+          color={v2.accentInk}
         />
         <Text
           variant="titleSmall"
-          style={[styles.title, { color: theme.colors.onSecondaryContainer }]}
+          style={[styles.title, { color: v2.accentInk }]}
         >
           {title}
         </Text>
@@ -65,22 +58,18 @@ export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
           size={ICON_SIZE.md}
           onPress={() => dismissTip(id)}
           accessibilityLabel={t("common.close")}
-          iconColor={theme.colors.onSecondaryContainer}
+          iconColor={v2.accentInk}
           style={styles.close}
         />
       </View>
 
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSecondaryContainer }}
-      >
+      <Text variant="bodyMedium" style={{ color: v2.accentInk }}>
         {message}
       </Text>
 
       {action !== undefined && (
-        <Button
-          mode="text"
-          compact
+        <ActionButton
+          variant="text"
           onPress={() => {
             dismissTip(id);
             action.onPress();
@@ -88,7 +77,7 @@ export function Tooltip({ id, title, message, icon, action }: TooltipProps) {
           style={styles.action}
         >
           {action.label}
-        </Button>
+        </ActionButton>
       )}
     </Surface>
   );
@@ -102,8 +91,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
   title: { flex: 1 },
-  // Cancels the touch padding Paper adds around an IconButton, so the close
-  // affordance does not set the card's height.
-  close: { margin: 0 },
+  // Holds the 48dp target without letting the close button set the card's height.
+  close: { margin: 0, width: TOUCH_TARGET, height: TOUCH_TARGET },
   action: { alignSelf: "flex-start" },
 });

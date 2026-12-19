@@ -14,15 +14,10 @@ import {
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { randomUUID } from "react-native-quick-crypto";
-import {
-  Button,
-  IconButton,
-  Text,
-  TextInput,
-  useTheme,
-} from "react-native-paper";
+import { IconButton, Text, TextInput, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthName, formatRelativeDay } from "@/core/ui/date-format";
@@ -30,7 +25,7 @@ import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { BRAND_TYPE, SPACING, TOUCH_TARGET, TOUCH_SLOP } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 import {
@@ -377,8 +372,7 @@ export function TransferSheet({
         footer={
           <>
             {failure !== null && <FieldError visible>{failure}</FieldError>}
-            <Button
-              mode="contained"
+            <ActionButton
               onPress={() => void save()}
               disabled={
                 (submittedCrossSide === null && !submittable) || isSaving
@@ -392,12 +386,12 @@ export function TransferSheet({
                       ? "netWorth.form.save"
                       : "netWorth.transfer.submit",
                   )}
-            </Button>
+            </ActionButton>
             {isEditing && (
-              <Button
-                mode="text"
+              <ActionButton
+                variant="destructive"
+                size="small"
                 icon="delete-outline"
-                textColor={theme.colors.error}
                 disabled={isSaving}
                 onPress={() => setConfirmingDelete(true)}
               >
@@ -406,7 +400,7 @@ export function TransferSheet({
                     ? "netWorth.transfer.deleteLine"
                     : "netWorth.transfer.delete",
                 )}
-              </Button>
+              </ActionButton>
             )}
           </>
         }
@@ -422,7 +416,7 @@ export function TransferSheet({
             <Text variant="bodyMedium">
               {t(`vocabulary.kind.${submittedCrossSide.kind}`)}
             </Text>
-            <Text variant="headlineMedium">
+            <Text style={BRAND_TYPE.sheetHeading}>
               {formatCurrency(
                 submittedCrossSide.originalAmount ?? submittedCrossSide.amount,
                 submittedCrossSide.originalCurrency ?? currency,
@@ -443,15 +437,16 @@ export function TransferSheet({
                 setDraft((current) => ({ ...current, amount }))
               }
             />
-            <Button
-              mode="outlined"
+            <ActionButton
+              variant="secondary"
+              size="small"
               icon="calendar"
               disabled={isCreationLine}
               onPress={() => setPickingDate(true)}
               accessibilityLabel={`${t("netWorth.transfer.date")}, ${formatRelativeDay(draft.day, now, locale)}`}
             >
               {formatRelativeDay(draft.day, now, locale)}
-            </Button>
+            </ActionButton>
             <AccountField
               testID="transfer-from"
               label={t("netWorth.transfer.from")}
@@ -469,6 +464,7 @@ export function TransferSheet({
             />
             {!areAccountsFixed && (
               <IconButton
+                hitSlop={TOUCH_SLOP}
                 icon="swap-vertical"
                 accessibilityLabel={t("netWorth.transfer.swap")}
                 disabled={isSaving || !canSwap}
@@ -563,12 +559,12 @@ export function TransferSheet({
                     <FieldError visible>
                       {t("budgets.detail.loadErrorTitle")}
                     </FieldError>
-                    <Button
-                      mode="text"
+                    <ActionButton
+                      variant="text"
                       onPress={() => void failedTargetRead.refetch()}
                     >
                       {t("common.retry")}
-                    </Button>
+                    </ActionButton>
                   </View>
                 )}
                 {isFxUnavailable && (

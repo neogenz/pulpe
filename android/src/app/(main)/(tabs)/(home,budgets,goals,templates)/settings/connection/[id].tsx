@@ -17,6 +17,7 @@ import {
   SCREEN_PADDING,
   SETTINGS_ROW,
   SPACING,
+  TOUCH_SLOP,
 } from "@/core/ui/theme";
 import {
   useConnectionActivity,
@@ -129,6 +130,7 @@ export default function ConnectionDetailScreen() {
         }
       >
         <Appbar.BackAction
+          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

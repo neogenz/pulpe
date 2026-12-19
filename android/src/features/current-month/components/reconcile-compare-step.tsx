@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import {
   ActivityIndicator,
-  Button,
   Icon,
   ProgressBar,
   Text,
@@ -18,13 +17,17 @@ import {
 } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency, formatSignedCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  EMPHASIS,
   ICON_SIZE,
   RADIUS,
   SPACING,
@@ -36,6 +39,8 @@ import { type Comparison, plain, type SuggestionRow } from "../reconciliation";
 
 /** Above the app's 56dp rows: a suggestion carries a second line (spec.md §4.2). */
 const SUGGESTION_MIN_HEIGHT = 64;
+/** The ring of a row still to tick: `PointCircle`'s, on the same 28. */
+const POINT_RING = 28;
 /** The round mark over « Pareil des deux côtés », twice its check. */
 const MARK_SIZE = 2 * ICON_SIZE.xl;
 
@@ -104,7 +109,10 @@ export function ReconcileCompareStep({
   const refocusAt = useRef<number | null>(null);
   const muted = { color: theme.colors.onSurfaceVariant };
   const link = isBusy ? theme.colors.onSurfaceDisabled : theme.colors.primary;
-  const card = [styles.card, { backgroundColor: theme.colors.surfaceVariant }];
+  const card = [
+    styles.card,
+    { backgroundColor: theme.colors.surface, borderColor: v2.line },
+  ];
   const { gap, matched, screen } = comparison;
 
   // A new screen swaps the content under a button that stays put: the title takes the focus.
@@ -155,9 +163,9 @@ export function ReconcileCompareStep({
           accessibilityLiveRegion="polite"
         >
           <Text
-            variant="headlineSmall"
             textBreakStrategy="balanced"
             testID="reconcile-step-heading"
+            style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
           >
             {title}
           </Text>
@@ -174,9 +182,13 @@ export function ReconcileCompareStep({
           <Text variant="bodyMedium" style={styles.grow}>
             {t("home.reconcile.compare.separatedStale")}
           </Text>
-          <Button mode="text" onPress={onRetryReread} disabled={isBusy}>
+          <ActionButton
+            variant="text"
+            onPress={onRetryReread}
+            disabled={isBusy}
+          >
             {t("home.reconcile.compare.separatedRetry")}
-          </Button>
+          </ActionButton>
         </View>
       )}
 
@@ -186,11 +198,7 @@ export function ReconcileCompareStep({
             style={[styles.mark, { backgroundColor: v2.accentWash }]}
             importantForAccessibility="no-hide-descendants"
           >
-            <Icon
-              source="check"
-              size={ICON_SIZE.xl}
-              color={theme.colors.primary}
-            />
+            <HandTick size={ICON_SIZE.xl} isTraced />
           </View>
           <View style={card} testID="reconcile-matched">
             {/* The figure the lines below start from, to redo the sum by eye. */}
@@ -294,8 +302,9 @@ export function ReconcileCompareStep({
               },
             )}
           </Text>
-          <Button
-            mode="outlined"
+          <ActionButton
+            variant="secondary"
+            size="small"
             onPress={() => onTakeGapMatch(account.id)}
             accessibilityLabel={`${t("home.reconcile.compare.gapMatchesTake")}, ${account.name}`}
             disabled={isBusy}
@@ -303,7 +312,7 @@ export function ReconcileCompareStep({
             contentStyle={styles.target}
           >
             {t("home.reconcile.compare.gapMatchesTake")}
-          </Button>
+          </ActionButton>
         </View>
       ))}
 
@@ -355,11 +364,15 @@ export function ReconcileCompareStep({
                   style={styles.suggestion}
                   testID="reconcile-suggestion"
                 >
-                  <Icon
-                    source={isChecking ? "check-circle" : "circle-outline"}
-                    size={ICON_SIZE.lg}
-                    color={isChecking ? theme.colors.primary : v2.pointRing}
-                  />
+                  <View style={styles.suggestionMark}>
+                    {isChecking ? (
+                      <HandTick isTraced />
+                    ) : (
+                      <View
+                        style={[styles.ring, { borderColor: v2.pointRing }]}
+                      />
+                    )}
+                  </View>
                   <View style={styles.grow}>
                     <Text
                       variant="bodyLarge"
@@ -424,8 +437,9 @@ export function ReconcileCompareStep({
               <Text variant="bodyMedium" textBreakStrategy="balanced">
                 {t("home.reconcile.compare.oweQuestion")}
               </Text>
-              <Button
-                mode="outlined"
+              <ActionButton
+                variant="secondary"
+                size="small"
                 onPress={() => {
                   refocusAt.current = -1;
                   onRemoveOwe();
@@ -436,7 +450,7 @@ export function ReconcileCompareStep({
                 {t("home.reconcile.compare.removeOwe", {
                   amount: money(oweTotal, currency),
                 })}
-              </Button>
+              </ActionButton>
             </View>
           )}
         </>
@@ -476,15 +490,16 @@ export function ReconcileCompareStep({
           <Text variant="bodyMedium" textBreakStrategy="balanced">
             {t("home.reconcile.compare.cardQuestion")}
           </Text>
-          <Button
-            mode="outlined"
+          <ActionButton
+            variant="secondary"
+            size="small"
             onPress={onAddOwe}
             disabled={isBusy}
             style={styles.start}
             contentStyle={styles.target}
           >
             {t("home.reconcile.accounts.addOwe")}
-          </Button>
+          </ActionButton>
         </View>
       )}
 
@@ -608,47 +623,47 @@ export function ReconcileCompareActions({
 
   if (screen === "matched") {
     return (
-      <Button mode="contained" onPress={onLeave} disabled={isBusy}>
+      <ActionButton onPress={onLeave} disabled={isBusy}>
         {t("home.reconcile.compare.finish")}
-      </Button>
+      </ActionButton>
     );
   }
   const leave = (
-    <Button mode="text" onPress={onLeave} disabled={isBusy}>
+    <ActionButton variant="text" onPress={onLeave} disabled={isBusy}>
       {t(
         screen === "largeGap" || screen === "moreOnAccounts"
           ? "home.reconcile.compare.noLeaveAsIs"
           : "home.reconcile.compare.leaveAsIs",
       )}
-    </Button>
+    </ActionButton>
   );
   if (screen === "salaryEarly") {
     // Coming back on pay day is the answer: leaving is the main action, as on web and iOS.
     return (
       <View style={styles.actions}>
-        <Button
-          mode="contained"
+        <ActionButton
           onPress={onLeave}
           disabled={isBusy}
           contentStyle={styles.target}
         >
           {t("home.reconcile.compare.leaveAsIs")}
-        </Button>
-        <Button
-          mode="outlined"
+        </ActionButton>
+        <ActionButton
+          variant="secondary"
+          size="small"
           onPress={onShowReasons}
           disabled={isBusy}
           contentStyle={styles.target}
         >
           {t("home.reconcile.compare.seeOtherReasons")}
-        </Button>
+        </ActionButton>
       </View>
     );
   }
   if (screen === "suggestions") {
     return (
       <View style={styles.actions}>
-        <Button mode="outlined" onPress={onDismiss} disabled={isBusy}>
+        <ActionButton variant="secondary" onPress={onDismiss} disabled={isBusy}>
           {t(
             gap > 0
               ? "home.reconcile.compare.noIncomeMatches"
@@ -656,7 +671,7 @@ export function ReconcileCompareActions({
                 ? "home.reconcile.compare.nothingMatches"
                 : "home.reconcile.compare.noExpenseMatches",
           )}
-        </Button>
+        </ActionButton>
         {leave}
       </View>
     );
@@ -730,12 +745,10 @@ export function AmountButton({
   isOutlined?: boolean;
 }) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const ripple = useRipple();
-  const ink = isDisabled
-    ? theme.colors.onSurfaceDisabled
-    : isOutlined
-      ? theme.colors.primary
-      : theme.colors.onPrimary;
+  // The same pill as `ActionButton`, which cannot hold an amount on two lines.
+  const ink = isOutlined ? v2.accentInk : theme.colors.onPrimary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -745,18 +758,14 @@ export function AmountButton({
       android_ripple={ripple}
       style={[
         styles.record,
-        isOutlined
-          ? { borderWidth: 1, borderColor: theme.colors.outline }
-          : {
-              backgroundColor: isDisabled
-                ? theme.colors.surfaceDisabled
-                : theme.colors.primary,
-            },
+        {
+          backgroundColor: isOutlined ? v2.accentWash : theme.colors.primary,
+          opacity: isDisabled ? EMPHASIS.faded : 1,
+        },
       ]}
     >
       {isLoading && <ActivityIndicator size={ICON_SIZE.sm} color={ink} />}
       <Text
-        variant="labelLarge"
         textBreakStrategy="balanced"
         style={[styles.recordLabel, TABULAR_DIGITS, { color: ink }]}
       >
@@ -772,7 +781,12 @@ const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
   link: { paddingHorizontal: SPACING.md },
   shrink: { flexShrink: 1 },
-  card: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.sm },
+  card: {
+    borderRadius: RADIUS.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+  },
   list: { paddingVertical: 0, paddingHorizontal: 0, overflow: "hidden" },
   figure: {
     flexDirection: "row",
@@ -801,6 +815,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
   },
+  suggestionMark: {
+    width: POINT_RING,
+    height: POINT_RING,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ring: {
+    width: POINT_RING,
+    height: POINT_RING,
+    borderRadius: RADIUS.full,
+    borderWidth: 2,
+  },
   settles: {
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.sm,
@@ -819,7 +845,13 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     overflow: "hidden",
   },
-  recordLabel: { flexShrink: 1, textAlign: "center" },
+  recordLabel: {
+    flexShrink: 1,
+    textAlign: "center",
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: "600",
+  },
   tappable: {
     flexDirection: "row",
     alignItems: "center",

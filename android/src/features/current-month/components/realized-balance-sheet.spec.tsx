@@ -26,8 +26,10 @@ jest.mock("@/core/ui/scheme-colors", () => ({
     caution: "amber",
     ink: "white",
   }),
+  useV2Colors: () => ({ sunk: "silver", line: "gray", pointRing: "gray" }),
 }));
 jest.mock("@/core/ui/theme", () => ({
+  BRAND_TYPE: { sectionTitle: {} },
   ICON_SIZE: { sm: 16, md: 20 },
   RADIUS: { card: 18, md: 24, full: 999 },
   SPACING: { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24 },
@@ -38,18 +40,33 @@ jest.mock("@/core/ui/amount", () => {
   const { Text } = jest.requireActual("react-native");
   return { Amount: Text };
 });
-jest.mock("@/core/ui/hero", () => {
+jest.mock("@/core/ui/hero-amount", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    HeroFigure: ({ amount }: { amount: string }) => <Text>{amount}</Text>,
-    HeroProgress: ({ label }: { label: string }) => <Text>{label}</Text>,
+    HeroAmount: ({ value }: { value: number }) => <Text>{String(value)}</Text>,
+  };
+});
+jest.mock("@/core/ui/sheet-parts", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { SheetLabel: Text, SheetCaption: Text };
+});
+jest.mock("@/core/ui/action-button", () => {
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    ActionButton: ({
+      children,
+      onPress,
+    }: {
+      children: React.ReactNode;
+      onPress: () => void;
+    }) => (
+      <Pressable onPress={onPress}>
+        <Text>{children}</Text>
+      </Pressable>
+    ),
   };
 });
 jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("expo-linear-gradient", () => {
-  const { View } = jest.requireActual("react-native");
-  return { LinearGradient: View };
-});
 jest.mock("react-native-paper", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {

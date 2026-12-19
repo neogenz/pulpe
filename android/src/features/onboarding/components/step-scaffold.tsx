@@ -15,6 +15,7 @@ import {
   SHEET,
   SPACING,
   TOUCH_TARGET,
+  TOUCH_SLOP,
 } from "@/core/ui/theme";
 
 import {
@@ -99,6 +100,7 @@ export function StepScaffold({
     >
       <View style={styles.header}>
         <IconButton
+          hitSlop={TOUCH_SLOP}
           icon="arrow-left"
           mode="contained"
           containerColor={theme.colors.surface}

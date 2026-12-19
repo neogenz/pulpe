@@ -4,7 +4,7 @@ import { Divider, IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Menu } from "@/core/ui/menu";
-import { TOUCH_TARGET } from "@/core/ui/theme";
+import { TOUCH_TARGET, TOUCH_SLOP } from "@/core/ui/theme";
 
 import type { KindFilter } from "../budget-details-selectors";
 
@@ -58,6 +58,7 @@ export function MonthMenu({
       contentStyle={styles.content}
       anchor={
         <IconButton
+          hitSlop={TOUCH_SLOP}
           icon="dots-vertical"
           accessibilityLabel={t("common.moreOptions")}
           onPress={() => setVisible(true)}

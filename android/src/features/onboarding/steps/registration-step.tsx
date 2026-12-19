@@ -16,7 +16,13 @@ import { preferSignIn } from "@/core/navigation/landing-preference";
 import { captureSignupFailed } from "@/core/observability/product-events";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
-import { ICON_SIZE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
+import {
+  ICON_SIZE,
+  LEGEND_LABEL,
+  RADIUS,
+  SPACING,
+  TOUCH_SLOP,
+} from "@/core/ui/theme";
 
 import { LegalConsent } from "../components/legal-consent";
 import { StepScaffold } from "../components/step-scaffold";
@@ -160,6 +166,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
           leadingIcon="lock-outline"
           trailing={
             <IconButton
+              hitSlop={TOUCH_SLOP}
               icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
               size={ICON_SIZE.md - 2}
               iconColor={theme.colors.onSurfaceVariant}

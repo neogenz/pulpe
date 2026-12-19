@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Button, TextInput } from "react-native-paper";
+import { TextInput } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { FormModal } from "@/core/ui/sheet";
@@ -53,14 +54,13 @@ export function RenameTypeSheet({
           {rename.isError && (
             <FieldError visible>{t("netWorth.saveError")}</FieldError>
           )}
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={save}
             disabled={!canSave}
             loading={rename.isPending}
           >
             {t("netWorth.form.save")}
-          </Button>
+          </ActionButton>
         </>
       }
     >

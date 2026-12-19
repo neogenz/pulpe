@@ -24,7 +24,7 @@ function declaredEdges(source: string): string[] | null {
 /**
  * Window insets are paid by whoever is closest to the edge, and exactly once.
  *
- * `ScreenAppBar` and `HeroAppBar` inset themselves against the status bar and
+ * `ScreenAppBar` and `NavTitle` inset themselves against the status bar and
  * the tab bar insets
  * itself against the gesture bar, so a `SafeAreaView` that also claims those
  * edges adds a second copy of each: a dead band under the clock, and a dead
@@ -48,9 +48,6 @@ describe("screen insets", () => {
       (path) =>
         readFileSync(path, "utf8").includes("<Appbar.Header") &&
         !path.endsWith("screen-app-bar.tsx") &&
-        // The forest bar of a hero screen: the same inset contract, painted
-        // in the hero's colour.
-        !path.endsWith("core/ui/hero.tsx") &&
         // The paper bar of the redesigned screens, which insets itself the
         // same way.
         !path.endsWith("core/ui/nav-title.tsx"),
@@ -62,11 +59,7 @@ describe("screen insets", () => {
   it("never pays the top inset a screen's own app bar already pays", () => {
     const doubled = files.filter((path) => {
       const source = readFileSync(path, "utf8");
-      if (
-        !source.includes("<ScreenAppBar") &&
-        !source.includes("<HeroAppBar") &&
-        !source.includes("<NavTitle")
-      ) {
+      if (!source.includes("<ScreenAppBar") && !source.includes("<NavTitle")) {
         return false;
       }
       const edges = declaredEdges(source);

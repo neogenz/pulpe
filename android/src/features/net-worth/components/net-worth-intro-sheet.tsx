@@ -1,7 +1,7 @@
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Icon, Text, useTheme } from "react-native-paper";
+import { Icon, Text, useTheme } from "react-native-paper";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency } from "@/core/ui/amount-format";
@@ -21,7 +22,7 @@ import { Card } from "@/core/ui/card";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { StepDots } from "@/core/ui/step-dots";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
 import {
   countAt,
@@ -112,13 +113,9 @@ export function NetWorthIntroSheet({
               total: INTRO_STEPS.length,
             })}
           />
-          <Button
-            mode="contained"
-            onPress={onPrimary}
-            testID="net-worth-intro-primary"
-          >
+          <ActionButton onPress={onPrimary} testID="net-worth-intro-primary">
             {t(`netWorth.intro.actions.${action}`)}
-          </Button>
+          </ActionButton>
         </View>
       }
     >
@@ -349,8 +346,11 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           {t("netWorth.net")}
         </Text>
         <Text
-          variant="headlineMedium"
-          style={[styles.netAmount, { color: theme.colors.onPrimary }]}
+          style={[
+            BRAND_TYPE.sheetHeading,
+            styles.netAmount,
+            { color: theme.colors.onPrimary },
+          ]}
         >
           {formatCurrency(net, currency)}
         </Text>

@@ -99,43 +99,6 @@ jest.mock("react-native-paper", () => {
     SegmentedButtons: () => null,
   };
 });
-jest.mock("@/core/ui/hero", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  const Children = ({ children }: { children: React.ReactNode }) => (
-    <View>{children}</View>
-  );
-  return {
-    HeroAppBar: ({
-      title,
-      children,
-    }: {
-      title: string;
-      children?: React.ReactNode;
-    }) => (
-      <View>
-        <Text>{title}</Text>
-        {children}
-      </View>
-    ),
-    HeroAppBarAction: ({
-      onPress,
-      accessibilityLabel,
-      testID,
-    }: {
-      onPress: () => void;
-      accessibilityLabel: string;
-      testID: string;
-    }) => (
-      <Pressable
-        onPress={onPress}
-        testID={testID}
-        accessibilityLabel={accessibilityLabel}
-      />
-    ),
-    HeroZone: Children,
-    ContentZone: Children,
-  };
-});
 jest.mock("@/core/ui/action-button", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {

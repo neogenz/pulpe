@@ -13,7 +13,7 @@ import { formatCurrency, formatAmount } from "@/core/ui/amount-format";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useBudgetList } from "@/features/budgets/budget-queries";
 
@@ -88,7 +88,11 @@ export function ForecastSection({
 
   return (
     <View style={styles.section}>
-      <Text variant="titleLarge">{t("home.realized.forecast.title")}</Text>
+      <Text
+        style={[BRAND_TYPE.sectionTitle, { color: theme.colors.onSurface }]}
+      >
+        {t("home.realized.forecast.title")}
+      </Text>
       {forecasts.length < 2 ||
       outlook === null ||
       selected === undefined ||

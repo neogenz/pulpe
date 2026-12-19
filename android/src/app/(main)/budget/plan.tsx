@@ -8,12 +8,7 @@ import {
 } from "pulpe-shared";
 import { type ReactElement, useEffect, useMemo, useState } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
-import {
-  ActivityIndicator,
-  Button,
-  Divider,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, Divider, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -180,8 +175,7 @@ export default function PlanBudgetsScreen() {
           <Text style={{ color: theme.colors.onSurfaceVariant }}>
             {t("budgets.plan.loadErrorHint")}
           </Text>
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={() =>
               void Promise.all([
                 settings.refetch(),
@@ -191,7 +185,7 @@ export default function PlanBudgetsScreen() {
             }
           >
             {t("common.retry")}
-          </Button>
+          </ActionButton>
         </View>
       ) : hasNoTemplates ? (
         <View style={styles.centered}>
@@ -203,12 +197,9 @@ export default function PlanBudgetsScreen() {
           <Text style={{ color: theme.colors.onSurfaceVariant }}>
             {t("budgets.plan.noTemplatesHint")}
           </Text>
-          <Button
-            mode="contained"
-            onPress={() => router.dismissTo("/templates")}
-          >
+          <ActionButton onPress={() => router.dismissTo("/templates")}>
             {t("budgets.plan.viewTemplates")}
-          </Button>
+          </ActionButton>
         </View>
       ) : (
         <>

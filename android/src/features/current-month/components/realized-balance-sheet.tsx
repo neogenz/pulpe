@@ -1,22 +1,27 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { LinearGradient } from "expo-linear-gradient";
 import { Fragment, type ReactNode } from "react";
 import {
-  CURRENCY_METADATA,
   moneyDifference,
   type SupportedCurrency,
   type TransactionKind,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { HeroFigure, HeroProgress } from "@/core/ui/hero";
-import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
-import { FormModal } from "@/core/ui/sheet";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import {
+  useFinancialColors,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
+import { FormModal } from "@/core/ui/sheet";
+import { SheetCaption, SheetLabel } from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
   ICON_SIZE,
   RADIUS,
   SPACING,
@@ -55,7 +60,7 @@ interface RealizedBalanceSheetProps {
 
 /**
  * What the month has actually done, as against what it planned, then where the
- * coming months land. The forest card holds the balance the user can compare
+ * coming months land. The pointed balance sits flat on the sheet the user can compare
  * against their bank app — the whole point of pointing operations. Mirrors
  * `RealizedBalanceSheet` on iOS.
  */
@@ -71,6 +76,7 @@ export function RealizedBalanceSheet({
   const { t } = useTranslation();
   const theme = useTheme();
   const financial = useFinancialColors();
+  const v2 = useV2Colors();
   const muted = { color: theme.colors.onSurfaceVariant };
   const spent = realized.realizedSpending;
   const plannedSpending = moneyDifference(
@@ -99,13 +105,21 @@ export function RealizedBalanceSheet({
       />
       {/* Right under the balance it checks against the bank. */}
       {onReconcile !== undefined && (
-        <Button mode="contained" icon="bank-outline" onPress={onReconcile}>
+        <ActionButton
+          variant="secondary"
+          icon="bank-outline"
+          onPress={onReconcile}
+        >
           {t("home.reconcile.title")}
-        </Button>
+        </ActionButton>
       )}
 
       <View style={styles.section}>
-        <Text variant="titleLarge">{t("home.realized.plannedVsActual")}</Text>
+        <Text
+          style={[BRAND_TYPE.sectionTitle, { color: theme.colors.onSurface }]}
+        >
+          {t("home.realized.plannedVsActual")}
+        </Text>
         <KindTile
           kind="expense"
           title={t("home.realized.expense")}
@@ -176,7 +190,7 @@ export function RealizedBalanceSheet({
               actual={realized.realizedSavings}
               planned={metrics.totalSavings}
               tint={financial.savings}
-              track={theme.colors.surface}
+              track={v2.sunk}
               height={BAR_HEIGHT}
             />
             <Text variant="bodySmall" style={muted}>
@@ -193,7 +207,7 @@ export function RealizedBalanceSheet({
   );
 }
 
-/** The pointed balance on the forest, and how much of the month is pointed: one dot per item. */
+/** The pointed balance on the paper, and how much of the month is pointed: one dot per item. */
 function CheckedBalanceCard({
   metrics,
   realized,
@@ -205,6 +219,7 @@ function CheckedBalanceCard({
 }) {
   const { t } = useTranslation();
   const hero = useHeroColors();
+  const v2 = useV2Colors();
   const checked = realized.checkedItemsCount;
   const total = realized.totalItemsCount;
   const share = total > 0 ? checked / total : 0;
@@ -237,34 +252,38 @@ function CheckedBalanceCard({
   ] as const;
 
   return (
-    <LinearGradient
-      colors={[hero.surfaceTop, hero.surface]}
-      style={styles.heroCard}
-    >
-      <HeroFigure
-        eyebrow={t("home.realized.checkedBalance")}
-        // Centimes when the balance has some, as on iOS: the bridge below adds
-        // up to the centime and the hero has to be one of its terms.
-        amount={formatAmount(realized.realizedBalance, currency)}
-        currency={CURRENCY_METADATA[currency].symbol}
+    <View style={styles.balance}>
+      <SheetLabel>{t("home.realized.checkedBalance")}</SheetLabel>
+      {/* Centimes when the balance has some: the bridge below adds up to the
+          centime and the figure has to be one of its terms. */}
+      <HeroAmount
+        value={realized.realizedBalance}
+        currency={currency}
+        size="balance"
       />
-      {/* The state lives in the sentence, never in the surface (The Two-Zone Rule). */}
-      <Text variant="bodyMedium" style={{ color: hero.support }}>
+      <SheetCaption>
         {realized.realizedBalance < 0 && (
           <Text style={[styles.bold, { color: hero.caution }]}>
             {`${t("home.realized.belowZero")} `}
           </Text>
         )}
         {t("home.realized.bankPromise")}
-      </Text>
+      </SheetCaption>
 
       {total > 0 && (
         <>
           {total > CHECK_DOT_LIMIT ? (
-            <HeroProgress
-              progress={share}
-              label={`${Math.round(share * PERCENT)}%`}
-            />
+            <View style={[styles.share, { backgroundColor: v2.sunk }]}>
+              <View
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel={`${Math.round(share * PERCENT)}%`}
+                style={[
+                  styles.shareFill,
+                  { backgroundColor: hero.ink, width: `${share * PERCENT}%` },
+                ]}
+              />
+            </View>
           ) : (
             <View
               style={styles.dots}
@@ -277,9 +296,9 @@ function CheckedBalanceCard({
                     style={[
                       styles.dot,
                       index < checked
-                        ? { backgroundColor: hero.positive }
+                        ? { backgroundColor: hero.ink }
                         : {
-                            borderColor: hero.muted,
+                            borderColor: v2.pointRing,
                             borderWidth: CHECK_DOT_BORDER,
                           },
                     ]}
@@ -308,7 +327,7 @@ function CheckedBalanceCard({
       )}
 
       {(incoming > 0 || outgoing > 0) && (
-        <View style={[styles.bridge, { borderTopColor: hero.muted }]}>
+        <View style={[styles.bridge, { borderTopColor: v2.line }]}>
           {/* Never rounded to the unit: rounded terms would stop adding up. */}
           <Text
             variant="bodySmall"
@@ -326,7 +345,7 @@ function CheckedBalanceCard({
           </Text>
         </View>
       )}
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -347,11 +366,14 @@ function KindTile({
   return (
     <View
       accessible
-      style={[styles.tile, { backgroundColor: `${tint}${TINT_ALPHA.surface}` }]}
+      style={[styles.tile, { backgroundColor: theme.colors.surface }]}
     >
       <View style={styles.label}>
         <View
-          style={[styles.tileDisc, { backgroundColor: theme.colors.surface }]}
+          style={[
+            styles.tileDisc,
+            { backgroundColor: `${tint}${TINT_ALPHA.icon}` },
+          ]}
         >
           <MaterialCommunityIcons
             name={KIND_ICONS[kind]}
@@ -412,11 +434,9 @@ function PlanBar({
 }
 
 const styles = StyleSheet.create({
-  heroCard: {
-    borderRadius: RADIUS.md,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
+  balance: { gap: SPACING.sm },
+  share: { height: 6, borderRadius: RADIUS.full, overflow: "hidden" },
+  shareFill: { height: "100%", borderRadius: RADIUS.full },
   bold: { fontWeight: "700" },
   dots: { flexDirection: "row", flexWrap: "wrap", rowGap: SPACING.xs },
   dotCell: {

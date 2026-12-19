@@ -2,7 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import type { SupportedCurrency } from "pulpe-shared";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -158,9 +158,9 @@ export function HomeNoBudgetView({
             {t("home.states.createBudget", { month: monthName })}
           </ActionButton>
         )}
-        <Button
+        <ActionButton
+          variant="text"
           testID="home-other-template"
-          mode="text"
           disabled={create.isPending}
           onPress={() =>
             router.push({
@@ -170,7 +170,7 @@ export function HomeNoBudgetView({
           }
         >
           {t("home.noBudget.otherTemplate")}
-        </Button>
+        </ActionButton>
         {create.isError && <FieldError>{t("budgets.create.error")}</FieldError>}
       </View>
     </ScrollView>

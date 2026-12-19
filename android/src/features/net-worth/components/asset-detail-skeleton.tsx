@@ -2,9 +2,8 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ContentZone, HeroZone } from "@/core/ui/hero";
 import { useHeroColors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { RADIUS, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 
 const HERO_WIDTH = { eyebrow: 96, amount: 184, caption: 170 };
 const ROW_WIDTH = { section: 96, title: 148, subtitle: 88, amount: 72 };
@@ -18,7 +17,7 @@ const BAR_HEIGHT = {
 
 /**
  * Loading state for an element's detail (`asset/[id].tsx`): mirrors the
- * `HeroZone` balance summary and the history card with static tiles (no
+ * balance summary and the history card with static tiles (no
  * shimmer), while pagination below keeps its own `<ActivityIndicator />`.
  */
 export function AssetDetailSkeleton() {
@@ -37,13 +36,13 @@ export function AssetDetailSkeleton() {
       accessibilityLabel={t("common.loading")}
       contentContainerStyle={styles.scroll}
     >
-      <HeroZone style={styles.hero}>
+      <View style={styles.hero}>
         <View style={[styles.bar, styles.eyebrow, heroTile]} />
         <View style={[styles.bar, styles.amount, heroTile]} />
         <View style={[styles.bar, styles.caption, heroTile]} />
-      </HeroZone>
+      </View>
 
-      <ContentZone style={styles.content}>
+      <View style={styles.content}>
         <View style={[styles.bar, styles.sectionTitle, surfaceTile]} />
         <View style={[styles.card, cardSurface]}>
           {[0, 1, 2, 3].map((row) => (
@@ -56,15 +55,19 @@ export function AssetDetailSkeleton() {
             </View>
           ))}
         </View>
-      </ContentZone>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
-  hero: { gap: SPACING.sm },
-  content: { gap: SPACING.md, paddingBottom: SPACING.xxl },
+  hero: { paddingHorizontal: SCREEN_PADDING, gap: SPACING.sm },
+  content: {
+    gap: SPACING.md,
+    padding: SCREEN_PADDING,
+    paddingBottom: SPACING.xxl,
+  },
   card: {
     borderRadius: RADIUS.card,
     paddingHorizontal: SPACING.md,

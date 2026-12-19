@@ -20,7 +20,7 @@ import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { RADIUS, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useBudgetList } from "@/features/budgets/budget-queries";
@@ -310,6 +310,7 @@ export default function GoalDetailScreen() {
           onDismiss={() => setMenuVisible(false)}
           anchor={
             <IconButton
+              hitSlop={TOUCH_SLOP}
               icon="dots-vertical"
               onPress={() => setMenuVisible(true)}
               accessibilityLabel={t("common.moreOptions")}

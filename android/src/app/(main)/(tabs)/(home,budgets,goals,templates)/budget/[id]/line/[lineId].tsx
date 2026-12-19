@@ -32,7 +32,7 @@ import {
   useHeroColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
-import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
+import { FAB_CLEARANCE, RADIUS, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -188,6 +188,7 @@ export default function BudgetLineDetailScreen() {
             onDismiss={() => setMenuOpen(false)}
             anchor={
               <IconButton
+                hitSlop={TOUCH_SLOP}
                 icon="dots-vertical"
                 onPress={() => setMenuOpen(true)}
                 accessibilityLabel={t("budgets.actions.line.actions")}

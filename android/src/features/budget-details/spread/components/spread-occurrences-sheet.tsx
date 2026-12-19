@@ -19,8 +19,11 @@ import { Amount } from "@/core/ui/amount";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthName } from "@/core/ui/date-format";
+import { HandTick } from "@/core/ui/hand-marks";
+import { useHeroColors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { FormCard } from "@/core/ui/sheet-parts";
+import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { useSpreadOccurrences } from "../spread-queries";
 
@@ -65,6 +68,7 @@ export function SpreadOccurrencesSheet({
     [occurrences.data, viewedPeriod, livePeriod],
   );
   const tracker = useMemo(() => spreadTracker(items), [items]);
+  const hero = useHeroColors();
   const isLivePeriodViewed =
     livePeriod.month === viewedPeriod.month &&
     livePeriod.year === viewedPeriod.year;
@@ -102,6 +106,7 @@ export function SpreadOccurrencesSheet({
 
           <ProgressBar
             progress={tracker.progressPercent / PERCENT}
+            color={hero.ink}
             style={styles.progress}
           />
 
@@ -132,14 +137,18 @@ export function SpreadOccurrencesSheet({
         </View>
       )}
 
-      {items.map((item) => (
-        <OccurrenceRow
-          key={item.occurrence.budgetLineId}
-          item={item}
-          currency={currency}
-          isLivePeriodViewed={isLivePeriodViewed}
-        />
-      ))}
+      {items.length > 0 && (
+        <FormCard>
+          {items.map((item) => (
+            <OccurrenceRow
+              key={item.occurrence.budgetLineId}
+              item={item}
+              currency={currency}
+              isLivePeriodViewed={isLivePeriodViewed}
+            />
+          ))}
+        </FormCard>
+      )}
     </FormModal>
   );
 }
@@ -159,13 +168,22 @@ function OccurrenceRow({
   const hasReal = occurrence.transactionCount > 0;
 
   return (
-    <View style={styles.row}>
+    <View
+      style={styles.row}
+      accessible={item.isChecked}
+      accessibilityLabel={
+        item.isChecked
+          ? `${t("budgets.detail.filters.checked")} · ${formatMonthName(occurrence.month, occurrence.year, locale)}`
+          : undefined
+      }
+    >
+      {/* The month keeps its ink: the tick says it is paid, never a strike. */}
+      <View style={styles.mark}>{item.isChecked && <HandTick />}</View>
       <View style={styles.rowLabels}>
         <Text
           variant="bodyLarge"
           style={[
             styles.month,
-            item.isChecked && styles.struck,
             // A past month recedes through its ink, never through the row's
             // opacity: 0.5 over the whole row took its amounts to 2.42:1, the
             // failure `budget-line-row.tsx` already names. The instalments a
@@ -219,9 +237,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    minHeight: TOUCH_TARGET,
   },
   rowLabels: { flex: 1, gap: SPACING.xxs },
   rowAmounts: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
   month: { textTransform: "capitalize" },
-  struck: { textDecorationLine: "line-through" },
+  mark: { width: ICON_SIZE.lg, height: ICON_SIZE.lg },
 });
