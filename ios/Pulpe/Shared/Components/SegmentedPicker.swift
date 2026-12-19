@@ -47,7 +47,7 @@ struct SegmentedPicker<T: Hashable>: View {
                 if dynamicTypeSize.isAccessibilitySize {
                     track(isStacked: true)
                 } else {
-                    // « Mon patrimoine » outgrows a third of a card at the default size, while
+                    // « Zurückzulegen » outgrows a third of a card at the default size, while
                     // « 2026 » fits a third of a phone even at xxxLarge: the room decides, not the size.
                     ViewThatFits(in: .horizontal) {
                         track(isStacked: false)

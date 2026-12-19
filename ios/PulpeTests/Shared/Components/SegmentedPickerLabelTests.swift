@@ -17,12 +17,26 @@ struct SegmentedPickerLabelTests {
     }
 
     @Test func segments_sideBySide_onlyWhileEveryLabelFitsAtFullSize() {
-        // 335pt is a 375pt phone less the sheet's margins, 303pt the same inside a card.
+        // 335pt is a 375pt phone less the sheet's margins.
         let owning = ["Was ich habe", "Was ich schulde"]
         #expect(!isStacked(owning, width: 335, size: .large))
         #expect(isStacked(owning, width: 335, size: .xxxLarge))
         #expect(!isStacked(["2025", "2026", "2027"], width: 335, size: .xxxLarge))
-        #expect(isStacked(["Aus einem Sparziel", "Zurückzulegen", "Mein Vermögen"], width: 303, size: .large))
+    }
+
+    @Test func savingsOrigins_frenchSideBySideInTheBudgetCard_otherwiseStacked() {
+        // 303pt is the budget sheet's card on a 375pt phone. The segment labels are the
+        // French catalog keys, so the other languages come from the same catalog, where
+        // « Zurückzulegen », « To put back » and « Da rimettere » have no shorter word.
+        let french = SavingsOrigin.allCases.map(\.segmentLabel)
+        #expect(!isStacked(french, width: 303, size: .large))
+        #expect(isStacked(french, width: 303, size: .xxxLarge))
+        for language in [SupportedLocale.de, .en, .it] {
+            let labels = french.map {
+                AppLocale.string(String.LocalizationValue($0), locale: AppLocale.uiLocale(for: language))
+            }
+            #expect(isStacked(labels, width: 303, size: .large), "\(language)")
+        }
     }
 
     private func isStacked(_ labels: [String], width: CGFloat, size: DynamicTypeSize) -> Bool {
