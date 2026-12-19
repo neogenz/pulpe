@@ -4,6 +4,7 @@ import {
   elevationLadder,
   EMPHASIS,
   ENTRY_COLORS,
+  FINANCIAL_COLORS,
   HERO_COLORS,
   PIN_PAD,
   pulpeDarkTheme,
@@ -132,6 +133,15 @@ function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+describe("the fills the boards draw behind a curve and under a chosen segment", () => {
+  it("are the paper green and the dark card green of the boards", () => {
+    expect(V2_COLORS.light.chartArea).toBe("#D6F4CD");
+    expect(V2_COLORS.dark.chartArea).toBe("#1F3B27");
+    expect(V2_COLORS.light.segmentOn).toBe("#FFFFFF");
+    expect(V2_COLORS.dark.segmentOn).toBe("#4A4640");
+  });
+});
+
 describe("the highlight band", () => {
   it("is the felt-tip green of the boards, deeper in the dark", () => {
     expect(V2_COLORS.light.highlight).toBe("#C2F3B5");
@@ -143,6 +153,60 @@ describe("the highlight band", () => {
     (scheme) => {
       expect(
         contrast(HERO_COLORS[scheme].ink, V2_COLORS[scheme].highlight),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe("the marks and inks of the boards against their grounds", () => {
+  const themes = {
+    light: pulpeLightTheme,
+    dark: pulpeDarkTheme,
+  } as const;
+
+  it.each(["light", "dark"] as const)(
+    "keep a hand-drawn tick legible on the paper and on a card in the %s theme",
+    (scheme) => {
+      const { background, surface } = themes[scheme].colors;
+      expect(
+        contrast(V2_COLORS[scheme].handMark, background),
+      ).toBeGreaterThanOrEqual(7);
+      expect(
+        contrast(V2_COLORS[scheme].handMark, surface),
+      ).toBeGreaterThanOrEqual(7);
+    },
+  );
+
+  it.each(["light", "dark"] as const)(
+    "keep the ring of a row to tick at the 3:1 floor of a control in the %s theme",
+    (scheme) => {
+      const { background, surface } = themes[scheme].colors;
+      expect(
+        contrast(V2_COLORS[scheme].pointRing, background),
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrast(V2_COLORS[scheme].pointRing, surface),
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(["light", "dark"] as const)(
+    "read the ochre of an overrun on the paper in the %s theme",
+    (scheme) => {
+      expect(
+        contrast(
+          FINANCIAL_COLORS[scheme].overBudget,
+          themes[scheme].colors.background,
+        ),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each(["light", "dark"] as const)(
+    "read the ink of a secondary pill on its wash in the %s theme",
+    (scheme) => {
+      expect(
+        contrast(V2_COLORS[scheme].accentInk, V2_COLORS[scheme].accentWash),
       ).toBeGreaterThanOrEqual(4.5);
     },
   );

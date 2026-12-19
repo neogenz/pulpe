@@ -35,7 +35,6 @@ const TREND_WIDTH = 2.5;
 const TREND_DASH = 1;
 const TREND_GAP = 9;
 /** 62 % of the highlight, as hex alpha: the board lets the paper show through. */
-const AREA_ALPHA = "9E";
 // A bare drag would take the page's vertical scroll with it; a short hold first keeps the two apart.
 const SCRUB_HOLD_MS = 150;
 
@@ -101,7 +100,7 @@ export function BalanceTrajectoryChart({
     .onStart(read)
     .onUpdate(read)
     .onFinalize(() => onScrub?.(null));
-  const areaColor = isShort ? v2.sunk : `${v2.highlight}${AREA_ALPHA}`;
+  const areaColor = isShort ? v2.sunk : v2.chartArea;
   const measureLabel = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLabel((current) =>
@@ -144,7 +143,7 @@ export function BalanceTrajectoryChart({
 
                 <Line
                   points={points.real}
-                  color={hero.ink}
+                  color={v2.handMark}
                   strokeWidth={LINE_WIDTH}
                   curveType="monotoneX"
                 />
@@ -175,7 +174,7 @@ export function BalanceTrajectoryChart({
                     cx={xScale(dot.day)}
                     cy={yScale(dot.balance)}
                     r={DOT_RADIUS}
-                    color={hero.ink}
+                    color={v2.handMark}
                   />
                 )}
               </>

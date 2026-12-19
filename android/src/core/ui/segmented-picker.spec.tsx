@@ -7,9 +7,15 @@ import {
   pulpeLightTheme,
   SPACING,
   TOUCH_TARGET,
+  V2_COLORS,
 } from "./theme";
 
 let mockFontScale = 1;
+let mockScheme: "light" | "dark" = "light";
+jest.mock("react-native/Libraries/Utilities/useColorScheme", () => ({
+  __esModule: true,
+  default: () => mockScheme,
+}));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({ fontScale: mockFontScale }),
@@ -59,6 +65,7 @@ it.each(
   "allows long labels to wrap at large sizes (dark: $dark, scale: $fontScale)",
   async ({ theme, fontScale }) => {
     mockFontScale = fontScale;
+    mockScheme = theme.dark ? "dark" : "light";
     const view = await render(
       <PaperProvider theme={theme}>
         <SegmentedPicker
@@ -77,7 +84,7 @@ it.each(
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
-      backgroundColor: theme.colors.surface,
+      backgroundColor: V2_COLORS[theme.dark ? "dark" : "light"].segmentOn,
     });
   },
 );

@@ -32,6 +32,8 @@ const SIZES = {
 
 /** How far a figure may shrink to stay on one line at a large text size. */
 const MINIMUM_SCALE = 0.5;
+/** A highlighted figure stops growing here: past it the shrunk text would no longer fill its band. */
+const HIGHLIGHT_MAX_FONT_SCALE = 1.3;
 
 /** The board prints a deficit with a true minus sign, not a hyphen. */
 const MINUS = "−";
@@ -70,17 +72,21 @@ export function HeroAmount({
   const cents = centsAt === -1 ? "" : shown.slice(centsAt);
   const symbol = CURRENCY_METADATA[currency].symbol;
   const ink = isNegative ? financial.overBudget : hero.ink;
+  // The Accueil figure draws its cents and its currency in the same secondary ink; the month's keeps them in the figure's.
+  const centsInk = size === "home" && !isNegative ? hero.support : ink;
 
+  const hasBand = isHighlighted && !isNegative;
   const figure = (
     <Text
       numberOfLines={1}
+      maxFontSizeMultiplier={hasBand ? HIGHLIGHT_MAX_FONT_SCALE : undefined}
       adjustsFontSizeToFit
       minimumFontScale={MINIMUM_SCALE}
       style={[role.figure, TABULAR_DIGITS, styles.figure, { color: ink }]}
     >
       {whole}
       {cents !== "" && (
-        <Text style={[role.cents, { color: ink }]}>{cents}</Text>
+        <Text style={[role.cents, { color: centsInk }]}>{cents}</Text>
       )}
     </Text>
   );
@@ -91,10 +97,11 @@ export function HeroAmount({
       accessibilityLabel={accessibilityLabel ?? `${shown} ${symbol}`}
       style={styles.row}
     >
-      {isHighlighted && !isNegative ? (
+      {hasBand ? (
         <TextHighlight
           fontSize={role.figure.fontSize}
           lineHeight={role.figure.lineHeight}
+          maxFontScale={HIGHLIGHT_MAX_FONT_SCALE}
         >
           {figure}
         </TextHighlight>

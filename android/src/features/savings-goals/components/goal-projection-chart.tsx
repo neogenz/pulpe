@@ -28,7 +28,6 @@ const PROJECTION_WIDTH = 2.5;
 const PROJECTION_DASH = 1;
 const PROJECTION_GAP = 9;
 /** 62 % of the highlight, as hex alpha: the board lets the paper show through. */
-const AREA_ALPHA = "9E";
 
 interface GoalProjectionChartProps {
   series: ProjectionSeries;
@@ -106,7 +105,7 @@ export function GoalProjectionChart({
               <Area
                 points={points.confirmed}
                 y0={chartBounds.bottom}
-                color={`${v2.highlight}${AREA_ALPHA}`}
+                color={v2.chartArea}
                 curveType="monotoneX"
                 connectMissingData={false}
               />

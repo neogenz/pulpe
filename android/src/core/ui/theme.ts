@@ -206,8 +206,12 @@ export const V2_COLORS = {
     handMark: "#0E3A1C",
     /** What is left of the month in the two-tone gauge. */
     gaugeRemaining: "#AAEC96",
+    /** The area under a balance curve, as the boards fill it on the paper. */
+    chartArea: "#D6F4CD",
     /** The empty track of a goal's progress bar. */
     goalTrack: "#E3DFD5",
+    /** The chosen segment of a picker, lifted off its track. */
+    segmentOn: "#FFFFFF",
     /** The felt-tip band behind the one highlighted figure of a screen. */
     highlight: "#C2F3B5",
     line: "#E6E2DA",
@@ -225,7 +229,9 @@ export const V2_COLORS = {
     ink3: "#A39C94",
     handMark: "#CFE8D6",
     gaugeRemaining: "#3E8E52",
+    chartArea: "#1F3B27",
     goalTrack: "#2A2826",
+    segmentOn: "#4A4640",
     highlight: "#2E6B3C",
     line: "#3A3733",
     line2: "#4A4640",
@@ -290,6 +296,9 @@ export const SPACING = {
  * going to be added to a control that had already declared itself compliant.
  */
 export const TOUCH_TARGET = 48;
+
+/** Paper draws its icon buttons 40 wide: this slop brings their touch area to TOUCH_TARGET. */
+export const TOUCH_SLOP = { top: 4, bottom: 4, left: 4, right: 4 } as const;
 
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;

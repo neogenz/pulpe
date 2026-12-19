@@ -3,10 +3,12 @@ import { StyleSheet } from "react-native";
 
 import { toggleAmountVisibility } from "./amount-visibility";
 import { HeroAmount } from "./hero-amount";
-import { FINANCIAL_COLORS } from "./theme";
+import { FINANCIAL_COLORS, HERO_COLORS } from "./theme";
 
-const colorOf = (view: Awaited<ReturnType<typeof render>>, text: string) =>
-  StyleSheet.flatten(view.getByText(text).props.style).color;
+const colorOf = (
+  view: Awaited<ReturnType<typeof render>>,
+  text: string | RegExp,
+) => StyleSheet.flatten(view.getByText(text).props.style).color;
 
 it("sets the whole part large and the cents smaller", async () => {
   const view = await render(<HeroAmount value={1357.2} currency="CHF" />);
@@ -17,6 +19,16 @@ it("sets the whole part large and the cents smaller", async () => {
     StyleSheet.flatten(view.getByText(/1’357/).props.style).fontSize,
   );
   expect(view.getByText("CHF")).toBeOnTheScreen();
+});
+
+it("draws the cents of the Accueil figure in the secondary ink, and the month's in the figure's", async () => {
+  const home = await render(
+    <HeroAmount value={1357.2} currency="CHF" size="home" />,
+  );
+  expect(colorOf(home, ".20")).toBe(HERO_COLORS.light.support);
+  expect(colorOf(home, /1’357/)).toBe(HERO_COLORS.light.ink);
+  const month = await render(<HeroAmount value={1357.2} currency="CHF" />);
+  expect(colorOf(month, ".20")).toBe(HERO_COLORS.light.ink);
 });
 
 it("reads the amount once, as a single element", async () => {
@@ -33,6 +45,16 @@ it("highlights a positive figure", async () => {
   expect(
     view.getByTestId("text-highlight", { includeHiddenElements: true }),
   ).toBeOnTheScreen();
+});
+
+it("keeps a highlighted figure from outgrowing its band at the largest text sizes", async () => {
+  const view = await render(
+    <HeroAmount value={1357.2} currency="CHF" isHighlighted />,
+  );
+
+  expect(view.getByText(/1’357/).props.maxFontSizeMultiplier).toBe(1.3);
+  const plain = await render(<HeroAmount value={1357.2} currency="CHF" />);
+  expect(plain.getByText(/1’357/).props.maxFontSizeMultiplier).toBeUndefined();
 });
 
 it("signs a deficit in ochre and never highlights it", async () => {

@@ -66,7 +66,7 @@ export function SegmentedPicker<T extends string>({
             style={[
               styles.segment,
               isSelected && {
-                backgroundColor: theme.colors.surface,
+                backgroundColor: v2.segmentOn,
                 elevation: 1,
               },
               isDisabled && { opacity: EMPHASIS.disabled },
