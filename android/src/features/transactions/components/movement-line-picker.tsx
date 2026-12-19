@@ -5,15 +5,23 @@ import type {
 } from "pulpe-shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Fragment, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Divider, Searchbar, Text, useTheme } from "react-native-paper";
+import {
+  Pressable,
+  StyleSheet,
+  TextInput as NativeTextInput,
+  View,
+} from "react-native";
+import { Divider, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { SheetLabel } from "@/core/ui/sheet-parts";
 import {
+  BRAND_TYPE,
   ICON_SIZE,
+  LEGEND_LABEL,
   RADIUS,
   SPACING,
   TABULAR_DIGITS,
@@ -90,7 +98,7 @@ export function MovementLinePicker({
             recurrence: recurrenceLabel(t, line.recurrence),
           })
       : t("budgets.mutations.activity.picker.planned", {
-          amount: formatCurrency(line.amount, currency),
+          amount: formatAmount(line.amount, currency),
         });
     const caption = isOver
       ? t("budgets.mutations.activity.picker.over")
@@ -108,38 +116,45 @@ export function MovementLinePicker({
       >
         <View style={styles.grow}>
           <Text
-            variant="bodyLarge"
-            style={isSelected ? { color: v2.accentInk } : undefined}
+            numberOfLines={1}
+            style={[
+              styles.rowTitle,
+              { color: isSelected ? v2.accentInk : theme.colors.onSurface },
+            ]}
           >
             {line.name}
           </Text>
           <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
+            numberOfLines={1}
+            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
           >
             {subtitle}
           </Text>
         </View>
         <View style={styles.trailing}>
           <Text
-            variant="titleSmall"
             style={[
+              BRAND_TYPE.rowAmount,
               TABULAR_DIGITS,
-              isOver ? { color: financial.overBudget } : undefined,
+              {
+                color: isOver ? financial.overBudget : theme.colors.onSurface,
+              },
             ]}
           >
-            {formatCurrency(
+            {formatAmount(
               isPlanned ? line.amount : Math.abs(available),
               currency,
             )}
           </Text>
           <Text
-            variant="labelMedium"
-            style={{
-              color: isOver
-                ? financial.overBudget
-                : theme.colors.onSurfaceVariant,
-            }}
+            style={[
+              LEGEND_LABEL,
+              {
+                color: isOver
+                  ? financial.overBudget
+                  : theme.colors.onSurfaceVariant,
+              },
+            ]}
           >
             {caption}
           </Text>
@@ -165,12 +180,7 @@ export function MovementLinePicker({
     if (lines.length === 0) return null;
     return (
       <View key={key} style={styles.section}>
-        <Text
-          variant="labelLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {title}
-        </Text>
+        <SheetLabel>{title}</SheetLabel>
         <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
           {lines.map((line, index) => (
             <Fragment key={line.id}>
@@ -185,35 +195,88 @@ export function MovementLinePicker({
 
   return (
     <View style={styles.page}>
-      <Searchbar
-        testID="movement-picker-search"
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t("budgets.mutations.activity.picker.search")}
-        searchAccessibilityLabel={t("budgets.mutations.activity.picker.search")}
-        clearAccessibilityLabel={t("common.clearText")}
-      />
+      <View
+        style={[
+          styles.search,
+          { backgroundColor: theme.colors.surface, borderColor: v2.line2 },
+        ]}
+      >
+        <MaterialCommunityIcons
+          name="magnify"
+          size={ICON_SIZE.md}
+          color={v2.ink3}
+          importantForAccessibility="no"
+        />
+        <NativeTextInput
+          testID="movement-picker-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t("budgets.mutations.activity.picker.search")}
+          placeholderTextColor={v2.ink3}
+          cursorColor={theme.colors.primary}
+          accessibilityLabel={t("budgets.mutations.activity.picker.search")}
+          returnKeyType="search"
+          style={[styles.searchText, { color: theme.colors.onSurface }]}
+        />
+        {query !== "" && (
+          <Pressable
+            android_ripple={ripple}
+            onPress={() => setQuery("")}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.clearText")}
+            hitSlop={SPACING.sm}
+          >
+            <MaterialCommunityIcons
+              name="close-circle"
+              size={ICON_SIZE.md}
+              color={v2.ink3}
+            />
+          </Pressable>
+        )}
+      </View>
       <Pressable
         testID="movement-picker-unplanned"
         accessibilityRole="radio"
         accessibilityState={{ checked: selectedLineId === null }}
         android_ripple={ripple}
         onPress={() => onPick(null)}
-        style={[styles.card, styles.row, { backgroundColor: v2.sunk }]}
+        style={[
+          styles.card,
+          styles.row,
+          { backgroundColor: theme.colors.surface },
+        ]}
       >
         <View style={styles.grow}>
-          <Text variant="bodyLarge">
+          <Text
+            style={[
+              styles.rowTitle,
+              {
+                color:
+                  selectedLineId === null
+                    ? v2.accentInk
+                    : theme.colors.onSurface,
+              },
+            ]}
+          >
             {t("budgets.mutations.activity.unplanned")}
           </Text>
           <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
+            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
           >
             {unplannedHint ??
               t("budgets.mutations.activity.picker.unplannedHint")}
           </Text>
         </View>
-        {check(selectedLineId === null, "movement-picker-check-unplanned")}
+        {selectedLineId === null ? (
+          check(true, "movement-picker-check-unplanned")
+        ) : (
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={ICON_SIZE.md}
+            color={v2.ink3}
+            importantForAccessibility="no"
+          />
+        )}
       </Pressable>
       {section(
         "margin",
@@ -270,6 +333,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
   },
   grow: { flex: 1 },
+  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  searchText: { flex: 1, fontSize: 16, minHeight: TOUCH_TARGET, padding: 0 },
   trailing: { alignItems: "flex-end" },
   divider: { marginHorizontal: SPACING.md },
   noMatch: { textAlign: "center", paddingVertical: SPACING.lg },

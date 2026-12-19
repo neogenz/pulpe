@@ -9,6 +9,7 @@ import {
   formatMonthName,
   formatMonthShort,
   formatMonthYearShort,
+  formatNamedDayShort,
   formatRelativeDay,
   ofMonth,
 } from "./date-format";
@@ -170,5 +171,23 @@ describe("formatMonthShort", () => {
     ["en", 9, "Sep"],
   ])("names month %s-%s in a few letters", (locale, month, expected) => {
     expect(formatMonthShort(month, 2026, locale)).toBe(expected);
+  });
+});
+
+describe("formatNamedDayShort", () => {
+  const now = new Date(2026, 10, 3, 12);
+
+  it("names today and yesterday in front of the short date", () => {
+    expect(formatNamedDayShort(now, now, "fr")).toBe("Aujourd'hui, 3 nov.");
+    expect(formatNamedDayShort(new Date(2026, 10, 2), now, "fr")).toBe(
+      "Hier, 2 nov.",
+    );
+    expect(formatNamedDayShort(now, now, "en")).toBe("Today, Nov 3");
+  });
+
+  it("gives any other day as the short date alone", () => {
+    expect(formatNamedDayShort(new Date(2026, 9, 20), now, "fr")).toBe(
+      "20 oct.",
+    );
   });
 });

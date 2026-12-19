@@ -18,6 +18,11 @@ const SIZES = {
     cents: BRAND_TYPE.balanceCents,
     currency: BRAND_TYPE.balanceCurrency,
   },
+  entry: {
+    figure: BRAND_TYPE.entryAmount,
+    cents: BRAND_TYPE.entryCents,
+    currency: BRAND_TYPE.entryCurrency,
+  },
   home: {
     figure: BRAND_TYPE.homeFigure,
     cents: BRAND_TYPE.homeCents,

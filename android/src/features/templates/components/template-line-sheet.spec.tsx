@@ -138,8 +138,19 @@ jest.mock("@/core/ui/vocabulary", () => ({
   ],
 }));
 jest.mock("@/core/ui/theme", () => ({
+  BRAND_TYPE: new Proxy({}, { get: () => ({}) }),
+  ICON_SIZE: { sm: 16, md: 20, lg: 24 },
+  LEGEND_LABEL: {},
+  SHEET: {
+    gutter: 20,
+    gap: 18,
+    fieldHeight: 50,
+    rowHeight: 52,
+  },
+  TABULAR_DIGITS: {},
+  TOUCH_TARGET: 48,
   SPACING: { xs: 4, sm: 8, md: 16 },
-  RADIUS: { card: 16, full: 999 },
+  RADIUS: { card: 16, full: 999, field: 14, formCard: 18, tile: 16 },
   V2_COLORS: {
     light: { card: "white", ink: "black", muted: "gray" },
     dark: { card: "black", ink: "white", muted: "gray" },

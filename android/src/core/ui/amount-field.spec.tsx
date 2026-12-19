@@ -1,0 +1,161 @@
+import { fireEvent, render } from "@testing-library/react-native";
+import type { ComponentProps } from "react";
+import { StyleSheet } from "react-native";
+import { PaperProvider } from "react-native-paper";
+
+import { i18n, translate } from "@/core/i18n/i18n";
+
+import {
+  AmountField,
+  amountFieldAccessibilityLabel,
+  heroFigureSize,
+} from "./amount-field";
+import { BRAND_TYPE } from "./theme";
+
+it.each([
+  ["fr", "Montant, en Franc suisse", "Montant, en Euro"],
+  ["en", "Montant, in Swiss franc", "Montant, in Euro"],
+  ["de", "Montant, in Schweizer Franken", "Montant, in Euro"],
+  ["it", "Montant, in Franco svizzero", "Montant, in Euro"],
+])("localizes real currencies for TalkBack in %s", (locale, chf, eur) => {
+  i18n.locale = locale;
+  expect(amountFieldAccessibilityLabel(translate, "Montant", "CHF")).toBe(chf);
+  expect(amountFieldAccessibilityLabel(translate, "Montant", "EUR")).toBe(eur);
+});
+
+/** The text a hero figure shows, whatever the sizes it is split in. */
+function figureText(node: unknown): string {
+  if (typeof node === "string") return node.replace("\u200b", "");
+  if (Array.isArray(node)) return node.map(figureText).join("");
+  if (node !== null && typeof node === "object" && "props" in node) {
+    return figureText(
+      (node as { props: { children?: unknown } }).props.children,
+    );
+  }
+  return "";
+}
+
+describe("the amount without a frame", () => {
+  const renderField = async (
+    props: Partial<ComponentProps<typeof AmountField>> = {},
+  ) => {
+    const onChange = jest.fn();
+    const view = await render(
+      <PaperProvider>
+        <AmountField
+          label="Montant"
+          amount={null}
+          currency="CHF"
+          onChange={onChange}
+          {...props}
+        />
+      </PaperProvider>,
+    );
+    return { onChange, view };
+  };
+
+  beforeEach(() => {
+    i18n.locale = "fr";
+  });
+
+  it("keeps the decimal point while it is typed, digit by digit", async () => {
+    const { onChange, view } = await renderField({ variant: "hero" });
+    const field = view.getByLabelText(/^Montant, /);
+
+    for (const typed of ["1", "12", "12.", "12.5", "12.50"]) {
+      await fireEvent.changeText(field, typed);
+      expect(figureText(field.props.children)).toBe(typed);
+    }
+    expect(onChange.mock.calls.map(([amount]) => amount)).toEqual([
+      1, 12, 12, 12.5, 12.5,
+    ]);
+
+    await fireEvent.changeText(field, "12.505");
+    expect(figureText(field.props.children)).toBe("12.50");
+  });
+
+  it("draws no frame around the big figure and greys the empty zero", async () => {
+    const { view } = await renderField({ variant: "hero" });
+    const field = view.getByTestId("amount-field-hero");
+
+    expect(StyleSheet.flatten(field.props.style).borderWidth).toBeUndefined();
+    expect(field.props.placeholder).toBe("0");
+    expect(field.props.placeholderTextColor).toBeTruthy();
+    expect(field.props.keyboardType).toBe("decimal-pad");
+    expect(view.queryByText("CHF")).toBeTruthy();
+  });
+
+  it("shows the refusal once the figure was typed in or left, not before", async () => {
+    const { view } = await renderField({
+      variant: "hero",
+      error: "Saisis un montant",
+    });
+    const field = view.getByTestId("amount-field-hero");
+    expect(view.queryByText("Saisis un montant")).toBeNull();
+
+    await fireEvent(field, "blur");
+    expect(view.getByText("Saisis un montant")).toBeTruthy();
+  });
+
+  it("draws the cents smaller than the francs, on the same line", async () => {
+    const { view } = await renderField({ variant: "hero" });
+    const field = view.getByTestId("amount-field-hero");
+    await fireEvent.changeText(field, "18.60");
+
+    const [francs, cents] = field.props.children.props.children as [
+      string,
+      { props: { style: { fontSize: number }; children: string } },
+    ];
+    expect(francs).toBe("18");
+    expect(cents.props.children).toBe(".60");
+    expect(cents.props.style.fontSize).toBeLessThan(
+      StyleSheet.flatten(field.props.style).fontSize,
+    );
+  });
+
+  it("holds the refusal back while a decimal under one is on its way", async () => {
+    const { view } = await renderField({
+      variant: "hero",
+      error: "Saisis un montant",
+    });
+    const field = view.getByTestId("amount-field-hero");
+
+    for (const typed of ["0", "0.", "0.5"]) {
+      await fireEvent.changeText(field, typed);
+      expect(view.queryByText("Saisis un montant")).toBeNull();
+    }
+
+    await fireEvent.changeText(field, "12");
+    expect(view.getByText("Saisis un montant")).toBeTruthy();
+  });
+
+  it("puts the caption under the figure and the label at the left of a row", async () => {
+    const hero = await renderField({ variant: "hero", caption: "par mois" });
+    expect(hero.view.getByText("par mois")).toBeTruthy();
+
+    const row = await renderField({ label: "Solde" });
+    expect(row.view.getByText("Solde")).toBeTruthy();
+    expect(row.view.getByLabelText(/^Solde, /).props.keyboardType).toBe(
+      "decimal-pad",
+    );
+  });
+});
+
+describe("heroFigureSize", () => {
+  it("keeps the full size while the figure fits, and shrinks a long one", () => {
+    expect(heroFigureSize(4, 350, 1)).toBe(BRAND_TYPE.entryAmount.fontSize);
+    expect(heroFigureSize(10, 350, 1)).toBeLessThan(
+      BRAND_TYPE.entryAmount.fontSize,
+    );
+    expect(heroFigureSize(10, 350, 1)).toBeGreaterThanOrEqual(28);
+  });
+
+  it("shrinks further at a large text size, never under the floor", () => {
+    expect(heroFigureSize(8, 350, 1.5)).toBeLessThan(heroFigureSize(8, 350, 1));
+    expect(heroFigureSize(30, 200, 2)).toBe(28);
+  });
+
+  it("keeps the full size until the room is measured", () => {
+    expect(heroFigureSize(9, 0, 1)).toBe(BRAND_TYPE.entryAmount.fontSize);
+  });
+});

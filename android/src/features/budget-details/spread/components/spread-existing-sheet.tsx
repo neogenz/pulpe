@@ -1,12 +1,17 @@
 import type { BudgetLine, SupportedCurrency } from "pulpe-shared";
 import { useEffect, useState } from "react";
-import { Button, Text, useTheme } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Text, useTheme } from "react-native-paper";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { FormModal } from "@/core/ui/sheet";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
+import { HeroAmount } from "@/core/ui/hero-amount";
+import { FormModal } from "@/core/ui/sheet";
+import { SheetCaption } from "@/core/ui/sheet-parts";
+import { SPACING } from "@/core/ui/theme";
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 
@@ -58,7 +63,7 @@ export function SpreadExistingSheet({
   onSpread,
 }: SpreadExistingSheetProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const spread = useSpreadExistingLine();
   const [length, setLength] = useState(DEFAULT_SPREAD_LENGTH);
   const [deselected, setDeselected] = useState<string[]>([]);
@@ -87,6 +92,15 @@ export function SpreadExistingSheet({
         )
       : null;
 
+  const following = periods.length - (share < 0 ? 0 : 1);
+  const note =
+    following > 0 && tranches.length > 0
+      ? t("budgets.actions.spread.followingNote", {
+          count: following,
+          amount: formatAmount(tranches[tranches.length - 1], currency),
+        })
+      : undefined;
+
   function submit() {
     if (problem !== null) return;
     spread.mutate(
@@ -105,7 +119,11 @@ export function SpreadExistingSheet({
       isVisible={isVisible}
       onDismiss={onDismiss}
       isBusy={spread.isPending}
-      title={t("budgets.actions.spread.existingTitle", { name: line.name })}
+      title={t(
+        line.kind === "saving"
+          ? "budgets.actions.spread.existingTitleSaving"
+          : "budgets.actions.spread.existingTitle",
+      )}
       // The month grid is a dozen rows on a long spread, and the button that
       // dissolves this forecast into them sits below it.
       footer={
@@ -114,32 +132,30 @@ export function SpreadExistingSheet({
             <FieldError visible>{t("budgets.actions.spread.error")}</FieldError>
           )}
 
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={submit}
             disabled={problem !== null || spread.isPending}
             loading={spread.isPending}
           >
-            {t("budgets.mutations.spread")}
-          </Button>
+            {t("budgets.actions.spread.submitExisting", {
+              count: periods.length,
+            })}
+          </ActionButton>
         </>
       }
     >
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("budgets.actions.spread.existingDescription", {
-          amount: formatCurrency(line.amount, currency),
-        })}
-      </Text>
-
-      {effect !== null && (
-        <ImpactBlock
-          {...effectBlockFor(t, effect, currency, line.kind)}
-          currency={currency}
-        />
-      )}
+      <View style={styles.hero}>
+        <Text
+          variant="labelLarge"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {`${line.name} · ${t("vocabulary.recurrence.one_off").toLocaleLowerCase(locale)}`}
+        </Text>
+        <HeroAmount value={line.amount} currency={currency} size="entry" />
+        <SheetCaption style={styles.caption}>
+          {t("budgets.actions.spread.existingCaption")}
+        </SheetCaption>
+      </View>
 
       <SpreadFormSection
         cells={cells}
@@ -156,6 +172,18 @@ export function SpreadExistingSheet({
           )
         }
       />
+
+      {effect !== null && (
+        <ImpactBlock
+          {...effectBlockFor(t, effect, currency, line.kind, note)}
+          currency={currency}
+        />
+      )}
     </FormModal>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { gap: SPACING.xs, alignItems: "center" },
+  caption: { textAlign: "center" },
+});

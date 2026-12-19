@@ -261,13 +261,22 @@ surface on the warm `SHEET_COLORS` background, anchored to the bottom edge, that
 slides up, rounds its top corners (`RADIUS.zone`) and caps its height at 88 percent of the room the keyboard
 leaves. The body scrolls, the footer stays pinned: above the keyboard while it
 is up, above the navigation bar inset (padded inside the surface, so its colour
-runs edge to edge) while it is down. Its header always exposes a translated
-close button. While a write is pending, that button, the scrim and the Android
-back action all refuse dismissal so partially applied changes cannot disappear.
+runs edge to edge) while it is down. A write that is pending makes the close,
+the scrim and the Android back action refuse dismissal, so partially applied changes cannot disappear.
 
-A form that adds an operation or a forecast leads with what it asks for: the amount, in the same
-outlined Material field as the others, at the field's own text size and weight, like the web currency input.
-The order below it is the platform-neutral one: what it is, then the details.
+The header is the boards': the close sits at the left in a 48 dp disc with a hairline ring (a back arrow
+replaces it on a second page), the title is centred in the bar face, and the right slot is empty or holds
+one action. There is no divider under it and none above the footer; the one button at the bottom is the
+green pill.
+
+An amount is never framed. A form that asks for one figure leads with it, `AmountField variant="hero"`:
+the figure alone and centred in the display face, its currency beside it, a grey zero while empty, the
+green caret, the caption under it (« prévus en novembre · avant 600 »). A form that asks for several
+amounts puts them in a `FormCard` as bare right-aligned figures (`variant="row"`). A text field keeps its
+frame (`SheetTextField`), because a frame is what says « tape ici » for words. Choices are `ChoiceChip`s,
+rows that open something are `FormRow`s with a chevron, and a block that says what the act does to the
+disponible is the `ImpactBlock`. The order below the amount is the platform-neutral one: what it is, then
+the details.
 
 It looks like a bottom sheet and is deliberately not one: no drag handle, no
 swipe dismissal, no `@gorhom/bottom-sheet`. A form with a pinned submit button

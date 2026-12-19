@@ -2,18 +2,27 @@ import type { BudgetPeriod, SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
-import { Button, Chip, Text, TextInput, useTheme } from "react-native-paper";
 
-import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { Amount } from "@/core/ui/amount";
 import { AmountField } from "@/core/ui/amount-field";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
-import { FormModal } from "@/core/ui/sheet";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { SPACING } from "@/core/ui/theme";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
+import { hapticSuccess } from "@/core/ui/haptics";
+import { FormModal } from "@/core/ui/sheet";
+import {
+  FormCard,
+  FormRow,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
 
+import {
+  availableOfTitle,
+  ImpactBlock,
+} from "../../components/impact-confirm-sheet";
 import { useCreateSavingsWithdrawal } from "../withdrawal-mutations";
 import { repaymentPeriod } from "../withdrawal-gate";
 
@@ -23,19 +32,19 @@ interface SavingsWithdrawalSheetProps {
   onDismiss: () => void;
   budgetId: string;
   viewedPeriod: BudgetPeriod;
-  /** What the month is short of, offered as a one-tap amount. */
+  /** What the month is short of: the amount the sheet opens on. */
   missingAmount: number;
   currency: SupportedCurrency;
   onWithdrawn: () => void;
 }
 
 /**
- * Taking from savings to cover a month, in two steps: how much, then what it
- * will look like across the two months before anything is written.
+ * Taking from savings to cover a month, on one screen: how much, and under it
+ * the two months it touches before anything is written.
  *
- * The preview exists because the second line is the surprising one — the money
- * arrives now and leaves next month, and a user who only saw the first half
- * would find an unexplained saving waiting for them.
+ * The second row is the surprising one — the money arrives now and leaves next
+ * month, and a user who only saw the first half would find an unexplained
+ * saving waiting for them.
  */
 export function SavingsWithdrawalSheet({
   isVisible,
@@ -46,13 +55,13 @@ export function SavingsWithdrawalSheet({
   currency,
   onWithdrawn,
 }: SavingsWithdrawalSheetProps) {
-  const theme = useTheme();
   const { locale, t } = useTranslation();
-  const financial = useFinancialColors();
   const withdraw = useCreateSavingsWithdrawal();
-  const [amount, setAmount] = useState<number | null>(null);
+  const opening = missingAmount > 0 ? missingAmount : null;
+  // `undefined` until the user types: the sheet then follows what is short now.
+  const [typed, setTyped] = useState<number | null | undefined>(undefined);
+  const amount = typed === undefined ? opening : typed;
   const [source, setSource] = useState("");
-  const [isPreviewing, setPreviewing] = useState(false);
   const [generation, setGeneration] = useState(0);
   // One key per intention, replayed on retry: a double tap must replay the
   // pair, never create a second one.
@@ -70,12 +79,11 @@ export function SavingsWithdrawalSheet({
     locale,
   );
   const defaultSource = t("budgets.actions.withdrawal.defaultSource");
-  const canContinue = amount !== null && amount > 0;
+  const canSubmit = amount !== null && amount > 0;
 
   function reset() {
-    setAmount(null);
+    setTyped(undefined);
     setSource("");
-    setPreviewing(false);
     setGeneration((current) => current + 1);
     setGroupId(randomUUID());
   }
@@ -112,181 +120,102 @@ export function SavingsWithdrawalSheet({
       isVisible={isVisible}
       onDismiss={dismiss}
       isBusy={withdraw.isPending}
-      title={
-        isPreviewing
-          ? t("budgets.actions.withdrawal.previewTitle")
-          : t("budgets.actions.withdrawal.title")
-      }
-      // The preview runs to two month blocks and a paragraph, so the step that
-      // actually writes to two budgets must not be something you scroll to find.
+      title={t("budgets.actions.withdrawal.cover")}
       footer={
-        isPreviewing ? (
-          <>
-            {withdraw.isError && (
-              <FieldError visible>
-                {t("budgets.actions.withdrawal.error")}
-              </FieldError>
-            )}
-
-            <Button
-              mode="contained"
-              onPress={submit}
-              disabled={withdraw.isPending}
-              loading={withdraw.isPending}
-            >
-              {t("budgets.actions.withdrawal.confirm")}
-            </Button>
-            <Button
-              mode="text"
-              onPress={() => setPreviewing(false)}
-              disabled={withdraw.isPending}
-            >
-              {t("budgets.mutations.edit")}
-            </Button>
-          </>
-        ) : (
-          <Button
-            mode="contained"
-            onPress={() => setPreviewing(true)}
-            disabled={!canContinue}
-          >
-            {t("common.continue")}
-          </Button>
-        )
-      }
-    >
-      {isPreviewing ? (
         <>
-          <MonthBlock
-            monthLabel={t("budgets.actions.withdrawal.chosenMonth", {
-              month: monthName,
-            })}
-            kindLabel={t("vocabulary.kind.income").toLocaleUpperCase(locale)}
-            amount={amount ?? 0}
-            sign="+"
-            note={t("budgets.actions.withdrawal.incomeNote")}
-            footnote={t("budgets.actions.withdrawal.incomeFootnote")}
-            accent={financial.income}
-            currency={currency}
-          />
-
-          <MonthBlock
-            monthLabel={t("budgets.actions.withdrawal.nextMonth", {
-              month: repaymentMonthName,
-            })}
-            kindLabel={t("vocabulary.kind.saving").toLocaleUpperCase(locale)}
-            amount={amount ?? 0}
-            sign="-"
-            note={t("budgets.actions.withdrawal.savingNote")}
-            accent={financial.savings}
-            currency={currency}
-          />
-
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("budgets.actions.withdrawal.recap", {
-              month: monthName,
-              repaymentMonth: repaymentMonthName,
-            })}
-          </Text>
-        </>
-      ) : (
-        <>
-          <AmountField
-            key={generation}
-            label={t("budgets.mutations.amount")}
-            amount={amount}
-            currency={currency}
-            onChange={setAmount}
-          />
-
-          {missingAmount > 0 && (
-            <View style={styles.quickFill}>
-              <Chip
-                icon="target"
-                onPress={() => {
-                  setAmount(missingAmount);
-                  setGeneration((current) => current + 1);
-                }}
-              >
-                {t("budgets.actions.withdrawal.missing", {
-                  amount: formatCurrency(missingAmount, currency),
-                })}
-              </Chip>
-            </View>
+          {withdraw.isError && (
+            <FieldError visible>
+              {t("budgets.actions.withdrawal.error")}
+            </FieldError>
           )}
 
-          <TextInput
-            mode="outlined"
-            label={t("budgets.actions.withdrawal.sourceLabel")}
-            placeholder={defaultSource}
-            value={source}
-            onChangeText={setSource}
-            maxLength={NAME_MAX_LENGTH}
-          />
+          <ActionButton
+            onPress={submit}
+            disabled={!canSubmit || withdraw.isPending}
+            loading={withdraw.isPending}
+          >
+            {amount !== null && amount > 0
+              ? t("budgets.actions.withdrawal.coverAmount", {
+                  amount: formatCurrency(amount, currency),
+                })
+              : t("budgets.actions.withdrawal.confirm")}
+          </ActionButton>
         </>
+      }
+    >
+      {missingAmount > 0 && (
+        <View style={styles.centered}>
+          <SheetLabel>
+            {t("budgets.actions.withdrawal.missingIn", { month: monthName })}
+          </SheetLabel>
+        </View>
+      )}
+      <AmountField
+        key={`${generation}-${opening}`}
+        variant="hero"
+        label={t("budgets.mutations.amount")}
+        amount={amount}
+        currency={currency}
+        onChange={setTyped}
+      />
+
+      <SheetTextField
+        label={t("budgets.actions.withdrawal.sourceLabel")}
+        placeholder={defaultSource}
+        value={source}
+        onChangeText={setSource}
+        maxLength={NAME_MAX_LENGTH}
+      />
+
+      {amount !== null && amount > 0 && (
+        <View style={styles.plan}>
+          <SheetLabel>{t("budgets.actions.withdrawal.planTitle")}</SheetLabel>
+          <FormCard>
+            <PlanRow
+              month={capitalizeFirst(monthName, locale)}
+              note={t("budgets.actions.withdrawal.incomeNote")}
+              amount={`+${formatAmount(amount, currency)}`}
+            />
+            <PlanRow
+              month={capitalizeFirst(repaymentMonthName, locale)}
+              note={t("budgets.actions.withdrawal.savingNote")}
+              amount={formatAmount(amount, currency)}
+            />
+          </FormCard>
+          {missingAmount > 0 && (
+            <ImpactBlock
+              tone="neutral"
+              title={availableOfTitle(t, monthName)}
+              before={-missingAmount}
+              after={amount - missingAmount}
+              currency={currency}
+            />
+          )}
+        </View>
       )}
     </FormModal>
   );
 }
 
-function MonthBlock({
-  monthLabel,
-  kindLabel,
-  amount,
-  sign,
+function PlanRow({
+  month,
   note,
-  footnote,
-  accent,
-  currency,
+  amount,
 }: {
-  monthLabel: string;
-  kindLabel: string;
-  amount: number;
-  sign: "+" | "-";
+  month: string;
   note: string;
-  footnote?: string;
-  accent: string;
-  currency: SupportedCurrency;
+  amount: string;
 }) {
-  const theme = useTheme();
-
   return (
-    <View style={styles.block}>
-      <Text
-        variant="labelMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {monthLabel}
-      </Text>
-      <Text variant="labelSmall" style={{ color: accent }}>
-        {kindLabel}
-      </Text>
-      <Text variant="headlineSmall" style={{ color: accent }}>
-        {sign}
-        {formatCurrency(amount, currency)}
-      </Text>
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {note}
-      </Text>
-      {footnote !== undefined && (
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {footnote}
-        </Text>
-      )}
-    </View>
+    <FormRow
+      label={month}
+      caption={note}
+      trailing={<Amount size="row">{amount}</Amount>}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  quickFill: { flexDirection: "row" },
-  block: { gap: SPACING.xxs },
+  plan: { gap: 8 },
+  centered: { alignItems: "center" },
 });

@@ -9,7 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { Keyboard, StyleSheet, View } from "react-native";
-import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { Switch, Text, useTheme } from "react-native-paper";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { hapticSuccess } from "@/core/ui/haptics";
@@ -19,11 +19,19 @@ import { useBudgetDetails } from "@/features/budgets/budget-queries";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { kindOptions } from "@/core/ui/vocabulary";
 import { TagPicker } from "@/features/tags/tag-picker";
+import { TagsRow } from "@/features/tags/tags-row";
+import { useToggleCheck } from "@/features/budgets/toggle-check-mutation";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatCurrency } from "@/core/ui/amount-format";
-import { formatRelativeDay } from "@/core/ui/date-format";
+import { ActionButton } from "@/core/ui/action-button";
+import {
+  formatDayMonthShort,
+  formatNamedDayShort,
+  formatRelativeDay,
+} from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
-import { EMPHASIS, SPACING } from "@/core/ui/theme";
+import { FormCard, FormRow, SheetTextField } from "@/core/ui/sheet-parts";
+import { SHEET, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
@@ -117,9 +125,6 @@ function unplannedHintOf(
   ].join(" · ");
 }
 
-/** The gutter `core/ui/sheet` keeps, and so the one the rail has to give back. */
-const SHEET_PADDING = SPACING.lg;
-
 interface TransactionSheetProps {
   isVisible: boolean;
   onDismiss: () => void;
@@ -188,6 +193,7 @@ export function TransactionSheet({
   const details = useBudgetDetails(budgetId);
   const create = useCreateTransaction(source);
   const update = useUpdateTransaction();
+  const point = useToggleCheck(budgetId);
   const refreshAfterWrite = useRefreshAfterTransactionWrite();
   // The budget is not part of the draft: it belongs to the screen, and holding
   // a copy in form state is how a sheet ends up posting to last month's budget
@@ -208,6 +214,7 @@ export function TransactionSheet({
   // « imprévu », and a suggestion is only ever offered, never picked for the user.
   const [pickedLineId, setPickedLineId] = useState<string | null>(null);
   const [isPickingLine, setPickingLine] = useState(false);
+  const [isPickingTags, setPickingTags] = useState(false);
   // Bumped on every reset. The amount field holds its own text so a decimal
   // separator survives typing, which means clearing the number behind it is not
   // enough to clear what is on screen — only a remount is.
@@ -278,6 +285,8 @@ export function TransactionSheet({
     if (isVisible) void refetchStaleNetWorth();
   }, [isVisible]);
   const mutation = isEditing ? update : create;
+  // Saving an edit is the update, then the pointing when « Déjà sur mon compte » moved.
+  const isSaving = mutation.isPending || point.isPending;
   // An allocated operation must keep its envelope's kind: the server refuses
   // the mismatch, and the envelope is the reason the user opened this form.
   const isKindLocked =
@@ -375,7 +384,8 @@ export function TransactionSheet({
     (foreign?.amount ?? transaction.amount) === draft.amount &&
     transaction.kind === draft.kind &&
     !accountChanged &&
-    !assetChanged;
+    !assetChanged &&
+    draft.isChecked === (transaction.checkedAt !== null);
   const impact =
     month === null ||
     bookedAmount === null ||
@@ -467,6 +477,7 @@ export function TransactionSheet({
     setFromSavingsGoal(prefilledGoalId !== undefined);
     setPickedLineId(null);
     setPickingLine(false);
+    setPickingTags(false);
     account.reset();
     setGeneration((current) => current + 1);
     setCreateId(randomUUID());
@@ -537,6 +548,8 @@ export function TransactionSheet({
       return;
     }
 
+    // The update route does not take pointing: it has its own, the one the rows' tick uses.
+    const needsPointing = draft.isChecked !== (transaction.checkedAt !== null);
     update.mutate(
       {
         id: transaction.id,
@@ -549,27 +562,49 @@ export function TransactionSheet({
           ...(showsAccount ? account.change : {}),
         },
       },
-      { onSuccess },
+      {
+        onSuccess: needsPointing
+          ? () =>
+              point.mutate(
+                { source: "transaction", sourceId: transaction.id },
+                { onSuccess },
+              )
+          : onSuccess,
+      },
     );
   }
 
+  const dayLabel = isEditing
+    ? formatDayMonthShort(draft.day, locale)
+    : formatNamedDayShort(draft.day, new Date(), locale);
   const problem =
     submittedCreate === null ? (draftHint(draft) ?? originProblem) : null;
+  // The amount says what is wrong with itself; the button's hint keeps the rest.
+  const amountProblem =
+    problem === "amount" || problem === "amountTooLarge" ? problem : null;
 
   return (
     <>
       <FormModal
         isVisible={isVisible}
         onDismiss={dismiss}
-        onBack={isPickingLine ? () => setPickingLine(false) : undefined}
-        showsBackButton={isPickingLine}
-        isBusy={mutation.isPending || isDeleting}
+        onBack={
+          isPickingTags
+            ? () => setPickingTags(false)
+            : isPickingLine
+              ? () => setPickingLine(false)
+              : undefined
+        }
+        showsBackButton={isPickingLine || isPickingTags}
+        isBusy={isSaving || isDeleting}
         title={
-          isPickingLine
-            ? t("budgets.mutations.activity.picker.title")
-            : t(
-                `budgets.mutations.activity.${isEditing ? "editTitles" : "titles"}.${draft.kind}`,
-              )
+          isPickingTags
+            ? t("settings.tags.pickerTitle")
+            : isPickingLine
+              ? t("budgets.mutations.activity.picker.title")
+              : isEditing
+                ? t("budgets.mutations.activity.editTitle")
+                : t(`budgets.mutations.activity.titles.${draft.kind}`)
         }
         subtitle={
           envelope === undefined
@@ -579,26 +614,25 @@ export function TransactionSheet({
               })
         }
         footer={
-          isPickingLine ? undefined : (
+          isPickingLine || isPickingTags ? undefined : (
             <>
-              {mutation.isError && (
+              {(mutation.isError || point.isError) && (
                 <FieldError visible>
                   {t("budgets.mutations.activity.error")}
                 </FieldError>
               )}
 
-              <Button
+              <ActionButton
                 testID="transaction-submit"
-                mode="contained"
                 onPress={submit}
                 disabled={
                   (submittedCreate === null &&
                     (!isDraftSubmittable(draft) ||
                       originProblem !== null ||
                       isRatePending)) ||
-                  mutation.isPending
+                  isSaving
                 }
-                loading={mutation.isPending}
+                loading={isSaving}
               >
                 {submittedCreate !== null && create.isError
                   ? t("common.retry")
@@ -609,9 +643,9 @@ export function TransactionSheet({
                           amount: formatCurrency(draft.amount, inputCurrency),
                         })
                       : t("budgets.mutations.add")}
-              </Button>
+              </ActionButton>
 
-              {problem !== null && (
+              {problem !== null && amountProblem === null && (
                 <Text
                   variant="labelMedium"
                   style={[
@@ -622,52 +656,16 @@ export function TransactionSheet({
                   {t(`budgets.mutations.validation.${problem}`)}
                 </Text>
               )}
-
-              {transaction !== undefined && details.data !== undefined && (
-                <MovementPostponeAction
-                  transaction={transaction}
-                  period={details.data.budget}
-                  currency={currency}
-                  effect={
-                    month === null
-                      ? null
-                      : effectOf(
-                          month,
-                          effectContext,
-                          transactionItem(transaction),
-                          null,
-                        )
-                  }
-                  onPostponed={dismiss}
-                />
-              )}
-
-              {onDelete !== undefined && isEditing && (
-                <>
-                  {hasDeleteFailed && (
-                    <FieldError visible>
-                      {t("budgets.mutations.removal.deleteError")}
-                    </FieldError>
-                  )}
-                  <Button
-                    testID="transaction-delete"
-                    mode="text"
-                    icon="trash-can-outline"
-                    textColor={theme.colors.error}
-                    onPress={onDelete}
-                    // One request at a time: a second tap used to send a second
-                    // DELETE for a row the first one had already removed.
-                    disabled={isDeleting || mutation.isPending}
-                    loading={isDeleting}
-                  >
-                    {t("budgets.mutations.delete")}
-                  </Button>
-                </>
-              )}
             </>
           )
         }
       >
+        {isPickingTags && (
+          <TagPicker
+            selectedIds={draft.tagIds}
+            onChange={(tagIds) => change({ tagIds })}
+          />
+        )}
         {isPickingLine && (
           <MovementLinePicker
             sections={lineSections(
@@ -715,7 +713,9 @@ export function TransactionSheet({
         ) : (
           <View
             // The amount field keeps its pending decimal separator in local state.
-            style={isPickingLine ? styles.hiddenForm : styles.form}
+            style={
+              isPickingLine || isPickingTags ? styles.hiddenForm : styles.form
+            }
           >
             {!isKindLocked && (
               <SegmentedPicker
@@ -737,17 +737,21 @@ export function TransactionSheet({
             )}
             <AmountField
               key={generation}
+              variant="hero"
               label={t("budgets.mutations.amount")}
               amount={draft.amount}
               currency={inputCurrency}
               onChange={(amount) => change({ amount })}
+              error={
+                amountProblem === null
+                  ? undefined
+                  : t(`budgets.mutations.validation.${amountProblem}`)
+              }
             />
 
-            <TextInput
+            <SheetTextField
               testID="transaction-description"
-              mode="outlined"
               label={descriptionLabel}
-              accessibilityLabel={descriptionLabel}
               placeholder={t(
                 `budgets.mutations.activity.placeholders.${draft.kind}`,
               )}
@@ -760,6 +764,7 @@ export function TransactionSheet({
               <MovementLineQuestion
                 isEditing={isEditing}
                 isLocked={isQuestionLocked}
+                kind={draft.kind}
                 shownLine={shownLine}
                 selectedLineId={selectedLineId}
                 hasEligibleLines={hasEligibleLines}
@@ -773,35 +778,19 @@ export function TransactionSheet({
               />
             )}
 
-            {showsAccount && (
-              <AccountField
-                kind={draft.kind}
-                choices={account.choices}
-                value={account.account}
-                onChange={changeAccount}
+            {isOriginOffered && (
+              <MovementOrigin
+                isFromSavingsGoal={isFromSavingsGoal}
+                onToggle={(isOn) => {
+                  setFromSavingsGoal(isOn);
+                  if (!isOn) change({ sourceSavingsGoalId: null });
+                }}
+                options={options}
+                selectedGoalId={draft.sourceSavingsGoalId}
+                chosenOption={chosenOption}
+                onPick={(goalId) => change({ sourceSavingsGoalId: goalId })}
+                remaining={remainingAfterWithdrawal}
               />
-            )}
-
-            {showsCounterpart && (
-              <>
-                <AccountField
-                  testID="counterpart-field"
-                  label={counterpart.label}
-                  choices={counterpart.choices}
-                  value={draft.assetId}
-                  onChange={(assetId) => change({ assetId })}
-                />
-                {draft.kind !== "income" && (
-                  <ExpenseSuggestion
-                    kind={draft.kind}
-                    savingsGoalId={null}
-                    amount={draft.amount}
-                    counterpartId={draft.assetId}
-                    currency={inputCurrency}
-                    onConvert={() => changeKind("expense")}
-                  />
-                )}
-              </>
             )}
 
             {impact !== null && (
@@ -823,59 +812,108 @@ export function TransactionSheet({
               />
             )}
 
-            <Button
-              mode="outlined"
-              icon="calendar"
-              onPress={() => setDatePickerVisible(true)}
-              // The label replaces the button's text for TalkBack: it names the day too.
-              accessibilityLabel={`${t("budgets.mutations.activity.date")}, ${formatRelativeDay(draft.day, new Date(), locale)}`}
-            >
-              {formatRelativeDay(draft.day, new Date(), locale)}
-            </Button>
-
-            {isOriginOffered && (
-              <MovementOrigin
-                isFromSavingsGoal={isFromSavingsGoal}
-                onToggle={(isOn) => {
-                  setFromSavingsGoal(isOn);
-                  if (!isOn) change({ sourceSavingsGoalId: null });
+            <FormCard>
+              {showsAccount && (
+                <AccountField
+                  isInCard
+                  kind={draft.kind}
+                  choices={account.choices}
+                  value={account.account}
+                  onChange={changeAccount}
+                />
+              )}
+              {showsCounterpart && (
+                <AccountField
+                  isInCard
+                  testID="counterpart-field"
+                  label={counterpart.label}
+                  choices={counterpart.choices}
+                  value={draft.assetId}
+                  onChange={(assetId) => change({ assetId })}
+                />
+              )}
+              <FormRow
+                label={t("budgets.mutations.activity.alreadyChecked")}
+                trailing={
+                  <Switch
+                    value={draft.isChecked}
+                    onValueChange={(isChecked) => change({ isChecked })}
+                    accessibilityLabel={t(
+                      "budgets.mutations.activity.alreadyCheckedAccessibility",
+                    )}
+                  />
+                }
+              />
+              <FormRow
+                label={t("budgets.mutations.activity.date")}
+                value={dayLabel}
+                hasChevron
+                onPress={() => setDatePickerVisible(true)}
+                // The label replaces the row's text for TalkBack: it names the day too.
+                accessibilityLabel={`${t("budgets.mutations.activity.date")}, ${formatRelativeDay(draft.day, new Date(), locale)}`}
+              />
+              <TagsRow
+                selectedIds={draft.tagIds}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPickingTags(true);
                 }}
-                options={options}
-                selectedGoalId={draft.sourceSavingsGoalId}
-                chosenOption={chosenOption}
-                onPick={(goalId) => change({ sourceSavingsGoalId: goalId })}
-                remaining={remainingAfterWithdrawal}
-                railInset={SHEET_PADDING}
+              />
+            </FormCard>
+
+            {showsCounterpart && draft.kind !== "income" && (
+              <ExpenseSuggestion
+                kind={draft.kind}
+                savingsGoalId={null}
+                amount={draft.amount}
+                counterpartId={draft.assetId}
+                currency={inputCurrency}
+                onConvert={() => changeKind("expense")}
               />
             )}
 
-            {!isEditing && (
-              <View style={styles.checkedRow}>
-                <View style={styles.checkedLabels}>
-                  <Text variant="bodyLarge">
-                    {t("budgets.mutations.activity.alreadyChecked")}
-                  </Text>
-                  <Text
-                    variant="labelMedium"
-                    style={{ color: theme.colors.onSurfaceVariant }}
+            {transaction !== undefined && (
+              <View style={styles.actions}>
+                {details.data !== undefined && (
+                  <MovementPostponeAction
+                    transaction={transaction}
+                    period={details.data.budget}
+                    currency={currency}
+                    effect={
+                      month === null
+                        ? null
+                        : effectOf(
+                            month,
+                            effectContext,
+                            transactionItem(transaction),
+                            null,
+                          )
+                    }
+                    onPostponed={dismiss}
+                  />
+                )}
+                <View style={styles.grow} />
+                {onDelete !== undefined && (
+                  <ActionButton
+                    testID="transaction-delete"
+                    variant="destructive"
+                    size="small"
+                    onPress={onDelete}
+                    // One request at a time: a second tap used to send a second
+                    // DELETE for a row the first one had already removed.
+                    disabled={isDeleting || isSaving}
+                    loading={isDeleting}
                   >
-                    {t("budgets.mutations.activity.alreadyCheckedHint")}
-                  </Text>
-                </View>
-                <Switch
-                  value={draft.isChecked}
-                  onValueChange={(isChecked) => change({ isChecked })}
-                  accessibilityLabel={t(
-                    "budgets.mutations.activity.alreadyCheckedAccessibility",
-                  )}
-                />
+                    {t("budgets.mutations.delete")}
+                  </ActionButton>
+                )}
               </View>
             )}
-
-            <TagPicker
-              selectedIds={draft.tagIds}
-              onChange={(tagIds) => change({ tagIds })}
-            />
+            {isEditing && hasDeleteFailed && (
+              <FieldError visible>
+                {t("budgets.mutations.removal.deleteError")}
+              </FieldError>
+            )}
           </View>
         )}
       </FormModal>
@@ -900,19 +938,10 @@ export function TransactionSheet({
 }
 
 const styles = StyleSheet.create({
-  form: { gap: SPACING.md },
+  form: { gap: SHEET.gap },
   hiddenForm: { display: "none" },
-  checkedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-  },
-  checkedLabels: { flex: 1, gap: SPACING.xxs },
   submitted: { gap: SPACING.sm },
-  question: { gap: SPACING.sm },
-  locked: { opacity: EMPHASIS.disabled },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
-  origin: { gap: SPACING.sm },
   hint: { textAlign: "center" },
+  actions: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  grow: { flex: 1 },
 });

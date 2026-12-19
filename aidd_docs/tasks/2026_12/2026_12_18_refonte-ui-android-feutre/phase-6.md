@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Feuilles de saisie et montants sans cadre
@@ -23,7 +23,7 @@ status: pending
         │   │       ├── fr.json  ✏️
         │   │       └── it.json  ✏️
         │   └── ui/
-        │       ├── amount-field.spec.ts  ✏️
+        │       ├── amount-field.spec.tsx  ✏️
         │       ├── amount-field.tsx  ✏️
         │       ├── sheet.spec.tsx  ✏️
         │       └── sheet.tsx  ✏️
@@ -63,21 +63,21 @@ status: pending
 
 ## Test Scope
 
-| Scenario     | Action                  | Observable outcome   | Actor                           |
-| ------------ | ----------------------- | -------------------- | ------------------------------- |
-| Setup        | Compte de test avec un mois en cours, des prévisions, un objectif, deux comptes à comparer | Le mois et l'Accueil s'ouvrent | system |
-| Happy path   | Toucher le bouton d'ajout de l'Accueil, saisir 84.30, choisir une prévision, valider | Feuille sans poignée, fermeture à gauche, titre Poppins ; grand montant nu avec son curseur, sans cadre ; le champ de texte « Description » garde son cadre ; le mouvement est créé | system |
-| Happy path   | Ouvrir « Autre prévision » depuis la feuille | La liste ressemble à `Ajouter-toutes`, retour par la flèche de la feuille | system |
-| Happy path   | Modifier une prévision, puis en créer une | Les feuilles ressemblent à `Prevision-modifier` et `Ajouter-prevoir` ; le bloc d'impact montre le nouveau disponible et l'ancien barré | system |
-| Happy path   | Ouvrir « Le calcul », le bilan du mois précédent, « Comparer avec mes comptes » | Les feuilles ressemblent à `Calcul`, `Bilan`, `Rapprochement` ; les montants de compte se saisissent sans cadre ; le total reste affiché | system |
-| Edge case    | Saisir une dépense imprévue, puis un revenu venant de l'épargne | Les feuilles ressemblent à `Ajouter-imprevu` et `Ajouter-retrait` | system |
-| Edge case    | Lisser une dépense, couvrir un mois avec l'épargne, rattraper un dépassement | Les feuilles ressemblent à `Lissage`, `Couvrir`, `Rattraper` | system |
-| Edge case    | Valider un montant vide ou nul | Le message d'erreur existant s'affiche sous le montant, lu par TalkBack | system |
-| Edge case    | Ouvrir le clavier sur un petit écran, taille de texte 1.3 | Le montant de 52 reste visible au-dessus du clavier, le bouton principal reste atteignable | system |
-| Edge case    | Montant à six chiffres avec centimes | Le chiffre rétrécit ou passe en dessous sans sortir de la feuille | system |
-| Edge case    | TalkBack sur le montant | Le champ annonce son libellé et sa valeur une fois | system |
-| Edge case    | `maestro test maestro/add-operation.yaml` | Le parcours passe : `transaction-description` et les boutons de la feuille répondent | cli |
-| Teardown     | Supprimer les mouvements et prévisions de test | Mois comme avant | system |
+| Scenario   | Action                                                                                     | Observable outcome                                                                                                                                                                  | Actor  |
+| ---------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Setup      | Compte de test avec un mois en cours, des prévisions, un objectif, deux comptes à comparer | Le mois et l'Accueil s'ouvrent                                                                                                                                                      | system |
+| Happy path | Toucher le bouton d'ajout de l'Accueil, saisir 84.30, choisir une prévision, valider       | Feuille sans poignée, fermeture à gauche, titre Poppins ; grand montant nu avec son curseur, sans cadre ; le champ de texte « Description » garde son cadre ; le mouvement est créé | system |
+| Happy path | Ouvrir « Autre prévision » depuis la feuille                                               | La liste ressemble à `Ajouter-toutes`, retour par la flèche de la feuille                                                                                                           | system |
+| Happy path | Modifier une prévision, puis en créer une                                                  | Les feuilles ressemblent à `Prevision-modifier` et `Ajouter-prevoir` ; le bloc d'impact montre le nouveau disponible et l'ancien barré                                              | system |
+| Happy path | Ouvrir « Le calcul », le bilan du mois précédent, « Comparer avec mes comptes »            | Les feuilles ressemblent à `Calcul`, `Bilan`, `Rapprochement` ; les montants de compte se saisissent sans cadre ; le total reste affiché                                            | system |
+| Edge case  | Saisir une dépense imprévue, puis un revenu venant de l'épargne                            | Les feuilles ressemblent à `Ajouter-imprevu` et `Ajouter-retrait`                                                                                                                   | system |
+| Edge case  | Lisser une dépense, couvrir un mois avec l'épargne, rattraper un dépassement               | Les feuilles ressemblent à `Lissage`, `Couvrir`, `Rattraper`                                                                                                                        | system |
+| Edge case  | Valider un montant vide ou nul                                                             | Le message d'erreur existant s'affiche sous le montant, lu par TalkBack                                                                                                             | system |
+| Edge case  | Ouvrir le clavier sur un petit écran, taille de texte 1.3                                  | Le montant de 52 reste visible au-dessus du clavier, le bouton principal reste atteignable                                                                                          | system |
+| Edge case  | Montant à six chiffres avec centimes                                                       | Le chiffre rétrécit ou passe en dessous sans sortir de la feuille                                                                                                                   | system |
+| Edge case  | TalkBack sur le montant                                                                    | Le champ annonce son libellé et sa valeur une fois                                                                                                                                  | system |
+| Edge case  | `maestro test maestro/add-operation.yaml`                                                  | Le parcours passe : `transaction-description` et les boutons de la feuille répondent                                                                                                | cli    |
+| Teardown   | Supprimer les mouvements et prévisions de test                                             | Mois comme avant                                                                                                                                                                    | system |
 
 ## Wireframe
 
@@ -122,7 +122,7 @@ status: pending
 > Un montant ne porte jamais de cadre ; un champ de texte le garde.
 
 1. Dans `amount-field.tsx`, retirer le mode à contour et donner deux formes : `hero`, un grand chiffre Poppins ExtraBold 52 avec curseur, devise et une ligne de légende ; `row`, un montant nu aligné à droite dans une ligne (Poppins SemiBold 17). Garder le nom du composant, ses propriétés, le clavier décimal, le libellé d'accessibilité et le message d'erreur.
-2. Adapter `amount-field.spec.ts`.
+2. Adapter `amount-field.spec.tsx`.
 3. Passer en `hero` les feuilles à un seul montant : `transaction-sheet.tsx`, `budget-line-sheet.tsx`, `savings-withdrawal-sheet.tsx`.
 4. Dans `reconcile-linked-account-row.tsx`, le champ du solde garde son propre champ de saisie (clavier numérique, signe moins d'un solde négatif, que `AmountField` n'accepte pas) et perd seulement son contour ; le champ de texte du même fichier garde son cadre.
 5. Les autres appels (`goal-form-sheet`, `goal-plan-simulator-sheet`, `template-line-sheet`, `asset-form-sheet`, `transfer-sheet`, onboarding) changent d'aspect dès cette phase et sont réglés sur leur planche dans les phases 7, 8 et 11.
@@ -164,6 +164,19 @@ status: pending
 2. Mettre à jour `phase6-mutations-i18n.spec.ts` et `phase7-actions-i18n.spec.ts` si une valeur ou un morceau de code épinglé change.
 3. Dans `android/DESIGN.md`, réécrire la section des feuilles : fermeture à gauche, pas de poignée, bouton en bas, montant sans cadre (un seul, un grand chiffre ; plusieurs, des lignes nues), champs de texte avec cadre.
 
+### `8)` Écarts relevés à la comparaison, hors des tâches 1 à 7
+
+> Chaque écart que la capture montre et que le plan ne couvre pas est écrit ici, corrigé s'il tient dans ces feuilles, laissé à sa phase sinon.
+
+1. Corrigés dans cette phase : bloc d'impact à la création d'un lissage (part du premier mois), titre « Ton disponible de novembre » à la modification, choix de nature placé après le nom à la modification, montant à deux décimales à l'ouverture d'une modification (`seedAmountText`), lignes « Imprévus » du calcul, titre « Couvrir avec mon épargne » et lignes « Pris sur ton épargne » / « À remettre sur ton épargne » sans bleu, bouton « Couvrir 71.50 CHF », chevron et icônes encre des en-têtes, bilan sans « CHF » dans les lignes, total en bas de carte à 18 ExtraBold, « En tout » sous la carte du rapprochement, phrase du rapprochement courte comme la planche, légende et montant du lissage existant centrés.
+2. Laissés, l'app ne sait pas le faire ou le plan les écarte : « Réserver un montant pour plus tard », « D'un objectif | À remettre » (la liste des objectifs reste), « Lisser sur plusieurs mois » sur un mouvement, ligne « Tags » de `Prevision-modifier` (une prévision n'a pas de tags sur Android), rattacher un mouvement existant à une prévision (aucune route), lignes d'origine et légende sous le montant de `Couvrir`, lien « Plutôt lisser <Nom> », note « Ton modèle Mois standard garde 600 » et note des dépensés de `Prevision-modifier`, bloc d'impact à la modification d'un mouvement pointé, « Novembre reste : c'est le départ » et « créés avec Mois standard » du lissage.
+3. Laissés, plateforme ou composant partagé : curseur de mois (− / +) à la place de la roue iOS, grille de quatre colonnes gardée, « Total à répartir | Montant par mois » gardé, interrupteur Material à la place de l'interrupteur vert, rayon de feuille 28 contre 34, disque de fermeture 48 contre 44, pastille du segment choisi avec contour (`segmented-picker.tsx`, composant partagé).
+4. Les centimes du grand montant sont écrits à 0,56 du chiffre des francs, pendant la saisie aussi (texte enfant du champ natif, lu sur `.hero-num .ct` des planches).
+5. Changement de comportement voulu par la planche `Prevision-modifier` : la fréquence d'une prévision n'est plus modifiable à l'édition (ligne « Fréquence » verrouillée, cadenas), le choix « Quand ? » ne reste qu'à la création ; le test qui pressait « Chaque mois » à l'édition est retiré. Le bouton « Supprimer » d'un mouvement passe dans le corps de la feuille comme sur la planche `Mouvement` : le parcours Maestro `add-operation` fait défiler jusqu'à lui (`scrollUntilVisible`) ; ce parcours n'a pas été lancé (Maestro absent).
+6. Laissés, autres phases : phrase « À ce rythme, il te restera… » du calcul (écran d'accueil, phase 4), parcours d'introduction du rapprochement (phase 11), autres appels de `AmountField` (phases 7, 8 et 11).
+7. Ajoutés au second contrôle : ligne « Tags » dans la carte des réglages d'un mouvement, sous la date, en création comme en modification, qui ouvre le choix de tags existant (étape de la feuille, retour par la flèche) ; « Déjà sur mon compte » aussi à la modification, l'enregistrement envoie la mise à jour puis le pointage par `POST /transactions/:id/toggle-check`, la route de la coche des listes ; « Reporter » en pastille teintée comme « Lisser sur plusieurs mois » ; séparateur de milliers pendant la saisie (« 1’686.48 », la frappe refusée est réécrite dans le champ natif) ; `Lissage` : légende « Cadeau mariage · une fois » en minuscules, chiffre à la taille des autres feuilles (`HeroAmount` `size="entry"`).
+8. Écarts acceptés : origines de l'argent de `Couvrir`, interrupteur Material, pas de poignée, sélecteur de date Material.
+
 ### `7)` Preuves et commit
 
 > Chaque planche de la phase a sa capture.
@@ -174,12 +187,13 @@ status: pending
 
 ## Test acceptance criteria
 
-| Task | Acceptance criteria              |
-| ---- | -------------------------------- |
-| 1    | Toute feuille ouverte montre la fermeture à gauche, un titre Poppins et aucun contour autour du bouton du bas ; `sheet.spec.tsx` passe |
-| 2    | `grep -rn 'mode="outlined"' android/src/core/ui/amount-field.tsx` ne rend rien ; le solde d'un compte de `Rapprochement` s'affiche sans contour et accepte toujours un montant négatif ; `amount-field.spec.ts` passe ; un champ de texte garde son cadre |
-| 3    | Les captures ressemblent à `Ajouter-noter`, `Ajouter-toutes`, `Ajouter-imprevu`, `Ajouter-retrait` et `Mouvement` ; créer, modifier et supprimer un mouvement marchent comme avant |
-| 4    | Les captures ressemblent à `Prevision-modifier`, `Ajouter-prevoir`, `Lissage`, `Couvrir` et `Rattraper` ; chaque feuille enregistre comme avant |
-| 5    | Les captures ressemblent à `Calcul`, `Bilan` et `Rapprochement` ; la comparaison des comptes enregistre comme avant |
-| 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit la règle des montants |
-| 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les treize paires capture et planche existent ; le parcours `add-operation` passe |
+| Task | Acceptance criteria                                                                                                                                                                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Toute feuille ouverte montre la fermeture à gauche, un titre Poppins et aucun contour autour du bouton du bas ; `sheet.spec.tsx` passe                                                                                                                    |
+| 2    | `grep -rn 'mode="outlined"' android/src/core/ui/amount-field.tsx` ne rend rien ; le solde d'un compte de `Rapprochement` s'affiche sans contour et accepte toujours un montant négatif ; `amount-field.spec.tsx` passe ; un champ de texte garde son cadre |
+| 3    | Les captures ressemblent à `Ajouter-noter`, `Ajouter-toutes`, `Ajouter-imprevu`, `Ajouter-retrait` et `Mouvement` ; créer, modifier et supprimer un mouvement marchent comme avant                                                                        |
+| 4    | Les captures ressemblent à `Prevision-modifier`, `Ajouter-prevoir`, `Lissage`, `Couvrir` et `Rattraper` ; chaque feuille enregistre comme avant                                                                                                           |
+| 5    | Les captures ressemblent à `Calcul`, `Bilan` et `Rapprochement` ; la comparaison des comptes enregistre comme avant                                                                                                                                       |
+| 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit la règle des montants                                                                                                                                    |
+| 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les treize paires capture et planche existent ; le parcours `add-operation` passe                                                              |
+| 8    | Chaque écart restant est écrit dans `phase-6.md` §8 et dans le message du commit ; une capture par paire montre ce qui diffère encore                                                                                                                     |

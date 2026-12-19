@@ -1,17 +1,28 @@
 import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
 import { type Ref, useState } from "react";
-import { type TextInput as NativeTextInput } from "react-native";
-import { TextInput } from "react-native-paper";
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  Text as NativeText,
+  TextInput as NativeTextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { Text, useTheme } from "react-native-paper";
 
 import { translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 
+import { FieldError } from "./field-error";
 import {
   amountCharacters,
   exceedsCents,
+  groupThousands,
   parseAmount,
   seedAmountText,
 } from "./money";
+import { useV2Colors } from "./scheme-colors";
+import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
 
 /** What a sheet holds to focus the field itself (`FormModal`'s `onShow`). */
 export type AmountFieldHandle = NativeTextInput;
@@ -25,6 +36,78 @@ export function amountFieldAccessibilityLabel(
     label,
     currency: t(`common.currencyName${currency}`),
   });
+}
+
+/** What one character of Poppins ExtraBold takes, in em, digits being the widest. */
+const CHARACTER_EM = 0.62;
+/** The currency beside the figure and the gap before it, at the default text size. */
+const CURRENCY_RESERVE = 64;
+/** The smallest the big figure shrinks to before it would stop being the headline. */
+const MINIMUM_FIGURE_SIZE = 28;
+/** The cents are drawn at this share of the francs, as on the boards. */
+const CENTS_SCALE = 0.56;
+const HERO_HIT_SLOP = { top: 24, bottom: 24, left: 48, right: 48 };
+
+/**
+ * The size the big figure is drawn at so that « 123456.78 » and its currency
+ * stay inside the sheet: the field cannot shrink its own text, so the size is
+ * worked out from the number of characters and the room measured.
+ */
+export function heroFigureSize(
+  characters: number,
+  room: number,
+  fontScale: number,
+): number {
+  if (room <= 0) return BRAND_TYPE.entryAmount.fontSize;
+  const fits = Math.floor(
+    (room - CURRENCY_RESERVE * fontScale) /
+      (Math.max(characters, 1) * CHARACTER_EM * fontScale),
+  );
+  return Math.max(
+    MINIMUM_FIGURE_SIZE,
+    Math.min(BRAND_TYPE.entryAmount.fontSize, fits),
+  );
+}
+
+/** The marker is invisible: it only makes the children differ, see `onChangeText`. */
+function heroFigure(text: string, size: number, echo: number) {
+  const point = text.indexOf(".");
+  return (
+    <NativeText>
+      {point === -1 ? text : text.slice(0, point)}
+      {point !== -1 && (
+        <NativeText
+          style={{
+            fontSize: Math.round(size * CENTS_SCALE),
+            letterSpacing: -0.04 * size * CENTS_SCALE,
+          }}
+        >
+          {text.slice(point)}
+        </NativeText>
+      )}
+      {echo % 2 === 1 && "\u200b"}
+    </NativeText>
+  );
+}
+
+interface AmountFieldProps {
+  label: string;
+  placeholder?: string;
+  amount: number | null;
+  currency: SupportedCurrency;
+  onChange: (amount: number | null) => void;
+  autoFocus?: boolean;
+  /**
+   * `hero` is the one amount of a sheet: a big figure alone and centred, its
+   * currency and caret beside it. `row` is one of several amounts of a form: its
+   * label at the left of a line, the figure bare at the right. Neither is framed.
+   */
+  variant?: "hero" | "row";
+  /** The line under a hero figure: « prévus en novembre · avant 600 ». */
+  caption?: string;
+  /** Why the amount is refused, shown once the field has been left or typed in. */
+  error?: string;
+  ref?: Ref<AmountFieldHandle>;
 }
 
 /**
@@ -42,36 +125,168 @@ export function AmountField({
   currency,
   onChange,
   autoFocus = false,
+  variant = "row",
+  caption,
+  error,
   ref,
-}: {
-  label: string;
-  placeholder?: string;
-  amount: number | null;
-  currency: SupportedCurrency;
-  onChange: (amount: number | null) => void;
-  autoFocus?: boolean;
-  ref?: Ref<AmountFieldHandle>;
-}) {
+}: AmountFieldProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  const fontScale = useWindowDimensions().fontScale;
   const [text, setText] = useState(() => seedAmountText(amount));
+  const [room, setRoom] = useState(0);
+  const [isTouched, setTouched] = useState(false);
+  const [echo, setEcho] = useState(0);
+  const isHero = variant === "hero";
+  const shownText = groupThousands(text);
+  const figureSize = heroFigureSize(shownText.length, room, fontScale);
+  const symbol = CURRENCY_METADATA[currency].symbol;
+  const shownError =
+    error !== undefined && (isTouched || (parseAmount(text) ?? 0) >= 1)
+      ? error
+      : undefined;
 
-  return (
-    <TextInput
+  const input = (
+    <NativeTextInput
       ref={ref}
-      mode="outlined"
-      label={label}
-      placeholder={placeholder}
-      value={text}
+      // A hero figure is drawn in two sizes, which only text children can do;
+      // a native field cannot take both a value and children.
+      value={isHero ? undefined : text}
       onChangeText={(typed) => {
         const next = amountCharacters(typed);
-        if (exceedsCents(next)) return;
-        setText(next);
-        onChange(parseAmount(next));
+        const accepted = exceedsCents(next) ? text : next;
+        if (accepted === text) {
+          // The native field already took the refused key and React sees no
+          // change to push back: a changed child makes it write the figure again.
+          if (isHero) setEcho((count) => count + 1);
+          return;
+        }
+        setText(accepted);
+        onChange(parseAmount(accepted));
       }}
+      onBlur={() => setTouched(true)}
       keyboardType="decimal-pad"
       autoFocus={autoFocus}
-      right={<TextInput.Affix text={CURRENCY_METADATA[currency].symbol} />}
+      // The grey zero says what the field wants; a hint word would be read as an amount.
+      placeholder={placeholder ?? "0"}
+      placeholderTextColor={v2.ink3}
+      cursorColor={theme.colors.primary}
+      selectionColor={theme.colors.primary}
       accessibilityLabel={amountFieldAccessibilityLabel(t, label, currency)}
-    />
+      testID={isHero ? "amount-field-hero" : undefined}
+      // An empty figure is a thin caret: the finger gets the whole line.
+      hitSlop={isHero ? HERO_HIT_SLOP : undefined}
+      style={[
+        isHero
+          ? [
+              BRAND_TYPE.entryAmount,
+              {
+                fontSize: figureSize,
+                lineHeight: Math.round(
+                  (figureSize * BRAND_TYPE.entryAmount.lineHeight) /
+                    BRAND_TYPE.entryAmount.fontSize,
+                ),
+              },
+              styles.heroInput,
+            ]
+          : [BRAND_TYPE.rowEntry, styles.rowInput],
+        { color: theme.colors.onSurface },
+      ]}
+    >
+      {isHero ? heroFigure(shownText, figureSize, echo) : undefined}
+    </NativeTextInput>
+  );
+
+  if (!isHero) {
+    return (
+      <View>
+        <View
+          style={[
+            styles.row,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.outlineVariant,
+            },
+          ]}
+        >
+          <Text
+            variant="bodyLarge"
+            style={styles.rowLabel}
+            importantForAccessibility="no"
+          >
+            {label}
+          </Text>
+          {input}
+          <Text
+            style={[styles.rowSymbol, { color: v2.ink3 }]}
+            importantForAccessibility="no"
+          >
+            {symbol}
+          </Text>
+        </View>
+        {shownError !== undefined && (
+          <FieldError visible>{shownError}</FieldError>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={styles.hero}
+      onLayout={(event: LayoutChangeEvent) =>
+        setRoom(event.nativeEvent.layout.width)
+      }
+    >
+      <View style={styles.figureLine}>
+        {input}
+        <Text
+          style={[
+            BRAND_TYPE.entryCurrency,
+            styles.currency,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+          importantForAccessibility="no"
+        >
+          {symbol}
+        </Text>
+      </View>
+      {caption !== undefined && (
+        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
+          {caption}
+        </Text>
+      )}
+      {shownError !== undefined && (
+        <FieldError visible>{shownError}</FieldError>
+      )}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { alignItems: "center", gap: SPACING.xxs },
+  figureLine: { flexDirection: "row", alignItems: "baseline" },
+  // No frame, no padding: the caret and the figure are the whole field.
+  heroInput: { padding: 0, margin: 0, includeFontPadding: false, minWidth: 40 },
+  currency: { marginLeft: 5 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    minHeight: SHEET.rowHeight,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.formCard,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  rowLabel: { flexShrink: 1 },
+  rowInput: {
+    flex: 1,
+    minWidth: 80,
+    textAlign: "right",
+    padding: 0,
+    margin: 0,
+    minHeight: 48,
+  },
+  rowSymbol: { fontSize: 15 },
+});

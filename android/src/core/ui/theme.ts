@@ -344,6 +344,10 @@ export const RADIUS = {
   /** A tile or a recessed block inside a card. */
   tile: 16,
   card: 22,
+  /** A text field of a sheet, framed. */
+  field: 14,
+  /** The card of a sheet's rows. */
+  formCard: 18,
   md: 24,
   /** The hero card and a toast: Material's extra-large shape. */
   zone: 28,
@@ -357,6 +361,19 @@ export const RADIUS = {
  * places a snackbar.
  */
 export const FAB_CLEARANCE = 96;
+
+/**
+ * The measures of a sheet's body, from the boards' `.sheet-b`, `.input`,
+ * `.frow` and `.impact`: its side gutter, the gap between blocks, a field's and
+ * a form row's floors.
+ */
+export const SHEET = {
+  gutter: 20,
+  gap: 18,
+  fieldHeight: 50,
+  rowHeight: 52,
+  /** The typing caret of the big amount. */
+} as const;
 
 /** A ledger row: its disc column and its floor. */
 export const ROW = {
@@ -487,18 +504,50 @@ export const BRAND_TYPE = {
     lineHeight: 36,
     letterSpacing: -1.4,
   },
-  /** The big amount typed in a sheet. */
+  /** The big amount typed in a sheet, as the boards' `.hero-num`. */
   entryAmount: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 52,
     lineHeight: 62,
-    letterSpacing: -2,
+    letterSpacing: -2.6,
+  },
+  /** Its cents, 0.56 of the figure. */
+  entryCents: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 29,
+    lineHeight: 34,
+    letterSpacing: -1.2,
+  },
+  /** Its currency, 0.42 of the figure. */
+  entryCurrency: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  /** « avant → après » of an impact block. */
+  impactFigure: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 17,
+    lineHeight: 24,
+  },
+  /** An amount typed in a row of a form card, right-aligned. */
+  rowEntry: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 17,
+    lineHeight: 24,
+    letterSpacing: -0.3,
   },
   /** A ledger row's amount, the one figure the row exists for. */
   rowAmount: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 16,
     lineHeight: 22,
+  },
+  /** The closing figure of a sheet's card: the total the rows above add up to. */
+  totalFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 18,
+    lineHeight: 24,
   },
   /** The sentence that says where the month stands, under the Home figure. */
   verdict: {

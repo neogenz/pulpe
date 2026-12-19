@@ -4,9 +4,9 @@ import type {
   Transaction,
 } from "pulpe-shared";
 import { useState } from "react";
-import { Button } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatMonthName } from "@/core/ui/date-format";
 import { useBudgetPeriods } from "@/features/budgets/budget-queries";
 import {
@@ -59,13 +59,14 @@ export function MovementPostponeAction({
 
   return (
     <>
-      <Button
+      <ActionButton
         testID="transaction-postpone"
-        mode="outlined"
+        variant="secondary"
+        size="small"
         onPress={() => setConfirming(true)}
       >
         {t("budgets.postpone.confirm")}
-      </Button>
+      </ActionButton>
       <ImpactConfirmSheet
         isVisible={isConfirming}
         onDismiss={() => {

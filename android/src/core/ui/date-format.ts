@@ -157,6 +157,18 @@ export function formatRelativeDay(
     : formatDayMonth(date, locale);
 }
 
+/** `Aujourd'hui, 3 nov.` on a day that has a name, the short date on any other. */
+export function formatNamedDayShort(
+  date: Date,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const short = formatDayMonthShort(date, locale);
+  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  if (days !== 0 && days !== 1) return short;
+  return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)}, ${short}`;
+}
+
 export function capitalizeFirst(text: string, locale: string): string {
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 }

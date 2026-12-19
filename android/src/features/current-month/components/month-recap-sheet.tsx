@@ -1,15 +1,22 @@
 import type { BudgetSparse, SupportedCurrency } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { StyleSheet, type TextStyle, View } from "react-native";
+import { Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { formatMonthName } from "@/core/ui/date-format";
-import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { SectionHeader } from "@/core/ui/section-header";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+} from "@/core/ui/sheet-parts";
+import { BRAND_TYPE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
 import {
@@ -19,6 +26,7 @@ import {
   recapSpending,
   type MonthRecap,
 } from "../month-recap";
+import { formulaAmount } from "../calculation-presentation";
 
 interface MonthRecapSheetProps {
   isVisible: boolean;
@@ -47,11 +55,12 @@ export function MonthRecapSheet({
   onShowBudget,
 }: MonthRecapSheetProps) {
   const { locale, t } = useTranslation();
-  const theme = useTheme();
   const financial = useFinancialColors();
   // A failed load only drops « Ce qui a compté ».
   const details = useBudgetDetails(isVisible ? recap.budgetId : null).data;
-  const amount = (value: number) => formatCurrency(value, currency);
+  const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
+  const amount = (value: number) => formatAmount(value, currency);
+  const signed = (value: number) => formulaAmount(value, currency, areHidden);
   const closedName = formatMonthName(recap.month, recap.year, locale);
   // December hands over to January of the next year.
   const openedName = formatMonthName(
@@ -69,11 +78,8 @@ export function MonthRecapSheet({
           closedName,
           amount,
         );
-  const muted = { color: theme.colors.onSurfaceVariant };
-  const figure = (value: number) => (
-    <Text variant="titleMedium" style={TABULAR_DIGITS}>
-      {amount(value)}
-    </Text>
+  const figure = (value: number, role: TextStyle = BRAND_TYPE.rowAmount) => (
+    <Text style={[role, TABULAR_DIGITS]}>{signed(value)}</Text>
   );
 
   return (
@@ -85,78 +91,85 @@ export function MonthRecapSheet({
       })}
       footer={
         <View style={styles.actions}>
-          <Button mode="contained" onPress={onAcknowledge}>
+          <ActionButton onPress={onAcknowledge}>
             {t("home.recap.acknowledge")}
-          </Button>
-          <Button mode="text" onPress={onShowBudget}>
+          </ActionButton>
+          <ActionButton variant="text" onPress={onShowBudget}>
             {t(elidedKey("home.recap.showBudget", closedName), {
               month: closedName,
             })}
-          </Button>
+          </ActionButton>
         </View>
       }
     >
       <View style={styles.carryOver}>
-        <Text variant="labelLarge" style={muted}>
+        <SheetLabel>
           {t("home.recap.finished", {
             month:
               closedName.charAt(0).toLocaleUpperCase(locale) +
               closedName.slice(1),
           })}
-        </Text>
-        <Text variant="displaySmall" style={TABULAR_DIGITS}>
-          {amount(recap.carriedOver)}
-        </Text>
-        <Text variant="bodyMedium" style={[muted, styles.centered]}>
+        </SheetLabel>
+        <HeroAmount
+          value={recap.carriedOver}
+          currency={currency}
+          size="balance"
+        />
+        <SheetCaption>
           {t("home.recap.carriedCaption", { month: openedName })}
-        </Text>
+        </SheetCaption>
       </View>
 
-      <LedgerCard testID="month-recap-summary" dividerInset={SPACING.md}>
-        <LedgerRow
-          title={t("home.recap.income")}
+      <FormCard testID="month-recap-summary">
+        <FormRow
+          label={t("home.recap.income")}
           trailing={figure(recap.income)}
         />
-        <LedgerRow
-          title={reportTitle(t, locale, recap, budgets)}
+        <FormRow
+          label={reportTitle(t, locale, recap, budgets)}
           trailing={figure(recap.previousRollover)}
         />
-        <LedgerRow
-          title={t("home.recap.expenses")}
+        <FormRow
+          label={t("home.recap.expenses")}
           trailing={figure(-recapSpending(recap))}
         />
-        <LedgerRow
-          title={t("home.recap.savings")}
+        <FormRow
+          label={t("home.recap.savings")}
           trailing={figure(-recap.savings)}
         />
-        <LedgerRow
-          title={t("home.recap.finalBalance")}
-          trailing={figure(recap.carriedOver)}
+        <FormRow
+          isBold
+          label={t("home.recap.finalBalance")}
+          trailing={figure(recap.carriedOver, BRAND_TYPE.totalFigure)}
         />
-      </LedgerCard>
+      </FormCard>
 
       {findings.length > 0 && (
         <View style={styles.findings}>
-          <SectionHeader title={t("home.recap.findings.title")} />
-          <LedgerCard testID="month-recap-findings" dividerInset={SPACING.md}>
+          <SheetLabel>{t("home.recap.findings.title")}</SheetLabel>
+          <FormCard testID="month-recap-findings">
             {findings.map((finding) => (
-              <LedgerRow
+              <FormRow
                 key={finding.title}
-                title={finding.title}
-                subtitle={finding.subtitle}
+                isBold
+                label={finding.title}
+                caption={finding.subtitle}
                 trailing={
                   finding.overrun === undefined ? undefined : (
                     <Text
-                      variant="titleMedium"
-                      style={[TABULAR_DIGITS, { color: financial.overBudget }]}
+                      style={[
+                        BRAND_TYPE.rowAmount,
+                        TABULAR_DIGITS,
+                        { color: financial.overBudget },
+                      ]}
                     >
-                      {amount(finding.overrun)}
+                      {signed(finding.overrun)}
                     </Text>
                   )
                 }
               />
             ))}
-          </LedgerCard>
+          </FormCard>
         </View>
       )}
     </FormModal>
@@ -165,7 +178,6 @@ export function MonthRecapSheet({
 
 const styles = StyleSheet.create({
   carryOver: { alignItems: "center", gap: SPACING.xs },
-  centered: { textAlign: "center" },
   findings: { gap: SPACING.sm },
   actions: { gap: SPACING.xs },
 });

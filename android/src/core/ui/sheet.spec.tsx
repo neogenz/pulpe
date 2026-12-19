@@ -1,12 +1,12 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { DeviceEventEmitter, Dimensions, ScrollView, Text } from "react-native";
-import { MD3LightTheme, PaperProvider } from "react-native-paper";
+import { PaperProvider } from "react-native-paper";
 
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 
 import { SHEET_HEIGHT_RATIO } from "./keyboard-inset";
 import { FormModal } from "./sheet";
-import { TOUCH_TARGET } from "./theme";
+import { BRAND_TYPE, TOUCH_TARGET } from "./theme";
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -179,22 +179,18 @@ describe("sheets", () => {
     expect(view.getByText("Passer")).toBeTruthy();
   });
 
-  it("names the sheet in a smaller title when its body opens on a heading", async () => {
-    const view = await render(
-      <PaperProvider>
-        <FormModal isVisible hasBodyHeading title="Name" onDismiss={jest.fn()}>
-          <Text>Question</Text>
-        </FormModal>
-      </PaperProvider>,
-    );
-    const large = await renderModal(false);
+  it("sets the title in the bar face, centered, between the close at the left and an empty slot", async () => {
+    const { view } = await renderModal(false);
 
-    expect(view.getByRole("header", { name: "Name" })).toHaveStyle({
-      fontSize: MD3LightTheme.fonts.titleMedium.fontSize,
+    expect(view.getByRole("header", { name: "Form title" })).toHaveStyle({
+      fontFamily: BRAND_TYPE.barTitle.fontFamily,
+      fontSize: BRAND_TYPE.barTitle.fontSize,
+      textAlign: "center",
     });
-    expect(large.view.getByRole("header", { name: "Form title" })).toHaveStyle({
-      fontSize: MD3LightTheme.fonts.titleLarge.fontSize,
+    const close = view.getByTestId("form-modal-close-container", {
+      includeHiddenElements: true,
     });
+    expect(close).toHaveStyle({ width: TOUCH_TARGET, height: TOUCH_TARGET });
   });
 
   it("dismisses from its visible close, backdrop and Android back action", async () => {

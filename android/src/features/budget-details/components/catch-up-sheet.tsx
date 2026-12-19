@@ -2,16 +2,24 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
-import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
-import { SectionHeader } from "@/core/ui/section-header";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
-import { ICON_SIZE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
+  ICON_SIZE,
+  LEGEND_LABEL,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 
 import {
   type CatchUpChoice,
@@ -59,6 +67,8 @@ export function CatchUpSheet({
   currency,
 }: CatchUpSheetProps) {
   const theme = useTheme();
+  const v2 = useV2Colors();
+  const financial = useFinancialColors();
   const { t } = useTranslation();
   const update = useUpdateBudgetLine();
   const [ledger] = useState(openedLedger);
@@ -116,14 +126,13 @@ export function CatchUpSheet({
             {hasFailed && (
               <FieldError visible>{t("budgets.catchUp.error")}</FieldError>
             )}
-            <Button
-              mode="contained"
+            <ActionButton
               loading={isBusy}
               disabled={isBusy}
               onPress={() => void submit(selected)}
             >
               {t("budgets.catchUp.submit", { name: selected.line.name })}
-            </Button>
+            </ActionButton>
           </>
         )
       }
@@ -132,22 +141,24 @@ export function CatchUpSheet({
         <Text variant="bodyMedium">{t("budgets.detail.noOver")}</Text>
       ) : (
         <>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {`${head} ${t(names.length === 1 ? "budgets.catchUp.inviteOne" : "budgets.catchUp.inviteMany")}`}
-          </Text>
+          <View style={[styles.banner, { backgroundColor: v2.overWash }]}>
+            <MaterialCommunityIcons
+              name="trending-up"
+              size={ICON_SIZE.lg}
+              color={financial.overBudget}
+              importantForAccessibility="no"
+            />
+            <Text
+              style={[styles.bannerText, { color: theme.colors.onSurface }]}
+            >
+              {`${head} ${t(names.length === 1 ? "budgets.catchUp.inviteOne" : "budgets.catchUp.inviteMany")}`}
+            </Text>
+          </View>
 
-          <LedgerCard>
-            <LedgerRow
-              title={t("budgets.catchUp.toTakeBack")}
-              trailing={
-                <Text variant="titleMedium" style={TABULAR_DIGITS}>
-                  {total}
-                </Text>
-              }
-              subtitle={
+          <FormCard>
+            <FormRow
+              label={t("budgets.catchUp.toTakeBack")}
+              caption={
                 names.length > 1
                   ? plan.overruns
                       .map(
@@ -157,25 +168,30 @@ export function CatchUpSheet({
                       .join(" · ")
                   : undefined
               }
+              trailing={
+                <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+                  {total}
+                </Text>
+              }
             />
-          </LedgerCard>
+          </FormCard>
 
           {plan.choices.length === 0 ? (
             <Text
-              variant="bodyMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
+              style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
             >
               {t("budgets.catchUp.noChoice")}
             </Text>
           ) : (
-            <>
-              <SectionHeader title={t("budgets.catchUp.whichForecast")} />
-              <LedgerCard>
+            <View style={styles.choices}>
+              <SheetLabel>{t("budgets.catchUp.whichForecast")}</SheetLabel>
+              <FormCard>
                 {plan.choices.map((choice) => (
-                  <LedgerRow
+                  <FormRow
                     key={choice.line.id}
-                    title={choice.line.name}
-                    subtitle={
+                    isBold
+                    label={choice.line.name}
+                    caption={
                       choice.coversAll
                         ? t("budgets.catchUp.coversAll", {
                             remaining: formatAmount(choice.remaining, currency),
@@ -207,8 +223,8 @@ export function CatchUpSheet({
                     }
                   />
                 ))}
-              </LedgerCard>
-            </>
+              </FormCard>
+            </View>
           )}
 
           {selected !== undefined && (
@@ -224,6 +240,8 @@ export function CatchUpSheet({
                   month: monthName,
                 }),
               )}
+              // The board keeps this block quiet whichever way the disponible moves.
+              tone="neutral"
             />
           )}
         </>
@@ -233,5 +251,14 @@ export function CatchUpSheet({
 }
 
 const styles = StyleSheet.create({
+  banner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderRadius: RADIUS.tile,
+  },
+  bannerText: { flex: 1, fontSize: 15, lineHeight: 22 },
+  choices: { gap: SPACING.sm },
   checkSpace: { width: ICON_SIZE.lg, height: SPACING.lg },
 });

@@ -279,7 +279,6 @@ export function ReconcileReasonsSheet({
       onDismiss={onDismiss}
       // The sheet's name carries no amount; the heading under it says how much.
       title={t("home.reconcile.reasons.label")}
-      hasBodyHeading
     >
       <Text
         variant="headlineSmall"

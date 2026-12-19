@@ -1,0 +1,116 @@
+import { fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { PaperProvider } from "react-native-paper";
+
+import { ChoiceChip } from "./choice-chip";
+import { FormCard, FormRow, SheetTextField } from "./sheet-parts";
+
+const inProvider = (node: React.ReactNode) => (
+  <PaperProvider>{node}</PaperProvider>
+);
+
+describe("FormRow", () => {
+  it("is a button with a chevron only when it opens something", async () => {
+    const onPress = jest.fn();
+    const open = await render(
+      inProvider(
+        <FormRow
+          label="Date"
+          value="Aujourd'hui"
+          hasChevron
+          onPress={onPress}
+        />,
+      ),
+    );
+    await fireEvent.press(open.getByRole("button"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    const plain = await render(
+      inProvider(<FormRow label="Fréquence" value="Chaque mois" />),
+    );
+    expect(plain.queryByRole("button")).toBeNull();
+  });
+
+  it("reads a closed control as a disabled button", async () => {
+    const view = await render(
+      inProvider(
+        <FormRow
+          label="Compte"
+          value="Aucun"
+          accessibilityLabel="Compte, Aucun"
+          accessibilityState={{ disabled: true }}
+        />,
+      ),
+    );
+    expect(view.getByRole("button", { name: "Compte, Aucun" })).toBeDisabled();
+  });
+});
+
+describe("FormCard", () => {
+  it("skips what a row left out and splits the others by hairlines", async () => {
+    const view = await render(
+      inProvider(
+        <FormCard testID="card">
+          <FormRow label="Un" />
+          {false}
+          <FormRow label="Deux" />
+          <FormRow label="Trois" />
+        </FormCard>,
+      ),
+    );
+    const card = view.getByTestId("card");
+    // three rows, two hairlines between them
+    expect(card.children).toHaveLength(5);
+  });
+});
+
+describe("SheetTextField", () => {
+  it("keeps its frame and is named for TalkBack by its label", async () => {
+    const onChangeText = jest.fn();
+    const view = await render(
+      inProvider(
+        <SheetTextField
+          label="Description"
+          value=""
+          onChangeText={onChangeText}
+        />,
+      ),
+    );
+    const field = view.getByLabelText("Description");
+    await fireEvent.changeText(field, "Café");
+    expect(onChangeText).toHaveBeenCalledWith("Café");
+    const frame = field.parent!;
+    expect(StyleSheet.flatten(frame.props.style).borderWidth).toBe(1);
+  });
+});
+
+describe("ChoiceChip", () => {
+  it("draws the chosen answer with a check and says it is selected", async () => {
+    const chosen = await render(
+      inProvider(
+        <ChoiceChip
+          label="Loyer"
+          detail="reste 50"
+          isSelected
+          onPress={jest.fn()}
+        />,
+      ),
+    );
+    expect(chosen.getByRole("button", { selected: true })).toBeTruthy();
+    expect(chosen.getByText(/^Loyer/)).toBeTruthy();
+
+    const idle = await render(
+      inProvider(<ChoiceChip label="Autre" onPress={jest.fn()} />),
+    );
+    expect(idle.getByRole("button", { selected: false })).toBeTruthy();
+  });
+
+  it("does nothing once disabled", async () => {
+    const onPress = jest.fn();
+    const view = await render(
+      inProvider(<ChoiceChip label="Autre" disabled onPress={onPress} />),
+    );
+    await fireEvent.press(view.getByRole("button"));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});

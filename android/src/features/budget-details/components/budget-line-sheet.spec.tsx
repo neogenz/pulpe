@@ -213,7 +213,10 @@ it("updates an existing forecast without echoing untouched fields", async () => 
   } as BudgetLine;
   const view = await render(<BudgetLineSheet {...baseProps} line={line} />);
   await fill(view, 500, "New");
-  await fireEvent.press(view.getByText("vocabulary.recurrence.fixed"));
+  // The frequency is told, not asked: it is set in the model, and only this month changes.
+  expect(view.queryByText("vocabulary.recurrence.fixed")).toBeNull();
+  expect(view.queryByText("budgets.mutations.forecast.when")).toBeNull();
+  expect(view.getByText("budgets.mutations.forecast.frequency")).toBeTruthy();
   await fireEvent.press(view.getByText("budgets.mutations.save"));
 
   expect(mockUpdate.mutate).toHaveBeenCalledWith(
@@ -221,7 +224,6 @@ it("updates an existing forecast without echoing untouched fields", async () => 
       id: "line-1",
       name: "New",
       amount: 500,
-      recurrence: "fixed",
       isManuallyAdjusted: true,
     },
     expect.any(Object),
@@ -256,7 +258,7 @@ it("spreads a total or monthly amount over the selected window", async () => {
   const total = await render(<BudgetLineSheet {...baseProps} />);
   await fill(total);
   await fireEvent.press(total.getByText("budgets.detail.spread"));
-  await fireEvent.press(total.getByText("budgets.mutations.spread"));
+  await fireEvent.press(total.getByText("budgets.mutations.forecast.reserve"));
   expect(mockSpread.mutate).toHaveBeenCalledWith(
     expect.objectContaining({
       name: "Loyer",
@@ -276,7 +278,9 @@ it("spreads a total or monthly amount over the selected window", async () => {
   await fill(monthly);
   await fireEvent.press(monthly.getByText("budgets.detail.spread"));
   await fireEvent.press(monthly.getByText("mode:perMonth"));
-  await fireEvent.press(monthly.getByText("budgets.mutations.spread"));
+  await fireEvent.press(
+    monthly.getByText("budgets.mutations.forecast.reserve"),
+  );
   expect(mockSpread.mutate).toHaveBeenLastCalledWith(
     expect.objectContaining({
       mode: "perMonth",
@@ -428,7 +432,7 @@ describe("« Compte » (PUL-378)", () => {
     });
 
     await fireEvent.press(view.getByText("budgets.detail.spread"));
-    await fireEvent.press(view.getByText("budgets.mutations.spread"));
+    await fireEvent.press(view.getByText("budgets.mutations.forecast.reserve"));
     expect(mockSpread.mutate.mock.calls[0][0]).toMatchObject({
       accountId: COMPTE_COURANT,
     });
@@ -705,13 +709,12 @@ describe("Compte d'en face (PUL-392)", () => {
       assetId: DUPONT,
     } as BudgetLine;
     const view = await render(<BudgetLineSheet {...baseProps} line={income} />);
-    expect(
-      view.getByText("netWorth.link.drawnFrom · Chantier Dupont"),
-    ).toBeTruthy();
+    expect(view.getByText("netWorth.link.drawnFrom")).toBeTruthy();
+    expect(view.getByText("Chantier Dupont")).toBeTruthy();
     expect(view.queryByTestId(FIELD)).toBeNull();
 
     await press(view, "account-field");
-    expect(view.queryByText("Chantier Dupont")).toBeNull();
+    expect(view.queryByTestId(`account-${DUPONT}`)).toBeNull();
     await press(view, `account-${COMPTE_COURANT}`);
 
     await fill(view, 1600, "Ma part");
@@ -764,7 +767,7 @@ describe("Compte d'en face (PUL-392)", () => {
     await fill(view);
     await pickCounterpart(view, CREDIT_AUTO);
     await fireEvent.press(view.getByText("budgets.detail.spread"));
-    await fireEvent.press(view.getByText("budgets.mutations.spread"));
+    await fireEvent.press(view.getByText("budgets.mutations.forecast.reserve"));
 
     expect(mockSpread.mutate.mock.calls[0][0]).toMatchObject({
       assetId: CREDIT_AUTO,

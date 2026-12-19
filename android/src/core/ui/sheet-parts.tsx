@@ -1,0 +1,289 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ReactNode,
+  type Ref,
+} from "react";
+import {
+  type AccessibilityState,
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  TextInput as NativeTextInput,
+  type TextInputProps,
+  type TextStyle,
+  View,
+} from "react-native";
+import { useTheme } from "react-native-paper";
+
+import { useRipple } from "./ripple";
+import { useV2Colors } from "./scheme-colors";
+import { ICON_SIZE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
+
+/**
+ * The small parts the sheets of the boards are made of: a framed text field, a
+ * card of rows, the words that name a block and the line that explains it.
+ * Amounts never sit in a frame (`AmountField`); a text field always does.
+ */
+
+/** The name of a block, above it: « Quand ? », « D'où vient l'argent ? ». */
+export function SheetLabel({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[
+        LEGEND_LABEL,
+        styles.label,
+        { color: theme.colors.onSurfaceVariant },
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** The line under a block that says what it does. */
+export function SheetCaption({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<TextStyle>;
+}) {
+  const theme = useTheme();
+  return (
+    <Text
+      style={[
+        LEGEND_LABEL,
+        styles.caption,
+        { color: theme.colors.onSurfaceVariant },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+interface SheetTextFieldProps extends Pick<
+  TextInputProps,
+  | "value"
+  | "onChangeText"
+  | "placeholder"
+  | "maxLength"
+  | "autoFocus"
+  | "onFocus"
+  | "onBlur"
+> {
+  /** Spoken by TalkBack: the frame carries no floating label. */
+  label: string;
+  testID?: string;
+  ref?: Ref<NativeTextInput>;
+}
+
+/** A line of text, framed: the one field of a sheet that keeps its border. */
+export function SheetTextField({
+  label,
+  testID,
+  ref,
+  ...rest
+}: SheetTextFieldProps) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  return (
+    <View
+      style={[
+        styles.field,
+        { backgroundColor: theme.colors.surface, borderColor: v2.line2 },
+      ]}
+    >
+      <NativeTextInput
+        {...rest}
+        ref={ref}
+        testID={testID}
+        accessibilityLabel={label}
+        placeholderTextColor={v2.ink3}
+        cursorColor={theme.colors.primary}
+        selectionColor={theme.colors.primary}
+        style={[styles.fieldText, { color: theme.colors.onSurface }]}
+      />
+    </View>
+  );
+}
+
+/** The card of a sheet's rows: white, a hairline ring, rows split by hairlines. */
+export function FormCard({
+  children,
+  testID,
+}: {
+  children: ReactNode;
+  testID?: string;
+}) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  const rows = Children.toArray(children).filter(isValidElement);
+  return (
+    <View
+      testID={testID}
+      style={[
+        styles.card,
+        { backgroundColor: theme.colors.surface, borderColor: v2.line },
+      ]}
+    >
+      {rows.map((row, index) => (
+        <Fragment key={row.key ?? index}>
+          {index > 0 && (
+            <View style={[styles.divider, { backgroundColor: v2.line }]} />
+          )}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+interface FormRowProps {
+  label: string;
+  /** One quiet line under the label. */
+  caption?: string;
+  /** What the row holds, at the right, in the quiet ink. */
+  value?: string;
+  valueColor?: string;
+  /** Anything at the right instead of a value: a switch, an amount. */
+  trailing?: ReactNode;
+  /** A row that opens something shows the board's chevron and ripples. */
+  onPress?: () => void;
+  hasChevron?: boolean;
+  isBold?: boolean;
+  accessibilityLabel?: string;
+  accessibilityState?: AccessibilityState;
+  testID?: string;
+}
+
+/** A row of a form card: its name at the left, its value at the right. */
+export function FormRow({
+  label,
+  caption,
+  value,
+  valueColor,
+  trailing,
+  onPress,
+  hasChevron = false,
+  isBold = false,
+  accessibilityLabel,
+  accessibilityState,
+  testID,
+}: FormRowProps) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  const ripple = useRipple();
+
+  const body = (
+    <>
+      <View style={styles.rowText}>
+        <Text
+          style={[
+            styles.rowLabel,
+            isBold && styles.bold,
+            { color: theme.colors.onSurface },
+          ]}
+        >
+          {label}
+        </Text>
+        {caption !== undefined && (
+          <Text
+            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {caption}
+          </Text>
+        )}
+      </View>
+      {value !== undefined && (
+        <Text
+          style={[
+            styles.rowValue,
+            { color: valueColor ?? theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {value}
+        </Text>
+      )}
+      {trailing}
+      {hasChevron && (
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={ICON_SIZE.md}
+          color={v2.ink3}
+          importantForAccessibility="no"
+        />
+      )}
+    </>
+  );
+
+  if (onPress === undefined) {
+    return (
+      <View
+        testID={testID}
+        style={styles.row}
+        accessible={accessibilityLabel !== undefined}
+        // A control that cannot open now is still read as the button it is.
+        accessibilityRole={
+          accessibilityState?.disabled === true ? "button" : undefined
+        }
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={accessibilityState}
+      >
+        {body}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      android_ripple={ripple}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      style={styles.row}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: { fontWeight: "600", paddingLeft: SPACING.xs },
+  caption: {},
+  field: {
+    minHeight: SHEET.fieldHeight,
+    borderRadius: RADIUS.field,
+    borderWidth: 1,
+    paddingHorizontal: SPACING.md - 2,
+    justifyContent: "center",
+  },
+  fieldText: { fontSize: 17, paddingVertical: SPACING.sm, minHeight: 48 },
+  card: {
+    borderRadius: RADIUS.formCard,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACING.md - 2,
+    overflow: "hidden",
+  },
+  divider: { height: StyleSheet.hairlineWidth },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    minHeight: SHEET.rowHeight,
+    paddingVertical: SPACING.sm,
+  },
+  rowText: { flex: 1, gap: SPACING.xxs },
+  rowLabel: { fontSize: 16, lineHeight: 22 },
+  bold: { fontWeight: "700" },
+  rowValue: { fontSize: 16, lineHeight: 22 },
+});

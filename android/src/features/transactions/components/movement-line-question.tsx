@@ -3,18 +3,20 @@ import {
   type BudgetLine,
   type SupportedCurrency,
   type Transaction,
+  type TransactionKind,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { FilterChip } from "@/core/ui/filter-chip";
+import { formatAmount } from "@/core/ui/amount-format";
+import { ChoiceChip } from "@/core/ui/choice-chip";
+import { SheetLabel } from "@/core/ui/sheet-parts";
 import { EMPHASIS, SPACING } from "@/core/ui/theme";
 
 interface MovementLineQuestionProps {
   isEditing: boolean;
   isLocked: boolean;
+  kind: TransactionKind;
   /** The first chip: the user's pick, the suggestion, or the line an edit sits in. */
   shownLine: BudgetLine | undefined;
   selectedLineId: string | null;
@@ -29,6 +31,7 @@ interface MovementLineQuestionProps {
 export function MovementLineQuestion({
   isEditing,
   isLocked,
+  kind,
   shownLine,
   selectedLineId,
   hasEligibleLines,
@@ -37,67 +40,65 @@ export function MovementLineQuestion({
   onPick,
   onPickOther,
 }: MovementLineQuestionProps) {
-  const theme = useTheme();
   const { t } = useTranslation();
+
+  // A revenue has no « reste »: its prévision says what it planned.
+  const detailOf = (line: BudgetLine) =>
+    kind === "income"
+      ? t("budgets.mutations.activity.plannedChip", {
+          amount: formatAmount(line.amount, currency),
+        })
+      : t("budgets.mutations.activity.leftChip", {
+          amount: formatAmount(
+            Math.max(
+              BudgetFormulas.calculateConsumption(line, transactions).available,
+              0,
+            ),
+            currency,
+          ),
+        });
 
   return (
     <View
       testID="movement-question"
       style={[styles.question, isLocked && !isEditing && styles.locked]}
     >
-      <Text
-        variant="labelLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("budgets.mutations.activity.question")}
-      </Text>
+      <SheetLabel>{t("budgets.mutations.activity.question")}</SheetLabel>
       <View style={styles.chips}>
         {shownLine !== undefined && (
-          <FilterChip
-            selected={selectedLineId === shownLine.id}
+          <ChoiceChip
+            label={shownLine.name}
+            detail={detailOf(shownLine)}
+            isSelected={selectedLineId === shownLine.id}
             disabled={isLocked}
             onPress={() => onPick(shownLine.id)}
-            accessibilityState={{
-              selected: selectedLineId === shownLine.id,
-            }}
-          >
-            {`${shownLine.name} · ${t("budgets.mutations.activity.leftChip", {
-              amount: formatCurrency(
-                Math.max(
-                  BudgetFormulas.calculateConsumption(shownLine, transactions)
-                    .available,
-                  0,
-                ),
-                currency,
-              ),
-            })}`}
-          </FilterChip>
+          />
         )}
         {hasEligibleLines && !isEditing && (
-          <FilterChip
+          <ChoiceChip
             testID="movement-other-line"
+            label={t("budgets.mutations.activity.other")}
+            hasChevron
             disabled={isLocked}
-            onPress={() => onPickOther()}
-          >
-            {t("budgets.mutations.activity.other")}
-          </FilterChip>
+            onPress={onPickOther}
+          />
         )}
-        <FilterChip
+      </View>
+      <View style={styles.chips}>
+        <ChoiceChip
           testID="movement-unplanned"
-          selected={selectedLineId === null}
+          label={t("budgets.mutations.activity.unplanned")}
+          isSelected={selectedLineId === null}
           disabled={isLocked}
           onPress={() => onPick(null)}
-          accessibilityState={{ selected: selectedLineId === null }}
-        >
-          {t("budgets.mutations.activity.unplanned")}
-        </FilterChip>
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  question: { gap: SPACING.sm },
+  question: { gap: SPACING.sm + SPACING.xs / 2 },
   locked: { opacity: EMPHASIS.disabled },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
 });

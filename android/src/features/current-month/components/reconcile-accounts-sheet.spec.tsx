@@ -166,17 +166,29 @@ jest.mock("@/core/i18n/locale-store", () => ({
 jest.mock("@/core/ui/theme", () => ({
   ACCESSIBLE_FONT_SCALE: 1.5,
   ICON_SIZE: { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 },
-  RADIUS: { card: 18 },
+  RADIUS: { card: 18, field: 14, formCard: 18, full: 999 },
   SPACING: { lg: 24, md: 16, sm: 8, xs: 4, xxs: 2 },
+  SHEET: {
+    gutter: 20,
+    gap: 18,
+    fieldHeight: 50,
+    rowHeight: 52,
+  },
   TOUCH_TARGET: 48,
   TABULAR_DIGITS: {},
   DISPLAY_FAMILY: {},
+  BRAND_TYPE: new Proxy({}, { get: () => ({}) }),
+  LEGEND_LABEL: {},
+  ACTION_HEIGHT: 52,
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
   useV2Colors: () => ({
     accentWash: "mint",
     accentInk: "green",
     overWash: "sand",
+    ink3: "grey",
+    line: "line",
+    line2: "line",
   }),
   useFinancialColors: () => ({ overBudget: "ochre" }),
 }));

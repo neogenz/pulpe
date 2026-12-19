@@ -15,21 +15,15 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  Divider,
-  IconButton,
-  Text,
-  ThemeProvider,
-  useTheme,
-} from "react-native-paper";
+import { IconButton, Text, ThemeProvider, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 
 import { revealOffset, sheetBox, useKeyboardHeight } from "./keyboard-inset";
 import { useRipple } from "./ripple";
-import { useSheetColors } from "./scheme-colors";
-import { RADIUS, SPACING, TOUCH_TARGET } from "./theme";
+import { useSheetColors, useV2Colors } from "./scheme-colors";
+import { BRAND_TYPE, RADIUS, SHEET, SPACING, TOUCH_TARGET } from "./theme";
 
 const RevealContext = createContext<(target: View | null) => void>(
   () => undefined,
@@ -53,11 +47,6 @@ interface FormModalProps {
   isBusy?: boolean;
   /** Left out by a page that carries its own heading, such as a guide. */
   title?: string;
-  /**
-   * The body opens on its own big heading: the title drops to the sheet's
-   * one-line name above it, the way iOS names a sheet in its bar.
-   */
-  hasBodyHeading?: boolean;
   /** Sits under the title, for the one line of context a form sometimes needs. */
   subtitle?: string;
   /**
@@ -83,7 +72,7 @@ interface FormModalProps {
    * tallest only comes later (a guide, then a long form), so none of them jumps.
    */
   fillsHeight?: boolean;
-  /** A 48dp button, such as « ? », between the title and the close button. */
+  /** A 48dp button, such as « ? », at the right of the title. */
   headerAction?: ReactNode;
   /** Off for a page whose header action is already its way out (« Passer »). */
   showsCloseButton?: boolean;
@@ -112,7 +101,6 @@ export function FormModal({
   onDismiss,
   isBusy = false,
   title,
-  hasBodyHeading = false,
   subtitle,
   footer,
   onBack,
@@ -132,6 +120,7 @@ export function FormModal({
   const sheet = useSheetColors();
   const { bottom } = useSafeAreaInsets();
   const hasBackButton = showsBackButton && onBack !== undefined;
+  const v2 = useV2Colors();
   const box = sheetBox({
     windowHeight: height,
     keyboardHeight,
@@ -228,49 +217,64 @@ export function FormModal({
               : undefined
           }
         >
-          <View style={[styles.header, hasBackButton && styles.headerWithBack]}>
-            {hasBackButton && (
+          <View style={styles.header}>
+            {/* The way out is at the left, as the boards draw it; a step pushed
+                over the form shows the chevron in its place, and the scrim and the
+                system back still leave the whole sheet. */}
+            {hasBackButton ? (
               <IconButton
-                icon="arrow-left"
+                icon="chevron-left"
+                mode="contained"
+                containerColor={theme.colors.surface}
+                iconColor={theme.colors.onSurface}
                 disabled={isBusy}
                 onPress={onBack}
                 accessibilityLabel={t("common.back")}
                 testID="form-modal-back"
-                style={styles.headerButton}
+                style={[styles.headerButton, { borderColor: v2.line }]}
               />
+            ) : showsCloseButton ? (
+              <IconButton
+                icon="close"
+                mode="contained"
+                containerColor={theme.colors.surface}
+                iconColor={theme.colors.onSurface}
+                disabled={isBusy}
+                onPress={onDismiss}
+                accessibilityLabel={t("common.close")}
+                testID="form-modal-close"
+                style={[styles.headerButton, { borderColor: v2.line }]}
+              />
+            ) : (
+              <View style={styles.headerSlot} />
             )}
             <View style={styles.heading}>
               {title !== undefined && (
-                <View style={styles.titleLine}>
-                  <Text
-                    variant={hasBodyHeading ? "titleMedium" : "titleLarge"}
-                    accessibilityRole="header"
-                    textBreakStrategy="balanced"
-                  >
-                    {title}
-                  </Text>
-                </View>
+                <Text
+                  accessibilityRole="header"
+                  textBreakStrategy="balanced"
+                  style={[
+                    BRAND_TYPE.barTitle,
+                    styles.title,
+                    { color: theme.colors.onSurface },
+                  ]}
+                >
+                  {title}
+                </Text>
               )}
               {subtitle !== undefined && (
                 <Text
                   variant="labelMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
+                  style={[
+                    styles.subtitle,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
                 >
                   {subtitle}
                 </Text>
               )}
             </View>
-            {headerAction}
-            {showsCloseButton && (
-              <IconButton
-                icon="close"
-                disabled={isBusy}
-                onPress={onDismiss}
-                accessibilityLabel={t("common.close")}
-                testID="form-modal-close"
-                style={styles.headerButton}
-              />
-            )}
+            {headerAction ?? <View style={styles.headerSlot} />}
           </View>
 
           {/* Paper paints an outlined field's notch in `background`; inside the
@@ -305,12 +309,7 @@ export function FormModal({
             </ScrollView>
           </ThemeProvider>
 
-          {footer !== undefined && (
-            <>
-              <Divider />
-              <View style={styles.footer}>{footer}</View>
-            </>
-          )}
+          {footer !== undefined && <View style={styles.footer}>{footer}</View>}
         </View>
       </View>
     </Modal>
@@ -326,29 +325,34 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    paddingLeft: SPACING.lg,
-    paddingRight: SPACING.sm,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
+    alignItems: "center",
+    paddingHorizontal: SPACING.sm + SPACING.xs,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
     gap: SPACING.sm,
   },
-  // The arrow's icon sits as far from its edge as the close icon from the other.
-  headerWithBack: { paddingLeft: SPACING.sm },
-  heading: { flex: 1, gap: SPACING.xxs },
-  // A one-line title sits on the axis of the 48dp buttons beside it, at any
-  // font scale; a longer one starts level with their top.
-  titleLine: { minHeight: TOUCH_TARGET, justifyContent: "center" },
+  heading: { flex: 1, alignItems: "center", gap: SPACING.xxs },
+  title: { textAlign: "center" },
+  subtitle: { textAlign: "center" },
+  headerSlot: { width: TOUCH_TARGET, height: TOUCH_TARGET },
   headerButton: {
     width: TOUCH_TARGET,
     height: TOUCH_TARGET,
     margin: 0,
     borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   body: {
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
     paddingBottom: SPACING.lg,
-    gap: SPACING.md,
+    gap: SHEET.gap,
   },
-  footer: { padding: SPACING.lg, gap: SPACING.sm },
+  // The button stands on the sheet itself, no rule above it.
+  footer: {
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
+    paddingBottom: SPACING.md,
+    gap: SPACING.xs,
+  },
 });

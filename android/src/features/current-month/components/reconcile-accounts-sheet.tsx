@@ -11,7 +11,7 @@ import {
 } from "pulpe-shared";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
-import { Button, IconButton } from "react-native-paper";
+import { IconButton } from "react-native-paper";
 import { randomUUID } from "react-native-quick-crypto";
 
 import { hasClientKey } from "@/core/crypto/client-key-manager";
@@ -19,6 +19,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { Notice } from "@/core/ui/notice";
+import { ActionButton } from "@/core/ui/action-button";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
@@ -695,13 +696,9 @@ export function ReconcileAccountsSheet({
         {t("home.checking.pointFailure")}
       </Notice>
       {step === 1 ? (
-        <Button
-          mode="contained"
-          onPress={next}
-          disabled={summary.totalCents === null}
-        >
+        <ActionButton onPress={next} disabled={summary.totalCents === null}>
           {t("home.reconcile.accounts.compare")}
-        </Button>
+        </ActionButton>
       ) : (
         comparison !== null && (
           <ReconcileCompareActions
@@ -743,7 +740,6 @@ export function ReconcileAccountsSheet({
         isBusy={isBusy}
         // The guide has its own title; each step its own question below this name.
         title={guide === null ? t("home.reconcile.title") : undefined}
-        hasBodyHeading={noticePage === null}
         footer={
           noticePage !== null
             ? noticePage.footer

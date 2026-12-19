@@ -232,18 +232,13 @@
         "complete": "Target reached",
         "currentMonth": "This month",
         "error": "The forecast could not be spread. Try again.",
-        "existingDescription": "%{amount} will be spread over the selected months. This forecast will be replaced by them.",
-        "existingTitle": "Spread “%{name}”",
+        "existingTitle": "Spread the expense",
         "here": "Here",
         "lessMonth": "One month fewer",
         "missing": "%{amount} missing",
         "mode": {
           "perMonth": "Amount per month",
           "total": "Total to spread"
-        },
-        "monthCount": {
-          "one": "1 month",
-          "other": "%{count} months"
         },
         "moreMonth": "One more month",
         "occurrencesError": "We couldn't load the months for this expense.",
@@ -257,56 +252,48 @@
         },
         "progress": "Month %{current} of %{count}",
         "remaining": "%{amount} left · %{monthly} per remaining month",
-        "summary": {
-          "perMonth": {
-            "one": "%{amount} total over one month",
-            "other": "%{amount} total over %{count} months"
-          },
-          "selected": {
-            "one": "Spread over one month",
-            "other": "Spread over %{count} months"
-          },
-          "total": {
-            "one": "≈ %{amount} over one month",
-            "other": "≈ %{amount} per month over %{count} months"
-          }
-        }
+        "monthsRow": "Over how many months",
+        "counterpartRow": {
+          "perMonth": "Or per month",
+          "total": "Or in total"
+        },
+        "rangeCaption": "From %{from} to %{to}. Each month gets its share.",
+        "from": "From",
+        "to": "To",
+        "gridLabel": "%{count} months · %{amount} a month",
+        "gridHint": "Tap a month to remove it.",
+        "followingNote": {
+          "one": "The next month takes %{amount}.",
+          "other": "The next %{count} months take %{amount} each."
+        },
+        "existingTitleSaving": "Spread the savings",
+        "existingCaption": "The total does not change, it is divided.",
+        "submitExisting": "Spread over %{count} months"
       },
       "withdrawal": {
-        "chosenMonth": "%{month} · selected month",
         "confirm": "Confirm",
         "defaultSource": "My savings",
         "error": "We couldn't set this up. Try again.",
-        "incomeFootnote": "↪ taken from your savings",
-        "incomeNote": "arrives in your budget",
-        "missing": "%{amount} missing",
-        "nextMonth": "%{month} · next month",
-        "previewTitle": "Here's what we'll set up",
-        "recap": "You cover %{month}. Your savings are restored in %{repaymentMonth}.",
+        "incomeNote": "Taken from your savings",
         "repaymentName": "Put back into your savings",
-        "savingNote": "set aside to put the money back into your savings",
+        "savingNote": "To put back into your savings",
         "sourceLabel": "Where is the money coming from? (optional)",
-        "title": "How much are you short?",
-        "cover": "Cover with my savings"
+        "cover": "Cover with my savings",
+        "coverAmount": "Cover %{amount}",
+        "missingIn": "You are short in %{month}",
+        "planTitle": "What I set up"
       }
     },
     "mutations": {
       "activity": {
         "addAmount": "Add %{amount}",
         "allocatedIn": "Counted in “%{name}”",
-        "alreadyChecked": "Already checked",
+        "alreadyChecked": "Already on my account",
         "alreadyCheckedAccessibility": "Entry already checked off",
         "currencyPicker": "Currency selection",
         "rateUnavailable": "Exchange rate unavailable",
-        "alreadyCheckedHint": "The amount has already gone through your account.",
-        "date": "Entry date",
-        "editTitles": {
-          "expense": "Edit the expense",
-          "income": "Edit the income",
-          "saving": "Edit the savings"
-        },
+        "date": "Date",
         "error": "The entry could not be saved. Try again.",
-        "goalsAvailable": "Available goals",
         "impact": {
           "note": {
             "covered": "It was planned in %{name}: %{after} left instead of %{before}.",
@@ -318,7 +305,6 @@
         "leftChip": "%{amount} left",
         "noGoals": "No goal has money available right now.",
         "originAccessibility": "Income from a savings goal",
-        "originHint": "The amount will be withdrawn from the selected goal.",
         "originTitle": "This money comes from my savings",
         "other": "Other",
         "picker": {
@@ -350,7 +336,10 @@
           "income": "New income",
           "saving": "New saving"
         },
-        "unplanned": "No, it's unplanned"
+        "unplanned": "No, it's unplanned",
+        "editTitle": "Edit",
+        "plannedChip": "%{amount} planned",
+        "originSaved": "%{amount} saved"
       },
       "activityAction": "An entry",
       "add": "Add",
@@ -373,7 +362,14 @@
         "totalAmount": "Total amount",
         "when": "When?",
         "perMonth": "per month",
-        "inTotal": "in total"
+        "inTotal": "in total",
+        "plannedIn": "planned for %{month}",
+        "plannedBefore": "planned for %{month} · was %{amount}",
+        "frequency": "Frequency",
+        "scopeOnly": "Only %{month} changes.",
+        "scopeModel": "The frequency is set in your template.",
+        "reserve": "Set aside %{amount} a month",
+        "spreadImpactNote": "This %{amount} is set aside: do not spend it elsewhere."
       },
       "forecastAction": "A forecast",
       "name": "Name",
@@ -993,9 +989,7 @@
     },
     "reconcile": {
       "accounts": {
-        "stepLabel": "Step 1 of 2",
-        "heading": "How much do you have today?",
-        "hint": "Type what your bank shows today, account by account.",
+        "hint": "What your bank shows today.",
         "accountName": "Account name",
         "amount": "Balance",
         "amountOf": "Balance of %{name}",
@@ -1900,6 +1894,7 @@
       "name": "Name",
       "newTag": "New tag",
       "pickerTitle": "Tags",
+      "none": "None",
       "rename": "Rename",
       "renameA11y": "Rename %{name}",
       "renameError": "The tag could not be renamed. Try again.",

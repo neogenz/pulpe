@@ -1,5 +1,5 @@
 import type { SupportedCurrency, TransactionKind } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text as NativeText, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -8,7 +8,13 @@ import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import { FormModal } from "@/core/ui/sheet";
-import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import {
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 
 import type {
   DisponibleImpact,
@@ -137,16 +143,17 @@ export function ImpactBlock({
           {eyebrow}
         </Text>
       )}
-      <Text variant="labelMedium" style={{ color: titleColor }}>
+      {/* Paper's Text would set its own weight over the 600. */}
+      <NativeText style={[LEGEND_LABEL, styles.title, { color: titleColor }]}>
         {title}
-      </Text>
+      </NativeText>
       {after !== undefined && (
         <View style={styles.figures}>
           {before !== undefined && (
             <>
               <Text
-                variant="titleMedium"
                 style={[
+                  BRAND_TYPE.impactFigure,
                   TABULAR_DIGITS,
                   styles.before,
                   { color: v2.ink3, textDecorationColor: v2.ink3 },
@@ -154,12 +161,16 @@ export function ImpactBlock({
               >
                 {formatAmount(before, currency)}
               </Text>
-              <Text variant="titleMedium" style={{ color: v2.ink3 }}>
-                →
-              </Text>
+              <Text style={[styles.arrow, { color: v2.ink3 }]}>→</Text>
             </>
           )}
-          <Text variant="titleMedium" style={TABULAR_DIGITS}>
+          <Text
+            style={[
+              BRAND_TYPE.impactFigure,
+              TABULAR_DIGITS,
+              { color: theme.colors.onSurface },
+            ]}
+          >
             {formatAmount(after, currency)}
           </Text>
         </View>
@@ -182,18 +193,12 @@ export function ImpactBlock({
         </Text>
       ))}
       {note !== undefined && (
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
+        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
           {note}
         </Text>
       )}
       {separatedNote !== undefined && (
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
+        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
           {separatedNote}
         </Text>
       )}
@@ -417,9 +422,12 @@ export function impactTitle(
 const styles = StyleSheet.create({
   block: {
     gap: SPACING.xs,
-    padding: SPACING.md,
-    borderRadius: RADIUS.card,
+    paddingVertical: SPACING.sm + SPACING.xs,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.tile,
   },
+  title: { fontWeight: "600" },
   figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.sm },
   before: { textDecorationLine: "line-through" },
+  arrow: { fontSize: 17 },
 });

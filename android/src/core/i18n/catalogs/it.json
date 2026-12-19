@@ -232,18 +232,13 @@
         "complete": "Obiettivo raggiunto",
         "currentMonth": "Questo mese",
         "error": "Non è stato possibile distribuire la previsione. Riprova.",
-        "existingDescription": "%{amount} saranno distribuiti sui mesi scelti. Questa previsione verrà sostituita.",
-        "existingTitle": "Distribuisci «%{name}»",
+        "existingTitle": "Distribuisci la spesa",
         "here": "Qui",
         "lessMonth": "Un mese in meno",
         "missing": "Mancano %{amount}",
         "mode": {
           "perMonth": "Importo mensile",
           "total": "Totale da distribuire"
-        },
-        "monthCount": {
-          "one": "1 mese",
-          "other": "%{count} mesi"
         },
         "moreMonth": "Un mese in più",
         "occurrencesError": "Non è stato possibile caricare i mesi di questa spesa.",
@@ -257,56 +252,48 @@
         },
         "progress": "Mese %{current} di %{count}",
         "remaining": "Restano %{amount} · %{monthly} per ogni mese rimanente",
-        "summary": {
-          "perMonth": {
-            "one": "%{amount} totali su un mese",
-            "other": "%{amount} totali su %{count} mesi"
-          },
-          "selected": {
-            "one": "Distribuito su un mese",
-            "other": "Distribuito su %{count} mesi"
-          },
-          "total": {
-            "one": "≈ %{amount} su un mese",
-            "other": "≈ %{amount} al mese su %{count} mesi"
-          }
-        }
+        "monthsRow": "Su quanti mesi",
+        "counterpartRow": {
+          "perMonth": "Ovvero al mese",
+          "total": "Ovvero in totale"
+        },
+        "rangeCaption": "Da %{from} a %{to}. Ogni mese riceve la sua parte.",
+        "from": "Da",
+        "to": "A",
+        "gridLabel": "%{count} mesi · %{amount} al mese",
+        "gridHint": "Tocca un mese per toglierlo.",
+        "followingNote": {
+          "one": "Il mese successivo prende %{amount}.",
+          "other": "I %{count} mesi successivi prendono %{amount} ciascuno."
+        },
+        "existingTitleSaving": "Distribuisci il risparmio",
+        "existingCaption": "Il totale non cambia, viene diviso.",
+        "submitExisting": "Distribuisci su %{count} mesi"
       },
       "withdrawal": {
-        "chosenMonth": "%{month} · mese scelto",
         "confirm": "Conferma",
         "defaultSource": "I miei risparmi",
         "error": "Non è stato possibile configurarlo. Riprova.",
-        "incomeFootnote": "↪ prelevato dai tuoi risparmi",
-        "incomeNote": "arriva nel tuo budget",
-        "missing": "Mancano %{amount}",
-        "nextMonth": "%{month} · mese successivo",
-        "previewTitle": "Ecco cosa configuriamo",
-        "recap": "Copri %{month}. I tuoi risparmi vengono ricostituiti a %{repaymentMonth}.",
+        "incomeNote": "Preso dai tuoi risparmi",
         "repaymentName": "Rimetti nei tuoi risparmi",
-        "savingNote": "messo da parte per restituire il denaro ai tuoi risparmi",
+        "savingNote": "Da restituire ai tuoi risparmi",
         "sourceLabel": "Da dove arriva il denaro? (facoltativo)",
-        "title": "Quanto ti manca?",
-        "cover": "Copri con i miei risparmi"
+        "cover": "Copri con i miei risparmi",
+        "coverAmount": "Copri %{amount}",
+        "missingIn": "Ti manca a %{month}",
+        "planTitle": "Cosa metto in atto"
       }
     },
     "mutations": {
       "activity": {
         "addAmount": "Aggiungi %{amount}",
         "allocatedIn": "Conteggiato in «%{name}»",
-        "alreadyChecked": "Già spuntato",
+        "alreadyChecked": "Già sul mio conto",
         "alreadyCheckedAccessibility": "Movimento già spuntato",
         "currencyPicker": "Selezione della valuta",
         "rateUnavailable": "Tasso di cambio non disponibile",
-        "alreadyCheckedHint": "L'importo è già passato sul tuo conto.",
-        "date": "Data del movimento",
-        "editTitles": {
-          "expense": "Modifica la spesa",
-          "income": "Modifica l'entrata",
-          "saving": "Modifica il risparmio"
-        },
+        "date": "Data",
         "error": "Non è stato possibile salvare il movimento. Riprova.",
-        "goalsAvailable": "Obiettivi disponibili",
         "impact": {
           "note": {
             "covered": "Era previsto in %{name}: restano %{after} invece di %{before}.",
@@ -318,7 +305,6 @@
         "leftChip": "resta %{amount}",
         "noGoals": "Nessun obiettivo ha denaro disponibile al momento.",
         "originAccessibility": "Entrata proveniente da un obiettivo di risparmio",
-        "originHint": "L'importo verrà prelevato dall'obiettivo scelto.",
         "originTitle": "Questi soldi vengono dai miei risparmi",
         "other": "Altra",
         "picker": {
@@ -350,7 +336,10 @@
           "income": "Nuova entrata",
           "saving": "Nuovo risparmio"
         },
-        "unplanned": "No, è un imprevisto"
+        "unplanned": "No, è un imprevisto",
+        "editTitle": "Modifica",
+        "plannedChip": "%{amount} previsti",
+        "originSaved": "%{amount} risparmiati"
       },
       "activityAction": "Un movimento",
       "add": "Aggiungi",
@@ -373,7 +362,14 @@
         "totalAmount": "Importo totale",
         "when": "Quando?",
         "perMonth": "al mese",
-        "inTotal": "in totale"
+        "inTotal": "in totale",
+        "plannedIn": "previsti per %{month}",
+        "plannedBefore": "previsti per %{month} · prima %{amount}",
+        "frequency": "Frequenza",
+        "scopeOnly": "Cambia solo %{month}.",
+        "scopeModel": "La frequenza si regola nel tuo modello.",
+        "reserve": "Metti da parte %{amount} al mese",
+        "spreadImpactNote": "Questi %{amount} sono messi da parte: non spenderli altrove."
       },
       "forecastAction": "Una previsione",
       "name": "Nome",
@@ -993,9 +989,7 @@
     },
     "reconcile": {
       "accounts": {
-        "stepLabel": "Passo 1 di 2",
-        "heading": "Quanto hai oggi?",
-        "hint": "Digita ciò che mostra la tua banca oggi, conto per conto.",
+        "hint": "Ciò che mostra la tua banca oggi.",
         "accountName": "Nome del conto",
         "amount": "Saldo",
         "amountOf": "Saldo di %{name}",
@@ -1900,6 +1894,7 @@
       "name": "Nome",
       "newTag": "Nuovo tag",
       "pickerTitle": "Tag",
+      "none": "Nessuno",
       "rename": "Rinomina",
       "renameA11y": "Rinomina %{name}",
       "renameError": "Non è stato possibile rinominare il tag. Riprova.",
