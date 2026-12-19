@@ -101,6 +101,8 @@ export function BalanceTrajectoryChart({
     .onUpdate(read)
     .onFinalize(() => onScrub?.(null));
   const areaColor = isShort ? v2.sunk : v2.chartArea;
+  // The dark board draws the curve in plain ink once the month is short.
+  const lineColor = isShort ? hero.ink : v2.handMark;
   const measureLabel = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLabel((current) =>
@@ -143,7 +145,7 @@ export function BalanceTrajectoryChart({
 
                 <Line
                   points={points.real}
-                  color={v2.handMark}
+                  color={lineColor}
                   strokeWidth={LINE_WIDTH}
                   curveType="monotoneX"
                 />
@@ -174,7 +176,7 @@ export function BalanceTrajectoryChart({
                     cx={xScale(dot.day)}
                     cy={yScale(dot.balance)}
                     r={DOT_RADIUS}
-                    color={v2.handMark}
+                    color={lineColor}
                   />
                 )}
               </>

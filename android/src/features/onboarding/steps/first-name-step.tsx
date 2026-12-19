@@ -25,6 +25,7 @@ import {
 const NAME_MAX_LENGTH = 50;
 /** Room the hand note takes beside the name, which the name must leave free. */
 const NOTE_RESERVE = 96;
+const NOTE_GAP = SPACING.sm;
 
 export function FirstNameStep({ onExit }: { onExit: () => void }) {
   const theme = useTheme();
@@ -35,6 +36,9 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
   // The room is read off the layout, not the window, as the amount field does.
   const [room, setRoom] = useState(0);
   const [nameWidth, setNameWidth] = useState(0);
+  // The note is longer in English than in French: the name leaves the width it measures.
+  const [noteWidth, setNoteWidth] = useState(0);
+  const reserve = Math.max(NOTE_RESERVE, noteWidth + NOTE_GAP);
 
   const figure = BRAND_TYPE.monthFigure;
   const placeholder = t("onboarding.firstName.placeholder");
@@ -91,11 +95,16 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
               color: theme.colors.onSurface,
             },
             styles.input,
-            { maxWidth: Math.max(room - NOTE_RESERVE, 0) || undefined },
+            { maxWidth: Math.max(room - reserve, 0) || undefined },
           ]}
         />
         {state.firstName.trim() !== "" && (
-          <View style={[styles.note, { left: nameWidth + SPACING.sm }]}>
+          <View
+            style={[styles.note, { left: nameWidth + NOTE_GAP }]}
+            onLayout={(event: LayoutChangeEvent) =>
+              setNoteWidth(event.nativeEvent.layout.width)
+            }
+          >
             <HandNote hasArrow>{t("onboarding.firstName.note")}</HandNote>
           </View>
         )}

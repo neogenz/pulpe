@@ -66,6 +66,14 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it("shrinks the title instead of breaking German's long word mid-word", async () => {
+  const view = await renderNotice();
+
+  expect(view.getByText("vault.notice.title").props.adjustsFontSizeToFit).toBe(
+    true,
+  );
+});
+
 it("takes the key back off the clipboard after two minutes", async () => {
   await renderNotice();
 

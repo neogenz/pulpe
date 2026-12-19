@@ -135,6 +135,10 @@ function MintedKeyDialog({ recoveryKey }: { recoveryKey: string }) {
         <EntryDisc icon="key-outline" />
         <Text
           accessibilityRole="header"
+          // "Wiederherstellungsschlüssel" is wider than the sheet: it shrinks rather than breaking inside the word.
+          adjustsFontSizeToFit
+          numberOfLines={2}
+          minimumFontScale={0.7}
           style={[BRAND_TYPE.keyTitle, { color: theme.colors.onSurface }]}
         >
           {t("vault.notice.title")}
