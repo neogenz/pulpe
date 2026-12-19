@@ -13,8 +13,27 @@ struct HeroAmountField<Field: Hashable>: View {
     var currency: SupportedCurrency = .chf
     /// Caption under the figure once it holds an amount ("prévus en novembre · avant 600").
     var caption: String?
+    /// What VoiceOver calls the field.
+    var label = AppLocale.string("Montant")
+    /// A sheet's centred figure, or a page's figure at the size of the month's (V2 `.m-num.m-xl`),
+    /// set at the page's leading edge (« Onboarding · Revenus »).
+    var size: Size = .sheet
+
+    enum Size { case sheet, page }
+
+    private var isPage: Bool { size == .page }
+    private var figureFont: Font { isPage ? PulpeTypography.monthHeroUnits : PulpeTypography.heroAmount }
+    private var figureTracking: CGFloat {
+        isPage ? DesignTokens.HeroAmount.unitsTracking : DesignTokens.Tracking.heroV2
+    }
+    private var caretHeight: CGFloat {
+        isPage ? DesignTokens.Control.pageCaretHeight : DesignTokens.Control.heroCaretHeight
+    }
+    private var currencyFont: Font { isPage ? PulpeTypography.monthHeroCurrency : PulpeTypography.heroCurrencySuffix }
+    private var currencyGap: CGFloat { isPage ? DesignTokens.HeroAmount.currencyGap : DesignTokens.Spacing.xs }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var pageUnitsSize = DesignTokens.HeroAmount.unitsSize
 
     private var hasAmount: Bool { (amount ?? 0) > 0 }
 
@@ -27,9 +46,36 @@ struct HeroAmountField<Field: Hashable>: View {
         focus.wrappedValue == field
     }
 
+    private var figureRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.none) {
+            Text(displayAmount)
+                .font(figureFont)
+                .tracking(figureTracking)
+                .foregroundStyle(hasAmount ? Color.textPrimary : Color.textTertiary)
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+
+            Rectangle()
+                .fill(Color.pulpePrimary)
+                .frame(width: DesignTokens.BorderWidth.thick, height: caretHeight)
+                .padding(.leading, DesignTokens.Spacing.xxs)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - DesignTokens.Control.heroCaretDescent }
+                .opacity(isFieldFocused ? 1 : 0)
+                .accessibilityHidden(true)
+
+            Text(currency.symbol)
+                .font(currencyFont)
+                .foregroundStyle(Color.textSecondary)
+                .padding(.leading, currencyGap)
+        }
+        // The page figure sits as close to its neighbours as the month's figure does.
+        .padding(.vertical, isPage ? -pageUnitsSize * DesignTokens.HeroAmount.lineBoxTrim : DesignTokens.Spacing.none)
+    }
+
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.xs) {
-            ZStack {
+        VStack(alignment: isPage ? .leading : .center, spacing: DesignTokens.Spacing.xs) {
+            ZStack(alignment: isPage ? .leading : .center) {
                 TextField("", text: $amountText)
                     .keyboardType(.decimalPad)
                     .focused(focus, equals: field)
@@ -39,28 +85,7 @@ struct HeroAmountField<Field: Hashable>: View {
                         amount = newValue.parsedAsAmount
                     }
 
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.none) {
-                    Text(displayAmount)
-                        .font(PulpeTypography.heroAmount)
-                        .tracking(DesignTokens.Tracking.heroV2)
-                        .foregroundStyle(hasAmount ? Color.textPrimary : Color.textTertiary)
-                        .contentTransition(.numericText())
-                        .lineLimit(1)
-                        .minimumScaleFactor(DesignTokens.TextScale.floor)
-
-                    Rectangle()
-                        .fill(Color.pulpePrimary)
-                        .frame(width: DesignTokens.BorderWidth.thick, height: DesignTokens.Control.heroCaretHeight)
-                        .padding(.leading, DesignTokens.Spacing.xxs)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - DesignTokens.Control.heroCaretDescent }
-                        .opacity(isFieldFocused ? 1 : 0)
-                        .accessibilityHidden(true)
-
-                    Text(currency.symbol)
-                        .font(PulpeTypography.heroCurrencySuffix)
-                        .foregroundStyle(Color.textSecondary)
-                        .padding(.leading, DesignTokens.Spacing.xs)
-                }
+                figureRow
                 .animation(reduceMotion ? nil : .snappy(duration: DesignTokens.Animation.fast), value: amount)
             }
 
@@ -77,14 +102,14 @@ struct HeroAmountField<Field: Hashable>: View {
                     .sensitiveAmount()
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: isPage ? .leading : .center)
+        .padding(.vertical, isPage ? DesignTokens.Spacing.none : DesignTokens.Spacing.sm)
         .contentShape(Rectangle())
-        // Same pattern as `FormTextField` / `CurrencyField`: tap anywhere to focus the amount field.
+        // Same pattern as `FormTextField`: tap anywhere to focus the amount field.
         .onTapGesture { focus.wrappedValue = field }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(AppLocale.string("Montant"))
+        .accessibilityLabel(label)
         .accessibilityValue(
             hasAmount
                 ? ["\(displayAmount) \(currency.symbol)", caption].compactMap(\.self).joined(separator: ", ")

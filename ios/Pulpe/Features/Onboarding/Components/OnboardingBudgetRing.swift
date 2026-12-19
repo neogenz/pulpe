@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// The forest-zone ring of the onboarding: what is left of the income once charges (amber) and
-/// savings (mint) are taken. An overrun adds a coral arc around it. Mirrors the entered amounts live.
+/// The welcome screen's sample ring: what is left of the income once charges (amber) and
+/// savings (mint) are taken. An overrun adds a coral arc around it.
 struct OnboardingBudgetRing: View {
     let income: Decimal
     let charges: Decimal
     let savings: Decimal
     let currency: SupportedCurrency
-    /// Centre sub-line ("CHF · pour l'instant", "CHF").
+    /// Centre sub-line, the currency code when nil.
     var subtitle: String?
-    /// The welcome sample draws itself in once; the steps' ring follows the typed amounts.
+    /// Draws the ring in once on appear, as the welcome sample does.
     var drawsIn = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -118,93 +118,64 @@ struct OnboardingBudgetRing: View {
     }
 }
 
-/// Legend tile under the ring: a dot and a label ("● Charges 3'021.50").
-struct OnboardingRingLegendTile: View {
-    let color: Color
-    let label: String
-    var amount: String?
-
-    var body: some View {
-        HStack(spacing: DesignTokens.Spacing.tightGap) {
-            Circle().fill(color)
-                .frame(width: DesignTokens.ChipMetrics.stateDotSize, height: DesignTokens.ChipMetrics.stateDotSize)
-            Text(label)
-            if let amount { Text(amount).monospacedDigit() }
-        }
-        .font(PulpeTypography.metricLabelBold)
-        .foregroundStyle(Color.heroInk)
-        .padding(.horizontal, DesignTokens.Spacing.md)
-        .frame(minHeight: DesignTokens.FrameHeight.chip)
-        .background(Color.heroTile, in: Capsule())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Ring of a step with its legend tiles, driven by the onboarding state. A tile names an
-/// outflow the step is filling, always with its amount; what is left is the ring centre's job.
+/// The top of the charges, savings and preview steps: the month's hero as the budget will show it
+/// (V2 « Onboarding · Charges »), the figure left to spend highlighted, its label, then the two-tone
+/// gauge. Charges past the income turn it to the short month's ochre figure under « À combler ».
 struct OnboardingBudgetZone: View {
-    enum Legend { case none, charges, savings }
-
     let state: OnboardingState
-    var legend: Legend = .none
-    var subtitle: String?
+    /// Written by hand over the figure (« chaque mois » on the preview).
+    var note: String?
 
-    @Environment(\.foldsOnboardingRing) private var foldsRing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var available: Decimal { state.availableToSpend }
+    private var isShort: Bool { available.isNegativeAtCent }
 
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            if foldsRing {
-                OnboardingAvailableBand(state: state)
-            } else {
-                OnboardingBudgetRing(
-                    income: state.totalIncome,
-                    charges: state.totalCharges,
-                    savings: state.totalSavings,
-                    currency: state.currency,
-                    subtitle: subtitle
-                )
-            }
-            if legend != .none {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    OnboardingRingLegendTile(
-                        color: .heroAccentCaution,
-                        label: AppLocale.string("Charges"),
-                        amount: state.totalCharges.asAmount(for: state.currency)
-                    )
-                    if legend == .savings {
-                        OnboardingRingLegendTile(
-                            color: .heroAccentPositive,
-                            label: AppLocale.string("Épargne"),
-                            amount: state.totalSavings.asAmount(for: state.currency)
-                        )
-                    }
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            figure
+            Text(isShort ? "À combler" : "Disponible à dépenser")
+                .font(PulpeTypography.subheadline)
+                .foregroundStyle(Color.textSecondary)
+            AvailableSplit(
+                expenses: state.totalCharges,
+                savings: state.totalSavings,
+                available: available,
+                currency: state.currency,
+                expensesLabel: AppLocale.string("Charges")
+            )
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(DesignTokens.Animation.smoothEaseInOut, value: available)
+    }
+
+    /// Same placement as the month's note: leaning over the figure's top right, on its own line
+    /// at accessibility sizes where the figure fills the row.
+    @ViewBuilder
+    private var figure: some View {
+        let amount = HeroAmount(
+            amount: available,
+            currency: state.currency,
+            isHighlighted: true,
+            accessibilityIdentifier: "onboardingHeroAmount"
+        )
+        if let note, !isShort {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
+                    HandNote(text: note)
+                    amount
                 }
+            } else {
+                amount
+                    .overlay(alignment: .topTrailing) {
+                        HandNote(text: note, showsArrow: true)
+                            .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
+                            .offset(y: -DesignTokens.HandMarks.noteLift)
+                    }
             }
+        } else {
+            amount
         }
     }
-}
-
-/// What the ring says, on one line: the zone of a short screen, where the ring and the card's
-/// rows don't both fit.
-struct OnboardingAvailableBand: View {
-    let state: OnboardingState
-
-    var body: some View {
-        let available = state.availableToSpend
-        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-            Text(available < 0 ? AppLocale.string("Il manque") : AppLocale.string("Disponible"))
-                .font(PulpeTypography.detailLabel)
-                .foregroundStyle(Color.heroInk.opacity(DesignTokens.Opacity.overlay))
-            Text(available.magnitude.asCurrency(state.currency))
-                .font(PulpeTypography.rowAmount)
-                .foregroundStyle(Color.heroInk)
-                .contentTransition(.numericText())
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension EnvironmentValues {
-    /// Set by `OnboardingStepView` on a step shorter than `DesignTokens.Entry.ringZoneMinHeight`.
-    @Entry var foldsOnboardingRing = false
 }

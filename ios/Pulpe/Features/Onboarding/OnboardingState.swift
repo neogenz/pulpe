@@ -288,7 +288,7 @@ final class OnboardingState {
         isMovingForward = true
         if next == .budgetPreview, needsPinBeforePreview {
             // The PIN cover rises over the preview as it arrives: sliding the step under it
-            // too would run two motions at once and tear the forest zone mid-slide.
+            // too would run two motions at once and tear the page mid-slide.
             currentStep = next
         } else {
             withAnimation(PulpeAnimations.stepTransition) {

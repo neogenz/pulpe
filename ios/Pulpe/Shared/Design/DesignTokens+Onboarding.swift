@@ -10,20 +10,13 @@ extension DesignTokens {
         static let ringStroke: CGFloat = 14
         /// Clear space between two ring segments, cap to cap.
         static let ringSegmentGap: CGFloat = 5
-        /// Below this step height (iPhone SE, open iPhone Duo) the ring zone would leave the card
-        /// too short for its form, so the ring steps and the budget preview keep the one-line
-        /// summary instead.
-        static let ringZoneMinHeight: CGFloat = 700
         /// Overflow arc around the ring on "À combler".
         static let ringOverflowGap: CGFloat = 12
         static let ringOverflowStroke: CGFloat = 6
         /// Segment of the step progress bar.
-        static let progressSegmentHeight: CGFloat = 4
-        /// Amount box beside a label (V2 `onb-amt`).
-        static let amountBoxHeight: CGFloat = 38
-        static let amountBoxRadius: CGFloat = 10
-        /// Main amount field of the income step (V2 `amt-lg`).
-        static let amountFieldHeight: CGFloat = 64
+        static let progressSegmentHeight: CGFloat = 5
+        /// Grey disc leading a step's amount row (V2 `icon-disc sm`).
+        static let rowIconDisc: CGFloat = 28
         /// Round icon disc of a status screen or sheet header.
         static let iconDisc: CGFloat = 52
         /// Width cap of a full-screen entry column: on a wide screen (the open iPhone Duo) the
@@ -46,8 +39,16 @@ extension DesignTokens {
 extension PulpeTypography {
     /// Question of an onboarding card (V2 `cz h1`): Poppins 800 26.
     static let entryTitle = Font.custom("Poppins-ExtraBold", size: 26, relativeTo: .title)
-    /// Live greeting in the zone (V2): Poppins 800 56.
-    static let entryGreeting = Font.custom("Poppins-ExtraBold", size: 56, relativeTo: .largeTitle)
     /// Amount inside the ring (V2): Poppins 800 32.
     static let ringAmount = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .title).monospacedDigit()
+}
+
+extension DesignTokens.Control {
+    /// Caret beside a page's typed figure, at the month's size (V2 `.sx-caret`).
+    static let pageCaretHeight: CGFloat = 50
+}
+
+extension PulpeTypography {
+    /// « 0 » of an empty amount in a step's row (V2 `onb-amt.ph`): Poppins 500 17.
+    static let amountPlaceholder = Font.custom("Poppins-Medium", size: 17, relativeTo: .body)
 }

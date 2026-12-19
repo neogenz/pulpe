@@ -43,8 +43,8 @@ extension View {
                 if showsKeyboardDismiss {
                     Button {
                         focus.wrappedValue = nil
-                        // Fields with their own internal focus (e.g. `CurrencyField`)
-                        // are not in `focus`: resign whatever holds the keyboard.
+                        // A field with its own internal focus is not in `focus`: resign
+                        // whatever holds the keyboard.
                         UIApplication.shared.sendAction(
                             #selector(UIResponder.resignFirstResponder),
                             to: nil,

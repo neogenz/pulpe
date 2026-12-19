@@ -5,14 +5,20 @@ import SwiftUI
 struct HandNote: View {
     let text: String
     var showsArrow = false
+    /// The arrow hangs from the note's start instead of its end, to point back at what precedes it.
+    var arrowLeads = false
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: -DesignTokens.HandMarks.noteArrowOverlap) {
+        VStack(alignment: arrowLeads ? .leading : .trailing, spacing: -DesignTokens.HandMarks.noteArrowOverlap) {
             Text(text)
                 .font(PulpeTypography.handNote)
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
                 .rotationEffect(DesignTokens.HandMarks.noteTilt, anchor: .bottomTrailing)
+                .padding(
+                    .leading,
+                    arrowLeads && showsArrow ? DesignTokens.HandMarks.noteLeadingTextInset : DesignTokens.Spacing.none
+                )
             if showsArrow {
                 HandNoteArrow()
                     .stroke(
@@ -25,7 +31,10 @@ struct HandNote: View {
                         width: DesignTokens.HandMarks.noteArrowSize.width,
                         height: DesignTokens.HandMarks.noteArrowSize.height
                     )
-                    .padding(.trailing, DesignTokens.HandMarks.noteArrowTrailingInset)
+                    .padding(
+                        .trailing,
+                        arrowLeads ? DesignTokens.Spacing.none : DesignTokens.HandMarks.noteArrowTrailingInset
+                    )
                     .accessibilityHidden(true)
             }
         }

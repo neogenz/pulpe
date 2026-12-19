@@ -19,7 +19,7 @@ struct ChargesStep: View {
                 Ce qui part chaque mois, quoi qu'il arrive. Laisse vide ce qui ne te concerne pas.
                 """),
             onNext: { state.nextStep() },
-            zone: { OnboardingBudgetZone(state: state, legend: .charges) },
+            zone: { OnboardingBudgetZone(state: state) },
             content: {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     OnboardingSectionHeader(title: AppLocale.string("Logement")) {
@@ -47,6 +47,7 @@ struct ChargesStep: View {
                         Text("Abonnement, essence, mensualité de crédit.")
                             .font(PulpeTypography.caption)
                             .foregroundStyle(Color.textSecondary)
+                            .padding(.horizontal, DesignTokens.Spacing.lg)
                     }
 
                     suggestionsSection

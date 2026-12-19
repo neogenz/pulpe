@@ -20,6 +20,10 @@ extension DesignTokens {
         static let noteArrowTrailingInset: CGFloat = 36
         /// The arrow's tail tucks under the note's last letters.
         static let noteArrowOverlap: CGFloat = 2
+        /// A note whose arrow points back to what was just typed (« enchanté » after the first
+        /// name) starts its text this far into the arrow's box, and its arrow this far past the text.
+        static let noteLeadingTextInset: CGFloat = 25
+        static let noteLeadingGap: CGFloat = 10
     }
 
     /// The highlighter pass behind a figure, in fractions of the font size (V2 `.mk`).

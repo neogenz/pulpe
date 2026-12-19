@@ -5,7 +5,6 @@ struct OnboardingFlow: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
     @State private var state: OnboardingState
     @State private var showPinSetup = false
     @State private var showExitConfirmation = false
@@ -43,17 +42,13 @@ struct OnboardingFlow: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // Forest behind the step slide: the zone of every step is forest.
-                // The top bar sits on it, where each step's zone gradient starts.
-                Color.heroSurfaceTop
+                Color.appBackground
                     .ignoresSafeArea()
-                    .environment(\.colorScheme, .dark)
 
                 VStack(spacing: 0) {
                     if state.currentStep.showProgressBar {
-                        OnboardingTopBar(state: state, onBack: goBack, sheetColorScheme: colorScheme)
+                        OnboardingTopBar(state: state, onBack: goBack)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
-                            .environment(\.colorScheme, .dark)
                             .transition(.opacity)
                     }
                     // Step content — no TabView so swipe is impossible

@@ -3,26 +3,29 @@ import SwiftUI
 /// Eyebrow + content block of an onboarding step ("Logement", "Suggestions", "Mes prévisions").
 struct OnboardingSectionHeader<Content: View>: View {
     let title: String
+    /// A title over a card lines up with the card's text (V2 `ghead`); one over loose chips does not (V2 `lbl`).
+    var titleOverCard = true
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.tightGap) {
             Text(title)
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.captionSemibold)
                 .foregroundStyle(Color.textSecondary)
+                .padding(.horizontal, titleOverCard ? DesignTokens.Spacing.lg : DesignTokens.Spacing.none)
                 .accessibilityAddTraits(.isHeader)
             content()
         }
     }
 }
 
-/// Label on the left, amount box on the right (V2 `onb-amt`): one fixed charge or saving of a step.
+/// Label on the left, amount on the right with no frame around it: one fixed charge or saving
+/// of a step (V2 `onb-amt`). The whole row focuses the amount; the green caret marks it.
 struct OnboardingAmountRow: View {
     let label: String
     var systemImage: String?
     @Binding var value: Decimal?
     let currency: SupportedCurrency
-    var hint: String?
 
     @State private var text = ""
     @FocusState private var isFocused: Bool
@@ -30,34 +33,27 @@ struct OnboardingAmountRow: View {
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             if let systemImage {
-                RowIcon(systemName: systemImage, tint: Color.textSecondary)
+                OnboardingRowIcon(systemName: systemImage)
             }
             Text(label)
                 .font(PulpeTypography.rowTitleRegular)
                 .foregroundStyle(Color.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("0.00", text: $text)
+            TextField("", text: $text, prompt: Text(verbatim: "0")
+                .font(PulpeTypography.amountPlaceholder)
+                .foregroundStyle(Color.textTertiary))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .font(PulpeTypography.rowAmount)
+                .font(PulpeTypography.subtitleFigure)
+                .foregroundStyle(Color.textPrimary)
+                .tint(Color.pulpePrimary)
                 .focused($isFocused)
-                .padding(.horizontal, DesignTokens.Spacing.md)
-                .frame(
-                    minWidth: DesignTokens.Control.inlineAmountFieldMinWidth,
-                    maxWidth: DesignTokens.Control.inlineAmountFieldMinWidth
-                )
-                .frame(height: DesignTokens.Entry.amountBoxHeight)
-                .background(Color.appBackground, in: .rect(cornerRadius: DesignTokens.Entry.amountBoxRadius))
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.Entry.amountBoxRadius)
-                        .strokeBorder(
-                            isFocused ? Color.pulpePrimary : Color.outline,
-                            lineWidth: isFocused ? DesignTokens.Control.inputFocusBorder : DesignTokens.BorderWidth.thin
-                        )
-                }
+                .fixedSize()
                 .accessibilityLabel(label)
         }
         .frame(minHeight: DesignTokens.ListRow.formRowHeight)
+        .contentShape(.interaction, Rectangle())
+        .onTapGesture { isFocused = true }
         .onAppear { text = displayed(value) }
         .onChange(of: text) { _, newValue in value = newValue.parsedAsAmount }
         .onChange(of: value) { _, newValue in
@@ -89,11 +85,27 @@ struct OnboardingAddLink: View {
                 Image(systemName: "plus")
                 Text(title)
             }
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.buttonPrimary)
             .foregroundStyle(Color.pulpePrimary)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
         .plainPressedButtonStyle()
+    }
+}
+
+/// Grey disc leading a step's amount row (V2 `icon-disc sm`): smaller and quieter than `RowIcon`.
+struct OnboardingRowIcon: View {
+    let systemName: String
+    var tint = Color.textSecondary
+    var background = Color.sunk
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(PulpeTypography.caption)
+            .foregroundStyle(tint)
+            .frame(width: DesignTokens.Entry.rowIconDisc, height: DesignTokens.Entry.rowIconDisc)
+            .background(background, in: Circle())
+            .accessibilityHidden(true)
     }
 }

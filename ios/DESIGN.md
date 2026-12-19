@@ -428,9 +428,10 @@ families around them.
 
 ### Inputs
 
-- **Input (`FormTextField`, `AuthTextField`, `CurrencyField`):** `surface` fill, 14pt radius, 1pt `outline` border, 50pt minimum height, 17pt text; focused = 2pt `pulpePrimary` border. Optional label above (13pt semibold ink2). Tapping anywhere on the field focuses it via `.contentShape(.interaction, Rectangle())` + `onTapGesture`.
+- **An amount never has a frame.** One amount to type is a large figure (`HeroAmountField`); several are bare rows, the label on the left and the figure on the right (`OnboardingAmountRow`, the account rows of « Comparer avec mes comptes », the simulator's month row). The green caret, a grey zero as placeholder and the VoiceOver label carry the field, the reconciliation rows add the error colour, and a tap anywhere on the row focuses it.
+- **A text field keeps its frame (`FormTextField`, `AuthTextField`):** `surface` fill, 14pt radius, 1pt `outline` border, 50pt minimum height, 17pt text; focused = 2pt `pulpePrimary` border. Optional label above (13pt semibold ink2). Tapping anywhere on the field focuses it via `.contentShape(.interaction, Rectangle())` + `onTapGesture`.
 - **Form Card (`FormCard`):** white, 18pt radius, 1pt `outlineVariant` border, 52pt rows (`ListRow.formRowHeight`) separated by `FormRowDivider`.
-- **Hero Amount Field (`HeroAmountField`):** Custom amount input with display amount logic.
+- **Hero Amount Field (`HeroAmountField`):** the typed figure in ink, the currency as a suffix, a caption under it. `.sheet` centres it at the sheet's size; `.page` sets it at the month's size (Poppins 800 60) on the page's leading edge, as on the income step.
 
 ### V2 building blocks
 

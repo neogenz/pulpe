@@ -172,8 +172,6 @@ enum DesignTokens {
         static let secondary: Double = 0.2
         /// Glow effects, shadows
         static let glow: Double = 0.25
-        /// Outline-pill stroke (slightly above secondary 0.2 for hairline pill borders)
-        static let outlinePill: Double = 0.22
         /// Strong accents, selected states
         static let strong: Double = 0.3
         /// Onboarding progress indicator — completed-segment track fill

@@ -322,6 +322,29 @@
         }
       }
     },
+    "Ces montants deviennent ton modèle : chaque nouveau mois repart de là." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Beträge werden deine Vorlage: Jeder neue Monat startet von hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These amounts become your template: every new month starts from here."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi importi diventano il tuo modello: ogni nuovo mese riparte da qui."
+          }
+        }
+      }
+    },
     "Cet argent compte-t-il déjà dans ton budget ?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -615,6 +638,29 @@
         }
       }
     },
+    "enchanté" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "freut mich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nice to meet you"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "piacere"
+          }
+        }
+      }
+    },
     "Essence · hier" : {
       "localizations" : {
         "de" : {
@@ -840,6 +886,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Giorno %lld di %lld"
+          }
+        }
+      }
+    },
+    "Le + vert, sur chaque écran." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das grüne +, auf jedem Bildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The green +, on every screen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il + verde, su ogni schermata."
           }
         }
       }
@@ -1285,28 +1354,6 @@
         }
       }
     },
-    "Ouvrir mon mois" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meinen Monat öffnen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open my month"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri il mio mese"
-          }
-        }
-      }
-    },
     "Patrimoine" : {
       "localizations" : {
         "de" : {
@@ -1558,6 +1605,213 @@
         }
       }
     },
+    "Tes charges dépassent tes revenus. Les baisser de %@ suffit à tout faire tenir." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Fixkosten übersteigen dein Einkommen. Mit %@ weniger passt alles."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your fixed costs exceed your income. Lowering them by %@ is enough to make everything fit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le tue spese fisse superano le entrate. Abbassarle di %@ basta per far stare tutto."
+          }
+        }
+      }
+    },
+    "Tes montants seront chiffrés : personne d'autre ne les voit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Beträge werden verschlüsselt: Niemand sonst sieht sie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your amounts will be encrypted: nobody else sees them."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi importi saranno cifrati: nessun altro li vede."
+          }
+        }
+      }
+    },
+    "Ton budget respire, %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget hat Luft, %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget has room to breathe, %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget respira, %@."
+          }
+        }
+      }
+    },
+    "Ton budget respire." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget hat Luft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget has room to breathe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget respira."
+          }
+        }
+      }
+    },
+    "Ton budget reste juste avec **deux gestes**." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget bleibt mit **zwei Handgriffen** genau."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget stays accurate with **two habits**."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget resta preciso con **due gesti**."
+          }
+        }
+      }
+    },
+    "Ton budget tient debout, %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget steht, %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget holds up, %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget sta in piedi, %@."
+          }
+        }
+      }
+    },
+    "Ton budget tient debout." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget steht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget holds up."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget sta in piedi."
+          }
+        }
+      }
+    },
+    "Ton disponible sur l'écran verrouillé." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Verfügbares auf dem Sperrbildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's available, on your Lock Screen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo disponibile sulla schermata di blocco."
+          }
+        }
+      }
+    },
+    "Touche le rond quand c'est sur ton compte." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf den Kreis, sobald es auf deinem Konto ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the circle once it shows on your account."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca il cerchio quando compare sul tuo conto."
+          }
+        }
+      }
+    },
     "Tu es **pile sur ton plan**." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1581,6 +1835,29 @@
         }
       }
     },
+    "Tu pourras le relier à un objectif plus tard." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es später mit einem Ziel verknüpfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can link it to a goal later."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrai collegarlo a un obiettivo più tardi."
+          }
+        }
+      }
+    },
     "Tu vois cette dépense dans l'app de ta banque ?" : {
       "localizations" : {
         "de" : {
@@ -1599,6 +1876,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vedi questa spesa nell'app della tua banca?"
+          }
+        }
+      }
+    },
+    "Tu vois où tu en es, %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt weisst du, wo du stehst, %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now you know where you stand, %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora sai a che punto sei, %@."
+          }
+        }
+      }
+    },
+    "Tu vois où tu en es." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt weisst du, wo du stehst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now you know where you stand."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora sai a che punto sei."
           }
         }
       }
@@ -4907,28 +5230,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, mese corrente"
-          }
-        }
-      }
-    },
-    "%@, requis" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, erforderlich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, required"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, obbligatorio"
           }
         }
       }
@@ -8740,28 +9041,6 @@
         }
       }
     },
-    "Belle marge pour le mois. Tu pourras affiner plus tard." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schöner Spielraum für den Monat. Du kannst später feinjustieren."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nice margin for the month. You can fine-tune later."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un bel margine per il mese. Potrai perfezionare più tardi."
-          }
-        }
-      }
-    },
     "Bien joué ! Passe sur « Tout voir » pour revoir tes prévisions." : {
       "localizations" : {
         "de" : {
@@ -9124,28 +9403,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questo mese è a posto"
-          }
-        }
-      }
-    },
-    "C'est équilibré mais serré. Tu pourras affiner plus tard." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es ist ausgeglichen, aber knapp. Du kannst später feinjustieren."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It's balanced but tight. You can fine-tune later."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È in equilibrio ma stretto. Potrai perfezionare più tardi."
           }
         }
       }
@@ -18636,28 +18893,6 @@
         }
       }
     },
-    "Montant en %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Betrag in %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amount in %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importo in %@"
-          }
-        }
-      }
-    },
     "Montant masqué" : {
       "localizations" : {
         "de" : {
@@ -26292,72 +26527,6 @@
         }
       }
     },
-    "Ton budget est une prévision. Voici comment le garder juste." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Budget ist eine Planung. So hältst du es aktuell."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your budget is a forecast. Here's how to keep it accurate."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo budget è una previsione. Ecco come mantenerlo giusto."
-          }
-        }
-      }
-    },
-    "Ton budget respire" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Budget hat Luft"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your budget has room to breathe"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo budget respira"
-          }
-        }
-      }
-    },
-    "Ton budget tient debout" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Budget steht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your budget holds up"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo budget sta in piedi"
-          }
-        }
-      }
-    },
     "Ton budget « %@ » couvrira du %@%@" : {
       "localizations" : {
         "de" : {
@@ -27528,28 +27697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avrai qualche secondo per annullare."
-          }
-        }
-      }
-    },
-    "Tu comptes en francs ou en euros ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechnest du in Franken oder Euro?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do you count in francs or euros?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conti in franchi o in euro?"
           }
         }
       }
@@ -40699,29 +40846,6 @@
         }
       }
     },
-    "Le + vert, sur chaque écran. Dis dans quelle prévision ça tombe, ou que c'est un imprévu." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The green +, on every screen. Say which forecast it falls under, or that it's unexpected."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das grüne +, auf jedem Bildschirm. Sag, in welche Planung es fällt, oder dass es unvorhergesehen ist."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il + verde, su ogni schermata. Dì in quale previsione rientra, o che è un imprevisto."
-          }
-        }
-      }
-    },
     "Pointe ce qui est passé" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -40741,52 +40865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spunta ciò che è passato"
-          }
-        }
-      }
-    },
-    "Quand la dépense apparaît sur ton compte, touche le rond. Ton disponible reste juste." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When the expense shows up on your account, tap the circle. Your available amount stays right."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn die Ausgabe auf deinem Konto erscheint, tippe auf den Kreis. Dein Verfügbares bleibt korrekt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando la spesa compare sul tuo conto, tocca il cerchio. Il tuo disponibile resta giusto."
-          }
-        }
-      }
-    },
-    "Le widget d'écran verrouillé montre ton disponible sans ouvrir l'app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The lock screen widget shows your available amount without opening the app."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Sperrbildschirm-Widget zeigt dein Verfügbares, ohne die App zu öffnen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il widget della schermata di blocco mostra il tuo disponibile senza aprire l'app."
           }
         }
       }
@@ -41021,29 +41099,6 @@
         }
       }
     },
-    "Ces montants deviennent ton modèle de mois : chaque nouveau mois repart de là, et tu les changes quand tu veux." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These amounts become your month template: every new month starts from here, and you can change them whenever you like."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Beträge werden zu deiner Monatsvorlage: Jeder neue Monat startet hier, und du kannst sie jederzeit ändern."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questi importi diventano il tuo modello di mese: ogni nuovo mese riparte da qui e puoi cambiarli quando vuoi."
-          }
-        }
-      }
-    },
     "%@ · %@ prévus" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41063,29 +41118,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %@ previsti"
-          }
-        }
-      }
-    },
-    "%@ · à dépenser" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · to spend"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · zum Ausgeben"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · da spendere"
           }
         }
       }
@@ -41412,75 +41444,6 @@
         }
       }
     },
-    "Enchanté," : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nice to meet you,"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Freut mich,"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Piacere,"
-          }
-        }
-      }
-    },
-    "toi" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "you"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "dich"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "te"
-          }
-        }
-      }
-    },
-    "Dans 2 minutes, ton budget est prêt." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In 2 minutes, your budget is ready."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In 2 Minuten ist dein Budget fertig."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tra 2 minuti il tuo budget è pronto."
-          }
-        }
-      }
-    },
     "Ton salaire net, ce qui arrive sur ton compte." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41500,52 +41463,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo stipendio netto, ciò che arriva sul tuo conto."
-          }
-        }
-      }
-    },
-    "%@ · pour l'instant" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · so far"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · bisher"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · per ora"
-          }
-        }
-      }
-    },
-    "Chaque charge et chaque épargne va le réduire." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each charge and each saving will reduce it."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jede Ausgabe und jede Ersparnis verringert es."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni spesa e ogni risparmio lo ridurrà."
           }
         }
       }
@@ -41619,75 +41536,6 @@
         }
       }
     },
-    "Salut %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hi %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hallo %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciao %@."
-          }
-        }
-      }
-    },
-    "Salut." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hi."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hallo."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciao."
-          }
-        }
-      }
-    },
-    "Tes montants restent privés : personne d'autre ne les voit, pas même moi." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your amounts stay private: nobody else sees them, not even me."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Beträge bleiben privat: Niemand sonst sieht sie, nicht einmal ich."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I tuoi importi restano privati: nessun altro li vede, nemmeno io."
-          }
-        }
-      }
-    },
     "Cet email est déjà utilisé. Tu as peut-être déjà un compte ?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41730,29 +41578,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Accedi con questa email"
-          }
-        }
-      }
-    },
-    "Ce que tu veux garder chaque mois. Tu pourras le relier à un objectif plus tard." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What you want to set aside every month. You can link it to a goal later."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was du jeden Monat zurücklegen willst. Du kannst es später mit einem Ziel verknüpfen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciò che vuoi mettere da parte ogni mese. Potrai collegarlo a un obiettivo più tardi."
           }
         }
       }
@@ -42029,52 +41854,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Email o password errata. Controllale, o scegli una nuova password."
-          }
-        }
-      }
-    },
-    "Francs · CHF" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Francs · CHF"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Franken · CHF"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Franchi · CHF"
-          }
-        }
-      }
-    },
-    "Euros · EUR" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Euros · EUR"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Euro · EUR"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Euro · EUR"
           }
         }
       }
@@ -44655,122 +44434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mancano"
-          }
-        }
-      }
-    },
-    "%@ par mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ par mois"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ per month"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pro Monat"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ al mese"
-          }
-        }
-      }
-    },
-    "Ton mois ne tient pas encore" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ton mois ne tient pas encore"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your month doesn't add up yet"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Monat geht noch nicht auf"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo mese non torna ancora"
-          }
-        }
-      }
-    },
-    "Tes charges dépassent tes revenus. Touche-les pour les ajuster." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes charges dépassent tes revenus. Touche-les pour les ajuster."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your fixed costs exceed your income. Tap them to adjust."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Fixkosten übersteigen dein Einkommen. Tippe darauf, um sie anzupassen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le tue spese fisse superano le entrate. Toccale per modificarle."
-          }
-        }
-      }
-    },
-    "Baisse ton épargne de %@ et tout tient." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Baisse ton épargne de %@ et tout tient."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lower your savings by %@ and it all adds up."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senke dein Sparen um %@ und alles geht auf."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riduci il risparmio di %@ e tutto torna."
           }
         }
       }

@@ -15,12 +15,9 @@ struct SavingsStep: View {
             step: .savings,
             state: state,
             canProceed: true,
-            subtitle: AppLocale.string("""
-                Ce que tu veux garder chaque mois. Tu pourras le relier à un objectif \
-                plus tard.
-                """),
+            subtitle: AppLocale.string("Tu pourras le relier à un objectif plus tard."),
             onNext: { state.nextStep() },
-            zone: { OnboardingBudgetZone(state: state, legend: .savings) },
+            zone: { OnboardingBudgetZone(state: state) },
             content: {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     suggestionsSection

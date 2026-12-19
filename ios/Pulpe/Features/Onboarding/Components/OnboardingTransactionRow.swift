@@ -12,13 +12,22 @@ struct OnboardingTransactionRow: View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Button(action: onEdit) {
                 HStack(spacing: DesignTokens.Spacing.md) {
-                    RowIcon(systemName: transaction.type.icon, tint: transaction.type.color)
+                    // Charges sit on the same grey disc as the fixed ones above them (V2 « Onboarding · Charges »).
+                    if transaction.type == .expense {
+                        OnboardingRowIcon(systemName: transaction.type.icon)
+                    } else {
+                        OnboardingRowIcon(
+                            systemName: transaction.type.icon,
+                            tint: transaction.type.color,
+                            background: transaction.type.color.opacity(DesignTokens.Opacity.accent)
+                        )
+                    }
                     Text(transaction.name)
                         .font(PulpeTypography.rowTitleRegular)
                         .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(transaction.amount.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
+                        .font(PulpeTypography.subtitleFigure)
                         .foregroundStyle(Color.textPrimary)
                 }
                 .frame(minHeight: DesignTokens.ListRow.formRowHeight)

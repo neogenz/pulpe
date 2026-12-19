@@ -16,10 +16,6 @@ struct GoalPlanSimEditRow: View {
 
     @FocusState private var isFocused: Bool
 
-    private var fieldShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm, style: .continuous)
-    }
-
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
@@ -53,11 +49,8 @@ struct GoalPlanSimEditRow: View {
         }
     }
 
-    /// What tells an iOS reader a number is editable is a shape around it, so the
-    /// field keeps its box — but tight to the value and outlined, where it used to
-    /// be a slab with vertical padding on top of its own tap target and a plain
-    /// body number rattling inside. The content leads, the box supports, and the
-    /// outline turns accent on focus.
+    /// The amount stands bare, like every amount of the app: the green caret and the keyboard
+    /// say it is being edited, and the whole row's height is its tap target.
     private func amountEditor(width: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
             TextField("", value: $amount, format: .number.precision(.fractionLength(0...2)))
@@ -65,6 +58,7 @@ struct GoalPlanSimEditRow: View {
                 .multilineTextAlignment(.trailing)
                 .font(PulpeTypography.amountCard)
                 .monospacedDigit()
+                .tint(Color.pulpePrimary)
                 .focused($isFocused)
                 .frame(width: width)
                 .frame(maxWidth: width == nil ? .infinity : nil)
@@ -78,14 +72,7 @@ struct GoalPlanSimEditRow: View {
                 .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: width == nil ? .infinity : nil)
-        .padding(.horizontal, DesignTokens.Spacing.sm)
-        .background(Color.surfaceContainerHigh, in: fieldShape)
-        .overlay {
-            fieldShape.strokeBorder(
-                isFocused ? Color.pulpePrimary : Color.outlineVariant,
-                lineWidth: isFocused ? DesignTokens.BorderWidth.medium : DesignTokens.BorderWidth.hairline
-            )
-        }
-        .animation(DesignTokens.Animation.quickEaseInOut, value: isFocused)
+        .contentShape(.interaction, Rectangle())
+        .onTapGesture { isFocused = true }
     }
 }
