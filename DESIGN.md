@@ -105,7 +105,7 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 **The Anxiety Red Rule.** Red never represents a spending category or local budget overrun. The red family is reserved for a global deficit hero and for genuine error or irreversible-action feedback. Lines, rows, transactions, pills, and labels for expenses use **amber**, never red. _Le rouge n'est pas punitif_ — quoting our own design doctrine.
 
-**The Two-Zone Rule.** Every screen with a hero is split. The **emotion zone** at the top is a deep, constant brand surface; the financial state is read in the verdict sentence, one chip and the chart accent — never in the color of the surface itself. The **content zone** below is neutral warm and ruthlessly readable. Implementation differs per platform (surface hex, corner radius, boundary shadow) but the conceptual split is universal. See platform docs for values.
+**The Two-Zone Rule.** Every screen with a hero is split. The **emotion zone** at the top is a deep, constant brand surface; the financial state is read in the verdict sentence, one chip and the chart accent — never in the color of the surface itself. The **content zone** below is neutral warm and ruthlessly readable. Implementation differs per platform (surface hex, corner radius, boundary shadow) but the conceptual split is universal, except on the native apps: since the « feutre hybride » direction iOS and Android draw their heroes flat on the paper, with no zone and no card, and the state still shows only in the figure's ink and its sentence. See platform docs for values.
 
 ## Typography
 

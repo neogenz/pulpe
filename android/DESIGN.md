@@ -15,9 +15,9 @@ artistique rather than fighting it.
 
 The split is deliberate, and it is where most of the design judgment lives:
 
-|          | Comes from Paper                                                                                                                                       | Built in `src/ui/`                                                                              |
+|          | Comes from Paper                                                                                                                                       | Built in `src/core/ui/`                                                                         |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| **What** | Buttons, text fields, dialogs, snackbars, switches, list rows, the tab bar                                                                             | The hero, amount displays, kind tags, chips, budget line rows, the numpad                       |
+| **What** | Buttons, text fields, snackbars, switches, list rows, the tab bar                                                                                      | The figure, the hand marks, the highlight, ledger cards, budget line rows, the pin pad          |
 | **Why**  | Neutral chrome. Android users already know these; a hand-rolled text field only ever loses to the platform one on focus states, a11y and IME behaviour | Pulpe's signatures. These are what makes the app read as Pulpe rather than as a Material sample |
 
 The failure mode to avoid is the inverse of the usual one: not "we reinvented a button", but
@@ -29,22 +29,23 @@ Paper's primitives where useful.
 
 ## Pulpe's grammar, Android's idioms
 
-Parity with iOS stops where the platform starts. What the root doc and `ios/DESIGN.md` call
-Pulpe — the palette, the two zones, the hero's figure, tiles and verdict, the ledger card and
-its discs, the pointing circle, Poppins on titles and figures, the voice — is drawn the same here. How a
-screen is _operated_ is Android's, never a copy of UIKit:
+The palette, the voice and the boards' composition (paper, Poppins figures, rows in a card, tinted
+pills, centred alerts, ink controls) are drawn the same here as on iOS. How a screen is _operated_ is
+Android's, never a copy of UIKit:
 
-| iOS does                                                         | Android does                                                                                                         |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The main act as a button in the content, `+` in a navigation bar | A FAB, always a plain plus, its name in the accessibility label                                                      |
-| A chevron at the end of a row that opens something               | A chevron where a board draws one (`hasChevron`): Mouvements, À pointer, « À faire »; the home's movements have none |
-| Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, `titleSmall` in the primary colour over settings                      |
-| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)                                             |
-| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives                                                           |
-| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                                                        |
+| iOS does                                                         | Android does                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| The main act as a button in the content, `+` in a navigation bar | A round FAB with no label, its name in the accessibility label                      |
+| Section titles and settings headers in small capitals            | Sentence case: Poppins Bold 21 over a section, grey 13 semibold over settings       |
+| `UIImpactFeedbackGenerator` palette                              | `View.performHapticFeedback` with Android's own constants (`haptics.ts`)            |
+| A leading swipe that reveals a button                            | A swipe that commits past its threshold, as Gmail archives (`SwipeToPoint`)         |
+| A paginated, looping card deck                                   | A horizontal pager, one page per operation, with its position                       |
+| A floating pill tab bar, a round back button                     | The Material navigation bar stuck to the bottom, Material's back arrow, system back |
+| A grabber on a sheet                                             | None: a sheet is not dragged (see « Form modals »)                                  |
 
 When a question is "how does iOS do it", the answer is a reference for _what_ the screen says,
-never for _how_ the hand gets there.
+never for _how_ the hand gets there. The date and month pickers, menus, the keyboard, the ripple, the
+48 dp target, the system text size and TalkBack stay the platform's.
 
 ## Color
 
@@ -63,8 +64,8 @@ Two Android-specific consequences:
   them from the export, keyed by color scheme.
 
 `FINANCIAL_COLORS.light.overBudget` is `#905800` rather than the root doc's `#A86800` seed —
-it is tuned to clear 4.5:1 on the onboarding preview's mint surface, the darkest background it
-lands on.
+it is tuned to clear 4.5:1 on the paper and on a white card, which `theme.spec.ts` holds in both
+themes.
 
 The canvas is the paper of the « feutre hybride » boards, `#F7F6F3` (`#121611` dark), the root
 doc's `app-background`. Cards sit on it in `surface` — white — with no outline and a radius of 22
@@ -73,21 +74,17 @@ on Paper's contained mode, whose `surfaceVariant` vanishes into the canvas. The 
 no role for (`accentWash`, `accentInk`, `sunk`, `overWash`, `coral`, `pointRing`, `ink3`, `line`,
 `line2`) are `V2_COLORS`, read through `useV2Colors()`.
 
-## Two zones
+## Flat heroes
 
-The Two-Zone Rule is `core/ui/hero.tsx`. Home, the budget list, budget detail and a savings goal
-open on a white hero card (`HeroZone`, radius `RADIUS.zone`) laid on the paper canvas, with the
-content (`ContentZone`) flat on the same canvas below it. The month's page and the home are the
-exceptions: no card and no zone at all, the figure sits flat on the paper (see « The month's top »
-and « The home »), and `HeroZone` stays for the screens whose redesign has not come yet. There is no coloured ground: the state
-shows in the ink of the figure and its verdict (`HERO_COLORS`: positive, caution, deficit), never
-in a background. Templates, the goal list and settings have no dominant state and stay on the
-canvas with `ScreenAppBar` / `TabHeader`.
-
-A hero is composed, never drawn: `HeroFigure` (eyebrow, Poppins figure, smaller currency on the
-same line), `HeroTile`, `HeroProgress`, `HeroVerdict` (one sentence, its accent the only place the
-state shows, optionally ending in a named link). The status bar follows the scheme on every route
-(`RouteStatusBar`).
+The Two-Zone Rule of the root doc stops at the native apps: there is no hero card, no zone and no
+coloured ground. Every screen opens on the paper, and its figure sits flat on it, large, in Poppins
+(`HeroAmount`, sized per role: home 78, month 60, balance 36). The state shows in the ink of the
+figure (ink, or ochre with a true minus when the month is short) and in one sentence, never in a
+background. `core/ui/hero.tsx` and `HeroZone` are gone, and `direction-rules.spec.ts` keeps them
+gone. `HERO_COLORS` survives as the name of the ink set (`ink`, `support`, `positive`, `caution`) that
+a figure and its captions read in. Templates, the goal list and settings have no dominant figure and
+stay on the paper under `ScreenAppBar` / `TabHeader`. The status bar follows the scheme on every
+route (`RouteStatusBar`).
 
 ## The home
 
@@ -99,7 +96,7 @@ sentence whose key words sit on the highlight (`HighlightedSentence`: the catalo
 the rhythm line, while forecasts are overrun or the month is short; a short month turns the figure
 ochre and offers « Couvrir avec mon épargne ». The chart runs edge to edge: an area under the real
 stroke, a dotted trend to the month's end, the dot with « aujourd'hui » in hand writing, the two
-dates under the corners; on the first day it is the dot and the dotted line alone. The state sentence and the rhythm sentence under it (« À ce rythme… ») are one block, like the iOS home: it goes whole while forecasts are overrun or the month is short. « À faire »
+dates under the corners; on the first day it is the dot and the dotted line alone. The state sentence and the rhythm sentence under it (« À ce rythme… ») are one block: it goes whole while forecasts are overrun or the month is short. « À faire »
 follows with its hand note and rows (overrun forecasts first, labels without sentences). The `+` is a
 round FAB without label, which « À pointer » and « Mouvements » carry too (`MonthAddFab`).
 
@@ -176,7 +173,7 @@ row opening on a 36dp disc (`IconDisc`) in the colour of its nature. A virtualiz
 same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — Poppins Bold 21
 title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
 
-On a budget, the pointing control (`PointCircle`) takes the disc's place, the same circle as iOS:
+On a budget, the pointing control (`PointCircle`) takes the disc's place:
 to point, an empty `pointRing` circle, never tinted by the row's nature, so it reads as a box to
 tick; pointed, the ring gives way to a hand-drawn tick alone (`HandTick`, in `handMark` ink, no
 ring and no disc), and the name keeps its ink, neither struck nor dimmed — the tick says it. The
@@ -254,6 +251,12 @@ tint of light: the canvas is `#121611`, a forest-tinted black rather than a neut
 accents lighten so they still clear contrast on it. Anything that reads a color must read it
 through the theme or through the scheme-keyed export — a hard-coded hex is a dark-mode bug
 that only shows up on someone else's phone.
+
+The nine `Sombre-*` boards fix what changes in the dark, and each of those values is a token of `V2_COLORS`:
+the highlight band is `#2E6B3C`, the hand tick and the curve are `#CFE8D6` (`handMark`), the area under a
+curve is `#1F3B27` (`chartArea`, `#D6F4CD` in light), the chosen segment of a picker lifts to `#4A4640`
+(`segmentOn`, white in light) and the cents of the Accueil figure take the secondary ink `#C4BCB3`.
+`theme.spec.ts` holds the contrast each of them keeps against the paper and the white card.
 
 ## Form modals
 
@@ -333,7 +336,7 @@ e-mail field ringed in the same red. Leaving the flow is a `ConfirmAlert`.
 
 Welcome, sign-in, the password's four screens, the code and the recovery key share one family. The
 welcome is a full forest (`EntryForest`: a vertical green gradient with a pale glow, drawn in Skia,
-`ENTRY_COLORS`), the only green ground of the app besides the hero: the leaf and « pulpe », the
+`ENTRY_COLORS`), the only green ground of the app: the leaf and « pulpe », the
 available ring on a 232 stage with three tilted stickers (a rent, a pointed merchant, « Montants
 chiffrés »), the title in Poppins ExtraBold 36 and the buttons as white pills (no Apple button
 here). Sign-in keeps only a forest header with a pale-disc back control (`DiscControl` tone
@@ -371,16 +374,44 @@ that screen in a `Modal`, with no animation: the maintenance wrench is a glyph l
 `FormModal` brings the scrim); « Nouveau mot de passe » and « Lien expiré » open from a mail link
 with nothing behind them, so they stay pages.
 
+## Screens drawn without a board
+
+Some screens have no board, and take the grammar of the ones that do rather than inventing one.
+Mon patrimoine and the detail of an asset use the flat `HeroAmount`, the paper, white cards with a
+hairline and the tinted-pill buttons; its sheets (Ajouter, Modifier, Noter un virement, the intro)
+are `FormModal`s and its deletion is a `ConfirmAlert`. The allocation chart is drawn in the
+brand's greens, the ink and coral, never in the income blue. « Suivi du budget » (`RealizedBalanceSheet`)
+is a flat figure on the sheet with a dots rail, a bridge line and white kind tiles. The step 2 of the
+comparison draws its matched rows with the hand tick. Tooltips are a `accentWash` card with a text
+action, and a route that fails to load is the neutral `PlaceholderScreen`. The income blue stays the
+colour of the income nature (`FINANCIAL_COLORS.income`) where an income is shown; no board draws one.
+
+## Accessibility
+
+- **Text size.** The layouts hold at 1.3 and 2.0. A number whose digits must not break (the grid
+  of the year) shrinks to one line; a highlighted figure stops growing at 1.3, so the band keeps
+  covering it; a row's label keeps its words whole up to two thirds of the row and its value wraps.
+- **Touch targets.** Every control is 48 dp. Paper draws its icon buttons 40 wide: `TOUCH_SLOP`
+  makes up the rest, and `direction-rules.spec.ts` fails a file that draws one without a `hitSlop`.
+- **TalkBack.** The hand marks (`HandTick`, `HandRing`, `HandNote`'s arrow) are decorative and not
+  read; a pointed row says « Pointé · nom » and an unpointed one « À pointer · nom ». A month cell is one
+  accessible element with its own label.
+- **Remove animations.** With the system setting on, `HandTick` and the other traced marks appear at once
+  (`useTraceProgress` reads `isReduceMotionEnabled`), and the screens animated with Reanimated
+  (welcome, patrimoine intro, comparison guide) read `useReducedMotion`.
+- **Languages.** The four catalogues keep the same keys (`catalog-parity.spec.ts`) and no long dash in
+  a text. A currency is named from the catalogue, in the language of the app.
+
 ## Shell
 
 The navigation bar and the top app bars are Paper chrome, configured once in
 `core/ui`. `NavigationBar` wraps `BottomNavigation.Bar` for the router's
 `tabBar` prop: four labelled destinations, an active pill on
 `secondaryContainer`, a filled icon inside the pill and its outlined twin at
-rest, no elevation. `TabHeader` puts `Appbar.Content` in the same flat bar on
-`background` that every canvas screen wears (`ScreenAppBar`), with a trailing
-slot for the screen's action; hero screens wear `HeroAppBar` instead. None is
-styled per screen: a screen that needs a different bar is a screen that needs a
+rest, no elevation. `TabHeader` keeps the eye and the avatar alone in the same flat bar on
+`background` that every canvas screen wears (`ScreenAppBar`), the tab's name opening the content
+as a large Poppins title; `NavTitle` is the same bar with a centred Poppins title and a caption.
+None is styled per screen: a screen that needs a different bar is a screen that needs a
 different design, not a prop.
 
 Settings follow the boards, not Android's own Settings app. A screen opens on the back arrow and a
