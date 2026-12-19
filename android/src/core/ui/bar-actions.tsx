@@ -10,7 +10,7 @@ import {
 } from "@/core/ui/amount-visibility";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { BRAND_TYPE, TOUCH_SLOP, TOUCH_TARGET } from "@/core/ui/theme";
+import { BRAND_TYPE, TOUCH_TARGET } from "@/core/ui/theme";
 
 /** The round buttons the boards put at the right of a bar: 44 drawn, 48 to touch. */
 const DISC = 44;
@@ -30,7 +30,6 @@ export function AmountsToggleAction() {
       containerColor={areHidden ? v2.accentWash : theme.colors.surface}
       onPress={toggleAmountVisibility}
       // The disc is 40: the touch area is brought up to Material's 48.
-      hitSlop={TOUCH_SLOP}
       accessibilityLabel={t(
         areHidden ? "home.hero.showAmounts" : "home.hero.hideAmounts",
       )}
@@ -62,7 +61,6 @@ export function AccountAction({
         testID={testID}
         icon="account-circle-outline"
         onPress={onPress}
-        hitSlop={TOUCH_SLOP}
         accessibilityLabel={t("home.accountAccessibility")}
       />
     );

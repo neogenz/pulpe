@@ -297,9 +297,6 @@ export const SPACING = {
  */
 export const TOUCH_TARGET = 48;
 
-/** Paper draws its icon buttons 40 wide: this slop brings their touch area to TOUCH_TARGET. */
-export const TOUCH_SLOP = { top: 4, bottom: 4, left: 4, right: 4 } as const;
-
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;
 

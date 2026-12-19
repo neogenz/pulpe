@@ -18,7 +18,7 @@ import { languageWriter } from "@/core/i18n/language-writer";
 import { captureEvent } from "@/core/observability/analytics";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { updateUserSettings } from "@/core/user-settings/user-settings-api";
 import {
   cacheUserSettings,
@@ -62,7 +62,6 @@ export default function LanguageScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.language.title")}>
         <Appbar.BackAction
-          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

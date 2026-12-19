@@ -240,7 +240,12 @@ export function FormRow({
 
   const body = (
     <>
-      <View style={styles.rowText}>
+      <View
+        style={[
+          styles.rowText,
+          value !== undefined && styles.rowTextBesideValue,
+        ]}
+      >
         <Text
           style={[
             styles.rowLabel,
@@ -363,7 +368,8 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
   },
   // The label keeps its words whole up to two thirds of the row; the value takes what is left and wraps at large text sizes.
-  rowText: { flexGrow: 1, flexShrink: 0, maxWidth: "65%", gap: SPACING.xxs },
+  rowText: { flexGrow: 1, flexShrink: 0, gap: SPACING.xxs },
+  rowTextBesideValue: { maxWidth: "65%" },
   rowLabel: { fontSize: 16, lineHeight: 22 },
   bold: { fontWeight: "700" },
   valueBold: { fontWeight: "600" },

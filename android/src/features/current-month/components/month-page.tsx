@@ -17,7 +17,6 @@ import type { BudgetDetails } from "@/features/budgets/budget-api";
 
 import { useCurrentMonth } from "../current-month-queries";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
-import { TOUCH_SLOP } from "@/core/ui/theme";
 
 export interface LoadedMonth {
   budgetId: string;
@@ -64,7 +63,6 @@ export function MonthPage({ title, largeTitle, children }: MonthPageProps) {
     ) : (
       <ScreenAppBar largeTitle={title} caption={caption}>
         <Appbar.BackAction
-          hitSlop={TOUCH_SLOP}
           onPress={goBack}
           accessibilityLabel={t("common.back")}
         />

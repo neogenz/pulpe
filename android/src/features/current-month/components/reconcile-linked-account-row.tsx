@@ -220,7 +220,6 @@ function RemoveButton({
       size={18}
       onPress={onRemove}
       style={styles.remove}
-      hitSlop={4}
       accessibilityLabel={label}
       testID={`reconcile-remove-${id}`}
     />

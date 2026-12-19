@@ -3,7 +3,6 @@ import { PaperProvider } from "react-native-paper";
 
 import { AccountAction, AmountsToggleAction } from "./bar-actions";
 import { useAmountVisibility } from "./amount-visibility";
-import { TOUCH_TARGET } from "./theme";
 
 const mockSession = { user: null as unknown };
 jest.mock("@/core/auth/session-store", () => ({
@@ -30,14 +29,6 @@ it("flips the amounts from the bar and says what the next press does", async () 
 
   expect(useAmountVisibility.getState().areAmountsHidden).toBe(true);
   expect(view.getByLabelText("home.hero.showAmounts")).toBeTruthy();
-});
-
-it("holds the eye's touch area to Material's 48 around its 40 disc", async () => {
-  const view = await wrap(<AmountsToggleAction />);
-
-  const slop = view.getByTestId("home-amounts-toggle").props.hitSlop;
-  expect(40 + slop.left + slop.right).toBeGreaterThanOrEqual(TOUCH_TARGET);
-  expect(40 + slop.top + slop.bottom).toBeGreaterThanOrEqual(TOUCH_TARGET);
 });
 
 it("shows the initial of the first name in the account disc", async () => {

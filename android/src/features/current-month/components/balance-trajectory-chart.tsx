@@ -34,7 +34,6 @@ const DOT_RADIUS = 4.5;
 const TREND_WIDTH = 2.5;
 const TREND_DASH = 1;
 const TREND_GAP = 9;
-/** 62 % of the highlight, as hex alpha: the board lets the paper show through. */
 // A bare drag would take the page's vertical scroll with it; a short hold first keeps the two apart.
 const SCRUB_HOLD_MS = 150;
 

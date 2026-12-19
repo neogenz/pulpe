@@ -23,7 +23,7 @@ import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SectionHeader } from "@/core/ui/section-header";
-import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { AssetDetailSkeleton } from "@/features/net-worth/components/asset-detail-skeleton";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
@@ -110,7 +110,6 @@ export default function AssetDetailScreen() {
     >
       {asset !== undefined && !isNotFound && (
         <Appbar.Action
-          hitSlop={TOUCH_SLOP}
           icon="pencil-outline"
           onPress={() => setEditing(true)}
           accessibilityLabel={t("common.edit")}
@@ -121,7 +120,6 @@ export default function AssetDetailScreen() {
         netWorth.data !== undefined &&
         offersTransfer(netWorth.data.assets, asset.id) && (
           <Appbar.Action
-            hitSlop={TOUCH_SLOP}
             icon="swap-horizontal"
             onPress={() => setTransfer(true)}
             accessibilityLabel={t("netWorth.transfer.action")}

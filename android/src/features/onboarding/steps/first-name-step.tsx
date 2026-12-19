@@ -47,7 +47,7 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
     figure.fontSize,
     heroFigureSize(
       state.firstName === "" ? placeholder.length : state.firstName.length,
-      room,
+      Math.max(room - reserve, 0),
       fontScale,
       figure.fontSize,
     ),

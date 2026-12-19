@@ -168,17 +168,17 @@ function OccurrenceRow({
   const hasReal = occurrence.transactionCount > 0;
 
   return (
-    <View
-      style={styles.row}
-      accessible={item.isChecked}
-      accessibilityLabel={
-        item.isChecked
-          ? `${t("budgets.detail.filters.checked")} · ${formatMonthName(occurrence.month, occurrence.year, locale)}`
-          : undefined
-      }
-    >
-      {/* The month keeps its ink: the tick says it is paid, never a strike. */}
-      <View style={styles.mark}>{item.isChecked && <HandTick />}</View>
+    <View style={styles.row}>
+      {/* The month keeps its ink: the tick says it is paid, never a strike. The row stays readable piece by piece (month, amount), so only the mark says « checked ». */}
+      <View
+        style={styles.mark}
+        accessible={item.isChecked}
+        accessibilityLabel={
+          item.isChecked ? t("budgets.detail.filters.checked") : undefined
+        }
+      >
+        {item.isChecked && <HandTick />}
+      </View>
       <View style={styles.rowLabels}>
         <Text
           variant="bodyLarge"

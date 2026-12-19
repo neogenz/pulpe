@@ -15,7 +15,7 @@ import {
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { convertTypedAmount } from "@/features/account/currency-converter";
 import { useCurrencyRate } from "@/features/account/currency-queries";
@@ -42,7 +42,6 @@ export default function CurrencyScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.currency.converter.title")}>
         <Appbar.BackAction
-          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

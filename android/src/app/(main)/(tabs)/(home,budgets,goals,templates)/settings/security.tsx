@@ -12,12 +12,7 @@ import { ActionButton } from "@/core/ui/action-button";
 import { Card } from "@/core/ui/card";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { InfoBanner } from "@/core/ui/info-banner";
-import {
-  LEGEND_LABEL,
-  SCREEN_PADDING,
-  SPACING,
-  TOUCH_SLOP,
-} from "@/core/ui/theme";
+import { LEGEND_LABEL, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { Notice } from "@/core/ui/notice";
 import { AUTO_LOCK_DELAY_MINUTES } from "@/core/vault/auto-lock";
 import {
@@ -102,7 +97,6 @@ export default function SecuritySettingsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.security.title")}>
         <Appbar.BackAction
-          hitSlop={TOUCH_SLOP}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

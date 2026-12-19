@@ -31,6 +31,18 @@ describe("FormRow", () => {
     expect(plain.queryByRole("button")).toBeNull();
   });
 
+  it("keeps the label's 65 % cap only beside a value", async () => {
+    const widthOf = (view: Awaited<ReturnType<typeof render>>, text: string) =>
+      StyleSheet.flatten(view.getByText(text).parent!.props.style).maxWidth;
+    const beside = await render(
+      inProvider(<FormRow label="Échéance" value="juil. 2027" />),
+    );
+    const alone = await render(inProvider(<FormRow label="Rappel" />));
+
+    expect(widthOf(beside, "Échéance")).toBe("65%");
+    expect(widthOf(alone, "Rappel")).toBeUndefined();
+  });
+
   it("reads a closed control as a disabled button", async () => {
     const view = await render(
       inProvider(

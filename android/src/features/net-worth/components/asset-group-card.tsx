@@ -17,7 +17,7 @@ import { Menu } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
-import { ACCESSIBLE_FONT_SCALE, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { ACCESSIBLE_FONT_SCALE, SPACING } from "@/core/ui/theme";
 
 import { isDefaultAccount } from "../account-link";
 import { assetHistoryQueryOptions } from "../asset-history-query";
@@ -93,7 +93,6 @@ export function AssetGroupCard({
             onDismiss={() => setMenuVisible(false)}
             anchor={
               <IconButton
-                hitSlop={TOUCH_SLOP}
                 icon="dots-vertical"
                 onPress={() => setMenuVisible(true)}
                 accessibilityLabel={t("netWorth.actionsFor", {
@@ -283,7 +282,6 @@ function AssetRow({
           onDismiss={() => setMenuVisible(false)}
           anchor={
             <IconButton
-              hitSlop={TOUCH_SLOP}
               icon="dots-vertical"
               onPress={() => setMenuVisible(true)}
               accessibilityLabel={t("netWorth.actionsFor", {

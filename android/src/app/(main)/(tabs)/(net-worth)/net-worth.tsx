@@ -12,7 +12,7 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { SectionHeader } from "@/core/ui/section-header";
 import { TabHeader } from "@/core/ui/tab-header";
-import { SCREEN_PADDING, SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import {
   invalidateUserSettings,
   useUserSettings,
@@ -147,14 +147,12 @@ export default function NetWorthScreen() {
   const trailing = (
     <>
       <Appbar.Action
-        hitSlop={TOUCH_SLOP}
         icon="help-circle-outline"
         onPress={() => setRequestedIntro("help")}
         accessibilityLabel={t("netWorth.intro.help")}
       />
       {sections !== null && !sections.isEmpty && (
         <Appbar.Action
-          hitSlop={TOUCH_SLOP}
           icon="plus"
           onPress={() => setForm({ kind: "create" })}
           accessibilityLabel={t("netWorth.addAccessibility")}

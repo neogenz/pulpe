@@ -25,7 +25,7 @@ import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
-import { BRAND_TYPE, SPACING, TOUCH_TARGET, TOUCH_SLOP } from "@/core/ui/theme";
+import { BRAND_TYPE, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 import {
@@ -464,7 +464,6 @@ export function TransferSheet({
             />
             {!areAccountsFixed && (
               <IconButton
-                hitSlop={TOUCH_SLOP}
                 icon="swap-vertical"
                 accessibilityLabel={t("netWorth.transfer.swap")}
                 disabled={isSaving || !canSwap}

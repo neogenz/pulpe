@@ -13,7 +13,7 @@ import {
 import { FadingRail } from "@/core/ui/fading-rail";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { FilterChip } from "@/core/ui/filter-chip";
-import { SPACING, TOUCH_SLOP } from "@/core/ui/theme";
+import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useRevealInSheet } from "@/core/ui/sheet";
 
@@ -114,7 +114,6 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
         <View style={styles.errorState}>
           <FieldError visible>{t("settings.tags.loadError")}</FieldError>
           <IconButton
-            hitSlop={TOUCH_SLOP}
             icon="refresh"
             onPress={() => void tags.refetch()}
             accessibilityLabel={t("common.retry")}

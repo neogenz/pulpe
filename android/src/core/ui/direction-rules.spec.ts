@@ -36,24 +36,14 @@ describe("the direction's shared parts", () => {
     expect(reading(/CURRENCY_METADATA\[[^\]]+\]\.nativeName/)).toEqual([]);
   });
 
-  it("brings every Paper icon button up to a 48 touch area", () => {
-    // These three draw theirs at 48 already.
-    const sized = [
-      "core/ui/sheet.tsx",
-      "core/tips/tooltip.tsx",
-      "core/ui/disc-control.tsx",
-    ];
-    const count = (source: string, pattern: RegExp) =>
-      (source.match(pattern) ?? []).length;
-    const short = files
-      .filter((path) => !sized.some((name) => path.endsWith(name)))
-      .filter((path) => {
-        const source = readFileSync(path, "utf8");
-        return (
-          count(source, /<Appbar\.Action|<Appbar\.BackAction|<IconButton/g) >
-          count(source, /hitSlop=/g)
-        );
-      });
-    expect(short).toEqual([]);
+  it("never replaces the hitSlop Paper gives its icon buttons", () => {
+    // Paper pads an icon button by 10 on each side; a hitSlop of ours replaces
+    // that padding instead of adding to it, and shrinks the touch area.
+    const overriding = files.filter((path) =>
+      /<(Appbar\.Action|Appbar\.BackAction|IconButton)\b[^>]*\bhitSlop=/s.test(
+        readFileSync(path, "utf8"),
+      ),
+    );
+    expect(overriding).toEqual([]);
   });
 });
