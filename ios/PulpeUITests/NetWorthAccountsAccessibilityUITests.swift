@@ -51,7 +51,10 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
                 .firstMatch
             XCTAssertTrue(summary.waitForExistence(timeout: 10), app.debugDescription)
             for line in lines {
-                let matches = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", line))
+                // The Type card below the diagram reads its own name and total: it is not the breakdown.
+                let matches = app.descendants(matching: .any).matching(NSPredicate(
+                    format: "label CONTAINS %@ AND identifier != 'netWorthGroupToggle'", line
+                ))
                 XCTAssertEqual(matches.count, 1, "\(line) at \(size ?? "default")\n\(app.debugDescription)")
             }
             scrollUntilHittable(summary)
