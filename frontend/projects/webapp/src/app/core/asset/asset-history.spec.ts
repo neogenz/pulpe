@@ -25,7 +25,7 @@ describe('injectAssetHistoryPrefetch', () => {
     );
   });
 
-  it('asks nothing when the entry is fresh', () => {
+  it('should not refetch when the cached history is fresh', () => {
     vi.mocked(cache.get).mockReturnValue({ data: history, fresh: true });
 
     prefetch('a1');
@@ -34,7 +34,7 @@ describe('injectAssetHistoryPrefetch', () => {
     expect(getHistory$).not.toHaveBeenCalled();
   });
 
-  it('loads the first page once when there is no fresh entry', () => {
+  it('should load the first page once when there is no fresh entry', () => {
     vi.mocked(cache.get).mockReturnValue({ data: history, fresh: false });
 
     prefetch('a1');
@@ -46,7 +46,7 @@ describe('injectAssetHistoryPrefetch', () => {
     expect(getHistory$).toHaveBeenCalledExactlyOnceWith('a1');
   });
 
-  it('handles a failed prefetch itself', () => {
+  it('should handle a failed prefetch itself', () => {
     const failed = Promise.reject(new Error('offline'));
     const handled = vi.spyOn(failed, 'then');
     // A plain function: a `vi.fn()` would attach its own handler to the returned promise.

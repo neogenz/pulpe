@@ -52,27 +52,3 @@ html .mat-bottom-sheet-container {
 .mat-bottom-sheet-container.mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-exit {
   animation-duration: var(--pulpe-motion-exit);
 }
-
-// A line under the title / above the buttons only while content is cut off on
-// that side (see DialogScrollEdges). The directive's two sentinels take the
-// first and last child positions Material's margin resets rely on.
-.mat-mdc-dialog-content[pulpeScrollEdges] {
-  border-top: 1px solid transparent;
-  transition: border-color var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-
-  &[data-hidden-above] {
-    border-top-color: var(--mat-sys-outline-variant);
-  }
-
-  > :nth-child(2) {
-    margin-top: 0;
-  }
-
-  > :nth-last-child(2) {
-    margin-bottom: 0;
-  }
-}
-
-.mat-mdc-dialog-content[data-hidden-below] ~ .mat-mdc-dialog-actions {
-  border-top-color: var(--mat-sys-outline-variant);
-}

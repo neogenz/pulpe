@@ -53,7 +53,7 @@ describe('DialogScrollEdges', () => {
     return { fixture, host, top, bottom, report };
   };
 
-  it('wraps the content between a first and a last hidden sentinel', () => {
+  it('should wrap the content between a first and a last hidden sentinel', () => {
     const { host, top, bottom } = setup();
 
     expect(host.firstElementChild).toBe(top);
@@ -62,7 +62,7 @@ describe('DialogScrollEdges', () => {
     expect(top.hasAttribute('data-scroll-sentinel')).toBe(true);
   });
 
-  it('flags the side whose sentinel leaves the view', async () => {
+  it('should flag the side whose sentinel leaves the view', async () => {
     const { host, top, bottom, report } = setup();
     expect(host.hasAttribute('data-hidden-above')).toBe(false);
     expect(host.hasAttribute('data-hidden-below')).toBe(false);
@@ -79,7 +79,7 @@ describe('DialogScrollEdges', () => {
     expect(host.hasAttribute('data-hidden-below')).toBe(true);
   });
 
-  it('disconnects the observer on destroy', () => {
+  it('should disconnect the observer on destroy', () => {
     const { fixture } = setup();
 
     fixture.destroy();
