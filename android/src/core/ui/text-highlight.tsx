@@ -29,6 +29,8 @@ interface TextHighlightProps {
   /** Of the text inside: the band is sized from them. */
   fontSize: number;
   lineHeight: number;
+  /** The largest system font scale the text follows; the band stops growing there too. */
+  maxFontScale?: number;
 }
 
 /**
@@ -41,10 +43,11 @@ export function TextHighlight({
   children,
   fontSize,
   lineHeight,
+  maxFontScale = Infinity,
 }: TextHighlightProps) {
   const v2 = useV2Colors();
   // The text grows with the system font size and the band must follow it.
-  const scale = PixelRatio.getFontScale();
+  const scale = Math.min(PixelRatio.getFontScale(), maxFontScale);
   const scaledFontSize = fontSize * scale;
   const scaledLineHeight = lineHeight * scale;
   const bandHeight = scaledFontSize * BAND_EM;

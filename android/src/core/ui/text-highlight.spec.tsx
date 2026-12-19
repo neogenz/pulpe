@@ -59,6 +59,25 @@ it("follows the system font size, so the band keeps covering the figure", async 
   }
 });
 
+it("stops growing at the largest scale its text follows", async () => {
+  const fontScale = jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(2);
+  try {
+    const view = await render(
+      <TextHighlight fontSize={60} lineHeight={72} maxFontScale={1.3}>
+        <Text maxFontSizeMultiplier={1.3}>1’357</Text>
+      </TextHighlight>,
+    );
+
+    const band = StyleSheet.flatten(
+      view.getByTestId("text-highlight", { includeHiddenElements: true }).props
+        .style,
+    );
+    expect(band.height).toBeCloseTo(60 * 1.3 * 0.92);
+  } finally {
+    fontScale.mockRestore();
+  }
+});
+
 describe("HighlightedSentence", () => {
   const style = { fontSize: 20 };
 

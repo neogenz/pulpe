@@ -220,7 +220,6 @@ function TemplateRow({
           {facts.length > 0 && (
             <Text
               variant="bodyMedium"
-              numberOfLines={1}
               style={[styles.fact, { color: theme.colors.onSurfaceVariant }]}
             >
               {facts.join(" · ")}
@@ -261,7 +260,12 @@ const styles = StyleSheet.create({
     paddingBottom: FAB_CLEARANCE,
   },
   available: { alignItems: "flex-end" },
-  facts: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: SPACING.sm,
+  },
   fact: { flexShrink: 1 },
   footer: { paddingHorizontal: SPACING.md },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },

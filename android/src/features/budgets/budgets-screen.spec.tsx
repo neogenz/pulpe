@@ -285,6 +285,16 @@ it("draws the twelve months and opens a closed one from its cell", async () => {
   expect(router.push).toHaveBeenCalledWith("/budget/budget-2026-2");
 });
 
+it("keeps a month's amount on one line, shrinking it instead of breaking it at large text sizes", async () => {
+  mockBudgets.data = [budget(2026, 2, 180)];
+  const view = await renderScreen();
+
+  const cell = within(view.getByTestId("budget-cell-budget-2026-2"));
+  const amount = cell.getByText(/180/, { includeHiddenElements: true });
+  expect(amount.props.numberOfLines).toBe(1);
+  expect(amount.props.adjustsFontSizeToFit).toBe(true);
+});
+
 it("opens the creation form from an empty month that can still be created", async () => {
   mockBudgets.data = [budget(2026, 10)];
   const view = await renderScreen();

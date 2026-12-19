@@ -453,6 +453,9 @@ function MonthCell({
       </Text>
       <Text
         importantForAccessibility="no"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
         style={[
           BRAND_TYPE.gridFigure,
           {
@@ -590,7 +593,6 @@ function BudgetRow({
             {name}
           </Text>
           <Text
-            numberOfLines={1}
             style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
           >
             {periodLabel(t, locale, month, year, payDayOfMonth, isCurrent, now)}

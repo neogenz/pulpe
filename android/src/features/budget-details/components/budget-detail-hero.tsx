@@ -160,8 +160,10 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xl + SPACING.md,
   },
   note: { position: "absolute", top: SPACING.sm, right: SCREEN_PADDING + 18 },
+  // At large text sizes the link drops under the caption instead of running off the edge.
   caption: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: SPACING.sm,

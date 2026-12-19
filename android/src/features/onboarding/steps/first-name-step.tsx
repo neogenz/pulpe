@@ -37,10 +37,16 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
   const [nameWidth, setNameWidth] = useState(0);
 
   const figure = BRAND_TYPE.monthFigure;
-  // A long name steps down in size rather than running under the note.
+  const placeholder = t("onboarding.firstName.placeholder");
+  // A long name steps down in size rather than running under the note, and so does the placeholder, which would be cut at the field's edge.
   const size = Math.min(
     figure.fontSize,
-    heroFigureSize(state.firstName.length, room, fontScale, figure.fontSize),
+    heroFigureSize(
+      state.firstName === "" ? placeholder.length : state.firstName.length,
+      room,
+      fontScale,
+      figure.fontSize,
+    ),
   );
 
   return (
@@ -65,7 +71,7 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
           onLayout={(event: LayoutChangeEvent) =>
             setNameWidth(event.nativeEvent.layout.width)
           }
-          placeholder={t("onboarding.firstName.placeholder")}
+          placeholder={placeholder}
           placeholderTextColor={v2.ink3}
           cursorColor={theme.colors.primary}
           selectionColor={theme.colors.primary}

@@ -77,7 +77,7 @@ export function CurrencyChoice({
             }}
             buttons={SUPPORTED_CURRENCIES.map((candidate) => ({
               value: candidate,
-              label: `${candidate} · ${CURRENCY_METADATA[candidate].nativeName}`,
+              label: `${candidate} · ${t(`common.currencyName${candidate}`)}`,
               disabled: update.isPending,
             }))}
           />

@@ -362,9 +362,10 @@ const styles = StyleSheet.create({
     minHeight: SHEET.rowHeight,
     paddingVertical: SPACING.sm,
   },
-  rowText: { flex: 1, gap: SPACING.xxs },
+  // The label keeps its words whole up to two thirds of the row; the value takes what is left and wraps at large text sizes.
+  rowText: { flexGrow: 1, flexShrink: 0, maxWidth: "65%", gap: SPACING.xxs },
   rowLabel: { fontSize: 16, lineHeight: 22 },
   bold: { fontWeight: "700" },
   valueBold: { fontWeight: "600" },
-  rowValue: { fontSize: 16, lineHeight: 22 },
+  rowValue: { flexShrink: 1, fontSize: 16, lineHeight: 22, textAlign: "right" },
 });
