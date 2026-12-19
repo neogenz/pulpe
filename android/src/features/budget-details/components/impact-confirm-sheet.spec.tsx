@@ -1,7 +1,7 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import type { BudgetLine } from "pulpe-shared";
 import { StyleSheet, type TextStyle } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import {
   COMPTE_COURANT,
@@ -10,6 +10,7 @@ import {
   REVOLUT,
   separatedAccounts,
 } from "@/core/testing/net-worth-accounts";
+import { expectAccountLine } from "@/core/testing/account-line";
 import { FINANCIAL_COLORS } from "@/core/ui/theme";
 
 import {
@@ -24,7 +25,15 @@ import {
   impactBlockFor,
   ImpactBlock,
   ImpactConfirmSheet,
+  TREND_ICONS,
 } from "./impact-confirm-sheet";
+
+jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return ({ name }: { name: string }) =>
+    createElement(View, { testID: `icon-${name}` });
+});
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
@@ -55,6 +64,100 @@ async function renderBlock(accounts: ImpactAccountLine[]) {
 const inkOf = (element: { props: { style?: unknown } }) =>
   (StyleSheet.flatten(element.props.style as TextStyle) ?? {}).color;
 
+describe("the verdict of the impact block", () => {
+  it.each([
+    ["over", 4000, 3400, "trending-down"],
+    ["ok", 4000, 4600, "trending-up"],
+    ["neutral", undefined, undefined, "trending-neutral"],
+  ] as const)(
+    "PUL-409 shows the web's trend icon for a %s move",
+    async (tone, before, after, icon) => {
+      const view = await render(
+        <PaperProvider>
+          <ImpactBlock
+            title="Ton disponible"
+            tone={tone}
+            before={before}
+            after={after}
+            currency="CHF"
+          />
+        </PaperProvider>,
+      );
+
+      expect(TREND_ICONS[tone]).toBe(icon);
+      expect(view.getByTestId(`icon-${icon}`)).toBeTruthy();
+    },
+  );
+
+  it("PUL-409 keeps the sentence and the old figure plain, and reads before then after", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible baisse de 600"
+          tone="over"
+          before={4000}
+          after={3400}
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(inkOf(view.getByText("Ton disponible baisse de 600"))).not.toBe(
+      FINANCIAL_COLORS.light.overBudget,
+    );
+    expect(
+      StyleSheet.flatten(view.getByText("4’000").props.style as TextStyle)
+        .textDecorationLine,
+    ).toBeUndefined();
+    expect(
+      view.getByLabelText(
+        "Ton disponible baisse de 600, avant 4’000, après 3’400",
+      ),
+    ).toBeTruthy();
+  });
+
+  const sizeOf = (element: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(element.props.style as TextStyle).fontSize;
+
+  it("PUL-409 keeps the figures small under a sentence that states the move", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible baisse de 600"
+          tone="over"
+          before={4000}
+          after={3400}
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    expect(sizeOf(view.getByText("3’400"))).toBeLessThan(
+      sizeOf(view.getByText("Ton disponible baisse de 600")) ?? 0,
+    );
+  });
+
+  it("PUL-409 keeps the figures at the title's size under a title that only names them", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible de décembre"
+          hasLabelTitle
+          tone="over"
+          before={4000}
+          after={3400}
+          note="Courses passe de 400 à 1’000 en décembre"
+          currency="CHF"
+        />
+      </PaperProvider>,
+    );
+
+    const titleSize = sizeOf(view.getByText("Ton disponible de décembre"));
+    expect(sizeOf(view.getByText("4’000"))).toBe(titleSize);
+    expect(sizeOf(view.getByText("3’400"))).toBe(titleSize);
+  });
+});
+
 describe("the account lines of the impact block", () => {
   it("CA26 turns ochre with a minus below zero", async () => {
     const view = await renderBlock([
@@ -67,8 +170,10 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    const line = view.getByText("Chantier Dupont : 20’000 → -5’000");
-    expect(inkOf(line)).toBe(FINANCIAL_COLORS.light.overBudget);
+    expectAccountLine(view, DUPONT, "20’000", "-5’000", "−25’000");
+    expect(inkOf(view.getByText("-5’000"))).toBe(
+      FINANCIAL_COLORS.light.overBudget,
+    );
   });
 
   it("CA26 keeps the ink plain while the account stays positive", async () => {
@@ -82,8 +187,10 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    const line = view.getByText("Chantier Dupont : 20’000 → 19’920");
-    expect(inkOf(line)).toBeUndefined();
+    expectAccountLine(view, DUPONT, "20’000", "19’920", "−80");
+    expect(inkOf(view.getByText("19’920"))).toBe(
+      MD3LightTheme.colors.onSurface,
+    );
   });
 
   it("CA26 reads an account in another currency in its own", async () => {
@@ -97,7 +204,7 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expect(view.getByText(/^Chantier Lyon : 1\s000\s€ → 790\s€$/)).toBeTruthy();
+    expectAccountLine(view, LYON, /^1\s000\s€$/, /^790\s€$/, /^−210\s€$/);
   });
 
   it("CA26 says what is left owed on a debt", async () => {
@@ -111,7 +218,8 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expect(view.getByText("Reste dû sur Carte pro : 0 → 300")).toBeTruthy();
+    expect(view.getByText("Reste dû sur Carte pro")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "0", "300", "+300");
   });
 
   it("CA28 is read by the screen reader as one label", async () => {
@@ -159,6 +267,100 @@ describe("the account lines of the impact block", () => {
   });
 });
 
+describe("the account part of the block (PUL-409)", () => {
+  const line = {
+    accountId: DUPONT,
+    label: "Chantier Dupont",
+    before: 20_000,
+    after: 19_920,
+    currency: "CHF",
+  } as const;
+
+  it("separates the accounts from the budget part with a divider, only when there are accounts", async () => {
+    const withAccounts = await renderBlock([line]);
+    expect(withAccounts.getByTestId("impact-divider")).toBeTruthy();
+    const without = await renderBlock([]);
+    expect(without.queryByTestId("impact-divider")).toBeNull();
+  });
+
+  it("shows the variation under the name, signed, and nothing when the account does not move", async () => {
+    const view = await renderBlock([
+      { ...line, after: 25_000 },
+      { ...line, accountId: LYON, label: "Chantier Lyon", after: 20_000 },
+    ]);
+
+    expectAccountLine(view, DUPONT, "20’000", "25’000", "+5’000");
+    const stillRow = within(view.getByTestId(`impact-account-${LYON}`));
+    expect(stillRow.queryByText(/^[+−]/)).toBeNull();
+  });
+
+  it("keeps the one-reading label and says what the block counts as", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible ne bouge pas"
+          tone="neutral"
+          currency="CHF"
+          countedAs="Compté dans tes dépenses du mois"
+          pendingLabel="Une fois pointée :"
+          accounts={[line]}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByText("Compté dans tes dépenses du mois")).toBeTruthy();
+    expect(
+      view.getByLabelText(
+        "Ton disponible ne bouge pas, Compté dans tes dépenses du mois. Une fois pointée :. Chantier Dupont, avant 20’000, après 19’920.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps the notes with the budget part, above the divider", async () => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible baisse de 80"
+          tone="neutral"
+          currency="CHF"
+          note="C'était prévu dans Courses"
+          separatedNote="Hors budget"
+          accounts={[line]}
+        />
+      </PaperProvider>,
+    );
+
+    const tree = JSON.stringify(view.toJSON());
+    expect(tree.indexOf("C'était prévu dans Courses")).toBeLessThan(
+      tree.indexOf("impact-divider"),
+    );
+    expect(tree.indexOf("Hors budget")).toBeLessThan(
+      tree.indexOf("impact-divider"),
+    );
+  });
+
+  it("lines the balances up in columns, each as wide as its widest figure", async () => {
+    const view = await renderBlock([
+      line,
+      { ...line, accountId: LYON, label: "Chantier Lyon", before: 200 },
+    ]);
+    const cells = (accountId: string) =>
+      within(view.getByTestId(`impact-account-${accountId}`));
+    const lyonBefore = cells(LYON).getByText("200");
+    const dupontBefore = cells(DUPONT).getByText("20’000");
+
+    await fireEvent(lyonBefore, "layout", {
+      nativeEvent: { layout: { width: 24 } },
+    });
+    await fireEvent(dupontBefore, "layout", {
+      nativeEvent: { layout: { width: 48 } },
+    });
+
+    expect(cells(LYON).getByText("200")).toHaveStyle({ minWidth: 48 });
+    expect(cells(DUPONT).getByText("20’000")).toHaveStyle({ minWidth: 48 });
+  });
+});
+
 describe("the account lines of a transfer (PUL-393 CA10)", () => {
   it("says which entry already holds the transfer, without a figure", async () => {
     const view = await renderBlock([
@@ -199,7 +401,7 @@ describe("the account lines of a transfer (PUL-393 CA10)", () => {
       },
     ]);
 
-    expect(view.getAllByText(/^Épargne : /)).toHaveLength(2);
+    expect(view.getAllByText("Épargne")).toHaveLength(2);
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
   });

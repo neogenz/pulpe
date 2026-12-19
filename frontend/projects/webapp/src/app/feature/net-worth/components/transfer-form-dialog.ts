@@ -26,6 +26,7 @@ import { cachedResource } from 'ngx-ziflux';
 import { map } from 'rxjs';
 import {
   getBudgetPeriodForDate,
+  isAccountOffered,
   isCrossSideTransfer,
   keptTransferTo,
   movementEffect,
@@ -54,6 +55,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { MovementEffectBlock } from '@pattern/movement-effect/movement-effect-block';
 import { CurrencyInput } from '@ui/currency-input';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import { transferLabelKey } from './transfer-label';
 import type { TransferWrite } from '../services/net-worth-store';
@@ -88,6 +90,7 @@ export type TransferFormDialogData = {
     CurrencyInput,
     AccountPickerField,
     MovementEffectBlock,
+    DialogScrollEdges,
   ],
   host: { 'data-testid': 'transfer-form-dialog' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -125,7 +128,7 @@ export type TransferFormDialogData = {
       }
     </header>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <div class="flex flex-col gap-5 pt-4 pb-2">
         @if (isConfirmingDelete()) {
           <pulpe-movement-effect-block [effect]="deleteEffect()" />
@@ -193,6 +196,18 @@ export type TransferFormDialogData = {
               testId="transfer-from"
               (valueChanged)="setFrom($event)"
             />
+            <div class="-my-3 flex justify-center">
+              <button
+                type="button"
+                matIconButton
+                (click)="swap()"
+                [disabled]="isSaving() || !canSwap()"
+                [attr.aria-label]="'netWorth.transfer.swap' | transloco"
+                data-testid="transfer-swap-button"
+              >
+                <mat-icon aria-hidden="true">swap_vert</mat-icon>
+              </button>
+            </div>
             <pulpe-account-picker-field
               [value]="toId()"
               [request]="toRequest()"
@@ -318,6 +333,7 @@ export type TransferFormDialogData = {
           <pulpe-movement-effect-block
             [effect]="effect()"
             [isIncome]="isCrossSide() && !isBudgetToSeparated()"
+            [countedAs]="isBudgetToSeparated() ? crossSideKind() : null"
             [monthLabel]="
               isCrossSide() && targetBudget() ? targetMonthLabel() : null
             "
@@ -496,6 +512,16 @@ export class TransferFormDialog {
       allowCrossSide: !this.isEdit,
     }),
   );
+
+  // An archived « Vers » stays listed as the stored choice, but « De » never offers it.
+  protected readonly canSwap = computed(() => {
+    const toId = this.toId();
+    return (
+      this.fromId() !== null &&
+      toId !== null &&
+      isAccountOffered(this.#assets(), this.fromRequest(), toId)
+    );
+  });
 
   protected readonly isCrossSide = computed(
     () =>
@@ -834,6 +860,10 @@ export class TransferFormDialog {
     // A typed description stays across account changes; an emptied one gives the prefilled text back.
     this.#customDescription.update((typed) => (typed?.trim() ? typed : null));
     this.fxSubmitError.set(false);
+  }
+
+  protected swap(): void {
+    this.setFrom(this.toId());
   }
 
   /** « De » changed: « Vers » follows (swap, kept or the only account offered). */

@@ -1742,6 +1742,7 @@
       "date": "Date",
       "from": "From",
       "to": "To",
+      "swap": "Swap From and To",
       "submit": "Record transfer",
       "empty": "No account available",
       "hint": {
@@ -2616,9 +2617,11 @@
     },
     "oncePointed": "Once checked:",
     "onceIncome": "Once checked:",
-    "account": "{{name}}: {{before}} → {{after}}",
-    "debt": "Still owed on {{name}}: {{before}} → {{after}}",
-    "figures": "{{before}} → {{after}}",
+    "debtName": "Still owed on {{name}}",
+    "countedAs": {
+      "saving": "Counted in what you set aside",
+      "expense": "Counted in your spending this month"
+    },
     "aria": {
       "verdict": "{{verdict}}.",
       "verdictFigures": "{{verdict}}, from {{before}} to {{after}}.",

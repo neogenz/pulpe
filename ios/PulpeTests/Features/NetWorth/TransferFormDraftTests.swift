@@ -410,3 +410,83 @@ extension TransferFormDraftTests {
         #expect(TransferFormDraft.cappedDescription("Loyer") == "Loyer")
     }
 }
+
+extension TransferFormDraftTests {
+    // MARK: - Swap and « Compté dans » (PUL-409)
+
+    @Test("PUL-409: swapping puts « Vers » in « De » and the old « De » in « Vers » through the existing rule")
+    func swap_twoAccounts_exchangesThem() {
+        var draft = newDraft()
+        draft.selectTo("revolut")
+        #expect(draft.canSwap(accounts: Fixtures.book))
+
+        draft.swapAccounts(accounts: Fixtures.book)
+
+        #expect(draft.fromId == "revolut")
+        #expect(draft.toId == "compte-courant")
+    }
+
+    @Test("PUL-409: swapping Budget → Séparé gives Séparé → Budget: no choice or note, typed description kept")
+    func swap_budgetToSeparated_givesSeparatedToBudget() {
+        var draft = newDraft()
+        draft.selectTo("chantier-dupont")
+        draft.customDescription = "Versement travaux"
+        #expect(draft.isBudgetToSeparated(accounts: Fixtures.book))
+        #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) != nil)
+        #expect(newDraftDefaultDescription(draft) == "Virement vers Chantier Dupont")
+
+        draft.swapAccounts(accounts: Fixtures.book)
+
+        #expect(draft.fromId == "chantier-dupont")
+        #expect(draft.toId == "compte-courant")
+        #expect(!draft.isBudgetToSeparated(accounts: Fixtures.book))
+        #expect(draft.effectiveCrossSideKind(accounts: Fixtures.book) == .income)
+        #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == nil)
+        #expect(draft.defaultDescription(accounts: Fixtures.book, language: .fr) == "Virement de Chantier Dupont")
+        #expect(draft.resolvedDescription(accounts: Fixtures.book, language: .fr) == "Versement travaux")
+    }
+
+    @Test("PUL-409: no swap while a side is empty or when the accounts are locked")
+    func swap_sideEmptyOrLocked_isDisabled() {
+        let alone = [Fixtures.courant, Fixtures.lyon]
+        var empty = newDraft(accounts: alone)
+        #expect(empty.toId == nil)
+        #expect(!empty.canSwap(accounts: alone))
+        empty.swapAccounts(accounts: alone)
+        #expect(empty.fromId == "compte-courant")
+        #expect(empty.toId == nil)
+
+        let locked = TransferFormDraft(editing: Fixtures.stored(600, from: "compte-courant", to: nil))
+        #expect(!locked.canSwap(accounts: Fixtures.book))
+    }
+
+    @Test("PUL-409: no swap when the stored « Vers » is archived, since « De » never offers it")
+    func swap_storedToArchived_isDisabled() {
+        var draft = TransferFormDraft(editing: Fixtures.stored(600, from: "compte-courant", to: "ancien"))
+        #expect(draft.toId == "ancien")
+        #expect(!draft.canSwap(accounts: Fixtures.book))
+
+        draft.swapAccounts(accounts: Fixtures.book)
+
+        #expect(draft.fromId == "compte-courant")
+        #expect(draft.toId == "ancien")
+    }
+
+    @Test("PUL-409: the « Compté dans » note follows the Épargne/Dépense choice and is absent otherwise")
+    func countedAsNote_savingOrExpenseChoice_followsIt() {
+        var draft = newDraft()
+        #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == nil)
+
+        draft.selectTo("chantier-dupont")
+        #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == "Compté dans ce que tu mets de côté")
+        draft.crossSideKind = .expense
+        #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == "Compté dans tes dépenses du mois")
+
+        let edit = TransferFormDraft(editing: Fixtures.stored(600, from: "compte-courant", to: "revolut"))
+        #expect(edit.countedAsNote(accounts: Fixtures.book, language: .fr) == nil)
+    }
+
+    private func newDraftDefaultDescription(_ draft: TransferFormDraft) -> String {
+        draft.defaultDescription(accounts: Fixtures.book, language: .fr)
+    }
+}

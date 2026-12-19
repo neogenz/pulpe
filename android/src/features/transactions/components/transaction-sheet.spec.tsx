@@ -9,6 +9,7 @@ import {
   REVOLUT,
   separatedAccounts,
 } from "@/core/testing/net-worth-accounts";
+import { expectAccountLine } from "@/core/testing/account-line";
 
 import { TransactionSheet } from "./transaction-sheet";
 
@@ -1175,8 +1176,8 @@ describe("« Compte » (PUL-378)", () => {
 
       expect(view.getByText("6’000")).toBeTruthy();
       expect(view.getByText("1’500")).toBeTruthy();
-      expect(view.getByText("Compte courant : 5’000 → 500")).toBeTruthy();
-      expect(view.getByText("Chantier Dupont : 20’000 → 24’500")).toBeTruthy();
+      expectAccountLine(view, COMPTE_COURANT, "5’000", "500");
+      expectAccountLine(view, DUPONT, "20’000", "24’500");
       expect(view.queryByText("budgets.impact.separatedNoteOther")).toBeNull();
 
       await add(view);

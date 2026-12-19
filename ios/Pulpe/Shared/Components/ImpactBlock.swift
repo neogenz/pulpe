@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// What an action does to a figure, shown before the user validates (V2 `impact`):
-/// a caption title, then the "before" figure struck through in `ink3` → the "after" figure,
-/// and an optional note. Without `before`, only the "after" figure is shown.
+/// What an action does to a figure, shown before the user validates (V2 `impact`), laid out
+/// like the web's `movement-effect-block`: a grey trend icon before the title, then under it
+/// the "before" figure in grey → the "after" figure in bold, and an optional note. Without
+/// `before`, only the "after" figure is shown.
 struct ImpactBlock: View {
     /// The block's mood: `.neutral` when the figure does not move, `.over` (ocre) when the
     /// action lowers it, `.ok` (green) when it raises it.
@@ -14,14 +15,6 @@ struct ImpactBlock: View {
             case .neutral: .sunk
             case .over: .overWash
             case .ok: .accentWash
-            }
-        }
-
-        fileprivate var titleColor: Color {
-            switch self {
-            case .neutral: .textSecondary
-            case .over: .financialOverBudget
-            case .ok: .accentInk
             }
         }
     }
@@ -40,6 +33,8 @@ struct ImpactBlock: View {
     var eyebrow: String?
     /// Explicit « hors budget » note when the primary account is separated; carries no amount so never blurred.
     var separatedNote: String?
+    /// Says which part of the budget a transfer counts in (« Compté dans tes dépenses du mois »); carries no amount so never blurred.
+    var countedAsNote: String?
     /// The accounts that move (PUL-389), under the figure; `pendingTitle` heads them while the
     /// movement is not checked.
     var accountLines: [AccountLine] = []
@@ -83,8 +78,16 @@ struct ImpactBlock: View {
             }
         }
 
-        var label: String {
-            direction == .owe ? AppLocale.string("Reste dû sur \(name) :") : AppLocale.string("\(name) :")
+        /// The name of the account, or « Reste dû sur X » for a debt, heading its row in the effect block.
+        var title: String {
+            direction == .owe ? AppLocale.string("Reste dû sur \(name)") : name
+        }
+
+        /// « −43 » / « +5'000 »: what the account gains or loses, decided at the cent; `nil` when it does not move.
+        func deltaText(blockCurrency: SupportedCurrency) -> String? {
+            let delta = (after - before).rounded(2)
+            guard delta != 0 else { return nil }
+            return (delta < 0 ? "\u{2212}" : "+") + text(delta.absoluteValue, blockCurrency: blockCurrency)
         }
 
         /// An account in another currency reads in its own, with its symbol.
@@ -103,28 +106,19 @@ struct ImpactBlock: View {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
-            titleView
-                .font(PulpeTypography.metricLabel)
-                .foregroundStyle(tone.titleColor)
-
-            if showsFigures {
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                    if let before {
-                        Text(before.asAmount(for: currency))
-                            .strikethrough(true, color: Color.textTertiary)
-                            .foregroundStyle(Color.textTertiary)
-                        Image(systemName: "arrow.right")
-                            .font(PulpeTypography.metricMini)
-                            .foregroundStyle(Color.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    Text(after.asAmount(for: currency))
-                        .foregroundStyle(Color.textPrimary)
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                if let trendSymbol {
+                    Image(systemName: trendSymbol)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityHidden(true)
                 }
-                .font(PulpeTypography.impactAmount)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .lineLimit(1)
-                .sensitiveAmount()
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    titleView
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    if showsFigures { figures }
+                }
             }
 
             if let note {
@@ -136,6 +130,13 @@ struct ImpactBlock: View {
 
             if let separatedNote {
                 Text(separatedNote)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .sensitiveAmount(false)
+            }
+
+            if let countedAsNote {
+                Text(countedAsNote)
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount(false)
@@ -178,62 +179,139 @@ struct ImpactBlock: View {
         }
     }
 
+    /// A title that states the move (« Ton disponible baisse de 600 ») reads like the web, with the
+    /// figures small under it. A title that only names the figure (« Disponible de départ ») keeps the
+    /// figure as the block's largest text.
+    private var readsAsSentence: Bool { titleParts != nil }
+    /// Regular against the bold "after", as on the web: a semibold "before" reads almost as heavy.
+    static let smallBeforeFont = PulpeTypography.captionRegular
+    var beforeFont: Font { readsAsSentence ? Self.smallBeforeFont : PulpeTypography.impactAmountRegular }
+    var afterFont: Font { readsAsSentence ? PulpeTypography.metricLabelBold : PulpeTypography.impactAmount }
+
+    /// « 4'000 → 3'400 » under the title: the old figure in grey, the new one in bold.
+    private var figures: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+            if let before {
+                Text(before.asAmount(for: currency))
+                    .font(beforeFont)
+                    .foregroundStyle(Color.textSecondary)
+                arrow("arrow.right")
+            }
+            Text(after.asAmount(for: currency))
+                .font(afterFont)
+                .foregroundStyle(Color.textPrimary)
+        }
+        .monospacedDigit()
+        .minimumScaleFactor(DesignTokens.TextScale.floor)
+        .lineLimit(1)
+        .sensitiveAmount()
+    }
+
+    /// The web's trend icon: the way the figure goes when both ends are known, else the block's
+    /// mood; `nil` for a block that states a figure without a move.
+    var trendSymbol: String? {
+        if let before {
+            let delta = (after - before).rounded(2)
+            return delta < 0 ? Self.trendDown : delta > 0 ? Self.trendUp : Self.trendFlat
+        }
+        return switch tone {
+        case .over: Self.trendDown
+        case .ok: Self.trendUp
+        case .neutral: nil
+        }
+    }
+
+    static let trendDown = "chart.line.downtrend.xyaxis"
+    static let trendUp = "chart.line.uptrend.xyaxis"
+    static let trendFlat = "chart.line.flattrend.xyaxis"
+
     private var accountSection: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            // The block sits on a tinted fill, where `FormRowDivider`'s lighter line disappears.
+            Divider().overlay(Color.outline)
             if let pendingTitle {
                 Text(pendingTitle)
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
-            ForEach(accountLines) { line in
-                accountRow(line)
+            if dynamicTypeSize.isAccessibilitySize {
+                // Stacked at accessibility sizes, where label and figures side by side cut the digits.
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    ForEach(accountLines) { line in
+                        if let included = line.includedText() {
+                            includedRow(included)
+                        } else {
+                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                                nameColumn(line)
+                                beforeFigure(line)
+                                arrow("arrow.down")
+                                afterFigure(line)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // One grid for every row, so the old and new balances line up in columns.
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: DesignTokens.Spacing.xs,
+                     verticalSpacing: DesignTokens.Spacing.sm) {
+                    ForEach(accountLines) { line in
+                        if let included = line.includedText() {
+                            includedRow(included)
+                        } else {
+                            GridRow {
+                                nameColumn(line).frame(maxWidth: .infinity, alignment: .leading)
+                                beforeFigure(line).gridColumnAlignment(.trailing)
+                                arrow("arrow.right")
+                                afterFigure(line).gridColumnAlignment(.trailing)
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(.top, DesignTokens.Spacing.xs)
     }
 
-    @ViewBuilder
-    private func accountRow(_ line: AccountLine) -> some View {
-        if let included = line.includedText() {
-            Text(included)
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-        } else {
-            accountRowLayout {
-                Text(line.label)
-                    .font(PulpeTypography.metricLabel)
-                    .foregroundStyle(Color.textPrimary)
-                accountFigureLayout {
-                    Text(figure(line.before, line))
-                        .foregroundStyle(
-                            AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textTertiary
-                        )
-                    Image(systemName: dynamicTypeSize.isAccessibilitySize ? "arrow.down" : "arrow.right")
-                        .font(PulpeTypography.metricMini)
-                        .foregroundStyle(Color.textSecondary)
-                        .accessibilityHidden(true)
-                    Text(figure(line.after, line))
-                        .foregroundStyle(
-                            AccountLine.isOverdrawn(line.after) ? Color.financialOverBudget : Color.textPrimary
-                        )
-                }
+    private func includedRow(_ text: String) -> some View {
+        Text(text)
+            .font(PulpeTypography.captionRegular)
+            .foregroundStyle(Color.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func nameColumn(_ line: AccountLine) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+            Text(line.title)
                 .font(PulpeTypography.metricLabel)
-                .sensitiveAmount()
+                .foregroundStyle(Color.textPrimary)
+            if let delta = line.deltaText(blockCurrency: currency) {
+                Text(delta)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .sensitiveAmount()
             }
         }
     }
 
-    /// Stacked at accessibility sizes, where label and figures side by side cut the digits.
-    private var accountRowLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs))
+    private func beforeFigure(_ line: AccountLine) -> some View {
+        Text(figure(line.before, line))
+            .font(Self.smallBeforeFont)
+            .foregroundStyle(AccountLine.isOverdrawn(line.before) ? Color.financialOverBudget : Color.textSecondary)
+            .sensitiveAmount()
     }
 
-    private var accountFigureLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
-            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xs))
+    private func afterFigure(_ line: AccountLine) -> some View {
+        Text(figure(line.after, line))
+            .font(PulpeTypography.metricLabelBold)
+            .foregroundStyle(AccountLine.isOverdrawn(line.after) ? Color.financialOverBudget : Color.textPrimary)
+            .sensitiveAmount()
+    }
+
+    private func arrow(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(PulpeTypography.metricMini)
+            .foregroundStyle(Color.textSecondary)
+            .accessibilityHidden(true)
     }
 
     private func figure(_ value: Decimal, _ line: AccountLine) -> String {
@@ -253,6 +331,7 @@ struct ImpactBlock: View {
         }
         if let note, !(amountsHidden && noteHasAmount) { parts.append(note) }
         if let separatedNote { parts.append(separatedNote) }
+        if let countedAsNote { parts.append(countedAsNote) }
         let head = parts.joined(separator: ", ")
         guard !accountLines.isEmpty else { return head }
         let lines = accountLines.map { line -> String in
@@ -306,7 +385,8 @@ extension ImpactBlock {
         note: String? = nil,
         noteHasAmount: Bool = true,
         eyebrow: String? = nil,
-        separatedNote: String? = nil
+        separatedNote: String? = nil,
+        countedAsNote: String? = nil
     ) {
         let computed: Tone = switch impact.tone {
         case .neutral: .neutral
@@ -325,6 +405,7 @@ extension ImpactBlock {
             noteHasAmount: noteHasAmount,
             eyebrow: eyebrow,
             separatedNote: separatedNote,
+            countedAsNote: countedAsNote,
             accountLines: impact.accounts.map(AccountLine.init),
             pendingTitle: impact.pendingTitle,
             titleFigure: impact.tone == .neutral ? nil : abs(impact.delta).asAmount(for: currency)

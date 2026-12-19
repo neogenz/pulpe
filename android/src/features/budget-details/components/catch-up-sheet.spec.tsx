@@ -1,5 +1,6 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { CatchUpSheet } from "./catch-up-sheet";
@@ -133,4 +134,12 @@ it("exposes the chosen forecast as selected, then locked once a write failed", a
   });
 
   expect(view.getByText("loisirs")).toBeDisabled();
+});
+
+it("PUL-409 keeps the disponible at its title's size, the title only naming it", async () => {
+  const { view } = await open();
+
+  const sizeOf = (text: string | RegExp) =>
+    StyleSheet.flatten(view.getByText(text).props.style as TextStyle).fontSize;
+  expect(sizeOf("2’550")).toBe(sizeOf("budgets.impact.availableOf"));
 });

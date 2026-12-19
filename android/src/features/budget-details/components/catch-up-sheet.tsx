@@ -230,6 +230,7 @@ export function CatchUpSheet({
           {selected !== undefined && (
             <ImpactBlock
               currency={currency}
+              hasLabelTitle
               {...impactBlockFor(
                 catchUpImpact(plan, selected, ledger),
                 availableOfTitle(t, monthName),

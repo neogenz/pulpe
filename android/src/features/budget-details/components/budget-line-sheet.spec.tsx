@@ -642,7 +642,7 @@ describe("Compte d'en face (PUL-392)", () => {
 
     const block = view.getByLabelText(/avant 5’000, après 3’500/);
     const reading = block.props.accessibilityLabel as string;
-    expect(reading).toMatch(/6’000, 4’500/);
+    expect(reading).toMatch(/avant 6’000, après 4’500/);
     expect(reading.indexOf("Compte courant")).toBeLessThan(
       reading.indexOf("Compte commun, avant 4’000, après 5’500"),
     );

@@ -524,6 +524,7 @@
       "onceCheckedMasculine": "Una volta spuntato:",
       "owedOn": "Resta da pagare su %{name}",
       "accountReading": "%{name}, prima %{before}, dopo %{after}.",
+      "figuresReading": "prima %{before}, dopo %{after}",
       "included": "%{name}: già compreso nel tuo inserimento del %{date}",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget.",
@@ -1583,6 +1584,9 @@
         "creationDeleted": "Apertura di un conto eliminato"
       },
       "countedAs": "Conteggiato come",
+      "swap": "Inverti Da e A",
+      "countedInSaving": "Conta in ciò che metti da parte",
+      "countedInExpense": "Conta nelle tue spese del mese",
       "description": "Descrizione",
       "missingBudget": "Nessun budget per %{month}. Crea prima questo budget per annotare questo bonifico.",
       "fxUnavailable": "Tasso %{from} → %{to} non disponibile al momento."

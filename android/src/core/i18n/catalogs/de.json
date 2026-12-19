@@ -524,6 +524,7 @@
       "onceCheckedMasculine": "Sobald abgehakt:",
       "owedOn": "Noch geschuldet bei %{name}",
       "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "figuresReading": "vorher %{before}, nachher %{after}",
       "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
@@ -1583,6 +1584,9 @@
         "creationDeleted": "Eröffnung eines gelöschten Kontos"
       },
       "countedAs": "Gezählt als",
+      "swap": "Von und An tauschen",
+      "countedInSaving": "Zählt zu dem, was du beiseitelegst",
+      "countedInExpense": "Zählt zu deinen Ausgaben des Monats",
       "description": "Beschreibung",
       "missingBudget": "Kein Budget für %{month}. Erstelle zuerst dieses Budget, um diese Überweisung zu notieren.",
       "fxUnavailable": "Kurs %{from} → %{to} derzeit nicht verfügbar."

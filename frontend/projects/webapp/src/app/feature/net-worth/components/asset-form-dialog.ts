@@ -75,6 +75,7 @@ import type {
   AssetEditRequest,
 } from '../services/net-worth-store';
 import type { SeparatedGuideSource } from './separated-guide.model';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface AssetFormDialogData {
   categories: AssetCategory[];
@@ -91,6 +92,7 @@ export interface AssetFormDialogData {
 @Component({
   selector: 'pulpe-asset-form-dialog',
   imports: [
+    DialogScrollEdges,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -136,7 +138,7 @@ export interface AssetFormDialogData {
       }
     </header>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <!-- pb-2: the checkbox touch target is taller than its box and would
            otherwise make the content scroll by a few pixels. -->
       <div class="flex flex-col gap-5 pt-4 pb-2">

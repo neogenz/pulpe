@@ -37,6 +37,8 @@ enum PulpeTypography {
     static let totalAmount = Font.custom("Manrope", size: 18, relativeTo: .callout).weight(.heavy).monospacedDigit()
     /// "After" figure of an impact block (Manrope 700, 17pt).
     static let impactAmount = Font.custom("Manrope", size: 17, relativeTo: .body).weight(.bold).monospacedDigit()
+    /// "Before" figure of an impact block, set against the bold "after" (Manrope 400, 17pt).
+    static let impactAmountRegular = Font.custom("Manrope", size: 17, relativeTo: .body).monospacedDigit()
     /// Caption, 13pt minimum, in ink2.
     static let captionRegular: Font = .footnote
     /// Chip label and small button (15pt semibold).
