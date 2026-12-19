@@ -70,6 +70,8 @@ struct GoalMonthByMonthPresentationTests {
         #expect(presentation.segments[1].amount == nil)
         #expect(presentation.segments[1].subtitle == AppLocale.string("Aucune prévision liée"))
         #expect(presentation.pastTotal == 500)
+        #expect(presentation.historyTotal(isSettled: false) == 500)
+        #expect(presentation.historyTotal(isSettled: true) == nil)
         // A closed run with nothing planned is history, never a run « Planifier » fills.
         #expect(presentation.planTitle == nil)
     }

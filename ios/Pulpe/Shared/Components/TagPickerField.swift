@@ -100,7 +100,8 @@ struct TagPickerField: View {
     }
 
     static func summary(selectedNames: [String], selectionCount: Int) -> String {
-        guard selectionCount > 0 else { return AppLocale.string("Aucun tag") }
+        // The row already says « Tags »: the empty value is one word (V2 `Modele-ligne`).
+        guard selectionCount > 0 else { return AppLocale.string("Aucun") }
         guard !selectedNames.isEmpty else {
             // Plural variations live in the catalog, one rule set per language —
             // a `== 1` ternary only ever encodes the French rule.

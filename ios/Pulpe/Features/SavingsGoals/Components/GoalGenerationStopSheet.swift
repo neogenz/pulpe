@@ -78,7 +78,7 @@ struct GoalGenerationStopSheet: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     Text(introduction)
                         .font(PulpeTypography.listRowSubtitle)
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     linesList
@@ -103,6 +103,7 @@ struct GoalGenerationStopSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
+                ToolbarItem(placement: .principal) { NavTitle(title: context.title) }
             }
         }
     }
@@ -156,9 +157,8 @@ struct GoalGenerationStopSheet: View {
             }
             Spacer(minLength: DesignTokens.Spacing.sm)
             Text(amount.asAmount(for: currency))
-                .font(PulpeTypography.rowAmount)
+                .font(PulpeTypography.lineAmount)
                 .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
                 .sensitiveAmount()
         }
         .frame(minHeight: DesignTokens.ListRow.minHeight)

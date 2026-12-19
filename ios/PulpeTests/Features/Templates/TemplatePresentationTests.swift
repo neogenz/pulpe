@@ -38,10 +38,10 @@ struct TemplatePresentationTests {
 
     @Test func lineSubtitleAddsTheGoalOnlyWhenLinked() {
         typealias Presentation = TemplatePresentation
-        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == "Chaque mois")
+        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: false) == nil)
         #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: false) == "Une fois")
-        let linked = Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: true)
-        #expect(linked.hasPrefix("Chaque mois · "))
+        #expect(Presentation.lineSubtitle(recurrence: .fixed, isLinkedToGoal: true) == "Objectif")
+        #expect(Presentation.lineSubtitle(recurrence: .oneOff, isLinkedToGoal: true) == "Une fois · Objectif")
     }
 
     private func item(
@@ -73,8 +73,7 @@ struct TemplatePresentationTests {
         ))
         #expect(moved.delta == 600)
         #expect(
-            TemplatePresentation.impactTitle(moved, currency: .chf)
-                .hasPrefix("Le disponible de départ du modèle monte de")
+            TemplatePresentation.impactTitle(moved) == "Disponible de départ du modèle"
         )
     }
 

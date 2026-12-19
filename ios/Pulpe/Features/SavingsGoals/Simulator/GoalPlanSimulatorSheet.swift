@@ -27,6 +27,7 @@ struct GoalPlanSimulatorSheet: View {
     @State var viewModel: GoalPlanSimulatorViewModel
     @State private var showRecap = false
     @State private var showDiscardConfirm = false
+    @FocusState private var focusedAmount: AmountField?
     @State var templateBalance: Decimal?
 
     init(
@@ -86,6 +87,8 @@ struct GoalPlanSimulatorSheet: View {
                 .padding(.bottom, DesignTokens.Spacing.xxxl)
             }
             .scrollContentBackground(.hidden)
+            // The decimal pad has no return key: without this the keyboard can only leave with the sheet.
+            .keyboardFieldNavigation(focus: $focusedAmount, order: [.global])
             .accessibilityIdentifier("goalPlanSimulatorRoot")
             .background(Color.sheetBackground)
             .localizedNavigationTitle("Ajuster mon plan")
@@ -93,7 +96,10 @@ struct GoalPlanSimulatorSheet: View {
             .safeAreaInset(edge: .bottom) { applyFooter }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { requestDismiss() }
+                    SheetCloseButton { requestDismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: AppLocale.string("Ajuster mon plan"))
                 }
             }
         }
@@ -166,14 +172,16 @@ struct GoalPlanSimulatorSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+                // The field is as wide as its placeholder: the long label would push the currency off screen.
                 TextField(
-                    "Montants variables",
+                    viewModel.hasVariableMonthlyAmounts ? AppLocale.string("Montants variables") : "0",
                     value: globalAmountBinding,
-                    format: .number.precision(.fractionLength(2))
+                    format: .number.precision(.fractionLength(0...2))
                 )
                 // Variable months leave the field empty: its placeholder reads as a label, not a figure.
                 .font(viewModel.hasVariableMonthlyAmounts ? PulpeTypography.title3 : PulpeTypography.bigAmount)
                 .keyboardType(.decimalPad)
+                .focused($focusedAmount, equals: .global)
                 .monospacedDigit()
                 .fixedSize()
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
@@ -249,7 +257,7 @@ struct GoalPlanSimulatorSheet: View {
         .disabled(!viewModel.canApply)
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.vertical, DesignTokens.Spacing.md)
-        .background(.bar)
+        .background(Color.sheetBackground)
     }
 
     private func requestDismiss() {
@@ -266,4 +274,8 @@ struct GoalPlanSimulatorSheet: View {
         dismiss()
         await onPlanConflict()
     }
+}
+
+private enum AmountField {
+    case global
 }

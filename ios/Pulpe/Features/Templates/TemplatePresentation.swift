@@ -30,10 +30,13 @@ enum TemplatePresentation {
 
     // MARK: - Detail
 
-    /// « Chaque mois », « Chaque mois · liée à l'objectif », « Une fois ».
-    static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String {
-        let when = recurrence.label
-        return isLinkedToGoal ? when + " · " + AppLocale.string("liée à l'objectif") : when
+    /// What sets a line apart from the monthly default: « Une fois », « Objectif », or nothing.
+    static func lineSubtitle(recurrence: TransactionRecurrence, isLinkedToGoal: Bool) -> String? {
+        let parts = [
+            recurrence == .oneOff ? recurrence.label : nil,
+            isLinkedToGoal ? AppLocale.string("Objectif") : nil
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The delete row's fact: why it is blocked, or that nothing stands in the way.
@@ -62,13 +65,11 @@ enum TemplatePresentation {
             : AppLocale.string("Cette prévision est notée ponctuelle dans les mois créés avec \(templateName).")
     }
 
-    /// « Le disponible de départ du modèle baisse de 100 », or that it does not move.
-    static func impactTitle(_ impact: MovementEffect.Available, currency: SupportedCurrency) -> String {
-        let step = abs(impact.delta).asAmount(for: currency)
-        if impact.delta == 0 { return AppLocale.string("Le disponible de départ du modèle ne bouge pas") }
-        return impact.delta < 0
-            ? AppLocale.string("Le disponible de départ du modèle baisse de \(step)")
-            : AppLocale.string("Le disponible de départ du modèle monte de \(step)")
+    /// « Disponible de départ du modèle » above the struck and new figures, or that it does not move.
+    static func impactTitle(_ impact: MovementEffect.Available) -> String {
+        impact.delta == 0
+            ? AppLocale.string("Le disponible de départ du modèle ne bouge pas")
+            : AppLocale.string("Disponible de départ du modèle")
     }
 
     // MARK: - Propagation step

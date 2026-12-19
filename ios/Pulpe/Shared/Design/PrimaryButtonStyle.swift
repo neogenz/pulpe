@@ -221,7 +221,7 @@ extension View {
     /// The accent text link under a sheet's CTA (« Annuler », « Ne rien changer »).
     func sheetDismissLinkStyle() -> some View {
         self.buttonStyle(TextLinkButtonStyle())
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.buttonPrimary)
             .foregroundStyle(Color.pulpePrimary)
             .frame(minHeight: DesignTokens.TapTarget.minimum)
     }

@@ -46,6 +46,10 @@ struct ImpactBlock: View {
     var pendingTitle: String?
     /// The amount written inside `title`, blurred alone under hidden amounts while the words stay.
     var titleFigure: String?
+    /// A word in place of the currency beside a lone figure (« 1'248.50 inchangé »).
+    var afterCaption: String?
+    /// `false` where the board writes the lone figure bare (a model's « Disponible de départ »).
+    var showsCurrency = true
     @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -121,7 +125,11 @@ struct ImpactBlock: View {
                     Text(after.asAmount(for: currency))
                         .foregroundStyle(Color.textPrimary)
                     // A figure with nothing struck before it stands alone: it names its currency (V2 « Nouveau mois »).
-                    if before == nil {
+                    if let afterCaption {
+                        Text(afterCaption)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    } else if before == nil, showsCurrency {
                         Text(verbatim: currency.symbol)
                             .font(PulpeTypography.cellAmount)
                             .foregroundStyle(Color.textSecondary)
@@ -256,6 +264,7 @@ struct ImpactBlock: View {
                 parts.append(AppLocale.string("avant") + " " + before.asCurrency(currency))
             }
             parts.append(AppLocale.string("après") + " " + after.asCurrency(currency))
+            if let afterCaption { parts.append(afterCaption) }
         }
         if let note, !(amountsHidden && noteHasAmount) { parts.append(note) }
         if let separatedNote { parts.append(separatedNote) }

@@ -13,6 +13,8 @@ extension DesignTokens {
         /// value at a date — it needs more room than a strip,
         /// and the same room in the detail and in the simulator.
         static let goalHeight: CGFloat = 160
+        /// The hollow ring on the month the plan reaches its target (V2 `Objectif-simulateur`).
+        static let goalCrossingRing: CGFloat = 14
         /// How long the finger rests before the scrub rule takes it: shorter and the page
         /// scroll loses its vertical drags, longer and the plot feels asleep.
         static let scrubHoldDuration: Double = 0.15

@@ -68,7 +68,8 @@ struct FormTextField<Field: Hashable>: View {
     /// V2 input: white, 14pt radius, 1pt `outline` border, 2pt accent border while focused.
     private var textField: some View {
         let isFocused = focusBinding.wrappedValue == field
-        return TextField(hint, text: $text)
+        // The V2 placeholder ink, darker than the system's, so an empty field still reads.
+        return TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Color.textTertiary))
             .font(PulpeTypography.bodyLarge)
             .submitLabel(.done)
             .padding(.horizontal, DesignTokens.CornerRadius.input)

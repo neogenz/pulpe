@@ -29,7 +29,7 @@ struct SavingsGoalsIntroCover: View {
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Text("Ce projet, tu vas l'atteindre")
-                    .font(PulpeTypography.onboardingTitle)
+                    .font(PulpeTypography.introTitle)
                     .foregroundStyle(Color.textPrimary)
                 Text("""
                     Voyage, appart, coussin de sécurité… donne-lui un montant et une date. Je calcule ce \
@@ -101,19 +101,14 @@ private struct IntroExampleGoalCard: View {
             }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                (Text(verbatim: saved.asAmount(for: currency))
-                    .font(PulpeTypography.bigAmount)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.bigCurrencySuffix))
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
+                HeroAmount(amount: saved, currency: currency, isHighlighted: true, size: .compact)
                 Text("sur \(target.asAmount(for: currency))")
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
             }
 
-            GoalProgressTrack(fraction: filled ? 0.4 : 0)
+            GoalProgressTrack(fraction: filled ? 0.4 : 0, fill: .gaugeRemaining, track: .chartAreaShort)
                 .frame(height: DesignTokens.ProgressBar.thickHeight)
 
             HeroMetricTileRow {

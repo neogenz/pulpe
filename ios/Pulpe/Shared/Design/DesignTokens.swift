@@ -321,6 +321,8 @@ enum DesignTokens {
         static let statusDisc: CGFloat = 96
         /// Disc behind the "+" of a section's add row.
         static let addRowDisc: CGFloat = 28
+        /// Disc behind the "−" that takes a line out of a model being written (V2 `Modele-nouveau`).
+        static let removeRowDisc: CGFloat = 32
         /// Inline banner glyph.
         static let bannerGlyph: CGFloat = 20
         static let inlineAmountFieldMinWidth: CGFloat = 112 // V2 `acc-field`

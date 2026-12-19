@@ -122,7 +122,6 @@ struct SavingsGoalFormSheet: View {
         FormTextField(
             hint: AppLocale.string("Maison, vacances, voiture…"),
             text: $name,
-            label: AppLocale.string("Nom de l'objectif"),
             accessibilityLabel: AppLocale.string("Nom de l'objectif d'épargne"),
             focusBinding: $focusedField,
             field: .description
@@ -132,7 +131,7 @@ struct SavingsGoalFormSheet: View {
 
     /// Montant de départ (PUL-293): already saved, so the plan only covers what is left.
     private var initialAmountField: some View {
-        inlineAmountRow(AppLocale.string("Montant de départ"), value: $initialAmount)
+        inlineAmountRow(AppLocale.string("Montant de départ"), value: $initialAmount, style: .startAmount)
     }
 
     private var startDateField: some View {
@@ -202,27 +201,6 @@ struct SavingsGoalFormSheet: View {
         .frame(minHeight: DesignTokens.ListRow.minHeight)
     }
 
-    private func inlineAmountRow(_ title: String, value: Binding<Decimal?>) -> some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            TextField(
-                Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00",
-                value: value,
-                format: .number.precision(.fractionLength(0...2))
-            )
-            .font(PulpeTypography.rowAmount)
-            .keyboardType(.decimalPad)
-            .multilineTextAlignment(.trailing)
-            .monospacedDigit()
-            .frame(minWidth: DesignTokens.Control.inlineAmountFieldMinWidth, minHeight: DesignTokens.TapTarget.minimum)
-            .accessibilityLabel(title)
-        }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
-    }
-
     /// Suggestion « reste à épargner ÷ mois restants » (payDay-aware, ceil au
     /// centime). Le montant de départ est déjà acquis : décomposer la cible
     /// entière sur-provisionnerait la prévision récurrente générée.
@@ -271,8 +249,14 @@ struct SavingsGoalFormSheet: View {
                     )
                 }
             }
-            if decomposeEnabled {
-                hint(Self.decomposeContributionHint)
+            if decomposeEnabled, let amount, let note = Self.decomposeContributionHint(
+                remaining: amount - (initialAmount ?? 0),
+                targetDate: targetDate,
+                startDate: hasStartDate ? startDate : nil,
+                payDayOfMonth: payDayOfMonth,
+                currency: currency
+            ) {
+                hint(note)
             }
         }
     }
@@ -428,5 +412,41 @@ private extension SavingsGoalFormSheet {
             && targetDateIsValid
             && monthlyContributionIsValid
             && !isLoading
+    }
+}
+
+extension SavingsGoalFormSheet {
+    /// The amount already saved reads like the date rows around it (« 0 › »); the monthly share is a figure.
+    enum InlineAmountStyle {
+        case startAmount, monthlyShare
+    }
+
+    func inlineAmountRow(
+        _ title: String, value: Binding<Decimal?>, style: InlineAmountStyle = .monthlyShare
+    ) -> some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Text(title)
+                .font(PulpeTypography.rowTitleRegular)
+                .foregroundStyle(Color.textPrimary)
+            Spacer(minLength: DesignTokens.Spacing.sm)
+            TextField(
+                title,
+                value: value,
+                format: .number.precision(.fractionLength(0...2)),
+                prompt: Text(verbatim: "0").foregroundStyle(Color.textSecondary)
+            )
+            .font(style == .startAmount ? PulpeTypography.rowTitleRegular : PulpeTypography.subtitleFigure)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .frame(minWidth: DesignTokens.Control.inlineAmountFieldMinWidth, minHeight: DesignTokens.TapTarget.minimum)
+            .accessibilityLabel(title)
+            if style == .startAmount {
+                RowChevron()
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+        .frame(minHeight: DesignTokens.ListRow.minHeight)
     }
 }

@@ -100,6 +100,12 @@ struct GoalMonthByMonthPresentation: Equatable {
         segments.last { $0.kind == .past }?.months.last?.confirmedCumulative
     }
 
+    /// The figure beside « Historique ». A reached, paused or late goal already states its saved
+    /// amount in the hero, so its rows carry the figures alone (V2 `Objectif-atteint`, `-en-pause`).
+    func historyTotal(isSettled: Bool) -> Decimal? {
+        isSettled ? nil : pastTotal
+    }
+
     /// Consecutive months that all carry a prévision, or all carry none.
     private static func runs(_ months: [SavingsGoalPlanMonth]) -> [[SavingsGoalPlanMonth]] {
         var runs: [[SavingsGoalPlanMonth]] = []

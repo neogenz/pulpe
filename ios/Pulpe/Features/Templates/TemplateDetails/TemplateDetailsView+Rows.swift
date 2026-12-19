@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Template Line Row
 
 /// One ledger row of the template detail (V2 `row`): the name, a words-only subtitle
-/// (« Chaque mois », the linked goal, the tag count) and the amount in ink, no icon.
+/// (« Une fois », « Objectif », the tag count; nothing for a plain monthly line) and the amount in ink, no icon.
 struct TemplateLineRow: View {
     let line: TemplateLine
     let tagNamesById: [String: String]
@@ -21,7 +21,7 @@ struct TemplateLineRow: View {
         Self.goalName(for: line.savingsGoalId, in: savingsGoalStore.goals)
     }
 
-    private var subtitle: String {
+    private var subtitle: String? {
         TemplatePresentation.lineSubtitle(recurrence: line.recurrence, isLinkedToGoal: goalName != nil)
     }
 
@@ -40,18 +40,21 @@ struct TemplateLineRow: View {
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(1)
 
-                    HStack(spacing: DesignTokens.Spacing.xs) {
-                        Text(subtitle)
-                            .font(PulpeTypography.captionRegular)
-                            .foregroundStyle(Color.textSecondary)
-                            .lineLimit(1)
-                            .ifLet(goalName) { view, _ in
-                                view.accessibilityIdentifier("templateLineGoalChip-\(line.id)")
+                    let tagNames = TagChips.names(for: line.tagIds, namesById: tagNamesById)
+                    if subtitle != nil || !tagNames.isEmpty {
+                        HStack(spacing: DesignTokens.Spacing.xs) {
+                            if let subtitle {
+                                Text(subtitle)
+                                    .font(PulpeTypography.captionRegular)
+                                    .foregroundStyle(Color.textSecondary)
+                                    .lineLimit(1)
+                                    .ifLet(goalName) { view, _ in
+                                        view.accessibilityIdentifier("templateLineGoalChip-\(line.id)")
+                                    }
                             }
-
-                        let tagNames = TagChips.names(for: line.tagIds, namesById: tagNamesById)
-                        if !tagNames.isEmpty {
-                            TagChips(names: tagNames, presentation: .count, followsText: true)
+                            if !tagNames.isEmpty {
+                                TagChips(names: tagNames, presentation: .count, followsText: true)
+                            }
                         }
                     }
                 }

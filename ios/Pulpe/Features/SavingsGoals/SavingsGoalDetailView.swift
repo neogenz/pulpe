@@ -194,7 +194,7 @@ struct SavingsGoalDetailView: View {
 
             thisMonthCard(progress, hero: hero)
             upcomingSection(progress)
-            historySection(progress)
+            historySection(progress, isSettled: hero.isSettled)
         }
     }
 

@@ -67,6 +67,8 @@ enum PulpeTypography {
     static let rowTitleRegular: Font = .system(.callout)
     /// Trailing amount of a row (Poppins 700, 16pt).
     static let rowAmount = Font.custom("Poppins-Bold", size: 16, relativeTo: .callout).monospacedDigit()
+    /// The amount of a plain listed line: a recap month, a model line being written (V2 `.row .amt`).
+    static let lineAmount = Font.custom("Poppins-SemiBold", size: 16, relativeTo: .callout).monospacedDigit()
     /// A figure inside the line under a tab's title (V2 `.lsub b`).
     static let subtitleFigure = Font.custom("Poppins-SemiBold", size: 17, relativeTo: .body).monospacedDigit()
     /// The amount saved on a goal tile (V2 `.pot .val b`).
@@ -77,6 +79,8 @@ enum PulpeTypography {
     static let legendAmount = Font.custom("Poppins-Bold", size: 14, relativeTo: .footnote).monospacedDigit()
     /// Total line of a formula card (Poppins 800, 18pt).
     static let totalAmount = Font.custom("Poppins-ExtraBold", size: 18, relativeTo: .callout).monospacedDigit()
+    /// The figure of a grey count tile: a goal's pace, what a deletion takes (V2 `.mid-num`).
+    static let statAmount = Font.custom("Poppins-ExtraBold", size: 22, relativeTo: .title2).monospacedDigit()
     /// "After" figure of an impact block (Poppins 700, 17pt).
     static let impactAmount = Font.custom("Poppins-Bold", size: 17, relativeTo: .body).monospacedDigit()
     /// Caption, 13pt minimum, in ink2.
@@ -96,6 +100,8 @@ enum PulpeTypography {
 
     static let brandTitle = Font.custom("Poppins-Bold", size: 34, relativeTo: .largeTitle)
     static let onboardingTitle = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
+    /// The title of a tab's first-access page (V2 `Objectif-intro`).
+    static let introTitle = Font.custom("Poppins-Bold", size: 30, relativeTo: .title)
     static let stepTitle = Font.custom("Poppins-Bold", size: 22, relativeTo: .title2)
     /// Heading that opens a section of content. The brand face at 21pt is what tells a
     /// section from the rows under it — without it the two sit 2pt apart in the same

@@ -90,7 +90,7 @@ extension SavingsGoalDetailView {
     /// With no pointed run to open it (a goal younger than a month, or withdrawals only), one row
     /// sums the story up instead.
     @ViewBuilder
-    func historySection(_ progress: SavingsGoalProgress) -> some View {
+    func historySection(_ progress: SavingsGoalProgress, isSettled: Bool) -> some View {
         let presentation = segments(progress)
         let past = presentation.segments.filter { $0.kind == .past }
         let history = GoalHistoryPresentation(
@@ -102,7 +102,7 @@ extension SavingsGoalDetailView {
             GoalUpcomingSection(
                 title: AppLocale.string("Historique"),
                 items: past.map(GoalUpcomingItem.months),
-                total: presentation.pastTotal,
+                total: presentation.historyTotal(isSettled: isSettled),
                 currency: currency,
                 identifier: "savingsGoalHistorySection",
                 runLink: history.hasContent ? .history(currentGoal) : nil,

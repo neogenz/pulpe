@@ -183,7 +183,7 @@ struct GoalHeroTile: View {
                 .font(PulpeTypography.caption)
                 .foregroundStyle(Color.textSecondary)
             Text(value)
-                .font(PulpeTypography.totalAmount)
+                .font(PulpeTypography.statAmount)
                 .foregroundStyle(Color.textPrimary)
                 .monospacedDigit()
                 .lineLimit(1)

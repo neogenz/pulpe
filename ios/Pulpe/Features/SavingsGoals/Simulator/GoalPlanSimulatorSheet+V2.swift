@@ -47,11 +47,15 @@ extension GoalPlanSimulatorSheet {
                         viewModel.setGlobalAmount(amount)
                     } label: {
                         PulpeChip(
-                            label: isRequired
-                                ? AppLocale.string("\(amount.asAmount(for: currency)) requis")
-                                : amount.asAmount(for: currency),
+                            label: amount.asAmount(for: currency),
                             style: viewModel.globalAmount == amount ? .selected : .outlined
-                        )
+                        ) {
+                            if isRequired {
+                                Text("requis")
+                                    .font(PulpeTypography.labelMedium)
+                                    .foregroundStyle(Color.textSecondary)
+                            }
+                        }
                     }
                     .plainPressedButtonStyle()
                     .accessibilityAddTraits(viewModel.globalAmount == amount ? .isSelected : [])

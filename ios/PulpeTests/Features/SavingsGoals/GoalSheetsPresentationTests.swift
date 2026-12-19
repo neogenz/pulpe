@@ -67,6 +67,39 @@ struct GoalSheetsPresentationTests {
         #expect(caption(0) == nil)
         #expect(caption(1) != nil)
         #expect(caption(2)?.contains("6") == true)
+        #expect(caption(2)?.hasPrefix("échéance · ") == true)
+    }
+
+    private func change(_ month: SavingsGoalPlanMonth, amount: Decimal) -> SavingsPlanCalculator.SimulatedMonth {
+        .init(
+            month: month, simulatedAmount: amount, simulatedCumulative: amount,
+            isAdjusted: true, replacesExistingPlanWithdrawal: false
+        )
+    }
+
+    /// V2 `Objectif-recap`: months with nothing planned yet are lines to add, not adjustments.
+    @Test("recap summary counts lines to add until one month already holds an amount")
+    func recapSummary() {
+        let empty = [change(month(12, 2026), amount: 500), change(month(1, 2027), amount: 500)]
+        #expect(GoalPlanApplyRecapSheet.summary(mode: .adjustment, changes: empty) == "2 prévisions Épargne à ajouter")
+        let adjusted = [change(month(12, 2026, planned: 400), amount: 500), change(month(1, 2027), amount: 500)]
+        #expect(GoalPlanApplyRecapSheet.summary(mode: .adjustment, changes: adjusted) == "2 mois ajustés")
+        #expect(GoalPlanApplyRecapSheet.summary(mode: .creation, changes: adjusted) == "2 prévisions Épargne à ajouter")
+        let withdrawing = [change(month(12, 2026), amount: 500), change(month(1, 2027), amount: -200)]
+        #expect(GoalPlanApplyRecapSheet.summary(mode: .adjustment, changes: withdrawing) == "2 mois ajustés")
+    }
+
+    @Test("recap note says the current month stays put when the plan starts after it")
+    func recapImpactNote() {
+        let later = [change(month(12, 2026), amount: 500), change(month(1, 2027), amount: 500)]
+        let note = GoalPlanApplyRecapSheet.impactNote(changes: later, until: 1, currentMonth: 11)
+        #expect(note == "Même effet chaque mois jusqu'en janvier. Novembre ne bouge pas.")
+        let current = SavingsGoalPlanMonth(
+            month: 11, year: 2026, state: .current, isLocked: false, hasBudget: true, isProvisionable: true,
+            plannedAmount: 0, confirmedAmount: 0, plannedCumulative: 0, confirmedCumulative: 0, lines: []
+        )
+        let fromNow = [change(current, amount: 500)]
+        #expect(GoalPlanApplyRecapSheet.impactNote(changes: fromNow, until: nil, currentMonth: 11) == nil)
     }
 
     @Test("pause sheet keeps the first month alone, then groups the rest by year")

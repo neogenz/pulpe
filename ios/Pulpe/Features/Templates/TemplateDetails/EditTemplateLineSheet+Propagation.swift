@@ -186,7 +186,7 @@ extension EditTemplateLineSheet {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                     Text(propagation.intro(templateName: templateName, currency: currency))
                         .font(PulpeTypography.bannerText)
-                        .foregroundStyle(Color.textPrimary)
+                        .foregroundStyle(Color.textSecondary)
                         .sensitiveAmount()
                     ChoiceCard(
                         title: propagation.bothTitle(),
@@ -201,7 +201,7 @@ extension EditTemplateLineSheet {
                     ) { propagationChoice = .templateOnly }
                     .accessibilityIdentifier("templatePropagateTemplateOnlyChoice")
                     Text("Une prévision que tu as changée à la main dans un mois ne bouge jamais.")
-                        .font(PulpeTypography.caption)
+                        .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
 
                     if let error {
@@ -240,7 +240,9 @@ extension EditTemplateLineSheet {
                         error = nil
                         withAnimation(DesignTokens.Animation.smoothEaseOut) { step = .edit }
                     }
+                    .tint(Color.textPrimary)
                 }
+                ToolbarItem(placement: .principal) { NavTitle(title: propagation.title) }
             }
             .loadingOverlay(isLoading)
         }

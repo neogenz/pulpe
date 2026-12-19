@@ -160,16 +160,15 @@ struct EditTemplateLineSheet: View {
             )
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: TemplatePresentation.impactTitle(impact, currency: userSettingsStore.currency),
+                    title: TemplatePresentation.impactTitle(impact),
                     before: impact.before,
                     after: impact.after,
                     currency: userSettingsStore.currency,
-                    tone: impact.delta == 0 ? .neutral : (impact.delta < 0 ? .over : .ok),
+                    tone: .neutral,
                     showsFigures: impact.delta != 0,
                     separatedNote: assetStore.separatedAccountNote(
                         for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
-                    ),
-                    titleFigure: impact.delta == 0 ? nil : abs(impact.delta).asAmount(for: userSettingsStore.currency)
+                    )
                 )
             }
 

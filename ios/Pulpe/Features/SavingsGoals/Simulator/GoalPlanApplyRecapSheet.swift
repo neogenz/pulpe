@@ -28,6 +28,7 @@ struct GoalPlanApplyRecapSheet: View {
     let onConfirm: (GoalPlanWithdrawalDestinations) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(UserSettingsStore.self) var userSettingsStore
     @State private var isConfirming = false
     @Environment(BudgetListStore.self) var budgetListStore: BudgetListStore?
     @State var templateBalance: Decimal?
@@ -131,8 +132,16 @@ struct GoalPlanApplyRecapSheet: View {
 
     private var omittedChangeCount: Int { changes.count - listedChanges.count }
 
-    private var summary: String {
-        guard mode == .creation else {
+    /// « 7 prévisions Épargne à ajouter » when every change puts money aside on a month that held
+    /// nothing yet, as on creation; « 7 mois ajustés » once an amount is struck through or a month
+    /// takes a withdrawal.
+    nonisolated static func summary(
+        mode: GoalPlanApplyRecapMode, changes: [SavingsPlanCalculator.SimulatedMonth]
+    ) -> String {
+        let addsOnly = changes.allSatisfy {
+            SavingsPlanCalculator.currentPlanMovement($0.month) == 0 && $0.simulatedAmount > 0
+        }
+        guard mode == .creation || addsOnly else {
             return AppLocale.string("\(changes.count) mois ajustés")
         }
         return AppLocale.string("\(changes.count) prévisions Épargne à ajouter")
@@ -163,7 +172,7 @@ struct GoalPlanApplyRecapSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        Text(summary)
+                        Text(Self.summary(mode: mode, changes: changes))
                             .font(PulpeTypography.metricLabel)
                             .foregroundStyle(Color.textSecondary)
                             .padding(.horizontal, DesignTokens.Spacing.xs)
@@ -180,6 +189,23 @@ struct GoalPlanApplyRecapSheet: View {
                 mode == .creation ? "Ajouter les épargnes manquantes ?" : "On met ton plan à jour ?"
             )
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // From « Ajuster mon plan » the recap is a step back to it, not a close.
+                    if mode == .adjustment {
+                        Button("Retour", systemImage: "chevron.left") { dismiss() }
+                            .tint(Color.textPrimary)
+                            .disabled(isConfirming)
+                    } else {
+                        SheetCloseButton().disabled(isConfirming)
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: mode == .creation
+                        ? AppLocale.string("Ajouter les épargnes manquantes ?")
+                        : AppLocale.string("On met ton plan à jour ?"))
+                }
+            }
             .safeAreaInset(edge: .bottom) { confirmFooter }
         }
         .standardSheetPresentation(detents: [.large])
@@ -190,7 +216,7 @@ struct GoalPlanApplyRecapSheet: View {
 private extension GoalPlanApplyRecapSheet {
     @ViewBuilder
     private var diffBlock: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+        VStack(alignment: .leading, spacing: 0) {
             do {
                 ForEach(Array(listedChanges.enumerated()), id: \.element.id) { index, simMonth in
                     if index > 0 {
@@ -228,8 +254,7 @@ private extension GoalPlanApplyRecapSheet {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .font(PulpeTypography.rowAmount)
-        .monospacedDigit()
+        .font(PulpeTypography.lineAmount)
         .frame(minHeight: DesignTokens.TapTarget.minimum)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(diffRowAccessibilityLabel(simMonth))

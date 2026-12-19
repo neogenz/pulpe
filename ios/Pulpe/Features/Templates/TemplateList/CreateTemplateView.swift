@@ -106,7 +106,7 @@ struct CreateTemplateView: View {
                     }
                     FormRowDivider()
                 }
-                SectionAddRow(title: AppLocale.string("Ajouter une ligne")) {
+                SectionAddRow(title: AppLocale.string("Ajouter une ligne"), showsDisc: false) {
                     showAddLine = true
                 }
             }
@@ -127,7 +127,8 @@ struct CreateTemplateView: View {
             note: AppLocale.string("""
                 \(totals.income.asAmount(for: currency)) de revenus moins \
                 \(totals.expenses.asAmount(for: currency)) prévus
-                """)
+                """),
+            showsCurrency: false
         )
         .sensitiveAmount()
     }
@@ -214,6 +215,7 @@ struct TemplateLineInputRow: View {
             PulpeListRow(title: line.name, subtitle: subtitle, showsChevron: false) {
                 Text(verbatim: (line.kind == .income ? "+" : "")
                     + line.amount.asAmount(for: userSettingsStore.currency))
+                    .font(PulpeTypography.lineAmount)
                     .sensitiveAmount()
             }
 
@@ -221,9 +223,9 @@ struct TemplateLineInputRow: View {
                 Image(systemName: "minus")
                     .font(.system(size: DesignTokens.Checkbox.glyphSize, weight: .bold))
                     .foregroundStyle(Color.textSecondary)
-                    .frame(width: DesignTokens.Control.addRowDisc, height: DesignTokens.Control.addRowDisc)
+                    .frame(width: DesignTokens.Control.removeRowDisc, height: DesignTokens.Control.removeRowDisc)
                     .background(Color.sunk, in: Circle())
-                    // 28pt visual, 44pt hit area.
+                    // 32pt visual, 44pt hit area.
                     .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
                     .contentShape(Circle())
             }
