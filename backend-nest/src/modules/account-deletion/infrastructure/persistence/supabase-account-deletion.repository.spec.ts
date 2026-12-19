@@ -170,4 +170,42 @@ describe('SupabaseAccountDeletionRepository', () => {
       await expect(repo.deleteUser('user-1')).resolves.toBeUndefined();
     });
   });
+
+  describe('listLinearIssueIds', () => {
+    const clientAnswering = (result: { data: unknown; error: unknown }) => {
+      const query = {
+        select: mock(() => query),
+        eq: mock(() => query),
+        not: mock(() => Promise.resolve(result)),
+      };
+      const client = { from: mock(() => query) };
+      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
+        () => client,
+      );
+      return { client, query };
+    };
+
+    it("returns the user's Linear issue identifiers", async () => {
+      const { client, query } = clientAnswering({
+        data: [{ linear_issue_id: 'PUL-500' }, { linear_issue_id: 'PUL-501' }],
+        error: null,
+      });
+
+      expect(await repo.listLinearIssueIds('user-1')).toEqual([
+        'PUL-500',
+        'PUL-501',
+      ]);
+      expect(client.from).toHaveBeenCalledWith('user_suggestion');
+      expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+      expect(query.not).toHaveBeenCalledWith('linear_issue_id', 'is', null);
+    });
+
+    it('throws when the read fails', async () => {
+      clientAnswering({ data: null, error: new Error('read failed') });
+
+      await expect(repo.listLinearIssueIds('user-1')).rejects.toThrow(
+        'read failed',
+      );
+    });
+  });
 });

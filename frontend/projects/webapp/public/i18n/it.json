@@ -41,6 +41,8 @@
     "savingsGoalsShort": "Obiettivi",
     "settings": "Impostazioni",
     "about": "Informazioni",
+    "suggestion": "Un'idea? Un problema?",
+    "suggestionSubtitle": "Scrivimi, leggo tutto",
     "discoverPage": "Aiuto su questa pagina",
     "dashboardTooltip": "La tua visione d'insieme del mese",
     "budgetsTooltip": "Pianifica tutti i tuoi mesi",
@@ -1923,7 +1925,8 @@
           "google": "Se ti registri tramite Google: email, nome e foto del profilo trasmessi da Google",
           "financial": "Informazioni finanziarie (entrate, spese e risparmi)",
           "preferences": "Preferenze e impostazioni dell'applicazione",
-          "feedback": "Valutazioni e commento facoltativo inviati tramite «Invia un feedback»"
+          "feedback": "Valutazioni e commento facoltativo inviati tramite «Invia un feedback»",
+          "suggestion": "Messaggi inviati tramite «Un'idea? Un problema?», con la piattaforma, la versione dell'app e la schermata da cui scrivi"
         },
         "automaticTitle": "Dati raccolti automaticamente:",
         "automatic": {
@@ -1942,7 +1945,8 @@
           "improve": "Migliorare l'applicazione e correggere i bug",
           "communication": "Comunicare informazioni importanti sul servizio",
           "security": "Garantire la sicurezza del tuo account",
-          "feedback": "Analizzare il tuo feedback per migliorare Pulpe e dare priorità agli sviluppi"
+          "feedback": "Analizzare il tuo feedback per migliorare Pulpe e dare priorità agli sviluppi",
+          "suggestion": "Leggere i tuoi messaggi e risponderti via email"
         }
       },
       "analytics": {
@@ -1987,6 +1991,7 @@
         "vercel": " (CDN globale): interfaccia web",
         "posthog": " (Europa): analisi",
         "cloudflare": " : verifica anti-bot utilizzata solo in modalità demo (nessun cookie memorizzato)",
+        "linear": " : gestione dei messaggi inviati tramite «Un'idea? Un problema?» (messaggio, email, piattaforma, versione dell'app, schermata di partenza)",
         "google": " (OAuth): accesso tramite il tuo account Google (se scegli questo metodo di registrazione)",
         "noteTitle": "Nota:",
         "noteBody": "i tuoi dati sono archiviati principalmente in Europa (Supabase). Il backend Railway si limita a farli transitare, senza archiviarli in modo permanente."
@@ -2005,7 +2010,7 @@
         "title": "7. Condivisione dei dati",
         "neverSell": "Non vendo mai i tuoi dati personali.",
         "privateBody": "I tuoi dati transitano esclusivamente attraverso i servizi elencati sopra. Il codice sorgente può essere consultato pubblicamente su GitHub, ma i tuoi dati restano privati.",
-        "processors": "I servizi terzi elencati (Supabase, Railway, Vercel, PostHog, Cloudflare e Google) agiscono come responsabili del trattamento ai sensi dell'articolo 28 del GDPR. Con PostHog Inc. è stato sottoscritto un Data Processing Agreement (DPA) dedicato. Per gli altri responsabili, gli impegni sul trattamento sono definiti nelle loro condizioni di servizio standard, conformemente all'articolo 28 del GDPR."
+        "processors": "I servizi terzi elencati (Supabase, Railway, Vercel, PostHog, Cloudflare, Linear e Google) agiscono come responsabili del trattamento ai sensi dell'articolo 28 del GDPR. Con PostHog Inc. è stato sottoscritto un Data Processing Agreement (DPA) dedicato. Per gli altri responsabili, gli impegni sul trattamento sono definiti nelle loro condizioni di servizio standard, conformemente all'articolo 28 del GDPR."
       },
       "retention": {
         "title": "8. Periodi di conservazione",
@@ -2015,7 +2020,8 @@
           "analytics": "Dati di analisi: massimo 12 mesi",
           "deletion": "Dopo l'eliminazione dell'account: cancellazione entro 3 giorni, feedback inviato incluso",
           "demo": "Dati della sessione demo: eliminati automaticamente dopo 24 ore",
-          "feedback": "Feedback inviato: conservato insieme al tuo account"
+          "feedback": "Feedback inviato: conservato insieme al tuo account",
+          "suggestion": "Messaggi inviati: conservati insieme al tuo account; il ticket Linear che ne conserva una copia viene archiviato un mese dopo la chiusura e cancellato definitivamente entro 30 giorni dall'eliminazione del tuo account"
         },
         "analyticsDeletionTitle": "Eliminazione dei dati di analisi:",
         "analyticsDeletionBody": "l'eliminazione del tuo account Pulpe avvia automaticamente l'eliminazione del tuo profilo PostHog, inclusi gli eventi e le registrazioni delle sessioni. La cancellazione da PostHog è asincrona e viene completata entro alcuni giorni dal termine del periodo di tolleranza del tuo account."
@@ -2596,6 +2602,21 @@
     "submitting": "Invio…",
     "error": "La tua opinione non è stata inviata. Riprova.",
     "thanks": "Grazie. La tua opinione aiuta Pulpe a migliorare."
+  },
+  "suggestion": {
+    "title": "Un'idea? Un problema?",
+    "intro": "Maxime, creatore di Pulpe. Leggo ogni messaggio e ti rispondo via email.",
+    "categoryIdea": "Un'idea",
+    "categoryProblem": "Un problema",
+    "categoryQuestion": "Una domanda",
+    "messageLabel": "Il tuo messaggio",
+    "messagePlaceholder": "Scrivimi, leggo tutto",
+    "send": "Invia",
+    "sending": "Invio in corso…",
+    "cancel": "Annulla",
+    "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email.",
+    "error": "Il tuo messaggio non è partito. Riprova.",
+    "limit": "Hai già inviato 5 messaggi oggi. Riprova domani."
   },
   "androidBetaInvite": {
     "title": "Pulpe arriva su Android",

@@ -13,7 +13,9 @@ test.describe('Product tour accessibility', () => {
     const menuTrigger = authenticatedPage.getByTestId('user-menu-trigger');
     await menuTrigger.focus();
     await authenticatedPage.keyboard.press('Enter');
-    await authenticatedPage.keyboard.press('ArrowDown');
+    await expect(
+      authenticatedPage.getByTestId('toggle-amounts-button'),
+    ).toBeFocused();
     await authenticatedPage.keyboard.press('ArrowDown');
     await expect(
       authenticatedPage.getByTestId('page-tour-button'),

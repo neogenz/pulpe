@@ -23,7 +23,10 @@ jest.mock("@/features/templates/template-queries", () => ({
 
 it("invalidates the budget, goal and template prefixes after generation", async () => {
   const client = new QueryClient({
-    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+    defaultOptions: {
+      mutations: { retry: false, gcTime: 0 },
+      queries: { retry: false },
+    },
   });
   let finishInvalidation!: () => void;
   const invalidate = jest.spyOn(client, "invalidateQueries").mockReturnValue(

@@ -1716,6 +1716,10 @@
         "title": "Your profile"
       },
       "rows": {
+        "suggestion": {
+          "title": "An idea? A problem?",
+          "description": "Write to me, I read everything"
+        },
         "faq": {
           "description": "Help and frequently asked questions",
           "title": "FAQ and support"
@@ -1964,6 +1968,21 @@
         "futurePlanning": "Planning the coming months",
         "homeClarity": "Home screen clarity"
       }
+    },
+    "suggestion": {
+      "title": "An idea? A problem?",
+      "intro": "Maxime, creator of Pulpe. I read every message and reply by email.",
+      "categories": {
+        "idea": "An idea",
+        "problem": "A problem",
+        "question": "A question"
+      },
+      "messageLabel": "Your message",
+      "messagePlaceholder": "Write to me, I read everything",
+      "send": "Send",
+      "sent": "Thanks! Your message got through. I'll reply by email.",
+      "error": "Your message wasn't sent. Try again.",
+      "limitReached": "You've already sent 5 messages today. Try again tomorrow."
     },
     "connections": {
       "title": "Connections",

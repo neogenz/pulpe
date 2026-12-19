@@ -1,0 +1,186 @@
+import SwiftUI
+
+struct SuggestionSheet: View {
+    private enum Field: Hashable {
+        case message
+    }
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var appState
+    @Environment(\.suggestionDependencies) private var dependencies
+    @FocusState private var focusedField: Field?
+    @State private var viewModel = SuggestionViewModel()
+    @State private var submitSuccessTrigger = false
+
+    var body: some View {
+        SheetFormContainer(
+            title: AppLocale.string("Une idée ? Un souci ?"),
+            isLoading: viewModel.isSending,
+            focus: $focusedField,
+            focusOrder: [Field.message]
+        ) {
+            Text("Maxime, créateur de Pulpe. Je lis chaque message et je te réponds par e-mail.")
+                .font(PulpeTypography.body)
+                .foregroundStyle(Color.onSurfaceVariant)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+
+            categoryChips
+            messageField
+
+            if let error = viewModel.errorMessage {
+                ErrorBanner(message: error) { viewModel.errorMessage = nil }
+                    .accessibilityIdentifier("suggestionError")
+            }
+
+            Button {
+                Task { await send() }
+            } label: {
+                Text("Envoyer")
+            }
+            .primaryButtonStyle(isEnabled: viewModel.canSend)
+            .disabled(!viewModel.canSend)
+            .accessibilityIdentifier("suggestionSend")
+        }
+        .sensoryFeedback(.success, trigger: submitSuccessTrigger)
+        .interactiveDismissDisabled(viewModel.isSending)
+        .onAppear { viewModel.dependencies = dependencies }
+    }
+
+    private var categoryChips: some View {
+        ChipFlowLayout {
+            ForEach(SuggestionCategory.allCases) { category in
+                let isSelected = viewModel.category == category
+                Button {
+                    viewModel.toggle(category)
+                } label: {
+                    PulpeChip(label: category.title, style: isSelected ? .selected : .outlined)
+                }
+                .plainPressedButtonStyle()
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("suggestionCategory.\(category.rawValue)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sensoryFeedback(.selection, trigger: viewModel.category)
+    }
+
+    private var messageField: some View {
+        TextField(
+            AppLocale.string("Écris-moi, je lis tout"),
+            text: Binding(
+                get: { viewModel.message },
+                set: { viewModel.updateMessage($0) }
+            ),
+            axis: .vertical
+        )
+        .lineLimit(5...10)
+        .font(PulpeTypography.bodyLarge)
+        .textFieldStyle(.plain)
+        .padding(DesignTokens.Spacing.lg)
+        .background(Color.inputBackgroundSoft)
+        .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
+        .contentShape(.interaction, Rectangle())
+        .onTapGesture { focusedField = .message }
+        .overlay {
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
+                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
+        }
+        .focused($focusedField, equals: .message)
+        .accessibilityLabel(AppLocale.string("Ton message"))
+        .accessibilityIdentifier("suggestionMessage")
+    }
+
+    private func send() async {
+        guard await viewModel.send() else { return }
+        submitSuccessTrigger.toggle()
+        appState.toastManager.show(AppLocale.string("Merci ! Ton message est bien arrivé. Je te réponds par e-mail."))
+        dismiss()
+    }
+}
+
+struct SuggestionDependencies: Sendable {
+    var submit: @Sendable (SuggestionSubmission) async throws -> Void
+    var track: @MainActor @Sendable (AnalyticsEvent, [String: String]) -> Void
+
+    static let live = SuggestionDependencies(
+        submit: { try await SuggestionService.shared.submit($0) },
+        track: { AnalyticsService.shared.capture($0, properties: $1) }
+    )
+}
+
+extension EnvironmentValues {
+    @Entry var suggestionDependencies = SuggestionDependencies.live
+}
+
+@Observable @MainActor
+final class SuggestionViewModel {
+    /// Unicode code points, like the backend: a UTF-16 count would cut an emoji in two.
+    static let maximumMessageCodePointCount = 2_000
+
+    private(set) var category: SuggestionCategory?
+    private(set) var message = ""
+    private(set) var isSending = false
+    var errorMessage: String?
+    /// Set by the sheet from the environment, so a UI test can swap the sending.
+    var dependencies: SuggestionDependencies
+
+    private let appVersion: String
+
+    init(
+        dependencies: SuggestionDependencies = .live,
+        appVersion: String = AppConfiguration.appVersion
+    ) {
+        self.dependencies = dependencies
+        self.appVersion = appVersion
+    }
+
+    var canSend: Bool {
+        !trimmedMessage.isEmpty && !isSending
+    }
+
+    private var trimmedMessage: String {
+        message.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func toggle(_ selected: SuggestionCategory) {
+        category = category == selected ? nil : selected
+    }
+
+    func updateMessage(_ value: String) {
+        message = String(value.unicodeScalars.prefix(Self.maximumMessageCodePointCount))
+    }
+
+    func send() async -> Bool {
+        guard canSend else { return false }
+
+        isSending = true
+        errorMessage = nil
+        defer { isSending = false }
+
+        let submission = SuggestionSubmission(
+            category: category,
+            message: trimmedMessage,
+            platform: "ios",
+            appVersion: appVersion,
+            screen: "account"
+        )
+
+        do {
+            try await dependencies.submit(submission)
+            dependencies.track(.suggestionSent, category.map { ["category": $0.rawValue] } ?? [:])
+            return true
+        } catch APIError.rateLimited {
+            errorMessage = AppLocale.string("Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.")
+            return false
+        } catch {
+            errorMessage = AppLocale.string("Ton message n'est pas parti. Réessaie.")
+            return false
+        }
+    }
+}
+
+#Preview {
+    SuggestionSheet()
+        .environment(AppState())
+}

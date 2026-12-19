@@ -242,6 +242,13 @@ export const ANALYTICS_EVENTS = {
    * Connect and the Play Console.
    */
   STORE_REVIEW_REQUESTED: 'store_review_requested',
+  /**
+   * Web, iOS and Android: the backend accepted a message from the
+   * "Une idée ? Un souci ?" form. Properties: `category`
+   * (`'idea' | 'problem' | 'question'`), omitted when none was chosen.
+   * Never the message text.
+   */
+  SUGGESTION_SENT: 'suggestion_sent',
 } as const;
 
 export type AnalyticsEventName =

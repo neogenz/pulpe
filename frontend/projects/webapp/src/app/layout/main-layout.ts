@@ -66,6 +66,10 @@ import { delay, filter, map, switchMap } from 'rxjs/operators';
 import { AboutDialog } from './about-dialog';
 import { EarlyAdopterDialog } from './early-adopter-dialog';
 import { FeedbackDialog, type FeedbackDialogData } from './feedback-dialog';
+import {
+  SuggestionDialog,
+  type SuggestionDialogData,
+} from './suggestion-dialog';
 import { WhatsNewToast } from './whats-new/whats-new-toast';
 
 const NAVIGATION_LOADER_DELAY_MS = 100;
@@ -424,15 +428,6 @@ interface NavigationItem {
                     : ('layout.hideAmounts' | transloco)
                 }}</span>
               </button>
-              <a
-                mat-menu-item
-                [routerLink]="settingsRoute"
-                [attr.aria-label]="'layout.accessSettings' | transloco"
-                data-testid="settings-link"
-              >
-                <mat-icon matMenuItemIcon>settings</mat-icon>
-                <span>{{ 'navigation.settings' | transloco }}</span>
-              </a>
               @if (currentTourPageId()) {
                 <button
                   mat-menu-item
@@ -442,6 +437,31 @@ interface NavigationItem {
                 >
                   <mat-icon matMenuItemIcon>help_outline</mat-icon>
                   <span>{{ 'navigation.discoverPage' | transloco }}</span>
+                </button>
+              }
+              <a
+                mat-menu-item
+                [routerLink]="settingsRoute"
+                [attr.aria-label]="'layout.accessSettings' | transloco"
+                data-testid="settings-link"
+              >
+                <mat-icon matMenuItemIcon>settings</mat-icon>
+                <span>{{ 'navigation.settings' | transloco }}</span>
+              </a>
+              @if (!isDemoMode()) {
+                <button
+                  mat-menu-item
+                  (click)="openSuggestionDialog()"
+                  [attr.aria-label]="'navigation.suggestion' | transloco"
+                  data-testid="suggestion-button"
+                >
+                  <mat-icon matMenuItemIcon aria-hidden="true"
+                    >chat_bubble_outline</mat-icon
+                  >
+                  <span>{{ 'navigation.suggestion' | transloco }}</span>
+                  <span class="block text-body-small text-on-surface-variant">{{
+                    'navigation.suggestionSubtitle' | transloco
+                  }}</span>
                 </button>
               }
               <mat-divider />
@@ -921,10 +941,14 @@ export default class MainLayout {
     return navigationItem?.labelKey || 'Pulpe Budget';
   });
 
+  // Route path without query string, fragment or trailing slash
+  readonly #currentPath = computed(
+    () => this.#currentRoute().split(/[?#]/, 1)[0]?.replace(/\/+$/, '') || '/',
+  );
+
   // Current tour page ID based on route
   protected readonly currentTourPageId = computed((): TourPageId | null => {
-    const path =
-      this.#currentRoute().split(/[?#]/, 1)[0]?.replace(/\/+$/, '') || '/';
+    const path = this.#currentPath();
     if (path === `/${ROUTES.DASHBOARD}`) return 'dashboard';
     if (path.match(/\/budget\/[^/]+$/)) return 'budget-details';
     if (path === `/${ROUTES.BUDGET_TEMPLATES}`) return 'templates-list';
@@ -1041,6 +1065,17 @@ export default class MainLayout {
     this.#dialog.open(EarlyAdopterDialog, {
       width: 'auto',
       maxWidth: '90vw',
+    });
+  }
+
+  protected openSuggestionDialog(): void {
+    this.#dialog.open(SuggestionDialog, {
+      data: { screen: this.#currentPath() } satisfies SuggestionDialogData,
+      width: this.isHandset() ? '100dvw' : '560px',
+      maxWidth: '100dvw',
+      height: this.isHandset() ? '100dvh' : 'auto',
+      maxHeight: '100dvh',
+      panelClass: this.isHandset() ? 'full-screen-dialog' : '',
     });
   }
 

@@ -20,6 +20,7 @@ import {
   useTheme,
 } from "react-native-paper";
 
+import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 
 import { useSessionStore } from "@/core/auth/session-store";
@@ -33,6 +34,7 @@ import { useConnections } from "@/features/connections/connections-queries";
 import { useTags } from "@/features/tags/tag-queries";
 import { useUserProfile } from "@/features/account/account-queries";
 import { FeedbackSheet } from "@/features/feedback/components/feedback-sheet";
+import { SuggestionSheet } from "@/features/suggestion/components/suggestion-sheet";
 import { ProfileSheet } from "@/features/account/components/profile-sheet";
 import {
   SettingsRow,
@@ -59,6 +61,8 @@ export default function SettingsScreen() {
   const [isEditingProfile, setEditingProfile] = useState(false);
   const [isSigningOut, setSigningOut] = useState(false);
   const [isGivingFeedback, setGivingFeedback] = useState(false);
+  const [isSuggesting, setSuggesting] = useState(false);
+  const [isSuggestionSent, setSuggestionSent] = useState(false);
 
   // The session knows the email before the profile request lands, so the
   // header is never blank on the way in.
@@ -158,6 +162,14 @@ export default function SettingsScreen() {
 
         <SettingsSection title={t("settings.account.sections.support")}>
           <SettingsRow
+            testID="settings-suggestion"
+            icon="lightbulb-on-outline"
+            title={t("settings.account.rows.suggestion.title")}
+            description={t("settings.account.rows.suggestion.description")}
+            onPress={() => setSuggesting(true)}
+          />
+          <SettingsRow
+            testID="settings-faq"
             icon="help-circle-outline"
             title={t("settings.account.rows.faq.title")}
             description={t("settings.account.rows.faq.description")}
@@ -183,6 +195,7 @@ export default function SettingsScreen() {
             }}
           />
           <SettingsRow
+            testID="settings-whats-new"
             icon="star-four-points-outline"
             title={t("settings.account.rows.whatsNew.title")}
             description={t("settings.account.rows.whatsNew.description", {
@@ -241,6 +254,23 @@ export default function SettingsScreen() {
           source={{ kind: "settings" }}
         />
       )}
+
+      {isSuggesting && (
+        <SuggestionSheet
+          onDismiss={() => setSuggesting(false)}
+          onSent={() => {
+            setSuggesting(false);
+            setSuggestionSent(true);
+          }}
+        />
+      )}
+
+      <Notice
+        visible={isSuggestionSent}
+        onDismiss={() => setSuggestionSent(false)}
+      >
+        {t("settings.suggestion.sent")}
+      </Notice>
 
       <Portal>
         <Dialog visible={isSigningOut} onDismiss={() => setSigningOut(false)}>

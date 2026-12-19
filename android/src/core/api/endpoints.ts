@@ -89,6 +89,8 @@ export const ENDPOINTS = {
   feedback: "/feedback",
   feedbackStatus: "/feedback/status",
 
+  suggestions: "/suggestions",
+
   mcpConnections: "/mcp/connections",
   mcpConnection: (id: string) => `/mcp/connections/${id}`,
   mcpConnectionActivity: (id: string) => `/mcp/connections/${id}/activity`,

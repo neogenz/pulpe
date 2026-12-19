@@ -51,6 +51,19 @@ export class SupabaseAccountDeletionRepository implements AccountDeletionReposit
     if (error) throw error;
   }
 
+  async listLinearIssueIds(userId: string): Promise<string[]> {
+    const { data, error } = await this.supabaseService
+      .getServiceRoleClient()
+      .from('user_suggestion')
+      .select('linear_issue_id')
+      .eq('user_id', userId)
+      .not('linear_issue_id', 'is', null);
+    if (error) throw error;
+    return data.flatMap((row) =>
+      row.linear_issue_id ? [row.linear_issue_id] : [],
+    );
+  }
+
   #filterExpired(
     users: ScheduledDeletionUser[],
     now: Date,

@@ -19,4 +19,7 @@ export interface AccountDeletionRepositoryPort {
    * `savings_goal`, etc. via FK ON DELETE CASCADE.
    */
   deleteUser(userId: string): Promise<void>;
+
+  /** Identifiers of the Linear issues opened from the user's suggestions. */
+  listLinearIssueIds(userId: string): Promise<string[]>;
 }
