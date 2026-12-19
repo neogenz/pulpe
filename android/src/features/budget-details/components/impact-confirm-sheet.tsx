@@ -1,6 +1,12 @@
-import type { SupportedCurrency, TransactionKind } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import {
+  moneyDifference,
+  type SupportedCurrency,
+  type TransactionKind,
+} from "pulpe-shared";
+import { useState } from "react";
+import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+import { Button, Divider, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
@@ -8,7 +14,7 @@ import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import { FormModal } from "@/core/ui/sheet";
-import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { ICON_SIZE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
 import type {
   DisponibleImpact,
@@ -45,12 +51,19 @@ export interface ImpactBlockContent {
   /** Optional month context shown above the title (e.g. « Budget · novembre 2026 »). */
   eyebrow?: string;
   title: string;
+  /**
+   * The title names the figure (« Ton disponible de décembre ») instead of stating its move
+   * (« Ton disponible baisse de 600 »): the figure keeps the title's size instead of shrinking under it.
+   */
+  hasLabelTitle?: boolean;
   tone: ImpactTone;
   before?: number;
   after?: number;
   note?: string;
   /** Explicit « hors budget » explanation when the primary account is separated. */
   separatedNote?: string;
+  /** « Compté dans … »: which side of the month a transfer to a separated account lands on. */
+  countedAs?: string;
   /** « Une fois pointée : », above the account lines of a change not checked yet. */
   pendingLabel?: string;
   accounts?: ImpactAccountLine[];
@@ -60,19 +73,29 @@ interface ImpactBlockProps extends ImpactBlockContent {
   currency: SupportedCurrency;
 }
 
+/** The web's trend icon before the verdict: the way the disponible goes. */
+export const TREND_ICONS = {
+  over: "trending-down",
+  ok: "trending-up",
+  neutral: "trending-neutral",
+} as const satisfies Record<ImpactTone, string>;
+
 /**
- * What an action does to a figure, shown before the user validates —
- * `ImpactBlock.swift`: a caption, the « before » struck through, an arrow, the
- * « after ». A neutral block repeats no figure: its caption says nothing moves.
+ * What an action does to a figure, shown before the user validates, laid out like
+ * the web's `movement-effect-block`: a grey trend icon before the sentence, then
+ * under it the « before » in grey, an arrow, the « after » in bold. A neutral
+ * block repeats no figure: its caption says nothing moves.
  */
 export function ImpactBlock({
   eyebrow,
   title,
+  hasLabelTitle = false,
   tone,
   before,
   after,
   note,
   separatedNote,
+  countedAs,
   pendingLabel,
   accounts = [],
   currency,
@@ -83,21 +106,35 @@ export function ImpactBlock({
   const { locale, t } = useTranslation();
   const figure = (value: number, accountCurrency: SupportedCurrency) =>
     accountFigure(value, accountCurrency, currency);
-  const accountText = (account: ImpactAccountLine) =>
-    account.includedIn === undefined
-      ? `${account.label} : ${figure(account.before, account.currency)} → ${figure(account.after, account.currency)}`
-      : t("budgets.impact.included", {
-          name: account.label,
-          date: formatEntryDate(account.includedIn, locale),
-        });
+  const includedText = (label: string, includedIn: string) =>
+    t("budgets.impact.included", {
+      name: label,
+      date: formatEntryDate(includedIn, locale),
+    });
+  const variation = (account: ImpactAccountLine) => {
+    const delta = moneyDifference(account.after, account.before);
+    if (delta === 0) return null;
+    return `${delta > 0 ? "+" : "−"}${figure(Math.abs(delta), account.currency)}`;
+  };
+  // The old and new balances line up in columns: each column takes its widest
+  // figure. Measured, since a row is laid out alone; any figure that changes
+  // remounts the rows (`signature` in their key) so every cell measures again.
+  const signature = accounts
+    .map((a) => `${a.before}|${a.after}|${a.currency}`)
+    .join(",");
+  const [columns, setColumns] = useState({ signature, before: 0, after: 0 });
+  if (columns.signature !== signature) {
+    setColumns({ signature, before: 0, after: 0 });
+  }
+  const widen = (column: "before" | "after") => (event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    setColumns((current) =>
+      width > current[column] ? { ...current, [column]: width } : current,
+    );
+  };
   const fill =
     tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
-  const titleColor =
-    tone === "over"
-      ? financial.overBudget
-      : tone === "ok"
-        ? v2.accentInk
-        : theme.colors.onSurfaceVariant;
+  const figureVariant = hasLabelTitle ? "titleMedium" : "bodyMedium";
 
   return (
     <View
@@ -106,10 +143,17 @@ export function ImpactBlock({
         [
           eyebrow ?? null,
           title,
-          before === undefined ? null : formatAmount(before, currency),
-          after === undefined ? null : formatAmount(after, currency),
+          after === undefined
+            ? null
+            : before === undefined
+              ? formatAmount(after, currency)
+              : t("budgets.impact.figuresReading", {
+                  before: formatAmount(before, currency),
+                  after: formatAmount(after, currency),
+                }),
           note ?? null,
           separatedNote ?? null,
+          countedAs ?? null,
         ]
           .filter((part) => part !== null)
           .join(", "),
@@ -124,7 +168,7 @@ export function ImpactBlock({
                 before: figure(account.before, account.currency),
                 after: figure(account.after, account.currency),
               })
-            : `${accountText(account)}.`,
+            : `${includedText(account.label, account.includedIn)}.`,
         ),
       ].join(accounts.length > 0 ? ". " : "")}
       style={[styles.block, { backgroundColor: fill }]}
@@ -137,50 +181,45 @@ export function ImpactBlock({
           {eyebrow}
         </Text>
       )}
-      <Text variant="labelMedium" style={{ color: titleColor }}>
-        {title}
-      </Text>
+      <View style={styles.verdict}>
+        <MaterialCommunityIcons
+          name={TREND_ICONS[tone]}
+          size={ICON_SIZE.md}
+          color={theme.colors.onSurfaceVariant}
+        />
+        <Text variant="titleMedium" style={styles.verdictText}>
+          {title}
+        </Text>
+      </View>
       {after !== undefined && (
-        <View style={styles.figures}>
+        <View style={[styles.figures, styles.underVerdict]}>
           {before !== undefined && (
             <>
               <Text
-                variant="titleMedium"
+                variant={figureVariant}
                 style={[
                   TABULAR_DIGITS,
-                  styles.before,
-                  { color: v2.ink3, textDecorationColor: v2.ink3 },
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 {formatAmount(before, currency)}
               </Text>
-              <Text variant="titleMedium" style={{ color: v2.ink3 }}>
+              <Text
+                variant={figureVariant}
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
                 →
               </Text>
             </>
           )}
-          <Text variant="titleMedium" style={TABULAR_DIGITS}>
+          <Text
+            variant={figureVariant}
+            style={[TABULAR_DIGITS, styles.accountAfter]}
+          >
             {formatAmount(after, currency)}
           </Text>
         </View>
       )}
-      {accounts.length > 0 && pendingLabel !== undefined && (
-        <Text variant="labelMedium" style={{ color: v2.ink3 }}>
-          {pendingLabel}
-        </Text>
-      )}
-      {accounts.map((account) => (
-        <Text
-          key={account.accountId}
-          variant="bodyMedium"
-          style={[
-            TABULAR_DIGITS,
-            { color: account.after < 0 ? financial.overBudget : undefined },
-          ]}
-        >
-          {accountText(account)}
-        </Text>
-      ))}
       {note !== undefined && (
         <Text
           variant="bodySmall"
@@ -196,6 +235,97 @@ export function ImpactBlock({
         >
           {separatedNote}
         </Text>
+      )}
+      {countedAs !== undefined && (
+        <Text
+          variant="bodySmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {countedAs}
+        </Text>
+      )}
+      {accounts.length > 0 && (
+        <Divider
+          testID="impact-divider"
+          // The block sits on a tinted fill, where the default line color disappears.
+          style={[styles.divider, { backgroundColor: v2.line2 }]}
+        />
+      )}
+      {accounts.length > 0 && pendingLabel !== undefined && (
+        <Text
+          variant="labelMedium"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {pendingLabel}
+        </Text>
+      )}
+      {accounts.map((account) =>
+        account.includedIn !== undefined ? (
+          <Text key={account.accountId} variant="bodyMedium">
+            {includedText(account.label, account.includedIn)}
+          </Text>
+        ) : (
+          <View
+            key={`${account.accountId}-${signature}`}
+            testID={`impact-account-${account.accountId}`}
+            style={styles.accountRow}
+          >
+            <View style={styles.accountName}>
+              <Text variant="bodyMedium">{account.label}</Text>
+              {variation(account) !== null && (
+                <Text
+                  variant="bodySmall"
+                  style={[
+                    TABULAR_DIGITS,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {variation(account)}
+                </Text>
+              )}
+            </View>
+            <View style={styles.accountFigures}>
+              <Text
+                variant="bodyMedium"
+                onLayout={widen("before")}
+                style={[
+                  TABULAR_DIGITS,
+                  styles.accountColumn,
+                  { minWidth: columns.before },
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {figure(account.before, account.currency)}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                →
+              </Text>
+              <Text
+                variant="bodyMedium"
+                onLayout={widen("after")}
+                style={[
+                  TABULAR_DIGITS,
+                  styles.accountAfter,
+                  styles.accountColumn,
+                  { minWidth: columns.after },
+                  {
+                    // Never `undefined`: in a style array it erases the theme's ink, and
+                    // the figure falls back to black on the dark fill.
+                    color:
+                      account.after < 0
+                        ? financial.overBudget
+                        : theme.colors.onSurface,
+                  },
+                ]}
+              >
+                {figure(account.after, account.currency)}
+              </Text>
+            </View>
+          </View>
+        ),
       )}
     </View>
   );
@@ -420,6 +550,26 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: RADIUS.card,
   },
-  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.sm },
-  before: { textDecorationLine: "line-through" },
+  verdict: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  verdictText: { flex: 1 },
+  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
+  // Lined up under the sentence, past the trend icon.
+  underVerdict: { marginStart: ICON_SIZE.md + SPACING.sm },
+  divider: { marginVertical: SPACING.xs },
+  accountRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: SPACING.sm,
+  },
+  // Shrinks first: a long name wraps instead of pushing the figures off screen.
+  accountName: { flex: 1, flexShrink: 1 },
+  accountFigures: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexShrink: 0,
+    gap: SPACING.xs,
+  },
+  accountAfter: { fontWeight: "700" },
+  accountColumn: { textAlign: "right" },
 });

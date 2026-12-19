@@ -50,17 +50,30 @@ describe('MovementEffectBlock', () => {
     fixture.detectChanges();
   };
   // fr-FR groups with a narrow no-break space: compare with plain spaces.
-  const plain = (value: string | null) =>
+  const plain = (value: string | null | undefined) =>
     (value ?? '')
       .replace(/[\u202f\u00a0]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
   const text = (selector: string) =>
     plain(fixture.nativeElement.querySelector(selector)?.textContent);
-  const accountLines = () =>
+  const accountRows = () =>
     Array.from<HTMLElement>(
       fixture.nativeElement.querySelectorAll(
         '[data-testid="movement-effect-account"]',
+      ),
+    );
+  // One line per account: name, variation, old balance, arrow, new balance.
+  const accountLines = () =>
+    accountRows().map((row) =>
+      Array.from(row.children)
+        .map((cell) => plain(cell.textContent))
+        .join(' '),
+    );
+  const deltas = () =>
+    Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="movement-effect-account-delta"]',
       ),
     ).map((node) => plain(node.textContent));
 
@@ -110,7 +123,7 @@ describe('MovementEffectBlock', () => {
     expect(text('[data-testid="movement-effect-verdict"]')).toBe(
       'Ton disponible ne bouge pas',
     );
-    expect(accountLines()).toEqual(['Chantier Dupont : 20’000 → 19’920']);
+    expect(accountLines()).toEqual(['Chantier Dupont −80 20’000 → 19’920']);
     expect(text('[data-testid="movement-effect-reading"]')).toBe(
       'Ton disponible ne bouge pas. Chantier Dupont, avant 20’000, après 19’920.',
     );
@@ -125,7 +138,7 @@ describe('MovementEffectBlock', () => {
       } satisfies MovementEffect,
     });
     expect(fixture.nativeElement.textContent).toContain('Une fois pointée :');
-    expect(accountLines()).toEqual(['Chantier Dupont : 20’000 → 17’000']);
+    expect(accountLines()).toEqual(['Chantier Dupont −3’000 20’000 → 17’000']);
   });
 
   it('CA25: an income reads « Une fois pointé : »', () => {
@@ -140,7 +153,7 @@ describe('MovementEffectBlock', () => {
     expect(fixture.nativeElement.textContent).toContain('Une fois pointé :');
   });
 
-  it('CA26: below zero the figure takes the minus sign and the ochre ink', () => {
+  it('CA26: should give a figure below zero the minus sign and the negative ink', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -148,12 +161,11 @@ describe('MovementEffectBlock', () => {
         onceChecked: false,
       } satisfies MovementEffect,
     });
-    expect(accountLines()).toEqual(['Chantier Dupont : 20’000 → −5’000']);
-    expect(
-      fixture.nativeElement
-        .querySelector('[data-testid="movement-effect-account"]')
-        .classList.contains('text-pulpe-amber'),
-    ).toBe(true);
+    expect(accountLines()).toEqual(['Chantier Dupont −25’000 20’000 → −5’000']);
+    const after = fixture.nativeElement.querySelector(
+      '[data-testid="movement-effect-account-after"]',
+    );
+    expect(after.classList).toContain('text-financial-negative');
   });
 
   it('CA26: a foreign account reads in its own currency, a debt says what is left to pay', () => {
@@ -168,8 +180,8 @@ describe('MovementEffectBlock', () => {
       } satisfies MovementEffect,
     });
     expect(accountLines()).toEqual([
-      'Chantier Lyon : 1 000 EUR → 790 EUR',
-      'Reste dû sur Carte pro : 0 → 300',
+      'Chantier Lyon −210 EUR 1 000 EUR → 790 EUR',
+      'Reste dû sur Carte pro +300 0 → 300',
     ]);
   });
 
@@ -200,12 +212,12 @@ describe('MovementEffectBlock', () => {
       );
       expect(
         fixture.nativeElement.querySelector(
-          '[data-testid="movement-effect-block"] p.tabular-nums:not([data-testid])',
+          '[data-testid="movement-effect-verdict"] + p',
         ),
       ).toBeNull();
       expect(accountLines()).toEqual([
-        'Compte courant : 5’000 → 4’400',
-        'Revolut : 200 → 800',
+        'Compte courant −600 5’000 → 4’400',
+        'Revolut +600 200 → 800',
       ]);
     });
 
@@ -215,7 +227,7 @@ describe('MovementEffectBlock', () => {
           available: available(0, 0),
           accounts: [
             accountLine('Compte courant', 5000, 4400),
-            accountLine('Revolut', 200, 200, {
+            accountLine('Revolut', 200, 800, {
               includedIn: `${thisYear}-11-11T08:00:00.000Z`,
             }),
           ],
@@ -223,12 +235,35 @@ describe('MovementEffectBlock', () => {
         } satisfies MovementEffect,
       });
       expect(accountLines()).toEqual([
-        'Compte courant : 5’000 → 4’400',
+        'Compte courant −600 5’000 → 4’400',
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       ]);
       expect(text('[data-testid="movement-effect-reading"]')).toContain(
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       );
+      expect(deltas()).toEqual(['−600']);
+    });
+
+    it('should show −43 on the account it leaves and +43 on the one it feeds', () => {
+      render({
+        effect: {
+          available: available(0, 0),
+          accounts: [
+            accountLine('Compte courant', 4200, 4157),
+            accountLine('Épargne', 1000, 1043),
+          ],
+          onceChecked: false,
+        } satisfies MovementEffect,
+      });
+      expect(deltas()).toEqual(['−43', '+43']);
+      expect(
+        accountRows().map((row) =>
+          plain(
+            row.querySelector('[data-testid="movement-effect-account-after"]')
+              ?.textContent,
+          ),
+        ),
+      ).toEqual(['4’157', '1’043']);
     });
 
     it('renders the target month context when monthLabel is provided', () => {
@@ -246,6 +281,53 @@ describe('MovementEffectBlock', () => {
       expect(text('[data-testid="movement-effect-month"]')).toBe(
         'Budget · novembre 2026',
       );
+    });
+  });
+
+  it('should draw the verdict with a trend icon and the figures under it, the after one in bold', () => {
+    render({
+      effect: {
+        available: available(6000, 5957),
+        accounts: [],
+        onceChecked: false,
+      } satisfies MovementEffect,
+    });
+    expect(
+      fixture.nativeElement.querySelector('mat-icon').textContent.trim(),
+    ).toBe('trending_down');
+    expect(
+      fixture.nativeElement.querySelector(
+        'p.font-medium + p span.font-semibold',
+      ).textContent,
+    ).toBe('5’957');
+  });
+
+  describe('counted as', () => {
+    const effect = {
+      available: available(6000, 5000),
+      accounts: [],
+      onceChecked: false,
+    } satisfies MovementEffect;
+
+    it.each([
+      ['saving', 'Compté dans ce que tu mets de côté'],
+      ['expense', 'Compté dans tes dépenses du mois'],
+    ] as const)(
+      'says where a %s is counted, visually and for screen readers',
+      (countedAs, line) => {
+        render({ effect, countedAs });
+        expect(text('[data-testid="movement-effect-counted-as"]')).toBe(line);
+        expect(text('[data-testid="movement-effect-reading"]')).toContain(line);
+      },
+    );
+
+    it('should say nothing when the choice is not offered', () => {
+      render({ effect });
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="movement-effect-counted-as"]',
+        ),
+      ).toBeNull();
     });
   });
 

@@ -28,6 +28,7 @@ import {
   type TransactionKind,
   type TransactionRecurrence,
 } from 'pulpe-shared';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 import {
   applyAmountValidators,
@@ -117,6 +118,7 @@ interface AddBudgetLineModel {
 @Component({
   selector: 'pulpe-budget-line-dialog',
   imports: [
+    DialogScrollEdges,
     Amount,
     MatDialogModule,
     MatFormFieldModule,
@@ -149,7 +151,7 @@ interface AddBudgetLineModel {
       }}
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <div class="pt-4">
         <div class="flex flex-col gap-4">
           <mat-form-field

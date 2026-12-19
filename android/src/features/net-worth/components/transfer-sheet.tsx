@@ -1,8 +1,10 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   accountChoices,
+  type AccountListRequest,
   type AssetHistoryTransfer,
   getBudgetPeriodForDate,
+  isAccountOffered,
   type NetWorth,
   nameStartsWithVowel,
   separatedAccountIds,
@@ -12,7 +14,13 @@ import {
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { randomUUID } from "react-native-quick-crypto";
-import { Button, Text, TextInput, useTheme } from "react-native-paper";
+import {
+  Button,
+  IconButton,
+  Text,
+  TextInput,
+  useTheme,
+} from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { AmountField } from "@/core/ui/amount-field";
@@ -22,7 +30,7 @@ import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 import {
@@ -130,10 +138,16 @@ export function TransferSheet({
       (transfer.fromAssetId === null || transfer.toAssetId === null));
   const deletedLabel = t("netWorth.transfer.deletedAccount");
 
-  const fromChoices = accountChoices(accounts, {
+  const fromRequest: AccountListRequest = {
     list: "transferFrom",
     selectedId: transfer?.fromAssetId,
-  });
+  };
+  const fromChoices = accountChoices(accounts, fromRequest);
+  // An archived « Vers » stays listed as the stored choice, but « De » never offers it.
+  const canSwap =
+    draft.fromId !== null &&
+    draft.toId !== null &&
+    isAccountOffered(accounts, fromRequest, draft.toId);
   const toChoices = accountChoices(accounts, {
     list: "transferTo",
     fromId: draft.fromId,
@@ -453,6 +467,27 @@ export function TransferSheet({
                 )
               }
             />
+            {!areAccountsFixed && (
+              <IconButton
+                icon="swap-vertical"
+                accessibilityLabel={t("netWorth.transfer.swap")}
+                disabled={isSaving || !canSwap}
+                // « Vers » picked as « De » is already a swap (`keptTransferTo`).
+                onPress={() =>
+                  setDraft((current) =>
+                    current.toId === null
+                      ? current
+                      : changeTransferFrom(
+                          current,
+                          accounts,
+                          current.toId,
+                          transfer,
+                        ),
+                  )
+                }
+                style={styles.swap}
+              />
+            )}
             <AccountField
               testID="transfer-to"
               label={t("netWorth.transfer.to")}
@@ -561,6 +596,15 @@ export function TransferSheet({
                 ? t("budgets.impact.monthContext", { month: targetMonthLabel })
                 : undefined
             }
+            countedAs={
+              isBudgetToSeparated
+                ? t(
+                    crossSideKind === "saving"
+                      ? "netWorth.transfer.countedInSaving"
+                      : "netWorth.transfer.countedInExpense",
+                  )
+                : undefined
+            }
             currency={baseCurrency}
           />
         )}
@@ -612,4 +656,10 @@ export function TransferSheet({
 const styles = StyleSheet.create({
   kindSection: { gap: SPACING.xs },
   submitted: { gap: SPACING.sm },
+  swap: {
+    alignSelf: "center",
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    margin: 0,
+  },
 });

@@ -1742,6 +1742,7 @@
       "date": "Date",
       "from": "De",
       "to": "Vers",
+      "swap": "Inverser De et Vers",
       "submit": "Noter le virement",
       "empty": "Aucun compte possible",
       "hint": {
@@ -2616,9 +2617,11 @@
     },
     "oncePointed": "Une fois pointée :",
     "onceIncome": "Une fois pointé :",
-    "account": "{{name}} : {{before}} → {{after}}",
-    "debt": "Reste dû sur {{name}} : {{before}} → {{after}}",
-    "figures": "{{before}} → {{after}}",
+    "debtName": "Reste dû sur {{name}}",
+    "countedAs": {
+      "saving": "Compté dans ce que tu mets de côté",
+      "expense": "Compté dans tes dépenses du mois"
+    },
     "aria": {
       "verdict": "{{verdict}}.",
       "verdictFigures": "{{verdict}}, de {{before}} à {{after}}.",

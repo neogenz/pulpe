@@ -142,6 +142,16 @@ export function FormModal({
   const contentRef = useRef<View>(null);
   const revealed = useRef<View | null>(null);
   const viewport = useRef({ visible: 0, offset: 0 });
+  const contentHeight = useRef(0);
+  // Lines show only where content is hidden; state flips on a boundary, not each scroll frame.
+  const [hiddenAbove, setHiddenAbove] = useState(false);
+  const [hiddenBelow, setHiddenBelow] = useState(false);
+
+  function updateEdges() {
+    const { visible, offset } = viewport.current;
+    setHiddenAbove(offset > 0);
+    setHiddenBelow(offset + visible < contentHeight.current - 1);
+  }
 
   // A step pushed over the form opens at its top, like a pushed screen, and
   // the form comes back where it was left: they share one scroll view.
@@ -272,6 +282,11 @@ export function FormModal({
               />
             )}
           </View>
+          {/* Always laid out, only made transparent: a line that came and went would shift the form by its height. */}
+          <Divider
+            testID="form-modal-header-divider"
+            style={hiddenAbove ? undefined : styles.edgeHidden}
+          />
 
           {/* Paper paints an outlined field's notch in `background`; inside the
               sheet that has to be the sheet's own surface, or every label cuts a
@@ -292,12 +307,18 @@ export function FormModal({
               scrollEventThrottle={16}
               onScroll={(event) => {
                 viewport.current.offset = event.nativeEvent.contentOffset.y;
+                updateEdges();
               }}
               onLayout={(event) => {
                 viewport.current.visible = event.nativeEvent.layout.height;
+                updateEdges();
                 reveal();
               }}
-              onContentSizeChange={reveal}
+              onContentSizeChange={(_width, contentSize) => {
+                contentHeight.current = contentSize;
+                updateEdges();
+                reveal();
+              }}
             >
               <RevealContext.Provider value={setRevealed}>
                 {children}
@@ -307,7 +328,10 @@ export function FormModal({
 
           {footer !== undefined && (
             <>
-              <Divider />
+              <Divider
+                testID="form-modal-footer-divider"
+                style={hiddenBelow ? undefined : styles.edgeHidden}
+              />
               <View style={styles.footer}>{footer}</View>
             </>
           )}
@@ -318,6 +342,7 @@ export function FormModal({
 }
 
 const styles = StyleSheet.create({
+  edgeHidden: { backgroundColor: "transparent" },
   backdrop: { flex: 1, justifyContent: "flex-end" },
   sheet: {
     borderTopLeftRadius: RADIUS.zone,
