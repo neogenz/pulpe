@@ -8,6 +8,7 @@ import {
   SCREEN_PADDING,
   SPACING,
   TOUCH_TARGET,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 interface NavTitleProps {
@@ -56,6 +57,7 @@ export function NavTitle({
       )}
       {onBack !== undefined && (
         <Appbar.BackAction
+          style={TOUCH_BOX}
           color={theme.colors.onBackground}
           onPress={onBack}
           accessibilityLabel={backLabel ?? t("common.back")}

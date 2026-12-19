@@ -18,7 +18,7 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { SectionHeader } from "@/core/ui/section-header";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
 import { GoalWithdrawalRow } from "@/features/savings-goals/components/goal-withdrawal-row";
@@ -68,6 +68,7 @@ export default function GoalHistoryScreen() {
   const bar = (
     <ScreenAppBar>
       <Appbar.BackAction
+        style={TOUCH_BOX}
         onPress={() => router.back()}
         accessibilityLabel={t("common.back")}
       />

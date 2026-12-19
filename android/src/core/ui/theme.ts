@@ -297,6 +297,13 @@ export const SPACING = {
  */
 export const TOUCH_TARGET = 48;
 
+/**
+ * Paper draws its icon buttons 40 wide, and the 10 dp `hitSlop` it adds does not
+ * reach past the button's own parent on Android (a tap 6 dp outside the eye disc
+ * does nothing on the emulator). The box itself has to be 48.
+ */
+export const TOUCH_BOX = { width: TOUCH_TARGET, height: TOUCH_TARGET } as const;
+
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;
 

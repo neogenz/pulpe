@@ -6,7 +6,7 @@ import { Appbar, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 import { AccountChoiceList } from "@/features/net-worth/components/account-choice-list";
 import { useAccountChoices } from "@/features/net-worth/use-account-selection";
@@ -26,6 +26,7 @@ export default function DefaultAccountScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("netWorth.account.defaultLabel")}>
         <Appbar.BackAction
+          style={TOUCH_BOX}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

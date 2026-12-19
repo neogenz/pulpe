@@ -32,7 +32,12 @@ import {
   useTags,
 } from "@/features/tags/tag-queries";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
-import { ROW_ACTION_ICON_SIZE, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import {
+  ROW_ACTION_ICON_SIZE,
+  SCREEN_PADDING,
+  SPACING,
+  TOUCH_BOX,
+} from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { SettingsSectionTitle } from "@/features/account/components/settings-section";
@@ -84,6 +89,7 @@ export default function TagsSettingsScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.tags.title")}>
         <Appbar.BackAction
+          style={TOUCH_BOX}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
@@ -170,7 +176,7 @@ export default function TagsSettingsScreen() {
                         icon="pencil-outline"
                         size={ROW_ACTION_ICON_SIZE}
                         iconColor={v2.ink3}
-                        style={styles.action}
+                        style={[styles.action, TOUCH_BOX]}
                         onPress={() => startRename(tag)}
                         accessibilityLabel={t("settings.tags.renameA11y", {
                           name: tag.name,
@@ -180,7 +186,7 @@ export default function TagsSettingsScreen() {
                         icon="delete-outline"
                         size={ROW_ACTION_ICON_SIZE}
                         iconColor={v2.ink3}
-                        style={styles.action}
+                        style={[styles.action, TOUCH_BOX]}
                         onPress={() => startDelete(tag)}
                         accessibilityLabel={t("settings.tags.deleteA11y", {
                           name: tag.name,

@@ -15,6 +15,7 @@ import {
   SHEET,
   SPACING,
   TOUCH_TARGET,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 import {
@@ -105,7 +106,7 @@ export function StepScaffold({
           iconColor={theme.colors.onSurface}
           onPress={handleBack}
           accessibilityLabel={t("onboarding.back")}
-          style={[styles.back, { borderColor: v2.line }]}
+          style={[styles.back, { borderColor: v2.line }, TOUCH_BOX]}
         />
         <View style={styles.progress}>
           {isStepInProgressBar(state, step) && (

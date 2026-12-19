@@ -55,8 +55,8 @@ export function ChoiceChip({
         disabled,
         ...accessibilityState,
       }}
-      // The pill is drawn 36 high; the slop brings the target to 48.
-      hitSlop={{ top: SPACING.sm - 2, bottom: SPACING.sm - 2 }}
+      // The pill measures 32 to 36 high depending on the font; the slop brings the target to 48 at worst.
+      hitSlop={{ top: SPACING.sm, bottom: SPACING.sm }}
       style={[
         styles.chip,
         {

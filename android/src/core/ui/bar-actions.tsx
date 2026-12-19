@@ -10,7 +10,7 @@ import {
 } from "@/core/ui/amount-visibility";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { BRAND_TYPE, TOUCH_TARGET } from "@/core/ui/theme";
+import { BRAND_TYPE, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 
 /** The round buttons the boards put at the right of a bar: 44 drawn, 48 to touch. */
 const DISC = 44;
@@ -24,6 +24,7 @@ export function AmountsToggleAction() {
 
   return (
     <Appbar.Action
+      style={TOUCH_BOX}
       testID="home-amounts-toggle"
       icon={areHidden ? "eye-off-outline" : "eye-outline"}
       iconColor={areHidden ? v2.accentInk : theme.colors.onSurface}
@@ -58,6 +59,7 @@ export function AccountAction({
   if (initial === undefined) {
     return (
       <Appbar.Action
+        style={TOUCH_BOX}
         testID={testID}
         icon="account-circle-outline"
         onPress={onPress}

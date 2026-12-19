@@ -21,7 +21,7 @@ import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { Notice } from "@/core/ui/notice";
 import { ActionButton } from "@/core/ui/action-button";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { SPACING, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useVaultStore } from "@/core/vault/vault-store";
 import {
@@ -763,7 +763,7 @@ export function ReconcileAccountsSheet({
               }}
               accessibilityLabel={t("home.reconcile.guide.help")}
               testID="reconcile-guide-help"
-              style={styles.headerButton}
+              style={[styles.headerButton, TOUCH_BOX]}
             />
           )
         }

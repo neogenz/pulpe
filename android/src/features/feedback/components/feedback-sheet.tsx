@@ -28,6 +28,7 @@ import {
   LEGEND_LABEL,
   RADIUS,
   SPACING,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 import { submitFeedback } from "../feedback-api";
@@ -66,6 +67,7 @@ function RatingStars({
     <View style={styles.stars}>
       {RATINGS.map((rating) => (
         <IconButton
+          style={TOUCH_BOX}
           key={rating}
           icon={value !== null && rating <= value ? "star" : "star-outline"}
           iconColor={

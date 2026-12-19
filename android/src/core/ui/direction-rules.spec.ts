@@ -46,4 +46,25 @@ describe("the direction's shared parts", () => {
     );
     expect(overriding).toEqual([]);
   });
+
+  it("draws every Paper icon button in a 48 box", () => {
+    // These three size theirs to 48 themselves.
+    const sized = [
+      "core/ui/sheet.tsx",
+      "core/tips/tooltip.tsx",
+      "core/ui/disc-control.tsx",
+    ];
+    const count = (source: string, pattern: RegExp) =>
+      (source.match(pattern) ?? []).length;
+    const short = files
+      .filter((path) => !sized.some((name) => path.endsWith(name)))
+      .filter((path) => {
+        const source = readFileSync(path, "utf8");
+        return (
+          count(source, /<Appbar\.Action|<Appbar\.BackAction|<IconButton/g) >
+          count(source, /\bTOUCH_BOX\b(?!,| })/g)
+        );
+      });
+    expect(short).toEqual([]);
+  });
 });

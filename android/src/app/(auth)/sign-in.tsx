@@ -33,6 +33,7 @@ import {
   RADIUS,
   SHEET,
   SPACING,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 type Pending = "password" | "google" | null;
@@ -181,7 +182,7 @@ export default function SignInScreen() {
                   icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
                   size={ICON_SIZE.md - 2}
                   iconColor={theme.colors.onSurfaceVariant}
-                  style={styles.eye}
+                  style={[styles.eye, TOUCH_BOX]}
                   onPress={() => setIsPasswordVisible(!isPasswordVisible)}
                   accessibilityLabel={
                     isPasswordVisible

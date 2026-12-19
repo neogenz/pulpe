@@ -391,10 +391,11 @@ colour of the income nature (`FINANCIAL_COLORS.income`) where an income is shown
 - **Text size.** The layouts hold at 1.3 and 2.0. A number whose digits must not break (the grid
   of the year) shrinks to one line; a highlighted figure stops growing at 1.3, so the band keeps
   covering it; a row's label keeps its words whole up to two thirds of the row and its value wraps.
-- **Touch targets.** A control is 48 dp, or a Paper icon button, which keeps the 10 dp `hitSlop`
-  Paper gives it (a `hitSlop` of ours would replace it and shrink the area, so
-  `direction-rules.spec.ts` refuses one). Bars, sheets and discs that Paper draws at 40 are not
-  widened: the area they answer to is Paper's, not measured on a device.
+- **Touch targets.** Every control answers over 48 dp. Paper draws its icon buttons 40 wide and its
+  10 dp `hitSlop` does not reach past the button's parent on Android (a tap 6 dp outside the eye
+  disc did nothing on the emulator), so each one is drawn in a `TOUCH_BOX` (48 by 48);
+  `direction-rules.spec.ts` fails a file that draws one without it, and refuses a `hitSlop` of ours on
+  them, which would replace Paper's.
 - **TalkBack.** The hand marks (`HandTick`, `HandRing`, `HandNote`'s arrow) are decorative and not
   read; a pointed row says « Pointé · nom » and an unpointed one « À pointer · nom ». A month cell is one
   accessible element with its own label.

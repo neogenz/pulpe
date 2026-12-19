@@ -28,7 +28,7 @@ import {
   toggleAmountVisibility,
   useAmountVisibility,
 } from "@/core/ui/amount-visibility";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { captureReminderToggled } from "@/core/observability/product-events";
 import { formatMonthName } from "@/core/ui/date-format";
 import { Notice } from "@/core/ui/notice";
@@ -160,6 +160,7 @@ export default function PreferencesScreen() {
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenAppBar largeTitle={t("settings.preferences.title")}>
         <Appbar.BackAction
+          style={TOUCH_BOX}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

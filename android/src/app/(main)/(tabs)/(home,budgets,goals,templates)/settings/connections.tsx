@@ -8,7 +8,7 @@ import { InfoBanner } from "@/core/ui/info-banner";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import {
   SettingsRow,
   SettingsSection,
@@ -36,6 +36,7 @@ export default function ConnectionsScreen() {
         }
       >
         <Appbar.BackAction
+          style={TOUCH_BOX}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

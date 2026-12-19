@@ -17,6 +17,7 @@ import {
   SCREEN_PADDING,
   SETTINGS_ROW,
   SPACING,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 import {
   useConnectionActivity,
@@ -129,6 +130,7 @@ export default function ConnectionDetailScreen() {
         }
       >
         <Appbar.BackAction
+          style={TOUCH_BOX}
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />

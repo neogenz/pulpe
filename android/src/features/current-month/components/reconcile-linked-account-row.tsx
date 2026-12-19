@@ -17,6 +17,7 @@ import {
   SPACING,
   TABULAR_DIGITS,
   TOUCH_TARGET,
+  TOUCH_BOX,
 } from "@/core/ui/theme";
 
 import {
@@ -219,7 +220,7 @@ function RemoveButton({
       icon="close"
       size={18}
       onPress={onRemove}
-      style={styles.remove}
+      style={[styles.remove, TOUCH_BOX]}
       accessibilityLabel={label}
       testID={`reconcile-remove-${id}`}
     />
