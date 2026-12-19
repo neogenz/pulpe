@@ -8,6 +8,8 @@ struct SeparatedAccountSection: View {
     let currency: SupportedCurrency
     let goalNamesById: [String: String]
     let tagNamesById: [String: String]
+    /// The accounts of Mon patrimoine by id, to name the one a prévision is linked to.
+    var assetsById: [String: Asset] = [:]
     let onPrepareTogglePointed: (BudgetLine) -> Bool
     let onTapLine: (BudgetLine) -> Void
     let onToggleLine: (BudgetLine) -> Void
@@ -37,6 +39,7 @@ struct SeparatedAccountSection: View {
                         savingsGoalName: item.line.savingsGoalId.flatMap { goalNamesById[$0] },
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
                         savingsWithdrawalOriginMonthName: nil,
+                        counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: false,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTapLine(item.line) },

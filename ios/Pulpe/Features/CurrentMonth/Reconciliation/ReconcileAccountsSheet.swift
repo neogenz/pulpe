@@ -17,9 +17,15 @@ struct ReconciliationChecking {
 
     @MainActor
     func check(_ target: ReconcileAccountsFlow.Suggestion.Target) async -> Bool {
+        // A toggle flips the state it is given: the suggestion's copy is the one from the first tap, so an
+        // uncheck must hand over the item as the page holds it now.
         switch target {
-        case .transaction(let transaction): await toggle(.transaction(transaction))
-        case .budgetLine(let line): await toggle(.budgetLine(line))
+        case .transaction(let transaction):
+            let current = (transactions + separatedSections.flatMap(\.transactions)).first { $0.id == transaction.id }
+            return await toggle(.transaction(current ?? transaction))
+        case .budgetLine(let line):
+            let current = (budgetLines + separatedSections.flatMap(\.budgetLines)).first { $0.id == line.id }
+            return await toggle(.budgetLine(current ?? line))
         }
     }
 
@@ -73,15 +79,10 @@ struct ReconcileAccountsSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(UserSettingsStore.self) private var userSettingsStore
-    @Environment(AssetStore.self) private var assetStore
-    @Environment(ToastManager.self) private var toastManager
     @State private var flow: ReconcileAccountsFlow
     /// The guide page, shown instead of the form while set; `nil` shows the form.
     @State private var guideSource: ReconcileGuideSource?
     @AppStorage(ReconcileGuideGate.storageKey) private var hasSeenGuide = false
-    /// The comparison's last page, shown once on this device to someone who followed an account (PUL-394).
-    @State private var showsValuesNotice = false
-    @AppStorage(ReconcileValuesNoticeGate.storageKey) private var hasSeenValuesNotice = false
 
     init(
         month: Month,
@@ -143,10 +144,6 @@ struct ReconcileAccountsSheet: View {
                 }
                 // No bar title: the guide's own title says it, and « Passer » leaves no room for this long one
                 .navigationBarTitleDisplayMode(.inline)
-            } else if showsValuesNotice {
-                ReconcileValuesNoticeView(hasDefaultAccount: userSettingsStore.defaultAccountId != nil) { dismiss() }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { comparisonTitle }
             } else {
                 currentStep
                     .navigationBarTitleDisplayMode(.inline)
@@ -170,7 +167,7 @@ struct ReconcileAccountsSheet: View {
         // Nothing leaves the sheet while a write or a check is in flight, nor by a swipe once a balance is
         // typed: a swipe meant to lower the keyboard would throw them away. The close button still leaves.
         .interactiveDismissDisabled(
-            flow.isSubmitting || flow.isChecking || (flow.hasTypedBalance && !showsValuesNotice) || guideSource == .help
+            flow.isSubmitting || flow.isChecking || flow.hasTypedBalance || guideSource == .help
         )
         .onChange(of: flow.shouldClose(loadedBudgetId: month.budgetId)) { _, shouldClose in
             if shouldClose { dismiss() }
@@ -179,8 +176,6 @@ struct ReconcileAccountsSheet: View {
         .onDisappear { onLeave?(flow.draft) }
         .appliesAccountLinks(of: flow)
         .suppressesTips()
-        // The compare step is replaced by the notice in the same update as its own success trigger: it never plays.
-        .sensoryFeedback(.success, trigger: showsValuesNotice) { _, shown in shown }
     }
 
     private var comparisonTitle: some ToolbarContent {
@@ -195,21 +190,9 @@ struct ReconcileAccountsSheet: View {
         }
     }
 
-    /// A finished comparison closes the sheet, or, the first time for someone who followed an account,
-    /// first shows the page saying the values no longer move. A page, never a sheet presented while this one closes.
+    /// A finished comparison closes the sheet; the account links are applied as it goes away (`.appliesAccountLinks`).
     private func endComparison() {
-        switch ReconcileValuesNoticeGate.outcome(hasSeen: hasSeenValuesNotice, followedBefore: flow.followedBefore) {
-        case .show:
-            hasSeenValuesNotice = true
-            showsValuesNotice = true
-            // The notice keeps the sheet open until « Compris »: an app lock there must not drop the plan.
-            Task { await flow.applyAccountLinks(into: assetStore, toastManager: toastManager) }
-        case .mark:
-            hasSeenValuesNotice = true
-            dismiss()
-        case .none:
-            dismiss()
-        }
+        dismiss()
     }
 
     /// Step 1 closes the sheet; step 2 goes back to the balances.

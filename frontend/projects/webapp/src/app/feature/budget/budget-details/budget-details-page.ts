@@ -7,11 +7,10 @@ import {
   computed,
   effect,
   isDevMode,
-  viewChild,
-  afterRenderEffect,
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
+import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
@@ -20,13 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDialog } from '@angular/material/dialog';
-import { take } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
-import { REVEAL_ITEMS_TO_CHECK, ROUTES } from '@core/routing/routes-constants';
+import { ROUTES } from '@core/routing/routes-constants';
 import { formatDate } from 'date-fns';
 import { dateFnsLocaleFor } from '@core/locale';
 import { StateCard } from '@ui/state-card/state-card';
@@ -93,11 +90,6 @@ export default class BudgetDetailsPage {
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpoints = inject(BreakpointObserver);
-  readonly #dialog = inject(MatDialog);
-  private readonly itemsList = viewChild(BudgetItemsContainer);
-  // Read once: the page is built while the navigation that opens it is current.
-  #revealItemsToCheck =
-    this.#router.currentNavigation()?.extras.info === REVEAL_ITEMS_TO_CHECK;
   #isDeletingMonth = false;
 
   protected readonly dateLocale = computed(
@@ -146,14 +138,6 @@ export default class BudgetDetailsPage {
       this.#loadingIndicator.setLoading(false);
     });
 
-    // Home's « Voir les autres à cocher » lands on the list once it has rendered.
-    afterRenderEffect(() => {
-      const list = this.itemsList();
-      if (!list || !this.#revealItemsToCheck) return;
-      this.#revealItemsToCheck = false;
-      list.revealItemsToCheck();
-    });
-
     effect((onCleanup) => {
       const details = this.store.budgetDetails();
       if (details) {
@@ -179,6 +163,18 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
+    const toggleItem = async ({ source, id }: CheckTarget) => {
+      const outcome = await (source === 'transaction'
+        ? this.store.toggleTransactionCheck(id)
+        : this.store.toggleCheck(id));
+      if (outcome.status === 'failed') {
+        openMutationErrorSnackbar(
+          outcome.reason,
+          this.#snackBar,
+          this.#transloco,
+        );
+      }
+    };
     void this.#reconcileAccountsDialog.open(
       {
         realized: computed(() =>
@@ -201,19 +197,10 @@ export default class BudgetDetailsPage {
               }
             : null;
         }),
-        checkItem: async ({ source, id }) => {
-          // A suggestion is never checked: the toggle only checks it.
-          const outcome = await (source === 'transaction'
-            ? this.store.toggleTransactionCheck(id)
-            : this.store.toggleCheck(id));
-          if (outcome.status === 'failed') {
-            openMutationErrorSnackbar(
-              outcome.reason,
-              this.#snackBar,
-              this.#transloco,
-            );
-          }
-        },
+        // The store's toggle: on a suggestion it checks, on a row checked
+        // during this comparison it unchecks.
+        checkItem: toggleItem,
+        uncheckItem: toggleItem,
         currency: this.userSettingsStore.currency,
         budgetId: budget.id,
         period: { month: budget.month, year: budget.year },
@@ -235,12 +222,6 @@ export default class BudgetDetailsPage {
             { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
           );
           return error === null;
-        },
-        viewItemsToCheck: () => {
-          // Once the dialog is gone: closing hands the focus back to its button first.
-          this.#dialog.afterAllClosed
-            .pipe(take(1))
-            .subscribe(() => this.itemsList()?.revealItemsToCheck());
         },
       },
       this.#breakpoints.isMatched(Breakpoints.Handset),

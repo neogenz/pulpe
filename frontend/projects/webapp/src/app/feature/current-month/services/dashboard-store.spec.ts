@@ -840,6 +840,57 @@ describe('DashboardStore - Business Scenarios', () => {
     });
   });
 
+  describe('User can unpoint a movement pointed in the reconciliation', () => {
+    async function setupPointed(
+      toggle: Observable<unknown>,
+      checkedAt: string | null = '2026-04-10T10:00:00.000Z',
+    ) {
+      const tx = createMockTransaction({ id: 'tx-undo', checkedAt });
+      const mocks = createMocks();
+      mocks.budgetApi.getDashboardData$.mockReturnValue(
+        of({ budget: createMockBudget(), transactions: [tx], budgetLines: [] }),
+      );
+      mocks.budgetApi.toggleTransactionCheck$.mockReturnValue(toggle);
+      const { store } = setup(mocks);
+      TestBed.tick();
+      await vi.waitFor(() => {
+        expect(store.transactions().length).toBe(1);
+      });
+      return { store, budgetApi: mocks.budgetApi };
+    }
+
+    it('should write the uncheck through the transaction toggle', async () => {
+      const { store, budgetApi } = await setupPointed(
+        of({ success: true, data: {} }),
+      );
+
+      expect(await store.uncheckTransaction('tx-undo')).toBeNull();
+      expect(budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith('tx-undo');
+      expect(store.transactions()[0].checkedAt).toBeNull();
+    });
+
+    it('should ignore a movement that is not pointed', async () => {
+      const { store, budgetApi } = await setupPointed(
+        of({ success: true, data: {} }),
+        null,
+      );
+
+      expect(await store.uncheckTransaction('tx-undo')).toBeNull();
+      expect(budgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+    });
+
+    it('should give the pointed state back and a reason when the toggle fails', async () => {
+      const { store } = await setupPointed(
+        throwError(() => new Error('API error')),
+      );
+
+      expect(await store.uncheckTransaction('tx-undo')).toBeTruthy();
+      expect(store.transactions()[0].checkedAt).toBe(
+        '2026-04-10T10:00:00.000Z',
+      );
+    });
+  });
+
   describe('Forecasts of a separated account to point', () => {
     it('lists them after the budget ones, counts them, and points them in their section', async () => {
       const budget = createMockBudget();

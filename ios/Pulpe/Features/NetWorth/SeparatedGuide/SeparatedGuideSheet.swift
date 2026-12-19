@@ -8,11 +8,8 @@ struct SeparatedGuideSheet: View {
     let currency: SupportedCurrency
     let onClose: () -> Void
 
-    @State private var step: SeparatedGuideStep = .separate
+    @State private var stepIndex = 0
     @State private var session: SeparatedGuideSession
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// « Suivant » hands VoiceOver to the new page's title, not back to the button.
-    @AccessibilityFocusState private var isTitleFocused: Bool
 
     init(
         source: SeparatedGuideSource,
@@ -26,46 +23,21 @@ struct SeparatedGuideSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: DesignTokens.Spacing.lg) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                        SeparatedGuideScene(step: step, currency: currency)
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                            Text(title)
-                                .font(PulpeTypography.stepTitle)
-                                .foregroundStyle(Color.textPrimary)
-                                .accessibilityAddTraits(.isHeader)
-                                .accessibilityFocused($isTitleFocused)
-                            Text(message)
-                                .font(PulpeTypography.bodyLarge)
-                                .foregroundStyle(Color.textSecondary)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.top, DesignTokens.Spacing.lg)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                // A new scene starts at its top
-                .id(step)
-
-                VStack(spacing: DesignTokens.Spacing.lg) {
-                    StepDots(current: step.rawValue, total: SeparatedGuideStep.allCases.count)
-                    Button(step.next == nil ? "Compris" : "Suivant") { primaryTapped() }
-                        .primaryButtonStyle()
-                        .accessibilityIdentifier("separatedGuidePrimary")
-                }
-            }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
-            .padding(.bottom, DesignTokens.Spacing.lg)
+            StepGuide(
+                step: $stepIndex,
+                count: SeparatedGuideStep.allCases.count,
+                sceneDuration: SeparatedGuideTimeline.sceneDuration(step:),
+                primaryIdentifier: "separatedGuidePrimary",
+                primaryTitle: { Self.step($0).next == nil ? "Compris" : "Suivant" },
+                exit: { _ in StepGuideExit(title: "Passer", identifier: "separatedGuideSkip") },
+                title: { Text(Self.title(Self.step($0))) },
+                message: { Text(message(Self.step($0))) },
+                scene: { step, _ in SeparatedGuideScene(step: Self.step(step), currency: currency) },
+                onComplete: { finish(.completed) },
+                onExit: { finish(.skipped) }
+            )
             .background(Color.sheetBackground)
-            .animation(reduceMotion ? nil : DesignTokens.Animation.stepTransition, value: step)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Passer") { finish(.skipped) }
-                        .accessibilityIdentifier("separatedGuideSkip")
-                }
-            }
             .toolbarBackground(Color.sheetBackground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
         }
@@ -76,20 +48,22 @@ struct SeparatedGuideSheet: View {
         .onDisappear { finish(.skipped) }
     }
 
-    private var title: LocalizedStringKey {
+    private static func step(_ index: Int) -> SeparatedGuideStep { SeparatedGuideStep(rawValue: index) ?? .separate }
+
+    private static func title(_ step: SeparatedGuideStep) -> LocalizedStringKey {
         switch step {
         case .separate: "De l'argent à suivre, pas à dépenser"
-        case .spend: "Ses dépenses ne touchent que lui"
+        case .spend: "Le loyer ne touche pas ton disponible"
         case .share: "Ta part sort de ton budget"
         }
     }
 
-    private var message: String {
+    private func message(_ step: SeparatedGuideStep) -> String {
         let sample = SeparatedGuideSample.self
         return switch step {
         case .separate:
             AppLocale.string("""
-                Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.
+                Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.
                 """)
         case .spend:
             AppLocale.string("""
@@ -101,15 +75,6 @@ struct SeparatedGuideSheet: View {
                 Ta part de \(sample.share.asAmount(for: currency)) est une dépense de ton budget, versée sur \
                 le compte commun : ton disponible baisse une fois, le compte commun monte.
                 """)
-        }
-    }
-
-    private func primaryTapped() {
-        if let next = step.next {
-            step = next
-            isTitleFocused = true
-        } else {
-            finish(.completed)
         }
     }
 

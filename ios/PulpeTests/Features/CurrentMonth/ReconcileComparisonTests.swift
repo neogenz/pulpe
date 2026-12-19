@@ -31,7 +31,7 @@ struct ReconcileComparisonTests {
         let comparison = flow.comparison(realizedBalance: 1050, lines: month.lines, transactions: month.transactions)
         let opened = try #require(comparison)
 
-        #expect(flow.beginCheck())
+        #expect(flow.beginCheck(at: 1))
         #expect(await flow.check(opened.suggestions[1], realizedBalance: 1050) { true })
         let checked = TestDataFactory.createTransaction(id: "essence", name: "Essence", amount: 60, isChecked: true)
         let pharmacie = try #require(month.transactions.last)
@@ -42,10 +42,12 @@ struct ReconcileComparisonTests {
         #expect(partial.compared == Decimal(990))
         #expect(partial.found == Decimal(60))
         #expect(partial.screen == .suggestions)
-        #expect(partial.suggestions.map(\.id) == ["tx-pharmacie"])
+        // Essence stays listed, checked, after the one row left to fill.
+        #expect(partial.suggestions.map(\.id) == ["tx-pharmacie", "tx-essence"])
+        #expect(partial.suggestions.map(\.isChecked) == [false, true])
         #expect(partial.suggestions.first?.isExact == true)
 
-        #expect(flow.beginCheck())
+        #expect(flow.beginCheck(at: 0))
         #expect(await flow.check(partial.suggestions[0], realizedBalance: 990) { true })
         let checkedPharmacie = TestDataFactory.createTransaction(
             id: "pharmacie", name: "Pharmacie", amount: 40, isChecked: true
@@ -54,9 +56,15 @@ struct ReconcileComparisonTests {
             flow.comparison(realizedBalance: 950, lines: month.lines, transactions: [checked, checkedPharmacie])
         )
         #expect(matched.compared == Decimal(950))
-        #expect(matched.screen == .matched)
+        // The list holds the screen even at a gap of 0: only a button leaves it.
+        #expect(matched.screen == .suggestions)
         #expect(matched.found == Decimal(100))
-        #expect(flow.checkedSuggestions.map(\.id) == ["tx-essence", "tx-pharmacie"])
+        #expect(flow.touched.map(\.suggestion.id) == ["tx-essence", "tx-pharmacie"])
+        flow.dismissSuggestions()
+        let left = try #require(
+            flow.comparison(realizedBalance: 950, lines: month.lines, transactions: [checked, checkedPharmacie])
+        )
+        #expect(left.screen == .matched)
     }
 
     @Test("a refused check moves nothing, and a second tap while one is out checks nothing")
@@ -69,7 +77,7 @@ struct ReconcileComparisonTests {
         #expect(flow.beginCheck())
         #expect(await flow.check(row, realizedBalance: 1050) { false } == false)
         #expect(flow.beforeChecks == nil)
-        #expect(flow.checkedSuggestions.isEmpty)
+        #expect(!flow.hasTouched)
 
         #expect(flow.beginCheck())
         let (released, release) = AsyncStream<Void>.makeStream()
@@ -83,7 +91,7 @@ struct ReconcileComparisonTests {
         #expect(!flow.canFinish(of: "budget-current"))
         release.yield()
         #expect(await first.value)
-        #expect(flow.checkedSuggestions.map(\.id) == ["bl-assurance"])
+        #expect(flow.touched.map(\.suggestion.id) == ["bl-assurance"])
     }
 
     @Test("from the tap that fills the circle, no exit completes until the check is back")
@@ -135,36 +143,6 @@ struct ReconcileComparisonTests {
         #expect(comparison.suggestions.map(\.isExact) == [false, true])
     }
 
-    @Test("the « Voir les autres » list hands back to step 2 once the figures match")
-    func closesToCheckList_onceMatched() async {
-        let flow = await makeComparingFlow("950")
-
-        #expect(!flow.closesToCheckList(realizedBalance: 1050))
-        // One of the five checked there: Pulpe now has 950 too.
-        #expect(flow.closesToCheckList(realizedBalance: 950))
-    }
-
-    @Test("the list stays open on the optimistic match, and after the server refuses the check")
-    func closesToCheckList_waitsForTheConfirmedCheck() async {
-        let flow = await makeComparingFlow("950")
-        let expense = TestDataFactory.createTransaction(id: "achat", amount: 100)
-        let row = ReconcileAccountsFlow.Suggestion(.transaction(expense))
-
-        #expect(flow.beginCheck())
-        let (released, release) = AsyncStream<Void>.makeStream()
-        let refused = Task {
-            await flow.check(row, realizedBalance: 1050) {
-                for await _ in released { break }
-                return false
-            }
-        }
-        // The store already shows it checked: Pulpe reads 950 before the server answers.
-        #expect(!flow.closesToCheckList(realizedBalance: 950))
-        release.yield()
-        #expect(await refused.value == false)
-        #expect(!flow.closesToCheckList(realizedBalance: 1050))
-    }
-
     @Test("new balances from step 1 start over: the suggestions show again, unchecked, and nothing is struck through")
     func compare_afterDismissAndChecks_startsOver() async throws {
         let flow = await makeComparingFlow("950")
@@ -183,7 +161,7 @@ struct ReconcileComparisonTests {
         #expect(!flow.isDismissed)
         #expect(flow.beforeChecks == nil)
         // Unchecked on the web meanwhile, a row the server lists again must not keep its filled circle.
-        #expect(flow.checkedSuggestions.isEmpty)
+        #expect(!flow.hasTouched)
         let loyer = TestDataFactory.createBudgetLine(id: "loyer", amount: 150)
         let restarted = try #require(flow.comparison(realizedBalance: 1020, lines: [loyer], transactions: []))
         #expect(restarted.screen == .suggestions)

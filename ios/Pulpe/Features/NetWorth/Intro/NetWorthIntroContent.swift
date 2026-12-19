@@ -73,19 +73,20 @@ enum NetWorthIntroSample {
 
     static var assets: [Line] {
         [
-            Line(name: AppLocale.string("Compte courant"), systemImage: "building.columns", value: 3200),
-            Line(name: AppLocale.string("Épargne"), systemImage: "cylinder.split.1x2", value: savingsBefore),
-            Line(name: AppLocale.string("Placements"), systemImage: "chart.line.uptrend.xyaxis", value: 8000),
-            Line(name: AppLocale.string("Voiture"), systemImage: "car", value: 9000)
+            Line(name: AppLocale.string("Compte courant"), systemImage: "building.columns", value: 4000),
+            Line(name: AppLocale.string("Compte épargne"), systemImage: "cylinder.split.1x2", value: 1000),
+            Line(name: AppLocale.string("Voiture"), systemImage: "car", value: 5000)
         ]
     }
 
-    static let debt: Decimal = 6000
-    static let savingsBefore: Decimal = 12000
-    static let savingsAfter: Decimal = 12500
-    static let budgetSuggestion: Decimal = 500
+    static let debt: Decimal = 3000
+    /// The budget line checked on the last page: the money leaves the checking account for the savings account.
+    static let savingsLine: Decimal = 1000
 
+    static var checking: Decimal { assets[0].value }
+    static var savings: Decimal { assets[1].value }
+    static var checkingAfter: Decimal { checking - savingsLine }
+    static var savingsAfter: Decimal { savings + savingsLine }
     static var gross: Decimal { assets.reduce(0) { $0 + $1.value } }
-    static var netBefore: Decimal { gross - debt }
-    static var netAfter: Decimal { netBefore - savingsBefore + savingsAfter }
+    static var net: Decimal { gross - debt }
 }

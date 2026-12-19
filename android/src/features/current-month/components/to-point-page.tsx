@@ -365,7 +365,6 @@ function ToPoint({ month }: { month: LoadedMonth }) {
         onRecordFailed={() =>
           setReconcileNotice("budgets.mutations.activity.error")
         }
-        onViewItemsToCheck={() => setReconcileBudgetId(null)}
         budgetId={reconcileBudgetId ?? ""}
         month={
           reconcileBudgetId === budget.id

@@ -10,7 +10,9 @@ import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 import {
   buildAdjustmentPayload,
   buildComparison,
+  joinDisjunctive,
   plain,
+  suggestionList,
 } from "./reconciliation";
 
 jest.mock("pulpe-shared", () => {
@@ -119,6 +121,68 @@ describe("buildComparison", () => {
     // Assurance and Essence are shown; the withdrawal is not on « À pointer ».
     expect(comparison.othersCount).toBe(0);
     expect(comparison.note).toEqual({ before: 900, after: 800 });
+  });
+
+  describe("a touched row", () => {
+    const pharmacie: Transaction = {
+      ...essence,
+      id: "t-pharmacie",
+      name: "Pharmacie",
+      amount: 40,
+    };
+    const open = { ...base, transactions: [essence, pharmacie] };
+
+    it("keeps its place once checked, instead of leaving the list", () => {
+      const first = buildComparison(open);
+      const index = first.suggestions.findIndex(({ id }) => id === "t-essence");
+      const touched = [
+        { row: first.suggestions[index], index, isChecked: true },
+      ];
+
+      const after = buildComparison({
+        ...open,
+        transactions: [{ ...essence, checkedAt: STAMP }, pharmacie],
+        touched,
+        onList: true,
+      });
+
+      expect(after.suggestions[index]).toMatchObject({
+        id: "t-essence",
+        isChecked: true,
+      });
+      expect(after.suggestions).toHaveLength(first.suggestions.length);
+    });
+
+    it("stays on the list even when the gap closes", () => {
+      const first = buildComparison({ ...open, realizedBalance: 1000 });
+      const index = first.suggestions.findIndex(({ id }) => id === "t-essence");
+
+      const closed = buildComparison({
+        ...open,
+        realizedBalance: 940,
+        onAccountsCents: 94_000,
+        transactions: [{ ...essence, checkedAt: STAMP }, pharmacie],
+        touched: [{ row: first.suggestions[index], index, isChecked: true }],
+        onList: true,
+      });
+
+      expect(closed.gap).toBe(0);
+      expect(closed.screen).toBe("suggestions");
+    });
+  });
+
+  describe("suggestionList", () => {
+    const row = (id: string) =>
+      ({ id }) as Parameters<typeof suggestionList>[0][number];
+
+    it("puts a touched row back at its index among the others in their order", () => {
+      const list = suggestionList(
+        [row("a"), row("b"), row("c")],
+        [{ row: row("c"), index: 0 }],
+      );
+
+      expect(list.map(({ id }) => id)).toEqual(["c", "a", "b"]);
+    });
   });
 
   it("counts in « Voir les autres » what « À pointer » lists: a movement under a checked prévision included", () => {
@@ -510,5 +574,19 @@ describe("plain", () => {
     expect(plain(890, "CHF")).toBe("890");
     expect(plain(3.8, "CHF")).toBe("3.80");
     expect(plain(3.8, "EUR")).toBe("3,80");
+  });
+});
+
+describe("joinDisjunctive", () => {
+  it.each([
+    [["A"], "fr", "A"],
+    [["A", "B"], "fr-CH", "A ou B"],
+    [["A", "B", "C"], "fr", "A, B ou C"],
+    [["A", "B", "C"], "en", "A, B, or C"],
+    [["A", "B"], "en-US", "A or B"],
+    [["A", "B", "C"], "de-CH", "A, B oder C"],
+    [["A", "B"], "it", "A o B"],
+  ])("writes %j in %s as %s", (names, locale, expected) => {
+    expect(joinDisjunctive(names, locale)).toBe(expected);
   });
 });

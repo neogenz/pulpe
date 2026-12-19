@@ -10,11 +10,14 @@ export type SeparatedGuideSource = "auto" | "help";
 
 /** The same example on the three platforms. */
 export const SEPARATED_GUIDE_SAMPLE = {
-  available: 3000,
-  account: 4000,
-  rent: 2400,
-  share: 1500,
+  available: 4000,
+  account: 3000,
+  rent: 2000,
+  share: 1000,
 } as const;
+
+/** The beat the last element of each scene enters on, so « Rejouer » waits for the end of its own scene. */
+export const SEPARATED_GUIDE_LAST_BEATS = [1, 6, 5] as const;
 
 export interface SeparatedGuideFigures {
   accountAfterRent: number;

@@ -45,7 +45,18 @@ export function formatCurrency(
   currency: SupportedCurrency,
 ): string {
   if (areAmountsHidden()) return MASK;
-  return withSymbol(formatAmount(value, currency), currency);
+  return formatSampleCurrency(value, currency);
+}
+
+/** `formatCurrency` that « Masquer les montants » leaves be: for the sample figures of a guide, which are not the user's data. */
+export function formatSampleCurrency(
+  value: number,
+  currency: SupportedCurrency,
+): string {
+  return withSymbol(
+    format(value, currency, hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS),
+    currency,
+  );
 }
 
 /** `1’960.50` — `formatCurrency` without its symbol, for a hero that sets it apart. */

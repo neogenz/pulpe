@@ -18,7 +18,12 @@ import {
   useUserSettings,
 } from "@/core/user-settings/user-settings-queries";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
-import { defaultAfterToggle } from "@/features/net-worth/account-link";
+import { defaultAfterConfirm } from "@/features/net-worth/account-link";
+import {
+  DefaultAccountDialog,
+  type DefaultAccountRequest,
+} from "@/features/net-worth/components/default-account-dialog";
+import { useAccountArchiving } from "@/features/net-worth/use-account-archiving";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
 import { TransferSheet } from "@/features/net-worth/components/transfer-sheet";
 import { DeleteAssetDialog } from "@/features/net-worth/components/delete-asset-dialog";
@@ -44,7 +49,6 @@ import {
   refetchStaleNetWorth,
   useDeleteAsset,
   useNetWorth,
-  useUpdateAsset,
 } from "@/features/net-worth/net-worth-queries";
 import {
   allocationShares,
@@ -70,7 +74,6 @@ export default function NetWorthScreen() {
       void refetchStaleNetWorth();
     }, []),
   );
-  const updateAsset = useUpdateAsset();
   const deleteAsset = useDeleteAsset();
   const settings = useUserSettings();
   const updateSettings = useUpdateUserSettings();
@@ -82,6 +85,8 @@ export default function NetWorthScreen() {
   const [pendingDelete, setPendingDelete] = useState<Asset | null>(null);
   const [showsArchived, setShowsArchived] = useState(false);
   const [hasWriteFailed, setWriteFailed] = useState(false);
+  const [defaultRequest, setDefaultRequest] =
+    useState<DefaultAccountRequest | null>(null);
 
   const sections = useMemo(
     () =>
@@ -100,6 +105,7 @@ export default function NetWorthScreen() {
 
   // A failed write is told by a toast; the mutation has already refetched.
   const onError = () => setWriteFailed(true);
+  const archiving = useAccountArchiving(defaultAccountId, onError);
   // Archiving or deleting the default account clears the setting on the
   // server (CA35): read it again.
   const afterRemoval = {
@@ -110,17 +116,17 @@ export default function NetWorthScreen() {
     open: (asset) => router.push(`/asset/${asset.id}`),
     edit: (asset) => setForm({ kind: "edit", asset }),
     toggleArchive: (asset) =>
-      updateAsset.mutate(
-        { assetId: asset.id, changes: { archived: asset.archivedAt === null } },
-        afterRemoval,
-      ),
+      asset.archivedAt === null
+        ? archiving.archive(asset)
+        : archiving.unarchive(asset),
     remove: setPendingDelete,
     transfer: setTransferFrom,
+    // The menu entry and the badge both ask first, in a dialog that shows what the role does.
     toggleDefault: (asset) =>
-      updateSettings.mutate(
-        { defaultAccountId: defaultAfterToggle(asset, defaultAccountId) },
-        { onError },
-      ),
+      setDefaultRequest({
+        asset,
+        mode: asset.id === defaultAccountId ? "unset" : "set",
+      }),
   };
 
   // The explainer opens by itself the first time the tab shows its content.
@@ -302,6 +308,26 @@ export default function NetWorthScreen() {
         onConfirm={(asset) => deleteAsset.mutate(asset.id, afterRemoval)}
         onArchive={actions.toggleArchive}
       />
+
+      <DefaultAccountDialog
+        request={defaultRequest}
+        onDismiss={() => setDefaultRequest(null)}
+        onConfirm={({ asset, mode }) =>
+          updateSettings.mutate(
+            { defaultAccountId: defaultAfterConfirm(asset, mode) },
+            { onError },
+          )
+        }
+      />
+
+      <Notice
+        visible={archiving.notice !== null}
+        onDismiss={archiving.dismissNotice}
+        action={{ label: t("budgets.mutations.undo"), onPress: archiving.undo }}
+        testID="net-worth-archived-notice"
+      >
+        {t("netWorth.account.archivedNotice", { name: archiving.noticeName })}
+      </Notice>
 
       <Notice
         visible={hasWriteFailed}

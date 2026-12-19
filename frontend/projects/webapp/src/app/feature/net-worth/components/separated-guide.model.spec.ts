@@ -9,15 +9,15 @@ import {
 describe('separated guide model', () => {
   it('should derive the arrival figures from the four sample figures', () => {
     expect(SEPARATED_GUIDE_SAMPLE).toEqual({
-      available: 3000,
-      account: 4000,
-      rent: 2400,
-      share: 1500,
+      available: 4000,
+      account: 3000,
+      rent: 2000,
+      share: 1000,
     });
     expect(separatedGuideFigures(SEPARATED_GUIDE_SAMPLE)).toEqual({
-      accountAfterRent: 1600,
-      availableAfterShare: 1500,
-      accountAfterShare: 3100,
+      accountAfterRent: 1000,
+      availableAfterShare: 3000,
+      accountAfterShare: 2000,
     });
   });
 

@@ -73,10 +73,15 @@ import { UserSettingsStore } from '@core/user-settings';
                 <mat-option
                   [value]="account.id"
                   [attr.data-testid]="testId() + '-option-' + account.id"
-                  ><span class="ph-no-capture">{{
-                    account.name
-                  }}</span></mat-option
-                >
+                  ><span class="ph-no-capture">{{ account.name }}</span>
+                  <!-- The tag only helps when the list also shows accounts set apart. -->
+                  @if (groups.separated.length > 0) {
+                    <span
+                      class="ml-2 text-body-small text-on-surface-variant"
+                      >{{ 'netWorth.account.inBudgetBadge' | transloco }}</span
+                    >
+                  }
+                </mat-option>
               }
             </mat-optgroup>
           }

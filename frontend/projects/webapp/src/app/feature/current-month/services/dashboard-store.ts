@@ -901,6 +901,26 @@ export class DashboardStore {
     );
   }
 
+  // The reversal of `checkTransaction` for a movement pointed during the
+  // reconciliation: a movement already unpointed or in flight is a no-op.
+  /** Returns the localized reason on refusal, or `null` when it went through. */
+  async uncheckTransaction(transactionId: string): Promise<string | null> {
+    if (this.#pendingChecks().has(transactionId)) return null;
+    const transaction = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
+    if (!transaction || transaction.checkedAt === null) return null;
+
+    return this.#sendCheckToggle(
+      transactionId,
+      null,
+      transaction.checkedAt,
+      'currentMonth.updateError',
+      'transaction',
+    );
+  }
+
   // ── 6. Private utils ──
   // The server refuses some toggles on business grounds and says why: reporting
   // "vérifie ta connexion" over a considered refusal sends the user to their
