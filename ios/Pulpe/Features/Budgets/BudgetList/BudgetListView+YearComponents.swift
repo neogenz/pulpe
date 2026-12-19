@@ -11,12 +11,19 @@ struct YearMonthGrid: View {
     let onOpen: (String) -> Void
     let onCreate: (BudgetListPresentation.MonthCell) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private typealias Tokens = DesignTokens.YearGrid
 
+    static func columns(for size: DynamicTypeSize) -> Int {
+        size.isAccessibilitySize ? Tokens.accessibilityColumns : Tokens.columns
+    }
+
     var body: some View {
+        let columns = Self.columns(for: dynamicTypeSize)
         Grid(horizontalSpacing: Tokens.gap, verticalSpacing: Tokens.gap) {
-            ForEach(Array(stride(from: 0, to: cells.count, by: Tokens.columns)), id: \.self) { start in
-                let row = cells[start..<min(start + Tokens.columns, cells.count)]
+            ForEach(Array(stride(from: 0, to: cells.count, by: columns)), id: \.self) { start in
+                let row = cells[start..<min(start + columns, cells.count)]
                 GridRow {
                     ForEach(row) { cell in
                         YearMonthCell(

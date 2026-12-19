@@ -240,6 +240,8 @@ struct TemplateRow: View {
     var isShownBesideList: Bool?
     let onTap: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         if let isShownBesideList {
             rowContent
@@ -254,31 +256,25 @@ struct TemplateRow: View {
     }
 
     private var rowContent: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        // At accessibility sizes the disponible goes under the name: beside it, the name, its tag
+        // and the line count were each cut to two letters.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let lineLimit = stacks ? nil : 1
+        return HStack(spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                 Text(template.name)
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
                 subtitle
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
+                if stacks { availableBlock(alignment: .leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let available = summary?.available {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(verbatim: available.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(available < 0 ? Color.financialOverBudget : Color.textPrimary)
-                        .lineLimit(1)
-                        .sensitiveAmount()
-                    Text("disponible")
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
+            if !stacks { availableBlock(alignment: .trailing) }
 
             // A chevron promises a push; beside the page, the row only selects.
             if isShownBesideList == nil {
@@ -289,11 +285,30 @@ struct TemplateRow: View {
         .frame(minHeight: DesignTokens.ListRow.minHeight)
     }
 
+    @ViewBuilder
+    private func availableBlock(alignment: HorizontalAlignment) -> some View {
+        if let available = summary?.available {
+            VStack(alignment: alignment, spacing: DesignTokens.Spacing.dividerGap) {
+                Text(verbatim: available.asAmount(for: currency))
+                    .font(PulpeTypography.rowAmount)
+                    .foregroundStyle(available < 0 ? Color.financialOverBudget : Color.textPrimary)
+                    .lineLimit(1)
+                    .sensitiveAmount()
+                Text("disponible")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+    }
+
     /// The default model wears its flag as a tag (V2 `.p-def`), then its line count.
     @ViewBuilder
     private var subtitle: some View {
         if template.isDefaultTemplate {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap))
+                : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
+            layout {
                 Text("Par défaut")
                     .font(PulpeTypography.captionSemibold)
                     .foregroundStyle(Color.accentInk)

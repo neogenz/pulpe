@@ -32,6 +32,9 @@ extension DesignTokens {
     /// The Home curve, edge to edge under the figure (V2 `svg.edge`, 390 × 150).
     enum HomeChart {
         static let height: CGFloat = 150
+        /// Largest text the plot's notes take: the plot keeps its 150pt, so bigger text would
+        /// write « aujourd'hui » over the pay-day date.
+        static let largestText: DynamicTypeSize = .xxxLarge
         /// Share of the plot left empty above the opening amount (10 of 150).
         static let topSlackRatio = 10.0 / 140.0
         static let lineWidth: CGFloat = 4.2

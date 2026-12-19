@@ -136,7 +136,7 @@ struct GoalProgressHero: View {
             }
             .font(PulpeTypography.captionRegular)
             .foregroundStyle(Color.textSecondary)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .minimumScaleFactor(DesignTokens.TextScale.compact)
             // Its own stop after the bar: the pace the page used to spell out in « Ce mois-ci ».
             .accessibilityHidden(amountsHidden)

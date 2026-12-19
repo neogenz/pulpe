@@ -106,6 +106,8 @@ extension LoginView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 Text("Content de te revoir")
                     .font(PulpeTypography.authTitle)
+                    // Past this size the German « wiederzusehen » is wider than the screen and breaks mid-word.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                     .tracking(DesignTokens.Tracking.statusPage)
                     .foregroundStyle(Color.heroInk)
                     .accessibilityAddTraits(.isHeader)
@@ -113,6 +115,8 @@ extension LoginView {
                     .font(PulpeTypography.callout)
                     .foregroundStyle(Color.heroInkSecondary)
             }
+            // At accessibility sizes the zone ran short and cut the title to « Content de t… ».
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DesignTokens.Spacing.xl)

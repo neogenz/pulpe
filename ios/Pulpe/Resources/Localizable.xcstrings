@@ -2487,7 +2487,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I tuoi movimenti appariranno qui.\nIl pulsante + serve ad aggiungerli."
+            "value" : "I tuoi movimenti appariranno qui.\nIl tasto + li aggiunge."
           }
         }
       }
@@ -26958,13 +26958,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Vorname"
+            "value" : "Vorname"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your first name"
+            "value" : "First name"
           }
         },
         "it" : {

@@ -4,17 +4,19 @@ import SwiftUI
 enum PulpeButtonSize {
     case regular
     case small
+    /// Regular height and font, as wide as its label (V2 `.btn.auto`): the action of an empty state.
+    case fitted
 
     fileprivate var height: CGFloat {
         switch self {
-        case .regular: DesignTokens.FrameHeight.button
+        case .regular, .fitted: DesignTokens.FrameHeight.button
         case .small: DesignTokens.FrameHeight.buttonSmall
         }
     }
 
     fileprivate var font: Font {
         switch self {
-        case .regular: PulpeTypography.buttonPrimary
+        case .regular, .fitted: PulpeTypography.buttonPrimary
         case .small: PulpeTypography.chipLabel
         }
     }
@@ -23,6 +25,7 @@ enum PulpeButtonSize {
         switch self {
         case .regular: DesignTokens.Spacing.none
         case .small: DesignTokens.Spacing.lg
+        case .fitted: DesignTokens.Spacing.xl
         }
     }
 }
@@ -40,7 +43,7 @@ private struct PulpePressFeedback: ViewModifier {
 }
 
 /// Shared capsule recipe of the V2 buttons: a label centred in a filled capsule. Never black.
-private struct CapsuleButtonBody: View {
+struct CapsuleButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let size: PulpeButtonSize
     let fill: Color

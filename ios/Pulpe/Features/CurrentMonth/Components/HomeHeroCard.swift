@@ -146,6 +146,8 @@ struct HomeHeroCard: View {
                 .font(PulpeTypography.verdictSentence)
                 .foregroundStyle(Color.textPrimary)
                 .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold"))
+                // Past this size the Italian « perfettamente » is wider than the screen and breaks mid-word.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .accessibilityIdentifier("homeHeroVerdict")
             if let rhythm {
                 Text(rhythm)

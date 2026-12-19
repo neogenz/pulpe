@@ -24,6 +24,8 @@ struct TodoRow: View {
             HStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: systemImage)
                     .font(PulpeTypography.metricLabelBold)
+                    // The disc stays 36pt: past this size the glyph would spill out of it.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(tone.tint)
                     .frame(width: DesignTokens.TodoRow.disc, height: DesignTokens.TodoRow.disc)
                     .background(tone.wash, in: Circle())

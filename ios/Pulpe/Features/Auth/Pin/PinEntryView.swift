@@ -22,18 +22,28 @@ struct PinEntryView: View {
     @State private var hasTriggeredAutoBiometric = false
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .pulpeBackground()
-            .accessibilityIdentifier("pinEntryRoot")
-            .sensoryFeedback(.error, trigger: viewModel.hapticError)
-            .sensoryFeedback(.success, trigger: viewModel.hapticSuccess)
-            .onChange(of: viewModel.authenticated) { _, authenticated in
-                if authenticated { onSuccess() }
+        // At the largest text sizes the numpad no longer fits: the page scrolls instead of
+        // pushing « Se déconnecter » under the Dynamic Island and « Code PIN oublié ? » off screen.
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(minHeight: proxy.size.height)
             }
-            .onAppear {
-                triggerAutoBiometricIfNeeded()
-            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pulpeBackground()
+        .accessibilityIdentifier("pinEntryRoot")
+        .sensoryFeedback(.error, trigger: viewModel.hapticError)
+        .sensoryFeedback(.success, trigger: viewModel.hapticSuccess)
+        .onChange(of: viewModel.authenticated) { _, authenticated in
+            if authenticated { onSuccess() }
+        }
+        .onAppear {
+            triggerAutoBiometricIfNeeded()
+        }
+        // Coming back from « Code oublié » with its keyboard still up would squeeze the
+        // numpad screen under the Dynamic Island; this screen never uses the keyboard.
+        .ignoresSafeArea(.keyboard)
     }
 
     // MARK: - Content

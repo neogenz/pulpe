@@ -29,7 +29,8 @@ private struct AuthFieldContainer<Content: View>: View {
                 Image(systemName: systemImage)
                     .font(.callout)
                     .foregroundStyle(Color.textTertiary)
-                    .frame(width: 24)
+                    // A minimum, not a width: the glyph grows with the text and spilled over the prompt.
+                    .frame(minWidth: 24)
                     .accessibilityHidden(true)
             }
 

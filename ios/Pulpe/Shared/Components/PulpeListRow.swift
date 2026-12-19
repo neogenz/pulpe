@@ -13,6 +13,8 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     let leading: Leading
     let trailing: Trailing
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     init(
         title: String,
         subtitle: String? = nil,
@@ -30,20 +32,22 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        // At accessibility sizes one line left « Pas encore pointé dans ton budget » at « Pas e… ».
+        let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
+        return HStack(spacing: DesignTokens.Spacing.md) {
             leading
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                 Text(title)
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
                     .truncationMode(.tail)
                 if let subtitle {
                     Text(subtitle)
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(subtitleTint)
-                        .lineLimit(1)
+                        .lineLimit(lineLimit)
                         .truncationMode(.tail)
                 }
             }

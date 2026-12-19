@@ -5,6 +5,8 @@ extension DesignTokens {
     /// The twelve months of the Budgets tab (V2 `.p-year`).
     enum YearGrid {
         static let columns = 4
+        /// At the accessibility text sizes four cells cut the month's name to « ja… ».
+        static let accessibilityColumns = 2
         static let gap: CGFloat = 8
         static let cellMinHeight: CGFloat = 60
         static let cellPadding = EdgeInsets(top: 10, leading: 10, bottom: 9, trailing: 10)

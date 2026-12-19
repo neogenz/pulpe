@@ -130,6 +130,7 @@ extension HomeHeroCard {
             .chartYAxis(.hidden)
             .chartLegend(.hidden)
             .frame(height: DesignTokens.HomeChart.height)
+            .dynamicTypeSize(...DesignTokens.HomeChart.largestText)
             // Not blurred when amounts are hidden (V2 Accueil-masque): the shape carries no figure.
             // VoiceOver reads the whole trajectory from this label, the accessible route into a graph.
             .accessibilityElement(children: .ignore)

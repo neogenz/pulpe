@@ -17,6 +17,8 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 header
                 illustration
+                    // The stickers sit at fixed offsets around the ring: bigger text piles them on one another.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
 
@@ -243,14 +245,7 @@ private struct OnboardingSticker: View {
 /// Translucent white capsule on the forest (V2 `btn.tint`).
 private struct ForestTintButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(PulpeTypography.buttonPrimary)
-            .foregroundStyle(Color.heroInk)
-            .frame(maxWidth: .infinity)
-            .frame(height: DesignTokens.FrameHeight.button)
-            .background(Color.heroTile, in: Capsule())
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? DesignTokens.Opacity.pressed : 1)
+        CapsuleButtonBody(configuration: configuration, size: .regular, fill: Color.heroTile, foreground: Color.heroInk)
     }
 }
 
