@@ -33,7 +33,7 @@ status: done
         │   │   ├── tooltip.spec.tsx  ✏️
         │   │   └── tooltip.tsx  ✏️
         │   └── ui/
-        │       ├── hero.tsx  ✏️
+        │       ├── hero.tsx  ❌
         │       ├── route-error-boundary.spec.tsx  ✏️
         │       ├── route-error-boundary.tsx  ✏️
         │       ├── theme.spec.ts  ✏️
