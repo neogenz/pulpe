@@ -61,6 +61,14 @@ extension BudgetDetailsView {
         )
     }
 
+    /// « 25 oct. au 24 nov. 2027 » (V2 « Nouveau mois »): the year the period ends in, so a
+    /// December paid on the 10th reads « 10 déc. au 9 janv. 2028 ».
+    static func periodRangeWithYear(month: Int, year: Int, payDayOfMonth: Int?) -> String {
+        let end = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth).endDate
+        let range = periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        return "\(range) \(Formatters.dateFormatter("y").string(from: end))"
+    }
+
     /// The note beside the figure: « pour 21 jours » while the month runs, today included;
     /// « dans 22 jours » before it starts; nothing once it is over.
     static func heroNote(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String? {

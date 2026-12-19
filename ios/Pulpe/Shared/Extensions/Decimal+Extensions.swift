@@ -25,6 +25,11 @@ extension Decimal {
         "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
     }
 
+    /// "5'000" / "−150.70": `asMinusSignedCurrency` without the symbol, for a figure the screen already places.
+    func asMinusSignedAmount(for currency: SupportedCurrency) -> String {
+        "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asAmount(for: currency))"
+    }
+
     /// `asMinusSignedCurrency` for an amount set inside a sentence (see `asInlineCurrency`).
     func asMinusSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
         "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"

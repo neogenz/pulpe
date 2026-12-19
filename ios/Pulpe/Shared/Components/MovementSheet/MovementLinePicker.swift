@@ -155,9 +155,7 @@ struct MovementLinePicker: View {
 
     private func subtitle(for line: BudgetLine, isPlannedList: Bool) -> String {
         guard isPlannedList else { return AppLocale.string("\(line.amount.asAmount(for: currency)) prévus") }
-        return line.isChecked
-            ? AppLocale.string("\(line.recurrence.label) · pointé")
-            : line.recurrence.label
+        return line.recurrence.label
     }
 
     private func trailingCaption(isOver: Bool, isPlannedList: Bool) -> String {

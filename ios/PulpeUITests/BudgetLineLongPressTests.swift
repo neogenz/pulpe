@@ -112,11 +112,10 @@ final class BudgetLineLongPressTests: XCTestCase {
         let goal = app.buttons["budgetLineDetailGoalLink"]
         let spread = app.buttons["spreadAffordanceButton"]
         let topY = app.contentTopY
-        let primaryAction = app.buttons["budgetLineDetailPrimaryAction"]
-        XCTAssertTrue(primaryAction.waitForExistence(timeout: 10), file: file, line: line)
-        // The action sits under the content, or past the screen's end on a short one (folded
-        // iPhone Duo at accessibility sizes): whichever comes first bounds what is visible.
-        let bottomY = min(primaryAction.frame.minY, app.windows.firstMatch.frame.maxY)
+        let addButton = app.buttons["floatingAddButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), file: file, line: line)
+        // The floating « + » covers the content above the tab bar: what sits under it is not visible.
+        let bottomY = min(addButton.frame.minY, app.windows.firstMatch.frame.maxY)
         scrollPairIntoView(goal, spread, below: topY, above: bottomY)
         assertVisible(goal, below: topY, above: bottomY)
         assertVisible(spread, below: topY, above: bottomY)

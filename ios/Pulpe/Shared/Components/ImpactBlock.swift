@@ -120,6 +120,12 @@ struct ImpactBlock: View {
                     }
                     Text(after.asAmount(for: currency))
                         .foregroundStyle(Color.textPrimary)
+                    // A figure with nothing struck before it stands alone: it names its currency (V2 « Nouveau mois »).
+                    if before == nil {
+                        Text(verbatim: currency.symbol)
+                            .font(PulpeTypography.cellAmount)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
                 .font(PulpeTypography.impactAmount)
                 .minimumScaleFactor(DesignTokens.TextScale.floor)

@@ -49,6 +49,7 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
+                ToolbarItem(placement: .principal) { NavTitle(title: title) }
             }
             .loadingOverlay(isLoading)
             .dismissKeyboardOnTap()

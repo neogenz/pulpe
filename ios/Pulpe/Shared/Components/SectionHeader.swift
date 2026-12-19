@@ -27,6 +27,8 @@ struct SectionHeader: View {
     var linkAccessibilityIdentifier: String?
     /// The link's glyph: a chevron right goes somewhere, a chevron down unfolds in place.
     var linkSystemImage = "chevron.right"
+    /// A « + » reads before what it adds (« + Ajouter »); a chevron after where it goes.
+    private var linkGlyphLeads: Bool { linkSystemImage == "plus" }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -99,14 +101,18 @@ struct SectionHeader: View {
         }
     }
 
+    private var linkGlyph: some View {
+        Image(systemName: linkSystemImage).font(PulpeTypography.metricLabel)
+    }
+
     @ViewBuilder
     private var linkButton: some View {
         if let link {
             Button(action: link.action) {
                 HStack(spacing: DesignTokens.Spacing.xxs) {
+                    if linkGlyphLeads { linkGlyph }
                     Text(link.label)
-                    Image(systemName: linkSystemImage)
-                        .font(PulpeTypography.metricLabel)
+                    if !linkGlyphLeads { linkGlyph }
                 }
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.pulpePrimary)

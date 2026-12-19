@@ -227,6 +227,7 @@ struct BudgetDetailsView: View {
                         rollover: section.kind == .income ? rollover : nil,
                         // The page « + » notes a movement; these footers add a prévision.
                         onAdd: { router.present(.addBudgetLine(section.kind)) },
+                        showsChevrons: upcomingReportMonth != nil,
                         currency: userSettingsStore.currency,
                         goalNamesById: savingsGoalNamesById,
                         tagNamesById: tagStore.namesById,

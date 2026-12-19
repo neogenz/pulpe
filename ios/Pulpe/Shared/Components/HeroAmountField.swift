@@ -37,9 +37,17 @@ struct HeroAmountField<Field: Hashable>: View {
 
     private var hasAmount: Bool { (amount ?? 0) > 0 }
 
-    private var displayAmount: String {
-        guard let amount, amount > 0 else { return "0.00" }
-        return Formatters.amountInput(for: currency).string(from: amount as NSDecimalNumber) ?? "0.00"
+    private var centsFont: Font { isPage ? PulpeTypography.monthHeroCents : PulpeTypography.heroAmountCents }
+
+    /// Written like every figure of the app (« 1’440 », « 18.60 »), the cents a little over half the size.
+    private var figure: Text {
+        guard let amount, amount > 0 else {
+            return Text(verbatim: "0.00").font(figureFont).tracking(figureTracking)
+        }
+        let parts = HeroAmount.parts(of: amount, currency: currency)
+        let units = Text(verbatim: parts.units).font(figureFont).tracking(figureTracking)
+        guard let cents = parts.cents else { return units }
+        return units + Text(verbatim: cents).font(centsFont).tracking(DesignTokens.HeroAmount.centsTracking)
     }
 
     private var isFieldFocused: Bool {
@@ -48,9 +56,7 @@ struct HeroAmountField<Field: Hashable>: View {
 
     private var figureRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.none) {
-            Text(displayAmount)
-                .font(figureFont)
-                .tracking(figureTracking)
+            figure
                 .foregroundStyle(hasAmount ? Color.textPrimary : Color.textTertiary)
                 .contentTransition(.numericText())
                 .lineLimit(1)
@@ -64,9 +70,11 @@ struct HeroAmountField<Field: Hashable>: View {
                 .opacity(isFieldFocused ? 1 : 0)
                 .accessibilityHidden(true)
 
+            // The figure's digit transition can briefly offer the symbol less room than it needs: it never wraps.
             Text(currency.symbol)
                 .font(currencyFont)
                 .foregroundStyle(Color.textSecondary)
+                .fixedSize()
                 .padding(.leading, currencyGap)
         }
         // The page figure sits as close to its neighbours as the month's figure does.
@@ -112,7 +120,8 @@ struct HeroAmountField<Field: Hashable>: View {
         .accessibilityLabel(label)
         .accessibilityValue(
             hasAmount
-                ? ["\(displayAmount) \(currency.symbol)", caption].compactMap(\.self).joined(separator: ", ")
+                ? ["\((amount ?? 0).asAmount(for: currency)) \(currency.symbol)", caption]
+                    .compactMap(\.self).joined(separator: ", ")
                 : (hint ?? "")
         )
         .animation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut, value: hasAmount)

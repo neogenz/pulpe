@@ -13,7 +13,7 @@ extension MovementSheet {
                     isOn: $isFromSavings,
                     origin: $savingsOrigin,
                     offersRepay: onRequestSavingsWithdrawal != nil,
-                    tintColor: kind.color
+                    tintColor: Color.pulpePrimary
                 )
                 if savingsOriginRule.isActive {
                     SavingsGoalPickerField(
@@ -54,6 +54,8 @@ extension MovementSheet {
     var detailsCard: some View {
         if isEditing {
             FormCard {
+                CheckedToggle(isOn: $isChecked, tintColor: Color.pulpePrimary, style: .row)
+                FormRowDivider()
                 TransactionDateSelector(date: $transactionDate, currency: userSettingsStore.currency, style: .row)
                 FormRowDivider()
                 TagPickerField(selection: $selectedTagIds, style: .row)

@@ -68,6 +68,8 @@ extension DesignTokens {
         /// A settled figure (V2 `.big-num`): a goal reached, paused or late.
         static let compactUnitsSize: CGFloat = 36
         static let compactTracking: CGFloat = -1.7
+        static let compactCentsSize: CGFloat = 20
+        static let compactCentsTracking: CGFloat = -0.8
         static let compactCurrencyGap: CGFloat = 4
     }
 }

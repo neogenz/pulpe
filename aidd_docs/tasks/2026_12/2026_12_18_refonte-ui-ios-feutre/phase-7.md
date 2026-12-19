@@ -1,5 +1,5 @@
 ---
-status: pending
+status: in-progress
 ---
 
 # Instruction: Écrans restants, sombre, accessibilité, règles écrites, contrôles

@@ -122,8 +122,9 @@ struct DeleteMonthMenu: ViewModifier {
         let currency = userSettingsStore.currency
         return ImpactConfirmSheet(
             title: AppLocale.string("Supprimer \(deletion.monthLabel) ?"),
-            message: Self.message(for: deletion.impact, lines: deletion.lines, currency: currency),
-            note: Self.finality(payDayOfMonth: userSettingsStore.payDayOfMonth),
+            // The V2 dialog sets the finality as a last paragraph, at the size of the others.
+            message: Self.message(for: deletion.impact, lines: deletion.lines, currency: currency)
+                + "\n" + Self.finality(payDayOfMonth: userSettingsStore.payDayOfMonth),
             currency: currency,
             isDestructive: true,
             primary: .init(

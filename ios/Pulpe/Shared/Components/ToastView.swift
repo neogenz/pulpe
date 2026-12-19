@@ -27,11 +27,25 @@ struct ToastView: View {
     /// Cible minimale confortable (Practical UI / WCAG :48×48 ; Apple HIG : 44).
     private static let comfortableTapMin = DesignTokens.TapTarget.minimum
 
-    var body: some View {
-        HStack(alignment: .center, spacing: DesignTokens.Spacing.md) {
+    /// An undoable deletion is done, not reversed: the V2 boards mark it with the hand tick.
+    @ViewBuilder private var icon: some View {
+        if toast.type == .undo {
+            HandTick()
+                .stroke(
+                    toast.type.color,
+                    style: StrokeStyle(lineWidth: DesignTokens.HandMarks.lineWidth, lineCap: .round, lineJoin: .round)
+                )
+                .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
+        } else {
             Image(systemName: toast.type.icon)
                 .font(PulpeTypography.buttonPrimary)
                 .foregroundStyle(toast.type.color)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DesignTokens.Spacing.md) {
+            icon
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {

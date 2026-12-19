@@ -62,6 +62,7 @@ struct CatchUpSheet: View {
                         title: ReportWording.availableTitle(of: month),
                         impact: plan.impact(of: selected, in: ledger),
                         currency: currency,
+                        tone: .neutral,
                         note: impactNote(for: selected)
                     )
                     .sensitiveAmount()

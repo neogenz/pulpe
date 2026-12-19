@@ -106,12 +106,18 @@ extension MovementSheet {
             label: line.name,
             style: isSelected ? .selected : .outlined,
             trailing: {
-                Text(AppLocale.string("reste \(max(left, 0).asAmount(for: currency))"))
+                Text(Self.chipCaption(for: line, left: left, currency: currency))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .sensitiveAmount()
             }
         )
+    }
+
+    /// A revenu is not spent down: its chip shows what was planned (V2 « Nouveau revenu »), an expense what is left.
+    static func chipCaption(for line: BudgetLine, left: Decimal, currency: SupportedCurrency) -> String {
+        guard line.kind != .income else { return AppLocale.string("\(line.amount.asAmount(for: currency)) prévus") }
+        return AppLocale.string("reste \(max(left, 0).asAmount(for: currency))")
     }
 
     func pick(_ answer: LinePick) {

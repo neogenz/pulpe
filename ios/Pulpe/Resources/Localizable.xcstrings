@@ -1,6 +1,50 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "%@ au-delà du prévu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ über dem Plan."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ oltre il previsto."
+          }
+        }
+      }
+    },
+    "%@ à l’instant" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gerade eben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ just now"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ proprio ora"
+          }
+        }
+      }
+    },
     "**%lld %%** engagé" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -638,6 +682,28 @@
         }
       }
     },
+    "Déjà sur mon compte" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon auf meinem Konto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on my account"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Già sul mio conto"
+          }
+        }
+      }
+    },
     "enchanté" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -752,6 +818,28 @@
         }
       }
     },
+    "hier" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gestern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yesterday"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ieri"
+          }
+        }
+      }
+    },
     "Hypothèque" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -771,6 +859,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mutuo"
+          }
+        }
+      }
+    },
+    "Ils sortent de ton disponible." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Beträge gehen von deinem verfügbaren Betrag ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It comes out of your available amount."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escono dal tuo disponibile."
           }
         }
       }
@@ -977,6 +1087,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La mia banca"
+          }
+        }
+      }
+    },
+    "Modifier la prévision" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planung bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit forecast"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica la previsione"
           }
         }
       }
@@ -3841,48 +3973,71 @@
         }
       }
     },
-    "Soit %@ par mois" : {
+    "Soit par mois" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das sind %@ pro Monat"
+            "value" : "Pro Monat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That is %@ per month"
+            "value" : "Per month"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cioè %@ al mese"
+            "value" : "Al mese"
           }
         }
       }
     },
-    "De %@ à %@" : {
+    "De %@ à %@. Chaque mois reçoit sa part." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von %@ bis %@"
+            "value" : "Von %@ bis %@. Jeder Monat bekommt seinen Anteil."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From %@ to %@"
+            "value" : "From %@ to %@. Each month gets its share."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Da %@ a %@"
+            "value" : "Da %@ a %@. Ogni mese riceve la sua parte."
+          }
+        }
+      }
+    },
+    "Ces %@ sont réservés : tu ne les dépenses pas ailleurs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese %@ sind reserviert: Du gibst sie nicht anderswo aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These %@ are set aside: you won't spend them elsewhere."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi %@ sono riservati: non li spendi altrove."
           }
         }
       }
@@ -10041,6 +10196,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questo progetto? Ci arriverai"
+          }
+        }
+      }
+    },
+    "Ce que ta banque affiche aujourd'hui." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was deine Bank heute anzeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What your bank shows today."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciò che la tua banca mostra oggi."
           }
         }
       }
@@ -33739,6 +33917,121 @@
         }
       }
     },
+    "Montant, nom, nature, tags" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betrag, Name, Art, Tags"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount, name, type, tags"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importo, nome, natura, tag"
+          }
+        }
+      }
+    },
+    "Répartir le montant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betrag aufteilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split the amount"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripartire l'importo"
+          }
+        }
+      }
+    },
+    "prévus · rien de dépensé" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geplant · nichts ausgegeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "planned · nothing spent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "previsti · niente speso"
+          }
+        }
+      }
+    },
+    "prévus · rien de reçu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geplant · nichts erhalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "planned · nothing received"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "previsti · niente ricevuto"
+          }
+        }
+      }
+    },
+    "prévus · rien d’épargné" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geplant · nichts gespart"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "planned · nothing saved"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "previsti · niente risparmiato"
+          }
+        }
+      }
+    },
     "Lisser et reporter se font sur une prévision ponctuelle." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34010,31 +34303,31 @@
         }
       }
     },
-    "Les %@ prévus pour %@ quittent %@ et passent en %@." : {
+    "Les %@ de %@ quittent %@ et sont prévus en %@." : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les %1$@ prévus pour %2$@ quittent %3$@ et passent en %4$@."
+            "value" : "Les %1$@ de %2$@ quittent %3$@ et sont prévus en %4$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The %1$@ planned for %2$@ leave %3$@ and move to %4$@."
+            "value" : "The %1$@ for %2$@ leave %3$@ and are planned in %4$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die für %2$@ geplanten %1$@ verlassen den %3$@ und gehen in den %4$@."
+            "value" : "Die %1$@ für %2$@ verlassen den %3$@ und sind im %4$@ geplant."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I %1$@ previsti per %2$@ lasciano %3$@ e passano a %4$@."
+            "value" : "I %1$@ di %2$@ lasciano %3$@ e sono previsti a %4$@."
           }
         }
       }
@@ -35477,25 +35770,48 @@
         }
       }
     },
-    "Plus le report du mois précédent. Ton disponible actuel ne change pas." : {
+    "Plus le report de %@, connu à la fin du mois. Ton disponible actuel ne change pas." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus the carry-over from the previous month. Your current available amount does not change."
+            "value" : "Plus the carry-over from %@, known at the end of the month. Your current available amount does not change."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus der Übertrag aus dem Vormonat. Dein aktuell Verfügbares ändert sich nicht."
+            "value" : "Plus der Übertrag aus %@, bekannt am Monatsende. Dein aktuell Verfügbares ändert sich nicht."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Più il riporto del mese precedente. Il tuo disponibile attuale non cambia."
+            "value" : "Più il riporto di %@, noto a fine mese. Il tuo disponibile attuale non cambia."
+          }
+        }
+      }
+    },
+    "Plus le report d'%@, connu à la fin du mois. Ton disponible actuel ne change pas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus the carry-over from %@, known at the end of the month. Your current available amount does not change."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus der Übertrag aus %@, bekannt am Monatsende. Dein aktuell Verfügbares ändert sich nicht."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più il riporto di %@, noto a fine mese. Il tuo disponibile attuale non cambia."
           }
         }
       }
@@ -46570,50 +46886,6 @@
         }
       }
     },
-    "Combien as-tu aujourd'hui ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wie viel hast du heute?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How much do you have today?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quanto hai oggi?"
-          }
-        }
-      }
-    },
-    "Tape ce que ta banque affiche aujourd'hui, compte par compte." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib ein, was deine Bank heute anzeigt, Konto für Konto."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type what your bank shows today, account by account."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Digita quello che mostra oggi la tua banca, conto per conto."
-          }
-        }
-      }
-    },
     "Tout ce que tu dois, achats récents compris. Pas ta limite." : {
       "localizations" : {
         "de" : {
@@ -46742,28 +47014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In tutto"
-          }
-        }
-      }
-    },
-    "%@ − %@ que tu dois" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ − %@, die du schuldest"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ − %@ that you owe"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ − %@ che devi"
           }
         }
       }

@@ -56,7 +56,7 @@ struct HeroAmount: View {
         switch size {
         case .month: PulpeTypography.monthHeroCents
         case .home: PulpeTypography.homeHeroCents
-        case .compact: PulpeTypography.bigAmount
+        case .compact: PulpeTypography.bigAmountCents
         }
     }
 
@@ -80,7 +80,7 @@ struct HeroAmount: View {
         switch size {
         case .month: Tokens.centsTracking
         case .home: Tokens.homeCentsTracking
-        case .compact: Tokens.compactTracking
+        case .compact: Tokens.compactCentsTracking
         }
     }
 

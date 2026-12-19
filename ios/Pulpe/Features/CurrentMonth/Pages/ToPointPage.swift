@@ -38,11 +38,7 @@ struct ToPointPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                PageHeader(
-                    title: AppLocale.string("À pointer"),
-                    subtitle: AppLocale.string("Pointe ce qui est déjà passé sur ton compte.")
-                )
-                balanceCard
+                balanceBlock
                 if !movements.isEmpty { movementsSection }
                 if !lines.isEmpty { linesSection }
                 let groups = separatedGroups
@@ -53,9 +49,11 @@ struct ToPointPage: View {
         }
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(Tab.currentMonth.title)
+        .navigationTitle(AppLocale.string("À pointer"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(placement: .principal) { NavTitle(title: AppLocale.string("À pointer")) }
+        }
         .trackScreen("ToPoint")
         .onAppear {
             if openingBalance == nil { openingBalance = balance }
@@ -66,7 +64,7 @@ struct ToPointPage: View {
 
     // MARK: - Balance
 
-    private var balanceCard: some View {
+    private var balanceBlock: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Ton solde pointé")
@@ -86,36 +84,31 @@ struct ToPointPage: View {
                 .accessibilityIdentifier("toPointCompare")
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                (Text(verbatim: balance.asAmount(for: currency))
-                    .font(PulpeTypography.bigAmount)
-                    + Text(verbatim: " \(currency.symbol)")
-                    .font(PulpeTypography.bigCurrencySuffix)
-                    .foregroundStyle(Color.textTertiary))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .foregroundStyle(Color.textPrimary)
-                    .contentTransition(.numericText())
-                    .accessibilityIdentifier("toPointBalance")
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+                HeroAmount(
+                    amount: balance,
+                    currency: currency,
+                    isHighlighted: true,
+                    size: .compact,
+                    accessibilityIdentifier: "toPointBalance"
+                )
+                .fixedSize(horizontal: true, vertical: false)
                 if let openingBalance, openingBalance != balance {
                     Text(verbatim: openingBalance.asAmount(for: currency))
                         .font(PulpeTypography.rowAmount)
                         .foregroundStyle(Color.textTertiary)
                         .strikethrough()
+                        .sensitiveAmount()
                         .transition(.opacity)
                 }
             }
-            .sensitiveAmount()
             .animation(DesignTokens.Animation.smoothEaseInOut, value: balance)
 
             Text("Il bouge à chaque pointage. Ton disponible à dépenser, lui, ne change pas.")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
         }
-        .padding(DesignTokens.Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
@@ -164,7 +157,7 @@ struct ToPointPage: View {
         section(
             title: AppLocale.string("Prévisions du mois"),
             trailing: "\(lines.count)",
-            caption: AppLocale.string("Pointe-les dès que le prélèvement est passé")
+            caption: nil
         ) {
             ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                 if index > 0 { rowDivider }

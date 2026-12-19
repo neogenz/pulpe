@@ -79,7 +79,7 @@ struct MovementsPage: View {
         switch option {
         case .all: AppLocale.string("Tout")
         case .unpointed: AppLocale.string("À pointer")
-        case .unplanned: PendingWording.unplanned
+        case .unplanned: PendingWording.unplannedPlural
         }
     }
 

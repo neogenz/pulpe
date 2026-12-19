@@ -33,8 +33,8 @@ struct CreateBudgetView: View {
                             before: nil,
                             after: balance,
                             currency: currency,
-                            note: AppLocale.string(
-                                "Plus le report du mois précédent. Ton disponible actuel ne change pas."
+                            note: ReportWording.newMonthCarryOverNote(
+                                month: viewModel.period.month, year: viewModel.period.year
                             ),
                             noteHasAmount: false
                         )
@@ -111,8 +111,8 @@ struct CreateBudgetView: View {
             FormRowDivider()
             BudgetFormValueRow(
                 title: AppLocale.string("Période"),
-                // The month page's own subtitle: « 25 oct. au 24 nov. ».
-                value: BudgetDetailsView.periodSubtitle(
+                // V2 « Nouveau mois »: the dates and the year, no countdown to cut it.
+                value: BudgetDetailsView.periodRangeWithYear(
                     month: viewModel.period.month,
                     year: viewModel.period.year,
                     payDayOfMonth: userSettingsStore.payDayOfMonth

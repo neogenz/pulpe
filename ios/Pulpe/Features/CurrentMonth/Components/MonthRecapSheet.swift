@@ -77,14 +77,7 @@ struct MonthRecapSheet: View {
             Text(AppLocale.string("\(Formatters.monthName(for: recap.month)) est terminé"))
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            (Text(verbatim: recap.carriedOver.asAmount(for: currency))
-                .font(PulpeTypography.bigAmount)
-                + Text(verbatim: " \(currency.symbol)")
-                .font(PulpeTypography.bigCurrencySuffix)
-                .foregroundStyle(Color.textSecondary))
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
+            HeroAmount(amount: recap.carriedOver, currency: currency, alignment: .center, size: .compact)
                 .sensitiveAmount()
             Text(AppLocale.string(
                 "reportés sur \(Formatters.monthNameInText(for: recap.openedMonth)), déjà comptés dans ton disponible"

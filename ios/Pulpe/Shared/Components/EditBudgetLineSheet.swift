@@ -86,7 +86,7 @@ struct EditBudgetLineSheet: View {
 
     var body: some View {
         SheetFormContainer(
-            title: kind.editBudgetLineTitle,
+            title: AppLocale.string("Modifier la prévision"),
             isLoading: isLoading,
             focus: $focusedField,
             focusOrder: [.amount, .description]
@@ -111,7 +111,7 @@ struct EditBudgetLineSheet: View {
                 exchangeRate: budgetLine.exchangeRate
             )
             // The amount above, then its name, its nature, and the details.
-            FormCard { descriptionField }
+            descriptionField
             KindToggle(selection: $kind)
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 FormCard {
@@ -144,9 +144,9 @@ struct EditBudgetLineSheet: View {
             AccountPickerField(selection: $accountId, kind: kind, link: linkedAssetId, counterpartId: frozenOriginId)
             if let impact = availableImpact {
                 ImpactBlock(
-                    title: impact.title(currency: userSettingsStore.currency),
+                    title: impact.forecastTitle(month: budgetPeriod?.month, currency: userSettingsStore.currency),
                     impact: impact.figures,
-                    currency: userSettingsStore.currency,
+                    currency: userSettingsStore.currency, tone: .neutral,
                     note: impact.note(currency: userSettingsStore.currency),
                     separatedNote: assetStore.separatedAccountNote(
                         for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
@@ -238,11 +238,10 @@ struct EditBudgetLineSheet: View {
         FormTextField(
             hint: kind.descriptionPlaceholder,
             text: $name,
-            label: AppLocale.string("Description"),
+            label: nil,
             accessibilityLabel: AppLocale.string("Description de la prévision"),
             focusBinding: $focusedField,
             field: .description,
-            style: .row,
             onSubmit: {
                 guard canSubmit else { return }
                 Task { await updateBudgetLine() }

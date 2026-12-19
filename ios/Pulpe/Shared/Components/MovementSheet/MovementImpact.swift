@@ -68,6 +68,13 @@ struct MovementImpact: Equatable {
         return ([lowered] + lines).joined(separator: " · ")
     }
 
+    /// A prévision's caption (V2 prévision boards): the month whose disponible it shows, since
+    /// money set aside is planned, not a verdict. Moved accounts keep the verdict that names them.
+    func forecastTitle(month: Int?, currency: SupportedCurrency) -> String {
+        guard accounts.isEmpty, let month else { return title(currency: currency) }
+        return ReportWording.availableTitle(of: month)
+    }
+
     /// The impact block's caption: « Ton disponible baisse de 80 ».
     func title(currency: SupportedCurrency) -> String {
         let step = abs(delta).asAmount(for: currency)

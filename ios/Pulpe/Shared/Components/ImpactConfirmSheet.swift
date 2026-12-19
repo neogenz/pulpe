@@ -65,7 +65,11 @@ struct ImpactConfirmSheet: View {
             .fixedSize(horizontal: false, vertical: true)
 
             if let impact {
-                ImpactBlock(title: impact.title, impact: impact.figures, currency: currency, note: impact.note)
+                ImpactBlock(
+                    title: impact.title, impact: impact.figures, currency: currency, tone: .neutral, note: impact.note
+                )
+                // The sheet sizes itself to its content: measured at a squeezed height, the figures would shrink.
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(spacing: DesignTokens.Spacing.sm) {

@@ -149,10 +149,11 @@ struct AddBudgetLineSheet: View {
                 focus: $focusedField,
                 field: .amount,
                 hint: amountCaption,
-                currency: inputCurrency
+                currency: inputCurrency,
+                caption: amountCaption
             )
 
-            FormCard { descriptionField }
+            descriptionField
 
             whenSection
 
@@ -205,11 +206,10 @@ struct AddBudgetLineSheet: View {
         FormTextField(
             hint: kind.descriptionPlaceholder,
             text: $name,
-            label: AppLocale.string("Description"),
+            label: nil,
             accessibilityLabel: AppLocale.string("Description de la prévision"),
             focusBinding: $focusedField,
             field: .description,
-            style: .row,
             onSubmit: {
                 guard canSubmit else { return }
                 Task { await submit() }

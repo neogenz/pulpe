@@ -55,9 +55,12 @@ struct BudgetMovementSheet: View {
 
     private var editActions: MovementSheetEditActions {
         MovementSheetEditActions(
-            save: { id, data in
+            save: { id, data, togglesCheck in
                 // Local apply is synchronous on return; the background reload converges the rest.
                 _ = try await coordinator.updateTransaction(id: id, data: data)
+                if togglesCheck, let stored = coordinator.dataStore.storedTransactions.first(where: { $0.id == id }) {
+                    await coordinator.dispatch(.toggleTransaction(stored))
+                }
                 Task { await coordinator.dispatch(.reloadCurrentBudget) }
             },
             delete: { tx in

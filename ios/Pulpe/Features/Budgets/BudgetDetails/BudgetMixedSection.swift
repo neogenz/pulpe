@@ -31,6 +31,7 @@ struct BudgetMixedSection: View {
     var rollover: SectionRollover?
     /// Footer « Ajouter », preselecting this section's kind.
     var onAdd: (() -> Void)?
+    var showsChevrons = false
     var onTapMovement: (Transaction) -> Void = { _ in }
     var onToggleMovement: (Transaction) -> Void = { _ in }
 
@@ -41,6 +42,7 @@ struct BudgetMixedSection: View {
         total: Decimal = 0,
         rollover: SectionRollover? = nil,
         onAdd: (() -> Void)? = nil,
+        showsChevrons: Bool = false,
         currency: SupportedCurrency,
         goalNamesById: [String: String] = [:],
         tagNamesById: [String: String] = [:],
@@ -60,6 +62,7 @@ struct BudgetMixedSection: View {
         self.total = total
         self.rollover = rollover
         self.onAdd = onAdd
+        self.showsChevrons = showsChevrons
         self.currency = currency
         self.goalNamesById = goalNamesById
         self.tagNamesById = tagNamesById
@@ -104,6 +107,7 @@ struct BudgetMixedSection: View {
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
                         savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
                         showsCheckingTip: item.line.id == checkingTipLineId,
+                        showsChevron: showsChevrons,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTap(item.line) },
                         onTogglePointed: { onTogglePointed(item.line) }

@@ -19,6 +19,19 @@ enum ReportWording {
 }
 
 extension ReportWording {
+    /// « Plus le report d'octobre 2027, connu à la fin du mois. » under a new month's figure (V2 `Nouveau mois`).
+    static func newMonthCarryOverNote(month: Int, year: Int) -> String {
+        let previous = month == 1 ? (month: 12, year: year - 1) : (month: month - 1, year: year)
+        let name = "\(Formatters.monthNameInText(for: previous.month)) \(String(previous.year))"
+        return elides(name)
+            ? AppLocale.string(
+                "Plus le report d'\(name), connu à la fin du mois. Ton disponible actuel ne change pas."
+            )
+            : AppLocale.string(
+                "Plus le report de \(name), connu à la fin du mois. Ton disponible actuel ne change pas."
+            )
+    }
+
     /// « Ton disponible de novembre » / « Ton disponible d'avril »: the impact block's title.
     static func availableTitle(of month: Int) -> String {
         let name = Formatters.monthNameInText(for: month)

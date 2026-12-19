@@ -12,13 +12,13 @@ struct MainTabView: View {
 
     private var tabBarHeight: CGFloat { max(0, tabContentBottomInset - tabViewBottomInset) }
 
-    /// The floating add button belongs to the root screens only: a pushed page owns its own
-    /// actions, and a month has to exist for the sheet to have somewhere to write. Patrimoine
-    /// has its own « + » for an avoir, so a second one writing a movement would compete with it.
+    /// The floating add button belongs to the root screens and the Accueil's lists (`homeListOnTop`,
+    /// they show the month it writes into): other pushed pages own their actions, and a month has to
+    /// exist for the sheet to write somewhere. Patrimoine has its own « + » for an avoir.
     private var showsFloatingAddButton: Bool {
         guard currentMonthStore.budget != nil else { return false }
         return switch appState.selectedTab {
-        case .currentMonth: appState.currentMonthPath.isEmpty
+        case .currentMonth: appState.currentMonthPath.isEmpty || appState.homeListOnTop
         // Beside the list, the month on screen is not the accueil's: the « + » would write elsewhere.
         case .budgets: appState.budgetPath.isEmpty && !appState.showsBudgetMonthBesideList
         case .savingsGoals: appState.savingsGoalsPath.isEmpty
@@ -204,10 +204,12 @@ struct CurrentMonthTab: View {
                         MovementsPage()
                             .environment(\.requestEditMovement, openEditedMovement)
                             .ignoresForeignKeyboardInset()
+                            .marksHomeList($state.homeListOnTop)
                     case .toPoint:
                         ToPointPage()
                             .environment(\.requestEditMovement, openEditedMovement)
                             .ignoresForeignKeyboardInset()
+                            .marksHomeList($state.homeListOnTop)
                     }
                 }
         }

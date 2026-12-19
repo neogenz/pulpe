@@ -19,6 +19,8 @@ enum PulpeTypography {
 
     /// Hero figure (Poppins 800, 52pt, tracking `DesignTokens.Tracking.heroV2`).
     static let heroAmount = Font.custom("Poppins-ExtraBold", size: 52, relativeTo: .largeTitle).monospacedDigit()
+    /// Cents of the hero figure: 0.56em, as the board writes « 18.60 ».
+    static let heroAmountCents = Font.custom("Poppins-ExtraBold", size: 29, relativeTo: .largeTitle)
     /// Currency suffix beside the hero figure: 0.42em, ink2, bold.
     static let heroCurrencySuffix = Font.custom("Poppins-Bold", size: 22, relativeTo: .largeTitle)
     /// Units of the month's figure (Poppins 800, 60pt); its cents and currency below.
@@ -49,6 +51,9 @@ enum PulpeTypography {
     static let navTitle = Font.custom("Poppins-SemiBold", size: 17, relativeTo: .headline)
     /// Big figure (Poppins 800, 36pt).
     static let bigAmount = Font.custom("Poppins-ExtraBold", size: 36, relativeTo: .largeTitle).monospacedDigit()
+    static let bigAmountCents = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.compactCentsSize, relativeTo: .largeTitle
+    )
     static let bigCurrencySuffix = Font.custom("Poppins-Bold", size: 15, relativeTo: .largeTitle)
     /// Large title of a root screen (Poppins 800, 34pt).
     static let pageTitle = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)

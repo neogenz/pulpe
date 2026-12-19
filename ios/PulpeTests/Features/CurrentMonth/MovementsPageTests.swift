@@ -34,7 +34,7 @@ struct MovementsPageTests {
         #expect(!HomeTodoPresentation.toPointTitle(count: 17, includesForecasts: true).contains("mouvements"))
     }
 
-    @Test("A movement with no prévision says « Hors prévision » on À pointer")
+    @Test("A movement with no prévision says « Imprévu » on À pointer")
     func movementFactNamesItsPlace() {
         let fact = ToPointPresentation.movementFact(for: free, lineName: nil, pointedNow: true)
         #expect(fact.hasPrefix(PendingWording.unplanned))

@@ -107,7 +107,8 @@ struct SavingsWithdrawalSheet: View {
                         ImpactBlock(
                             title: AppLocale.string("Ton disponible de \(monthInText)"),
                             impact: impact,
-                            currency: userSettingsStore.currency
+                            currency: userSettingsStore.currency,
+                            tone: .neutral
                         )
                     }
                 }
@@ -228,7 +229,7 @@ struct SavingsWithdrawalSheet: View {
                 Button(AppLocale.string("Plutôt lisser \(spreadInstead.name)")) {
                     onSpreadInstead(spreadInstead)
                 }
-                .textLinkButtonStyle()
+                .sheetDismissLinkStyle()
                 .disabled(isSubmitting)
                 .frame(maxWidth: .infinity)
             }

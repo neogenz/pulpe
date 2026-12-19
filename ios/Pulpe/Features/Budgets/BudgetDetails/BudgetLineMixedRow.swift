@@ -17,6 +17,8 @@ struct BudgetLineMixedRow: View {
     var savingsWithdrawalOriginMonthName: String?
     /// Anchors the checking tip's arrow on this row's disc — the control it teaches.
     var showsCheckingTip = false
+    /// V2 `Mois-futur` marks each row as opening; the running month (V2 `Budget-mois`) does not.
+    var showsChevron = false
     var onPrepareTogglePointed: () -> Bool = { true }
     let onTap: () -> Void
     let onTogglePointed: () -> Void
@@ -111,6 +113,7 @@ struct BudgetLineMixedRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !stacksAmount { amountText(presentation.amount).layoutPriority(1) }
+                if showsChevron { RowChevron() }
             }
             .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)

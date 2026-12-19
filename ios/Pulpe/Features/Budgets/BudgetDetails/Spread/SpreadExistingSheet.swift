@@ -107,17 +107,7 @@ struct SpreadExistingSheet: View {
             Text(sourceLabel)
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                Text(source.total.asAmount(for: currency))
-                    .font(PulpeTypography.heroAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .minimumScaleFactor(DesignTokens.TextScale.floor)
-                    .lineLimit(1)
-                    .sensitiveAmount()
-                Text(currency.rawValue)
-                    .font(PulpeTypography.heroCurrencySuffix)
-                    .foregroundStyle(Color.textSecondary)
-            }
+            HeroAmount(amount: source.total, currency: currency, alignment: .center, size: .compact)
             Text("Le total ne change pas, il est réparti")
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
@@ -136,7 +126,7 @@ struct SpreadExistingSheet: View {
                 Spacer()
                 Text(calculator.start.longName)
                     .foregroundStyle(Color.textSecondary)
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock")
                     .font(PulpeTypography.metricMini)
                     .foregroundStyle(Color.textTertiary)
                     .accessibilityHidden(true)
@@ -234,13 +224,10 @@ struct SpreadExistingSheet: View {
                         share: share, on: assetStore.informing(ledger, flagEnabled: featureFlags.isNetWorthEnabled)
                     )
                     ImpactBlock(
-                        title: impact.accounts.isEmpty
-                            ? AppLocale.string(
-                                "Ton disponible de \(Formatters.monthNameInText(for: calculator.start.month))"
-                            )
-                            : impact.title(currency: currency),
+                        title: impact.forecastTitle(month: calculator.start.month, currency: currency),
                         impact: impact,
                         currency: currency,
+                        tone: .neutral,
                         note: impactNote
                     )
                 }

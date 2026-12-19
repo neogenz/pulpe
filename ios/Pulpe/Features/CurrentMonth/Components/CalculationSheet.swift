@@ -63,17 +63,13 @@ struct CalculationSheet: View {
             Text("Disponible à dépenser en \(monthName)")
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            (Text(verbatim: store.metrics.remaining.asAmount(for: currency))
-                .font(PulpeTypography.bigAmount)
-                + Text(verbatim: " \(currency.symbol)")
-                .font(PulpeTypography.bigCurrencySuffix)
-                .foregroundStyle(Color.textSecondary))
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .contentTransition(.numericText())
-                .sensitiveAmount()
-                .accessibilityIdentifier("calculationAvailable")
+            HeroAmount(
+                amount: store.metrics.remaining,
+                currency: currency,
+                size: .compact,
+                accessibilityIdentifier: "calculationAvailable"
+            )
+            .sensitiveAmount()
         }
         .accessibilityElement(children: .combine)
     }

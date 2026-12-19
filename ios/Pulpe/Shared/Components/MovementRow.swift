@@ -3,18 +3,17 @@ import SwiftUI
 /// What a movement row says under its name. Pure, so the three screens that list movements
 /// (Accueil, Mouvements, À pointer) speak the same way.
 enum MovementRowPresentation {
-    /// The prévision the movement was counted in, then its pointed state. A free movement
-    /// names where it sits instead, in the same quiet line: "Hors prévision", or "Épargne".
-    /// `pointedNote` replaces "pointé" while a row that was just pointed stays on a list.
-    static func subtitle(
-        for transaction: Transaction,
-        lineName: String?,
-        pointedNote: String? = nil
-    ) -> String? {
-        let pointed = transaction.isChecked ? (pointedNote ?? AppLocale.string("pointé")) : nil
-        let place = lineName ?? (transaction.isFree
+    /// The prévision the movement was counted in; a free movement names where it sits instead:
+    /// "Imprévu", or "Épargne". The circle already says whether it is pointed.
+    static func subtitle(for transaction: Transaction, lineName: String?) -> String? {
+        lineName ?? (transaction.isFree
             ? (transaction.kind == .saving ? AppLocale.string("Épargne") : PendingWording.unplanned) : nil)
-        return [place, pointed].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+    }
+
+    /// A movement outside any prévision wears its word as a tag (V2 `.tag`), so it stands out
+    /// from the rows that name a prévision.
+    static func isUnplannedTag(_ transaction: Transaction, lineName: String?) -> Bool {
+        lineName == nil && transaction.isFree && transaction.kind != .saving
     }
 
     /// Plain amount, ink only; an income keeps its `+` because nothing else tells it apart.
@@ -22,10 +21,6 @@ enum MovementRowPresentation {
         let amount = transaction.amount.asAmount(for: currency)
         return transaction.kind == .income ? "+\(amount)" : amount
     }
-}
-
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 /// The V2 ledger row of a movement: the pointing circle, the name over its prévision, the
@@ -36,7 +31,6 @@ struct MovementRow: View {
     let currency: SupportedCurrency
     var isSyncing = false
     var showsChevron = false
-    var pointedNote: String?
     let onToggle: () -> Void
     let onOpen: () -> Void
 
@@ -76,14 +70,21 @@ struct MovementRow: View {
 
     @ViewBuilder
     private var subtitleLine: some View {
-        if let subtitle = MovementRowPresentation.subtitle(
-            for: transaction, lineName: lineName, pointedNote: pointedNote
-        ) {
-            Text(subtitle)
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
+        if let subtitle = MovementRowPresentation.subtitle(for: transaction, lineName: lineName) {
+            if MovementRowPresentation.isUnplannedTag(transaction, lineName: lineName) {
+                Text(subtitle)
+                    .font(PulpeTypography.captionRegular.weight(.semibold))
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.sm)
+                    .padding(.vertical, DesignTokens.Spacing.xxs)
+                    .background(Color.sunk, in: .capsule)
+            } else {
+                Text(subtitle)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
     }
 
@@ -128,10 +129,10 @@ struct MovementDayGroup: Identifiable, Equatable {
     /// "Aujourd'hui", "Hier", then the weekday of the week.
     var shortLabel: String { id.relativeFormatted }
 
-    /// "Aujourd'hui · 3 nov." / "Hier · 2 nov." / "Samedi 1 nov.": the page that lists the whole month.
+    /// "Aujourd'hui · 3 nov." / "Hier · 2 nov." / "Samedi 1er nov.": the page that lists the whole month.
     var fullLabel: String {
         let calendar = Calendar.current
-        let day = Formatters.dayMonthLabel(for: id)
+        let day = Formatters.dayMonthLabel(for: id, abbreviated: true)
         if calendar.isDateInToday(id) || calendar.isDateInYesterday(id) {
             return "\(id.relativeFormatted) · \(day)"
         }

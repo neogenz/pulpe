@@ -63,34 +63,36 @@ extension AddBudgetLineSheet {
     }
 
     private var spreadStepper: some View {
-        FormCard {
-            HStack {
-                Text("Sur combien de mois")
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                Spacer()
-                stepButton(systemName: "minus", label: "Moins de mois", delta: -1)
-                Text("\(spreadMonthCount)")
-                    .font(PulpeTypography.rowTitle.monospacedDigit())
-                    .frame(minWidth: DesignTokens.TapTarget.minimum / 2)
-                    .accessibilityIdentifier("spreadMonthCount")
-                stepButton(systemName: "plus", label: "Plus de mois", delta: 1)
-            }
-            .padding(DesignTokens.Spacing.lg)
-            if let share = monthShare {
-                FormRowDivider()
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    Text("Soit \(share.asAmount(for: inputCurrency)) par mois")
-                        .font(PulpeTypography.rowTitle)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            FormCard {
+                HStack {
+                    Text("Sur combien de mois")
+                        .font(PulpeTypography.rowTitleRegular)
                         .foregroundStyle(Color.textPrimary)
-                    if let range = spreadRangeCaption {
-                        Text(range)
-                            .font(PulpeTypography.caption)
-                            .foregroundStyle(Color.onSurfaceVariant)
-                    }
+                    Spacer()
+                    stepButton(systemName: "minus", label: "Moins de mois", delta: -1)
+                    Text("\(spreadMonthCount)")
+                        .font(PulpeTypography.rowTitle.monospacedDigit())
+                        .frame(minWidth: DesignTokens.TapTarget.minimum / 2)
+                        .accessibilityIdentifier("spreadMonthCount")
+                    stepButton(systemName: "plus", label: "Plus de mois", delta: 1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(DesignTokens.Spacing.lg)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
+                if let share = monthShare {
+                    FormRowDivider()
+                    BudgetFormValueRow(
+                        title: AppLocale.string("Soit par mois"),
+                        value: share.asAmount(for: inputCurrency),
+                        showsChevron: false
+                    )
+                    .sensitiveAmount()
+                }
+            }
+            if let range = spreadRangeCaption {
+                Text(range)
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
             }
         }
     }
@@ -113,7 +115,9 @@ extension AddBudgetLineSheet {
         guard let first = spreadCalculator.selectedMonths.first, let last = spreadCalculator.selectedMonths.last else {
             return nil
         }
-        return AppLocale.string("De \(first.name.lowercased()) à \(last.name.lowercased())")
+        return AppLocale.string(
+            "De \(first.name.lowercased()) à \(last.name.lowercased()). Chaque mois reçoit sa part."
+        )
     }
 
     @ViewBuilder
@@ -124,14 +128,25 @@ extension AddBudgetLineSheet {
                kind: kind, amount: share, accountId: accountId, assetId: linkedAssetId
            ) {
             ImpactBlock(
-                title: impact.title(currency: userSettingsStore.currency), impact: impact,
+                title: impact.forecastTitle(month: anchorMonth, currency: userSettingsStore.currency), impact: impact,
                 currency: userSettingsStore.currency,
+                tone: .neutral,
+                note: Self.spreadReservedNote(
+                    share: share, isSpread: isSpreadMode, currency: userSettingsStore.currency
+                ),
                 separatedNote: assetStore.separatedAccountNote(
                     for: accountId, kind: kind, flagEnabled: featureFlags.isNetWorthEnabled
                 )
             )
             .transition(.revealBelowTrigger)
         }
+    }
+
+    /// A spread sets each share aside for its month (V2 « Nouvelle prévision » lissée).
+    static func spreadReservedNote(share: Decimal, isSpread: Bool, currency: SupportedCurrency) -> String? {
+        guard isSpread else { return nil }
+        let figure = share.asAmount(for: currency)
+        return AppLocale.string("Ces \(figure) sont réservés : tu ne les dépenses pas ailleurs.")
     }
 
     private var showsAssetPicker: Bool {
