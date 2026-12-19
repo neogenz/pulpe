@@ -58,20 +58,25 @@
   },
   "budgets": {
     "create": {
-      "default": "default",
-      "description": "The budget will be created with the forecasts from the selected template.",
+      "default": "Default",
+      "description": "The month takes over the template's forecasts. You can adjust them afterwards.",
       "error": "The budget could not be created. Try again.",
       "loadErrorHint": "Check your connection, then try again.",
       "loadErrorTitle": "We couldn't prepare this new budget",
-      "month": "Which month",
+      "month": "Month",
       "noMonthsHint": "Come back when you want to prepare another one.",
       "noMonthsTitle": "Your next months are already ready",
       "noTemplatesHint": "A budget is created from a template. Create one first.",
       "noTemplatesTitle": "No template yet",
-      "submit": "Create budget",
-      "template": "Choose a template",
-      "title": "New budget",
-      "viewTemplates": "View my templates"
+      "submit": "Create %{month}",
+      "template": "Which template?",
+      "title": "New month",
+      "viewTemplates": "View my templates",
+      "period": "Period",
+      "available": "available",
+      "impactTitle": "Available to spend in %{month}",
+      "impactNote": "Plus the carry-over from %{month}, known at the end of the month. Your current available amount does not change.",
+      "impactNoteElided": "Plus the carry-over from %{month}, known at the end of the month. Your current available amount does not change."
     },
     "detail": {
       "activityLongPressHint": "Long press to delete or edit",
@@ -80,7 +85,7 @@
       "deleteMonth": {
         "action": "Delete this month",
         "title": "Delete %{month}?",
-        "links": "This month is also linked to other months or to a savings goal: %{links}. The other months keep their share.",
+        "links": "It is linked to other months: %{links}. The other months do not change.",
         "linkSpread": "spread planned item (%{count})",
         "linkGoal": "savings goal (%{count})",
         "linkWithdrawal": "savings withdrawal (%{count})",
@@ -226,7 +231,10 @@
         "forecast": "Forecast",
         "editHint": "Amount, name, tags",
         "deleteForecast": "Delete the forecast",
-        "deleteHint": "Its movements become unplanned"
+        "deleteHint": "Its movements become unplanned",
+        "removed": "Forecast deleted",
+        "removedCaption": "%{name} · available %{amount}",
+        "removedCaptionNeutral": "%{name} · available unchanged"
       },
       "spread": {
         "complete": "Target reached",
@@ -429,21 +437,13 @@
       "periodDay": "%{start} to %{end} · day %{day} of %{total}"
     },
     "plan": {
-      "default": "default",
+      "default": "Default",
       "error": "The budgets couldn't be planned. Try again.",
-      "existingHint": "Existing budgets will be skipped.",
       "from": "From",
       "loadErrorHint": "Check your connection, then try again.",
       "loadErrorTitle": "Unable to prepare budget planning",
-      "monthAccessibility": "Choose the month for %{field}",
       "noTemplatesHint": "Planning starts from a budget template. Create one first.",
       "noTemplatesTitle": "No budget template yet",
-      "periodCount": {
-        "one": "%{count} period",
-        "other": "%{count} periods"
-      },
-      "rangeLimitError": "Choose no more than 36 periods.",
-      "rangeOrderError": "The end period must follow the start period.",
       "result": "%{created}, %{skipped}",
       "resultCreated": {
         "one": "%{count} budget created",
@@ -453,12 +453,36 @@
         "one": "%{count} existing budget skipped",
         "other": "%{count} existing budgets skipped"
       },
-      "submit": "Plan",
-      "template": "Budget template",
-      "title": "Plan budgets",
+      "submit": {
+        "one": "Create %{count} month",
+        "other": "Create %{count} months"
+      },
+      "template": "Which template?",
+      "title": "Plan several months",
       "to": "To",
       "viewTemplates": "View my budget templates",
-      "yearAccessibility": "Choose the year for %{field}"
+      "chosen": {
+        "one": "%{count} month chosen",
+        "other": "%{count} months chosen"
+      },
+      "maximum": "%{count} at most",
+      "alreadyThere": "already there",
+      "new": "new",
+      "existingOne": {
+        "one": "%{month} already exists: I leave it alone. The other one is created.",
+        "other": "%{month} already exists: I leave it alone. The other %{count} are created."
+      },
+      "existingMany": {
+        "one": "%{existing} months already exist: I leave them alone. The other one is created.",
+        "other": "%{existing} months already exist: I leave them alone. The other %{count} are created."
+      },
+      "existingAll": {
+        "one": "%{month} already exists: I leave it alone.",
+        "other": "These %{count} months already exist: I leave them alone."
+      },
+      "impactTitle": "Your available amount for %{month} does not change",
+      "impactTitleElided": "Your available amount for %{month} does not change",
+      "impactNote": "Each new month starts with %{amount} to spend, plus its carry-over."
     },
     "monthSubtitle": {
       "negative": {
@@ -507,7 +531,7 @@
     },
     "postpone": {
       "title": "Move to %{month}?",
-      "message": "The %{amount} planned for %{name} leave %{current} and move to %{next}.",
+      "message": "The %{amount} of %{name} leave %{current} and are planned for %{next}.",
       "confirm": "Postpone"
     },
     "catchUp": {
@@ -612,15 +636,15 @@
       "dueDate": "Due date"
     },
     "form": {
-      "create": "Create my goal",
+      "create": "Create the goal",
       "createTitle": "New goal",
       "deadline": "Deadline",
       "deadlineHint": "No deadline",
       "decompose": "Break down into monthly amounts",
       "decomposeHint": "One planned saving in each budget until the deadline",
       "editTitle": "Edit goal",
-      "initial": "Starting amount (optional)",
-      "monthly": "Monthly saving",
+      "initial": "Starting amount",
+      "monthly": "Each month",
       "monthlyHint": "This amount will be planned each month.",
       "monthlyNoDeadline": "This amount will feed your pot each month, with no deadline.",
       "monthlyOptional": "Monthly saving (optional)",
@@ -630,8 +654,11 @@
       "save": "Save",
       "saveError": "The goal couldn't be saved. Try again.",
       "start": "Start",
-      "startHint": "Starting this month",
-      "suggestion": "Pre-filled with %{amount} — target ÷ remaining months.",
+      "startHint": "This month",
+      "suggestion": {
+        "one": "%{target} ÷ %{count} month, in %{from}. You can change the amount.",
+        "other": "%{target} ÷ %{count} months, from %{from} to %{to}. You can change the amount."
+      },
       "target": "Target (optional)",
       "validation": {
         "dates": "The start can't come after the deadline.",
@@ -639,6 +666,11 @@
         "name": "Give your goal a name.",
         "pastDeadline": "The deadline can't be in the past.",
         "target": "The target must be greater than zero."
+      },
+      "targetCaption": "your target, set aside",
+      "impactNote": {
+        "one": "%{from} has no budget yet: you plan it from the goal.",
+        "other": "%{from} to %{to} have no budget yet: you plan them from the goal."
       }
     },
     "detail": {
@@ -740,41 +772,59 @@
     "simulator": {
       "alreadyClosed": "Already closed",
       "apply": {
-        "one": "Apply (%{count} month)",
-        "other": "Apply (%{count} months)"
+        "one": "Apply · %{count} month",
+        "other": "Apply · %{count} months"
       },
-      "monthAmount": "Amount for the month",
       "noEditableMonth": "No month in this plan can be changed yet.",
       "notEditable": "Not editable",
       "redistribute": "Readjust the rest",
       "reset": "Start from the current plan",
-      "title": "Simulate your plan",
+      "title": "Adjust my plan",
       "toCreate": "To create",
       "total": "Simulated total %{amount}",
-      "uniformAmount": "Same amount each month",
       "verdict": {
         "attained": "With this plan, you reach your target in %{period}.",
         "missing": "With this plan, you are %{amount} short of your target.",
         "total": "With this plan, you will have planned %{amount}."
-      }
+      },
+      "notice": "Nothing changes until you apply.",
+      "eachMonth": "Each month, from %{from} to %{to}, I put",
+      "required": "needed",
+      "thenEach": "Then %{amount} less each month until %{last}.",
+      "byMonth": "Month by month",
+      "amountAccessibility": "Amount each month"
     },
     "recap": {
       "applying": "Applying…",
-      "back": "Back to simulator",
-      "confirm": "Confirm",
+      "confirm": "Update",
       "error": "The plan couldn't be applied. Nothing changed — reload the goal and try again.",
       "intro": {
         "one": "%{count} month will change. Already checked amounts won't move.",
         "other": "%{count} months will change. Already checked amounts won't move."
       },
-      "title": "Apply this plan"
+      "title": "Update your plan?",
+      "changes": {
+        "one": "%{count} Savings forecast to update",
+        "other": "%{count} Savings forecasts to update"
+      },
+      "creates": {
+        "one": "%{from} has no budget. I create it from your template, with %{amount} for %{goal}.",
+        "other": "%{from} to %{to} have no budget. I create them from your template, with %{amount} for %{goal}."
+      },
+      "createsVaried": {
+        "one": "%{from} has no budget. I create it from your template, for %{goal}.",
+        "other": "%{from} to %{to} have no budget. I create them from your template, for %{goal}."
+      },
+      "additions": {
+        "one": "%{count} Savings forecast to add",
+        "other": "%{count} Savings forecasts to add"
+      },
+      "targetPassed": "target passed",
+      "deadline": "deadline · %{total} in total",
+      "sameEffect": "Same effect every month until %{last}. %{previous} doesn't move."
     },
     "deletion": {
       "actual": "Actual",
-      "budgetCount": {
-        "one": "%{count} budget",
-        "other": "%{count} budgets"
-      },
       "confirm": {
         "goal_and_forecasts": "Delete goal and forecasts",
         "goal_forecasts_and_transactions": "Delete everything",
@@ -782,17 +832,16 @@
       },
       "empty": "No forecast or movement is linked to this goal.",
       "error": "Deletion failed. Nothing was deleted.",
-      "forecastCount": {
-        "one": "%{count} forecast",
-        "other": "%{count} forecasts"
+      "forecasts": {
+        "one": "Also the forecast",
+        "other": "Also the %{count} forecasts"
       },
-      "forecasts": "Also delete all linked forecasts",
       "goalOnlyHint": "Only the goal will be deleted. Everything else will be kept.",
       "impactError": "Couldn't calculate the impact. Nothing was deleted.",
       "impactLoading": "Calculating impact…",
       "impactLoadingAccessibility": "Calculating deletion impact",
       "intro": "Check everything linked to “%{name}” before choosing.",
-      "movements": "Also delete movements linked to these forecasts",
+      "movements": "Also their movements",
       "movementsLabel": "Movements",
       "pending": "Deleting…",
       "question": "What do you want to delete?",
@@ -802,7 +851,9 @@
       "title": "Delete goal",
       "withdrawals": "Withdrawals to your budgets",
       "withdrawalsHint": "This income stays in its budget whatever you choose.",
-      "withdrawnTotal": "Total withdrawn"
+      "withdrawnTotal": "Total withdrawn",
+      "budgetsLabel": "Budgets",
+      "none": "none"
     },
     "withdrawals": {
       "detail": "%{status} · Planned %{planned} · Realized %{realized}",
@@ -2059,12 +2110,13 @@
       "createTitle": "New template",
       "default": "Default template",
       "defaultHint": "Your next months will be created from this one.",
-      "description": "Description (optional)",
+      "description": "Description",
       "editTitle": "Edit template",
       "error": "The template couldn't be saved. Try again.",
       "name": "Name",
       "namePlaceholder": "Standard month, summer month…",
-      "save": "Save"
+      "save": "Save",
+      "descriptionPlaceholder": "Optional"
     },
     "sections": {
       "expense": "Expenses",
@@ -2078,7 +2130,7 @@
       "createTitle": "New forecast",
       "deleteAccessibility": "Delete %{name}",
       "editAccessibility": "Edit %{name}",
-      "editTitle": "Edit forecast",
+      "editTitle": "Edit line",
       "error": "The forecast couldn't be saved. Try again.",
       "linkGoal": "Link to a goal",
       "noGoal": "None",
@@ -2088,7 +2140,7 @@
       },
       "propagationTitle": "And your months already created?",
       "save": "Save",
-      "templateOnly": "Template only",
+      "templateOnly": "The template only",
       "longPressHint": "Long press to delete",
       "when": "When?",
       "whenFixed": "Every month created with %{name} gets this forecast.",
@@ -2100,11 +2152,16 @@
         "other": "Planned item updated — %{count} budgets updated"
       },
       "updatedTemplateOnly": "Planned item updated",
-      "start": {
-        "neutral": "The template's starting available amount doesn't change",
-        "over": "The template's starting available amount drops by %{amount}",
-        "ok": "The template's starting available amount rises by %{amount}"
-      }
+      "before": "was %{amount}",
+      "saveBoth": "Save for both",
+      "saveTemplateOnly": "Save for the template",
+      "propagationIntro": "%{month} was created with %{template}. The months you create next will start from %{amount} either way.",
+      "becomes": "%{name} becomes %{amount} in %{month}.",
+      "keeps": "%{month} keeps %{amount}. Available unchanged.",
+      "applyHint": "Current and future budgets follow your change.",
+      "templateOnlyHint": "Budgets already created do not change.",
+      "propagationManual": "A forecast you changed by hand in a month never moves.",
+      "startTitle": "Template's starting available"
     },
     "detail": {
       "addLine": "Add a forecast",
@@ -2118,7 +2175,7 @@
         "other": "No budget uses it. Its %{count} lines go with it, with no way back."
       },
       "deleteTemplateError": "The template couldn't be deleted. Try again.",
-      "deleteTemplateTitle": "Delete this template?",
+      "deleteTemplateTitle": "Delete %{name}?",
       "empty": "This template is still empty. Add your income, expenses and savings so it can serve as a typical month.",
       "loadErrorTitle": "We couldn't load this template",
       "missingHint": "It may have been deleted from another device.",

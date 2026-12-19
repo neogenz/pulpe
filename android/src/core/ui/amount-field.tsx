@@ -101,8 +101,9 @@ interface AmountFieldProps {
    * `hero` is the one amount of a sheet: a big figure alone and centred, its
    * currency and caret beside it. `row` is one of several amounts of a form: its
    * label at the left of a line, the figure bare at the right. Neither is framed.
+   * `inline` is a `row` with no card of its own and no currency, for a line inside a `FormCard` whose hero already names it.
    */
-  variant?: "hero" | "row";
+  variant?: "hero" | "row" | "inline";
   /** The line under a hero figure: « prévus en novembre · avant 600 ». */
   caption?: string;
   /** Why the amount is refused, shown once the field has been left or typed in. */
@@ -138,7 +139,9 @@ export function AmountField({
   const [room, setRoom] = useState(0);
   const [isTouched, setTouched] = useState(false);
   const [echo, setEcho] = useState(0);
+  const [figureWidth, setFigureWidth] = useState<number | null>(null);
   const isHero = variant === "hero";
+  const isInline = variant === "inline";
   const shownText = groupThousands(text);
   const figureSize = heroFigureSize(shownText.length, room, fontScale);
   const symbol = CURRENCY_METADATA[currency].symbol;
@@ -189,6 +192,7 @@ export function AmountField({
                 ),
               },
               styles.heroInput,
+              figureWidth !== null && { width: Math.ceil(figureWidth) + 2 },
             ]
           : [BRAND_TYPE.rowEntry, styles.rowInput],
         { color: theme.colors.onSurface },
@@ -204,9 +208,12 @@ export function AmountField({
         <View
           style={[
             styles.row,
-            {
+            !isInline && {
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.outlineVariant,
+              paddingHorizontal: SPACING.md - 2,
+              borderRadius: RADIUS.formCard,
+              borderWidth: StyleSheet.hairlineWidth,
             },
           ]}
         >
@@ -218,12 +225,14 @@ export function AmountField({
             {label}
           </Text>
           {input}
-          <Text
-            style={[styles.rowSymbol, { color: v2.ink3 }]}
-            importantForAccessibility="no"
-          >
-            {symbol}
-          </Text>
+          {!isInline && (
+            <Text
+              style={[styles.rowSymbol, { color: v2.ink3 }]}
+              importantForAccessibility="no"
+            >
+              {symbol}
+            </Text>
+          )}
         </View>
         {shownError !== undefined && (
           <FieldError visible>{shownError}</FieldError>
@@ -240,6 +249,28 @@ export function AmountField({
       }
     >
       <View style={styles.figureLine}>
+        {/* Android sizes the field from the text it held before a thousands
+            separator was added, which cuts the first digit: the width comes
+            from this invisible copy of the figure instead. */}
+        <NativeText
+          importantForAccessibility="no-hide-descendants"
+          onLayout={(event: LayoutChangeEvent) =>
+            setFigureWidth(event.nativeEvent.layout.width)
+          }
+          style={[
+            BRAND_TYPE.entryAmount,
+            {
+              fontSize: figureSize,
+              lineHeight: Math.round(
+                (figureSize * BRAND_TYPE.entryAmount.lineHeight) /
+                  BRAND_TYPE.entryAmount.fontSize,
+              ),
+            },
+            styles.figureProbe,
+          ]}
+        >
+          {heroFigure(shownText === "" ? "0" : shownText, figureSize, 0)}
+        </NativeText>
         {input}
         <Text
           style={[
@@ -270,14 +301,12 @@ const styles = StyleSheet.create({
   // No frame, no padding: the caret and the figure are the whole field.
   heroInput: { padding: 0, margin: 0, includeFontPadding: false, minWidth: 40 },
   currency: { marginLeft: 5 },
+  figureProbe: { position: "absolute", color: "transparent" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm,
     minHeight: SHEET.rowHeight,
-    paddingHorizontal: SPACING.md - 2,
-    borderRadius: RADIUS.formCard,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   rowLabel: { flexShrink: 1 },
   rowInput: {

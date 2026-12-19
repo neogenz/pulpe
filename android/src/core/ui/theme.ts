@@ -178,6 +178,8 @@ export const V2_COLORS = {
     highlight: "#C2F3B5",
     line: "#E6E2DA",
     line2: "#CFC8BC",
+    /** The surface of a centred alert, a shade lighter than a sheet's. */
+    alert: "#FAF9F6",
   },
   dark: {
     accentWash: "#1F3B27",
@@ -193,6 +195,7 @@ export const V2_COLORS = {
     highlight: "#2E6B3C",
     line: "#3A3733",
     line2: "#4A4640",
+    alert: "#262321",
   },
 } as const;
 
@@ -275,8 +278,18 @@ export const TINT_ALPHA = { subtle: "14", surface: "1F", icon: "26" } as const;
  */
 export const ICON_SIZE = { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 } as const;
 
+/** The measures of the amount slider of a sheet: its rail, its thumb and the ring around it. */
+export const SLIDER = { rail: 6, thumb: 28, thumbRing: 2 } as const;
+
 /** The words of a legend, in the system face, around its Poppins figures. */
 export const LEGEND_LABEL = { fontSize: 13, lineHeight: 18 } as const;
+
+/** The one sentence a sheet answers with: « tu atteins ta cible dès mai ». */
+export const SHEET_VERDICT = {
+  fontSize: 17,
+  lineHeight: 24,
+  fontWeight: "600",
+} as const;
 
 /** The pen of the hand-drawn marks, from the validated `Coche` board. */
 export const HAND_MARKS = {
@@ -344,6 +357,8 @@ export const RADIUS = {
   /** A tile or a recessed block inside a card. */
   tile: 16,
   card: 22,
+  /** A toast, a shade tighter than a card. */
+  toast: 20,
   /** A text field of a sheet, framed. */
   field: 14,
   /** The card of a sheet's rows. */
@@ -373,6 +388,23 @@ export const SHEET = {
   fieldHeight: 50,
   rowHeight: 52,
   /** The typing caret of the big amount. */
+} as const;
+
+/**
+ * The measures of the boards' `.alert`: how far it sits from the screen's
+ * sides, its padding, the gap between its paragraphs and between its buttons.
+ */
+export const ALERT = {
+  inset: 45,
+  maxWidth: 360,
+  paddingTop: 22,
+  paddingHorizontal: 18,
+  paddingBottom: 14,
+  gap: 6,
+  actionsGap: 8,
+  actionsTop: 12,
+  /** What a screen's height leaves the text before it scrolls. */
+  bodyMaxHeight: 0.6,
 } as const;
 
 /** A ledger row: its disc column and its floor. */
@@ -524,6 +556,13 @@ export const BRAND_TYPE = {
     fontSize: 22,
     lineHeight: 28,
   },
+  /** The one amount a sheet's slider moves. */
+  paceFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -1.6,
+  },
   /** « avant → après » of an impact block. */
   impactFigure: {
     fontFamily: DISPLAY_FAMILY.bold,
@@ -540,6 +579,12 @@ export const BRAND_TYPE = {
   /** A ledger row's amount, the one figure the row exists for. */
   rowAmount: {
     fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  /** The amount at the right of a choice row, over its « disponible ». */
+  choiceAmount: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 16,
     lineHeight: 22,
   },

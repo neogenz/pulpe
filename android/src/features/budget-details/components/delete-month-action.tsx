@@ -34,7 +34,10 @@ function linkLabels({ links }: BudgetDeletionImpact, t: Translate): string[] {
 
 interface DeleteMonthActionProps {
   budgetId: string;
+  /** « décembre 2026 », as the question names it. */
   monthTitle: string;
+  /** « décembre », as the button names it. */
+  monthName: string;
   currency: SupportedCurrency;
   /** Opened by the month's menu, which owns the entry and its « seulement un mois à venir ». */
   isOpen: boolean;
@@ -51,6 +54,7 @@ interface DeleteMonthActionProps {
 export function DeleteMonthAction({
   budgetId,
   monthTitle,
+  monthName,
   currency,
   isOpen,
   onClose,
@@ -80,6 +84,12 @@ export function DeleteMonthAction({
         labels.length > 0
           ? t(`${PREFIX}.links`, { links: labels.join(", ") })
           : "",
+        t(
+          elidesMonth(liveMonthName)
+            ? `${PREFIX}.finalityElided`
+            : `${PREFIX}.finality`,
+          { month: liveMonthName },
+        ),
       ]
         .filter((paragraph) => paragraph !== "")
         .join("\n")
@@ -98,17 +108,11 @@ export function DeleteMonthAction({
         onDismiss={dismiss}
         title={t(`${PREFIX}.title`, { month: monthTitle })}
         message={message}
-        note={t(
-          elidesMonth(liveMonthName)
-            ? `${PREFIX}.finalityElided`
-            : `${PREFIX}.finality`,
-          { month: liveMonthName },
-        )}
         currency={currency}
         isDestructive
         isLoading={impact.isPending}
         loadingLabel={t("common.loading")}
-        confirmLabel={t(`${PREFIX}.confirm`, { month: monthTitle })}
+        confirmLabel={t(`${PREFIX}.confirm`, { month: monthName })}
         confirmDisabled={!impact.isSuccess || impact.isFetching}
         isBusy={remove.isPending}
         error={

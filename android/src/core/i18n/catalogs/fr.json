@@ -58,20 +58,25 @@
   },
   "budgets": {
     "create": {
-      "default": "par défaut",
-      "description": "Le budget sera créé avec les prévisions du modèle sélectionné.",
+      "default": "Par défaut",
+      "description": "Le mois reprend les prévisions du modèle. Tu pourras les ajuster ensuite.",
       "error": "Le budget n'a pas pu être créé. Réessaie.",
       "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
       "loadErrorTitle": "Impossible de préparer ce nouveau budget",
-      "month": "Quel mois",
+      "month": "Mois",
       "noMonthsHint": "Reviens quand tu voudras en préparer un de plus.",
       "noMonthsTitle": "Tes prochains mois sont déjà prêts",
       "noTemplatesHint": "Un budget se crée depuis un modèle. Crée-en un d'abord.",
       "noTemplatesTitle": "Pas encore de modèle",
-      "submit": "Créer le budget",
-      "template": "Choisir un modèle",
-      "title": "Nouveau budget",
-      "viewTemplates": "Voir mes modèles"
+      "submit": "Créer %{month}",
+      "template": "Avec quel modèle ?",
+      "title": "Nouveau mois",
+      "viewTemplates": "Voir mes modèles",
+      "period": "Période",
+      "available": "disponible",
+      "impactTitle": "Disponible à dépenser en %{month}",
+      "impactNote": "Plus le report de %{month}, connu à la fin du mois. Ton disponible actuel ne change pas.",
+      "impactNoteElided": "Plus le report d'%{month}, connu à la fin du mois. Ton disponible actuel ne change pas."
     },
     "detail": {
       "activityLongPressHint": "Appui long pour supprimer ou modifier",
@@ -80,7 +85,7 @@
       "deleteMonth": {
         "action": "Supprimer ce mois",
         "title": "Supprimer %{month} ?",
-        "links": "Ce mois est aussi lié à d'autres mois ou à un objectif d'épargne : %{links}. Les autres mois gardent leur part.",
+        "links": "Il est lié à d'autres mois : %{links}. Les autres mois ne changent pas.",
         "linkSpread": "prévision lissée (%{count})",
         "linkGoal": "objectif d'épargne (%{count})",
         "linkWithdrawal": "retrait d'épargne (%{count})",
@@ -226,7 +231,10 @@
         "forecast": "Prévision",
         "editHint": "Montant, nom, tags",
         "deleteForecast": "Supprimer la prévision",
-        "deleteHint": "Ses mouvements deviennent des imprévus"
+        "deleteHint": "Ses mouvements deviennent des imprévus",
+        "removed": "Prévision supprimée",
+        "removedCaption": "%{name} · disponible %{amount}",
+        "removedCaptionNeutral": "%{name} · disponible inchangé"
       },
       "spread": {
         "complete": "Objectif atteint",
@@ -429,21 +437,13 @@
       "periodDay": "%{start} au %{end} · jour %{day} sur %{total}"
     },
     "plan": {
-      "default": "par défaut",
+      "default": "Par défaut",
       "error": "Les budgets n'ont pas pu être planifiés. Réessaie.",
-      "existingHint": "Les budgets existants seront ignorés.",
-      "from": "De",
+      "from": "Du",
       "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
       "loadErrorTitle": "Impossible de préparer la planification",
-      "monthAccessibility": "Choisir le mois de %{field}",
       "noTemplatesHint": "La planification part d'un Mois Type. Crée-en un d'abord.",
       "noTemplatesTitle": "Pas encore de Mois Type",
-      "periodCount": {
-        "one": "%{count} période",
-        "other": "%{count} périodes"
-      },
-      "rangeLimitError": "Choisis au maximum 36 périodes.",
-      "rangeOrderError": "La période de fin doit suivre la période de début.",
       "result": "%{created}, %{skipped}",
       "resultCreated": {
         "one": "%{count} budget créé",
@@ -453,12 +453,36 @@
         "one": "%{count} budget existant ignoré",
         "other": "%{count} budgets existants ignorés"
       },
-      "submit": "Planifier",
-      "template": "Mois Type",
-      "title": "Planifier des budgets",
-      "to": "À",
+      "submit": {
+        "one": "Créer %{count} mois",
+        "other": "Créer %{count} mois"
+      },
+      "template": "Avec quel modèle ?",
+      "title": "Planifier plusieurs mois",
+      "to": "Au",
       "viewTemplates": "Voir mes Mois Types",
-      "yearAccessibility": "Choisir l'année de %{field}"
+      "chosen": {
+        "one": "%{count} mois choisi",
+        "other": "%{count} mois choisis"
+      },
+      "maximum": "%{count} au maximum",
+      "alreadyThere": "déjà là",
+      "new": "nouveau",
+      "existingOne": {
+        "one": "%{month} existe déjà : je n'y touche pas. L'autre est créé.",
+        "other": "%{month} existe déjà : je n'y touche pas. Les %{count} autres sont créés."
+      },
+      "existingMany": {
+        "one": "%{existing} mois existent déjà : je n'y touche pas. L'autre est créé.",
+        "other": "%{existing} mois existent déjà : je n'y touche pas. Les %{count} autres sont créés."
+      },
+      "existingAll": {
+        "one": "%{month} existe déjà : je n'y touche pas.",
+        "other": "Ces %{count} mois existent déjà : je n'y touche pas."
+      },
+      "impactTitle": "Ton disponible de %{month} ne change pas",
+      "impactTitleElided": "Ton disponible d'%{month} ne change pas",
+      "impactNote": "Chaque nouveau mois part avec %{amount} à dépenser, plus son report."
     },
     "monthSubtitle": {
       "negative": {
@@ -507,7 +531,7 @@
     },
     "postpone": {
       "title": "Reporter en %{month} ?",
-      "message": "Les %{amount} prévus pour %{name} quittent %{current} et passent en %{next}.",
+      "message": "Les %{amount} de %{name} quittent %{current} et sont prévus en %{next}.",
       "confirm": "Reporter"
     },
     "catchUp": {
@@ -612,15 +636,15 @@
       "dueDate": "Échéance"
     },
     "form": {
-      "create": "Créer mon objectif",
+      "create": "Créer l'objectif",
       "createTitle": "Nouvel objectif",
       "deadline": "Échéance",
       "deadlineHint": "Sans date limite",
       "decompose": "Décomposer en mensualités",
       "decomposeHint": "Une épargne prévue sur chacun de tes budgets, jusqu'à l'échéance",
       "editTitle": "Modifier l'objectif",
-      "initial": "Montant de départ (optionnel)",
-      "monthly": "Épargne mensuelle",
+      "initial": "Montant de départ",
+      "monthly": "Chaque mois",
       "monthlyHint": "Ce montant sera prévu chaque mois.",
       "monthlyNoDeadline": "Ce montant alimentera ton pot chaque mois, sans échéance imposée.",
       "monthlyOptional": "Épargne mensuelle (optionnelle)",
@@ -630,8 +654,11 @@
       "save": "Enregistrer",
       "saveError": "L'objectif n'a pas pu être enregistré. Réessaie.",
       "start": "Début",
-      "startHint": "À partir de ce mois-ci",
-      "suggestion": "Pré-rempli avec %{amount} — cible ÷ mois restants.",
+      "startHint": "Ce mois-ci",
+      "suggestion": {
+        "one": "%{target} ÷ %{count} mois, en %{from}. Tu peux changer le montant.",
+        "other": "%{target} ÷ %{count} mois, de %{from} à %{to}. Tu peux changer le montant."
+      },
       "target": "Cible (optionnelle)",
       "validation": {
         "dates": "Le début ne peut pas venir après l'échéance.",
@@ -639,6 +666,11 @@
         "name": "Donne un nom à ton objectif.",
         "pastDeadline": "L'échéance ne peut pas être dans le passé.",
         "target": "La cible doit être supérieure à zéro."
+      },
+      "targetCaption": "ta cible, à mettre de côté",
+      "impactNote": {
+        "one": "%{from} n'a pas encore de budget : tu le prévois depuis l'objectif.",
+        "other": "%{from} à %{to} n'ont pas encore de budget : tu les prévois depuis l'objectif."
       }
     },
     "detail": {
@@ -740,41 +772,59 @@
     "simulator": {
       "alreadyClosed": "Déjà joué",
       "apply": {
-        "one": "Appliquer (%{count} mois)",
-        "other": "Appliquer (%{count} mois)"
+        "one": "Appliquer · %{count} mois",
+        "other": "Appliquer · %{count} mois"
       },
-      "monthAmount": "Montant du mois",
       "noEditableMonth": "Aucun mois de ce plan n'est encore modifiable.",
       "notEditable": "Non modifiable",
       "redistribute": "Réajuster la suite",
       "reset": "Repartir du plan actuel",
-      "title": "Simuler ton plan",
+      "title": "Ajuster mon plan",
       "toCreate": "À créer",
       "total": "Total simulé %{amount}",
-      "uniformAmount": "Même montant chaque mois",
       "verdict": {
         "attained": "Avec ce plan, tu atteins ta cible en %{period}.",
         "missing": "Avec ce plan, il te manque %{amount} pour ta cible.",
         "total": "Avec ce plan, tu auras prévu %{amount}."
-      }
+      },
+      "notice": "Rien n'est modifié tant que tu n'appliques pas.",
+      "eachMonth": "Chaque mois, de %{from} à %{to}, je mets",
+      "required": "requis",
+      "thenEach": "Puis %{amount} de moins chaque mois jusqu'en %{last}.",
+      "byMonth": "Mois par mois",
+      "amountAccessibility": "Montant chaque mois"
     },
     "recap": {
       "applying": "Application…",
-      "back": "Revenir au simulateur",
-      "confirm": "Confirmer",
+      "confirm": "Mettre à jour",
       "error": "Le plan n'a pas pu être appliqué. Rien n'a changé — recharge l'objectif et réessaie.",
       "intro": {
         "one": "%{count} mois va changer. Les montants déjà pointés ne bougent pas.",
         "other": "%{count} mois vont changer. Les montants déjà pointés ne bougent pas."
       },
-      "title": "Appliquer ce plan"
+      "title": "On met ton plan à jour ?",
+      "changes": {
+        "one": "%{count} prévision Épargne à mettre à jour",
+        "other": "%{count} prévisions Épargne à mettre à jour"
+      },
+      "creates": {
+        "one": "%{from} n'a pas de budget. Je le crée depuis ton Mois Type, avec %{amount} pour %{goal}.",
+        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton Mois Type, avec %{amount} pour %{goal}."
+      },
+      "createsVaried": {
+        "one": "%{from} n'a pas de budget. Je le crée depuis ton Mois Type, pour %{goal}.",
+        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton Mois Type, pour %{goal}."
+      },
+      "additions": {
+        "one": "%{count} prévision Épargne à ajouter",
+        "other": "%{count} prévisions Épargne à ajouter"
+      },
+      "targetPassed": "cible franchie",
+      "deadline": "échéance · %{total} au total",
+      "sameEffect": "Même effet chaque mois jusqu'en %{last}. %{previous} ne bouge pas."
     },
     "deletion": {
       "actual": "Réel",
-      "budgetCount": {
-        "one": "%{count} budget",
-        "other": "%{count} budgets"
-      },
       "confirm": {
         "goal_and_forecasts": "Supprimer l'objectif et les prévisions",
         "goal_forecasts_and_transactions": "Tout supprimer",
@@ -782,17 +832,16 @@
       },
       "empty": "Aucune prévision ni aucun mouvement n'est rattaché à cet objectif.",
       "error": "La suppression a échoué. Rien n'a été supprimé.",
-      "forecastCount": {
-        "one": "%{count} prévision",
-        "other": "%{count} prévisions"
+      "forecasts": {
+        "one": "Aussi la prévision",
+        "other": "Aussi les %{count} prévisions"
       },
-      "forecasts": "Supprimer aussi toutes les prévisions rattachées",
       "goalOnlyHint": "Seul l'objectif sera supprimé. Tout le reste sera conservé.",
       "impactError": "Impossible de calculer l'impact. Rien n'a été supprimé.",
       "impactLoading": "Calcul de l'impact…",
       "impactLoadingAccessibility": "Calcul de l'impact de la suppression",
       "intro": "Vérifie tout ce qui est rattaché à « %{name} » avant de choisir.",
-      "movements": "Supprimer aussi les mouvements rattachés à ces prévisions",
+      "movements": "Aussi leurs mouvements",
       "movementsLabel": "Mouvements",
       "pending": "Suppression…",
       "question": "Que veux-tu supprimer ?",
@@ -802,7 +851,9 @@
       "title": "Supprimer l'objectif",
       "withdrawals": "Retraits vers tes budgets",
       "withdrawalsHint": "Ces revenus restent dans leurs budgets, quel que soit ton choix.",
-      "withdrawnTotal": "Total retiré"
+      "withdrawnTotal": "Total retiré",
+      "budgetsLabel": "Budgets",
+      "none": "aucun"
     },
     "withdrawals": {
       "detail": "%{status} · Prévu %{planned} · Réalisé %{realized}",
@@ -2059,12 +2110,13 @@
       "createTitle": "Nouveau modèle",
       "default": "Modèle par défaut",
       "defaultHint": "Tes prochains mois seront créés à partir de celui-ci.",
-      "description": "Description (facultatif)",
+      "description": "Description",
       "editTitle": "Modifier le modèle",
       "error": "Le modèle n'a pas pu être enregistré. Réessaie.",
       "name": "Nom",
       "namePlaceholder": "Mois standard, mois d'été…",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "descriptionPlaceholder": "Facultatif"
     },
     "sections": {
       "expense": "Dépenses",
@@ -2078,7 +2130,7 @@
       "createTitle": "Nouvelle prévision",
       "deleteAccessibility": "Supprimer %{name}",
       "editAccessibility": "Modifier %{name}",
-      "editTitle": "Modifier la prévision",
+      "editTitle": "Modifier la ligne",
       "error": "La prévision n'a pas pu être enregistrée. Réessaie.",
       "linkGoal": "Rattacher à un objectif",
       "noGoal": "Aucun",
@@ -2088,7 +2140,7 @@
       },
       "propagationTitle": "Et tes mois déjà créés ?",
       "save": "Enregistrer",
-      "templateOnly": "Modèle uniquement",
+      "templateOnly": "Le modèle seulement",
       "longPressHint": "Appui long pour supprimer",
       "when": "Quand ?",
       "whenFixed": "Chaque mois créé avec %{name} reçoit cette prévision.",
@@ -2100,11 +2152,16 @@
         "other": "Prévision modifiée — %{count} budgets mis à jour"
       },
       "updatedTemplateOnly": "Prévision modifiée",
-      "start": {
-        "neutral": "Le disponible de départ du modèle ne bouge pas",
-        "over": "Le disponible de départ du modèle baisse de %{amount}",
-        "ok": "Le disponible de départ du modèle monte de %{amount}"
-      }
+      "before": "avant %{amount}",
+      "saveBoth": "Enregistrer pour les deux",
+      "saveTemplateOnly": "Enregistrer pour le modèle",
+      "propagationIntro": "%{month} a été créé avec %{template}. Les mois que tu créeras ensuite partiront de %{amount} dans tous les cas.",
+      "becomes": "%{name} passe à %{amount} dans %{month}.",
+      "keeps": "%{month} garde %{amount}. Disponible inchangé.",
+      "applyHint": "Les budgets en cours et futurs suivent ta modification.",
+      "templateOnlyHint": "Les budgets déjà créés ne changent pas.",
+      "propagationManual": "Une prévision que tu as changée à la main dans un mois ne bouge jamais.",
+      "startTitle": "Disponible de départ du modèle"
     },
     "detail": {
       "addLine": "Ajouter une prévision",
@@ -2118,7 +2175,7 @@
         "other": "Aucun budget ne l'utilise. Ses %{count} lignes partent avec lui, sans retour possible."
       },
       "deleteTemplateError": "Le modèle n'a pas pu être supprimé. Réessaie.",
-      "deleteTemplateTitle": "Supprimer ce modèle ?",
+      "deleteTemplateTitle": "Supprimer %{name} ?",
       "empty": "Ce modèle est encore vide. Ajoute tes revenus, tes charges et ton épargne pour qu'il puisse servir de mois type.",
       "loadErrorTitle": "On n'a pas pu charger ce modèle",
       "missingHint": "Il a peut-être été supprimé depuis un autre appareil.",

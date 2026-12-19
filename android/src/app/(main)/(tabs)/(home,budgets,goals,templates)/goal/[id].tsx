@@ -512,6 +512,7 @@ export default function GoalDetailScreen() {
           isVisible={isSimulatorVisible}
           onDismiss={() => setSimulatorVisible(false)}
           goalId={id}
+          goalName={goal.data.name}
           progress={progress.data}
           currency={currency}
           onApplied={() => setSimulatorVisible(false)}
@@ -538,6 +539,8 @@ export default function GoalDetailScreen() {
             setRepairVisible(false);
           }}
           changes={repairChanges(progress.data)}
+          goalName={goal.data.name}
+          progress={progress.data}
           currency={currency}
           isApplying={repair.isPending}
           hasFailed={repair.isError}

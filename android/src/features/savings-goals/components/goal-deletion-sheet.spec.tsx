@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { PaperProvider } from "react-native-paper";
 import type { SavingsGoal, SavingsGoalDeletionImpact } from "pulpe-shared";
 
 import { hapticSuccess } from "@/core/ui/haptics";
@@ -26,14 +27,9 @@ jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
 jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/ui/theme", () => ({
-  SPACING: { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24 },
-}));
-jest.mock("@/core/ui/scheme-colors", () => ({
-  useFinancialColors: () => ({ destructive: "red" }),
-}));
 jest.mock("@/core/ui/amount-format", () => ({
   formatCurrency: (amount: number) => `amount:${amount}`,
+  formatAmount: (amount: number) => `amount:${amount}`,
 }));
 jest.mock("@/core/ui/date-format", () => ({
   formatMonthLabel: (month: number, year: number) => `${year}-${month}`,
@@ -95,48 +91,6 @@ jest.mock("@/core/ui/sheet", () => {
       ) : null,
   };
 });
-jest.mock("react-native-paper", () => {
-  const { Pressable, Text, View } = jest.requireActual("react-native");
-  return {
-    ActivityIndicator: ({
-      accessibilityLabel,
-    }: {
-      accessibilityLabel: string;
-    }) => <Text>{accessibilityLabel}</Text>,
-    Button: ({
-      children,
-      onPress,
-      disabled,
-    }: {
-      children: React.ReactNode;
-      onPress: () => void;
-      disabled?: boolean;
-    }) => (
-      <Pressable onPress={onPress} disabled={disabled}>
-        <Text>{children}</Text>
-      </Pressable>
-    ),
-    Checkbox: {
-      Item: ({
-        label,
-        status,
-        onPress,
-      }: {
-        label: string;
-        status: string;
-        onPress: () => void;
-      }) => (
-        <Pressable onPress={onPress} accessibilityLabel={label}>
-          <Text>{`${label}:${status}`}</Text>
-        </Pressable>
-      ),
-    },
-    Divider: () => <View />,
-    Text,
-    useTheme: () => ({ colors: { onSurfaceVariant: "gray" } }),
-  };
-});
-
 const goal: SavingsGoal = {
   id: "1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d",
   userId: "9f8e7d6c-5b4a-4392-8172-6d5e4f3a2b1c",
@@ -180,6 +134,13 @@ const baseProps = {
   onDeleted: jest.fn(),
 };
 
+const sheet = () => (
+  <PaperProvider>
+    <GoalDeletionSheet {...baseProps} />
+  </PaperProvider>
+);
+const renderSheet = () => render(sheet());
+
 beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(mockImpact, {
@@ -192,14 +153,14 @@ beforeEach(() => {
 
 it("renders loading and retries an impact failure without a phantom choice", async () => {
   mockImpact.isPending = true;
-  const view = await render(<GoalDeletionSheet {...baseProps} />);
+  const view = await renderSheet();
   expect(
-    view.getByText("goals.deletion.impactLoadingAccessibility"),
+    view.getByLabelText("goals.deletion.impactLoadingAccessibility"),
   ).toBeTruthy();
   expect(view.queryByText("goals.deletion.confirm.goal_only")).toBeNull();
 
   Object.assign(mockImpact, { isPending: false, isError: true });
-  await view.rerender(<GoalDeletionSheet {...baseProps} />);
+  await view.rerender(sheet());
   await fireEvent.press(view.getByText("common.retry"));
   expect(mockImpact.refetch).toHaveBeenCalledTimes(1);
   expect(mockRemove.mutate).not.toHaveBeenCalled();
@@ -207,7 +168,7 @@ it("renders loading and retries an impact failure without a phantom choice", asy
 
 it("deletes only the goal with the exact impact revision", async () => {
   mockImpact.data = emptyImpact;
-  const view = await render(<GoalDeletionSheet {...baseProps} />);
+  const view = await renderSheet();
   expect(view.getByText("goals.deletion.empty")).toBeTruthy();
   await fireEvent.press(view.getByText("goals.deletion.confirm.goal_only"));
 
@@ -224,6 +185,23 @@ it("deletes only the goal with the exact impact revision", async () => {
   await act(() => callbacks.onSuccess());
   expect(hapticSuccess).toHaveBeenCalledTimes(1);
   expect(baseProps.onDeleted).toHaveBeenCalledTimes(1);
+});
+
+it("names the three tiles and writes none for an empty one", async () => {
+  mockImpact.data = {
+    ...emptyImpact,
+    summary: {
+      ...emptyImpact.summary,
+      budgetCount: 8,
+      budgetLineTotal: 2800,
+    },
+  } as SavingsGoalDeletionImpact;
+  const view = await renderSheet();
+
+  expect(view.getByText("goals.deletion.budgetsLabel")).toBeTruthy();
+  expect(view.getByText("8")).toBeTruthy();
+  expect(view.getByText("amount:2800")).toBeTruthy();
+  expect(view.getAllByText("goals.deletion.none")).toHaveLength(2);
 });
 
 it.each([
@@ -262,10 +240,18 @@ it.each([
         },
       ],
     } as SavingsGoalDeletionImpact;
-    const view = await render(<GoalDeletionSheet {...baseProps} />);
-    await fireEvent.press(view.getByLabelText("goals.deletion.forecasts"));
+    const view = await renderSheet();
+    await fireEvent(
+      view.getByLabelText("goals.deletion.forecasts"),
+      "valueChange",
+      true,
+    );
     if (withTransactions)
-      await fireEvent.press(view.getByLabelText("goals.deletion.movements"));
+      await fireEvent(
+        view.getByLabelText("goals.deletion.movements"),
+        "valueChange",
+        true,
+      );
     await fireEvent.press(view.getByText(`goals.deletion.confirm.${mode}`));
 
     expect(mockRemove.mutate).toHaveBeenCalledWith(
@@ -277,10 +263,10 @@ it.each([
 
 it("blocks a second confirmation and dismissal while deletion is pending", async () => {
   mockImpact.data = emptyImpact;
-  const view = await render(<GoalDeletionSheet {...baseProps} />);
+  const view = await renderSheet();
   await fireEvent.press(view.getByText("goals.deletion.confirm.goal_only"));
   mockRemove.isPending = true;
-  await view.rerender(<GoalDeletionSheet {...baseProps} />);
+  await view.rerender(sheet());
 
   await fireEvent.press(view.getByText("goals.deletion.pending"));
   await fireEvent.press(view.getByLabelText("dismiss-form"));

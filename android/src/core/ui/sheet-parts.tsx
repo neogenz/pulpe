@@ -7,6 +7,8 @@ import {
   type Ref,
 } from "react";
 import {
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
   type AccessibilityState,
   Pressable,
   type StyleProp,
@@ -75,6 +77,7 @@ interface SheetTextFieldProps extends Pick<
   | "onChangeText"
   | "placeholder"
   | "maxLength"
+  | "multiline"
   | "autoFocus"
   | "onFocus"
   | "onBlur"
@@ -153,6 +156,8 @@ interface FormRowProps {
   /** What the row holds, at the right, in the quiet ink. */
   value?: string;
   valueColor?: string;
+  /** The value reads as the answer the row holds, in the ink. */
+  isValueBold?: boolean;
   /** Anything at the right instead of a value: a switch, an amount. */
   trailing?: ReactNode;
   /** A row that opens something shows the board's chevron and ripples. */
@@ -161,6 +166,9 @@ interface FormRowProps {
   isBold?: boolean;
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
+  /** What a control nested in the row does, reachable from the row itself: TalkBack never focuses a child of a pressable. */
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
   testID?: string;
 }
 
@@ -170,12 +178,15 @@ export function FormRow({
   caption,
   value,
   valueColor,
+  isValueBold = false,
   trailing,
   onPress,
   hasChevron = false,
   isBold = false,
   accessibilityLabel,
   accessibilityState,
+  accessibilityActions,
+  onAccessibilityAction,
   testID,
 }: FormRowProps) {
   const theme = useTheme();
@@ -206,7 +217,14 @@ export function FormRow({
         <Text
           style={[
             styles.rowValue,
-            { color: valueColor ?? theme.colors.onSurfaceVariant },
+            isValueBold && styles.valueBold,
+            {
+              color:
+                valueColor ??
+                (isValueBold
+                  ? theme.colors.onSurface
+                  : theme.colors.onSurfaceVariant),
+            },
           ]}
         >
           {value}
@@ -250,6 +268,8 @@ export function FormRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={accessibilityState}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       style={styles.row}
     >
       {body}
@@ -285,5 +305,6 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: SPACING.xxs },
   rowLabel: { fontSize: 16, lineHeight: 22 },
   bold: { fontWeight: "700" },
+  valueBold: { fontWeight: "600" },
   rowValue: { fontSize: 16, lineHeight: 22 },
 });

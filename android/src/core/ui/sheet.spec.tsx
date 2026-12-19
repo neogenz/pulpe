@@ -19,6 +19,8 @@ jest.mock("react-native-safe-area-context", () => ({
 /** Native modals are centralized here, except for the notification primer. */
 const ALLOWED = [
   "src/core/ui/sheet.tsx",
+  // An alert is a centred card, not a sheet: it cannot be built from `FormModal`.
+  "src/core/ui/confirm-alert.tsx",
   "src/core/system/system-gate-screen.tsx",
   "src/features/current-month/components/notification-prime-sheet.tsx",
 ];

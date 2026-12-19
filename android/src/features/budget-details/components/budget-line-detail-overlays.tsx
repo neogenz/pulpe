@@ -26,6 +26,7 @@ import {
   usePostponeBudgetLine,
 } from "../budget-line-mutations";
 import { effectOf, lineItem, type MonthLedger } from "../month-impact";
+import { announceRemovedLine } from "../removed-line-notice";
 import { postponeTargetPeriod } from "../postpone-gate";
 import { repaymentPeriod } from "../savings-withdrawal/withdrawal-gate";
 import { useDeleteSavingsWithdrawal } from "../savings-withdrawal/withdrawal-mutations";
@@ -33,7 +34,11 @@ import { SpreadExistingSheet } from "../spread/components/spread-existing-sheet"
 import { SpreadOccurrencesSheet } from "../spread/components/spread-occurrences-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
 import { CatchUpSheet } from "./catch-up-sheet";
-import { effectBlockFor, ImpactConfirmSheet } from "./impact-confirm-sheet";
+import {
+  availableOfTitle,
+  effectBlockFor,
+  ImpactConfirmSheet,
+} from "./impact-confirm-sheet";
 
 export interface BudgetLineDetailOverlaysHandle {
   editLine: () => void;
@@ -137,6 +142,13 @@ export const BudgetLineDetailOverlays = forwardRef<
     removalImpact === null
       ? undefined
       : effectBlockFor(t, removalImpact, currency, line.kind);
+  // The board names the month's disponible, not the size of the move.
+  const postponeBlock =
+    removalBlock === undefined
+      ? undefined
+      : removalBlock.tone === "neutral"
+        ? removalBlock
+        : { ...removalBlock, title: availableOfTitle(t, currentMonthName) };
   const deleteMessage = [
     transactions.length > 0
       ? t("budgets.actions.line.deleteMovements", {
@@ -286,7 +298,7 @@ export const BudgetLineDetailOverlays = forwardRef<
           current: currentMonthName,
           next: nextMonthName,
         })}
-        impact={removalBlock}
+        impact={postponeBlock}
         currency={currency}
         confirmLabel={t("budgets.postpone.confirm")}
         isBusy={postpone.isPending}
@@ -336,7 +348,24 @@ export const BudgetLineDetailOverlays = forwardRef<
           error={
             remove.isError ? t("budgets.actions.line.failure.deleteLine") : null
           }
-          onConfirm={() => remove.mutate(line.id, { onSuccess: onLeave })}
+          onConfirm={() =>
+            remove.mutate(line.id, {
+              onSuccess: () => {
+                announceRemovedLine({
+                  caption:
+                    removalImpact === null || removalImpact.tone === "neutral"
+                      ? t("budgets.actions.line.removedCaptionNeutral", {
+                          name: line.name,
+                        })
+                      : t("budgets.actions.line.removedCaption", {
+                          name: line.name,
+                          amount: formatAmount(removalImpact.after, currency),
+                        }),
+                });
+                onLeave();
+              },
+            })
+          }
         />
       )}
 

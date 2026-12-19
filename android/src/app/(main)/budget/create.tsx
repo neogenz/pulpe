@@ -1,28 +1,33 @@
 import { router, useLocalSearchParams } from "expo-router";
-import type { BudgetTemplate } from "pulpe-shared";
+import { type BudgetTemplate, getBudgetPeriodDates } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Divider,
-  RadioButton,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, Divider, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ScreenAppBar } from "@/core/ui/screen-app-bar";
+import { NavTitle } from "@/core/ui/nav-title";
 
+import { ActionButton } from "@/core/ui/action-button";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
-import { FilterChip } from "@/core/ui/filter-chip";
+import {
+  formatDayMonthShort,
+  formatMonthLabel,
+  formatMonthName,
+} from "@/core/ui/date-format";
+import { Menu } from "@/core/ui/menu";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+} from "@/core/ui/sheet-parts";
+import { SHEET, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
+import { elidesMonth } from "@/features/budget-details/month-period";
+import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
 import {
   availableMonths,
   type BudgetPeriod,
@@ -30,7 +35,11 @@ import {
 import { useCreateBudget } from "@/features/budgets/create-budget-mutation";
 import { useOpenMonthInOpeningTab } from "@/features/budgets/month-navigation";
 import { useBudgetList } from "@/features/budgets/budget-queries";
-import { useTemplates } from "@/features/templates/template-queries";
+import { TemplateChoiceRow } from "@/features/budgets/template-choice-row";
+import {
+  useTemplateSummaries,
+  useTemplates,
+} from "@/features/templates/template-queries";
 
 /**
  * How many free months the picker offers. Beyond a quarter ahead the choice
@@ -62,6 +71,7 @@ export default function CreateBudgetScreen() {
         }),
   );
   const [chosenTemplateId, setChosenTemplateId] = useState<string | null>(null);
+  const [isMonthMenuOpen, setMonthMenuOpen] = useState(false);
 
   const freePeriods = availableMonths(
     budgets.data ?? [],
@@ -88,6 +98,10 @@ export default function CreateBudgetScreen() {
     null;
   const selectedTemplateId =
     chosenTemplateId ?? defaultTemplateId(templates.data ?? []);
+  const summaries = useTemplateSummaries(
+    (templates.data ?? []).map((template) => template.id),
+  );
+  const currency = settings.data?.currency ?? "CHF";
 
   if (budgets.isPending || templates.isPending || settings.isPending) {
     return (
@@ -164,77 +178,103 @@ export default function CreateBudgetScreen() {
     );
   }
 
+  const monthName = formatMonthName(period.month, period.year, locale);
+  const monthInSentence = `${monthName} ${period.year}`;
+  const dates = getBudgetPeriodDates(
+    period.month,
+    period.year,
+    settings.data?.payDayOfMonth ?? null,
+  );
+  const previous = new Date(period.year, period.month - 2, 1);
+  const previousName = formatMonthName(
+    previous.getMonth() + 1,
+    previous.getFullYear(),
+    locale,
+  );
+  const available =
+    selectedTemplateId === null
+      ? undefined
+      : summaries.get(selectedTemplateId)?.available;
+
   return (
     <SafeAreaView
       edges={["bottom"]}
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
-      <ScreenAppBar>
-        <Appbar.BackAction
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-        <Appbar.Content title={t("budgets.create.title")} />
-      </ScreenAppBar>
+      <NavTitle
+        title={t("budgets.create.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="titleSmall">{t("budgets.create.month")}</Text>
-        <View style={styles.periods}>
-          {periods.map((candidate) => (
-            <FilterChip
-              key={periodKey(candidate)}
-              selected={periodKey(candidate) === periodKey(period)}
-              onPress={() => setChosenPeriodKey(periodKey(candidate))}
-            >
-              {/* Year included: an account already booked to January is offered
-                  February, March and April of the *next* year, and three bare
-                  month names give no hint of that. */}
-              {formatMonthLabel(candidate.month, candidate.year, locale)}
-            </FilterChip>
-          ))}
-        </View>
-
-        <Text variant="titleSmall">{t("budgets.create.template")}</Text>
-
-        <RadioButton.Group
-          value={selectedTemplateId ?? ""}
-          onValueChange={setChosenTemplateId}
-        >
-          <View style={styles.templates}>
-            {(templates.data ?? []).map((template) => (
-              <RadioButton.Item
-                key={template.id}
-                value={template.id}
-                label={
-                  template.isDefault === true
-                    ? `${template.name} · ${t("budgets.create.default")}`
-                    : template.name
-                }
-                position="leading"
-                // Paper right-aligns the label of a leading radio, which leaves
-                // the name floating a screen away from the button that picks it.
-                labelStyle={styles.templateLabel}
-                style={[
-                  styles.template,
-                  {
-                    backgroundColor: theme.colors.surfaceVariant,
-                    borderColor:
-                      template.id === selectedTemplateId
-                        ? theme.colors.primary
-                        : "transparent",
-                  },
-                ]}
+        <FormCard>
+          <Menu
+            visible={isMonthMenuOpen}
+            onDismiss={() => setMonthMenuOpen(false)}
+            anchor={
+              <FormRow
+                label={t("budgets.create.month")}
+                value={monthInSentence}
+                isValueBold
+                hasChevron
+                onPress={() => setMonthMenuOpen(true)}
+              />
+            }
+          >
+            {periods.map((candidate) => (
+              <Menu.Item
+                key={periodKey(candidate)}
+                // Year included: an account already booked to January is offered
+                // February, March and April of the *next* year, and three bare
+                // month names give no hint of that.
+                title={periodLabel(candidate, locale)}
+                onPress={() => {
+                  setChosenPeriodKey(periodKey(candidate));
+                  setMonthMenuOpen(false);
+                }}
               />
             ))}
-          </View>
-        </RadioButton.Group>
+          </Menu>
+          <FormRow
+            label={t("budgets.create.period")}
+            value={t("budgets.detail.period.range", {
+              start: formatDayMonthShort(dates.startDate, locale),
+              end: `${formatDayMonthShort(dates.endDate, locale)} ${dates.endDate.getFullYear()}`,
+            })}
+          />
+        </FormCard>
 
-        <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("budgets.create.description")}
-        </Text>
+        <View style={styles.block}>
+          <SheetLabel>{t("budgets.create.template")}</SheetLabel>
+          <FormCard>
+            {defaultFirst(templates.data ?? []).map((template) => (
+              <TemplateChoiceRow
+                key={template.id}
+                template={template}
+                summary={summaries.get(template.id)}
+                currency={currency}
+                isSelected={template.id === selectedTemplateId}
+                onPress={() => setChosenTemplateId(template.id)}
+              />
+            ))}
+          </FormCard>
+          <SheetCaption>{t("budgets.create.description")}</SheetCaption>
+        </View>
+
+        {available !== undefined && (
+          <ImpactBlock
+            tone="neutral"
+            title={t("budgets.create.impactTitle", { month: monthInSentence })}
+            after={available}
+            note={t(
+              elidesMonth(previousName)
+                ? "budgets.create.impactNoteElided"
+                : "budgets.create.impactNote",
+              { month: `${previousName} ${previous.getFullYear()}` },
+            )}
+            currency={currency}
+          />
+        )}
       </ScrollView>
 
       {/* Pinned, not scrolled: an account with half a dozen models pushes its
@@ -246,17 +286,20 @@ export default function CreateBudgetScreen() {
           <FieldError visible>{t("budgets.create.error")}</FieldError>
         )}
 
-        <Button
-          mode="contained"
+        <ActionButton
           onPress={submit}
           disabled={selectedTemplateId === null || create.isPending}
           loading={create.isPending}
         >
-          {t("budgets.create.submit")}
-        </Button>
+          {t("budgets.create.submit", { month: monthInSentence })}
+        </ActionButton>
       </View>
     </SafeAreaView>
   );
+}
+
+function periodLabel(candidate: BudgetPeriod, locale: string): string {
+  return formatMonthLabel(candidate.month, candidate.year, locale);
 }
 
 function periodKey(period: BudgetPeriod): string {
@@ -264,6 +307,13 @@ function periodKey(period: BudgetPeriod): string {
 }
 
 /** The template the account marked default, or simply the first one it has. */
+/** The model new months start from leads the choice, as on the board. */
+function defaultFirst(templates: BudgetTemplate[]): BudgetTemplate[] {
+  return [...templates].sort(
+    (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
+  );
+}
+
 function defaultTemplateId(templates: BudgetTemplate[]): string | null {
   const preferred =
     templates.find((template) => template.isDefault === true) ?? templates[0];
@@ -273,10 +323,12 @@ function defaultTemplateId(templates: BudgetTemplate[]): string | null {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { padding: SPACING.md, gap: SPACING.md },
-  footer: { padding: SPACING.md, gap: SPACING.sm },
-  periods: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
-  templates: { gap: SPACING.sm },
-  templateLabel: { textAlign: "left" },
-  template: { borderRadius: RADIUS.card, borderWidth: 1 },
+  content: {
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
+    paddingBottom: SPACING.lg,
+    gap: SHEET.gap,
+  },
+  block: { gap: SPACING.sm },
+  footer: { padding: SHEET.gutter, gap: SPACING.sm },
 });

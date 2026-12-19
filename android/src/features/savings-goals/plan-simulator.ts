@@ -1,8 +1,10 @@
 import {
   allocateMonthAmountToLines,
+  type BudgetPeriod,
   currentPlanMovement,
   isContributivePlanMonth,
   isOpenPlanMonth,
+  periodIndex,
   redistributeRemainingEffort,
   type SavingsGoalPlanApply,
   type SavingsGoalProgress,
@@ -13,6 +15,7 @@ import {
   simulateSavingsPlan,
 } from "pulpe-shared";
 
+import { projectionSeries, type ProjectionSeries } from "./projection-series";
 import { roundUpToCentime } from "./round-up-to-centime";
 
 /** `year * 12 + month` — the key `simulateSavingsPlan` adjustments are matched on. */
@@ -211,4 +214,162 @@ export function repairChanges(
     repairableTimeline(progress).map((month) => [monthKey(month), amount]),
   );
   return planChanges(simulatePlan(progress.months, progress, overrides));
+}
+
+/** What the apply recap says around the list of months. */
+export interface RecapReading {
+  /** Every month is one still to create: the list then says « à ajouter ». */
+  isAllNew: boolean;
+  /** The months without a budget, which the banner names. `amount` is null when they differ. */
+  created: {
+    first: BudgetPeriod;
+    last: BudgetPeriod;
+    count: number;
+    amount: number | null;
+  } | null;
+  /** The note under each month, in the order of `changes`. */
+  notes: RecapNote[];
+  /** The same movement in every month, so one block speaks for all. */
+  isSameEffect: boolean;
+}
+
+export type RecapNote =
+  | { kind: "deadline"; total: number }
+  | { kind: "target" }
+  | { kind: "toCreate" }
+  | null;
+
+export function readRecap(
+  changes: SavingsPlanSimulatedMonth[],
+  progress: Pick<SavingsGoalProgress, "targetAmount" | "months">,
+): RecapReading {
+  const isNew = (month: SavingsPlanSimulatedMonth) =>
+    month.isProvisionable === true;
+  const created = changes.filter(isNew);
+  const isAllNew = created.length === changes.length;
+  const last = progress.months.at(-1);
+  const target = progress.targetAmount;
+  const attained = changes.find(
+    (month) => target !== null && month.simulatedCumulative >= target,
+  );
+  const increases = changes.map(
+    (month) => month.simulatedAmount - currentPlanMovement(month),
+  );
+
+  return {
+    isAllNew,
+    created:
+      created.length === 0
+        ? null
+        : {
+            first: created[0],
+            last: created[created.length - 1],
+            count: created.length,
+            amount: created.every(
+              (month) => month.simulatedAmount === created[0].simulatedAmount,
+            )
+              ? created[0].simulatedAmount
+              : null,
+          },
+    notes: changes.map((month) => {
+      if (
+        last !== undefined &&
+        month.month === last.month &&
+        month.year === last.year
+      ) {
+        return { kind: "deadline", total: month.simulatedCumulative };
+      }
+      if (month === attained) return { kind: "target" };
+      return !isAllNew && isNew(month) ? { kind: "toCreate" } : null;
+    }),
+    isSameEffect:
+      changes.length > 1 &&
+      increases.every((increase) => increase === increases[0]) &&
+      changes.every(
+        (month, index) =>
+          index === 0 ||
+          periodIndex(month) === periodIndex(changes[index - 1]) + 1,
+      ),
+  };
+}
+
+/** The one monthly amount the slider and its chips move. */
+export interface AmountScale {
+  max: number;
+  step: number;
+  /** Ascending, without duplicates; the one the target needs is flagged. */
+  chips: { amount: number; isRequired: boolean }[];
+}
+
+function roundUpTo(value: number, unit: number): number {
+  return Math.ceil(value / unit) * unit;
+}
+
+/** What every editable month holds, once rounded: the plan's one figure. */
+export function uniformAmount(months: SavingsPlanSimulatedMonth[]): number {
+  const editable = months.filter(isEditablePlanMonth);
+  if (editable.length === 0) return 0;
+  const total = editable.reduce((sum, month) => sum + month.simulatedAmount, 0);
+  return Math.round(total / editable.length);
+}
+
+/**
+ * The slider's range and the three amounts offered as chips: the one that just
+ * reaches the target, the one the plan holds, and a firmer pace than either.
+ * « Just reaches » is worked out on the shared simulation, so it is the figure
+ * the verdict will confirm.
+ */
+export function amountScale(
+  timeline: SavingsPlanTimelineMonth[],
+  progress: SavingsGoalProgress,
+  current: number,
+): AmountScale | null {
+  const editable = timeline.filter(isEditablePlanMonth);
+  if (editable.length === 0) return null;
+
+  let required: number | null = null;
+  if (progress.targetAmount !== null) {
+    const none = simulatePlan(
+      timeline,
+      progress,
+      Object.fromEntries(editable.map((month) => [monthKey(month), 0])),
+    );
+    required = Math.max(
+      0,
+      Math.ceil(
+        (progress.targetAmount - none.simulatedFinal) / editable.length,
+      ),
+    );
+  }
+  const firm = roundUpTo(Math.max(required ?? 0, current) * 1.4, 50);
+  const amounts = [...new Set([required, current, firm])]
+    .filter((amount): amount is number => amount !== null && amount > 0)
+    .sort((left, right) => left - right);
+  const max = roundUpTo(Math.max(...amounts, 100) * 1.5, 100);
+
+  return {
+    max,
+    step: max >= 200 ? 10 : 1,
+    chips: amounts.map((amount) => ({
+      amount,
+      isRequired: amount === required,
+    })),
+  };
+}
+
+/** The simulated trajectory as the chart draws it: one solid line to the end. */
+export function simulationSeries(
+  progress: SavingsGoalProgress,
+  simulation: SavingsPlanSimulationResult,
+): ProjectionSeries {
+  return {
+    points: simulation.months.map((month, index) => ({
+      index,
+      confirmed: month.simulatedCumulative,
+      projection: null,
+    })),
+    target: progress.targetAmount,
+    ticks: projectionSeries(progress).ticks,
+    hasDrawableLine: simulation.months.length > 1,
+  };
 }

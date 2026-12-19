@@ -119,7 +119,8 @@ function Harness() {
       </Pressable>
       <DeleteMonthAction
         budgetId="budget-1"
-        monthTitle="Novembre 2026"
+        monthTitle="novembre 2026"
+        monthName="novembre"
         currency="CHF"
         isOpen={isOpen}
         onClose={() => setOpen(false)}
@@ -151,7 +152,7 @@ async function openDialog(view: View) {
 }
 
 const confirmButton = (view: View) =>
-  view.getByRole("button", { name: `${PREFIX}.confirm month=Novembre 2026` });
+  view.getByRole("button", { name: `${PREFIX}.confirm month=novembre` });
 
 const COUNTS = `${PREFIX}.forecasts count=3 ${PREFIX}.movements count=1`;
 
@@ -168,7 +169,7 @@ it("lists the counts, then deletes without confirming links and leaves the scree
 
   await openDialog(view);
 
-  expect(view.getByText(`${PREFIX}.title month=Novembre 2026`)).toBeTruthy();
+  expect(view.getByText(`${PREFIX}.title month=novembre 2026`)).toBeTruthy();
   expect(await view.findByText(COUNTS)).toBeTruthy();
   expect(view.getByText(`${PREFIX}.finalityElided month=octobre`)).toBeTruthy();
   expect(view.queryByText(new RegExp(`^${PREFIX}\\.links `))).toBeNull();
@@ -220,7 +221,7 @@ it("closes on cancel without deleting, and reads the impact again on the next op
   await fireEvent.press(view.getByText("common.cancel"));
 
   await waitFor(() =>
-    expect(view.queryByText(`${PREFIX}.title month=Novembre 2026`)).toBeNull(),
+    expect(view.queryByText(`${PREFIX}.title month=novembre 2026`)).toBeNull(),
   );
   expect(mockedDeleteVoid).not.toHaveBeenCalled();
   expect(mockLeaveDeletedMonth).not.toHaveBeenCalled();
@@ -251,7 +252,7 @@ it("keeps the dialog open with an error line when the delete fails", async () =>
 
   expect(await view.findByText(`${PREFIX}.failure`)).toBeTruthy();
   expect(mockLeaveDeletedMonth).not.toHaveBeenCalled();
-  expect(view.getByText(`${PREFIX}.title month=Novembre 2026`)).toBeTruthy();
+  expect(view.getByText(`${PREFIX}.title month=novembre 2026`)).toBeTruthy();
 });
 
 it("reads the impact again after a failed delete, so the retry confirms the links now present", async () => {

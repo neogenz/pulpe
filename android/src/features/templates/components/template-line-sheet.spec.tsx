@@ -148,6 +148,8 @@ jest.mock("@/core/ui/theme", () => ({
     rowHeight: 52,
   },
   TABULAR_DIGITS: {},
+  ACTION_HEIGHT: { text: 48 },
+  ALERT: { inset: 45, maxWidth: 360, bodyMaxHeight: 0.6 },
   TOUCH_TARGET: 48,
   SPACING: { xs: 4, sm: 8, md: 16 },
   RADIUS: { card: 16, full: 999, field: 14, formCard: 18, tile: 16 },
@@ -387,6 +389,8 @@ it("waits for an explicit template-only choice before updating", async () => {
   expect(mockBulk.mutate).not.toHaveBeenCalled();
 
   await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+  expect(mockUpdate.mutate).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
   expect(mockUpdate.mutate).toHaveBeenCalledTimes(1);
 });
 
@@ -400,7 +404,7 @@ it("propagates exact edited values only after explicit confirmation", async () =
   );
   await editFields(view);
   await fireEvent.press(view.getByText("templates.lines.save"));
-  await fireEvent.press(view.getByText("templates.lines.apply"));
+  await fireEvent.press(view.getByText("templates.lines.saveBoth"));
 
   expect(mockBulk.mutate).toHaveBeenCalledWith(
     {
@@ -444,7 +448,7 @@ it("says so when applying to the budgets fails, with the values kept", async () 
   );
   await editFields(view);
   await fireEvent.press(view.getByText("templates.lines.save"));
-  await fireEvent.press(view.getByText("templates.lines.apply"));
+  await fireEvent.press(view.getByText("templates.lines.saveBoth"));
   expect(mockUpdate.reset).toHaveBeenCalled();
 
   mockBulk.isError = true;
@@ -494,6 +498,11 @@ it("names the current month in the propagation step", async () => {
     view.getByText("templates.lines.propagationTitleMonth:novembre"),
   ).toBeTruthy();
   expect(view.getByText("templates.lines.applyMonth:novembre")).toBeTruthy();
+  // The two sentences that open with the month capitalise it.
+  expect(
+    view.getByText(/^templates\.lines\.propagationIntro:Novembre\|/),
+  ).toBeTruthy();
+  expect(view.getByText(/^templates\.lines\.keeps:Novembre\|/)).toBeTruthy();
 });
 
 it("captions what « Quand ? » means for the model's months", async () => {
@@ -579,11 +588,13 @@ describe("« Compte » (PUL-378)", () => {
     await fireEvent.press(view.getByText("Livret"));
     await fireEvent.press(view.getByText("templates.lines.save"));
     await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+    await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
     expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
       accountId: LIVRET,
     });
 
     await fireEvent.press(view.getByText("templates.lines.apply"));
+    await fireEvent.press(view.getByText("templates.lines.saveBoth"));
     expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
       { accountId: LIVRET },
     );
@@ -646,11 +657,13 @@ describe("Compte d'en face (PUL-392)", () => {
     await pickCounterpart(view, COMPTE_COMMUN);
     await fireEvent.press(view.getByText("templates.lines.save"));
     await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+    await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
     expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
       assetId: COMPTE_COMMUN,
     });
 
     await fireEvent.press(view.getByText("templates.lines.apply"));
+    await fireEvent.press(view.getByText("templates.lines.saveBoth"));
     expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
       { assetId: COMPTE_COMMUN },
     );

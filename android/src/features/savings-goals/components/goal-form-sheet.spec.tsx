@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import type { SavingsGoal } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
@@ -7,6 +7,7 @@ import { GoalFormSheet } from "./goal-form-sheet";
 interface PickerProps {
   minimumDate?: Date;
   maximumDate?: Date;
+  onChange: (event: { type: string }, date?: Date) => void;
 }
 
 let mockPicker: PickerProps | null = null;
@@ -29,10 +30,42 @@ jest.mock("../goals-queries", () => ({
   useUpdateSavingsGoal: () => mockMutation(),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({
+    locale: "fr",
+    t: (key: string, params?: object) =>
+      params === undefined ? key : `${key}:${JSON.stringify(params)}`,
+  }),
 }));
 jest.mock("@/core/ui/haptics", () => ({ hapticSuccess: jest.fn() }));
-jest.mock("@/core/ui/amount-field", () => ({ AmountField: () => null }));
+jest.mock("@/core/ui/amount-field", () => {
+  const { Pressable } = jest.requireActual("react-native");
+  return {
+    // Pressing a field types 2400 into it.
+    AmountField: ({
+      label,
+      onChange,
+    }: {
+      label: string;
+      onChange: (amount: number) => void;
+    }) => (
+      <Pressable accessibilityLabel={label} onPress={() => onChange(2400)} />
+    ),
+  };
+});
+jest.mock("@/features/budgets/budget-queries", () => ({
+  useBudgetList: () => ({ data: [{ month: 10, year: 2026 }] }),
+}));
+jest.mock("@/features/current-month/current-month-queries", () => ({
+  currentBudgetPeriod: () => ({ month: 10, year: 2026 }),
+}));
+jest.mock("../goal-impact", () => ({
+  useAvailableAfterSaving: () => ({
+    before: 1248.5,
+    after: 948.5,
+    delta: -300,
+    tone: "over",
+  }),
+}));
 jest.mock("@/core/ui/sheet", () => {
   const { View } = jest.requireActual("react-native");
   return {
@@ -96,8 +129,7 @@ afterEach(() => jest.useRealTimers());
 it("offers deadlines from today to the end of the planning horizon", async () => {
   const view = await renderSheet();
 
-  // Start, then deadline: the two date rows, in reading order.
-  await fireEvent.press(view.getAllByText("common.choose")[1]);
+  await fireEvent.press(view.getByText("goals.form.deadlineHint"));
 
   expect(mockPicker?.minimumDate).toEqual(new Date(2026, 9, 1));
   expect(mockPicker?.maximumDate).toEqual(new Date(2036, 8, 30));
@@ -106,7 +138,7 @@ it("offers deadlines from today to the end of the planning horizon", async () =>
 it("leaves the start date unbounded", async () => {
   const view = await renderSheet();
 
-  await fireEvent.press(view.getAllByText("common.choose")[0]);
+  await fireEvent.press(view.getByText("goals.form.startHint"));
 
   expect(mockPicker).not.toBeNull();
   expect(mockPicker?.minimumDate).toBeUndefined();
@@ -116,8 +148,27 @@ it("leaves the start date unbounded", async () => {
 it("keeps the deadline an edited goal already has within reach", async () => {
   const view = await renderSheet(goal);
 
-  await fireEvent.press(view.getAllByText("common.edit")[0]);
+  await fireEvent.press(view.getByText("goals.form.deadline"));
 
   expect(mockPicker?.minimumDate).toEqual(new Date(2026, 2, 31));
   expect(view.queryByText("goals.form.validation.pastDeadline")).toBeNull();
+});
+
+it("shows the month's disponible and the months without a budget once a monthly saving is set", async () => {
+  const view = await renderSheet();
+
+  await fireEvent.press(view.getByLabelText("goals.form.target"));
+  await fireEvent.press(view.getByText("goals.form.deadlineHint"));
+  await act(() => mockPicker?.onChange({ type: "set" }, new Date(2027, 5, 30)));
+
+  // Octobre 2026 has a budget, the eight months after it do not.
+  expect(view.getByText(/^budgets\.impact\.availableOf/)).toBeTruthy();
+  expect(view.getByText(/^goals\.form\.impactNote:/)).toBeTruthy();
+  expect(view.getByText(/^goals\.form\.suggestion:/)).toBeTruthy();
+});
+
+it("shows no impact for a goal being corrected", async () => {
+  const view = await renderSheet(goal);
+
+  expect(view.queryByText(/^budgets\.impact\.availableOf/)).toBeNull();
 });

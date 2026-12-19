@@ -8,17 +8,15 @@ import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
-  Button,
   Chip,
-  Dialog,
   IconButton,
-  Portal,
   Text,
   useTheme,
 } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Menu } from "@/core/ui/menu";
 import { Notice } from "@/core/ui/notice";
@@ -31,7 +29,6 @@ import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FadingRail } from "@/core/ui/fading-rail";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
-import { FieldError } from "@/core/ui/field-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
@@ -346,6 +343,7 @@ export default function TemplateDetailScreen() {
                       })
               }
               isPending={usedBudgetCount !== 0}
+              isDestructive={usedBudgetCount === 0}
               onPress={
                 usedBudgetCount === 0
                   ? () => setDeletingTemplate(true)
@@ -407,95 +405,59 @@ export default function TemplateDetailScreen() {
         />
       )}
 
-      <Portal>
-        <Dialog
-          visible={deletedLine !== null && isUsageReady}
-          onDismiss={dismissLineDeletion}
-          dismissable={!removeLine.isPending}
-        >
-          <Dialog.Title>{t("templates.detail.deleteLineTitle")}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("templates.detail.deleteLineBody", {
-                name: deletedLine?.name ?? "",
-              })}
-            </Text>
-            {removeLine.isError && (
-              <FieldError visible>
-                {t("templates.detail.deleteLineError")}
-              </FieldError>
-            )}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={dismissLineDeletion}
-              disabled={removeLine.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onPress={() => {
-                if (deletedLine === null || !isUsageReady) return;
-                removeLine.mutate(
-                  { templateId: id, lineId: deletedLine.id },
-                  { onSuccess: () => setDeletedLine(null) },
-                );
-              }}
-              disabled={removeLine.isPending}
-              loading={removeLine.isPending}
-            >
-              {t("templates.detail.confirmDelete")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+      <ConfirmAlert
+        isVisible={deletedLine !== null && isUsageReady}
+        onDismiss={dismissLineDeletion}
+        dismissable={!removeLine.isPending}
+        isBusy={removeLine.isPending}
+        isDestructive
+        title={t("templates.detail.deleteLineTitle")}
+        message={t("templates.detail.deleteLineBody", {
+          name: deletedLine?.name ?? "",
+        })}
+        error={
+          removeLine.isError ? t("templates.detail.deleteLineError") : undefined
+        }
+        confirmLabel={t("templates.detail.confirmDelete")}
+        onConfirm={() => {
+          if (deletedLine === null || !isUsageReady) return;
+          removeLine.mutate(
+            { templateId: id, lineId: deletedLine.id },
+            { onSuccess: () => setDeletedLine(null) },
+          );
+        }}
+      />
 
-        <Dialog
-          visible={isDeletingTemplate}
-          onDismiss={dismissTemplateDeletion}
-          dismissable={!removeTemplate.isPending}
-        >
-          <Dialog.Title>
-            {t("templates.detail.deleteTemplateTitle")}
-          </Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("templates.detail.deleteTemplateBody", {
-                count: templateLineCount({
-                  lines: list,
-                  separatedAccounts: separatedLines,
-                }),
-              })}
-            </Text>
-            {removeTemplate.isError && (
-              <FieldError visible>
-                {t("templates.detail.deleteTemplateError")}
-              </FieldError>
-            )}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={dismissTemplateDeletion}
-              disabled={removeTemplate.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onPress={() =>
-                removeTemplate.mutate(id, {
-                  onSuccess: () => {
-                    setDeletingTemplate(false);
-                    router.back();
-                  },
-                })
-              }
-              disabled={removeTemplate.isPending}
-              loading={removeTemplate.isPending}
-            >
-              {t("templates.detail.confirmDelete")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ConfirmAlert
+        isVisible={isDeletingTemplate}
+        onDismiss={dismissTemplateDeletion}
+        dismissable={!removeTemplate.isPending}
+        isBusy={removeTemplate.isPending}
+        isDestructive
+        title={t("templates.detail.deleteTemplateTitle", {
+          name: template.data?.name ?? "",
+        })}
+        message={t("templates.detail.deleteTemplateBody", {
+          count: templateLineCount({
+            lines: list,
+            separatedAccounts: separatedLines,
+          }),
+        })}
+        error={
+          removeTemplate.isError
+            ? t("templates.detail.deleteTemplateError")
+            : undefined
+        }
+        confirmLabel={t("templates.detail.confirmDelete")}
+        onConfirm={() =>
+          removeTemplate.mutate(id, {
+            onSuccess: () => {
+              setDeletingTemplate(false);
+              router.back();
+            },
+          })
+        }
+      />
     </View>
   );
 }

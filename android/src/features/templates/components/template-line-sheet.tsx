@@ -7,23 +7,21 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import {
-  Button,
-  Chip,
-  Dialog,
-  Portal,
-  Text,
-  TextInput,
-  useTheme,
-} from "react-native-paper";
+import { Chip, Text, useTheme } from "react-native-paper";
 
 import { kindOptions, recurrenceOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { AmountField } from "@/core/ui/amount-field";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
+import {
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { assetChange } from "@/features/net-worth/account-link";
@@ -37,12 +35,12 @@ import type { MonthLedger } from "@/features/budget-details/month-impact";
 import {
   effectBlockFor,
   ImpactBlock,
-  impactBlockFor,
   separatedAccountNote,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
+import { PropagationChoice } from "./propagation-choice";
 import {
   useBulkTemplateLines,
   useCreateTemplateLine,
@@ -119,6 +117,7 @@ export function TemplateLineSheet({
   );
   const [assetId, setAssetId] = useState<string | null>(line?.assetId ?? null);
   const [isPropagationVisible, setPropagationVisible] = useState(false);
+  const [isBoth, setBoth] = useState(true);
 
   const isEditing = line !== undefined;
   const account = useAccountSelection(
@@ -216,6 +215,7 @@ export function TemplateLineSheet({
 
   function dismiss() {
     setPropagationVisible(false);
+    setBoth(true);
     create.reset();
     update.reset();
     bulk.reset();
@@ -312,6 +312,15 @@ export function TemplateLineSheet({
     );
   }
 
+  const monthChoice = propagationMonth !== null;
+  // Two of the step's sentences open with the month, which is written lower case elsewhere.
+  const openingMonth =
+    propagationMonth === null
+      ? ""
+      : propagationMonth.charAt(0).toLocaleUpperCase() +
+        propagationMonth.slice(1);
+  const changesFigure = line !== undefined && amount !== line.amount;
+
   return (
     <>
       <FormModal
@@ -325,20 +334,38 @@ export function TemplateLineSheet({
               <FieldError visible>{t("templates.lines.error")}</FieldError>
             )}
 
-            <Button
-              mode="contained"
+            <ActionButton
               onPress={submit}
               disabled={!isSubmittable}
               loading={mutation.isPending}
             >
               {t(`templates.lines.${isEditing ? "save" : "add"}`)}
-            </Button>
-            <Button mode="text" onPress={dismiss} disabled={mutation.isPending}>
-              {t("common.cancel")}
-            </Button>
+            </ActionButton>
           </>
         }
       >
+        <AmountField
+          variant="hero"
+          label={t("templates.lines.amount")}
+          caption={
+            changesFigure
+              ? t("templates.lines.before", {
+                  amount: formatAmount(line.amount, currency),
+                })
+              : undefined
+          }
+          amount={amount}
+          currency={currency}
+          onChange={setAmount}
+        />
+
+        <SheetTextField
+          label={t("templates.form.name")}
+          value={name}
+          onChangeText={setName}
+          maxLength={NAME_MAX_LENGTH}
+        />
+
         <SegmentedPicker
           value={kind}
           onValueChange={changeKind}
@@ -348,20 +375,22 @@ export function TemplateLineSheet({
           }))}
         />
 
-        <AmountField
-          label={t("templates.lines.amount")}
-          amount={amount}
-          currency={currency}
-          onChange={setAmount}
-        />
-
-        <TextInput
-          mode="outlined"
-          label={t("templates.form.name")}
-          value={name}
-          onChangeText={setName}
-          maxLength={NAME_MAX_LENGTH}
-        />
+        <View style={styles.block}>
+          <SheetLabel>{t("templates.lines.when")}</SheetLabel>
+          <SegmentedPicker
+            value={recurrence}
+            onValueChange={setRecurrence}
+            buttons={recurrenceOptions(t)}
+          />
+          <SheetCaption>
+            {t(
+              recurrence === "fixed"
+                ? "templates.lines.whenFixed"
+                : "templates.lines.whenOneOff",
+              { name: templateName },
+            )}
+          </SheetCaption>
+        </View>
 
         {account.isOffered && (
           <AccountField
@@ -392,60 +421,9 @@ export function TemplateLineSheet({
           </>
         )}
 
-        {startEffect !== null && (
-          <ImpactBlock
-            {...impactBlockFor(
-              startEffect,
-              t(`templates.lines.start.${startEffect.tone}`, {
-                amount: formatAmount(Math.abs(startEffect.delta), currency),
-              }),
-            )}
-            separatedNote={separatedAccountNote(
-              t,
-              chosenAccount !== null && separatedIds.has(chosenAccount)
-                ? (effectContext.accountNames.get(chosenAccount) ??
-                    sections?.find((s) => s.accountId === chosenAccount)
-                      ?.accountName)
-                : undefined,
-              kind,
-            )}
-            currency={currency}
-          />
-        )}
-
-        <View style={styles.when}>
-          <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("templates.lines.when")}
-          </Text>
-          <SegmentedPicker
-            value={recurrence}
-            onValueChange={setRecurrence}
-            buttons={recurrenceOptions(t)}
-          />
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t(
-              recurrence === "fixed"
-                ? "templates.lines.whenFixed"
-                : "templates.lines.whenOneOff",
-              { name: templateName },
-            )}
-          </Text>
-        </View>
-
         {kind === "saving" && (goals.data ?? []).length > 0 && (
-          <View style={styles.goals}>
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("templates.lines.linkGoal")}
-            </Text>
+          <View style={styles.block}>
+            <SheetLabel>{t("templates.lines.linkGoal")}</SheetLabel>
             <View style={styles.chips}>
               <Chip
                 selected={savingsGoalId === null}
@@ -465,67 +443,120 @@ export function TemplateLineSheet({
             </View>
           </View>
         )}
+
+        {startEffect !== null && (
+          <ImpactBlock
+            title={t("templates.lines.startTitle")}
+            tone="neutral"
+            before={startEffect.before}
+            after={startEffect.after}
+            separatedNote={separatedAccountNote(
+              t,
+              chosenAccount !== null && separatedIds.has(chosenAccount)
+                ? (effectContext.accountNames.get(chosenAccount) ??
+                    sections?.find((s) => s.accountId === chosenAccount)
+                      ?.accountName)
+                : undefined,
+              kind,
+            )}
+            currency={currency}
+          />
+        )}
       </FormModal>
 
-      <Portal>
-        <Dialog
-          visible={isVisible && isPropagationVisible}
-          onDismiss={() => setPropagationVisible(false)}
-          dismissable={!mutation.isPending}
-        >
-          <Dialog.Title>
-            {propagationMonth === null
-              ? t("templates.lines.propagationTitle")
-              : t("templates.lines.propagationTitleMonth", {
-                  month: propagationMonth,
-                })}
-          </Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("templates.lines.propagationBody", {
+      <FormModal
+        isVisible={isVisible && isPropagationVisible}
+        onDismiss={() => setPropagationVisible(false)}
+        onBack={() => setPropagationVisible(false)}
+        showsBackButton
+        isBusy={mutation.isPending}
+        title={
+          monthChoice
+            ? t("templates.lines.propagationTitleMonth", {
+                month: propagationMonth,
+              })
+            : t("templates.lines.propagationTitle")
+        }
+        footer={
+          <ActionButton
+            onPress={isBoth ? saveAndPropagate : saveTemplateOnly}
+            disabled={mutation.isPending}
+            loading={mutation.isPending}
+          >
+            {t(`templates.lines.${isBoth ? "saveBoth" : "saveTemplateOnly"}`)}
+          </ActionButton>
+        }
+      >
+        <Text style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+          {monthChoice
+            ? t("templates.lines.propagationIntro", {
+                month: openingMonth,
+                template: templateName,
+                amount: amount === null ? "" : formatAmount(amount, currency),
+              })
+            : t("templates.lines.propagationBody", {
                 count: propagationCount,
               })}
-            </Text>
-            {impact !== null && (
-              <View style={styles.impact}>
-                <ImpactBlock
-                  {...effectBlockFor(t, impact, currency, kind)}
-                  currency={currency}
-                />
-              </View>
-            )}
-          </Dialog.Content>
-          <Dialog.Actions style={styles.dialogActions}>
-            <Button
-              onPress={() => setPropagationVisible(false)}
-              disabled={mutation.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button onPress={saveTemplateOnly} disabled={mutation.isPending}>
-              {t("templates.lines.templateOnly")}
-            </Button>
-            <Button
-              mode="contained"
-              onPress={saveAndPropagate}
-              disabled={mutation.isPending}
-              loading={bulk.isPending}
-            >
-              {propagationMonth === null
-                ? t("templates.lines.apply")
-                : t("templates.lines.applyMonth", { month: propagationMonth })}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+        </Text>
+
+        <View style={styles.block}>
+          <PropagationChoice
+            title={
+              monthChoice
+                ? t("templates.lines.applyMonth", { month: propagationMonth })
+                : t("templates.lines.apply")
+            }
+            description={
+              monthChoice
+                ? t("templates.lines.becomes", {
+                    name: name.trim(),
+                    amount:
+                      amount === null ? "" : formatAmount(amount, currency),
+                    month: propagationMonth,
+                  })
+                : t("templates.lines.applyHint")
+            }
+            isSelected={isBoth}
+            onPress={() => setBoth(true)}
+          />
+          <PropagationChoice
+            title={t("templates.lines.templateOnly")}
+            description={
+              monthChoice
+                ? t("templates.lines.keeps", {
+                    month: openingMonth,
+                    amount:
+                      line === undefined
+                        ? ""
+                        : formatAmount(line.amount, currency),
+                  })
+                : t("templates.lines.templateOnlyHint")
+            }
+            isSelected={!isBoth}
+            onPress={() => setBoth(false)}
+          />
+        </View>
+
+        {isBoth && impact !== null && (
+          <ImpactBlock
+            {...effectBlockFor(t, impact, currency, kind)}
+            currency={currency}
+          />
+        )}
+
+        {monthChoice && (
+          <SheetCaption>{t("templates.lines.propagationManual")}</SheetCaption>
+        )}
+        {mutation.isError && (
+          <FieldError visible>{t("templates.lines.error")}</FieldError>
+        )}
+      </FormModal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  goals: { gap: SPACING.xs },
-  when: { gap: SPACING.xs },
+  block: { gap: SPACING.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs },
-  impact: { marginTop: SPACING.sm },
-  dialogActions: { flexWrap: "wrap", gap: SPACING.xs },
+  intro: { fontSize: 15, lineHeight: 21 },
 });

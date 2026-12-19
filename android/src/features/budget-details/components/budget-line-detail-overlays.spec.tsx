@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { clearRemovedLine, useRemovedLineNotice } from "../removed-line-notice";
 import {
   BudgetLineDetailOverlays,
   type BudgetLineDetailOverlaysHandle,
@@ -183,6 +184,11 @@ it("says what a deletion does to the disponible before it happens", async () => 
   };
   await act(() => callbacks.onSuccess());
   expect(onLeave).toHaveBeenCalledTimes(1);
+  // The page closes, so the month underneath is left the words to confirm it.
+  expect(useRemovedLineNotice.getState().notice?.caption).toMatch(
+    /^budgets\.actions\.line\.removedCaption(Neutral)?/,
+  );
+  clearRemovedLine();
 });
 
 it("surfaces a failed simple deletion in the sheet", async () => {

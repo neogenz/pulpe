@@ -24,6 +24,7 @@ import { TransactionSheet } from "@/features/transactions/components/transaction
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
 import type { MonthLedger } from "../month-impact";
+import { clearRemovedLine, useRemovedLineNotice } from "../removed-line-notice";
 import { SavingsWithdrawalSheet } from "../savings-withdrawal/components/savings-withdrawal-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
 import { CatchUpSheet } from "./catch-up-sheet";
@@ -125,6 +126,9 @@ export const BudgetDetailOverlays = forwardRef<
     payDayOfMonth,
   );
   const removal = useTransactionRemoval();
+  const removedLine = useRemovedLineNotice((state) => state.notice);
+  // A notice left by a page opened without this month underneath must not wait for another month.
+  useEffect(() => clearRemovedLine, []);
 
   // Back folds an open speed dial first, as Android's own menus do; without
   // this it left the budget with the dial still open over it.
@@ -216,6 +220,16 @@ export const BudgetDetailOverlays = forwardRef<
           }}
         >
           {t("budgets.mutations.toggleError")}
+        </Notice>
+      ) : removedLine !== null ? (
+        <Notice
+          clearsFab
+          visible
+          confirms
+          onDismiss={clearRemovedLine}
+          caption={removedLine.caption}
+        >
+          {t("budgets.actions.line.removed")}
         </Notice>
       ) : removal.last !== null ? (
         <Notice

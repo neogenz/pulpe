@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Confirmations et feuilles de mois, d'objectif et de modèle
@@ -168,6 +168,34 @@ status: pending
 2. Capturer sous `evidence/phase-7/`, à côté du rendu de la planche : `Prevision-supprimer`, `Prevision-supprimee`, `Reporter`, `Mois-supprimer`, `Mois-nouveau`, `Mois-plusieurs`, `Objectif-form`, `Objectif-simulateur`, `Objectif-recap`, `Objectif-pause`, `Objectif-supprimer`, `Modele-nouveau`, `Modele-ligne`, `Modele-propager`, `Modele-supprimer`, en clair, et une alerte en sombre.
 3. Un commit local, sans pousser, dont le message dit les écarts, dont `Prevision-pointer` non construite.
 
+### `8)` Pièces communes que les planches imposent
+
+> Ajoutées pendant la phase : les planches montrent ces éléments et aucune tâche ne les nommait.
+
+1. Le message « Prévision supprimée » traverse la fermeture de la page de la prévision par `removed-line-notice.ts` ; `Notice` prend `caption` et `confirms` ; `FormRow` prend `isValueBold` ; `AmountField` prend `variant="inline"` pour une ligne dans une `FormCard` ; `InfoBanner` pose le bandeau « Rien n'est modifié… » ; `template-choice-row.tsx` et `propagation-choice.tsx` portent les choix cochables de `Mois-nouveau` et `Modele-propager`.
+2. Le bloc d'impact des planches est creux (`sunk`), titre en encre calme, avant barré et flèche, partout dans l'app, y compris les feuilles de la phase 6.
+3. `ConfirmAlert` est un `Modal` de React Native et non le `Dialog` de Paper : une alerte s'ouvre depuis une feuille, et un `Portal` de Paper serait dessiné derrière.
+
+### `9)` Écarts relevés sur l'émulateur, corrigés dans les mêmes écrans
+
+> Ajoutés après les captures : les planches montrent ces éléments et aucune tâche ne les nommait.
+
+1. Le chiffre géant d'un montant garde son premier chiffre lisible dès que le séparateur de milliers apparaît (`AmountField`, largeur prise sur une copie invisible du chiffre).
+2. « Nouveau mois » liste le modèle par défaut en premier ; le simulateur s'appelle « Ajuster mon plan » et son bouton « Appliquer · N mois » ; le récapitulatif et l'étape « Et novembre ? » s'ouvrent par une flèche de retour, pas une croix.
+3. L'étape « Et novembre ? » met une majuscule au mois qui ouvre une phrase ; la ligne « Supprimer le modèle » est rouge quand le modèle est supprimable.
+4. Les trois tuiles de la suppression d'un objectif se nomment « Mois Type », « Budgets », « Mouvements » et écrivent « aucun » pour une tuile vide.
+5. « Effacer » l'échéance d'un objectif se lit depuis la ligne (action d'accessibilité), sa croix a une couleur de thème et une cible de 48 dp ; un message de prévision supprimée ne survit pas à la page du mois.
+
+### `10)` Écarts de la revue des paires, fermés avec les données que l'app a déjà
+
+> Ajoutés après la revue des captures : la planche gagne, et chaque élément ci-dessous se calcule avec ce que l'app lit déjà.
+
+1. Les pages « Nouveau mois » et « Plusieurs mois » ouvrent par `NavTitle` : titre centré en Poppins avec la flèche de retour.
+2. `Objectif-form` : « Chaque mois » et « Montant de départ » sans devise (la cible la porte), aide « 2’400 ÷ 8 mois, de novembre à juin. Tu peux changer le montant. », bloc « Ton disponible de novembre » (`goal-impact.ts`, calcul de `month-impact.ts`) et note sur les mois sans budget (`missingBudgetRange`).
+3. `Modele-ligne` : titre « Modifier la ligne » ; le bloc d'impact s'intitule « Disponible de départ du modèle » et ne porte aucun verdict.
+4. `Objectif-recap` : bandeau calendrier « Décembre à juin n'ont pas de budget… », « N prévisions Épargne à ajouter », notes « cible franchie » et « échéance · X au total », bloc « Ton disponible de décembre » (`readRecap`).
+5. `Objectif-simulateur` : courbe du plan simulé avec le trait de cible, montant chaque mois, curseur (`amount-slider.tsx`, sans dépendance), pastilles « requis / plan / plus ferme » (`amountScale`), bloc d'impact du premier mois. Le champ « Même montant chaque mois », qui perdait le focus à chaque chiffre, est remplacé par le curseur et les pastilles ; les montants saisis restent dans « Mois par mois ».
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -178,4 +206,7 @@ status: pending
 | 4    | Les captures ressemblent aux cinq planches d'objectif ; `phase9-goals-planning-i18n.spec.ts` passe |
 | 5    | Les captures ressemblent aux quatre planches de modèle ; `phase10-templates-i18n.spec.ts` passe |
 | 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit l'alerte |
+| 8    | `notice.spec.tsx`, `budget-line-detail-overlays.spec.tsx` et `budget-detail-overlays.spec.tsx` passent ; supprimer une prévision depuis sa page montre « Prévision supprimée » sur le mois |
+| 9    | `goal-plan-apply-recap.spec.tsx`, `goal-deletion-sheet.spec.tsx` et `template-line-sheet.spec.tsx` passent ; sur l'émulateur, « 2’400 » saisi dans un objectif montre le 2 en entier |
+| 10   | `goal-draft.spec.ts`, `plan-simulator.spec.ts`, `amount-slider.spec.tsx`, `goal-form-sheet.spec.tsx`, `goal-plan-apply-recap.spec.tsx` et `goal-plan-simulator-sheet.spec.tsx` passent ; les paires `Mois-nouveau`, `Mois-plusieurs`, `Objectif-form`, `Objectif-recap`, `Objectif-simulateur` et `Modele-ligne` sont refaites |
 | 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les quinze paires capture et planche existent |

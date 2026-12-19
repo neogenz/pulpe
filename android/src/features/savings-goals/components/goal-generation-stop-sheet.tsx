@@ -4,16 +4,16 @@ import type {
   SupportedCurrency,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Button, Divider, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { Card } from "@/core/ui/card";
-import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
 import { formatMonthLabel } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import { FormCard, FormRow, SheetCaption } from "@/core/ui/sheet-parts";
+import { BRAND_TYPE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 
 import { useStopSavingsGoalGeneration } from "../goals-queries";
@@ -93,93 +93,68 @@ export function GoalGenerationStopSheet({
             <FieldError visible>{t("goals.stop.error")}</FieldError>
           )}
 
-          <View style={styles.decision}>
-            <Button
-              mode="contained"
-              onPress={() => apply("freeze")}
-              disabled={stop.isPending}
-              loading={stop.isPending}
-            >
-              {t("goals.stop.freeze")}
-            </Button>
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("goals.stop.freezeHint")}
-            </Text>
-          </View>
-
-          <View style={styles.decision}>
-            <Button
-              mode="outlined"
-              // Amber, not the destructive red: these forecasts can be planned
-              // again next month, and spending the irreversible colour here is
-              // what makes it stop meaning anything on the account deletion.
-              textColor={theme.colors.error}
-              onPress={() => apply("remove")}
-              disabled={stop.isPending}
-              accessibilityHint={t("goals.stop.removeAccessibility")}
-            >
-              {t("goals.stop.remove")}
-            </Button>
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("goals.stop.removeHint")}
-            </Text>
-          </View>
-
-          <Button mode="text" onPress={dismiss} disabled={stop.isPending}>
+          <ActionButton
+            onPress={() => apply("freeze")}
+            disabled={stop.isPending}
+            loading={stop.isPending}
+          >
+            {t("goals.stop.freeze")}
+          </ActionButton>
+          <ActionButton
+            variant="secondary"
+            onPress={() => apply("remove")}
+            disabled={stop.isPending}
+            accessibilityHint={t("goals.stop.removeAccessibility")}
+          >
+            {t("goals.stop.remove")}
+          </ActionButton>
+          <ActionButton
+            variant="text"
+            onPress={dismiss}
+            disabled={stop.isPending}
+          >
             {t("goals.stop.cancel")}
-          </Button>
+          </ActionButton>
         </>
       }
     >
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
+      <Text style={[styles.intro, { color: theme.colors.onSurface }]}>
         {t("goals.stop.intro", { count: lines.length })}
       </Text>
 
-      <Card mode="contained">
-        <Card.Content style={styles.card}>
-          {lines.map((line) => (
-            <View key={line.budgetLineId} style={styles.row}>
-              <Text
-                variant="bodyMedium"
-                style={{ color: theme.colors.onSurfaceVariant }}
-              >
-                {formatMonthLabel(line.month, line.year, locale)}
+      <FormCard>
+        {lines.map((line) => (
+          <FormRow
+            key={line.budgetLineId}
+            isBold
+            label={formatMonthLabel(line.month, line.year, locale)}
+            trailing={
+              <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+                {formatAmount(line.amount, currency)}
               </Text>
-              <Amount size="meta">
-                {formatCurrency(line.amount, currency)}
-              </Amount>
-            </View>
-          ))}
+            }
+          />
+        ))}
+        <FormRow
+          isBold
+          label={t("goals.stop.total")}
+          trailing={
+            <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+              {formatAmount(total, currency)}
+            </Text>
+          }
+        />
+      </FormCard>
 
-          <Divider />
-
-          <View style={styles.row}>
-            <Text variant="labelLarge">{t("goals.stop.total")}</Text>
-            <Amount size="meta">{formatCurrency(total, currency)}</Amount>
-          </View>
-        </Card.Content>
-      </Card>
+      <View style={styles.hints}>
+        <SheetCaption>{t("goals.stop.freezeHint")}</SheetCaption>
+        <SheetCaption>{t("goals.stop.removeHint")}</SheetCaption>
+      </View>
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: SPACING.xs },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-    paddingVertical: SPACING.xs,
-  },
-  decision: { gap: SPACING.xs },
+  intro: { fontSize: 16, lineHeight: 24 },
+  hints: { gap: SPACING.xs },
 });

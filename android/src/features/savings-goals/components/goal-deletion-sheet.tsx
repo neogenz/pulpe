@@ -9,21 +9,33 @@ import { StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
   Button,
-  Checkbox,
   Divider,
+  Switch,
   Text,
   useTheme,
 } from "react-native-paper";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Card } from "@/core/ui/card";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthLabel } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { SPACING } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+} from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 
 import {
@@ -57,7 +69,6 @@ export function GoalDeletionSheet({
 }: GoalDeletionSheetProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const financial = useFinancialColors();
   const impact = useSavingsGoalDeletionImpact(isVisible ? goal.id : null);
   const remove = useDeleteSavingsGoal();
   const [deletesForecasts, setDeletesForecasts] = useState(false);
@@ -105,9 +116,8 @@ export function GoalDeletionSheet({
           )}
 
           {impact.data !== undefined && (
-            <Button
-              mode="contained"
-              buttonColor={financial.destructive}
+            <ActionButton
+              variant="destructive"
               onPress={submit}
               disabled={remove.isPending}
               loading={remove.isPending}
@@ -115,12 +125,16 @@ export function GoalDeletionSheet({
               {remove.isPending
                 ? t("goals.deletion.pending")
                 : t(`goals.deletion.confirm.${mode}`)}
-            </Button>
+            </ActionButton>
           )}
 
-          <Button mode="text" onPress={dismiss} disabled={remove.isPending}>
+          <ActionButton
+            variant="text"
+            onPress={dismiss}
+            disabled={remove.isPending}
+          >
             {t("common.cancel")}
-          </Button>
+          </ActionButton>
         </>
       }
     >
@@ -149,45 +163,50 @@ export function GoalDeletionSheet({
 
       {impact.data !== undefined && (
         <>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
+          <Text style={[styles.intro, { color: theme.colors.onSurface }]}>
             {t("goals.deletion.intro", { name: goal.name })}
           </Text>
 
           <ImpactSummary impact={impact.data} currency={currency} />
 
-          <Text variant="titleSmall">{t("goals.deletion.question")}</Text>
-
-          <Checkbox.Item
-            label={t("goals.deletion.forecasts")}
-            position="leading"
-            status={deletesForecasts ? "checked" : "unchecked"}
-            onPress={() =>
-              setDeletesForecasts((current) => {
-                // Transactions cannot outlive the choice that carries them.
-                if (current) setDeletesTransactions(false);
-                return !current;
-              })
-            }
-          />
-
-          {deletesForecasts ? (
-            <Checkbox.Item
-              label={t("goals.deletion.movements")}
-              position="leading"
-              status={deletesTransactions ? "checked" : "unchecked"}
-              onPress={() => setDeletesTransactions((current) => !current)}
-            />
-          ) : (
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("goals.deletion.goalOnlyHint")}
-            </Text>
-          )}
+          <View style={styles.choices}>
+            <SheetLabel>{t("goals.deletion.question")}</SheetLabel>
+            <FormCard>
+              <FormRow
+                label={t("goals.deletion.forecasts", {
+                  count: impact.data.summary.budgetLineCount,
+                })}
+                trailing={
+                  <Switch
+                    value={deletesForecasts}
+                    onValueChange={(isOn) => {
+                      setDeletesForecasts(isOn);
+                      // Transactions cannot outlive the choice that carries them.
+                      if (!isOn) setDeletesTransactions(false);
+                    }}
+                    accessibilityLabel={t("goals.deletion.forecasts", {
+                      count: impact.data.summary.budgetLineCount,
+                    })}
+                  />
+                }
+              />
+              {deletesForecasts && (
+                <FormRow
+                  label={t("goals.deletion.movements")}
+                  trailing={
+                    <Switch
+                      value={deletesTransactions}
+                      onValueChange={setDeletesTransactions}
+                      accessibilityLabel={t("goals.deletion.movements")}
+                    />
+                  }
+                />
+              )}
+            </FormCard>
+            {!deletesForecasts && (
+              <SheetCaption>{t("goals.deletion.goalOnlyHint")}</SheetCaption>
+            )}
+          </View>
 
           <ImpactDetails impact={impact.data} currency={currency} />
         </>
@@ -219,12 +238,8 @@ function ImpactSummary({
         currency={currency}
       />
       <SummaryCard
-        label={t("goals.deletion.forecastCount", {
-          count: summary.budgetLineCount,
-        })}
-        count={t("goals.deletion.budgetCount", {
-          count: summary.budgetCount,
-        })}
+        label={t("goals.deletion.budgetsLabel")}
+        count={`${summary.budgetCount}`}
         amount={summary.budgetLineTotal}
         currency={currency}
       />
@@ -250,20 +265,21 @@ function SummaryCard({
   currency: SupportedCurrency;
 }) {
   const theme = useTheme();
+  const { t } = useTranslation();
+  const muted = { color: theme.colors.onSurfaceVariant };
 
   return (
-    <Card mode="contained" style={styles.summaryCard}>
-      <Card.Content style={styles.summaryContent}>
-        <Text
-          variant="labelSmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {label}
-        </Text>
-        <Amount size="row">{count}</Amount>
-        <Amount size="meta">{formatCurrency(amount, currency)}</Amount>
-      </Card.Content>
-    </Card>
+    <View
+      style={[styles.summaryCard, { backgroundColor: theme.colors.surface }]}
+    >
+      <Text style={[LEGEND_LABEL, muted]}>{label}</Text>
+      <Text style={[BRAND_TYPE.midFigure, TABULAR_DIGITS]}>{count}</Text>
+      <Text style={[LEGEND_LABEL, muted]}>
+        {amount === 0
+          ? t("goals.deletion.none")
+          : formatAmount(amount, currency)}
+      </Text>
+    </View>
   );
 }
 
@@ -421,8 +437,14 @@ function ImpactRow({
 const styles = StyleSheet.create({
   centered: { alignItems: "center", gap: SPACING.sm, padding: SPACING.lg },
   summary: { flexDirection: "row", gap: SPACING.sm },
-  summaryCard: { flex: 1 },
-  summaryContent: { gap: SPACING.xxs },
+  summaryCard: {
+    flex: 1,
+    gap: SPACING.xs,
+    padding: SPACING.sm + SPACING.xs,
+    borderRadius: RADIUS.card,
+  },
+  intro: { fontSize: 16, lineHeight: 24 },
+  choices: { gap: SPACING.xs },
   group: { gap: SPACING.sm },
   groupCard: { paddingVertical: SPACING.xs },
   row: {

@@ -273,7 +273,8 @@ An amount is never framed. A form that asks for one figure leads with it, `Amoun
 the figure alone and centred in the display face, its currency beside it, a grey zero while empty, the
 green caret, the caption under it (« prévus en novembre · avant 600 »). A form that asks for several
 amounts puts them in a `FormCard` as bare right-aligned figures (`variant="row"`). A text field keeps its
-frame (`SheetTextField`), because a frame is what says « tape ici » for words. Choices are `ChoiceChip`s,
+frame (`SheetTextField`), because a frame is what says « tape ici » for words. Inside a card, an amount is a
+line of its own: `AmountField variant="inline"` (the same row, without the card around it). Choices are `ChoiceChip`s,
 rows that open something are `FormRow`s with a chevron, and a block that says what the act does to the
 disponible is the `ImpactBlock`. The order below the amount is the platform-neutral one: what it is, then
 the details.
@@ -283,6 +284,31 @@ swipe dismissal, no `@gorhom/bottom-sheet`. A form with a pinned submit button
 must not be flicked away mid-entry, the gesture would compete with the body's
 scroll and the date pickers inside it, and the native `Modal` already gives the
 accessibility focus trap and the back action for free.
+
+## Alerts and impact
+
+A question that ends in one irreversible act is an alert, `ConfirmAlert`, not a form: a card 300 dp wide on a
+scrim (`ALERT`), the title centred in the system face bold, one or two plain paragraphs, then the actions
+stacked, never side by side. The act is a tinted pill and is red only when it deletes (`variant="destructive"`,
+the one place true red is allowed); the refusal under it is the green text « Annuler ». It is an RN `Modal`
+and not Paper's `Dialog`, because an alert is raised from inside sheets (a deletion from a line's sheet) and a
+Paper `Portal` would draw behind them. Back, the scrim and the refusal close it, except while the write is
+pending. A question that needs fields stays a sheet (`FormModal`).
+
+What an act does to the disponible is told in the `ImpactBlock`: a recessed block (`sunk`), its title in the quiet
+ink, the figure before it struck out and the figure after it in bold, with a line under it for what the figure
+does not say. The block never turns red or green: the sign is in the arrow and the words. An `InfoBanner` is the
+same block with an information icon, at the top of a sheet that says what it will and will not do.
+
+An amount a sheet lets you try is a slider, `AmountSlider`: a rail from 0, a thumb, the whole row taking the
+touch, and for a screen reader an adjustable control that moves one step at a time. The amounts worth choosing
+are `ChoiceChip`s under it, the one that just reaches the target flagged « requis ». The goal simulator is
+the example: its chart (`GoalProjectionChart`, `variant="simulation"`), the figure, the slider, the chips, then
+the `ImpactBlock` of the first month it moves.
+
+A thing deleted from a page that closes leaves its word on the month under it: `Notice` with `confirms`, the
+hand-drawn tick, the message and a caption (`useRemovedLineNotice`). Only an act the server can take back
+carries an « Annuler » in it.
 
 ## Shell
 

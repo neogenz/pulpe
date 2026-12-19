@@ -5,20 +5,37 @@ import type {
 } from "pulpe-shared";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Chip, Divider, Text, useTheme } from "react-native-paper";
+import { currentPlanMovement } from "pulpe-shared";
+import { Text, useTheme } from "react-native-paper";
 
 import { hapticSelection, hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { Card } from "@/core/ui/card";
-import { Amount } from "@/core/ui/amount";
+import { ActionButton } from "@/core/ui/action-button";
+import { AmountSlider } from "@/core/ui/amount-slider";
+import { ChoiceChip } from "@/core/ui/choice-chip";
+import { InfoBanner } from "@/core/ui/info-banner";
+import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
+import {
+  availableOfTitle,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import {
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  SHEET_VERDICT,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 import { AmountField } from "@/core/ui/amount-field";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthLabel } from "@/core/ui/date-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
 
+import { useAvailableAfterSaving } from "../../goal-impact";
 import { useApplySavingsGoalPlan } from "../../goals-queries";
 import {
+  amountScale,
   buildPlanApply,
   isEditablePlanMonth,
   monthKey,
@@ -26,14 +43,18 @@ import {
   planVerdict,
   redistributedOverrides,
   simulatePlan,
+  simulationSeries,
+  uniformAmount,
   type PlanOverrides,
 } from "../../plan-simulator";
+import { GoalProjectionChart } from "../goal-projection-chart";
 import { GoalPlanApplyRecap } from "./goal-plan-apply-recap";
 
 interface GoalPlanSimulatorSheetProps {
   isVisible: boolean;
   onDismiss: () => void;
   goalId: string;
+  goalName: string;
   progress: SavingsGoalProgress;
   currency: SupportedCurrency;
   onApplied: () => void;
@@ -52,6 +73,7 @@ export function GoalPlanSimulatorSheet({
   isVisible,
   onDismiss,
   goalId,
+  goalName,
   progress,
   currency,
   onApplied,
@@ -81,14 +103,42 @@ export function GoalPlanSimulatorSheet({
           amount: formatCurrency(verdict.amount, currency),
         });
 
+  const uniform = uniformAmount(simulation.months);
+  // The range follows the plan the sheet opened with, not the amount being
+  // dragged: a thumb that moves its own rail never settles.
+  const scale = useMemo(
+    () =>
+      amountScale(
+        progress.months,
+        progress,
+        uniformAmount(simulatePlan(progress.months, progress, {}).months),
+      ),
+    [progress],
+  );
+  const firstMonth = editableMonths[0];
+  const lastMonth = editableMonths.at(-1);
+  const increase =
+    firstMonth === undefined
+      ? 0
+      : firstMonth.simulatedAmount - currentPlanMovement(firstMonth);
+  const impact = useAvailableAfterSaving(
+    {
+      month: firstMonth?.month ?? 1,
+      year: firstMonth?.year ?? 0,
+      hasBudget: firstMonth?.hasBudget === true,
+    },
+    increase,
+  );
+
   function rewrite(next: PlanOverrides) {
     setOverrides(next);
     setGeneration((current) => current + 1);
     hapticSelection();
   }
 
-  function setUniformAmount(amount: number | null) {
-    if (amount === null) return;
+  function setUniformAmount(amount: number) {
+    if (editableMonths.every((month) => month.simulatedAmount === amount))
+      return;
     rewrite(
       Object.fromEntries(
         editableMonths.map((month) => [monthKey(month), amount]),
@@ -136,35 +186,36 @@ export function GoalPlanSimulatorSheet({
         // them, and the count on the button is the feedback the user is typing
         // against — both have to stay in sight.
         footer={
-          <>
-            <Button
-              mode="contained"
-              onPress={() => setRecapVisible(true)}
-              disabled={changes.length === 0}
-            >
-              {t("goals.simulator.apply", { count: changes.length })}
-            </Button>
-            <Button mode="text" onPress={dismiss}>
-              {t("common.cancel")}
-            </Button>
-          </>
+          <ActionButton
+            onPress={() => setRecapVisible(true)}
+            disabled={changes.length === 0}
+          >
+            {t("goals.simulator.apply", { count: changes.length })}
+          </ActionButton>
         }
       >
-        <Card mode="contained">
-          <Card.Content style={styles.verdict}>
-            <Text variant="bodyLarge">{verdictText}</Text>
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("goals.simulator.total", {
-                amount: formatCurrency(simulation.simulatedFinal, currency),
-              })}
-            </Text>
-          </Card.Content>
-        </Card>
+        <InfoBanner>{t("goals.simulator.notice")}</InfoBanner>
 
-        {editableMonths.length === 0 ? (
+        {simulation.months.length > 1 && (
+          <GoalProjectionChart
+            series={simulationSeries(progress, simulation)}
+            currency={currency}
+            variant="simulation"
+          />
+        )}
+
+        <View style={styles.verdict}>
+          <Text style={SHEET_VERDICT}>{verdictText}</Text>
+          <Text
+            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {t("goals.simulator.total", {
+              amount: formatCurrency(simulation.simulatedFinal, currency),
+            })}
+          </Text>
+        </View>
+
+        {firstMonth === undefined || lastMonth === undefined ? (
           <Text
             variant="bodyMedium"
             style={{ color: theme.colors.onSurfaceVariant }}
@@ -173,41 +224,121 @@ export function GoalPlanSimulatorSheet({
           </Text>
         ) : (
           <>
-            <AmountField
-              key={`uniform-${generation}`}
-              label={t("goals.simulator.uniformAmount")}
-              amount={null}
-              currency={currency}
-              onChange={setUniformAmount}
-            />
+            <View style={styles.pace}>
+              <Text
+                style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
+              >
+                {t("goals.simulator.eachMonth", {
+                  from: formatMonthName(
+                    firstMonth.month,
+                    firstMonth.year,
+                    locale,
+                  ),
+                  to: formatMonthName(lastMonth.month, lastMonth.year, locale),
+                })}
+              </Text>
+              <View style={styles.figure}>
+                <Text style={[BRAND_TYPE.paceFigure, TABULAR_DIGITS]}>
+                  {formatAmount(uniform, currency)}
+                </Text>
+                <Text
+                  style={[
+                    BRAND_TYPE.entryCurrency,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {currency}
+                </Text>
+              </View>
+            </View>
+
+            {scale !== null && (
+              <>
+                <AmountSlider
+                  value={uniform}
+                  max={scale.max}
+                  step={scale.step}
+                  onChange={setUniformAmount}
+                  accessibilityLabel={t("goals.simulator.amountAccessibility")}
+                  valueText={formatCurrency(uniform, currency)}
+                />
+                <View style={styles.chips}>
+                  {scale.chips.map((chip) => (
+                    <ChoiceChip
+                      key={chip.amount}
+                      label={formatAmount(chip.amount, currency)}
+                      detail={
+                        chip.isRequired
+                          ? t("goals.simulator.required")
+                          : undefined
+                      }
+                      isSelected={chip.amount === uniform}
+                      onPress={() => setUniformAmount(chip.amount)}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
+
+            {impact !== null && impact.tone !== "neutral" && (
+              <ImpactBlock
+                {...impactBlockFor(
+                  impact,
+                  availableOfTitle(
+                    t,
+                    formatMonthName(firstMonth.month, firstMonth.year, locale),
+                  ),
+                  editableMonths.length > 1 && increase > 0
+                    ? t("goals.simulator.thenEach", {
+                        amount: formatAmount(increase, currency),
+                        last: formatMonthName(
+                          lastMonth.month,
+                          lastMonth.year,
+                          locale,
+                        ),
+                      })
+                    : undefined,
+                )}
+                currency={currency}
+              />
+            )}
 
             <View style={styles.actions}>
-              <Button mode="outlined" onPress={redistribute} compact>
+              <ActionButton
+                variant="secondary"
+                size="small"
+                onPress={redistribute}
+              >
                 {t("goals.simulator.redistribute")}
-              </Button>
+              </ActionButton>
               {changes.length > 0 && (
-                <Button mode="text" onPress={() => rewrite({})} compact>
+                <ActionButton
+                  variant="text"
+                  size="small"
+                  onPress={() => rewrite({})}
+                >
                   {t("goals.simulator.reset")}
-                </Button>
+                </ActionButton>
               )}
             </View>
 
-            <Divider />
-
-            {simulation.months.map((month) => (
-              <MonthRow
-                key={`${monthKey(month)}-${generation}`}
-                month={month}
-                currency={currency}
-                onChange={(amount) => {
-                  if (amount === null) return;
-                  setOverrides((current) => ({
-                    ...current,
-                    [monthKey(month)]: amount,
-                  }));
-                }}
-              />
-            ))}
+            <SheetLabel>{t("goals.simulator.byMonth")}</SheetLabel>
+            <FormCard>
+              {simulation.months.map((month) => (
+                <MonthRow
+                  key={`${monthKey(month)}-${generation}`}
+                  month={month}
+                  currency={currency}
+                  onChange={(amount) => {
+                    if (amount === null) return;
+                    setOverrides((current) => ({
+                      ...current,
+                      [monthKey(month)]: amount,
+                    }));
+                  }}
+                />
+              ))}
+            </FormCard>
           </>
         )}
       </FormModal>
@@ -216,6 +347,8 @@ export function GoalPlanSimulatorSheet({
         isVisible={isVisible && isRecapVisible}
         onDismiss={() => setRecapVisible(false)}
         changes={changes}
+        goalName={goalName}
+        progress={progress}
         currency={currency}
         isApplying={apply.isPending}
         hasFailed={apply.isError}
@@ -234,67 +367,44 @@ function MonthRow({
   currency: SupportedCurrency;
   onChange: (amount: number | null) => void;
 }) {
-  const theme = useTheme();
   const { locale, t } = useTranslation();
   const label = formatMonthLabel(month.month, month.year, locale);
 
   if (!isEditablePlanMonth(month)) {
     return (
-      <View style={styles.lockedRow}>
-        <View style={styles.lockedLabel}>
-          <Text variant="bodyLarge">{label}</Text>
-          <Text
-            variant="labelSmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t(
-              `goals.simulator.${month.isLocked ? "alreadyClosed" : "notEditable"}`,
-            )}
+      <FormRow
+        label={label}
+        caption={t(
+          `goals.simulator.${month.isLocked ? "alreadyClosed" : "notEditable"}`,
+        )}
+        trailing={
+          <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+            {formatAmount(month.simulatedAmount, currency)}
           </Text>
-        </View>
-        <Amount size="meta" tone="muted">
-          {formatCurrency(month.simulatedAmount, currency)}
-        </Amount>
-      </View>
+        }
+      />
     );
   }
 
   return (
-    <View style={styles.editRow}>
-      <View style={styles.editHeader}>
-        <Text variant="labelLarge">{label}</Text>
-        {month.isProvisionable === true && (
-          <Chip compact icon="plus">
-            {t("goals.simulator.toCreate")}
-          </Chip>
-        )}
-      </View>
-      <AmountField
-        label={t("goals.simulator.monthAmount")}
-        amount={month.simulatedAmount}
-        currency={currency}
-        onChange={onChange}
-      />
-    </View>
+    <AmountField
+      variant="inline"
+      label={
+        month.isProvisionable === true
+          ? `${label} · ${t("goals.simulator.toCreate")}`
+          : label
+      }
+      amount={month.simulatedAmount}
+      currency={currency}
+      onChange={onChange}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   verdict: { gap: SPACING.xxs },
+  pace: { gap: SPACING.xxs },
+  figure: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
-  editRow: { gap: SPACING.xs },
-  editHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.sm,
-  },
-  lockedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-    paddingVertical: SPACING.xs,
-  },
-  lockedLabel: { flex: 1, gap: SPACING.xxs },
 });

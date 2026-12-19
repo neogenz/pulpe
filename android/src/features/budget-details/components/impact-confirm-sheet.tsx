@@ -1,15 +1,16 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency, TransactionKind } from "pulpe-shared";
 import { StyleSheet, Text as NativeText, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { FieldError } from "@/core/ui/field-error";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
-import { FormModal } from "@/core/ui/sheet";
 import {
   BRAND_TYPE,
+  ICON_SIZE,
   LEGEND_LABEL,
   RADIUS,
   SPACING,
@@ -96,15 +97,6 @@ export function ImpactBlock({
           name: account.label,
           date: formatEntryDate(account.includedIn, locale),
         });
-  const fill =
-    tone === "over" ? v2.overWash : tone === "ok" ? v2.accentWash : v2.sunk;
-  const titleColor =
-    tone === "over"
-      ? financial.overBudget
-      : tone === "ok"
-        ? v2.accentInk
-        : theme.colors.onSurfaceVariant;
-
   return (
     <View
       accessible
@@ -133,7 +125,7 @@ export function ImpactBlock({
             : `${accountText(account)}.`,
         ),
       ].join(accounts.length > 0 ? ". " : "")}
-      style={[styles.block, { backgroundColor: fill }]}
+      style={[styles.block, { backgroundColor: v2.sunk }]}
     >
       {eyebrow !== undefined && (
         <Text
@@ -144,7 +136,13 @@ export function ImpactBlock({
         </Text>
       )}
       {/* Paper's Text would set its own weight over the 600. */}
-      <NativeText style={[LEGEND_LABEL, styles.title, { color: titleColor }]}>
+      <NativeText
+        style={[
+          LEGEND_LABEL,
+          styles.title,
+          { color: theme.colors.onSurfaceVariant },
+        ]}
+      >
         {title}
       </NativeText>
       {after !== undefined && (
@@ -161,7 +159,13 @@ export function ImpactBlock({
               >
                 {formatAmount(before, currency)}
               </Text>
-              <Text style={[styles.arrow, { color: v2.ink3 }]}>→</Text>
+              <MaterialCommunityIcons
+                name="arrow-right"
+                size={ICON_SIZE.sm + 2}
+                color={theme.colors.onSurface}
+                importantForAccessibility="no"
+                style={styles.arrow}
+              />
             </>
           )}
           <Text
@@ -173,6 +177,16 @@ export function ImpactBlock({
           >
             {formatAmount(after, currency)}
           </Text>
+          {before === undefined && (
+            <Text
+              style={[
+                styles.currency,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              {currency}
+            </Text>
+          )}
         </View>
       )}
       {accounts.length > 0 && pendingLabel !== undefined && (
@@ -286,9 +300,10 @@ interface ImpactConfirmSheetProps {
 
 /**
  * The one confirmation of a money action: a question, what it touches, what it
- * does to the disponible, then the choices — `ImpactConfirmSheet.swift`.
- * Postponing, deleting a prévision or a month all ask through it. It never
- * closes itself: the caller owns what happens once the act succeeds.
+ * does to the disponible, then the choices — `ImpactConfirmSheet.swift`, drawn
+ * as the boards draw it, a centred alert. Postponing, deleting a prévision or a
+ * month all ask through it. It never closes itself: the caller owns what
+ * happens once the act succeeds.
  */
 export function ImpactConfirmSheet({
   isVisible,
@@ -309,75 +324,26 @@ export function ImpactConfirmSheet({
   secondaryLabel,
   onSecondary,
 }: ImpactConfirmSheetProps) {
-  const theme = useTheme();
-  const financial = useFinancialColors();
-  const { t } = useTranslation();
-
   return (
-    <FormModal
+    <ConfirmAlert
       isVisible={isVisible}
       onDismiss={onDismiss}
-      isBusy={isBusy}
       title={title}
-      footer={
-        <>
-          {error !== null && <FieldError visible>{error}</FieldError>}
-          <Button
-            mode="contained"
-            buttonColor={isDestructive ? financial.destructive : undefined}
-            onPress={onConfirm}
-            disabled={confirmDisabled || isLoading || isBusy}
-            loading={isBusy}
-          >
-            {confirmLabel}
-          </Button>
-          {secondaryLabel !== undefined && (
-            <Button
-              mode="outlined"
-              onPress={onSecondary}
-              disabled={isLoading || isBusy}
-            >
-              {secondaryLabel}
-            </Button>
-          )}
-          <Button onPress={onDismiss} disabled={isBusy}>
-            {t("common.cancel")}
-          </Button>
-        </>
-      }
+      message={isLoading ? loadingLabel : message}
+      note={isLoading ? undefined : note}
+      isDestructive={isDestructive}
+      confirmLabel={confirmLabel}
+      onConfirm={onConfirm}
+      confirmDisabled={confirmDisabled || isLoading}
+      isBusy={isBusy}
+      error={error}
+      secondaryLabel={secondaryLabel}
+      onSecondary={onSecondary}
     >
-      {isLoading ? (
-        <Text
-          variant="bodyMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {loadingLabel}
-        </Text>
-      ) : (
-        <>
-          {message?.split("\n").map((paragraph, index) => (
-            <Text
-              key={index}
-              variant="bodyMedium"
-              style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {paragraph}
-            </Text>
-          ))}
-          {note !== undefined && (
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {note}
-            </Text>
-          )}
-          {impact !== undefined && (
-            <ImpactBlock {...impact} currency={currency} />
-          )}
-        </>
+      {!isLoading && impact !== undefined && (
+        <ImpactBlock {...impact} currency={currency} />
       )}
-    </FormModal>
+    </ConfirmAlert>
   );
 }
 
@@ -429,5 +395,6 @@ const styles = StyleSheet.create({
   title: { fontWeight: "600" },
   figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.sm },
   before: { textDecorationLine: "line-through" },
-  arrow: { fontSize: 17 },
+  arrow: { alignSelf: "center" },
+  currency: { ...BRAND_TYPE.heroCurrency, fontSize: 13, lineHeight: 18 },
 });

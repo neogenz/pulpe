@@ -6,39 +6,52 @@ import {
   type BudgetPeriod,
   type BudgetTemplate,
 } from "pulpe-shared";
-import { useEffect, useMemo, useState } from "react";
-import { BackHandler, ScrollView, StyleSheet, View } from "react-native";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
+import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   ActivityIndicator,
-  Appbar,
   Button,
   Divider,
-  RadioButton,
-  Text,
   useTheme,
 } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
+import {
+  formatMonthName,
+  formatMonthShort,
+  formatMonthLabel,
+} from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
-import { formatMonthName } from "@/core/ui/date-format";
 import { Menu } from "@/core/ui/menu";
-import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { NavTitle } from "@/core/ui/nav-title";
+import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
+import { LEGEND_LABEL, RADIUS, SHEET, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
+import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
+import { elidesMonth } from "@/features/budget-details/month-period";
+import { useBudgetList } from "@/features/budgets/budget-queries";
 import { useGenerateBudgets } from "@/features/budgets/generate-budgets-mutation";
-import { useTemplates } from "@/features/templates/template-queries";
+import {
+  useTemplateSummaries,
+  useTemplates,
+} from "@/features/templates/template-queries";
 
 const DEFAULT_PERIOD_COUNT = 12;
 const MAXIMUM_PERIOD_COUNT = 36;
-const YEAR_OPTION_COUNT = 4;
-const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+/** How far ahead of today a month can be asked for, in months. */
+const PERIOD_OPTION_COUNT = 48;
 
 export default function PlanBudgetsScreen() {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { locale, t } = useTranslation();
   const settings = useUserSettings();
   const templates = useTemplates();
+  const budgets = useBudgetList();
   const generate = useGenerateBudgets();
   const now = useMemo(() => new Date(), []);
   const [chosenStart, setChosenStart] = useState<BudgetPeriod | null>(null);
@@ -55,26 +68,44 @@ export default function PlanBudgetsScreen() {
   const count = periodIndex(end) - periodIndex(start) + 1;
   const selectedTemplateId =
     chosenTemplateId ?? defaultTemplateId(templates.data ?? []);
-  const startYears = Array.from(
-    { length: YEAR_OPTION_COUNT },
-    (_, index) => defaultStart.year + index,
+  const selectedTemplate = (templates.data ?? []).find(
+    (template) => template.id === selectedTemplateId,
   );
-  const endYears = Array.from(
-    { length: YEAR_OPTION_COUNT },
-    (_, index) => start.year + index,
+  const summaries = useTemplateSummaries(
+    (templates.data ?? []).map((template) => template.id),
   );
-  const validationMessage =
-    count < 1
-      ? t("budgets.plan.rangeOrderError")
-      : count > MAXIMUM_PERIOD_COUNT
-        ? t("budgets.plan.rangeLimitError")
-        : null;
-  const isLoading = settings.isPending || templates.isPending;
+  const currency = settings.data?.currency ?? "CHF";
+  const months = Array.from({ length: Math.max(count, 0) }, (_, offset) =>
+    periodFromIndex(periodIndex(start) + offset),
+  );
+  const existing = new Set(
+    (budgets.data ?? []).flatMap((budget) =>
+      budget.month === undefined || budget.year === undefined
+        ? []
+        : [periodIndex({ month: budget.month, year: budget.year })],
+    ),
+  );
+  const alreadyThere = months.filter((month) =>
+    existing.has(periodIndex(month)),
+  );
+  const created = months.length - alreadyThere.length;
+  const isLoading =
+    settings.isPending || templates.isPending || budgets.isPending;
   const hasLoadError =
     (templates.isError && templates.data === undefined) ||
+    (budgets.isError && budgets.data === undefined) ||
     settings.data === undefined;
   const hasNoTemplates =
     !isLoading && !hasLoadError && templates.data?.length === 0;
+  const liveMonthName = formatMonthName(
+    defaultStart.month,
+    defaultStart.year,
+    locale,
+  );
+  const available =
+    selectedTemplateId === null
+      ? undefined
+      : summaries.get(selectedTemplateId)?.available;
 
   useEffect(() => {
     if (!generate.isPending) return;
@@ -85,8 +116,20 @@ export default function PlanBudgetsScreen() {
     return () => subscription.remove();
   }, [generate.isPending]);
 
+  function changeStart(period: BudgetPeriod) {
+    setChosenStart(period);
+    // An end the new start cannot reach goes back to the default span.
+    if (
+      chosenEnd !== null &&
+      (periodIndex(chosenEnd) < periodIndex(period) ||
+        periodIndex(chosenEnd) >= periodIndex(period) + MAXIMUM_PERIOD_COUNT)
+    ) {
+      setChosenEnd(null);
+    }
+  }
+
   function submit() {
-    if (selectedTemplateId === null || validationMessage !== null) return;
+    if (selectedTemplateId === null || created < 1) return;
     generate.mutate(
       {
         templateId: selectedTemplateId,
@@ -116,14 +159,12 @@ export default function PlanBudgetsScreen() {
       edges={["bottom"]}
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
-      <ScreenAppBar>
-        <Appbar.BackAction
-          onPress={() => router.back()}
-          disabled={generate.isPending}
-          accessibilityLabel={t("common.back")}
-        />
-        <Appbar.Content title={t("budgets.plan.title")} />
-      </ScreenAppBar>
+      <NavTitle
+        title={t("budgets.plan.title")}
+        onBack={() => {
+          if (!generate.isPending) router.back();
+        }}
+      />
 
       {isLoading ? (
         <View style={styles.centered}>
@@ -131,14 +172,22 @@ export default function PlanBudgetsScreen() {
         </View>
       ) : hasLoadError ? (
         <View style={styles.centered}>
-          <Text variant="titleMedium">{t("budgets.plan.loadErrorTitle")}</Text>
+          <Text
+            style={[styles.centeredTitle, { color: theme.colors.onSurface }]}
+          >
+            {t("budgets.plan.loadErrorTitle")}
+          </Text>
           <Text style={{ color: theme.colors.onSurfaceVariant }}>
             {t("budgets.plan.loadErrorHint")}
           </Text>
           <Button
             mode="contained"
             onPress={() =>
-              void Promise.all([settings.refetch(), templates.refetch()])
+              void Promise.all([
+                settings.refetch(),
+                templates.refetch(),
+                budgets.refetch(),
+              ])
             }
           >
             {t("common.retry")}
@@ -146,7 +195,9 @@ export default function PlanBudgetsScreen() {
         </View>
       ) : hasNoTemplates ? (
         <View style={styles.centered}>
-          <Text variant="titleMedium">
+          <Text
+            style={[styles.centeredTitle, { color: theme.colors.onSurface }]}
+          >
             {t("budgets.plan.noTemplatesTitle")}
           </Text>
           <Text style={{ color: theme.colors.onSurfaceVariant }}>
@@ -162,83 +213,132 @@ export default function PlanBudgetsScreen() {
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.content}>
-            <PeriodField
-              label={t("budgets.plan.from")}
-              period={start}
-              years={startYears}
-              locale={locale}
-              monthAccessibilityLabel={t("budgets.plan.monthAccessibility", {
-                field: t("budgets.plan.from"),
-              })}
-              yearAccessibilityLabel={t("budgets.plan.yearAccessibility", {
-                field: t("budgets.plan.from"),
-              })}
-              onChange={setChosenStart}
-            />
-            <PeriodField
-              label={t("budgets.plan.to")}
-              period={end}
-              years={endYears}
-              locale={locale}
-              monthAccessibilityLabel={t("budgets.plan.monthAccessibility", {
-                field: t("budgets.plan.to"),
-              })}
-              yearAccessibilityLabel={t("budgets.plan.yearAccessibility", {
-                field: t("budgets.plan.to"),
-              })}
-              onChange={setChosenEnd}
-            />
+            <FormCard>
+              <MonthChoice
+                label={t("budgets.plan.from")}
+                period={start}
+                options={periodOptions(defaultStart, PERIOD_OPTION_COUNT)}
+                locale={locale}
+                onChange={changeStart}
+              />
+              <MonthChoice
+                label={t("budgets.plan.to")}
+                period={end}
+                options={periodOptions(start, MAXIMUM_PERIOD_COUNT)}
+                locale={locale}
+                onChange={setChosenEnd}
+              />
+            </FormCard>
 
-            {validationMessage === null && (
-              <Text
-                variant="bodySmall"
-                style={{ color: theme.colors.onSurfaceVariant }}
-              >
-                {t("budgets.plan.periodCount", { count })}
-              </Text>
-            )}
-            {validationMessage !== null && (
-              <FieldError visible>{validationMessage}</FieldError>
-            )}
+            <View style={styles.block}>
+              <SheetLabel>{t("budgets.plan.template")}</SheetLabel>
+              <FormCard>
+                <TemplateChoice
+                  templates={templates.data ?? []}
+                  selected={selectedTemplate}
+                  onChange={setChosenTemplateId}
+                />
+              </FormCard>
+            </View>
 
-            <Text variant="titleSmall">{t("budgets.plan.template")}</Text>
-            <RadioButton.Group
-              value={selectedTemplateId ?? ""}
-              onValueChange={setChosenTemplateId}
-            >
-              <View style={styles.templates}>
-                {(templates.data ?? []).map((template) => (
-                  <RadioButton.Item
-                    key={template.id}
-                    value={template.id}
-                    label={
-                      template.isDefault === true
-                        ? `${template.name} · ${t("budgets.plan.default")}`
-                        : template.name
-                    }
-                    position="leading"
-                    labelStyle={styles.templateLabel}
-                    style={[
-                      styles.template,
-                      {
-                        backgroundColor: theme.colors.surfaceVariant,
-                        borderColor:
-                          template.id === selectedTemplateId
-                            ? theme.colors.primary
-                            : "transparent",
-                      },
-                    ]}
-                  />
-                ))}
+            <View style={styles.block}>
+              <View style={styles.between}>
+                <Text
+                  accessibilityRole="header"
+                  style={[
+                    LEGEND_LABEL,
+                    styles.chosen,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {t("budgets.plan.chosen", { count })}
+                </Text>
+                <Text
+                  style={[
+                    LEGEND_LABEL,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {t("budgets.plan.maximum", { count: MAXIMUM_PERIOD_COUNT })}
+                </Text>
               </View>
-            </RadioButton.Group>
+              <View style={styles.grid}>
+                {months.map((month) => {
+                  const isThere = existing.has(periodIndex(month));
+                  return (
+                    <View
+                      key={periodIndex(month)}
+                      accessible
+                      style={[
+                        styles.cell,
+                        isThere
+                          ? { backgroundColor: theme.colors.surface }
+                          : {
+                              backgroundColor: v2.accentWash,
+                              borderColor: theme.colors.primary,
+                            },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.cellMonth,
+                          {
+                            color: isThere
+                              ? theme.colors.onSurfaceVariant
+                              : v2.accentInk,
+                          },
+                        ]}
+                      >
+                        {`${formatMonthShort(month.month, month.year, locale)} ${String(month.year).slice(-2)}`}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.cellState,
+                          {
+                            color: isThere
+                              ? theme.colors.onSurfaceVariant
+                              : v2.accentInk,
+                          },
+                        ]}
+                      >
+                        {isThere
+                          ? t("budgets.plan.alreadyThere")
+                          : t("budgets.plan.new")}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              {alreadyThere.length > 0 && (
+                <Text
+                  style={[
+                    LEGEND_LABEL,
+                    styles.caption,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {existingSentence(t, alreadyThere, created, locale)}
+                </Text>
+              )}
+            </View>
 
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("budgets.plan.existingHint")}
-            </Text>
+            <ImpactBlock
+              tone="neutral"
+              title={t(
+                elidesMonth(liveMonthName)
+                  ? "budgets.plan.impactTitleElided"
+                  : "budgets.plan.impactTitle",
+                { month: liveMonthName },
+              )}
+              note={
+                available === undefined
+                  ? undefined
+                  : t("budgets.plan.impactNote", {
+                      amount: formatAmount(available, currency),
+                    })
+              }
+              currency={currency}
+            />
           </ScrollView>
 
           <Divider />
@@ -246,19 +346,16 @@ export default function PlanBudgetsScreen() {
             {generate.isError && (
               <FieldError visible>{t("budgets.plan.error")}</FieldError>
             )}
-            <Button
-              mode="contained"
+            <ActionButton
               onPress={submit}
               disabled={
-                selectedTemplateId === null ||
-                validationMessage !== null ||
-                generate.isPending
+                selectedTemplateId === null || created < 1 || generate.isPending
               }
               loading={generate.isPending}
-              accessibilityLabel={t("budgets.plan.submit")}
+              accessibilityLabel={t("budgets.plan.submit", { count: created })}
             >
-              {t("budgets.plan.submit")}
-            </Button>
+              {t("budgets.plan.submit", { count: created })}
+            </ActionButton>
           </View>
         </>
       )}
@@ -266,85 +363,119 @@ export default function PlanBudgetsScreen() {
   );
 }
 
-function PeriodField({
+/** « Octobre 2027 existe déjà : je n'y touche pas. Les 5 autres sont créés. » */
+function existingSentence(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  alreadyThere: BudgetPeriod[],
+  created: number,
+  locale: string,
+): string {
+  const [first] = alreadyThere;
+  const single = alreadyThere.length === 1 && first !== undefined;
+  if (created === 0) {
+    return t("budgets.plan.existingAll", {
+      count: alreadyThere.length,
+      month: single ? formatMonthLabel(first.month, first.year, locale) : "",
+    });
+  }
+  return single
+    ? t("budgets.plan.existingOne", {
+        count: created,
+        month: formatMonthLabel(first.month, first.year, locale),
+      })
+    : t("budgets.plan.existingMany", {
+        count: created,
+        existing: alreadyThere.length,
+      });
+}
+
+function periodOptions(from: BudgetPeriod, length: number): BudgetPeriod[] {
+  return Array.from({ length }, (_, offset) =>
+    periodFromIndex(periodIndex(from) + offset),
+  );
+}
+
+/** « Du | octobre 2027 › »: the row opens the months it can be set to. */
+function MonthChoice({
   label,
   period,
-  years,
+  options,
   locale,
-  monthAccessibilityLabel,
-  yearAccessibilityLabel,
   onChange,
 }: {
   label: string;
   period: BudgetPeriod;
-  years: number[];
+  options: BudgetPeriod[];
   locale: string;
-  monthAccessibilityLabel: string;
-  yearAccessibilityLabel: string;
   onChange: (period: BudgetPeriod) => void;
-}) {
-  const [monthMenuVisible, setMonthMenuVisible] = useState(false);
-  const [yearMenuVisible, setYearMenuVisible] = useState(false);
-
+}): ReactElement {
+  const [isOpen, setOpen] = useState(false);
   return (
-    <View style={styles.field}>
-      <Text variant="titleSmall">{label}</Text>
-      <View style={styles.pickers}>
-        <Menu
-          visible={monthMenuVisible}
-          onDismiss={() => setMonthMenuVisible(false)}
-          anchor={
-            <Button
-              mode="outlined"
-              icon="menu-down"
-              contentStyle={styles.pickerButton}
-              onPress={() => setMonthMenuVisible(true)}
-              accessibilityLabel={monthAccessibilityLabel}
-            >
-              {formatMonthName(period.month, period.year, locale)}
-            </Button>
-          }
-        >
-          {MONTHS.map((month) => (
-            <Menu.Item
-              key={month}
-              title={formatMonthName(month, period.year, locale)}
-              onPress={() => {
-                onChange({ ...period, month });
-                setMonthMenuVisible(false);
-              }}
-            />
-          ))}
-        </Menu>
+    <Menu
+      visible={isOpen}
+      onDismiss={() => setOpen(false)}
+      anchor={
+        <FormRow
+          label={label}
+          value={`${formatMonthName(period.month, period.year, locale)} ${period.year}`}
+          isValueBold
+          hasChevron
+          onPress={() => setOpen(true)}
+        />
+      }
+    >
+      {options.map((option) => (
+        <Menu.Item
+          key={periodIndex(option)}
+          title={formatMonthLabel(option.month, option.year, locale)}
+          onPress={() => {
+            onChange(option);
+            setOpen(false);
+          }}
+        />
+      ))}
+    </Menu>
+  );
+}
 
-        <Menu
-          visible={yearMenuVisible}
-          onDismiss={() => setYearMenuVisible(false)}
-          anchor={
-            <Button
-              mode="outlined"
-              icon="menu-down"
-              contentStyle={styles.pickerButton}
-              onPress={() => setYearMenuVisible(true)}
-              accessibilityLabel={yearAccessibilityLabel}
-            >
-              {String(period.year)}
-            </Button>
+/** « Mois standard | Par défaut › »: the row opens the models. */
+function TemplateChoice({
+  templates,
+  selected,
+  onChange,
+}: {
+  templates: BudgetTemplate[];
+  selected: BudgetTemplate | undefined;
+  onChange: (templateId: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <Menu
+      visible={isOpen}
+      onDismiss={() => setOpen(false)}
+      anchor={
+        <FormRow
+          label={selected?.name ?? ""}
+          value={
+            selected?.isDefault === true ? t("budgets.plan.default") : undefined
           }
-        >
-          {years.map((year) => (
-            <Menu.Item
-              key={year}
-              title={String(year)}
-              onPress={() => {
-                onChange({ ...period, year });
-                setYearMenuVisible(false);
-              }}
-            />
-          ))}
-        </Menu>
-      </View>
-    </View>
+          hasChevron
+          onPress={() => setOpen(true)}
+        />
+      }
+    >
+      {templates.map((template) => (
+        <Menu.Item
+          key={template.id}
+          title={template.name}
+          onPress={() => {
+            onChange(template.id);
+            setOpen(false);
+          }}
+        />
+      ))}
+    </Menu>
   );
 }
 
@@ -363,12 +494,33 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
-  content: { padding: SPACING.md, gap: SPACING.lg },
-  field: { gap: SPACING.sm },
-  pickers: { flexDirection: "row", gap: SPACING.sm },
-  pickerButton: { minHeight: TOUCH_TARGET },
-  templates: { gap: SPACING.sm },
-  templateLabel: { textAlign: "left" },
-  template: { borderRadius: RADIUS.card, borderWidth: 1 },
-  footer: { padding: SPACING.md, gap: SPACING.sm },
+  centeredTitle: { fontSize: 16, fontWeight: "600" },
+  content: {
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
+    paddingBottom: SPACING.lg,
+    gap: SHEET.gap,
+  },
+  block: { gap: SPACING.sm },
+  between: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: SPACING.xs,
+  },
+  chosen: { fontWeight: "600" },
+  caption: { paddingHorizontal: SPACING.xs },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
+  cell: {
+    width: "31.5%",
+    flexGrow: 1,
+    alignItems: "center",
+    paddingVertical: SPACING.sm + SPACING.xs,
+    borderRadius: RADIUS.field,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    gap: 1,
+  },
+  cellMonth: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  cellState: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
+  footer: { padding: SHEET.gutter, gap: SPACING.sm },
 });

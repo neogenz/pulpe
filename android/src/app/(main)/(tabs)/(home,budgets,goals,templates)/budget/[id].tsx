@@ -692,6 +692,7 @@ export default function BudgetDetailScreen() {
       <DeleteMonthAction
         budgetId={budget.id}
         monthTitle={monthInSentence}
+        monthName={monthName}
         currency={currency}
         isOpen={isDeleteOpen}
         onClose={() => setDeleteOpen(false)}

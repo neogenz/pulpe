@@ -7,6 +7,11 @@ import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
+  announceRemovedLine,
+  clearRemovedLine,
+  useRemovedLineNotice,
+} from "../removed-line-notice";
+import {
   BudgetDetailOverlays,
   type BudgetDetailOverlaysHandle,
 } from "./budget-detail-overlays";
@@ -242,4 +247,17 @@ it("compares the viewed month with the bank straight from the month's menu", asy
   await act(() => ref.current?.showReconcile());
 
   expect(view.getByText("budget-10:-120")).toBeTruthy();
+});
+
+it("confirms a forecast removed on its own page, then forgets it", async () => {
+  const { view } = await renderOverlays();
+  await act(() =>
+    announceRemovedLine({ caption: "budgets.actions.line.removedCaption" }),
+  );
+
+  expect(view.getByText("budgets.actions.line.removed")).toBeTruthy();
+  expect(view.getByText("budgets.actions.line.removedCaption")).toBeTruthy();
+
+  await act(() => clearRemovedLine());
+  expect(useRemovedLineNotice.getState().notice).toBeNull();
 });

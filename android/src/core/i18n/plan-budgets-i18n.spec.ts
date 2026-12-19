@@ -4,36 +4,34 @@ describe("budget planning plurals", () => {
   it.each([
     [
       "fr",
-      "1 période",
+      "Créer 1 mois",
       "1 budget créé, 2 budgets existants ignorés",
       "2 budgets créés, 1 budget existant ignoré",
     ],
     [
       "en",
-      "1 period",
+      "Create 1 month",
       "1 budget created, 2 existing budgets skipped",
       "2 budgets created, 1 existing budget skipped",
     ],
     [
       "de",
-      "1 Periode",
+      "1 Monat erstellen",
       "1 Budget erstellt, 2 vorhandene Budgets übersprungen",
       "2 Budgets erstellt, 1 vorhandenes Budget übersprungen",
     ],
     [
       "it",
-      "1 periodo",
+      "Crea 1 mese",
       "1 budget creato, 2 budget esistenti ignorati",
       "2 budget creati, 1 budget esistente ignorato",
     ],
   ])(
     "uses independent singulars in %s",
-    (locale, onePeriod, oneCreated, oneSkipped) => {
+    (locale, oneMonth, oneCreated, oneSkipped) => {
       i18n.locale = locale;
 
-      expect(translate("budgets.plan.periodCount", { count: 1 })).toBe(
-        onePeriod,
-      );
+      expect(translate("budgets.plan.submit", { count: 1 })).toBe(oneMonth);
       expect(result(1, 2)).toBe(oneCreated);
       expect(result(2, 1)).toBe(oneSkipped);
     },
