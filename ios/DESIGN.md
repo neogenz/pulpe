@@ -14,6 +14,7 @@ colors:
   sheet-background: "#F6F5F1"
   surface: "#FFFFFF"
   sunk: "#ECEAE4"
+  segment-thumb: "#FFFFFF"
   accent-wash: "#E2F0E5"
   accent-ink: "#0B4F1E"
   over-wash: "#F6EBDB"
@@ -162,7 +163,7 @@ components:
     rounded: "{rounded.pill}"
     padding: "3px"
   segmented-picker-thumb:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.segment-thumb}"
     textColor: "{colors.text-primary}"
     rounded: "{rounded.pill}"
     height: "36px"
@@ -355,7 +356,7 @@ Pulpe iOS is **flat by default with restrained tonal layering**. Shadows are dif
 - **Card** (V2, two layers `0 1px 2px rgba(40,32,20,.06)` + `0 6px 20px -10px rgba(40,32,20,.16)`): `pulpeSurfaceShadow()`, white cards.
 - **Floating action** (`0 8px 20px -8px rgba(0,80,30,.55)`): `Shadow.floatingAction`, the FAB only.
 - **Subtle** (`0 1px 2px rgba(0,0,0,0.05)`): Legacy per-row card lift.
-- **Elevated** (`0 4px 8px rgba(0,0,0,0.08)`): Modals, dialog surfaces.
+- **Elevated** (`0 4px 8px rgba(0,0,0,0.08)`): Modals, dialog surfaces. A dialog over the dimmed screen sits on `dialogSurface`: paper by day, the card colour `#1A1816` by night, where paper would melt into the dimmed backdrop.
 - **Zone Boundary** (`Shadow.zoneBoundary`): cast by the hero surface onto the content zone, light mode only.
 - **Input** (`0 2px 6px rgba(0,0,0,0.04)`): Auth and currency input field rest state.
 - **Toast** (`0 4px 8px rgba(0,0,0,0.10)`): Toast notifications.
@@ -404,7 +405,7 @@ goes through `SegmentedPicker` (`ios/Pulpe/Shared/Components/SegmentedPicker.swi
 free-floating pills, whose unselected options read as bare text and blur into the chip
 families around them.
 
-- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `surface` capsule with a small shadow and ink text, the others ink2. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
+- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `segmentThumb` capsule (white with a small shadow by day, line2 `#4A4640` with no shadow by night) and ink text, the others ink2. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
 - **Accessibility sizes:** the segments stack one per line in a `CornerRadius.card` track, labels wrap instead of being cut to a third of the width.
 - **Labels are plain `Text`** (emoji allowed — Devise reads `🇨🇭 CHF`).
 - The wrapper adds the optional form-field title (13pt semibold ink2) and `.sensoryFeedback(.selection)`.

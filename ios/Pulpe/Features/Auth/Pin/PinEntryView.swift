@@ -43,7 +43,7 @@ struct PinEntryView: View {
         }
         // Coming back from « Code oublié » with its keyboard still up would squeeze the
         // numpad screen under the Dynamic Island; this screen never uses the keyboard.
-        .ignoresSafeArea(.keyboard)
+        .ignoresForeignKeyboardInset()
     }
 
     // MARK: - Content

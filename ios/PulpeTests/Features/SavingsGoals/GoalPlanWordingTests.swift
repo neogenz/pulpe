@@ -46,9 +46,8 @@ struct GoalPlanWordingTests {
 
     @Test("the availability title elides before a vowel month")
     func availabilityTitle_april_elides() {
-        #expect(GoalMonthAvailability.title(month: 4) == ReportWording.availableTitle(of: 4))
-        #expect(GoalMonthAvailability.title(month: 4) != AppLocale.string(
-            "Ton disponible de \(Formatters.monthNameInText(for: 4))"
+        #expect(GoalMonthAvailability.title(month: 4) == AppLocale.string(
+            "Ton disponible d'\(Formatters.monthNameInText(for: 4))"
         ))
     }
 

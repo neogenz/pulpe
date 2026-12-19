@@ -19,6 +19,15 @@ struct TypedAmountAndPercentFormatTests {
         #expect(formatted == Decimal(300).formatted(.number.precision(.fractionLength(0))))
     }
 
+    @Test("a fraction of a cent shows no cents")
+    func typedAmount_subCent_hasNoDecimals() throws {
+        let subCent = try #require(Decimal(string: "12.004"))
+
+        let formatted = TypedAmountFormatStyle().format(subCent)
+
+        #expect(formatted == Decimal(12).formatted(.number.precision(.fractionLength(0))))
+    }
+
     @Test("a typed amount reads back to the same value")
     func typedAmount_roundTrips() throws {
         let style = TypedAmountFormatStyle()

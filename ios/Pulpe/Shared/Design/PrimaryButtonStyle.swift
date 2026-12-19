@@ -4,7 +4,7 @@ import SwiftUI
 enum PulpeButtonSize {
     case regular
     case small
-    /// Regular height and font, as wide as its label (V2 `.btn.auto`): the action of an empty state.
+    /// Regular height and font, as wide as its label (V2 `.btn.auto`): the action of `EmptyStateCard`.
     case fitted
 
     fileprivate var height: CGFloat {

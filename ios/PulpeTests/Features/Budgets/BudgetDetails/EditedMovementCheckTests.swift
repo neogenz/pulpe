@@ -33,6 +33,20 @@ struct EditedMovementCheckTests {
     }
 
     @Test
+    func save_switchTurnedOff_unpointsAfterTheUpdate() async throws {
+        let service = MockTransactionService()
+        let tx = TestDataFactory.createTransaction(id: "tx-edit", isChecked: true)
+        service.stubbedUpdated = TestDataFactory.createTransaction(id: tx.id, isChecked: true)
+        service.stubbedToggle = TestDataFactory.createTransaction(id: tx.id, isChecked: false)
+        let coord = await coordinator(with: tx, service: service)
+
+        try await coord.saveEditedTransaction(id: tx.id, data: update, isChecked: false)
+
+        #expect(service.toggledIds == [tx.id])
+        #expect(coord.dataStore.transactions.first?.isChecked == false)
+    }
+
+    @Test
     func save_switchUnchanged_sendsNoPointing() async throws {
         let service = MockTransactionService()
         let tx = TestDataFactory.createTransaction(id: "tx-edit", isChecked: false)

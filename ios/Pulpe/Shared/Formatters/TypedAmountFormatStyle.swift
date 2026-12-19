@@ -8,7 +8,7 @@ struct TypedAmountFormatStyle: ParseableFormatStyle {
     }
 
     func format(_ value: Decimal) -> String {
-        let hasCents = value != value.rounded(0)
+        let hasCents = value.rounded(2) != value.rounded(0)
         return value.formatted(.number.precision(.fractionLength(hasCents ? 2 : 0)))
     }
 }

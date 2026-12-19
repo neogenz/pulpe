@@ -32,7 +32,7 @@ struct BudgetLineRowPresentationTests {
         // Both states must actually say something: a regression to `nil` would satisfy
         // a bare `!contains` on either of them without stating anything at all.
         #expect(untouched == "sur \(Decimal(1450).asCurrency(.chf))")
-        #expect(consumed == "\(Decimal(180).asCurrency(.chf)) dépensés · 12% utilisé")
+        #expect(consumed == "\(Decimal(180).asCurrency(.chf)) dépensés · 12 % utilisé")
         for text in [untouched, consumed] {
             #expect(text?.contains(recurrence.label) == false)
         }
@@ -85,7 +85,7 @@ struct BudgetLineRowPresentationTests {
                 line: line,
                 consumption: consumption(allocated: 4200, available: 0, percentage: 100),
                 currency: .chf
-            ) == "\(Decimal(4200).asCurrency(.chf)) dépensés · 100% utilisé"
+            ) == "\(Decimal(4200).asCurrency(.chf)) dépensés · 100 % utilisé"
         )
     }
 }
