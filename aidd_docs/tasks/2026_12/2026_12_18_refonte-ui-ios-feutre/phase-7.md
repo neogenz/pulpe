@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 
 # Instruction: Écrans restants, sombre, accessibilité, règles écrites, contrôles
