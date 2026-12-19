@@ -83,6 +83,9 @@ enum PulpeTypography {
     static let statAmount = Font.custom("Poppins-ExtraBold", size: 22, relativeTo: .title2).monospacedDigit()
     /// "After" figure of an impact block (Poppins 700, 17pt).
     static let impactAmount = Font.custom("Poppins-Bold", size: 17, relativeTo: .body).monospacedDigit()
+    /// "Before" figure of an impact block, set against the bold "after" (Poppins 500, 17pt: the
+    /// lightest Poppins the app ships).
+    static let impactAmountRegular = Font.custom("Poppins-Medium", size: 17, relativeTo: .body).monospacedDigit()
     /// Caption, 13pt minimum, in ink2.
     static let captionRegular: Font = .footnote
     /// A caption that states an overrun (13pt semibold, in ochre).

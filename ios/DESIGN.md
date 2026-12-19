@@ -325,7 +325,7 @@ Poppins ships as four static files, one weight each: Medium (500), SemiBold (600
 - **Body** (SF 17): default content. **Button** (SF 17 semibold); small button and chip 15 semibold (`chipLabel`).
 - **Row title** (SF 16 semibold): `rowTitle`. **Row amount** (Poppins 700, 16pt): `rowAmount`.
 - **Caption** (SF 13, ink2): `captionRegular`. 13pt is the floor for any text.
-- **Impact "after"** (Poppins 700, 17pt): `impactAmount`.
+- **Impact "after"** (Poppins 700, 17pt): `impactAmount`, the figure of an `ImpactBlock` whose title only names it. Its "before" is `impactAmountRegular` (Poppins 500, 17pt, the lightest Poppins shipped).
 - All roles scale with Dynamic Type (`relativeTo:`).
 - Poppins has no fixed-width digits: `.monospacedDigit()` on a Poppins role changes nothing, so a figure that changes under the finger can shift its width.
 
@@ -433,7 +433,7 @@ families around them.
 ### V2 building blocks
 
 - **`PulpeListRow`:** the row grammar above. **`SectionAddRow`:** 52pt "add a prévision" row, green 15pt semibold text, 28pt `accentWash` disc with a plus.
-- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, caption title, struck-through "before" in ink3 → "after" Poppins 700 17pt, optional caption.
+- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, optional caption. A grey trend glyph (`chart.line.downtrend.xyaxis`, `uptrend`, `flattrend`), hidden from VoiceOver, sits before the title, which is 16pt semibold in ink, never tinted. A title that states the move (« Ton disponible baisse de 600 ») reads like the web: under it, "before" 13pt regular in ink2, never struck through → "after" 13pt bold. Account lines below the divider use the same pair. A title that only names the figure (« Disponible de départ ») keeps the figure the block's largest text: "before" `impactAmountRegular` in ink2 → "after" `impactAmount`, both in Poppins. A figure with no "before" names its currency beside it, or a word in its place (« inchangé »); a model's « Disponible de départ » stays bare.
 - **`InfoBanner`:** radius 16, 15pt; `.neutral` (sunk), `.over` (over-wash, ocre glyph), `.ok` (accent wash), `.err` (red wash, red glyph). Never a button.
 - **`PulpeEmptyState`:** 56pt `accentWash` disc, 20pt bold title, one 15pt ink2 sentence, one small primary action. **`StatusScreen`:** the full-screen version for maintenance, error and update.
 - **`NetWorthBreakdownCard`:** « Répartition aujourd'hui », a drawn flow diagram (assets, categories, gross, then debts and net worth) in a `surface` card; sideways scroll below `sankeyMinWidth`, bands at `sankeyBandOpacity`, debts and net worth below zero in the ocre ink, never red; one VoiceOver summary for the whole drawing: the totals, then each Type and each debt Type with its amount, once (the legend stays hidden from VoiceOver). At accessibility sizes the drawing keeps only its bands and the labels move to a legend under it, since points-sized bands cannot hold large text.

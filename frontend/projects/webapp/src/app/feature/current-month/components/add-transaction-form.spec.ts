@@ -602,7 +602,7 @@ describe('AddTransactionForm', () => {
         'Ton disponible ne bouge pas',
       ]);
       expect(lines('movement-effect-account')).toEqual([
-        'Chantier Dupont : 20’000 → 19’920',
+        'Chantier Dupont −80 20’000 → 19’920',
       ]);
       expect(lines('movement-effect-separated-note')[0]).toContain(
         'Chantier Dupont est séparé de ton budget',
