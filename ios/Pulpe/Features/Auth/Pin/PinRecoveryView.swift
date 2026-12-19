@@ -89,23 +89,6 @@ struct PinRecoveryView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                        HStack {
-                            Button(action: onCancel) {
-                                Image(systemName: "chevron.left")
-                                    .font(PulpeTypography.headline)
-                                    .foregroundStyle(Color.textPrimary)
-                                    .frame(
-                                        width: DesignTokens.TapTarget.minimum,
-                                        height: DesignTokens.TapTarget.minimum
-                                    )
-                                    .background(Color.surfaceContainerLowest, in: .circle)
-                                    .shadow(DesignTokens.Shadow.card)
-                            }
-                            .plainPressedButtonStyle()
-                            .accessibilityLabel("Retour")
-                            Spacer()
-                        }
-
                         VStack(spacing: DesignTokens.Spacing.md) {
                             Image(systemName: "key.horizontal")
                                 .font(PulpeTypography.title2)
@@ -150,6 +133,29 @@ struct PinRecoveryView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .pulpeBackground()
+                // Pinned: once the field scrolls above the keyboard, a back button inside the page
+                // would slide under the clock, where a tap scrolls to the top instead of going back.
+                .safeAreaInset(edge: .top, spacing: DesignTokens.Spacing.none) {
+                    HStack {
+                        Button(action: onCancel) {
+                            Image(systemName: "chevron.left")
+                                .font(PulpeTypography.headline)
+                                .foregroundStyle(Color.textPrimary)
+                                .frame(
+                                    width: DesignTokens.TapTarget.minimum,
+                                    height: DesignTokens.TapTarget.minimum
+                                )
+                                .background(Color.surfaceContainerLowest, in: .circle)
+                                .shadow(DesignTokens.Shadow.card)
+                        }
+                        .plainPressedButtonStyle()
+                        .accessibilityLabel("Retour")
+                        Spacer()
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.vertical, DesignTokens.Spacing.sm)
+                    .background(Color.appBackground)
+                }
                 .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.lg) {
                     VStack(spacing: DesignTokens.Spacing.xs) {
                         continueButton
