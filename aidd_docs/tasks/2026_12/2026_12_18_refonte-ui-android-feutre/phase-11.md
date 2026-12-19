@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Écrans sans planche, sombre, accessibilité, langues, règles écrites, contrôles
