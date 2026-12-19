@@ -14,7 +14,7 @@
 | 1.5 | Fond papier : livré et vérifié dans `b2e0a82e6` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
 | 1.6 | Chiffres qui changent sous le doigt : livré et vérifié dans `b2e0a82e6` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
 | 1.7 | Règles écrites : livré et vérifié dans `b2e0a82e6` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
-| 1.8 | PR en brouillon : livré et vérifié dans `b2e0a82e6` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
+| 1.8 | PR en brouillon : non faite, la branche est restée locale (voir « Left ») ; le reste de la phase est livré et vérifié dans `b2e0a82e6` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
 | 2.1 | Tracer la coche : livré et vérifié dans `434c6e7ce` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
 | 2.2 | Jauge deux tons : livré et vérifié dans `434c6e7ce` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
 | 2.3 | Règle écrite : livré et vérifié dans `434c6e7ce` ; ses tests tournent dans la suite complète de `7dd066792` | Phase `done` ; 3243 tests réussis, 48 tests UI sans échec |
