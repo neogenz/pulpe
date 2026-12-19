@@ -1299,15 +1299,15 @@
         "title": "Les mois suivants sont prêts"
       },
       "point": {
-        "description": "Quand la dépense apparaît sur ton compte, touche le rond. Ton disponible reste juste.",
+        "description": "Touche le rond quand c'est sur ton compte.",
         "title": "Pointe ce qui est passé"
       },
-      "start": "Ouvrir mon mois",
+      "start": "C'est parti",
       "title": "Une dernière chose",
-      "subtitle": "Ton budget est une prévision. Voici comment le garder juste.",
+      "subtitle": "Ton budget reste juste avec <mark>deux gestes</mark>.",
       "add": {
         "title": "Ajoute ce que tu dépenses",
-        "description": "Le + vert, sur chaque écran. Dis dans quelle prévision ça tombe, ou que c'est un imprévu."
+        "description": "Le + vert, sur chaque écran."
       }
     },
     "tabs": {
@@ -1592,34 +1592,31 @@
     "back": "Revenir à l'étape précédente",
     "progress": "Étape %{current} sur %{total}",
     "charges": {
-      "addExpense": "Ajouter une dépense",
+      "addExpense": "Ajouter une charge",
       "healthInsurance": "Assurance maladie",
       "housing": "Logement",
       "insurance": "Assurances et abonnements",
-      "leasingCredit": "Leasing ou mensualité de crédit",
+      "leasingCredit": "Leasing ou crédit",
       "mobility": "Mobilité et crédit",
       "phonePlan": "Forfait téléphone",
       "plannedItems": "Mes prévisions",
-      "rent": "Loyer mensuel",
-      "subtitle": "Renseigne ce que tu connais — le reste peut attendre",
+      "rent": "Loyer",
+      "subtitle": "Ce qui part chaque mois, quoi qu'il arrive. Laisse vide ce qui ne te concerne pas.",
       "title": "Quelles sont tes charges fixes ?",
-      "total": "Total charges",
-      "transport": "Transport (abonnement, essence…)"
+      "transport": "Transport",
+      "mobilityHint": "Abonnement, essence, mensualité de crédit."
     },
     "exit": {
       "body": "Ce que tu as saisi sera effacé.",
       "leave": "Quitter",
-      "stay": "Rester",
       "title": "Quitter l'inscription ?"
     },
     "firstName": {
       "accessibility": "Prénom, requis",
-      "label": "Prénom",
       "placeholder": "Ton prénom",
       "subtitle": "Je l'utilise pour te saluer, rien d'autre.",
       "title": "Comment tu t'appelles ?",
-      "greeting": "Enchanté,",
-      "greetingFallback": "toi"
+      "note": "enchanté"
     },
     "legal": {
       "possessive": "nos",
@@ -1628,15 +1625,12 @@
       "terms": "conditions générales"
     },
     "income": {
-      "addIncome": "Ajouter un revenu",
-      "currencyHint": "Tu pourras changer plus tard si besoin.",
-      "currencyTitle": "Tu comptes en francs ou en euros ?",
+      "addIncome": "Ajouter un autre revenu",
       "extraIncome": "Revenus supplémentaires",
       "monthlyIncome": "Revenu mensuel net",
-      "privacy": "Personne d'autre ne voit ces montants — pas même moi qui développe Pulpe.",
+      "privacy": "Personne d'autre ne voit ces montants, pas même moi qui développe Pulpe.",
       "subtitle": "Ton salaire net, ce qui arrive sur ton compte.",
-      "title": "Combien gagnes-tu par mois ?",
-      "total": "Total revenus"
+      "title": "Combien gagnes-tu par mois ?"
     },
     "pin": {
       "back": "Revenir à l'aperçu"
@@ -1648,22 +1642,21 @@
       "headline": {
         "comfortable": "Ton budget respire",
         "tight": "Ton budget tient debout",
-        "deficit": "Ton mois ne tient pas encore"
-      },
-      "sentence": {
-        "comfortable": "Belle marge pour le mois. Tu pourras affiner plus tard.",
-        "tight": "C'est équilibré mais serré. Tu pourras affiner plus tard.",
-        "deficitCharges": "Tes charges dépassent tes revenus. Touche-les pour les ajuster.",
-        "deficitSavings": "Baisse ton épargne de %{amount} et tout tient."
+        "deficit": "Tu vois où tu en es"
       },
       "fixedCharges": "Charges fixes",
       "plannedSavings": "Épargne prévue",
       "salary": "Salaire",
-      "summaryOne": "%{first} et 1 autre",
       "summaryMany": "%{first} et %{count} autres",
-      "template": "Ces montants deviennent ton modèle de mois : chaque nouveau mois repart de là, et tu les changes quand tu veux.",
-      "ringToSpend": "%{currency} · à dépenser",
-      "ringPerMonth": "%{currency} par mois"
+      "template": "Ces montants deviennent ton modèle : chaque nouveau mois repart de là.",
+      "note": "chaque mois",
+      "refine": "Valider et affiner",
+      "reviewSavings": "Revoir mon épargne",
+      "reviewCharges": "Revoir mes charges",
+      "deficit": {
+        "charges": "Tes charges dépassent tes revenus. Touche-les pour les ajuster.",
+        "savings": "Ton épargne prévue dépasse ce qui reste après tes charges. La baisser de %{amount} suffit à tout faire tenir."
+      }
     },
     "registration": {
       "criteria": {
@@ -1671,30 +1664,31 @@
         "minimum": "%{count} caractères minimum",
         "number": "Au moins un chiffre"
       },
-      "criterion": "%{label} — %{status}",
-      "error": "Création du compte impossible — réessaie.",
+      "criterion": "%{label} : %{status}",
+      "error": "Création du compte impossible, réessaie.",
       "legal": "En créant ton compte, tu acceptes",
       "met": "rempli",
       "missing": "à remplir",
       "submit": "Créer mon compte",
-      "subtitle": "Pour retrouver tout ça sur tous tes appareils",
-      "title": "Crée ton compte"
+      "subtitle": "Pour retrouver ton budget sur ton téléphone et sur le web.",
+      "title": "Crée ton compte",
+      "exists": "Cet email est déjà utilisé. Tu as peut-être déjà un compte ?",
+      "signInInstead": "Me connecter avec cet email",
+      "email": "Email",
+      "encrypted": "Tes montants seront chiffrés : personne d'autre ne les voit."
     },
     "savings": {
       "add": "Ajouter une épargne",
       "items": "Mes épargnes",
-      "subtitle": "Ce que tu mets de côté chaque mois",
-      "title": "Combien mets-tu de côté ?",
-      "total": "Total épargne"
+      "subtitle": "Tu pourras le relier à un objectif plus tard.",
+      "title": "Combien mets-tu de côté ?"
     },
-    "skip": "Passer cette étape",
     "suggestions": {
       "diningOut": "Restaurants & sorties",
-      "groceries": "Courses / alimentation",
-      "hint": "Tu pourras ajuster chaque montant plus tard.",
+      "groceries": "Courses",
       "leisureSport": "Loisirs & sport",
       "retirement": "Épargne retraite",
-      "retirementSwiss": "3ème pilier",
+      "retirementSwiss": "3e pilier",
       "saving": "Épargne",
       "title": "Suggestions"
     },
@@ -1711,7 +1705,6 @@
     },
     "transaction": {
       "add": "Ajouter",
-      "delete": "Supprimer %{name}",
       "edit": "Modifier %{name}",
       "monthlyAmount": "Montant mensuel",
       "name": "Nom",
@@ -1722,9 +1715,16 @@
       },
       "save": "Enregistrer",
       "title": {
-        "expense": "Ajouter une dépense",
-        "income": "Ajouter un revenu",
-        "saving": "Ajouter une épargne"
+        "expense": "Nouvelle prévision",
+        "income": "Nouveau revenu",
+        "saving": "Nouvelle épargne"
+      },
+      "every": "chaque mois",
+      "remove": "Supprimer",
+      "impact": {
+        "income": "Il rejoint tes revenus et revient chaque mois.",
+        "expense": "Elle rejoint tes charges fixes et revient chaque mois.",
+        "saving": "Elle rejoint ton épargne prévue et revient chaque mois."
       }
     },
     "welcome": {
@@ -1745,6 +1745,12 @@
     "ring": {
       "available": "Disponible",
       "missing": "Il manque"
+    },
+    "hero": {
+      "charges": "Charges"
+    },
+    "currency": {
+      "change": "Devise : %{currency}, toucher pour changer"
     }
   },
   "settings": {

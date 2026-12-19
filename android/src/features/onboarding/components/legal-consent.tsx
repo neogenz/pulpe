@@ -3,7 +3,7 @@ import { Text, useTheme } from "react-native-paper";
 
 import { APP_URLS } from "@/core/ui/app-urls";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { SPACING } from "@/core/ui/theme";
+import { LEGEND_LABEL, SPACING } from "@/core/ui/theme";
 
 /**
  * Consent is implicit and stated where the commitment is made, rather than
@@ -13,7 +13,7 @@ import { SPACING } from "@/core/ui/theme";
 export function LegalConsent({ prefix }: { prefix: string }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const muted = { color: theme.colors.onSurfaceVariant };
+  const muted = { ...LEGEND_LABEL, color: theme.colors.onSurfaceVariant };
   const link = [styles.link, { color: theme.colors.primary }];
   const possessive = t("onboarding.legal.possessive");
   const terms = t("onboarding.legal.terms");
@@ -25,7 +25,7 @@ export function LegalConsent({ prefix }: { prefix: string }) {
         {prefix} {possessive}{" "}
         <Text
           variant="bodySmall"
-          style={link}
+          style={[muted, link]}
           onPress={() => void Linking.openURL(APP_URLS.terms)}
           accessibilityRole="link"
         >
@@ -34,7 +34,7 @@ export function LegalConsent({ prefix }: { prefix: string }) {
         {t("common.and")} {possessiveSingular}{" "}
         <Text
           variant="bodySmall"
-          style={link}
+          style={[muted, link]}
           onPress={() => void Linking.openURL(APP_URLS.privacy)}
           accessibilityRole="link"
         >

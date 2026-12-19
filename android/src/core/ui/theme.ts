@@ -315,13 +315,6 @@ export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
 export const SPRING = { duration: 500, dampingRatio: 0.8 } as const;
 
 /**
- * The margin Paper hangs off every side of an `IconButton`. Subtract it from a
- * gutter to line the icon's *glyph* up with the text below it, rather than its
- * invisible box — otherwise the button sits six points proud of the column.
- */
-export const ICON_BUTTON_INSET = 6;
-
-/**
  * Letter-spacing for a label set in capitals. Capitals lose the word-shape the
  * eye reads by, and without the extra tracking they close up into a block.
  */
@@ -446,6 +439,20 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 22,
     lineHeight: 28,
+  },
+  /** The question an onboarding step asks, under the top of the month. */
+  stepQuestion: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 26,
+    lineHeight: 30,
+    letterSpacing: -0.5,
+  },
+  /** « Une dernière chose »: the title of the screen that closes the onboarding. */
+  handoffTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 34,
+    lineHeight: 37,
+    letterSpacing: -0.9,
   },
   /** A tab's or a settings screen's large title. */
   pageTitle: {

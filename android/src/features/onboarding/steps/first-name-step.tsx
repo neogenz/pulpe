@@ -1,6 +1,18 @@
-import { Text, TextInput } from "react-native-paper";
+import { useState } from "react";
+import {
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { heroFigureSize } from "@/core/ui/amount-field";
+import { HandNote } from "@/core/ui/hand-marks";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { BRAND_TYPE, SPACING } from "@/core/ui/theme";
 
 import { StepScaffold } from "../components/step-scaffold";
 import { canProceed } from "../onboarding-selectors";
@@ -10,9 +22,26 @@ import {
   useOnboardingStore,
 } from "../onboarding-store";
 
+const NAME_MAX_LENGTH = 50;
+/** Room the hand note takes beside the name, which the name must leave free. */
+const NOTE_RESERVE = 96;
+
 export function FirstNameStep({ onExit }: { onExit: () => void }) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
   const state = useOnboardingStore();
+  const fontScale = useWindowDimensions().fontScale;
+  // The room is read off the layout, not the window, as the amount field does.
+  const [room, setRoom] = useState(0);
+  const [nameWidth, setNameWidth] = useState(0);
+
+  const figure = BRAND_TYPE.monthFigure;
+  // A long name steps down in size rather than running under the note.
+  const size = Math.min(
+    figure.fontSize,
+    heroFigureSize(state.firstName.length, room, fontScale, figure.fontSize),
+  );
 
   return (
     <StepScaffold
@@ -22,23 +51,57 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
       onContinue={goToNextStep}
       onExit={onExit}
     >
-      {/* The step answers what is typed: "Enchanté, Léa", live. */}
-      <Text variant="titleLarge">
-        {t("onboarding.firstName.greeting")}{" "}
-        {state.firstName.trim() || t("onboarding.firstName.greetingFallback")}
-      </Text>
-      <TextInput
-        mode="outlined"
-        label={t("onboarding.firstName.label")}
-        placeholder={t("onboarding.firstName.placeholder")}
-        value={state.firstName}
-        onChangeText={(firstName) => updateAnswers({ firstName })}
-        autoFocus
-        autoCapitalize="words"
-        autoComplete="given-name"
-        returnKeyType="done"
-        accessibilityLabel={t("onboarding.firstName.accessibility")}
-      />
+      {/* The step answers what is typed: the name itself, large, with a note
+          written beside it once there is one. */}
+      <View
+        style={styles.name}
+        onLayout={(event: LayoutChangeEvent) =>
+          setRoom(event.nativeEvent.layout.width)
+        }
+      >
+        <TextInput
+          value={state.firstName}
+          onChangeText={(firstName) => updateAnswers({ firstName })}
+          onLayout={(event: LayoutChangeEvent) =>
+            setNameWidth(event.nativeEvent.layout.width)
+          }
+          placeholder={t("onboarding.firstName.placeholder")}
+          placeholderTextColor={v2.ink3}
+          cursorColor={theme.colors.primary}
+          selectionColor={theme.colors.primary}
+          autoFocus
+          autoCapitalize="words"
+          autoComplete="given-name"
+          returnKeyType="done"
+          maxLength={NAME_MAX_LENGTH}
+          accessibilityLabel={t("onboarding.firstName.accessibility")}
+          style={[
+            figure,
+            {
+              fontSize: size,
+              lineHeight: Math.round(
+                (size * figure.lineHeight) / figure.fontSize,
+              ),
+              color: theme.colors.onSurface,
+            },
+            styles.input,
+            { maxWidth: Math.max(room - NOTE_RESERVE, 0) || undefined },
+          ]}
+        />
+        {state.firstName.trim() !== "" && (
+          <View style={[styles.note, { left: nameWidth + SPACING.sm }]}>
+            <HandNote hasArrow>{t("onboarding.firstName.note")}</HandNote>
+          </View>
+        )}
+      </View>
     </StepScaffold>
   );
 }
+
+const styles = StyleSheet.create({
+  // Four more than the fields' gutter: the name lines up with the question.
+  name: { marginLeft: SPACING.xs, minHeight: 90 },
+  input: { alignSelf: "flex-start", minWidth: 40, padding: 0, margin: 0 },
+  // The arrow leans in from the right and ends on the name's last letter.
+  note: { position: "absolute", top: -SPACING.sm },
+});

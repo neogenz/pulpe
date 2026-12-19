@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   Children,
+  type ComponentProps,
   Fragment,
   isValidElement,
   type ReactNode,
@@ -22,7 +23,7 @@ import {
 import { useTheme } from "react-native-paper";
 
 import { useRipple } from "./ripple";
-import { useV2Colors } from "./scheme-colors";
+import { useFinancialColors, useV2Colors } from "./scheme-colors";
 import { ICON_SIZE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
 
 /**
@@ -81,10 +82,22 @@ interface SheetTextFieldProps extends Pick<
   | "autoFocus"
   | "onFocus"
   | "onBlur"
+  | "keyboardType"
+  | "autoCapitalize"
+  | "autoComplete"
+  | "autoCorrect"
+  | "secureTextEntry"
+  | "editable"
 > {
   /** Spoken by TalkBack: the frame carries no floating label. */
   label: string;
   testID?: string;
+  /** An icon before the text, as the onboarding's e-mail and password fields draw one. */
+  leadingIcon?: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  /** What sits at the end of the line: a tick, an eye. */
+  trailing?: ReactNode;
+  /** The frame turns the destructive red, as the onboarding's refused e-mail. */
+  isInvalid?: boolean;
   ref?: Ref<NativeTextInput>;
 }
 
@@ -92,18 +105,37 @@ interface SheetTextFieldProps extends Pick<
 export function SheetTextField({
   label,
   testID,
+  leadingIcon,
+  trailing,
+  isInvalid = false,
   ref,
   ...rest
 }: SheetTextFieldProps) {
   const theme = useTheme();
   const v2 = useV2Colors();
+  const financial = useFinancialColors();
   return (
     <View
       style={[
         styles.field,
-        { backgroundColor: theme.colors.surface, borderColor: v2.line2 },
+        leadingIcon !== undefined || trailing !== undefined
+          ? styles.fieldWithParts
+          : null,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: isInvalid ? financial.destructive : v2.line2,
+          borderWidth: isInvalid ? 1.5 : 1,
+        },
       ]}
     >
+      {leadingIcon !== undefined && (
+        <MaterialCommunityIcons
+          name={leadingIcon}
+          size={ICON_SIZE.md - 2}
+          color={theme.colors.onSurfaceVariant}
+          importantForAccessibility="no"
+        />
+      )}
       <NativeTextInput
         {...rest}
         ref={ref}
@@ -112,8 +144,15 @@ export function SheetTextField({
         placeholderTextColor={v2.ink3}
         cursorColor={theme.colors.primary}
         selectionColor={theme.colors.primary}
-        style={[styles.fieldText, { color: theme.colors.onSurface }]}
+        style={[
+          styles.fieldText,
+          leadingIcon !== undefined || trailing !== undefined
+            ? styles.fieldTextWithParts
+            : null,
+          { color: theme.colors.onSurface },
+        ]}
       />
+      {trailing}
     </View>
   );
 }
@@ -287,7 +326,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md - 2,
     justifyContent: "center",
   },
+  fieldWithParts: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + 2,
+  },
   fieldText: { fontSize: 17, paddingVertical: SPACING.sm, minHeight: 48 },
+  fieldTextWithParts: { flex: 1 },
   card: {
     borderRadius: RADIUS.formCard,
     borderWidth: StyleSheet.hairlineWidth,

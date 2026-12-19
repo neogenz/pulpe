@@ -1299,15 +1299,15 @@
         "title": "The next months are ready"
       },
       "point": {
-        "description": "When the expense shows up on your account, tap the circle. Your available amount stays right.",
+        "description": "Tap the circle when it's on your account.",
         "title": "Check off what's gone through"
       },
-      "start": "Open my month",
+      "start": "Let's go",
       "title": "One last thing",
-      "subtitle": "Your budget is a forecast. Here's how to keep it accurate.",
+      "subtitle": "Your budget stays accurate with <mark>two habits</mark>.",
       "add": {
         "title": "Add what you spend",
-        "description": "The green +, on every screen. Say which forecast it falls under, or that it's unexpected."
+        "description": "The green +, on every screen."
       }
     },
     "tabs": {
@@ -1592,34 +1592,31 @@
     "back": "Go back to the previous step",
     "progress": "Step %{current} of %{total}",
     "charges": {
-      "addExpense": "Add an expense",
+      "addExpense": "Add a fixed cost",
       "healthInsurance": "Health insurance",
       "housing": "Housing",
       "insurance": "Insurance and subscriptions",
-      "leasingCredit": "Lease or loan payment",
+      "leasingCredit": "Leasing or loan",
       "mobility": "Mobility and credit",
       "phonePlan": "Phone plan",
       "plannedItems": "My planned items",
-      "rent": "Monthly rent",
-      "subtitle": "Enter what you know — the rest can wait",
+      "rent": "Rent",
+      "subtitle": "What leaves your account every month, whatever happens. Leave blank what doesn't apply to you.",
       "title": "What are your fixed expenses?",
-      "total": "Total expenses",
-      "transport": "Transport (pass, fuel…)"
+      "transport": "Transport",
+      "mobilityHint": "Subscription, fuel, loan payment."
     },
     "exit": {
       "body": "Everything you entered will be deleted.",
       "leave": "Leave",
-      "stay": "Stay",
       "title": "Leave sign-up?"
     },
     "firstName": {
       "accessibility": "First name, required",
-      "label": "First name",
       "placeholder": "Your first name",
       "subtitle": "I only use it to greet you, nothing else.",
       "title": "What's your name?",
-      "greeting": "Nice to meet you,",
-      "greetingFallback": "you"
+      "note": "nice to meet you"
     },
     "legal": {
       "possessive": "our",
@@ -1628,15 +1625,12 @@
       "terms": "terms and conditions"
     },
     "income": {
-      "addIncome": "Add income",
-      "currencyHint": "You can change it later if needed.",
-      "currencyTitle": "Do you use francs or euros?",
+      "addIncome": "Add another income",
       "extraIncome": "Additional income",
       "monthlyIncome": "Net monthly income",
-      "privacy": "No one else can see these amounts — not even the person building Pulpe.",
+      "privacy": "No one else can see these amounts, not even the person building Pulpe.",
       "subtitle": "Your net salary, what lands on your account.",
-      "title": "How much do you earn per month?",
-      "total": "Total income"
+      "title": "How much do you earn per month?"
     },
     "pin": {
       "back": "Back to preview"
@@ -1648,22 +1642,21 @@
       "headline": {
         "comfortable": "Your budget has room to breathe",
         "tight": "Your budget holds up",
-        "deficit": "Your month doesn't add up yet"
-      },
-      "sentence": {
-        "comfortable": "Nice margin for the month. You can fine-tune later.",
-        "tight": "It's balanced but tight. You can fine-tune later.",
-        "deficitCharges": "Your fixed costs exceed your income. Tap them to adjust.",
-        "deficitSavings": "Lower your savings by %{amount} and it all adds up."
+        "deficit": "You can see where you stand"
       },
       "fixedCharges": "Fixed costs",
       "plannedSavings": "Planned savings",
       "salary": "Salary",
-      "summaryOne": "%{first} and 1 other",
       "summaryMany": "%{first} and %{count} others",
-      "template": "These amounts become your month template: every new month starts from here, and you can change them whenever you like.",
-      "ringToSpend": "%{currency} · to spend",
-      "ringPerMonth": "%{currency} per month"
+      "template": "These amounts become your template: every new month starts from here.",
+      "note": "every month",
+      "refine": "Confirm and refine",
+      "reviewSavings": "Review my savings",
+      "reviewCharges": "Review my fixed costs",
+      "deficit": {
+        "charges": "Your fixed costs are higher than your income. Tap them to adjust.",
+        "savings": "Your planned savings go past what is left after your fixed costs. Lowering them by %{amount} makes everything fit."
+      }
     },
     "registration": {
       "criteria": {
@@ -1671,27 +1664,28 @@
         "minimum": "%{count} characters minimum",
         "number": "At least one number"
       },
-      "criterion": "%{label} — %{status}",
-      "error": "Unable to create your account — try again.",
+      "criterion": "%{label}: %{status}",
+      "error": "Couldn't create the account, try again.",
       "legal": "By creating your account, you accept",
       "met": "met",
       "missing": "not met",
       "submit": "Create my account",
-      "subtitle": "So you can find it all on every device",
-      "title": "Create your account"
+      "subtitle": "To find your budget on your phone and on the web.",
+      "title": "Create your account",
+      "exists": "This email is already in use. You may already have an account?",
+      "signInInstead": "Sign in with this email",
+      "email": "Email",
+      "encrypted": "Your amounts will be encrypted: no one else can see them."
     },
     "savings": {
       "add": "Add savings",
       "items": "My savings",
-      "subtitle": "What you set aside each month",
-      "title": "How much do you set aside?",
-      "total": "Total savings"
+      "subtitle": "You can link it to a goal later.",
+      "title": "How much do you set aside?"
     },
-    "skip": "Skip this step",
     "suggestions": {
       "diningOut": "Eating out & going out",
       "groceries": "Groceries / food",
-      "hint": "You can adjust each amount later.",
       "leisureSport": "Leisure & sport",
       "retirement": "Retirement savings",
       "retirementSwiss": "Third pillar",
@@ -1711,7 +1705,6 @@
     },
     "transaction": {
       "add": "Add",
-      "delete": "Delete %{name}",
       "edit": "Edit %{name}",
       "monthlyAmount": "Monthly amount",
       "name": "Name",
@@ -1722,9 +1715,16 @@
       },
       "save": "Save",
       "title": {
-        "expense": "Add an expense",
-        "income": "Add income",
-        "saving": "Add savings"
+        "expense": "New forecast",
+        "income": "New income",
+        "saving": "New savings"
+      },
+      "every": "every month",
+      "remove": "Remove",
+      "impact": {
+        "income": "It joins your income and comes back every month.",
+        "expense": "It joins your fixed costs and comes back every month.",
+        "saving": "It joins your planned savings and comes back every month."
       }
     },
     "welcome": {
@@ -1745,6 +1745,12 @@
     "ring": {
       "available": "Available",
       "missing": "Missing"
+    },
+    "hero": {
+      "charges": "Fixed costs"
+    },
+    "currency": {
+      "change": "Currency: %{currency}, tap to change"
     }
   },
   "settings": {

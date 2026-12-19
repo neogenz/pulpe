@@ -97,6 +97,25 @@ describe("the amount without a frame", () => {
     expect(view.getByText("Saisis un montant")).toBeTruthy();
   });
 
+  it("keeps its measuring copy off screen, not in a transparent colour", async () => {
+    const { view } = await renderField({ variant: "hero" });
+    const probe = StyleSheet.flatten(
+      view.getByTestId("amount-field-probe", { includeHiddenElements: true })
+        .props.style,
+    );
+
+    expect(probe.left).toBeLessThan(0);
+    expect(probe.color).toBeUndefined();
+  });
+
+  it("groups the thousands of an inline row as it is typed", async () => {
+    const { view } = await renderField({ variant: "inline", label: "Loyer" });
+    const field = view.getByLabelText(/^Loyer, /);
+    await fireEvent.changeText(field, "1850");
+
+    expect(field.props.value).toBe("1\u2019850");
+  });
+
   it("draws the cents smaller than the francs, on the same line", async () => {
     const { view } = await renderField({ variant: "hero" });
     const field = view.getByTestId("amount-field-hero");
@@ -141,6 +160,36 @@ describe("the amount without a frame", () => {
   });
 });
 
+describe("the month's size of figure", () => {
+  it("is flush left, 60 high, with the cents smaller than the entry's", async () => {
+    i18n.locale = "fr";
+    const view = await render(
+      <PaperProvider>
+        <AmountField
+          label="Revenu"
+          amount={null}
+          currency="CHF"
+          variant="display"
+          onChange={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+    const field = view.getByTestId("amount-field-hero");
+    await fireEvent.changeText(field, "6200.50");
+
+    expect(StyleSheet.flatten(field.props.style).fontSize).toBe(
+      BRAND_TYPE.monthFigure.fontSize,
+    );
+    const [francs, cents] = field.props.children.props.children as [
+      string,
+      { props: { style: { fontSize: number }; children: string } },
+    ];
+    expect(francs).toBe("6’200");
+    expect(cents.props.children).toBe(".50");
+    expect(cents.props.style.fontSize).toBe(BRAND_TYPE.monthCents.fontSize);
+  });
+});
+
 describe("heroFigureSize", () => {
   it("keeps the full size while the figure fits, and shrinks a long one", () => {
     expect(heroFigureSize(4, 350, 1)).toBe(BRAND_TYPE.entryAmount.fontSize);
@@ -153,6 +202,11 @@ describe("heroFigureSize", () => {
   it("shrinks further at a large text size, never under the floor", () => {
     expect(heroFigureSize(8, 350, 1.5)).toBeLessThan(heroFigureSize(8, 350, 1));
     expect(heroFigureSize(30, 200, 2)).toBe(28);
+  });
+
+  it("starts from the size it is given", () => {
+    expect(heroFigureSize(4, 350, 1, 60)).toBe(60);
+    expect(heroFigureSize(9, 350, 1, 60)).toBeLessThan(60);
   });
 
   it("keeps the full size until the room is measured", () => {

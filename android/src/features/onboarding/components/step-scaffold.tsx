@@ -1,17 +1,20 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { IconButton, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { hapticCommit } from "@/core/ui/haptics";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
-  ICON_BUTTON_INSET,
-  ICON_SIZE,
+  BRAND_TYPE,
+  RADIUS,
   SCREEN_PADDING,
+  SHEET,
   SPACING,
+  TOUCH_TARGET,
 } from "@/core/ui/theme";
 
 import {
@@ -19,40 +22,57 @@ import {
   progressBarSteps,
   wouldExitOnBack,
 } from "../onboarding-selectors";
-import { goToPreviousStep, useOnboardingStore } from "../onboarding-store";
+import {
+  goToPreviousStep,
+  selectCurrency,
+  useOnboardingStore,
+} from "../onboarding-store";
+import type { OnboardingStep } from "../onboarding-step";
+import { CurrencyChip } from "./currency-picker";
 import { ProgressDots } from "./progress-dots";
 
+/** The steps that handle money show the currency pill: every one after the income. */
+const STEPS_WITH_CURRENCY: ReadonlySet<OnboardingStep> = new Set([
+  "income",
+  "charges",
+  "savings",
+  "budgetPreview",
+]);
+
 /**
- * The frame every step is drawn in: where the user is, what the step asks, and
- * the one control that moves the flow on. Navigation is by button only — no
- * swipe — so a half-answered step can never be skipped by a stray gesture.
+ * The frame every step is drawn in: where the user is, the month so far when
+ * the step handles money, what the step asks, and the one control that moves
+ * the flow on. Navigation is by button only, with no swipe, so a half-answered
+ * step can never be skipped by a stray gesture.
  */
 export function StepScaffold({
   children,
   ctaLabel,
   title,
   subtitle,
+  hero,
   isCtaEnabled,
   isCtaBusy = false,
   onContinue,
-  onSkip,
   onExit,
   footer,
 }: {
   children: ReactNode;
   ctaLabel?: string;
   title: string;
-  subtitle: string;
+  /** The one line under the question; a step whose question says it all has none. */
+  subtitle?: string;
+  /** The top of the month, held above the scroll so it stays in view while typing. */
+  hero?: ReactNode;
   isCtaEnabled: boolean;
   isCtaBusy?: boolean;
   onContinue: () => void;
-  /** Present on the optional steps, where "Passer" is a real answer. */
-  onSkip?: () => void;
   /** Called instead of stepping back when back would leave the flow. */
   onExit?: () => void;
   footer?: ReactNode;
 }) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
   const state = useOnboardingStore();
   const keyboardHeight = useKeyboardHeight();
@@ -79,24 +99,25 @@ export function StepScaffold({
     >
       <View style={styles.header}>
         <IconButton
-          icon={() => (
-            <MaterialCommunityIcons
-              name="arrow-left"
-              size={ICON_SIZE.lg}
-              color={theme.colors.onSurfaceVariant}
-            />
-          )}
+          icon="arrow-left"
+          mode="contained"
+          containerColor={theme.colors.surface}
+          iconColor={theme.colors.onSurface}
           onPress={handleBack}
           accessibilityLabel={t("onboarding.back")}
+          style={[styles.back, { borderColor: v2.line }]}
         />
         <View style={styles.progress}>
           {isStepInProgressBar(state, step) && (
             <ProgressDots total={bar.length} currentIndex={bar.indexOf(step)} />
           )}
         </View>
-        {/* Balances the back button so the dots stay centred. */}
-        <View style={styles.headerSpacer} />
+        {STEPS_WITH_CURRENCY.has(step) && (
+          <CurrencyChip selected={state.currency} onSelect={selectCurrency} />
+        )}
       </View>
+
+      {hero}
 
       {/* A plain view, deliberately. Wrapping this in an entering
           `Animated.View` — a step sliding in from the side to say which way the
@@ -111,16 +132,29 @@ export function StepScaffold({
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.titles}>
-            <Text variant="headlineMedium">{title}</Text>
             <Text
-              variant="bodyMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
+              accessibilityRole="header"
+              textBreakStrategy="balanced"
+              style={[
+                BRAND_TYPE.stepQuestion,
+                { color: theme.colors.onSurface },
+              ]}
             >
-              {subtitle}
+              {title}
             </Text>
+            {subtitle !== undefined && (
+              <Text
+                style={[
+                  styles.subtitle,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {subtitle}
+              </Text>
+            )}
           </View>
 
-          {children}
+          <View style={styles.fields}>{children}</View>
         </ScrollView>
       </View>
 
@@ -136,19 +170,13 @@ export function StepScaffold({
         ]}
       >
         {footer}
-        <Button
-          mode="contained"
+        <ActionButton
           disabled={!isCtaEnabled || isCtaBusy}
           loading={isCtaBusy}
           onPress={handleContinue}
         >
           {ctaLabel ?? t("common.continue")}
-        </Button>
-        {onSkip !== undefined && (
-          <Button mode="text" disabled={isCtaBusy} onPress={onSkip}>
-            {t("onboarding.skip")}
-          </Button>
-        )}
+        </ActionButton>
       </View>
     </SafeAreaView>
   );
@@ -159,21 +187,27 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    // Paper hangs six points of margin off the back button, so the gutter has
-    // to give them back or the arrow sits proud of the title beneath it.
-    paddingHorizontal: SCREEN_PADDING - ICON_BUTTON_INSET,
+    gap: SPACING.sm + SPACING.xs,
+    // The disc is 48 to touch and 44 on the boards, with 16 from the edge.
+    paddingLeft: SCREEN_PADDING - 2,
+    paddingRight: SCREEN_PADDING,
+    minHeight: TOUCH_TARGET + SPACING.xs,
   },
-  progress: { flex: 1, alignItems: "center" },
-  headerSpacer: { width: SPACING.xxl },
+  back: {
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    margin: 0,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  progress: { flex: 1 },
   body: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    padding: SCREEN_PADDING,
-    gap: SPACING.lg,
-  },
-  titles: { gap: SPACING.xs },
+  content: { flexGrow: 1, paddingTop: SPACING.md, gap: SPACING.lg },
+  titles: { gap: SPACING.xs + SPACING.xxs, paddingHorizontal: SPACING.lg },
+  subtitle: { fontSize: 16, lineHeight: 22 },
+  fields: { gap: SHEET.gap + SPACING.xs, paddingHorizontal: SHEET.gutter },
   actions: {
-    padding: SCREEN_PADDING,
+    paddingHorizontal: SHEET.gutter,
     paddingTop: SPACING.sm,
     gap: SPACING.sm,
   },

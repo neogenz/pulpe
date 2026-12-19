@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Onboarding
@@ -34,7 +34,6 @@ status: pending
                 │   ├── onboarding-month-hero.spec.tsx  ✅
                 │   ├── onboarding-month-hero.tsx  ✅
                 │   ├── progress-dots.tsx  ✏️
-                │   ├── running-total.tsx  ❌
                 │   ├── step-scaffold.spec.tsx  ✏️
                 │   ├── step-scaffold.tsx  ✏️
                 │   ├── submission-overlay.tsx  ✏️

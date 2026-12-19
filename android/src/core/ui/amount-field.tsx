@@ -57,20 +57,23 @@ export function heroFigureSize(
   characters: number,
   room: number,
   fontScale: number,
+  largest: number = BRAND_TYPE.entryAmount.fontSize,
 ): number {
-  if (room <= 0) return BRAND_TYPE.entryAmount.fontSize;
+  if (room <= 0) return largest;
   const fits = Math.floor(
     (room - CURRENCY_RESERVE * fontScale) /
       (Math.max(characters, 1) * CHARACTER_EM * fontScale),
   );
-  return Math.max(
-    MINIMUM_FIGURE_SIZE,
-    Math.min(BRAND_TYPE.entryAmount.fontSize, fits),
-  );
+  return Math.max(MINIMUM_FIGURE_SIZE, Math.min(largest, fits));
 }
 
 /** The marker is invisible: it only makes the children differ, see `onChangeText`. */
-function heroFigure(text: string, size: number, echo: number) {
+function heroFigure(
+  text: string,
+  size: number,
+  echo: number,
+  centsScale: number,
+) {
   const point = text.indexOf(".");
   return (
     <NativeText>
@@ -78,8 +81,8 @@ function heroFigure(text: string, size: number, echo: number) {
       {point !== -1 && (
         <NativeText
           style={{
-            fontSize: Math.round(size * CENTS_SCALE),
-            letterSpacing: -0.04 * size * CENTS_SCALE,
+            fontSize: Math.round(size * centsScale),
+            letterSpacing: -0.04 * size * centsScale,
           }}
         >
           {text.slice(point)}
@@ -102,8 +105,9 @@ interface AmountFieldProps {
    * currency and caret beside it. `row` is one of several amounts of a form: its
    * label at the left of a line, the figure bare at the right. Neither is framed.
    * `inline` is a `row` with no card of its own and no currency, for a line inside a `FormCard` whose hero already names it.
+   * `display` is the figure of an onboarding step: the month's size, flush left under the question.
    */
-  variant?: "hero" | "row" | "inline";
+  variant?: "hero" | "display" | "row" | "inline";
   /** The line under a hero figure: « prévus en novembre · avant 600 ». */
   caption?: string;
   /** Why the amount is refused, shown once the field has been left or typed in. */
@@ -140,10 +144,25 @@ export function AmountField({
   const [isTouched, setTouched] = useState(false);
   const [echo, setEcho] = useState(0);
   const [figureWidth, setFigureWidth] = useState<number | null>(null);
-  const isHero = variant === "hero";
+  const isDisplay = variant === "display";
+  const isHero = variant === "hero" || isDisplay;
+  const figureRole = isDisplay
+    ? BRAND_TYPE.monthFigure
+    : BRAND_TYPE.entryAmount;
+  const currencyRole = isDisplay
+    ? BRAND_TYPE.monthCurrency
+    : BRAND_TYPE.entryCurrency;
+  const centsScale = isDisplay
+    ? BRAND_TYPE.monthCents.fontSize / BRAND_TYPE.monthFigure.fontSize
+    : CENTS_SCALE;
   const isInline = variant === "inline";
   const shownText = groupThousands(text);
-  const figureSize = heroFigureSize(shownText.length, room, fontScale);
+  const figureSize = heroFigureSize(
+    shownText.length,
+    room,
+    fontScale,
+    figureRole.fontSize,
+  );
   const symbol = CURRENCY_METADATA[currency].symbol;
   const shownError =
     error !== undefined && (isTouched || (parseAmount(text) ?? 0) >= 1)
@@ -155,7 +174,7 @@ export function AmountField({
       ref={ref}
       // A hero figure is drawn in two sizes, which only text children can do;
       // a native field cannot take both a value and children.
-      value={isHero ? undefined : text}
+      value={isHero ? undefined : isInline ? shownText : text}
       onChangeText={(typed) => {
         const next = amountCharacters(typed);
         const accepted = exceedsCents(next) ? text : next;
@@ -183,12 +202,11 @@ export function AmountField({
       style={[
         isHero
           ? [
-              BRAND_TYPE.entryAmount,
+              figureRole,
               {
                 fontSize: figureSize,
                 lineHeight: Math.round(
-                  (figureSize * BRAND_TYPE.entryAmount.lineHeight) /
-                    BRAND_TYPE.entryAmount.fontSize,
+                  (figureSize * figureRole.lineHeight) / figureRole.fontSize,
                 ),
               },
               styles.heroInput,
@@ -198,7 +216,7 @@ export function AmountField({
         { color: theme.colors.onSurface },
       ]}
     >
-      {isHero ? heroFigure(shownText, figureSize, echo) : undefined}
+      {isHero ? heroFigure(shownText, figureSize, echo, centsScale) : undefined}
     </NativeTextInput>
   );
 
@@ -243,7 +261,7 @@ export function AmountField({
 
   return (
     <View
-      style={styles.hero}
+      style={[styles.hero, isDisplay && styles.display]}
       onLayout={(event: LayoutChangeEvent) =>
         setRoom(event.nativeEvent.layout.width)
       }
@@ -253,28 +271,33 @@ export function AmountField({
             separator was added, which cuts the first digit: the width comes
             from this invisible copy of the figure instead. */}
         <NativeText
+          testID="amount-field-probe"
           importantForAccessibility="no-hide-descendants"
           onLayout={(event: LayoutChangeEvent) =>
             setFigureWidth(event.nativeEvent.layout.width)
           }
           style={[
-            BRAND_TYPE.entryAmount,
+            figureRole,
             {
               fontSize: figureSize,
               lineHeight: Math.round(
-                (figureSize * BRAND_TYPE.entryAmount.lineHeight) /
-                  BRAND_TYPE.entryAmount.fontSize,
+                (figureSize * figureRole.lineHeight) / figureRole.fontSize,
               ),
             },
             styles.figureProbe,
           ]}
         >
-          {heroFigure(shownText === "" ? "0" : shownText, figureSize, 0)}
+          {heroFigure(
+            shownText === "" ? "0" : shownText,
+            figureSize,
+            0,
+            centsScale,
+          )}
         </NativeText>
         {input}
         <Text
           style={[
-            BRAND_TYPE.entryCurrency,
+            currencyRole,
             styles.currency,
             { color: theme.colors.onSurfaceVariant },
           ]}
@@ -297,11 +320,15 @@ export function AmountField({
 
 const styles = StyleSheet.create({
   hero: { alignItems: "center", gap: SPACING.xxs },
+  display: { alignItems: "flex-start" },
   figureLine: { flexDirection: "row", alignItems: "baseline" },
   // No frame, no padding: the caret and the figure are the whole field.
   heroInput: { padding: 0, margin: 0, includeFontPadding: false, minWidth: 40 },
   currency: { marginLeft: 5 },
-  figureProbe: { position: "absolute", color: "transparent" },
+  // Off screen, not a transparent colour: Android reads a fully transparent text
+  // colour as unset and draws the probe's zero in black under the grey one of an
+  // empty field. It still lays out, which is all the probe is for.
+  figureProbe: { position: "absolute", left: -10000 },
   row: {
     flexDirection: "row",
     alignItems: "center",

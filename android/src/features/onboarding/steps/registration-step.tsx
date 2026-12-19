@@ -1,8 +1,10 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Text, TextInput, useTheme } from "react-native-paper";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { IconButton, useTheme } from "react-native-paper";
 
+import { AUTH_ISSUE_CODES, AuthIssueError } from "@/core/auth/auth-error";
 import {
   isAcceptablePassword,
   PASSWORD_CRITERIA,
@@ -10,9 +12,11 @@ import {
 } from "@/core/auth/password-rules";
 import { signUpWithEmail } from "@/core/auth/sign-up";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { preferSignIn } from "@/core/navigation/landing-preference";
 import { captureSignupFailed } from "@/core/observability/product-events";
-import { ICON_SIZE, SPACING } from "@/core/ui/theme";
-import { FieldError } from "@/core/ui/field-error";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
+import { ICON_SIZE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 
 import { LegalConsent } from "../components/legal-consent";
 import { StepScaffold } from "../components/step-scaffold";
@@ -28,6 +32,8 @@ import {
   useOnboardingStore,
 } from "../onboarding-store";
 
+type Refusal = "exists" | "other" | null;
+
 /**
  * Where the account is created. Everything answered before this point lives in
  * the draft; everything after it needs a session, which is why the flow can
@@ -35,13 +41,14 @@ import {
  */
 export function RegistrationStep({ onExit }: { onExit: () => void }) {
   const theme = useTheme();
+  const router = useRouter();
   const { t } = useTranslation();
   const email = useOnboardingStore((state) => state.email);
   const firstName = useOnboardingStore((state) => state.firstName);
   const isAlreadyRegistered = useOnboardingStore(hasAccount);
   const [password, setPassword] = useState("");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => captureEmailSignupStarted(), []);
@@ -58,7 +65,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
     }
 
     setIsSubmitting(true);
-    setErrorMessage(null);
+    setRefusal(null);
     try {
       await signUpWithEmail(email.trim(), password, firstName);
       captureSignupCompleted("email");
@@ -66,10 +73,22 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
       goToNextStep();
     } catch (error) {
       captureSignupFailed("email", error);
-      setErrorMessage(t("onboarding.registration.error"));
+      setRefusal(
+        error instanceof AuthIssueError &&
+          error.code === AUTH_ISSUE_CODES.ACCOUNT_EXISTS
+          ? "exists"
+          : "other",
+      );
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function signInInstead() {
+    // The landing decision remembers the choice, or the pitch would win again
+    // the next time this stack regains focus (see the welcome step).
+    preferSignIn();
+    router.replace({ pathname: "/sign-in", params: { email: email.trim() } });
   }
 
   return (
@@ -82,31 +101,69 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
       onContinue={() => void submit()}
       onExit={onExit}
     >
-      <TextInput
-        mode="outlined"
-        label={t("common.email")}
-        placeholder={t("common.emailExample")}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        disabled={isSubmitting}
-      />
+      {refusal !== null && (
+        <RefusalBanner
+          message={t(
+            refusal === "exists"
+              ? "onboarding.registration.exists"
+              : "onboarding.registration.error",
+          )}
+          actionLabel={
+            refusal === "exists"
+              ? t("onboarding.registration.signInInstead")
+              : undefined
+          }
+          onAction={signInInstead}
+        />
+      )}
 
-      <View style={styles.passwordBlock}>
-        <TextInput
-          mode="outlined"
+      <View style={styles.field}>
+        <SheetLabel>{t("onboarding.registration.email")}</SheetLabel>
+        <SheetTextField
+          label={t("common.email")}
+          placeholder={t("common.emailExample")}
+          value={email}
+          onChangeText={(next) => {
+            setEmail(next);
+            setRefusal(null);
+          }}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          editable={!isSubmitting}
+          leadingIcon="email-outline"
+          isInvalid={refusal === "exists"}
+          trailing={
+            isEmailValid ? (
+              <MaterialCommunityIcons
+                name="check"
+                size={ICON_SIZE.md - 2}
+                color={theme.colors.primary}
+                importantForAccessibility="no"
+              />
+            ) : undefined
+          }
+        />
+      </View>
+
+      <View style={styles.field}>
+        <SheetLabel>{t("common.password")}</SheetLabel>
+        <SheetTextField
+          testID="registration-password"
           label={t("common.password")}
           value={password}
           onChangeText={setPassword}
           autoCapitalize="none"
           autoComplete="new-password"
           secureTextEntry={!isPasswordVisible}
-          disabled={isSubmitting}
-          right={
-            <TextInput.Icon
-              icon={isPasswordVisible ? "eye-off" : "eye"}
+          editable={!isSubmitting}
+          leadingIcon="lock-outline"
+          trailing={
+            <IconButton
+              icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
+              size={ICON_SIZE.md - 2}
+              iconColor={theme.colors.onSurfaceVariant}
+              style={styles.eye}
               onPress={() => setIsPasswordVisible(!isPasswordVisible)}
               accessibilityLabel={
                 isPasswordVisible
@@ -135,18 +192,16 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
               <View key={key} style={styles.criterion}>
                 <MaterialCommunityIcons
                   name={isMet ? "check-circle" : "circle-outline"}
-                  size={ICON_SIZE.sm}
+                  size={ICON_SIZE.md - 2}
                   color={
                     isMet ? theme.colors.primary : theme.colors.onSurfaceVariant
                   }
                 />
                 <Text
-                  variant="bodySmall"
-                  style={{
-                    color: isMet
-                      ? theme.colors.onSurface
-                      : theme.colors.onSurfaceVariant,
-                  }}
+                  style={[
+                    styles.criterionText,
+                    { color: theme.colors.onSurfaceVariant },
+                  ]}
                   accessibilityLabel={accessibilityLabel}
                 >
                   {label}
@@ -157,19 +212,108 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
         </View>
       </View>
 
-      {errorMessage !== null && <FieldError visible>{errorMessage}</FieldError>}
+      <View style={styles.encrypted}>
+        <MaterialCommunityIcons
+          name="lock-outline"
+          size={ICON_SIZE.xs + 2}
+          color={theme.colors.onSurfaceVariant}
+          importantForAccessibility="no"
+          style={styles.lock}
+        />
+        <Text
+          style={[
+            LEGEND_LABEL,
+            styles.encryptedText,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {t("onboarding.registration.encrypted")}
+        </Text>
+      </View>
 
       <LegalConsent prefix={t("onboarding.registration.legal")} />
     </StepScaffold>
   );
 }
 
+/** What went wrong with the sign-up, in the destructive wash, with the way on when there is one. */
+function RefusalBanner({
+  message,
+  actionLabel,
+  onAction,
+}: {
+  message: string;
+  actionLabel?: string;
+  onAction: () => void;
+}) {
+  const theme = useTheme();
+  const financial = useFinancialColors();
+  const v2 = useV2Colors();
+
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.banner,
+        { backgroundColor: financial.destructiveContainer },
+      ]}
+    >
+      <MaterialCommunityIcons
+        name="alert-circle-outline"
+        size={ICON_SIZE.md - 2}
+        color={financial.destructive}
+        importantForAccessibility="no"
+      />
+      <View style={styles.bannerText}>
+        <Text style={[styles.bannerMessage, { color: theme.colors.onSurface }]}>
+          {message}
+        </Text>
+        {actionLabel !== undefined && (
+          <Pressable
+            onPress={onAction}
+            android_ripple={{ color: v2.accentWash }}
+            accessibilityRole="link"
+            style={styles.bannerAction}
+          >
+            <Text style={[styles.bannerLink, { color: theme.colors.primary }]}>
+              {actionLabel}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  passwordBlock: { gap: SPACING.sm },
-  criteria: { gap: SPACING.xs, paddingHorizontal: SPACING.xs },
-  criterion: {
-    flexDirection: "row",
-    alignItems: "center",
+  field: { gap: SPACING.xs + SPACING.xxs },
+  eye: { margin: 0 },
+  criteria: {
     gap: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+    paddingTop: SPACING.xs,
   },
+  criterion: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  criterionText: { fontSize: 14, lineHeight: 19 },
+  encrypted: {
+    flexDirection: "row",
+    gap: SPACING.sm - 2,
+    paddingHorizontal: SPACING.xs,
+  },
+  lock: { marginTop: SPACING.xs - 1 },
+  encryptedText: { flex: 1 },
+  banner: {
+    flexDirection: "row",
+    gap: SPACING.sm + SPACING.xs,
+    padding: SPACING.md - 3,
+    borderRadius: RADIUS.tile,
+  },
+  bannerText: { flex: 1, gap: SPACING.xs },
+  bannerMessage: { fontSize: 15, lineHeight: 21 },
+  bannerAction: {
+    minHeight: 32,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
+  bannerLink: { fontSize: 15, lineHeight: 21, fontWeight: "600" },
 });

@@ -1,4 +1,4 @@
-import { Link, useRouter } from "expo-router";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Divider, Text, TextInput, useTheme } from "react-native-paper";
@@ -28,7 +28,9 @@ export default function SignInScreen() {
   const router = useRouter();
   const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
-  const [email, setEmail] = useState("");
+  // Set when the sign-up refused an address that already has an account.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? "");
   const [password, setPassword] = useState("");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

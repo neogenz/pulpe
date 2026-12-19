@@ -181,6 +181,21 @@ export function availableToSpend(state: OnboardingState): number {
 }
 
 /**
+ * What the month would have left once a hand-entered line is added, or once an
+ * edited one takes its new amount. A revenue adds to it; a charge or a saving
+ * takes from it.
+ */
+export function availableAfterLine(
+  state: OnboardingState,
+  kind: "income" | "expense" | "saving",
+  amount: number,
+  previousAmount = 0,
+): number {
+  const sign = kind === "income" ? 1 : -1;
+  return availableToSpend(state) + sign * (amount - previousAmount);
+}
+
+/**
  * The same three-state health the dashboard hero uses, so the preview and the
  * app that follows it are tinted by one formula. Onboarding has no previous
  * month, hence `rollover: 0`.

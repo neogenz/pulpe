@@ -1,16 +1,18 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { CURRENCY_METADATA } from "pulpe-shared";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import type { ComponentProps } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { useRipple } from "@/core/ui/ripple";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { IconDisc } from "@/core/ui/icon-disc";
+import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { ICON_SIZE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 
-import { OnboardingBudgetRing } from "../components/onboarding-budget-ring";
+import { OnboardingMonthHero } from "../components/onboarding-month-hero";
 import { StepScaffold } from "../components/step-scaffold";
 import {
   availableToSpend,
@@ -32,8 +34,9 @@ import type { OnboardingStep } from "../onboarding-step";
 type BlockKind = "income" | "expense" | "saving";
 
 /**
- * What the six previous steps add up to: the ring and the verdict first, then
- * one row per block, each a way back into the step that produced it.
+ * What the six previous steps add up to: the month's top first, the verdict in
+ * one line, then one row per block, each a way back into the step that
+ * produced it. A month that does not hold says where to look instead.
  */
 export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
   const { t } = useTranslation();
@@ -43,21 +46,14 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
   const available = availableToSpend(state);
   const emotion = emotionState(state);
   const toFix = blockToFix(state);
+  const income = totalIncome(state);
   const charges = totalCharges(state);
   const savings = totalSavings(state);
   const currency = state.currency;
-  const symbol = CURRENCY_METADATA[currency].symbol;
+  const isShort = emotion === "deficit";
 
   const name = state.firstName.trim();
   const headline = t(`onboarding.preview.headline.${emotion}`);
-  const sentence =
-    emotion === "deficit"
-      ? toFix === "charges"
-        ? t("onboarding.preview.sentence.deficitCharges")
-        : t("onboarding.preview.sentence.deficitSavings", {
-            amount: formatCurrency(Math.abs(available), currency),
-          })
-      : t(`onboarding.preview.sentence.${emotion}`);
 
   // The PIN ceremony is the next step until it has been done; after that the
   // CTA is the submission itself.
@@ -69,28 +65,41 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
   return (
     <StepScaffold
       isCtaEnabled
-      ctaLabel={t("onboarding.preview.start")}
-      title={name === "" ? `${headline}.` : `${headline}, ${name}.`}
-      subtitle={sentence}
-      onContinue={handleContinue}
-      onExit={onExit}
-    >
-      <View style={styles.ring}>
-        <OnboardingBudgetRing
-          income={totalIncome(state)}
+      ctaLabel={t(
+        isShort ? "onboarding.preview.refine" : "onboarding.preview.start",
+      )}
+      hero={
+        <OnboardingMonthHero
+          income={income}
           charges={charges}
           savings={savings}
           currency={currency}
-          subtitle={t(
-            emotion === "deficit"
-              ? "onboarding.preview.ringPerMonth"
-              : "onboarding.preview.ringToSpend",
-            { currency: symbol },
-          )}
+          note={isShort ? undefined : t("onboarding.preview.note")}
         />
-      </View>
+      }
+      title={name === "" ? `${headline}.` : `${headline}, ${name}.`}
+      onContinue={handleContinue}
+      onExit={onExit}
+    >
+      {isShort && toFix !== null && (
+        <ShortBanner
+          message={
+            toFix === "charges"
+              ? t("onboarding.preview.deficit.charges")
+              : t("onboarding.preview.deficit.savings", {
+                  amount: formatCurrency(Math.abs(available), currency),
+                })
+          }
+          actionLabel={t(
+            toFix === "charges"
+              ? "onboarding.preview.reviewCharges"
+              : "onboarding.preview.reviewSavings",
+          )}
+          onAction={() => jumpToStepForEdit(toFix)}
+        />
+      )}
 
-      <View style={styles.rows}>
+      <LedgerCard>
         <BlockRow
           step="income"
           kind="income"
@@ -99,7 +108,7 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
             t("onboarding.preview.salary"),
             ...previewBlockNames(state, "income"),
           ]}
-          amount={`+${formatCurrency(totalIncome(state), currency)}`}
+          amount={`+${formatAmount(income, currency)}`}
         />
         {charges > 0 && (
           <BlockRow
@@ -107,8 +116,7 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
             kind="expense"
             title={t("onboarding.preview.fixedCharges")}
             names={previewBlockNames(state, "expense")}
-            amount={formatCurrency(charges, currency)}
-            isToFix={toFix === "charges"}
+            amount={formatAmount(charges, currency)}
           />
         )}
         {savings > 0 && (
@@ -117,27 +125,87 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
             kind="saving"
             title={t("onboarding.preview.plannedSavings")}
             names={previewBlockNames(state, "saving")}
-            amount={formatCurrency(savings, currency)}
-            isToFix={toFix === "savings"}
+            amount={formatAmount(savings, currency)}
           />
         )}
-      </View>
+      </LedgerCard>
 
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("onboarding.preview.template")}
-      </Text>
+      {!isShort && (
+        <Text
+          style={[
+            LEGEND_LABEL,
+            styles.template,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {t("onboarding.preview.template")}
+        </Text>
+      )}
     </StepScaffold>
   );
 }
 
-const ICONS: Record<BlockKind, keyof typeof MaterialCommunityIcons.glyphMap> = {
-  income: "arrow-down-circle-outline",
+/** The month does not hold yet: which block to look at, and the way back to it. */
+function ShortBanner({
+  message,
+  actionLabel,
+  onAction,
+}: {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+}) {
+  const theme = useTheme();
+  const financial = useFinancialColors();
+  const v2 = useV2Colors();
+
+  return (
+    <View style={[styles.banner, { backgroundColor: v2.overWash }]}>
+      <MaterialCommunityIcons
+        name="alert-circle-outline"
+        size={ICON_SIZE.md - 2}
+        color={financial.overBudget}
+        importantForAccessibility="no"
+      />
+      <View style={styles.bannerText}>
+        <Text style={[styles.bannerMessage, { color: theme.colors.onSurface }]}>
+          {message}
+        </Text>
+        <ActionButton
+          variant="secondary"
+          size="small"
+          onPress={onAction}
+          style={styles.bannerButton}
+        >
+          {actionLabel}
+        </ActionButton>
+      </View>
+    </View>
+  );
+}
+
+const ICONS: Record<
+  BlockKind,
+  ComponentProps<typeof MaterialCommunityIcons>["name"]
+> = {
+  income: "briefcase-outline",
   expense: "home-outline",
   saving: "piggy-bank-outline",
 };
+
+/** Two names are listed; more are summed up as « Loyer et 4 autres ». */
+function summaryOf(
+  t: ReturnType<typeof useTranslation>["t"],
+  names: string[],
+): string | undefined {
+  const [first, ...others] = names;
+  if (first === undefined) return undefined;
+  if (names.length <= 2) return names.join(", ");
+  return t("onboarding.preview.summaryMany", {
+    first,
+    count: others.length,
+  });
+}
 
 function BlockRow({
   step,
@@ -145,84 +213,44 @@ function BlockRow({
   title,
   names,
   amount,
-  isToFix = false,
 }: {
   step: OnboardingStep;
   kind: BlockKind;
   title: string;
   names: string[];
   amount: string;
-  isToFix?: boolean;
 }) {
-  const theme = useTheme();
   const { t } = useTranslation();
-  const ripple = useRipple();
   const financial = useFinancialColors();
-  const v2 = useV2Colors();
   const tint =
     kind === "income"
       ? financial.income
       : kind === "expense"
         ? financial.expense
         : financial.savings;
-  const [first, ...others] = names;
 
   return (
-    <Pressable
+    <LedgerRow
+      leading={<IconDisc name={ICONS[kind]} tint={tint} />}
+      title={title}
+      subtitle={summaryOf(t, names)}
+      trailing={<Amount size="row">{amount}</Amount>}
+      hasChevron
       onPress={() => jumpToStepForEdit(step)}
-      android_ripple={ripple}
-      accessibilityRole="button"
       accessibilityLabel={t("onboarding.preview.edit", { label: title })}
-      style={[
-        styles.row,
-        { backgroundColor: theme.colors.surface, borderColor: v2.line },
-      ]}
-    >
-      <MaterialCommunityIcons
-        name={ICONS[kind]}
-        size={ICON_SIZE.lg}
-        color={tint}
-      />
-      <View style={styles.labels}>
-        <Text variant="titleSmall">{title}</Text>
-        {first !== undefined && (
-          <Text
-            variant="bodySmall"
-            numberOfLines={1}
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {others.length === 0
-              ? first
-              : t(
-                  others.length === 1
-                    ? "onboarding.preview.summaryOne"
-                    : "onboarding.preview.summaryMany",
-                  {
-                    first,
-                    count: others.length,
-                  },
-                )}
-          </Text>
-        )}
-      </View>
-      <Amount size="row" tone={isToFix ? "overBudget" : "neutral"}>
-        {amount}
-      </Amount>
-    </Pressable>
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  ring: { alignItems: "center" },
-  rows: { gap: SPACING.sm },
-  row: {
-    minHeight: TOUCH_TARGET,
+  template: { paddingHorizontal: SPACING.xs },
+  banner: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: SPACING.sm + SPACING.xs,
+    padding: SPACING.md - 3,
+    borderRadius: RADIUS.tile,
   },
-  labels: { flex: 1, gap: SPACING.xxs },
+  bannerText: { flex: 1, gap: SPACING.sm + SPACING.xs },
+  bannerMessage: { fontSize: 15, lineHeight: 21 },
+  bannerButton: { alignSelf: "flex-start" },
 });

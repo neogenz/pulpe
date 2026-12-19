@@ -29,7 +29,7 @@ env:
 
 # 2. firstName
 - assertVisible: "Comment tu t'appelles ?"
-- tapOn: "Prénom"
+- tapOn: "Prénom.*"
 - inputText: "Maestro"
 - hideKeyboard
 - tapOn: "Continuer"
@@ -38,7 +38,8 @@ env:
 - assertVisible: "Crée ton compte"
 - tapOn: "Adresse e-mail"
 - inputText: ${EMAIL}
-- tapOn: "Mot de passe"
+- tapOn:
+    id: "registration-password"
 - inputText: ${PASSWORD}
 - hideKeyboard
 - tapOn: "Créer mon compte"
@@ -47,7 +48,7 @@ env:
 - extendedWaitUntil:
     visible: "Combien gagnes-tu par mois ?"
     timeout: 30000
-- tapOn: "Revenu mensuel net"
+- tapOn: "Revenu mensuel net.*"
 - inputText: "5000"
 - hideKeyboard
 - tapOn: "Continuer"
@@ -88,9 +89,9 @@ env:
 
 # 9. firstSteps — how to keep the budget right, then the month itself.
 - extendedWaitUntil:
-    visible: "Ouvrir mon mois"
+    visible: "Ton budget reste juste.*"
     timeout: 30000
-- tapOn: "Ouvrir mon mois"
+- tapOn: "C'est parti"
 - extendedWaitUntil:
     visible:
       id: "home-add-entry"

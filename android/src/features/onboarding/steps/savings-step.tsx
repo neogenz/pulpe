@@ -1,16 +1,23 @@
 import { useState } from "react";
-import { Button } from "react-native-paper";
+import { StyleSheet } from "react-native";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { RunningTotal } from "../components/running-total";
+import { ActionButton } from "@/core/ui/action-button";
+
+import { OnboardingMonthHero } from "../components/onboarding-month-hero";
 import { StepScaffold } from "../components/step-scaffold";
 import { SuggestionGrid } from "../components/suggestion-grid";
 import { TransactionDialog } from "../components/transaction-dialog";
 import { TransactionList } from "../components/transaction-list";
-import { totalSavings } from "../onboarding-selectors";
+import {
+  totalCharges,
+  totalIncome,
+  totalSavings,
+} from "../onboarding-selectors";
 import {
   addCustomTransaction,
   goToNextStep,
+  removeCustomTransaction,
   replaceCustomTransaction,
   useOnboardingStore,
 } from "../onboarding-store";
@@ -31,10 +38,17 @@ export function SavingsStep({ onExit }: { onExit: () => void }) {
   return (
     <StepScaffold
       isCtaEnabled
+      hero={
+        <OnboardingMonthHero
+          income={totalIncome(state)}
+          charges={totalCharges(state)}
+          savings={totalSavings(state)}
+          currency={state.currency}
+        />
+      }
       title={t("onboarding.savings.title")}
       subtitle={t("onboarding.savings.subtitle")}
       onContinue={goToNextStep}
-      onSkip={goToNextStep}
       onExit={onExit}
     >
       <SuggestionGrid
@@ -53,16 +67,14 @@ export function SavingsStep({ onExit }: { onExit: () => void }) {
         onEdit={(editing) => setDialog({ editing })}
       />
 
-      <Button icon="plus" onPress={() => setDialog({ editing: null })}>
+      <ActionButton
+        variant="text"
+        icon="plus"
+        onPress={() => setDialog({ editing: null })}
+        style={styles.add}
+      >
         {t("onboarding.savings.add")}
-      </Button>
-
-      <RunningTotal
-        label={t("onboarding.savings.total")}
-        amount={totalSavings(state)}
-        accent="savings"
-        currency={state.currency}
-      />
+      </ActionButton>
 
       {dialog !== null && (
         <TransactionDialog
@@ -75,8 +87,11 @@ export function SavingsStep({ onExit }: { onExit: () => void }) {
               ? addCustomTransaction
               : replaceCustomTransaction
           }
+          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>
   );
 }
+
+const styles = StyleSheet.create({ add: { alignSelf: "flex-start" } });

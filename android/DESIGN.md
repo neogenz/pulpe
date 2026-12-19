@@ -310,6 +310,24 @@ A thing deleted from a page that closes leaves its word on the month under it: `
 hand-drawn tick, the message and a caption (`useRemovedLineNotice`). Only an act the server can take back
 carries an « Annuler » in it.
 
+## Onboarding
+
+The whole flow sits on paper, with no tinted surface behind it. The month comes first: from the charges step on,
+`OnboardingMonthHero` (the figure highlighted, « Disponible à dépenser », the two-tone `MonthSplit` with
+« Charges ») is pinned above the scrolling body and follows every keystroke; a short month turns it ochre and
+drops the highlight. Its absence on the income step is deliberate: there the user types the month's own figure,
+`AmountField variant="display"` (60 dp, flush left, its cents smaller), so the screen has one figure.
+
+The question is Poppins ExtraBold 26 (`stepQuestion`), the last screen's title Poppins Bold 34 (`handoffTitle`).
+The back control is the ink arrow in a paper disc, the progress is flat 5 dp segments (ink reached, `goalTrack`
+to come), the currency a white pill with its chevron (`CurrencyChip`, a `Menu`). The fixed charges are groups of
+bare rows in a `FormCard`, each with a `LineDisc`; the chips under them are `ChoiceChip`s that show their amount
+only while unchosen. A line typed by hand opens the same sheet to add and to edit, its removal a text button
+there, never a cross on the row. The preview is a `LedgerCard` of three block rows, each a way back into its
+step; when the month is short, a `overWash` banner names the block to revisit, with a small secondary pill.
+A refused sign-up is a banner in the destructive wash with the way on (« Me connecter avec cet email ») and the
+e-mail field ringed in the same red. Leaving the flow is a `ConfirmAlert`.
+
 ## Shell
 
 The navigation bar and the top app bars are Paper chrome, configured once in

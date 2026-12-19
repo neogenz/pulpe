@@ -1,6 +1,6 @@
 import { i18n, translate } from "@/core/i18n/i18n";
 
-import { chargeSuggestions, savingSuggestions } from "./suggestions";
+import { chargeSuggestions, lineIcon, savingSuggestions } from "./suggestions";
 
 function localizedSuggestions() {
   const chargeNames = {
@@ -17,13 +17,7 @@ function localizedSuggestions() {
 }
 
 it.each([
-  [
-    "fr",
-    "Courses / alimentation",
-    "Épargne",
-    "3ème pilier",
-    "Épargne retraite",
-  ],
+  ["fr", "Courses", "Épargne", "3e pilier", "Épargne retraite"],
   ["en", "Groceries / food", "Savings", "Third pillar", "Retirement savings"],
   ["de", "Einkauf / Essen", "Sparen", "Säule 3a", "Altersvorsorge"],
   ["it", "Spesa / alimentari", "Risparmio", "Terzo pilastro", "Previdenza"],
@@ -75,4 +69,16 @@ it("keeps suggestion domain values stable across currencies", () => {
     [500, "saving", "fixed", true],
     [587, "saving", "fixed", true],
   ]);
+});
+
+it("gives a line its chip's glyph, and a hand-entered one its kind's", () => {
+  const names = localizedSuggestions();
+  const [groceries] = chargeSuggestions(names.chargeNames);
+  const [savings] = savingSuggestions("CHF", names.savingNames);
+  const own = { ...groceries!, id: "own-line" };
+
+  expect(lineIcon(groceries!)).toBe("basket-outline");
+  expect(lineIcon(savings!)).toBe("piggy-bank-outline");
+  expect(lineIcon(own)).toBe("receipt-text-outline");
+  expect(lineIcon({ ...own, type: "income" })).toBe("cash-plus");
 });
