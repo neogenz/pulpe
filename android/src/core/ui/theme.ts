@@ -153,6 +153,40 @@ export const SHEET_COLORS = {
 } as const;
 
 /**
+ * The forest of the entry screens, from the boards' `.oz`: a vertical fall from
+ * `top` to `bottom` with a pale green glow behind the middle. It is the same in
+ * both schemes, since it is already the dark end of the palette; `soft` is the
+ * text laid on it, `wash` what a secondary control is tinted with.
+ */
+export const ENTRY_COLORS = {
+  top: "#14512A",
+  bottom: "#0E3A1C",
+  glow: "#7EDB83",
+  /** The glow's strength at its centre, as the boards' `rgba(126, 219, 131, 0.20)`. */
+  glowAlpha: 0.2,
+  ink: "#FFFFFF",
+  soft: "#CFE8D6",
+  /** The link on the forest. */
+  link: "#7EDB83",
+  /** A tinted pill or disc on the forest: `rgba(255, 255, 255, 0.12)`. */
+  wash: "rgba(255, 255, 255, 0.12)",
+  rule: "rgba(255, 255, 255, 0.2)",
+  /** The empty track of the welcome ring. */
+  track: "rgba(255, 255, 255, 0.14)",
+  /** The charges arc of the welcome ring, on the forest. */
+  arcCharges: "#E5A33A",
+  /** A white card or pill laid on the forest, and the ink and the grey it carries. */
+  card: "#FFFFFF",
+  cardInk: "#1A1C19",
+  cardSoft: "#4A4540",
+  /** The green disc of a pointed sticker. */
+  pointed: "#006E25",
+  /** The leaf of the logo, and its vein. */
+  leaf: "#7EDB83",
+  vein: "#0E3A1C",
+} as const;
+
+/**
  * The V2 board tokens MD3 has no role for, from `Color+Pulpe.swift`. Green
  * acts, ink reads, ocre says « dépassé »: `accentWash` is the fill of a
  * selected chip or a secondary action, `sunk` a recessed block, `overWash` the
@@ -299,12 +333,13 @@ export const HAND_MARKS = {
 } as const;
 
 /**
- * The only two opacities allowed to dim anything, and neither dims text that
+ * The only three opacities allowed to dim anything, and none dims text that
  * still has to be read: 0.72 laid over a whole card took its metadata to
  * 3.64:1. `pending` is worn for the length of a request, `disabled` by a
- * control with no contrast contract left to keep — M3's own value.
+ * control with no contrast contract left to keep, M3's own value. `faded` is a
+ * pill that cannot be pressed yet, as the entry boards draw it.
  */
-export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
+export const EMPHASIS = { pending: 0.5, disabled: 0.38, faded: 0.45 } as const;
 
 /**
  * The one spring anything that moves rides: `DESIGN.md` asks for soft springs
@@ -404,6 +439,24 @@ export const ALERT = {
 export const ROW = {
   disc: 36,
   minHeight: 56,
+} as const;
+
+/** The code pad as the boards draw it: round keys, the dots above them. */
+export const PIN_PAD = {
+  key: 78,
+  columnGap: 26,
+  rowGap: 16,
+  dot: 14,
+  dotGap: 18,
+  dotBorder: 2,
+} as const;
+
+/** The mark of the entry screens: a leaf, and the disc that holds an icon. */
+export const ENTRY = {
+  disc: 56,
+  /** A sticker of the welcome: its icon disc and its corners. */
+  stickerDisc: 30,
+  stickerRadius: 18,
 } as const;
 
 /**
@@ -672,6 +725,67 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.medium,
     fontSize: 15,
     lineHeight: 18,
+  },
+  /** « Ton mois, prévu d'avance. » on the forest of the welcome. */
+  welcomeTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 36,
+    lineHeight: 38,
+    letterSpacing: -0.6,
+  },
+  /** The name of the app beside its leaf. */
+  brandName: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.4,
+  },
+  /** « Content de te revoir » on the header of the sign-in. */
+  signInTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 30,
+    lineHeight: 34,
+    letterSpacing: -0.6,
+  },
+  /** The figure at the centre of the welcome ring. */
+  ringFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 34,
+    lineHeight: 36,
+    letterSpacing: -1,
+  },
+  /** The figure on a sticker of the welcome. */
+  stickerFigure: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  /** The title of a PIN step, of the recovery and of the greeting. */
+  pinTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+  },
+  /** The title of a screen that says one thing: « Ce lien n'est plus valable ». */
+  noticeTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+  },
+  /** « Ta clé de récupération ». */
+  keyTitle: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 26,
+    lineHeight: 30,
+    letterSpacing: -0.3,
+  },
+  /** A digit of the code pad. */
+  pinKey: {
+    fontFamily: DISPLAY_FAMILY.semiBold,
+    fontSize: 30,
+    lineHeight: 40,
   },
 } as const satisfies Record<string, TextStyle>;
 

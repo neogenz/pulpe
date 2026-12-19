@@ -1,36 +1,35 @@
 {
   "auth": {
     "forgot": {
-      "error": "Qualcosa è andato storto — riprova.",
-      "intro": "Inserisci la tua email per ricevere un link di reimpostazione.",
+      "error": "Qualcosa è andato storto, riprova.",
+      "intro": "Inserisci la tua email. Ti mando un link per scegliere una nuova password.",
       "send": "Invia il link",
       "sending": "Invio in corso",
-      "sentBody": "Se esiste un account con questo indirizzo, riceverai un'email con un link di reimpostazione.",
+      "sentBody": "Se esiste un account per <b>%{email}</b>, riceverai un link per scegliere una nuova password.",
       "sentTitle": "Email inviata",
-      "spam": "Controlla la cartella spam se non la vedi.",
+      "spam": "Niente in arrivo? Controlla la cartella spam.",
       "title": "Password dimenticata",
       "reassurance": "Il tuo PIN e i tuoi importi non cambiano."
     },
     "reset": {
-      "confirmPassword": "Conferma la nuova password",
-      "confirmPlaceholder": "Conferma la tua nuova password",
+      "confirmPassword": "Confermala",
       "doneBody": "Accedi di nuovo con la tua nuova password.",
       "doneTitle": "Password reimpostata",
-      "error": "Qualcosa è andato storto — riprova.",
-      "intro": "Scegli la tua nuova password.",
-      "invalidBody": "Questo link non è più valido. Richiedine uno nuovo dalla schermata di accesso.",
-      "invalidTitle": "Link non valido o scaduto",
-      "minimum": "Almeno %{count} caratteri",
-      "mismatch": "Le password non corrispondono.",
+      "error": "Qualcosa è andato storto, riprova.",
+      "intro": "Scegli la password di <b>%{email}</b>.",
+      "invalidBody": "Un link funziona una sola volta e prima o poi scade. Richiedine uno nuovo, arriva in pochi secondi.",
+      "invalidTitle": "Questo link non è più valido",
+      "mismatch": "Le due password non corrispondono. Riscrivi la seconda.",
       "newPassword": "Nuova password",
-      "passwordRule": "Almeno %{count} caratteri, con una lettera e un numero.",
       "securityBody": "Non è stato possibile confermare la disconnessione sicura. Accedi di nuovo con la tua nuova password.",
       "securityTitle": "Password modificata",
       "submit": "Conferma",
       "submitting": "Reimpostazione in corso",
-      "title": "Reimposta password",
+      "title": "Nuova password",
       "verifying": "Verifica del link in corso",
-      "reassurance": "Il tuo PIN e i tuoi importi non cambiano."
+      "reassurance": "Il tuo PIN e i tuoi importi non cambiano.",
+      "introAnonymous": "Scegli la tua nuova password.",
+      "requestNewLink": "Richiedi un nuovo link"
     },
     "restore": {
       "hint": "Controlla la connessione, poi riprova. I tuoi dati sono rimasti su questo dispositivo.",
@@ -38,11 +37,10 @@
     },
     "signIn": {
       "createAccount": "Crea un account",
-      "emailPlaceholder": "Indirizzo email",
-      "error": "Accesso non riuscito — riprova.",
+      "error": "Accesso non riuscito, riprova.",
       "forgotPassword": "Password dimenticata?",
       "google": "Continua con Google",
-      "googleError": "Accesso con Google non riuscito — riprova.",
+      "googleError": "Accesso con Google non riuscito, riprova.",
       "googlePending": "Accesso in corso…",
       "hidePassword": "Nascondi password",
       "newUser": "Non hai ancora Pulpe?",
@@ -53,7 +51,9 @@
       "submitting": "Accesso in corso",
       "subtitle": "Accedi per ritrovare il tuo budget.",
       "terms": "Termini",
-      "title": "Bentornato"
+      "title": "Bentornato",
+      "email": "Email",
+      "invalidCredentials": "Email o password errata. Controllale, oppure scegli una nuova password."
     }
   },
   "budgets": {
@@ -1618,12 +1618,6 @@
       "title": "Come ti chiami?",
       "note": "piacere"
     },
-    "legal": {
-      "possessive": "i nostri",
-      "possessiveSingular": "la nostra",
-      "privacy": "informativa sulla privacy",
-      "terms": "termini e condizioni"
-    },
     "income": {
       "addIncome": "Aggiungi un'altra entrata",
       "extraIncome": "Redditi aggiuntivi",
@@ -1666,7 +1660,7 @@
       },
       "criterion": "%{label}: %{status}",
       "error": "Impossibile creare l'account, riprova.",
-      "legal": "Creando il tuo account, accetti",
+      "legal": "Creando il tuo account, accetti i nostri <terms>termini e condizioni</terms> e la nostra <privacy>informativa sulla privacy</privacy>.",
       "met": "soddisfatto",
       "missing": "da soddisfare",
       "submit": "Crea il mio account",
@@ -1730,21 +1724,21 @@
     "welcome": {
       "emailSignup": "Registrati con l'email",
       "google": "Continua con Google",
-      "googleError": "Accesso con Google non riuscito — riprova.",
-      "legalPrefix": "Continuando, accetti",
+      "googleError": "Accesso con Google non riuscito, riprova.",
       "signIn": "Ho già un account",
-      "subtitle": "Il tuo budget è pronto in 2 minuti",
+      "subtitle": "Il tuo budget è pronto in 2 minuti.",
       "title": "Il tuo mese, previsto in anticipo.",
       "stickers": {
-        "charges": "Spese",
-        "savings": "Risparmio",
-        "salary": "Stipendio"
-      }
+        "rent": "Affitto",
+        "merchant": "Migros",
+        "pointed": "spuntato",
+        "encrypted": "Importi cifrati"
+      },
+      "legal": "Continuando, accetti i nostri <terms>termini di utilizzo</terms> e confermi di aver letto la nostra <privacy>informativa sulla privacy</privacy>."
     },
     "resumed": "Riprendo da dove ti eri fermato.",
     "ring": {
-      "available": "Disponibile",
-      "missing": "Mancano"
+      "available": "Disponibile"
     },
     "hero": {
       "charges": "Spese fisse"
@@ -1930,10 +1924,12 @@
       "verifyRecoveryAction": "Verifica",
       "verifyRecoveryDescription": "Controlla la chiave che hai annotato senza sostituirla",
       "verifyRecoveryRow": "Verifica la mia chiave",
-      "verifyRecoverySubtitle": "Inserisci la chiave che hai annotato. Rimarrà valida dopo la verifica.",
-      "verifyRecoveryTitle": "Verifica la mia chiave di recupero",
+      "verifyRecoverySubtitle": "Scrivi la chiave come l'hai annotata, per assicurarti che funzioni prima di averne bisogno.",
+      "verifyRecoveryTitle": "Verifica la mia chiave",
       "verifyRecoveryValid": "Questa chiave è valida per il tuo account.",
-      "title": "Sicurezza"
+      "title": "Sicurezza",
+      "verifyRecoveryHint": "Trattini facoltativi. Serve solo a questa verifica: non la salvo.",
+      "verifyRecoveryReady": "%{count} caratteri su %{total}, puoi verificare."
     },
     "tags": {
       "add": "Aggiungi",
@@ -2206,7 +2202,6 @@
   "vault": {
     "confirmPin": "Conferma il tuo codice",
     "error": "Impossibile accedere ai tuoi dati protetti — riprova.",
-    "pinLength": "%{count} cifre",
     "pinMismatch": "I codici non corrispondono",
     "pinProgress": "Cifre inserite: %{filled} su %{total}",
     "notice": {
@@ -2215,41 +2210,52 @@
       "copiedA11y": "Chiave copiata",
       "copy": "Copia la chiave",
       "copyA11y": "Copia la chiave di recupero",
-      "mintedBody": "Annota questa chiave in un luogo sicuro. Ti permetterà di recuperare l'accesso ai dati se dimentichi il codice PIN.",
+      "mintedBody": "Se dimentichi il tuo codice, questa chiave è l'unico modo per ritrovare i tuoi importi. Annotala su carta o nel tuo gestore di password.",
       "mintFailedBody": "Il recupero è riuscito, ma non è stato possibile generare una nuova chiave di recupero. Puoi crearne una nelle impostazioni.",
       "understood": "Ho capito",
-      "warning": "Senza questa chiave e il codice PIN, i tuoi dati finanziari diventeranno definitivamente inaccessibili.",
-      "clipboardClears": "La copia si cancella dopo 2 minuti."
+      "warning": "Senza questa chiave e senza il tuo codice, i tuoi importi restano illeggibili per sempre. Non posso recuperarli per te.",
+      "clipboardClears": "La copia si cancella dopo 2 minuti.",
+      "title": "La tua chiave di recupero"
     },
     "recovery": {
       "invalidCharacters": "La chiave contiene caratteri non validi",
       "lostKey": "Non hai più la tua chiave?",
-      "newPin": "Nuovo codice",
       "notConfigured": "Nessuna chiave di recupero è configurata per questo account.",
       "placeholder": "XXXX-XXXX-XXXX-…",
       "rejected": "Questa chiave di recupero non è valida.",
-      "subtitle": "Inserisci la chiave salvata quando hai configurato il codice",
-      "title": "Chiave di recupero"
+      "subtitle": "Inserisci la chiave di recupero annotata quando hai creato il codice. Poi sceglierai un nuovo codice e i tuoi importi saranno ricifrati con quello.",
+      "title": "Codice dimenticato?",
+      "field": "Chiave di recupero",
+      "count": {
+        "one": "%{count} carattere su %{total}. Trattini facoltativi.",
+        "other": "%{count} caratteri su %{total}. Trattini facoltativi."
+      },
+      "stepsTitle": "I passaggi",
+      "steps": {
+        "key": "La tua chiave di recupero",
+        "pin": "Nuovo codice, due volte",
+        "newKey": "Nuova chiave da annotare"
+      }
     },
-    "repeatPin": "Inseriscilo una seconda volta",
+    "repeatPin": "Inseriscilo una seconda volta.",
     "setup": {
-      "title": "Crea il tuo codice a %{count} cifre",
-      "subtitle": "Proteggerà i tuoi importi.",
-      "confirmHint": "Inserisci di nuovo le %{count} cifre che hai appena scelto.",
+      "title": "Scegli il tuo PIN",
+      "subtitle": "%{count} cifre. I tuoi importi sono cifrati con questo codice e io non lo conosco: scegline uno che ricorderai.",
       "mismatch": "Questo codice è diverso dal primo. Riprova.",
-      "changeCode": "Modifica il mio codice",
-      "step": "Passaggio %{current} di %{total}"
+      "changeCode": "Torna al passaggio 1",
+      "step": "Passaggio %{current} di %{total}",
+      "next": "Poi ti do la tua chiave di recupero."
     },
     "unlock": {
       "biometric": "Sblocca con la biometria",
-      "forgot": "Codice dimenticato?",
+      "forgot": "PIN dimenticato?",
       "subtitle": "Inserisci il tuo codice per aprire il tuo budget.",
       "greeting": "Ciao, %{name}",
       "greetingAnonymous": "Ciao"
     },
     "offline": "Errore di connessione, riprova",
     "tooManyAttempts": "Troppi tentativi, aspetta un momento",
-    "wrongPin": "Questo codice non sembra corretto"
+    "wrongPin": "Questo codice non sembra corretto. Riprova."
   },
   "vocabulary": {
     "kind": {

@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { ACTION_HEIGHT, RADIUS } from "@/core/ui/theme";
+import { ACTION_HEIGHT, EMPHASIS, RADIUS } from "@/core/ui/theme";
 
 type PaperButtonProps = ComponentProps<typeof Button>;
 
@@ -39,6 +39,12 @@ export function ActionButton({
   const financial = useFinancialColors();
   const wash = useV2Colors();
 
+  // The boards fade a pill that cannot be pressed yet instead of greying it:
+  // the same green at 45%, its label still white.
+  const fades =
+    rest.disabled === true &&
+    (variant === "primary" || variant === "secondary");
+
   const look = {
     primary: {
       buttonColor: theme.colors.primary,
@@ -58,7 +64,11 @@ export function ActionButton({
       mode={variant === "text" ? "text" : "contained"}
       buttonColor={look.buttonColor}
       textColor={rest.textColor ?? look.textColor}
-      style={[styles.pill, style]}
+      style={[
+        styles.pill,
+        fades && { backgroundColor: look.buttonColor, opacity: EMPHASIS.faded },
+        style,
+      ]}
       contentStyle={[
         {
           minHeight:
@@ -69,6 +79,7 @@ export function ActionButton({
       labelStyle={[
         styles.label,
         size === "small" && styles.smallLabel,
+        fades && { color: rest.textColor ?? look.textColor },
         labelStyle,
       ]}
     />

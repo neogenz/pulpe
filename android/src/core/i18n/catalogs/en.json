@@ -1,36 +1,35 @@
 {
   "auth": {
     "forgot": {
-      "error": "Something went wrong — try again.",
-      "intro": "Enter your email to receive a password reset link.",
+      "error": "Something went wrong, try again.",
+      "intro": "Enter your email. I'll send you a link to choose a new password.",
       "send": "Send link",
       "sending": "Sending",
-      "sentBody": "If an account exists for this address, you will receive an email with a reset link.",
+      "sentBody": "If an account exists for <b>%{email}</b>, you will receive a link to choose a new password.",
       "sentTitle": "Email sent",
-      "spam": "Check your spam folder if you don't see it.",
+      "spam": "Nothing yet? Check your spam folder.",
       "title": "Forgot password",
       "reassurance": "Your PIN and your amounts don't change."
     },
     "reset": {
-      "confirmPassword": "Confirm new password",
-      "confirmPlaceholder": "Confirm your new password",
+      "confirmPassword": "Confirm it",
       "doneBody": "Sign in again with your new password.",
       "doneTitle": "Password reset",
-      "error": "Something went wrong — try again.",
-      "intro": "Choose your new password.",
-      "invalidBody": "This link is no longer valid. Request a new one from the sign-in screen.",
-      "invalidTitle": "Invalid or expired link",
-      "minimum": "%{count} characters minimum",
-      "mismatch": "The passwords do not match.",
+      "error": "Something went wrong, try again.",
+      "intro": "Choose the password for <b>%{email}</b>.",
+      "invalidBody": "A link works only once and eventually expires. Request a new one, it arrives in a few seconds.",
+      "invalidTitle": "This link is no longer valid",
+      "mismatch": "The two passwords don't match. Retype the second one.",
       "newPassword": "New password",
-      "passwordRule": "%{count} characters minimum, with at least one letter and one number.",
       "securityBody": "The secure sign-out could not be confirmed. Sign in again with your new password.",
       "securityTitle": "Password changed",
       "submit": "Confirm",
       "submitting": "Resetting password",
-      "title": "Reset password",
+      "title": "New password",
       "verifying": "Verifying link",
-      "reassurance": "Your PIN and your amounts don't change."
+      "reassurance": "Your PIN and your amounts don't change.",
+      "introAnonymous": "Choose your new password.",
+      "requestNewLink": "Request a new link"
     },
     "restore": {
       "hint": "Check your connection, then try again. Your data stayed on this device.",
@@ -38,11 +37,10 @@
     },
     "signIn": {
       "createAccount": "Create an account",
-      "emailPlaceholder": "Email address",
-      "error": "Unable to sign in — try again.",
+      "error": "Unable to sign in, try again.",
       "forgotPassword": "Forgot password?",
       "google": "Continue with Google",
-      "googleError": "Unable to sign in with Google — try again.",
+      "googleError": "Unable to sign in with Google, try again.",
       "googlePending": "Signing in…",
       "hidePassword": "Hide password",
       "newUser": "New to Pulpe?",
@@ -53,7 +51,9 @@
       "submitting": "Signing in",
       "subtitle": "Log in to get your budget back.",
       "terms": "Terms",
-      "title": "Welcome back"
+      "title": "Welcome back",
+      "email": "Email",
+      "invalidCredentials": "Incorrect email or password. Check them, or choose a new password."
     }
   },
   "budgets": {
@@ -1618,12 +1618,6 @@
       "title": "What's your name?",
       "note": "nice to meet you"
     },
-    "legal": {
-      "possessive": "our",
-      "possessiveSingular": "our",
-      "privacy": "privacy policy",
-      "terms": "terms and conditions"
-    },
     "income": {
       "addIncome": "Add another income",
       "extraIncome": "Additional income",
@@ -1666,7 +1660,7 @@
       },
       "criterion": "%{label}: %{status}",
       "error": "Couldn't create the account, try again.",
-      "legal": "By creating your account, you accept",
+      "legal": "By creating your account, you accept our <terms>terms and conditions</terms> and our <privacy>privacy policy</privacy>.",
       "met": "met",
       "missing": "not met",
       "submit": "Create my account",
@@ -1730,21 +1724,21 @@
     "welcome": {
       "emailSignup": "Sign up with email",
       "google": "Continue with Google",
-      "googleError": "Unable to sign in with Google — try again.",
-      "legalPrefix": "By continuing, you accept",
+      "googleError": "Unable to sign in with Google, try again.",
       "signIn": "I already have an account",
-      "subtitle": "Your budget is ready in 2 minutes",
+      "subtitle": "Your budget is ready in 2 minutes.",
       "title": "Your month, planned ahead.",
       "stickers": {
-        "charges": "Charges",
-        "savings": "Savings",
-        "salary": "Salary"
-      }
+        "rent": "Rent",
+        "merchant": "Migros",
+        "pointed": "checked",
+        "encrypted": "Encrypted amounts"
+      },
+      "legal": "By continuing, you accept our <terms>terms of use</terms> and confirm you have read our <privacy>privacy policy</privacy>."
     },
     "resumed": "Picking up where you left off.",
     "ring": {
-      "available": "Available",
-      "missing": "Missing"
+      "available": "Available"
     },
     "hero": {
       "charges": "Fixed costs"
@@ -1930,10 +1924,12 @@
       "verifyRecoveryAction": "Verify",
       "verifyRecoveryDescription": "Check the key you wrote down without replacing it",
       "verifyRecoveryRow": "Verify my key",
-      "verifyRecoverySubtitle": "Enter the key you wrote down. It remains valid after verification.",
-      "verifyRecoveryTitle": "Verify my recovery key",
+      "verifyRecoverySubtitle": "Type your key as you wrote it down, to make sure it works before you need it.",
+      "verifyRecoveryTitle": "Verify my key",
       "verifyRecoveryValid": "This key is valid for your account.",
-      "title": "Security"
+      "title": "Security",
+      "verifyRecoveryHint": "Dashes optional. It is only used for this check: I don't save it.",
+      "verifyRecoveryReady": "%{count} of %{total} characters, you can verify."
     },
     "tags": {
       "add": "Add",
@@ -2206,7 +2202,6 @@
   "vault": {
     "confirmPin": "Confirm your code",
     "error": "Unable to access your secure data — try again.",
-    "pinLength": "%{count} digits",
     "pinMismatch": "The codes do not match",
     "pinProgress": "Digits entered: %{filled} of %{total}",
     "notice": {
@@ -2215,41 +2210,52 @@
       "copiedA11y": "Key copied",
       "copy": "Copy the key",
       "copyA11y": "Copy the recovery key",
-      "mintedBody": "Write this key down somewhere safe. It will let you regain access to your data if you forget your PIN.",
+      "mintedBody": "If you forget your code, this key is the only way to get your amounts back. Write it on paper or in your password manager.",
       "mintFailedBody": "Recovery succeeded, but a new recovery key could not be generated. You can create one in settings.",
       "understood": "I understand",
-      "warning": "Without this key and your PIN, your financial data will become permanently inaccessible.",
-      "clipboardClears": "The copy is erased after 2 minutes."
+      "warning": "Without this key and your code, your amounts stay unreadable for good. I can't recover them for you.",
+      "clipboardClears": "The copy is erased after 2 minutes.",
+      "title": "Your recovery key"
     },
     "recovery": {
       "invalidCharacters": "Your key contains invalid characters",
       "lostKey": "Lost your key?",
-      "newPin": "New code",
       "notConfigured": "No recovery key is configured for this account.",
       "placeholder": "XXXX-XXXX-XXXX-…",
       "rejected": "This recovery key is not valid.",
-      "subtitle": "Enter the key you saved when setting up your code",
-      "title": "Recovery key"
+      "subtitle": "Enter the recovery key you wrote down when you created your code. You'll then choose a new code, and your amounts will be re-encrypted with it.",
+      "title": "Forgot your code?",
+      "field": "Recovery key",
+      "count": {
+        "one": "%{count} of %{total} characters. Dashes optional.",
+        "other": "%{count} of %{total} characters. Dashes optional."
+      },
+      "stepsTitle": "The steps",
+      "steps": {
+        "key": "Your recovery key",
+        "pin": "New code, twice",
+        "newKey": "New key to write down"
+      }
     },
-    "repeatPin": "Enter it one more time",
+    "repeatPin": "Enter it a second time.",
     "setup": {
-      "title": "Create your %{count}-digit code",
-      "subtitle": "It will protect your amounts.",
-      "confirmHint": "Enter the %{count} digits you just chose again.",
+      "title": "Choose your PIN",
+      "subtitle": "%{count} digits. Your amounts are encrypted with this code, and I don't know it: choose one you'll remember.",
       "mismatch": "This code is different from the first. Try again.",
-      "changeCode": "Change my code",
-      "step": "Step %{current} of %{total}"
+      "changeCode": "Back to step 1",
+      "step": "Step %{current} of %{total}",
+      "next": "Next, I'll give you your recovery key."
     },
     "unlock": {
       "biometric": "Unlock with biometrics",
-      "forgot": "Forgot your code?",
+      "forgot": "Forgot your PIN?",
       "subtitle": "Enter your code to open your budget.",
       "greeting": "Hello, %{name}",
       "greetingAnonymous": "Hello"
     },
     "offline": "Connection error, try again",
     "tooManyAttempts": "Too many attempts, wait a moment",
-    "wrongPin": "That code doesn't look right"
+    "wrongPin": "That code doesn't look right. Try again."
   },
   "vocabulary": {
     "kind": {

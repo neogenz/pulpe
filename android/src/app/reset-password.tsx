@@ -1,18 +1,16 @@
 import { useLinkingURL } from "expo-linking";
 import { Redirect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, ScrollView, StyleSheet, View } from "react-native";
 import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Text,
-  TextInput,
-  useTheme,
-} from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
-
-import { ScreenAppBar } from "@/core/ui/screen-app-bar";
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, IconButton, useTheme } from "react-native-paper";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   beginPasswordRecovery,
@@ -21,13 +19,21 @@ import {
 } from "@/core/auth/password-recovery";
 import {
   isAcceptablePassword,
+  PASSWORD_CRITERIA,
   PASSWORD_MIN_LENGTH,
 } from "@/core/auth/password-rules";
+import { preferSignIn } from "@/core/navigation/landing-preference";
 import { endRecoverySession, useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { EntryDisc } from "@/core/ui/entry-disc";
+import { EntryError } from "@/core/ui/entry-error";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
-import { SPACING } from "@/core/ui/theme";
-import { FieldError } from "@/core/ui/field-error";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { SheetPageHeader } from "@/core/ui/sheet-page-header";
+import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
+import { splitTagged, stripTags } from "@/core/ui/tagged-text";
+import { BRAND_TYPE, ICON_SIZE, SHEET, SPACING } from "@/core/ui/theme";
 
 type Phase =
   | { kind: "preparing" }
@@ -56,6 +62,7 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const url = useLinkingURL();
   const keyboardHeight = useKeyboardHeight();
+  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const status = useSessionStore((state) => state.status);
   const [phase, setPhase] = useState<Phase>({ kind: "preparing" });
@@ -158,30 +165,36 @@ export default function ResetPasswordScreen() {
     }
   };
 
+  // A link that is no good sends the user back where they can ask for another.
+  const requestNewLink = () => {
+    preferSignIn();
+    router.replace("/sign-in");
+    router.push("/forgot-password");
+  };
+
   return (
-    <SafeAreaView
-      edges={["bottom"]}
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
-      <ScreenAppBar>
-        <Appbar.Content title={t("auth.reset.title")} />
-        <Appbar.Action
-          icon="close"
-          accessibilityLabel={t("common.close")}
-          onPress={() => void leave()}
-        />
-      </ScreenAppBar>
+    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+      <SheetPageHeader
+        title={t("auth.reset.title")}
+        closeLabel={t("common.close")}
+        onClose={() => void leave()}
+      />
 
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: SPACING.lg + keyboardHeight },
+          {
+            paddingBottom: Math.max(insets.bottom, SPACING.md) + keyboardHeight,
+          },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         {phase.kind === "preparing" && <PreparingState />}
         {phase.kind === "invalid" && (
-          <InvalidState onLeave={() => void leave()} />
+          <InvalidState
+            onRequest={requestNewLink}
+            onLeave={() => void leave()}
+          />
         )}
         {phase.kind === "form" && <PasswordForm onSubmit={complete} />}
         {phase.kind === "securityError" && (
@@ -189,68 +202,111 @@ export default function ResetPasswordScreen() {
         )}
         {phase.kind === "done" && <DoneState onLeave={() => void leave()} />}
       </ScrollView>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+/** The disc, the title and the sentence the states of this screen share; its actions follow. */
+function StateLayout({
+  disc,
+  title,
+  body,
+  children,
+}: {
+  disc: ReactNode;
+  title: string;
+  body?: string;
+  children?: ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.state}>
+      <View style={styles.stateBody}>
+        {disc}
+        <Text
+          accessibilityRole="header"
+          style={[
+            BRAND_TYPE.noticeTitle,
+            styles.centred,
+            { color: theme.colors.onSurface },
+          ]}
+        >
+          {title}
+        </Text>
+        {body !== undefined && (
+          <Text
+            style={[styles.stateText, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {body}
+          </Text>
+        )}
+      </View>
+      <View style={styles.actions}>{children}</View>
+    </View>
   );
 }
 
 function SecurityErrorState({ onLeave }: { onLeave: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.centered}>
-      <Text variant="titleLarge" style={styles.title}>
-        {t("auth.reset.securityTitle")}
-      </Text>
-      <Text variant="bodyMedium" style={styles.title}>
-        {t("auth.reset.securityBody")}
-      </Text>
-      <Button mode="contained" onPress={onLeave}>
-        {t("common.backToSignIn")}
-      </Button>
-    </View>
+    <StateLayout
+      disc={<EntryDisc icon="alert-outline" tone="ochre" size={64} />}
+      title={t("auth.reset.securityTitle")}
+      body={t("auth.reset.securityBody")}
+    >
+      <ActionButton onPress={onLeave}>{t("common.backToSignIn")}</ActionButton>
+    </StateLayout>
   );
 }
 
 function PreparingState() {
   const { t } = useTranslation();
   return (
-    <View style={styles.centered}>
-      <ActivityIndicator accessibilityLabel={t("auth.reset.verifying")} />
-      <Text variant="bodyMedium">{t("auth.reset.verifying")}</Text>
-    </View>
+    <StateLayout
+      disc={
+        <EntryDisc size={64}>
+          <ActivityIndicator accessibilityLabel={t("auth.reset.verifying")} />
+        </EntryDisc>
+      }
+      title={t("auth.reset.verifying")}
+    />
   );
 }
 
-function InvalidState({ onLeave }: { onLeave: () => void }) {
+function InvalidState({
+  onRequest,
+  onLeave,
+}: {
+  onRequest: () => void;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation();
   return (
-    <View style={styles.centered}>
-      <Text variant="titleLarge" style={styles.title}>
-        {t("auth.reset.invalidTitle")}
-      </Text>
-      <Text variant="bodyMedium" style={styles.title}>
-        {t("auth.reset.invalidBody")}
-      </Text>
-      <Button mode="contained" onPress={onLeave}>
+    <StateLayout
+      disc={<EntryDisc icon="link-variant" tone="ochre" size={64} />}
+      title={t("auth.reset.invalidTitle")}
+      body={t("auth.reset.invalidBody")}
+    >
+      <ActionButton onPress={onRequest}>
+        {t("auth.reset.requestNewLink")}
+      </ActionButton>
+      <ActionButton variant="text" onPress={onLeave}>
         {t("common.backToSignIn")}
-      </Button>
-    </View>
+      </ActionButton>
+    </StateLayout>
   );
 }
 
 function DoneState({ onLeave }: { onLeave: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={styles.centered}>
-      <Text variant="titleLarge" style={styles.title}>
-        {t("auth.reset.doneTitle")}
-      </Text>
-      <Text variant="bodyMedium" style={styles.title}>
-        {t("auth.reset.doneBody")}
-      </Text>
-      <Button mode="contained" onPress={onLeave}>
-        {t("common.backToSignIn")}
-      </Button>
-    </View>
+    <StateLayout
+      disc={<EntryDisc icon="check" size={64} />}
+      title={t("auth.reset.doneTitle")}
+      body={t("auth.reset.doneBody")}
+    >
+      <ActionButton onPress={onLeave}>{t("common.backToSignIn")}</ActionButton>
+    </StateLayout>
   );
 }
 
@@ -259,87 +315,202 @@ function PasswordForm({
 }: {
   onSubmit: (password: string) => Promise<void>;
 }) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
+  const email = useSessionStore((state) => state.user?.email);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function submit() {
-    if (!isAcceptablePassword(password)) {
-      setErrorMessage(
-        t("auth.reset.passwordRule", { count: PASSWORD_MIN_LENGTH }),
-      );
-      return;
-    }
-    if (password !== confirmation) {
-      setErrorMessage(t("auth.reset.mismatch"));
-      return;
-    }
+  // Said once the second field is as long as the first, not at its first
+  // letter: a half-typed confirmation is not a mismatch yet.
+  const isMismatch =
+    confirmation.length >= password.length &&
+    confirmation.length > 0 &&
+    confirmation !== password;
+  const canSubmit = isAcceptablePassword(password) && confirmation === password;
+  const intro = t(
+    email === undefined ? "auth.reset.introAnonymous" : "auth.reset.intro",
+    { email },
+  );
 
+  async function submit() {
     setIsSubmitting(true);
-    setErrorMessage(null);
+    setHasFailed(false);
     try {
       await onSubmit(password);
     } catch {
-      setErrorMessage(t("auth.reset.error"));
+      setHasFailed(true);
       setIsSubmitting(false);
     }
   }
 
   return (
-    <>
-      <Text variant="bodyMedium">{t("auth.reset.intro")}</Text>
-      <Text variant="bodyMedium">{t("auth.reset.reassurance")}</Text>
-
-      <TextInput
-        mode="outlined"
-        label={t("auth.reset.newPassword")}
-        placeholder={t("auth.reset.minimum", { count: PASSWORD_MIN_LENGTH })}
-        value={password}
-        onChangeText={setPassword}
-        autoCapitalize="none"
-        autoComplete="new-password"
-        secureTextEntry
-        disabled={isSubmitting}
-      />
-      <TextInput
-        mode="outlined"
-        label={t("auth.reset.confirmPassword")}
-        placeholder={t("auth.reset.confirmPlaceholder")}
-        value={confirmation}
-        onChangeText={setConfirmation}
-        autoCapitalize="none"
-        autoComplete="new-password"
-        secureTextEntry
-        disabled={isSubmitting}
-      />
-
-      {errorMessage !== null && <FieldError visible>{errorMessage}</FieldError>}
-
-      <Button
-        mode="contained"
-        loading={isSubmitting}
-        disabled={isSubmitting || password.length === 0}
-        onPress={() => void submit()}
-        accessibilityLabel={
-          isSubmitting ? t("auth.reset.submitting") : undefined
-        }
+    <View style={styles.form}>
+      <Text
+        accessibilityLabel={stripTags(intro)}
+        style={[
+          styles.stateText,
+          styles.left,
+          { color: theme.colors.onSurfaceVariant },
+        ]}
       >
-        {t("auth.reset.submit")}
-      </Button>
-    </>
+        {splitTagged(intro).map((part, index) =>
+          part.tag === "b" ? (
+            <Text
+              key={index}
+              style={[styles.strong, { color: theme.colors.onSurface }]}
+            >
+              {part.text}
+            </Text>
+          ) : (
+            part.text
+          ),
+        )}{" "}
+        {t("auth.reset.reassurance")}
+      </Text>
+
+      <View style={styles.field}>
+        <SheetLabel>{t("auth.reset.newPassword")}</SheetLabel>
+        <SheetTextField
+          testID="reset-password"
+          label={t("auth.reset.newPassword")}
+          value={password}
+          onChangeText={setPassword}
+          autoCapitalize="none"
+          autoComplete="new-password"
+          secureTextEntry={!isPasswordVisible}
+          editable={!isSubmitting}
+          trailing={
+            <IconButton
+              icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
+              size={ICON_SIZE.md - 2}
+              iconColor={theme.colors.onSurfaceVariant}
+              style={styles.eye}
+              onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+              accessibilityLabel={
+                isPasswordVisible
+                  ? t("auth.signIn.hidePassword")
+                  : t("auth.signIn.showPassword")
+              }
+            />
+          }
+        />
+        <View style={styles.criteria}>
+          {PASSWORD_CRITERIA.map((criterion) => {
+            const isMet = criterion.isMet(password);
+            const label = t(
+              `onboarding.registration.criteria.${criterion.key}`,
+              {
+                count: PASSWORD_MIN_LENGTH,
+              },
+            );
+            const status = t(
+              `onboarding.registration.${isMet ? "met" : "missing"}`,
+            );
+            return (
+              <View
+                key={criterion.key}
+                accessible
+                accessibilityLabel={t("onboarding.registration.criterion", {
+                  label,
+                  status,
+                })}
+                style={styles.criterion}
+              >
+                <MaterialCommunityIcons
+                  name={isMet ? "check" : "circle-small"}
+                  size={ICON_SIZE.sm}
+                  color={isMet ? v2.accentInk : v2.ink3}
+                />
+                <Text
+                  style={[
+                    styles.criterionText,
+                    {
+                      color: isMet
+                        ? v2.accentInk
+                        : theme.colors.onSurfaceVariant,
+                    },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.field}>
+        <SheetLabel>{t("auth.reset.confirmPassword")}</SheetLabel>
+        <SheetTextField
+          testID="reset-password-confirm"
+          label={t("auth.reset.confirmPassword")}
+          value={confirmation}
+          onChangeText={setConfirmation}
+          autoCapitalize="none"
+          autoComplete="new-password"
+          secureTextEntry={!isPasswordVisible}
+          editable={!isSubmitting}
+          isInvalid={isMismatch}
+        />
+        {isMismatch && <EntryError>{t("auth.reset.mismatch")}</EntryError>}
+      </View>
+
+      {hasFailed && <EntryError>{t("auth.reset.error")}</EntryError>}
+
+      <View style={styles.submit}>
+        <ActionButton
+          loading={isSubmitting}
+          disabled={isSubmitting || !canSubmit}
+          onPress={() => void submit()}
+          accessibilityLabel={
+            isSubmitting ? t("auth.reset.submitting") : undefined
+          }
+        >
+          {t("auth.reset.submit")}
+        </ActionButton>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, padding: SPACING.lg, gap: SPACING.md },
-  centered: {
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
+  },
+  state: { flex: 1 },
+  stateBody: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: SPACING.md,
+    gap: SPACING.md - 2,
+    paddingHorizontal: SPACING.sm + SPACING.xs,
   },
-  title: { textAlign: "center" },
+  stateText: { fontSize: 16, lineHeight: 23, textAlign: "center" },
+  left: { textAlign: "left" },
+  centred: { textAlign: "center" },
+  strong: { fontWeight: "600" },
+  actions: { gap: SPACING.xs },
+  form: { flex: 1, gap: SHEET.gap },
+  field: { gap: SPACING.xs + SPACING.xxs },
+  eye: { margin: 0 },
+  criteria: {
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.xs,
+    paddingTop: SPACING.xs,
+  },
+  criterion: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm - 2,
+  },
+  criterionText: { fontSize: 14, lineHeight: 19 },
+  submit: { marginTop: "auto", paddingTop: SPACING.md },
 });

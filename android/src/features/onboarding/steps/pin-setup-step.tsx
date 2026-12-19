@@ -1,6 +1,8 @@
-import { Button } from "react-native-paper";
+import { Text } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { PIN_LENGTH, PinPad } from "@/ui/pin-pad";
 import { PinScreen } from "@/ui/pin-screen";
 import { usePinCeremony } from "@/ui/use-pin-ceremony";
@@ -16,6 +18,7 @@ import { submitOnboarding } from "../onboarding-submission";
  * would drop the user into a screen with no way back to the preview.
  */
 export function PinSetupStep() {
+  const theme = useTheme();
   const { t } = useTranslation();
   const { pin, setPin, errorMessage, isBusy, isConfirming, restart } =
     usePinCeremony(() => {
@@ -31,25 +34,33 @@ export function PinSetupStep() {
         current: isConfirming ? 2 : 1,
         total: 2,
       })}
-      title={t(isConfirming ? "vault.confirmPin" : "vault.setup.title", {
-        count: PIN_LENGTH,
-      })}
+      title={t(isConfirming ? "vault.confirmPin" : "vault.setup.title")}
       subtitle={
         isConfirming
-          ? t("vault.setup.confirmHint", { count: PIN_LENGTH })
+          ? t("vault.repeatPin")
           : t("vault.setup.subtitle", { count: PIN_LENGTH })
       }
+      topAction={{
+        label: t("onboarding.pin.back"),
+        isDisabled: isBusy,
+        onPress: () => goToPreviousStep(),
+      }}
       footer={
-        <>
-          {isConfirming && (
-            <Button disabled={isBusy} onPress={restart}>
-              {t("vault.setup.changeCode")}
-            </Button>
-          )}
-          <Button disabled={isBusy} onPress={() => goToPreviousStep()}>
-            {t("onboarding.pin.back")}
-          </Button>
-        </>
+        isConfirming ? (
+          <ActionButton variant="text" disabled={isBusy} onPress={restart}>
+            {t("vault.setup.changeCode")}
+          </ActionButton>
+        ) : (
+          <Text
+            style={{
+              color: theme.colors.onSurfaceVariant,
+              fontSize: 13,
+              lineHeight: 18,
+            }}
+          >
+            {t("vault.setup.next")}
+          </Text>
+        )
       }
     >
       <PinPad

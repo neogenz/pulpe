@@ -1,14 +1,16 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Link } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
-import { Button, useTheme } from "react-native-paper";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { sessionFirstName } from "@/core/auth/session-first-name";
 import { useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { useRipple } from "@/core/ui/ripple";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { RADIUS, SPACING } from "@/core/ui/theme";
 import {
   unlockVaultWithBiometrics,
   unlockVaultWithPin,
@@ -20,6 +22,7 @@ import { usePinEntry } from "@/ui/use-pin-entry";
 
 export default function VaultUnlockScreen() {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const ripple = useRipple();
   const { t } = useTranslation();
   const isBiometricAvailable = useVaultStore(
@@ -66,15 +69,28 @@ export default function VaultUnlockScreen() {
           : t("vault.unlock.greeting", { name: firstName })
       }
       subtitle={t("vault.unlock.subtitle")}
+      mark={
+        firstName === null ? undefined : (
+          <View
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.avatar, { backgroundColor: v2.accentWash }]}
+          >
+            <Text style={[styles.initial, { color: v2.accentInk }]}>
+              {firstName.charAt(0).toLocaleUpperCase()}
+            </Text>
+          </View>
+        )
+      }
+      topAction={{
+        label: t("common.signOut"),
+        onPress: () => void signOut().catch(() => undefined),
+      }}
       footer={
-        <>
-          <Link href="/vault-recover" asChild>
-            <Button>{t("vault.unlock.forgot")}</Button>
-          </Link>
-          <Button onPress={() => void signOut().catch(() => undefined)}>
-            {t("common.signOut")}
-          </Button>
-        </>
+        <Link href="/vault-recover" asChild>
+          <ActionButton variant="text" size="small">
+            {t("vault.unlock.forgot")}
+          </ActionButton>
+        </Link>
       }
     >
       <PinPad
@@ -92,9 +108,10 @@ export default function VaultUnlockScreen() {
               style={styles.biometric}
             >
               <MaterialCommunityIcons
-                // Android picks the sensor, so the icon must not promise one.
-                name="account-lock-open-outline"
-                size={ICON_SIZE.xl}
+                // The sensor Android reaches for first, drawn as a fingerprint
+                // where the boards draw Face ID.
+                name="fingerprint"
+                size={BIOMETRIC_GLYPH}
                 color={theme.colors.primary}
               />
             </Pressable>
@@ -105,7 +122,19 @@ export default function VaultUnlockScreen() {
   );
 }
 
+const BIOMETRIC_GLYPH = 30;
+const AVATAR = 64;
+
 const styles = StyleSheet.create({
+  avatar: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: AVATAR / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: SPACING.sm,
+  },
+  initial: { fontSize: 24, lineHeight: 32, fontWeight: "700" },
   biometric: {
     flex: 1,
     width: "100%",

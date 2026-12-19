@@ -53,6 +53,10 @@ jest.mock("@shopify/react-native-skia", () => {
     Canvas: (props) => createElement(View, { style: props.style }),
     Group: Nothing,
     Path: Nothing,
+    Rect: Nothing,
+    LinearGradient: Nothing,
+    RadialGradient: Nothing,
+    vec: (x, y) => ({ x, y }),
     Skia: {
       Path: {
         MakeFromSVGString: (svg) => ({ svg }),

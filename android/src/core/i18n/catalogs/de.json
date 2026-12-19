@@ -1,36 +1,35 @@
 {
   "auth": {
     "forgot": {
-      "error": "Etwas ist schiefgelaufen — versuche es erneut.",
-      "intro": "Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen zu erhalten.",
+      "error": "Etwas ist schiefgelaufen, versuche es erneut.",
+      "intro": "Gib deine E-Mail ein. Ich schicke dir einen Link, um ein neues Passwort zu wählen.",
       "send": "Link senden",
       "sending": "Wird gesendet",
-      "sentBody": "Falls ein Konto mit dieser Adresse existiert, erhältst du eine E-Mail mit einem Link zum Zurücksetzen.",
+      "sentBody": "Falls ein Konto für <b>%{email}</b> existiert, erhältst du einen Link, um ein neues Passwort zu wählen.",
       "sentTitle": "E-Mail gesendet",
-      "spam": "Prüfe auch deinen Spam-Ordner, falls du sie nicht siehst.",
+      "spam": "Nichts erhalten? Schau in deinen Spam-Ordner.",
       "title": "Passwort vergessen",
       "reassurance": "Dein PIN und deine Beträge bleiben unverändert."
     },
     "reset": {
-      "confirmPassword": "Neues Passwort bestätigen",
-      "confirmPlaceholder": "Bestätige dein neues Passwort",
+      "confirmPassword": "Bestätige es",
       "doneBody": "Melde dich mit deinem neuen Passwort erneut an.",
       "doneTitle": "Passwort zurückgesetzt",
-      "error": "Etwas ist schiefgelaufen — versuche es erneut.",
-      "intro": "Lege dein neues Passwort fest.",
-      "invalidBody": "Dieser Link ist nicht mehr gültig. Fordere auf dem Anmeldebildschirm einen neuen an.",
-      "invalidTitle": "Ungültiger oder abgelaufener Link",
-      "minimum": "Mindestens %{count} Zeichen",
-      "mismatch": "Die Passwörter stimmen nicht überein.",
+      "error": "Etwas ist schiefgelaufen, versuche es erneut.",
+      "intro": "Wähle das Passwort für <b>%{email}</b>.",
+      "invalidBody": "Ein Link funktioniert nur einmal und läuft irgendwann ab. Fordere einen neuen an, er kommt in wenigen Sekunden.",
+      "invalidTitle": "Dieser Link ist nicht mehr gültig",
+      "mismatch": "Die beiden Passwörter stimmen nicht überein. Tippe das zweite neu ein.",
       "newPassword": "Neues Passwort",
-      "passwordRule": "Mindestens %{count} Zeichen, darunter ein Buchstabe und eine Zahl.",
       "securityBody": "Die sichere Abmeldung konnte nicht bestätigt werden. Melde dich mit deinem neuen Passwort erneut an.",
       "securityTitle": "Passwort geändert",
       "submit": "Bestätigen",
       "submitting": "Passwort wird zurückgesetzt",
-      "title": "Passwort zurücksetzen",
+      "title": "Neues Passwort",
       "verifying": "Link wird überprüft",
-      "reassurance": "Dein PIN und deine Beträge bleiben unverändert."
+      "reassurance": "Dein PIN und deine Beträge bleiben unverändert.",
+      "introAnonymous": "Wähle dein neues Passwort.",
+      "requestNewLink": "Neuen Link anfordern"
     },
     "restore": {
       "hint": "Prüfe deine Verbindung und versuch es erneut. Deine Daten sind auf diesem Gerät geblieben.",
@@ -38,11 +37,10 @@
     },
     "signIn": {
       "createAccount": "Konto erstellen",
-      "emailPlaceholder": "E-Mail-Adresse",
-      "error": "Anmeldung nicht möglich — versuche es erneut.",
+      "error": "Anmeldung nicht möglich, versuche es erneut.",
       "forgotPassword": "Passwort vergessen?",
       "google": "Mit Google fortfahren",
-      "googleError": "Google-Anmeldung nicht möglich — versuche es erneut.",
+      "googleError": "Google-Anmeldung nicht möglich, versuche es erneut.",
       "googlePending": "Anmeldung läuft…",
       "hidePassword": "Passwort ausblenden",
       "newUser": "Neu bei Pulpe?",
@@ -53,7 +51,9 @@
       "submitting": "Anmeldung läuft",
       "subtitle": "Melde dich an, um dein Budget wiederzufinden.",
       "terms": "Nutzungsbedingungen",
-      "title": "Willkommen zurück"
+      "title": "Willkommen zurück",
+      "email": "E-Mail",
+      "invalidCredentials": "E-Mail oder Passwort falsch. Prüfe sie, oder wähle ein neues Passwort."
     }
   },
   "budgets": {
@@ -1618,12 +1618,6 @@
       "title": "Wie heisst du?",
       "note": "freut mich"
     },
-    "legal": {
-      "possessive": "unsere",
-      "possessiveSingular": "unsere",
-      "privacy": "Datenschutzrichtlinie",
-      "terms": "Nutzungsbedingungen"
-    },
     "income": {
       "addIncome": "Weiteres Einkommen hinzufügen",
       "extraIncome": "Zusätzliches Einkommen",
@@ -1666,7 +1660,7 @@
       },
       "criterion": "%{label}: %{status}",
       "error": "Konto konnte nicht erstellt werden, versuche es erneut.",
-      "legal": "Mit der Kontoerstellung akzeptierst du",
+      "legal": "Mit der Kontoerstellung akzeptierst du unsere <terms>Nutzungsbedingungen</terms> und unsere <privacy>Datenschutzrichtlinie</privacy>.",
       "met": "erfüllt",
       "missing": "nicht erfüllt",
       "submit": "Mein Konto erstellen",
@@ -1730,21 +1724,21 @@
     "welcome": {
       "emailSignup": "Mit E-Mail registrieren",
       "google": "Mit Google fortfahren",
-      "googleError": "Google-Anmeldung nicht möglich — versuche es erneut.",
-      "legalPrefix": "Wenn du fortfährst, akzeptierst du",
+      "googleError": "Google-Anmeldung nicht möglich, versuche es erneut.",
       "signIn": "Ich habe bereits ein Konto",
-      "subtitle": "Dein Budget steht in 2 Minuten",
+      "subtitle": "Dein Budget steht in 2 Minuten.",
       "title": "Dein Monat, im Voraus geplant.",
       "stickers": {
-        "charges": "Kosten",
-        "savings": "Sparen",
-        "salary": "Gehalt"
-      }
+        "rent": "Miete",
+        "merchant": "Migros",
+        "pointed": "abgehakt",
+        "encrypted": "Verschlüsselte Beträge"
+      },
+      "legal": "Wenn du fortfährst, akzeptierst du unsere <terms>Nutzungsbedingungen</terms> und bestätigst, unsere <privacy>Datenschutzrichtlinie</privacy> gelesen zu haben."
     },
     "resumed": "Ich mache da weiter, wo du aufgehört hast.",
     "ring": {
-      "available": "Verfügbar",
-      "missing": "Es fehlen"
+      "available": "Verfügbar"
     },
     "hero": {
       "charges": "Fixkosten"
@@ -1930,10 +1924,12 @@
       "verifyRecoveryAction": "Prüfen",
       "verifyRecoveryDescription": "Prüfe den notierten Schlüssel, ohne ihn zu ersetzen",
       "verifyRecoveryRow": "Meinen Schlüssel prüfen",
-      "verifyRecoverySubtitle": "Gib den notierten Schlüssel ein. Er bleibt nach der Prüfung gültig.",
-      "verifyRecoveryTitle": "Meinen Wiederherstellungsschlüssel prüfen",
+      "verifyRecoverySubtitle": "Tippe deinen Schlüssel so ein, wie du ihn notiert hast, damit du weisst, dass er funktioniert, bevor du ihn brauchst.",
+      "verifyRecoveryTitle": "Meinen Schlüssel prüfen",
       "verifyRecoveryValid": "Dieser Schlüssel ist für dein Konto gültig.",
-      "title": "Sicherheit"
+      "title": "Sicherheit",
+      "verifyRecoveryHint": "Bindestriche optional. Er dient nur dieser Prüfung: Ich speichere ihn nicht.",
+      "verifyRecoveryReady": "%{count} von %{total} Zeichen, du kannst prüfen."
     },
     "tags": {
       "add": "Hinzufügen",
@@ -2206,7 +2202,6 @@
   "vault": {
     "confirmPin": "Bestätige deinen Code",
     "error": "Zugriff auf deine geschützten Daten nicht möglich — versuche es erneut.",
-    "pinLength": "%{count} Ziffern",
     "pinMismatch": "Die Codes stimmen nicht überein",
     "pinProgress": "Eingegebene Ziffern: %{filled} von %{total}",
     "notice": {
@@ -2215,41 +2210,52 @@
       "copiedA11y": "Schlüssel kopiert",
       "copy": "Schlüssel kopieren",
       "copyA11y": "Wiederherstellungsschlüssel kopieren",
-      "mintedBody": "Notiere diesen Schlüssel an einem sicheren Ort. Damit kannst du wieder auf deine Daten zugreifen, falls du deinen PIN-Code vergisst.",
+      "mintedBody": "Wenn du deinen Code vergisst, ist dieser Schlüssel der einzige Weg, deine Beträge zurückzubekommen. Notiere ihn auf Papier oder in deinem Passwortmanager.",
       "mintFailedBody": "Die Wiederherstellung war erfolgreich, aber ein neuer Wiederherstellungsschlüssel konnte nicht erstellt werden. Du kannst ihn in den Einstellungen erstellen.",
       "understood": "Verstanden",
-      "warning": "Ohne diesen Schlüssel und deinen PIN-Code sind deine Finanzdaten dauerhaft nicht mehr zugänglich.",
-      "clipboardClears": "Die Kopie wird nach 2 Minuten gelöscht."
+      "warning": "Ohne diesen Schlüssel und ohne deinen Code bleiben deine Beträge für immer unlesbar. Ich kann sie nicht für dich wiederherstellen.",
+      "clipboardClears": "Die Kopie wird nach 2 Minuten gelöscht.",
+      "title": "Dein Wiederherstellungsschlüssel"
     },
     "recovery": {
       "invalidCharacters": "Dein Schlüssel enthält ungültige Zeichen",
       "lostKey": "Du hast deinen Schlüssel nicht mehr?",
-      "newPin": "Neuer Code",
       "notConfigured": "Für dieses Konto ist kein Wiederherstellungsschlüssel eingerichtet.",
       "placeholder": "XXXX-XXXX-XXXX-…",
       "rejected": "Dieser Wiederherstellungsschlüssel ist ungültig.",
-      "subtitle": "Gib den Schlüssel ein, den du beim Einrichten deines Codes gespeichert hast",
-      "title": "Wiederherstellungsschlüssel"
+      "subtitle": "Gib den Wiederherstellungsschlüssel ein, den du beim Erstellen deines Codes notiert hast. Danach wählst du einen neuen Code, und deine Beträge werden damit neu verschlüsselt.",
+      "title": "Code vergessen?",
+      "field": "Wiederherstellungsschlüssel",
+      "count": {
+        "one": "%{count} von %{total} Zeichen. Bindestriche optional.",
+        "other": "%{count} von %{total} Zeichen. Bindestriche optional."
+      },
+      "stepsTitle": "Die Schritte",
+      "steps": {
+        "key": "Dein Wiederherstellungsschlüssel",
+        "pin": "Neuer Code, zweimal",
+        "newKey": "Neuer Schlüssel zum Notieren"
+      }
     },
-    "repeatPin": "Gib ihn ein zweites Mal ein",
+    "repeatPin": "Gib ihn ein zweites Mal ein.",
     "setup": {
-      "title": "Erstelle deinen %{count}-stelligen Code",
-      "subtitle": "Er schützt deine Beträge.",
-      "confirmHint": "Gib die %{count} Ziffern, die du gerade gewählt hast, erneut ein.",
+      "title": "Wähle deinen PIN",
+      "subtitle": "%{count} Ziffern. Deine Beträge werden mit diesem Code verschlüsselt, und ich kenne ihn nicht: Wähle einen, den du dir merkst.",
       "mismatch": "Dieser Code unterscheidet sich vom ersten. Versuche es erneut.",
-      "changeCode": "Meinen Code ändern",
-      "step": "Schritt %{current} von %{total}"
+      "changeCode": "Zurück zu Schritt 1",
+      "step": "Schritt %{current} von %{total}",
+      "next": "Danach gebe ich dir deinen Wiederherstellungsschlüssel."
     },
     "unlock": {
       "biometric": "Mit Biometrie entsperren",
-      "forgot": "Code vergessen?",
+      "forgot": "PIN vergessen?",
       "subtitle": "Gib deinen Code ein, um dein Budget zu öffnen.",
       "greeting": "Hallo, %{name}",
       "greetingAnonymous": "Hallo"
     },
     "offline": "Verbindungsfehler, versuch es nochmal",
     "tooManyAttempts": "Zu viele Versuche, warte einen Moment",
-    "wrongPin": "Dieser Code scheint nicht zu stimmen"
+    "wrongPin": "Dieser Code scheint nicht zu stimmen. Versuche es erneut."
   },
   "vocabulary": {
     "kind": {

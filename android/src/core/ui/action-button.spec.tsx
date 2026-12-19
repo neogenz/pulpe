@@ -139,3 +139,37 @@ it("draws the small pill at 15 points and keeps the 48dp target", async () => {
   expect(label.fontSize).toBe(15);
   expect(label.lineHeight).toBe(20);
 });
+
+it.each([
+  ["primary", colors.primary],
+  ["secondary", V2_COLORS.light.accentWash],
+] as const)(
+  "fades a disabled %s pill to 45% of its own colour, not to Paper's grey",
+  async (variant, fill) => {
+    const view = await render(
+      <PaperProvider theme={pulpeLightTheme}>
+        <ActionButton variant={variant} disabled>
+          Continuer
+        </ActionButton>
+      </PaperProvider>,
+    );
+
+    expect(
+      StyleSheet.flatten(view.getByTestId("button-container").props.style),
+    ).toEqual(
+      expect.objectContaining({ backgroundColor: fill, opacity: 0.45 }),
+    );
+  },
+);
+
+it("keeps the caller's label colour on a disabled pill", async () => {
+  const view = await render(
+    <PaperProvider theme={pulpeLightTheme}>
+      <ActionButton disabled textColor="#123456">
+        Continuer
+      </ActionButton>
+    </PaperProvider>,
+  );
+
+  expect(view.getByText("Continuer")).toHaveStyle({ color: "#123456" });
+});

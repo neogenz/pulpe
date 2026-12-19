@@ -231,7 +231,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
         </Text>
       </View>
 
-      <LegalConsent prefix={t("onboarding.registration.legal")} />
+      <LegalConsent text={t("onboarding.registration.legal")} />
     </StepScaffold>
   );
 }

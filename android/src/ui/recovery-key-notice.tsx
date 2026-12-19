@@ -1,13 +1,18 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureRecoveryKeyAcknowledged } from "@/core/observability/product-events";
+import { ActionButton } from "@/core/ui/action-button";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import { EntryDisc } from "@/core/ui/entry-disc";
 import { hapticSuccess } from "@/core/ui/haptics";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { FormModal } from "@/core/ui/sheet";
+import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 import { formatRecoveryKey } from "@/core/vault/recovery-key";
 import {
   acknowledgeRecoveryNotice,
@@ -67,8 +72,13 @@ export function RecoveryKeyNotice() {
   );
 }
 
+/** How many groups of four the key shows on a line, as the boards' `.acs-key`. */
+const GROUPS_PER_LINE = 4;
+
 function MintedKeyDialog({ recoveryKey }: { recoveryKey: string }) {
   const theme = useTheme();
+  const v2 = useV2Colors();
+  const financial = useFinancialColors();
   const { t } = useTranslation();
   const [isCopied, setIsCopied] = useState(false);
   const resetTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,87 +103,95 @@ function MintedKeyDialog({ recoveryKey }: { recoveryKey: string }) {
     scheduleClipboardWithdrawal(recoveryKey);
   }
 
+  const groups = formatRecoveryKey(recoveryKey).split("-");
+  const lines = Array.from(
+    { length: Math.ceil(groups.length / GROUPS_PER_LINE) },
+    (_, index) =>
+      groups.slice(index * GROUPS_PER_LINE, (index + 1) * GROUPS_PER_LINE),
+  );
+
+  // One selectable text, so a long press takes the whole key and not one group.
+  const keyText = lines.map((line) => line.join("  ")).join("\n");
+
   return (
-    <Portal>
-      <Dialog visible dismissable={false} onDismiss={acknowledgeRecoveryNotice}>
-        <Dialog.Icon icon="key-variant" />
-        <Dialog.Title style={styles.centered}>
-          {t("vault.recovery.title")}
-        </Dialog.Title>
+    // Never dismissed by a tap outside or by back: leaving by accident costs
+    // the only way back into the data, so the only way out is the button.
+    <FormModal
+      isVisible
+      onDismiss={() => undefined}
+      showsCloseButton={false}
+      footer={
+        <ActionButton
+          onPress={() => {
+            captureRecoveryKeyAcknowledged();
+            acknowledgeRecoveryNotice();
+          }}
+        >
+          {t("vault.notice.acknowledge")}
+        </ActionButton>
+      }
+    >
+      <View style={styles.intro}>
+        <EntryDisc icon="key-outline" />
+        <Text
+          accessibilityRole="header"
+          style={[BRAND_TYPE.keyTitle, { color: theme.colors.onSurface }]}
+        >
+          {t("vault.notice.title")}
+        </Text>
+        <Text style={[styles.body, { color: theme.colors.onSurfaceVariant }]}>
+          {t("vault.notice.mintedBody")}
+        </Text>
+      </View>
 
-        <Dialog.ScrollArea>
-          <ScrollView contentContainerStyle={styles.content}>
-            <Text variant="bodyMedium" style={styles.centered}>
-              {t("vault.notice.mintedBody")}
-            </Text>
-
-            <View
-              style={[
-                styles.keyCard,
-                {
-                  backgroundColor: theme.colors.surfaceVariant,
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-            >
-              <Text variant="bodyMedium" selectable style={styles.key}>
-                {formatRecoveryKey(recoveryKey)}
-              </Text>
-            </View>
-
-            <Button
-              mode="contained-tonal"
-              icon={isCopied ? "check" : "content-copy"}
-              onPress={() => void copy()}
-              accessibilityLabel={
-                isCopied
-                  ? t("vault.notice.copiedA11y")
-                  : t("vault.notice.copyA11y")
-              }
-            >
-              {t(isCopied ? "vault.notice.copied" : "vault.notice.copy")}
-            </Button>
-            <Text variant="bodySmall" style={styles.centered}>
-              {t("vault.notice.clipboardClears")}
-            </Text>
-
-            <View
-              style={[
-                styles.warning,
-                { backgroundColor: theme.colors.errorContainer },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="alert"
-                size={ICON_SIZE.md}
-                color={theme.colors.onErrorContainer}
-              />
-              <Text
-                variant="bodySmall"
-                style={[
-                  styles.warningText,
-                  { color: theme.colors.onErrorContainer },
-                ]}
-              >
-                {t("vault.notice.warning")}
-              </Text>
-            </View>
-          </ScrollView>
-        </Dialog.ScrollArea>
-
-        <Dialog.Actions>
-          <Button
-            mode="contained"
-            onPress={() => {
-              captureRecoveryKeyAcknowledged();
-              acknowledgeRecoveryNotice();
-            }}
+      <View
+        style={[
+          styles.keyCard,
+          { backgroundColor: theme.colors.surface, borderColor: v2.line },
+        ]}
+      >
+        <View
+          accessible
+          accessibilityLabel={formatRecoveryKey(recoveryKey)}
+          style={styles.keyLines}
+        >
+          <Text
+            selectable
+            style={[styles.key, { color: theme.colors.onSurface }]}
           >
-            {t("vault.notice.acknowledge")}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+            {keyText}
+          </Text>
+        </View>
+        <ActionButton
+          variant="secondary"
+          size="small"
+          icon={isCopied ? "check" : "content-copy"}
+          onPress={() => void copy()}
+          accessibilityLabel={
+            isCopied ? t("vault.notice.copiedA11y") : t("vault.notice.copyA11y")
+          }
+        >
+          {t(isCopied ? "vault.notice.copied" : "vault.notice.copy")}
+        </ActionButton>
+        <Text
+          style={[styles.caption, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {t("vault.notice.clipboardClears")}
+        </Text>
+      </View>
+
+      <View style={[styles.warning, { backgroundColor: v2.overWash }]}>
+        <MaterialCommunityIcons
+          name="alert-circle-outline"
+          size={ICON_SIZE.md - 2}
+          color={financial.overBudget}
+          importantForAccessibility="no"
+        />
+        <Text style={[styles.warningText, { color: theme.colors.onSurface }]}>
+          {t("vault.notice.warning")}
+        </Text>
+      </View>
+    </FormModal>
   );
 }
 
@@ -184,44 +202,49 @@ function MintedKeyDialog({ recoveryKey }: { recoveryKey: string }) {
 function MintFailedDialog() {
   const { t } = useTranslation();
   return (
-    <Portal>
-      <Dialog visible dismissable={false} onDismiss={acknowledgeRecoveryNotice}>
-        <Dialog.Icon icon="key-alert-outline" />
-        <Dialog.Title style={styles.centered}>
-          {t("vault.recovery.title")}
-        </Dialog.Title>
-        <Dialog.Content>
-          <Text variant="bodyMedium">{t("vault.notice.mintFailedBody")}</Text>
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button mode="contained" onPress={acknowledgeRecoveryNotice}>
-            {t("vault.notice.understood")}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+    <ConfirmAlert
+      isVisible
+      dismissable={false}
+      onDismiss={acknowledgeRecoveryNotice}
+      title={t("vault.notice.title")}
+      message={t("vault.notice.mintFailedBody")}
+      confirmLabel={t("vault.notice.understood")}
+      onConfirm={acknowledgeRecoveryNotice}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  centered: { textAlign: "center" },
-  content: { gap: SPACING.md, paddingVertical: SPACING.md },
+  intro: {
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    paddingTop: SPACING.xs,
+  },
+  body: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   keyCard: {
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
     padding: SPACING.md,
     borderRadius: RADIUS.card,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 2,
   },
+  keyLines: { alignItems: "center" },
   key: {
     fontFamily: "monospace",
-    letterSpacing: 1.5,
+    fontSize: 18,
+    lineHeight: 32,
+    fontWeight: "600",
+    letterSpacing: 0.5,
     textAlign: "center",
   },
+  caption: { fontSize: 13, lineHeight: 18, textAlign: "center" },
   warning: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    borderRadius: RADIUS.sm,
+    gap: SPACING.sm + SPACING.xs,
+    padding: SPACING.md - 2,
+    borderRadius: RADIUS.tile,
   },
-  warningText: { flex: 1 },
+  warningText: { flex: 1, fontSize: 15, lineHeight: 21 },
 });

@@ -98,6 +98,8 @@ interface SheetTextFieldProps extends Pick<
   trailing?: ReactNode;
   /** The frame turns the destructive red, as the onboarding's refused e-mail. */
   isInvalid?: boolean;
+  /** A key typed in groups, on several lines in a fixed-width face: the recovery key. */
+  isMonospace?: boolean;
   ref?: Ref<NativeTextInput>;
 }
 
@@ -108,6 +110,7 @@ export function SheetTextField({
   leadingIcon,
   trailing,
   isInvalid = false,
+  isMonospace = false,
   ref,
   ...rest
 }: SheetTextFieldProps) {
@@ -146,6 +149,7 @@ export function SheetTextField({
         selectionColor={theme.colors.primary}
         style={[
           styles.fieldText,
+          isMonospace && styles.fieldMono,
           leadingIcon !== undefined || trailing !== undefined
             ? styles.fieldTextWithParts
             : null,
@@ -333,6 +337,15 @@ const styles = StyleSheet.create({
   },
   fieldText: { fontSize: 17, paddingVertical: SPACING.sm, minHeight: 48 },
   fieldTextWithParts: { flex: 1 },
+  fieldMono: {
+    fontFamily: "monospace",
+    fontSize: 16,
+    lineHeight: 25,
+    letterSpacing: 0.5,
+    minHeight: 96,
+    paddingVertical: SPACING.md - 2,
+    textAlignVertical: "top",
+  },
   card: {
     borderRadius: RADIUS.formCard,
     borderWidth: StyleSheet.hairlineWidth,

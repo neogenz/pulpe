@@ -328,6 +328,36 @@ step; when the month is short, a `overWash` banner names the block to revisit, w
 A refused sign-up is a banner in the destructive wash with the way on (« Me connecter avec cet email ») and the
 e-mail field ringed in the same red. Leaving the flow is a `ConfirmAlert`.
 
+## Entry
+
+Welcome, sign-in, the password's four screens, the code and the recovery key share one family. The
+welcome is a full forest (`EntryForest`: a vertical green gradient with a pale glow, drawn in Skia,
+`ENTRY_COLORS`), the only green ground of the app besides the hero: the leaf and « pulpe », the
+available ring on a 232 stage with three tilted stickers (a rent, a pointed merchant, « Montants
+chiffrés »), the title in Poppins ExtraBold 36 and the buttons as white pills (no Apple button
+here). Sign-in keeps only a forest header with a pale-disc back control (`DiscControl` tone
+`forest`), and a paper zone rises over it with rounded top corners; its fields keep their frame, and
+a refused password is a red line under it (`EntryError`, `destructive`; amber is the budget's
+overrun, never a refusal).
+
+The password's screens are pages with the paper-disc cross (`SheetPageHeader`); a mail sent, a
+stale link, a form: an `EntryDisc` (pale green, pale ochre when a link went stale), a Poppins
+title, labels and a pinned button. A sentence with a piece to mark (an address in bold, a
+legal link) is one translated string with tags (`<b>`, `<terms>`, `<privacy>`, `splitTagged`),
+never three keys glued together.
+
+The code is a pad of white round keys that lift off the paper (78 dp, Poppins SemiBold 30; the
+delete key is a bare glyph), four dots (ink when filled, `pointRing` when empty) that empty and ring
+themselves in red on a wrong code, with the message in red under them. The pad shrinks, never under
+52 dp, when the window is short or the text large (`padMetrics`), so it never scrolls. « Se
+déconnecter » (or « Retour » in the onboarding) is a text link at the top right, the way out of a
+forgotten code a text button at the bottom.
+
+The recovery key shows once, in a sheet that cannot be dismissed: groups of four in monospace on a
+white card, « Copier la clé » as a small secondary pill, an ochre banner, one button. The same
+monospace field (`SheetTextField isMonospace`) takes the key back, with its count of characters
+under it. A disabled primary pill is the same green at 45 % (`EMPHASIS.faded`), not Paper's grey.
+
 ## Shell
 
 The navigation bar and the top app bars are Paper chrome, configured once in

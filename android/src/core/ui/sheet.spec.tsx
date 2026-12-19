@@ -394,12 +394,15 @@ describe("sheets", () => {
   });
 
   it("never measures the window without also asking for the keyboard", () => {
-    // Reading only the font scale sizes nothing the keyboard covers.
+    // Reading only the font scale sizes nothing the keyboard covers. The code
+    // pad has no text field, so no keyboard ever rises over it.
+    const NO_KEYBOARD = ["src/ui/pin-pad.tsx"];
     const blind = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return (
         /useWindowDimensions\(\)(?!\.fontScale)/.test(source) &&
-        !source.includes("useKeyboardHeight")
+        !source.includes("useKeyboardHeight") &&
+        !NO_KEYBOARD.includes(path)
       );
     });
 

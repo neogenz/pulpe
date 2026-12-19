@@ -24,8 +24,8 @@ env:
     clearState: true
 
 # 1. welcome
-- assertVisible: "S'inscrire avec un e-mail"
-- tapOn: "S'inscrire avec un e-mail"
+- assertVisible: "S'inscrire avec email"
+- tapOn: "S'inscrire avec email"
 
 # 2. firstName
 - assertVisible: "Comment tu t'appelles ?"
@@ -66,7 +66,7 @@ env:
 
 # 8. pinSetup — chosen, then confirmed.
 - extendedWaitUntil:
-    visible: "Crée ton code à 4 chiffres"
+    visible: "Choisis ton code PIN"
     timeout: 15000
 - tapOn: ${PIN.charAt(0)}
 - tapOn: ${PIN.charAt(1)}

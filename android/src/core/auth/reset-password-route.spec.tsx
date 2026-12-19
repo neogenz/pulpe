@@ -46,7 +46,7 @@ const mockedEndRecovery = jest.mocked(endRecoverySession);
 async function renderFlow() {
   const view = await render(<ResetPasswordScreen />);
   await waitFor(() => expect(mockedBeginRecovery).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(view.getByText("auth.reset.intro")).toBeTruthy());
+  await waitFor(() => expect(view.getByTestId("reset-password")).toBeTruthy());
   return view;
 }
 
@@ -56,11 +56,11 @@ async function submitPassword(
   >,
 ) {
   await fireEvent.changeText(
-    view.getByPlaceholderText("auth.reset.minimum"),
+    view.getByTestId("reset-password"),
     "a-long-enough-password-1",
   );
   await fireEvent.changeText(
-    view.getByPlaceholderText("auth.reset.confirmPlaceholder"),
+    view.getByTestId("reset-password-confirm"),
     "a-long-enough-password-1",
   );
   await fireEvent.press(view.getByText("auth.reset.submit"));
@@ -116,5 +116,54 @@ describe("password reset route", () => {
     expect(mockBackHandlers.at(-1)?.({} as never)).toBe(true);
     await waitFor(() => expect(mockedEndRecovery).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/"));
+  });
+
+  it("keeps the button off until the password has its three rules and both fields match", async () => {
+    const view = await renderFlow();
+
+    await fireEvent.changeText(view.getByTestId("reset-password"), "short1");
+    await fireEvent.changeText(
+      view.getByTestId("reset-password-confirm"),
+      "short1",
+    );
+    expect(
+      view.getByRole("button", { name: "auth.reset.submit" }),
+    ).toBeDisabled();
+
+    await fireEvent.changeText(
+      view.getByTestId("reset-password"),
+      "a-long-enough-password-1",
+    );
+    expect(
+      view.getByRole("button", { name: "auth.reset.submit" }),
+    ).toBeDisabled();
+
+    await fireEvent.changeText(
+      view.getByTestId("reset-password-confirm"),
+      "a-long-enough-password-1",
+    );
+    expect(
+      view.getByRole("button", { name: "auth.reset.submit" }),
+    ).toBeEnabled();
+  });
+
+  it("says the two passwords differ once the second is as long as the first, not before", async () => {
+    const view = await renderFlow();
+
+    await fireEvent.changeText(
+      view.getByTestId("reset-password"),
+      "a-long-enough-password-1",
+    );
+    await fireEvent.changeText(
+      view.getByTestId("reset-password-confirm"),
+      "a-lon",
+    );
+    expect(view.queryByText("auth.reset.mismatch")).toBeNull();
+
+    await fireEvent.changeText(
+      view.getByTestId("reset-password-confirm"),
+      "a-long-enough-password-2",
+    );
+    expect(view.getByText("auth.reset.mismatch")).toBeOnTheScreen();
   });
 });

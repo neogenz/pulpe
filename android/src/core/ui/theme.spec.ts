@@ -2,7 +2,10 @@ import {
   BRAND_TYPE,
   DISPLAY_FAMILY,
   elevationLadder,
+  EMPHASIS,
+  ENTRY_COLORS,
   HERO_COLORS,
+  PIN_PAD,
   pulpeDarkTheme,
   pulpeLightTheme,
   V2_COLORS,
@@ -94,6 +97,21 @@ describe("the marks of the feutre boards", () => {
   it("fill what remains of the month's gauge in green, deeper in the dark", () => {
     expect(V2_COLORS.light.gaugeRemaining).toBe("#AAEC96");
     expect(V2_COLORS.dark.gaugeRemaining).toBe("#3E8E52");
+  });
+});
+
+describe("the entry screens' tokens", () => {
+  it("read white on the forest, whose two greens are deep enough", () => {
+    expect(contrast(ENTRY_COLORS.ink, ENTRY_COLORS.top)).toBeGreaterThan(7);
+    expect(contrast(ENTRY_COLORS.ink, ENTRY_COLORS.bottom)).toBeGreaterThan(7);
+    expect(contrast(ENTRY_COLORS.link, ENTRY_COLORS.bottom)).toBeGreaterThan(
+      4.5,
+    );
+  });
+
+  it("keep the boards' code pad: a 78 key, 14 dots, and a 45% faded pill", () => {
+    expect(PIN_PAD).toMatchObject({ key: 78, dot: 14, dotGap: 18 });
+    expect(EMPHASIS.faded).toBe(0.45);
   });
 });
 

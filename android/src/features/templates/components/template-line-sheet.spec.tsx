@@ -149,6 +149,7 @@ jest.mock("@/core/ui/theme", () => ({
   },
   TABULAR_DIGITS: {},
   ACTION_HEIGHT: { text: 48 },
+  EMPHASIS: { pending: 0.5, disabled: 0.38, faded: 0.45 },
   ALERT: { inset: 45, maxWidth: 360, bodyMaxHeight: 0.6 },
   TOUCH_TARGET: 48,
   SPACING: { xs: 4, sm: 8, md: 16 },

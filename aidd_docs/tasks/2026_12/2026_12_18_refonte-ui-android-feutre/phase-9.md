@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Entrée : bienvenue, connexion, mot de passe, code, clé
@@ -13,8 +13,8 @@ status: pending
 └── android/
     ├── DESIGN.md  ✏️
     ├── maestro/
-    │   ├── login-vault.yaml  ✏️
     │   └── onboarding.yaml  ✏️
+    ├── jest.setup.js  ✏️
     └── src/
         ├── app/
         │   ├── (auth)/forgot-password.tsx  ✏️
@@ -35,6 +35,19 @@ status: pending
         │   │       ├── fr.json  ✏️
         │   │       └── it.json  ✏️
         │   ├── ui/
+        │   │   ├── action-button.spec.tsx  ✏️
+        │   │   ├── action-button.tsx  ✏️
+        │   │   ├── disc-control.tsx  ✅
+        │   │   ├── entry-disc.tsx  ✅
+        │   │   ├── entry-error.tsx  ✅
+        │   │   ├── entry-parts.spec.tsx  ✅
+        │   │   ├── entry-zone.tsx  ✅
+        │   │   ├── google-mark.tsx  ✅
+        │   │   ├── sheet-page-header.tsx  ✅
+        │   │   ├── sheet-parts.tsx  ✏️
+        │   │   ├── sheet.spec.tsx  ✏️
+        │   │   ├── tagged-text.spec.ts  ✅
+        │   │   ├── tagged-text.ts  ✅
         │   │   ├── theme.spec.ts  ✏️
         │   │   └── theme.ts  ✏️
         │   └── vault/
@@ -43,12 +56,16 @@ status: pending
         │   ├── account/
         │   │   └── components/
         │   │       └── verify-recovery-key-sheet.tsx  ✏️
+        │   ├── current-month/components/reconcile-accounts-sheet.spec.tsx  ✏️
+        │   ├── templates/components/template-line-sheet.spec.tsx  ✏️
         │   └── onboarding/
         │       ├── components/
+        │       │   ├── legal-consent.spec.tsx  ✅
         │       │   ├── legal-consent.tsx  ✏️
         │       │   └── onboarding-budget-ring.tsx  ✏️
         │       └── steps/
         │           ├── pin-setup-step.tsx  ✏️
+        │           ├── registration-step.tsx  ✏️
         │           └── welcome-step.tsx  ✏️
         └── ui/
             ├── pin-pad.spec.tsx  ✏️
@@ -161,6 +178,15 @@ status: pending
 2. Capturer sous `evidence/phase-9/`, à côté du rendu de la planche : `Bienvenue`, `Connexion`, `Mdp-oublie`, `Mdp-envoye`, `Mdp-lien-expire`, `Mdp-nouveau`, `Pin-creation`, `Pin-confirmation`, `Pin-saisie`, `Pin-erreur`, `Pin-recuperation`, `Cle-presentation`, `Cle-verifier`, en clair, et la saisie du code en sombre.
 3. Un commit local, sans pousser, dont le message dit les écarts, dont `Cle-consentement` et `Privacy` non construites.
 
+### `7)` Pièces partagées que les planches imposent
+
+> Ce que le plan ne prévoyait pas et que les treize planches demandent à plusieurs écrans.
+
+1. Écrit avant de coder : les écrans d'entrée partagent une zone vert forêt (`entry-zone.tsx`), une commande ronde (`disc-control.tsx`), un disque d'icône (`entry-disc.tsx`), une erreur rouge (`entry-error.tsx`), la marque Google (`google-mark.tsx`) et un en-tête de page à croix (`sheet-page-header.tsx`) ; les phrases traduites à morceaux marqués passent par `tagged-text.ts` (liens du texte légal, adresse en gras).
+2. Le bouton principal désactivé des planches est le même vert à 45 % : `ActionButton` le dessine ainsi pour tous les écrans (`EMPHASIS.faded`), et `sheet-parts.tsx` porte le champ en chasse fixe (`isMonospace`).
+3. `pin-pad.tsx` réduit la touche, jamais sous 52, quand l'écran est court ou le texte grand (`padMetrics`) ; `sheet.spec.tsx` sait que le clavier du code n'a pas de champ.
+4. `jest.setup.js` ajoute au simulacre de Skia les dégradés que ces pièces dessinent.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -171,3 +197,4 @@ status: pending
 | 4    | Les captures ressemblent à `Cle-presentation` et `Cle-verifier` ; la copie s'efface toujours après deux minutes (`recovery-key-notice.spec.tsx` passe) |
 | 5    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit l'entrée |
 | 6    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les treize paires capture et planche existent ; les parcours `login-vault`, `vault-resume` et `onboarding` passent |
+| 7    | `tagged-text.spec.ts`, `entry-parts.spec.tsx`, `legal-consent.spec.tsx`, `action-button.spec.tsx` (pilule désactivée à 45 %) et `pin-pad.spec.tsx` (`padMetrics`) passent ; chacun échoue quand sa règle est cassée une fois |

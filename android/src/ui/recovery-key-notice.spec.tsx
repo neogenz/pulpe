@@ -95,3 +95,37 @@ it("keeps the two-minute promise after the notice is acknowledged", async () => 
   await act(() => jest.advanceTimersByTimeAsync(1_000));
   expect(mockClipboard).toBe("");
 });
+
+it("cannot be dismissed by a tap outside or by Back", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+  const { useVaultStore } = jest.requireMock<
+    typeof import("@/core/vault/vault-store")
+  >("@/core/vault/vault-store");
+
+  await act(() => fireEvent(view.getByTestId("form-modal"), "requestClose"));
+  await fireEvent.press(
+    view.getByTestId("form-modal-backdrop", { includeHiddenElements: true }),
+  );
+  expect(useVaultStore.getState().pendingRecoveryNotice).not.toBeNull();
+
+  expect(view.queryByLabelText("common.close")).toBeNull();
+
+  await fireEvent.press(view.getByText("vault.notice.acknowledge"));
+  expect(useVaultStore.getState().pendingRecoveryNotice).toBeNull();
+});
+
+it("shows the whole key as one selectable text", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  expect(view.getByText(/AAAA\s+BBBB\s+CCCC\s+DDDD/).props.selectable).toBe(
+    true,
+  );
+});

@@ -1,20 +1,39 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
-import { Button, Text, TextInput } from "react-native-paper";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { API_ERROR_CODES } from "pulpe-shared";
 
 import { hapticCommit, hapticSuccess } from "@/core/ui/haptics";
 import { normalizeApiError } from "@/core/api/api-error";
 import { useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { APP_URLS } from "@/core/ui/app-urls";
-import { SPACING } from "@/core/ui/theme";
-import { FieldError } from "@/core/ui/field-error";
+import { DiscControl } from "@/core/ui/disc-control";
+import { EntryDisc } from "@/core/ui/entry-disc";
+import { EntryError } from "@/core/ui/entry-error";
+import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  FormCard,
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
+  RADIUS,
+  SCREEN_PADDING,
+  SHEET,
+  SPACING,
+} from "@/core/ui/theme";
 import {
   formatRecoveryKey,
   hasInvalidRecoveryKeyCharacters,
   isCompleteRecoveryKey,
+  RECOVERY_KEY_LENGTH,
   stripRecoveryKey,
 } from "@/core/vault/recovery-key";
 import { recoverVaultWithKey } from "@/core/vault/vault-store";
@@ -23,6 +42,7 @@ import { PinScreen } from "@/ui/pin-screen";
 import { usePinEntry } from "@/ui/use-pin-entry";
 
 const HTTP_UNAUTHORIZED = 401;
+const STEP_KEYS = ["key", "pin", "newKey"] as const;
 
 /**
  * The way back in when the PIN is gone. The recovery key unwraps the vault so
@@ -72,7 +92,9 @@ function RecoveryKeyStep({
   onChange,
   onSubmit,
 }: RecoveryKeyStepProps) {
+  const theme = useTheme();
   const { t } = useTranslation();
+  const keyboardHeight = useKeyboardHeight();
   const [hasInvalidCharacters, setHasInvalidCharacters] = useState(false);
   function update(input: string) {
     setHasInvalidCharacters(hasInvalidRecoveryKeyCharacters(input));
@@ -81,43 +103,160 @@ function RecoveryKeyStep({
   const message = hasInvalidCharacters
     ? t("vault.recovery.invalidCharacters")
     : rejectionMessage;
+  const count = stripRecoveryKey(value).length;
+
   return (
-    <PinScreen
-      title={t("vault.recovery.title")}
-      subtitle={t("vault.recovery.subtitle")}
-      footer={
-        <>
-          <Button onPress={() => router.back()}>{t("common.cancel")}</Button>
-          <Text variant="bodySmall">{t("vault.recovery.lostKey")}</Text>
-          <Button onPress={() => void Linking.openURL(APP_URLS.support)}>
-            {t("common.contactSupport")}
-          </Button>
-        </>
-      }
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
-      <View style={styles.form}>
-        <TextInput
-          mode="outlined"
-          label={t("vault.recovery.title")}
-          placeholder={t("vault.recovery.placeholder")}
-          value={value}
-          onChangeText={update}
-          autoCapitalize="characters"
-          autoComplete="off"
-          autoCorrect={false}
-          multiline
-          style={styles.input}
+      <View style={styles.back}>
+        <DiscControl
+          icon="arrow-left"
+          label={t("common.back")}
+          onPress={() => router.back()}
         />
-        <FieldError visible={message !== null}>{message}</FieldError>
-        <Button
-          mode="contained"
-          disabled={!isCompleteRecoveryKey(value)}
-          onPress={onSubmit}
-        >
-          {t("common.continue")}
-        </Button>
       </View>
-    </PinScreen>
+
+      {/* The recovery key is typed with the system keyboard, and the window
+          does not shrink for it: padding by its inset keeps the field and
+          "Continuer" above the keys. */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: SPACING.md + keyboardHeight },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.intro}>
+          <EntryDisc icon="key-outline" />
+          <Text
+            accessibilityRole="header"
+            style={[BRAND_TYPE.pinTitle, { color: theme.colors.onSurface }]}
+          >
+            {t("vault.recovery.title")}
+          </Text>
+          <Text
+            style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {t("vault.recovery.subtitle")}
+          </Text>
+        </View>
+
+        <View style={styles.field}>
+          <SheetLabel>{t("vault.recovery.field")}</SheetLabel>
+          <SheetTextField
+            testID="recovery-key"
+            label={t("vault.recovery.field")}
+            placeholder={t("vault.recovery.placeholder")}
+            value={value}
+            onChangeText={update}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect={false}
+            multiline
+            isMonospace
+            isInvalid={message !== null}
+          />
+          {message !== null ? (
+            <EntryError>{message}</EntryError>
+          ) : (
+            <SheetCaption>
+              {t("vault.recovery.count", {
+                count,
+                total: RECOVERY_KEY_LENGTH,
+              })}
+            </SheetCaption>
+          )}
+        </View>
+
+        <View style={styles.field}>
+          <SheetLabel>{t("vault.recovery.stepsTitle")}</SheetLabel>
+          <FormCard>
+            {STEP_KEYS.map((step, index) => (
+              <StepRow
+                key={step}
+                number={index + 1}
+                label={t(`vault.recovery.steps.${step}`)}
+                isCurrent={index === 0}
+              />
+            ))}
+          </FormCard>
+        </View>
+
+        <View style={styles.actions}>
+          <ActionButton
+            testID="recovery-continue"
+            disabled={!isCompleteRecoveryKey(value)}
+            onPress={onSubmit}
+          >
+            {t("common.continue")}
+          </ActionButton>
+          <View style={styles.support}>
+            <Text
+              style={[
+                styles.supportText,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              {t("vault.recovery.lostKey")}
+            </Text>
+            <ActionButton
+              variant="text"
+              size="small"
+              onPress={() => void Linking.openURL(APP_URLS.support)}
+            >
+              {t("common.contactSupport")}
+            </ActionButton>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** A line of « Les étapes »: its number in a small square, the current one in the green wash. */
+function StepRow({
+  number,
+  label,
+  isCurrent,
+}: {
+  number: number;
+  label: string;
+  isCurrent: boolean;
+}) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  return (
+    <View
+      style={styles.step}
+      accessible
+      accessibilityLabel={`${number}. ${label}`}
+    >
+      <View
+        style={[
+          styles.badge,
+          { backgroundColor: isCurrent ? v2.accentWash : v2.sunk },
+        ]}
+      >
+        <Text
+          style={[
+            styles.badgeText,
+            { color: isCurrent ? v2.accentInk : theme.colors.onSurfaceVariant },
+          ]}
+        >
+          {number}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.stepText,
+          { color: theme.colors.onSurface },
+          isCurrent && styles.stepCurrent,
+        ]}
+      >
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -172,13 +311,17 @@ function NewPinStep({ recoveryKey, onBack, onKeyRejected }: NewPinStepProps) {
 
   return (
     <PinScreen
-      title={t(isConfirming ? "vault.confirmPin" : "vault.recovery.newPin")}
+      title={t(isConfirming ? "vault.confirmPin" : "vault.setup.title")}
       subtitle={
         isConfirming
           ? t("vault.repeatPin")
-          : t("vault.pinLength", { count: PIN_LENGTH })
+          : t("vault.setup.subtitle", { count: PIN_LENGTH })
       }
-      footer={<Button onPress={onBack}>{t("common.back")}</Button>}
+      footer={
+        <ActionButton variant="text" size="small" onPress={onBack}>
+          {t("common.back")}
+        </ActionButton>
+      }
     >
       <PinPad
         value={pin}
@@ -191,6 +334,44 @@ function NewPinStep({ recoveryKey, onBack, onKeyRejected }: NewPinStepProps) {
 }
 
 const styles = StyleSheet.create({
-  form: { alignSelf: "stretch", gap: SPACING.sm },
-  input: { textAlign: "center" },
+  screen: { flex: 1 },
+  back: { paddingHorizontal: SCREEN_PADDING - SPACING.xs },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: SHEET.gutter,
+    gap: SHEET.gap,
+  },
+  intro: {
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    paddingHorizontal: SPACING.xs,
+  },
+  subtitle: { fontSize: 15, lineHeight: 21, textAlign: "center" },
+  field: { gap: SPACING.xs + SPACING.xxs },
+  actions: { marginTop: "auto", gap: SPACING.xs, paddingTop: SPACING.md },
+  support: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: SPACING.xs,
+  },
+  supportText: { fontSize: 15, lineHeight: 20 },
+  step: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    minHeight: SHEET.rowHeight,
+    paddingVertical: SPACING.sm,
+  },
+  badge: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { fontSize: 14, lineHeight: 19, fontWeight: "700" },
+  stepText: { flex: 1, fontSize: 16, lineHeight: 22 },
+  stepCurrent: { fontWeight: "600" },
 });

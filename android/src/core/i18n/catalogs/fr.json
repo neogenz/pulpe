@@ -1,36 +1,35 @@
 {
   "auth": {
     "forgot": {
-      "error": "Quelque chose n'a pas fonctionné — réessaie.",
-      "intro": "Entre ton email pour recevoir un lien de réinitialisation.",
+      "error": "Quelque chose n'a pas fonctionné, réessaie.",
+      "intro": "Entre ton e-mail. Je t'envoie un lien pour choisir un nouveau mot de passe.",
       "send": "Envoyer le lien",
       "sending": "Envoi en cours",
-      "sentBody": "Si un compte existe avec cette adresse, tu recevras un email avec un lien de réinitialisation.",
-      "sentTitle": "Email envoyé",
-      "spam": "Pense à vérifier tes spams si tu ne le vois pas.",
+      "sentBody": "Si un compte existe avec <b>%{email}</b>, tu vas recevoir un lien pour choisir un nouveau mot de passe.",
+      "sentTitle": "E-mail envoyé",
+      "spam": "Rien reçu ? Regarde dans tes spams.",
       "title": "Mot de passe oublié",
       "reassurance": "Ton code PIN et tes montants ne changent pas."
     },
     "reset": {
-      "confirmPassword": "Confirmer le nouveau mot de passe",
-      "confirmPlaceholder": "Confirme ton nouveau mot de passe",
+      "confirmPassword": "Confirme-le",
       "doneBody": "Reconnecte-toi avec ton nouveau mot de passe.",
       "doneTitle": "Mot de passe réinitialisé",
-      "error": "Quelque chose n'a pas fonctionné — réessaie.",
-      "intro": "Définis ton nouveau mot de passe.",
-      "invalidBody": "Ce lien n'est plus valide. Demande un nouveau lien depuis l'écran de connexion.",
-      "invalidTitle": "Lien invalide ou expiré",
-      "minimum": "%{count} caractères minimum",
-      "mismatch": "Les mots de passe ne correspondent pas.",
+      "error": "Quelque chose n'a pas fonctionné, réessaie.",
+      "intro": "Choisis le mot de passe de <b>%{email}</b>.",
+      "invalidBody": "Un lien ne sert qu'une fois et finit par expirer. Demande-en un nouveau, il arrive en quelques secondes.",
+      "invalidTitle": "Ce lien n'est plus valable",
+      "mismatch": "Les deux mots de passe ne correspondent pas. Retape le second.",
       "newPassword": "Nouveau mot de passe",
-      "passwordRule": "%{count} caractères minimum, avec au moins une lettre et un chiffre.",
       "securityBody": "La déconnexion de sécurité n'a pas pu être confirmée. Reconnecte-toi avec ton nouveau mot de passe.",
       "securityTitle": "Mot de passe modifié",
       "submit": "Valider",
       "submitting": "Réinitialisation en cours",
-      "title": "Réinitialiser le mot de passe",
+      "title": "Nouveau mot de passe",
       "verifying": "Vérification du lien en cours",
-      "reassurance": "Ton code PIN et tes montants ne changent pas."
+      "reassurance": "Ton code PIN et tes montants ne changent pas.",
+      "introAnonymous": "Choisis ton nouveau mot de passe.",
+      "requestNewLink": "Demander un nouveau lien"
     },
     "restore": {
       "hint": "Vérifie ta connexion, puis réessaie. Tes données sont restées sur cet appareil.",
@@ -38,11 +37,10 @@
     },
     "signIn": {
       "createAccount": "Créer un compte",
-      "emailPlaceholder": "Adresse e-mail",
-      "error": "Connexion impossible — réessaie.",
+      "error": "Connexion impossible, réessaie.",
       "forgotPassword": "Mot de passe oublié ?",
       "google": "Continuer avec Google",
-      "googleError": "Connexion Google impossible — réessaie.",
+      "googleError": "Connexion Google impossible, réessaie.",
       "googlePending": "Connexion en cours…",
       "hidePassword": "Masquer le mot de passe",
       "newUser": "Nouveau sur Pulpe ?",
@@ -53,7 +51,9 @@
       "submitting": "Connexion en cours",
       "subtitle": "Connecte-toi pour retrouver ton budget.",
       "terms": "CGU",
-      "title": "Content de te revoir"
+      "title": "Content de te revoir",
+      "email": "E-mail",
+      "invalidCredentials": "E-mail ou mot de passe incorrect. Vérifie-les, ou choisis un nouveau mot de passe."
     }
   },
   "budgets": {
@@ -1618,12 +1618,6 @@
       "title": "Comment tu t'appelles ?",
       "note": "enchanté"
     },
-    "legal": {
-      "possessive": "nos",
-      "possessiveSingular": "notre",
-      "privacy": "politique de confidentialité",
-      "terms": "conditions générales"
-    },
     "income": {
       "addIncome": "Ajouter un autre revenu",
       "extraIncome": "Revenus supplémentaires",
@@ -1666,7 +1660,7 @@
       },
       "criterion": "%{label} : %{status}",
       "error": "Création du compte impossible, réessaie.",
-      "legal": "En créant ton compte, tu acceptes",
+      "legal": "En créant ton compte, tu acceptes nos <terms>conditions générales</terms> et notre <privacy>politique de confidentialité</privacy>.",
       "met": "rempli",
       "missing": "à remplir",
       "submit": "Créer mon compte",
@@ -1728,23 +1722,23 @@
       }
     },
     "welcome": {
-      "emailSignup": "S'inscrire avec un e-mail",
+      "emailSignup": "S'inscrire avec email",
       "google": "Continuer avec Google",
-      "googleError": "Connexion Google impossible — réessaie.",
-      "legalPrefix": "En continuant, tu acceptes",
+      "googleError": "Connexion Google impossible, réessaie.",
       "signIn": "J'ai déjà un compte",
-      "subtitle": "Ton budget est prêt en 2 minutes",
+      "subtitle": "Ton budget est prêt en 2 minutes.",
       "title": "Ton mois, prévu d'avance.",
       "stickers": {
-        "charges": "Charges",
-        "savings": "Épargne",
-        "salary": "Salaire"
-      }
+        "rent": "Loyer",
+        "merchant": "Migros",
+        "pointed": "pointé",
+        "encrypted": "Montants chiffrés"
+      },
+      "legal": "En continuant, tu acceptes nos <terms>conditions d'utilisation</terms> et confirmes avoir pris connaissance de notre <privacy>politique de confidentialité</privacy>."
     },
     "resumed": "On reprend là où tu t'es arrêté.",
     "ring": {
-      "available": "Disponible",
-      "missing": "Il manque"
+      "available": "Disponible"
     },
     "hero": {
       "charges": "Charges"
@@ -1930,10 +1924,12 @@
       "verifyRecoveryAction": "Vérifier",
       "verifyRecoveryDescription": "Contrôle celle que tu as notée, sans la remplacer",
       "verifyRecoveryRow": "Vérifier ma clé",
-      "verifyRecoverySubtitle": "Saisis la clé que tu as notée. Elle reste valable après la vérification.",
-      "verifyRecoveryTitle": "Vérifier ma clé de récupération",
+      "verifyRecoverySubtitle": "Tape ta clé telle que tu l'as notée pour t'assurer qu'elle marche, avant d'en avoir besoin.",
+      "verifyRecoveryTitle": "Vérifier ma clé",
       "verifyRecoveryValid": "Cette clé est valide pour ton compte.",
-      "title": "Sécurité"
+      "title": "Sécurité",
+      "verifyRecoveryHint": "Tirets facultatifs. Elle sert seulement à cette vérification : je ne l'enregistre pas.",
+      "verifyRecoveryReady": "%{count} caractères sur %{total}, tu peux vérifier."
     },
     "tags": {
       "add": "Ajouter",
@@ -2206,7 +2202,6 @@
   "vault": {
     "confirmPin": "Confirme ton code",
     "error": "Impossible d'accéder à tes données sécurisées — réessaie.",
-    "pinLength": "%{count} chiffres",
     "pinMismatch": "Les codes ne correspondent pas",
     "pinProgress": "Chiffres saisis : %{filled} sur %{total}",
     "notice": {
@@ -2215,41 +2210,52 @@
       "copiedA11y": "Clé copiée",
       "copy": "Copier la clé",
       "copyA11y": "Copier la clé de récupération",
-      "mintedBody": "Note cette clé dans un endroit sûr. Elle te permettra de retrouver l'accès à tes données si tu oublies ton code PIN.",
+      "mintedBody": "Si tu oublies ton code, cette clé est le seul moyen de retrouver tes montants. Note-la sur papier ou dans ton gestionnaire de mots de passe.",
       "mintFailedBody": "Ta récupération a réussi, mais la nouvelle clé de récupération n'a pas pu être générée. Tu peux en créer une depuis les réglages.",
       "understood": "J'ai compris",
-      "warning": "Sans cette clé et sans ton code PIN, tes données financières seront définitivement inaccessibles.",
-      "clipboardClears": "La copie s'efface après 2 minutes."
+      "warning": "Sans cette clé et sans ton code, tes montants restent illisibles pour de bon. Je ne peux pas les retrouver pour toi.",
+      "clipboardClears": "La copie s'efface après 2 minutes.",
+      "title": "Ta clé de récupération"
     },
     "recovery": {
       "invalidCharacters": "Ta clé contient des caractères invalides",
       "lostKey": "Tu n'as plus ta clé ?",
-      "newPin": "Nouveau code",
       "notConfigured": "Aucune clé de récupération n'est configurée pour ce compte.",
       "placeholder": "XXXX-XXXX-XXXX-…",
       "rejected": "Cette clé de récupération n'est pas valide.",
-      "subtitle": "Entre la clé que tu as notée en configurant ton code",
-      "title": "Clé de récupération"
+      "subtitle": "Entre la clé de récupération notée quand tu as créé ton code. Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec.",
+      "title": "Code oublié ?",
+      "field": "Clé de récupération",
+      "count": {
+        "one": "%{count} caractère sur %{total}. Tirets facultatifs.",
+        "other": "%{count} caractères sur %{total}. Tirets facultatifs."
+      },
+      "stepsTitle": "Les étapes",
+      "steps": {
+        "key": "Ta clé de récupération",
+        "pin": "Nouveau code, deux fois",
+        "newKey": "Nouvelle clé à noter"
+      }
     },
-    "repeatPin": "Saisis-le une seconde fois",
+    "repeatPin": "Saisis-le une deuxième fois.",
     "setup": {
-      "title": "Crée ton code à %{count} chiffres",
-      "subtitle": "Il protégera tes montants.",
-      "confirmHint": "Saisis à nouveau les %{count} chiffres que tu viens de choisir.",
+      "title": "Choisis ton code PIN",
+      "subtitle": "%{count} chiffres. Tes montants sont chiffrés avec ce code, et je ne le connais pas : choisis-en un dont tu te souviendras.",
       "mismatch": "Ce code est différent du premier. Réessaie.",
-      "changeCode": "Modifier mon code",
-      "step": "Étape %{current} sur %{total}"
+      "changeCode": "Revenir à l'étape 1",
+      "step": "Étape %{current} sur %{total}",
+      "next": "Ensuite, je te donne ta clé de récupération."
     },
     "unlock": {
       "biometric": "Déverrouiller avec la biométrie",
-      "forgot": "Code oublié ?",
+      "forgot": "Code PIN oublié ?",
       "subtitle": "Saisis ton code pour ouvrir ton budget.",
       "greeting": "Bonjour, %{name}",
       "greetingAnonymous": "Bonjour"
     },
     "offline": "Erreur de connexion, réessaie",
     "tooManyAttempts": "Trop de tentatives, patiente un moment",
-    "wrongPin": "Ce code ne semble pas correct"
+    "wrongPin": "Ce code ne semble pas correct. Réessaie."
   },
   "vocabulary": {
     "kind": {
