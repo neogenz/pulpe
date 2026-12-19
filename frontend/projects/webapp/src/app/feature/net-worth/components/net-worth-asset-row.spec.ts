@@ -439,7 +439,7 @@ describe('NetWorthAssetRow', () => {
     });
   });
 
-  it('prefetches the detail on pointer enter and on focus', () => {
+  it('should prefetch the detail on pointer enter and on focus', () => {
     render();
 
     openButton()!.dispatchEvent(new Event('pointerenter'));
@@ -452,7 +452,7 @@ describe('NetWorthAssetRow', () => {
     );
   });
 
-  it('has no trigger to prefetch on an archived row', () => {
+  it('should offer no prefetch trigger on an archived row', () => {
     render({ archivedAt: new Date().toISOString() });
 
     expect(openButton()).toBeNull();

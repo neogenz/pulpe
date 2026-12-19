@@ -153,7 +153,7 @@ describe('MovementEffectBlock', () => {
     expect(fixture.nativeElement.textContent).toContain('Une fois pointé :');
   });
 
-  it('CA26: below zero the figure takes the minus sign and the negative ink', () => {
+  it('CA26: should give a figure below zero the minus sign and the negative ink', () => {
     render({
       effect: {
         available: available(6000, 6000),
@@ -244,7 +244,7 @@ describe('MovementEffectBlock', () => {
       expect(deltas()).toEqual(['−600']);
     });
 
-    it('shows −43 on the account it leaves and +43 on the one it feeds', () => {
+    it('should show −43 on the account it leaves and +43 on the one it feeds', () => {
       render({
         effect: {
           available: available(0, 0),
@@ -284,7 +284,7 @@ describe('MovementEffectBlock', () => {
     });
   });
 
-  it('draws the verdict with a trend icon and the figures under it, the after one in bold', () => {
+  it('should draw the verdict with a trend icon and the figures under it, the after one in bold', () => {
     render({
       effect: {
         available: available(6000, 5957),
@@ -321,7 +321,7 @@ describe('MovementEffectBlock', () => {
       },
     );
 
-    it('says nothing when the choice is not offered', () => {
+    it('should say nothing when the choice is not offered', () => {
       render({ effect });
       expect(
         fixture.nativeElement.querySelector(

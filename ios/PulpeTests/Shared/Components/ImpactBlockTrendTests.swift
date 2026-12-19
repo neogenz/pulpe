@@ -11,26 +11,26 @@ struct ImpactBlockTrendTests {
     }
 
     @Test("PUL-409: a figure that goes down, up or stays reads down, up or flat")
-    func trendFollowsTheFigure() {
+    func trend_figureMoves_followsItsDirection() {
         #expect(block(before: 4000, after: 3400).trendSymbol == ImpactBlock.trendDown)
         #expect(block(before: 4000, after: 4600).trendSymbol == ImpactBlock.trendUp)
         #expect(block(before: 4000, after: 4000).trendSymbol == ImpactBlock.trendFlat)
     }
 
     @Test("PUL-409: the figure decides over a pinned mood, like a goal saving that reads neutral")
-    func figureBeatsPinnedTone() {
+    func trend_pinnedTone_figureWins() {
         #expect(block(before: 4000, after: 3800, tone: .neutral).trendSymbol == ImpactBlock.trendDown)
     }
 
     @Test("PUL-409: without a before figure the mood decides, and a plain figure gets no icon")
-    func trendWithoutBefore() {
+    func trend_noBeforeFigure_moodDecides() {
         #expect(block(before: nil, after: 3400, tone: .over).trendSymbol == ImpactBlock.trendDown)
         #expect(block(before: nil, after: 4600, tone: .ok).trendSymbol == ImpactBlock.trendUp)
         #expect(block(before: nil, after: 4000).trendSymbol == nil)
     }
 
     @Test("PUL-409: a title that states the move keeps the figures small, like the web")
-    func sentenceTitleReadsAsSentence() {
+    func figures_sentenceTitle_staySmall() {
         let sentence = ImpactBlock(
             title: "Ton disponible baisse de 600", before: 4000, after: 3400, currency: .chf, titleFigure: "600"
         )
@@ -40,7 +40,7 @@ struct ImpactBlockTrendTests {
     }
 
     @Test("PUL-409: a title that only names the figure keeps the figure as the largest text")
-    func labelTitleKeepsBigFigure() {
+    func figures_labelTitle_stayLargest() {
         let label = ImpactBlock(title: "Disponible de départ", before: nil, after: 4110, currency: .chf)
         let figureElsewhere = ImpactBlock(
             title: "Épargne mensuelle", before: 300, after: 450, currency: .chf, titleFigure: "150"
@@ -52,7 +52,7 @@ struct ImpactBlockTrendTests {
     }
 
     @Test("PUL-409: the announcement still says « avant » then « après »")
-    func announcementKeepsBeforeAndAfter() {
+    func announcement_anyTitle_saysBeforeThenAfter() {
         let reading = block(before: 4000, after: 3400, tone: .over).accessibilitySummary(amountsHidden: false)
 
         #expect(reading.contains("avant 4"))

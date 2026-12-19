@@ -823,7 +823,7 @@ describe('TransferFormDialog', () => {
     const swapButton = (fixture: ComponentFixture<unknown>) =>
       byTestId(fixture, 'transfer-swap-button') as HTMLButtonElement | null;
 
-    it('exchanges the two accounts and the effect follows', async () => {
+    it('should exchange the two accounts and update the effect', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await pick(fixture, 'to', REVOLUT_TRANSFER.id);
       await type(fixture, 'transfer-amount-input', '600');
@@ -838,7 +838,7 @@ describe('TransferFormDialog', () => {
       ]);
     });
 
-    it('is disabled while « Vers » is empty', async () => {
+    it('should be disabled while « Vers » is empty', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id }, [
         COMPTE_COURANT,
       ]);
@@ -846,7 +846,7 @@ describe('TransferFormDialog', () => {
       expect(swapButton(fixture)!.disabled).toBe(true);
     });
 
-    it('is disabled while the write is pending', async () => {
+    it('should be disabled while the write is pending', async () => {
       save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
       const fixture = await render(
         { fromId: COMPTE_COURANT.id },
@@ -861,7 +861,7 @@ describe('TransferFormDialog', () => {
       expect(swapButton(fixture)!.disabled).toBe(true);
     });
 
-    it('is absent on a creation line and on a transfer whose other account was deleted', async () => {
+    it('should be absent on a creation line and on a transfer whose other account was deleted', async () => {
       const creation = await render({
         transfer: stored({ toAssetId: CHANTIER_MARTIN.id, isCreation: true }),
       });
@@ -872,7 +872,7 @@ describe('TransferFormDialog', () => {
       expect(swapButton(orphan)).toBeNull();
     });
 
-    it('turns budget → separated into separated → budget: no Épargne/Dépense choice, the « from » description, an income', async () => {
+    it('should turn budget → separated into separated → budget: no Épargne/Dépense choice, the « from » description, an income', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '4500');
@@ -888,7 +888,7 @@ describe('TransferFormDialog', () => {
       );
     });
 
-    it('keeps a typed description', async () => {
+    it('should keep a typed description', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-description-input', 'Rachat LPP');
@@ -898,7 +898,7 @@ describe('TransferFormDialog', () => {
       expect(description(fixture)).toBe('Rachat LPP');
     });
 
-    it('when the stored « De » is archived, leaves « Vers » empty and blocks saving', async () => {
+    it('should leave « Vers » empty and block saving when the stored « De » is archived', async () => {
       const fixture = await render({
         transfer: stored({ fromAssetId: 'archived-account' }),
       });
@@ -910,7 +910,7 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('is disabled when the stored « Vers » is archived, since « De » cannot offer it', async () => {
+    it('should be disabled when the stored « Vers » is archived, since « De » cannot offer it', async () => {
       const fixture = await render({
         transfer: stored({ toAssetId: OLD_ACCOUNT.id }),
       });
@@ -919,7 +919,7 @@ describe('TransferFormDialog', () => {
       expect(swapButton(fixture)!.disabled).toBe(true);
     });
 
-    it('changes the « Compté dans » line when Épargne or Dépense is picked', async () => {
+    it('should change the « Compté dans » line when Épargne or Dépense is picked', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '4500');

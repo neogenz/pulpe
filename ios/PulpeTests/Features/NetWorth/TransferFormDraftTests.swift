@@ -415,7 +415,7 @@ extension TransferFormDraftTests {
     // MARK: - Swap and « Compté dans » (PUL-409)
 
     @Test("PUL-409: swapping puts « Vers » in « De » and the old « De » in « Vers » through the existing rule")
-    func swapExchangesAccounts() {
+    func swap_twoAccounts_exchangesThem() {
         var draft = newDraft()
         draft.selectTo("revolut")
         #expect(draft.canSwap(accounts: Fixtures.book))
@@ -427,7 +427,7 @@ extension TransferFormDraftTests {
     }
 
     @Test("PUL-409: swapping Budget → Séparé gives Séparé → Budget: no choice or note, typed description kept")
-    func swapBudgetToSeparated() {
+    func swap_budgetToSeparated_givesSeparatedToBudget() {
         var draft = newDraft()
         draft.selectTo("chantier-dupont")
         draft.customDescription = "Versement travaux"
@@ -447,7 +447,7 @@ extension TransferFormDraftTests {
     }
 
     @Test("PUL-409: no swap while a side is empty or when the accounts are locked")
-    func swapDisabled() {
+    func swap_sideEmptyOrLocked_isDisabled() {
         let alone = [Fixtures.courant, Fixtures.lyon]
         var empty = newDraft(accounts: alone)
         #expect(empty.toId == nil)
@@ -461,7 +461,7 @@ extension TransferFormDraftTests {
     }
 
     @Test("PUL-409: no swap when the stored « Vers » is archived, since « De » never offers it")
-    func swapDisabledForArchivedTo() {
+    func swap_storedToArchived_isDisabled() {
         var draft = TransferFormDraft(editing: Fixtures.stored(600, from: "compte-courant", to: "ancien"))
         #expect(draft.toId == "ancien")
         #expect(!draft.canSwap(accounts: Fixtures.book))
@@ -473,7 +473,7 @@ extension TransferFormDraftTests {
     }
 
     @Test("PUL-409: the « Compté dans » note follows the Épargne/Dépense choice and is absent otherwise")
-    func countedAsNote() {
+    func countedAsNote_savingOrExpenseChoice_followsIt() {
         var draft = newDraft()
         #expect(draft.countedAsNote(accounts: Fixtures.book, language: .fr) == nil)
 

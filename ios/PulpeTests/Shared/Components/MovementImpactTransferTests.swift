@@ -71,7 +71,7 @@ struct MovementImpactTransferTests {
     }
 
     @Test("PUL-409: the variation of an account reads at the cent, with a real minus, and is nil when it does not move")
-    func accountVariationText() {
+    func accountVariation_movedOrStill_readsAtTheCentOrNil() {
         func line(_ before: Decimal, _ after: Decimal, _ direction: AssetDirection = .own) -> ImpactBlock.AccountLine {
             ImpactBlock.AccountLine(MovementEffect.Account(
                 accountId: "x", name: "Revolut", direction: direction, currency: .chf, before: before, after: after
