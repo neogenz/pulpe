@@ -20,6 +20,7 @@ jest.mock("@/core/i18n/locale-store", () => ({
         .translateForLocale("fr", key, options),
   }),
 }));
+jest.mock("../net-worth-api", () => ({ fetchAssetHistory: jest.fn() }));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),

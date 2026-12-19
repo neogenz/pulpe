@@ -19,6 +19,13 @@ jest.mock("@/core/i18n/locale-store", () => ({
         .translateForLocale("fr", key, options),
   }),
 }));
+jest.mock("../net-worth-api", () => ({ fetchAssetHistory: jest.fn() }));
+const mockPrefetch = jest.fn();
+jest.mock("@/core/query/query-client", () => ({
+  queryClient: {
+    prefetchInfiniteQuery: (...args: unknown[]) => mockPrefetch(...args),
+  },
+}));
 jest.mock("@/core/ui/ripple", () => ({ useRipple: () => ({}) }));
 // Paper's Menu mounts its items through a Portal and an animation loop that finish at the
 // mercy of what ran before in the same process: this spec reads the items, not the animation.
@@ -167,6 +174,25 @@ describe("a row opens the element's detail (PUL-379)", () => {
       expect.objectContaining({ name: "Compte courant" }),
     );
     expect(actions.edit).not.toHaveBeenCalled();
+  });
+
+  it("starts reading the history on press-in, with the detail's own query options", async () => {
+    const view = await card();
+    const [compteCourant] = contractAssets();
+
+    await fireEvent(
+      view.getByRole("button", { name: /^Compte courant, / }),
+      "pressIn",
+    );
+
+    expect(mockPrefetch).toHaveBeenCalledTimes(1);
+    const options = mockPrefetch.mock.calls[0][0];
+    expect(options.queryKey).toEqual([
+      "net-worth",
+      "history",
+      compteCourant.id,
+    ]);
+    expect(options.initialPageParam).toBeNull();
   });
 
   it("CA15 leaves an archived row inert", async () => {

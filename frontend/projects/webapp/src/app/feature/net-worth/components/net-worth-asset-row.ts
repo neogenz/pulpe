@@ -21,6 +21,7 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { injectAssetHistoryPrefetch } from '@core/asset/asset-history';
 import { Amount } from '@ui/amount/amount';
 import { formatEntryDate } from '@core/date/entry-date';
 
@@ -79,6 +80,8 @@ const DAYS_PER_YEAR = 365;
             class="open min-w-[8ch]"
             [disabled]="busy()"
             (click)="emit('open')"
+            (pointerenter)="prefetchDetail()"
+            (focus)="prefetchDetail()"
             data-testid="asset-row-open-button"
           >
             <span
@@ -350,6 +353,7 @@ const DAYS_PER_YEAR = 365;
 export class NetWorthAssetRow {
   readonly #locale = inject(LOCALE_ID);
   readonly #currencyPipe = inject(AppCurrencyPipe);
+  readonly #prefetchHistory = injectAssetHistoryPrefetch();
   readonly #relativeTime = new Intl.RelativeTimeFormat(this.#locale, {
     numeric: 'auto',
   });
@@ -419,6 +423,10 @@ export class NetWorthAssetRow {
     }
     return this.#relativeTime.format(-days, 'day');
   });
+
+  protected prefetchDetail(): void {
+    this.#prefetchHistory(this.asset().id);
+  }
 
   protected emit(action: AssetRowAction): void {
     this.action.emit({ asset: this.asset(), action });

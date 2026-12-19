@@ -12,6 +12,7 @@ import {
   LIVRET,
   REVOLUT,
 } from "@/core/testing/net-worth-accounts";
+import { expectAccountLine } from "@/core/testing/account-line";
 
 import { TemplateLineSheet } from "./template-line-sheet";
 
@@ -139,6 +140,7 @@ jest.mock("@/core/ui/vocabulary", () => ({
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPACING: { xs: 4, sm: 8, md: 16 },
+  ICON_SIZE: { md: 20 },
   RADIUS: { card: 16, full: 999 },
   V2_COLORS: {
     light: { card: "white", ink: "black", muted: "gray" },
@@ -247,6 +249,7 @@ jest.mock("react-native-paper", () => {
         Actions: View,
       },
     ),
+    Divider: View,
     Portal: ({ children }: { children: React.ReactNode }) => children,
     Text,
     TextInput: Object.assign(
@@ -677,7 +680,7 @@ describe("Compte d'en face (PUL-392)", () => {
     await pickCounterpart(view, COMPTE_COMMUN);
     await fireEvent.press(view.getByText("templates.lines.save"));
 
-    expect(view.getByText(/Compte commun : .*4.000.* → .*4.100/)).toBeTruthy();
+    expectAccountLine(view, COMPTE_COMMUN, /4.000/, /4.100/);
   });
 
   it("CA2 the flag off drops the field and the assetId from a creation", async () => {

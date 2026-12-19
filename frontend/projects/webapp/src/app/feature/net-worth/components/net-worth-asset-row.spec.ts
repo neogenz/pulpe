@@ -15,7 +15,11 @@ import {
   OLD_ACCOUNT,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AssetApi } from '@core/asset/asset-api';
+import { assetHistoryKey } from '@core/asset/asset-history';
+import { createMockDataCache } from '@core/testing/test-utils';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
 const asset: Asset = {
@@ -75,12 +79,23 @@ describe('NetWorthAssetRow', () => {
       ?.textContent?.replace(/\s+/g, ' ')
       .trim() ?? null;
 
+  const cache = createMockDataCache();
+  const openButton = () =>
+    fixture.nativeElement.querySelector(
+      '[data-testid="asset-row-open-button"]',
+    ) as HTMLButtonElement | null;
+
   beforeEach(() => {
+    vi.mocked(cache.prefetch).mockClear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         provideZonelessChangeDetection(),
+        {
+          provide: AssetApi,
+          useValue: { cache, getHistory$: () => of({ data: {} }) },
+        },
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
       ],
@@ -456,5 +471,25 @@ describe('NetWorthAssetRow', () => {
         document.querySelector('[data-testid="asset-transfer-action"]'),
       ).not.toBeNull();
     });
+  });
+
+  it('should prefetch the detail on pointer enter and on focus', () => {
+    render();
+
+    openButton()!.dispatchEvent(new Event('pointerenter'));
+    openButton()!.dispatchEvent(new Event('focus'));
+
+    expect(cache.prefetch).toHaveBeenCalledTimes(2);
+    expect(cache.prefetch).toHaveBeenCalledWith(
+      assetHistoryKey(asset.id),
+      expect.any(Function),
+    );
+  });
+
+  it('should offer no prefetch trigger on an archived row', () => {
+    render({ archivedAt: new Date().toISOString() });
+
+    expect(openButton()).toBeNull();
+    expect(cache.prefetch).not.toHaveBeenCalled();
   });
 });

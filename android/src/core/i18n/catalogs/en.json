@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Once checked:",
       "owedOn": "Still owed on %{name}",
       "accountReading": "%{name}, before %{before}, after %{after}.",
+      "figuresReading": "before %{before}, after %{after}",
       "included": "%{name}: already in your entry of %{date}",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} is separated from your budget — this movement stays outside your budget.",
@@ -1542,6 +1543,9 @@
         "creationDeleted": "Opening of a deleted account"
       },
       "countedAs": "Counted as",
+      "swap": "Swap From and To",
+      "countedInSaving": "Counted in what you set aside",
+      "countedInExpense": "Counted in your spending this month",
       "description": "Description",
       "missingBudget": "No budget for %{month}. Create this budget first to record this transfer.",
       "fxUnavailable": "%{from} → %{to} rate is currently unavailable."

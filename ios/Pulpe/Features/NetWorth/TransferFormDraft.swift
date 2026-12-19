@@ -64,6 +64,19 @@ struct TransferFormDraft: Equatable {
         keepTypedDescription()
     }
 
+    /// Both sides are filled and free to change, and « De » offers the current « Vers »:
+    /// an archived « Vers » stays listed as the stored choice, but « De » never offers it.
+    func canSwap(accounts: [Asset]) -> Bool {
+        guard !locksAccounts, fromId != nil, let toId else { return false }
+        return AccountSides.isAccountOffered(accounts, request: fromRequest, accountId: toId)
+    }
+
+    /// « De » takes the current « Vers »; `keptTransferTo` then moves the old « De » into « Vers ».
+    mutating func swapAccounts(accounts: [Asset]) {
+        guard canSwap(accounts: accounts) else { return }
+        selectFrom(toId, accounts: accounts)
+    }
+
     /// A typed description stays across account changes; an emptied one gives the prefilled text back.
     private mutating func keepTypedDescription() {
         if customDescription?.trimmingCharacters(in: .whitespaces).isEmpty == true { customDescription = nil }
@@ -142,6 +155,15 @@ struct TransferFormDraft: Equatable {
     func effectiveCrossSideKind(accounts: [Asset]) -> TransactionKind {
         guard isBudgetToSeparated(accounts: accounts) else { return .income }
         return crossSideKind == .expense ? .expense : .saving
+    }
+
+    /// Where a `Budget → Séparé` transfer counts in the budget; `nil` when the Épargne/Dépense choice is not offered.
+    func countedAsNote(accounts: [Asset], language: SupportedLocale = AppLocale.current) -> String? {
+        guard isBudgetToSeparated(accounts: accounts) else { return nil }
+        let locale = AppLocale.uiLocale(for: language)
+        return effectiveCrossSideKind(accounts: accounts) == .expense
+            ? AppLocale.string("Compté dans tes dépenses du mois", locale: locale)
+            : AppLocale.string("Compté dans ce que tu mets de côté", locale: locale)
     }
 
     /// The server's limit on a movement name (`transactionCreateSchema.name`), in UTF-16 units like zod.
