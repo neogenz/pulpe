@@ -527,8 +527,8 @@
       "figuresReading": "prima %{before}, dopo %{after}",
       "included": "%{name}: già compreso nel tuo inserimento del %{date}",
       "monthContext": "Budget · %{month}",
-      "separatedNoteOther": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget.",
-      "separatedNoteIncome": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versata su »."
+      "separatedNoteOther": "%{name} è separato dal tuo budget, questo movimento resta fuori dal budget.",
+      "separatedNoteIncome": "%{name} è separato dal tuo budget, questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versata su »."
     },
     "postpone": {
       "title": "Rinviare a %{month}?",
@@ -798,7 +798,7 @@
     "recap": {
       "applying": "Applicazione…",
       "confirm": "Aggiorna",
-      "error": "Non è stato possibile applicare il piano. Non è cambiato nulla — ricarica l'obiettivo e riprova.",
+      "error": "Non è stato possibile applicare il piano. Non è cambiato nulla. Ricarica l'obiettivo e riprova.",
       "intro": {
         "one": "%{count} mese cambierà. Gli importi già spuntati non cambieranno.",
         "other": "%{count} mesi cambieranno. Gli importi già spuntati non cambieranno."
@@ -1871,7 +1871,7 @@
       },
       "languageRow": "Lingua dell'app",
       "monthSection": "Il tuo mese",
-      "payDayFootnote": "%{month} va dal %{start} al %{end}.",
+      "payDayFootnote": "%{month} va dal %{start} al %{end}",
       "remindersFootnote": "Puoi disattivarlo quando vuoi.",
       "diagnosticsFootnote": "Errori ed eventi tecnici, collegati al tuo account per aiutarti più in fretta. Nessun importo né testo digitato."
     },
@@ -2164,8 +2164,8 @@
       "propagationTitleMonth": "E %{month}?",
       "applyMonth": "Il modello e %{month}",
       "updated": {
-        "one": "Previsione modificata — %{count} budget aggiornato",
-        "other": "Previsione modificata — %{count} budget aggiornati"
+        "one": "Previsione modificata, %{count} budget aggiornato",
+        "other": "Previsione modificata, %{count} budget aggiornati"
       },
       "updatedTemplateOnly": "Previsione modificata",
       "before": "prima %{amount}",

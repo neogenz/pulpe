@@ -489,14 +489,14 @@
         "1": "Janvier se rattrape vite",
         "2": "Petit mois, petit ajustement",
         "3": "Tu peux encore corriger le tir",
-        "4": "Rien d'irréversible — ajuste",
+        "4": "Rien d'irréversible, ajuste",
         "5": "Un écart, pas une tendance",
-        "6": "Mi-parcours — tout se rééquilibre",
+        "6": "Mi-parcours, tout se rééquilibre",
         "7": "L'été coûte, c'est normal",
-        "8": "Ça arrive — septembre repart",
+        "8": "Ça arrive, septembre repart",
         "9": "La rentrée remet les compteurs",
         "10": "Encore le temps de corriger",
-        "11": "Presque fini — tiens bon",
+        "11": "Presque fini, tiens bon",
         "12": "On boucle, on ajuste"
       },
       "positive": {
@@ -505,12 +505,12 @@
         "3": "Le printemps des bonnes habitudes",
         "4": "Tes finances prennent forme",
         "5": "Le beau temps sur tes comptes",
-        "6": "Mi-parcours — tu tiens le cap",
+        "6": "Mi-parcours, tu tiens le cap",
         "7": "Profite, ton budget suit",
         "8": "L'été file, ton budget tient",
         "9": "La rentrée, un nouveau souffle",
         "10": "L'automne des bons choix",
-        "11": "Bientôt le bilan — tu gères",
+        "11": "Bientôt le bilan, tu gères",
         "12": "Dernière ligne droite"
       }
     },
@@ -527,8 +527,8 @@
       "figuresReading": "avant %{before}, après %{after}",
       "included": "%{name} : déjà compris dans ta saisie du %{date}",
       "monthContext": "Budget · %{month}",
-      "separatedNoteOther": "%{name} est séparé de ton budget — ce mouvement reste hors budget.",
-      "separatedNoteIncome": "%{name} est séparé de ton budget — ce mouvement reste hors budget. Pour mettre de l'argent de côté depuis ton budget, ajoute une épargne ou une dépense « Versée sur »."
+      "separatedNoteOther": "%{name} est séparé de ton budget, ce mouvement reste hors budget.",
+      "separatedNoteIncome": "%{name} est séparé de ton budget, ce mouvement reste hors budget. Pour mettre de l'argent de côté depuis ton budget, ajoute une épargne ou une dépense « Versée sur »."
     },
     "postpone": {
       "title": "Reporter en %{month} ?",
@@ -798,7 +798,7 @@
     "recap": {
       "applying": "Application…",
       "confirm": "Mettre à jour",
-      "error": "Le plan n'a pas pu être appliqué. Rien n'a changé — recharge l'objectif et réessaie.",
+      "error": "Le plan n'a pas pu être appliqué. Rien n'a changé. Recharge l'objectif et réessaie.",
       "intro": {
         "one": "%{count} mois va changer. Les montants déjà pointés ne bougent pas.",
         "other": "%{count} mois vont changer. Les montants déjà pointés ne bougent pas."
@@ -1200,7 +1200,7 @@
     "states": {
       "createBudget": "Créer le budget de %{month}",
       "emptyTitle": "Pas encore de budget ce mois-ci",
-      "loadErrorHint": "Réessaie — si ça persiste, vérifie ta connexion.",
+      "loadErrorHint": "Réessaie. Si ça persiste, vérifie ta connexion.",
       "loadErrorTitle": "On n'a pas pu charger ton mois"
     },
     "periodCaption": "Jour %{day} sur %{total}",
@@ -1871,7 +1871,7 @@
       },
       "languageRow": "Langue de l'app",
       "monthSection": "Ton mois",
-      "payDayFootnote": "%{month} court du %{start} au %{end}.",
+      "payDayFootnote": "%{month} court du %{start} au %{end}",
       "remindersFootnote": "Tu peux couper quand tu veux.",
       "diagnosticsFootnote": "Erreurs et événements techniques, liés à ton compte pour t'aider plus vite. Aucun montant ni texte saisi."
     },
@@ -2164,8 +2164,8 @@
       "propagationTitleMonth": "Et %{month} ?",
       "applyMonth": "Le modèle et %{month}",
       "updated": {
-        "one": "Prévision modifiée — %{count} budget mis à jour",
-        "other": "Prévision modifiée — %{count} budgets mis à jour"
+        "one": "Prévision modifiée, %{count} budget mis à jour",
+        "other": "Prévision modifiée, %{count} budgets mis à jour"
       },
       "updatedTemplateOnly": "Prévision modifiée",
       "before": "avant %{amount}",

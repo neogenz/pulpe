@@ -489,14 +489,14 @@
         "1": "Plenty of time to catch up",
         "2": "Short month, small adjustment",
         "3": "There is still time to course-correct",
-        "4": "Nothing irreversible — adjust",
+        "4": "Nothing irreversible, adjust",
         "5": "A gap, not a trend",
-        "6": "Halfway through — balance can return",
+        "6": "Halfway through, balance can return",
         "7": "Summer costs more, that's normal",
-        "8": "It happens — September starts fresh",
+        "8": "It happens, September starts fresh",
         "9": "A new season resets the pace",
         "10": "Still time to adjust",
-        "11": "Almost there — keep going",
+        "11": "Almost there, keep going",
         "12": "Wrap up and adjust"
       },
       "positive": {
@@ -505,12 +505,12 @@
         "3": "Springtime for good habits",
         "4": "Your finances are taking shape",
         "5": "Clear skies for your finances",
-        "6": "Halfway through — staying on course",
+        "6": "Halfway through, staying on course",
         "7": "Enjoy it, your budget keeps up",
         "8": "Summer flies by, your budget holds",
         "9": "A fresh start after summer",
         "10": "A season for good choices",
-        "11": "Time to review soon — you've got this",
+        "11": "Time to review soon, you've got this",
         "12": "The home stretch"
       }
     },
@@ -527,8 +527,8 @@
       "figuresReading": "before %{before}, after %{after}",
       "included": "%{name}: already in your entry of %{date}",
       "monthContext": "Budget · %{month}",
-      "separatedNoteOther": "%{name} is separated from your budget — this movement stays outside your budget.",
-      "separatedNoteIncome": "%{name} is separated from your budget — this movement stays outside your budget. To set money aside from your budget, add a saving or expense with “Paid into”."
+      "separatedNoteOther": "%{name} is separated from your budget, this movement stays outside your budget.",
+      "separatedNoteIncome": "%{name} is separated from your budget, this movement stays outside your budget. To set money aside from your budget, add a saving or expense with “Paid into”."
     },
     "postpone": {
       "title": "Move to %{month}?",
@@ -798,7 +798,7 @@
     "recap": {
       "applying": "Applying…",
       "confirm": "Update",
-      "error": "The plan couldn't be applied. Nothing changed — reload the goal and try again.",
+      "error": "The plan couldn't be applied. Nothing changed. Reload the goal and try again.",
       "intro": {
         "one": "%{count} month will change. Already checked amounts won't move.",
         "other": "%{count} months will change. Already checked amounts won't move."
@@ -962,7 +962,7 @@
     "recap": {
       "rowTitle": "%{month} is over",
       "subtitleCarried": "%{amount} carried over to %{month}",
-      "subtitleSaved": "Nice work — you set %{amount} aside.",
+      "subtitleSaved": "Nice work, you set %{amount} aside.",
       "subtitleOverspent": "It happens: %{amount} more than planned.",
       "subtitleBalanced": "Budget kept.",
       "title": "%{month} summary",
@@ -1200,7 +1200,7 @@
     "states": {
       "createBudget": "Create the %{month} budget",
       "emptyTitle": "No budget for this month yet",
-      "loadErrorHint": "Try again — if it continues, check your connection.",
+      "loadErrorHint": "Try again. If it continues, check your connection.",
       "loadErrorTitle": "We couldn't load your month"
     },
     "periodCaption": "Day %{day} of %{total}",
@@ -1871,7 +1871,7 @@
       },
       "languageRow": "App language",
       "monthSection": "Your month",
-      "payDayFootnote": "%{month} runs from %{start} to %{end}.",
+      "payDayFootnote": "%{month} runs from %{start} to %{end}",
       "remindersFootnote": "You can turn it off whenever you like.",
       "diagnosticsFootnote": "Errors and technical events, linked to your account so I can help you faster. No amount or typed text."
     },
@@ -2164,8 +2164,8 @@
       "propagationTitleMonth": "And %{month}?",
       "applyMonth": "The template and %{month}",
       "updated": {
-        "one": "Planned item updated — %{count} budget updated",
-        "other": "Planned item updated — %{count} budgets updated"
+        "one": "Planned item updated, %{count} budget updated",
+        "other": "Planned item updated, %{count} budgets updated"
       },
       "updatedTemplateOnly": "Planned item updated",
       "before": "was %{amount}",

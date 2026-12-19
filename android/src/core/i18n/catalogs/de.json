@@ -489,14 +489,14 @@
         "1": "Im Januar lässt sich das schnell aufholen",
         "2": "Kurzer Monat, kleine Anpassung",
         "3": "Du kannst noch gegensteuern",
-        "4": "Nichts ist unumkehrbar – passe es an",
+        "4": "Nichts ist unumkehrbar, passe es an",
         "5": "Eine Abweichung, kein Trend",
-        "6": "Halbzeit – alles kann sich ausgleichen",
+        "6": "Halbzeit, alles kann sich ausgleichen",
         "7": "Sommer kostet mehr, das ist normal",
-        "8": "Das passiert – im September geht es neu los",
+        "8": "Das passiert, im September geht es neu los",
         "9": "Neustart nach dem Sommer",
         "10": "Noch Zeit zum Anpassen",
-        "11": "Fast geschafft – bleib dran",
+        "11": "Fast geschafft, bleib dran",
         "12": "Abschliessen und anpassen"
       },
       "positive": {
@@ -505,12 +505,12 @@
         "3": "Frühling für gute Gewohnheiten",
         "4": "Deine Finanzen nehmen Form an",
         "5": "Gute Aussichten für deine Finanzen",
-        "6": "Halbzeit – du bleibst auf Kurs",
+        "6": "Halbzeit, du bleibst auf Kurs",
         "7": "Geniess es, dein Budget hält mit",
         "8": "Der Sommer vergeht, dein Budget hält",
         "9": "Neustart nach dem Sommer",
         "10": "Zeit für gute Entscheidungen",
-        "11": "Bald ist Bilanz – du schaffst das",
+        "11": "Bald ist Bilanz, du schaffst das",
         "12": "Auf der Zielgeraden"
       }
     },
@@ -527,8 +527,8 @@
       "figuresReading": "vorher %{before}, nachher %{after}",
       "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
       "monthContext": "Budget · %{month}",
-      "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
-      "separatedNoteIncome": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
+      "separatedNoteOther": "%{name} ist vom Budget getrennt, diese Bewegung bleibt ausserhalb des Budgets.",
+      "separatedNoteIncome": "%{name} ist vom Budget getrennt, diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
     },
     "postpone": {
       "title": "In den %{month} verschieben?",
@@ -798,7 +798,7 @@
     "recap": {
       "applying": "Wird angewendet…",
       "confirm": "Aktualisieren",
-      "error": "Der Plan konnte nicht angewendet werden. Nichts wurde geändert — lade das Ziel neu und versuche es erneut.",
+      "error": "Der Plan konnte nicht angewendet werden. Nichts wurde geändert. Lade das Ziel neu und versuche es erneut.",
       "intro": {
         "one": "%{count} Monat wird geändert. Bereits abgehakte Beträge bleiben unverändert.",
         "other": "%{count} Monate werden geändert. Bereits abgehakte Beträge bleiben unverändert."
@@ -1871,7 +1871,7 @@
       },
       "languageRow": "App-Sprache",
       "monthSection": "Dein Monat",
-      "payDayFootnote": "%{month} läuft vom %{start} bis zum %{end}.",
+      "payDayFootnote": "%{month} läuft vom %{start} bis zum %{end}",
       "remindersFootnote": "Du kannst es jederzeit ausschalten.",
       "diagnosticsFootnote": "Fehler und technische Ereignisse, mit deinem Konto verknüpft, damit ich dir schneller helfen kann. Kein Betrag und kein eingegebener Text."
     },
@@ -2164,8 +2164,8 @@
       "propagationTitleMonth": "Und %{month}?",
       "applyMonth": "Die Vorlage und %{month}",
       "updated": {
-        "one": "Planposten geändert — %{count} Budget aktualisiert",
-        "other": "Planposten geändert — %{count} Budgets aktualisiert"
+        "one": "Planposten geändert, %{count} Budget aktualisiert",
+        "other": "Planposten geändert, %{count} Budgets aktualisiert"
       },
       "updatedTemplateOnly": "Planposten geändert",
       "before": "vorher %{amount}",
