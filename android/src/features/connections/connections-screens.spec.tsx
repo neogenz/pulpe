@@ -11,6 +11,7 @@ const mockRevoke = {
   isPending: false,
   isError: false,
 };
+let mockActivity: { tool: string; outcome: string; createdAt: string }[] = [];
 let mockConnections: { data?: unknown[]; isPending: boolean; isError: boolean };
 const connection = {
   id: "c1",
@@ -45,18 +46,7 @@ jest.mock("@/features/connections/connections-queries", () => ({
   useConnectionActivity: () => ({
     isPending: false,
     isError: false,
-    data: [
-      {
-        tool: "add_movement",
-        outcome: "ok",
-        createdAt: "2026-11-01T10:00:00.000Z",
-      },
-      {
-        tool: "mystery_tool",
-        outcome: "error",
-        createdAt: "2026-11-01T11:00:00.000Z",
-      },
-    ],
+    data: mockActivity,
   }),
   useRevokeConnection: () => mockRevoke,
 }));
@@ -65,6 +55,18 @@ const wrap = (node: React.ReactNode) => <PaperProvider>{node}</PaperProvider>;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockActivity = [
+    {
+      tool: "add_movement",
+      outcome: "ok",
+      createdAt: "2026-11-01T10:00:00.000Z",
+    },
+    {
+      tool: "mystery_tool",
+      outcome: "error",
+      createdAt: "2026-11-01T11:00:00.000Z",
+    },
+  ];
   mockConnections = { data: [connection], isPending: false, isError: false };
 });
 
@@ -107,4 +109,25 @@ it("shows the agent's recent actions, raw name when unknown, and revokes after c
   await fireEvent.press(view.getAllByText("settings.connections.revoke")[1]);
 
   expect(mockRevoke.mutate.mock.calls[0][0]).toBe("c1");
+});
+
+it("dates an action by day: today and a clock ahead of the phone says today, an old one gives its date, a failure is flagged", async () => {
+  const hoursFromNow = (hours: number) =>
+    new Date(Date.now() + hours * 3_600_000).toISOString();
+  mockActivity = [
+    { tool: "add_movement", outcome: "ok", createdAt: hoursFromNow(-0.01) },
+    { tool: "toggle_check", outcome: "ok", createdAt: hoursFromNow(30) },
+    {
+      tool: "delete_month",
+      outcome: "error",
+      createdAt: hoursFromNow(-24 * 5),
+    },
+  ];
+  const view = await render(wrap(<ConnectionDetailScreen />));
+
+  expect(view.getAllByText(/^settings.connections.todayShort /)).toHaveLength(
+    2,
+  );
+  expect(view.queryByText(/^settings.connections.yesterdayShort /)).toBeNull();
+  expect(view.getAllByText("settings.connections.failed")).toHaveLength(1);
 });

@@ -33,8 +33,8 @@ describe("settings tags localization", () => {
     );
     expect(settings).toContain("if (!rename.isPending) setRenamedTag(null)");
     expect(settings).toContain("if (!remove.isPending) setDeletedTag(null)");
-    expect(settings).toContain("disabled={rename.isPending}");
-    expect(settings).toContain("disabled={remove.isPending}");
+    expect(settings).toContain("isBusy={rename.isPending}");
+    expect(settings).toContain("isBusy={remove.isPending}");
     expect(`${settings}\n${picker}`).not.toMatch(
       /title="Mes tags"|accessibilityLabel="Chargement"|Renommer le tag/,
     );

@@ -88,6 +88,8 @@ interface SheetTextFieldProps extends Pick<
   | "autoCorrect"
   | "secureTextEntry"
   | "editable"
+  | "onSubmitEditing"
+  | "returnKeyType"
 > {
   /** Spoken by TalkBack: the frame carries no floating label. */
   label: string;

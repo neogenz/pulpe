@@ -67,19 +67,17 @@ export function SegmentedPicker<T extends string>({
               styles.segment,
               isSelected && {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.outline,
                 elevation: 1,
               },
               isDisabled && { opacity: EMPHASIS.disabled },
             ]}
           >
             <Text
-              variant="labelLarge"
               numberOfLines={wrapsLabels ? undefined : 1}
               adjustsFontSizeToFit={!wrapsLabels}
               minimumFontScale={0.8}
               style={{
-                textAlign: "center",
+                ...styles.label,
                 color: isSelected
                   ? theme.colors.onSurface
                   : theme.colors.onSurfaceVariant,
@@ -97,7 +95,7 @@ export function SegmentedPicker<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
-    padding: SPACING.xs,
+    padding: 3,
     borderRadius: RADIUS.full,
   },
   segment: {
@@ -107,9 +105,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "transparent",
     borderRadius: RADIUS.full,
     overflow: "hidden",
+  },
+  label: {
+    textAlign: "center",
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
   },
 });

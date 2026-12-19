@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import { API_ERROR_CODES } from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
-import { Button } from "react-native-paper";
 
+import { ActionButton } from "@/core/ui/action-button";
 import { hapticCommit, hapticSuccess } from "@/core/ui/haptics";
 import { isApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -93,9 +93,14 @@ export default function ChangePinScreen() {
           : t("vault.setup.subtitle", { count: PIN_LENGTH })
       }
       footer={
-        <Button onPress={() => router.back()} disabled={isBusy}>
+        <ActionButton
+          variant="text"
+          size="small"
+          onPress={() => router.back()}
+          disabled={isBusy}
+        >
           {t("common.cancel")}
-        </Button>
+        </ActionButton>
       }
     >
       <PinPad

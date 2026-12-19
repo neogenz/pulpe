@@ -57,12 +57,12 @@ describe("settings preferences localization", () => {
       "utf8",
     );
     const payDay = readFileSync(
-      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/pay-day.tsx",
+      "src/features/account/components/pay-day-sheet.tsx",
       "utf8",
     );
 
     expect(preferences).toContain('t("settings.language.title")');
-    expect(preferences).toContain('t("settings.preferences.currencyTitle")');
+    expect(preferences).toContain("<CurrencyChoice");
     expect(payDay).toContain('t("settings.payDay.dayLabel", { day })');
     expect(payDay).toContain("`${locale}-CH`");
     expect(`${preferences}\n${payDay}`).not.toMatch(

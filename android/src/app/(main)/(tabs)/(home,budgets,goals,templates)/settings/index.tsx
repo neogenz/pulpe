@@ -2,32 +2,39 @@ import Constants from "expo-constants";
 import { FEATURE_FLAGS } from "pulpe-shared";
 import { router } from "expo-router";
 import { useState } from "react";
+import type { WhatsNewEntry } from "pulpe-shared";
 import {
   Linking,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
-import {
-  Appbar,
-  Avatar,
-  Button,
-  Dialog,
-  Portal,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { Appbar, useTheme } from "react-native-paper";
 
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 
 import { useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { WhatsNewModal } from "@/core/system/whats-new-sheet";
+import { fetchLatestWhatsNew } from "@/core/system/whats-new-store";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { captureStoreReviewRequested } from "@/core/observability/product-events";
+import { ActionButton } from "@/core/ui/action-button";
 import { APP_URLS } from "@/core/ui/app-urls";
-import { SPACING } from "@/core/ui/theme";
+import { Card } from "@/core/ui/card";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import { useRipple } from "@/core/ui/ripple";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  LEGEND_LABEL,
+  SCREEN_PADDING,
+  SETTINGS_ROW,
+  SPACING,
+} from "@/core/ui/theme";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useConnections } from "@/features/connections/connections-queries";
 import { useTags } from "@/features/tags/tag-queries";
@@ -35,11 +42,12 @@ import { useUserProfile } from "@/features/account/account-queries";
 import { FeedbackSheet } from "@/features/feedback/components/feedback-sheet";
 import { ProfileSheet } from "@/features/account/components/profile-sheet";
 import {
+  SettingsFootnote,
   SettingsRow,
   SettingsSection,
 } from "@/features/account/components/settings-section";
 
-const AVATAR_SIZE = 72;
+const AVATAR_SIZE = 64;
 
 /**
  * Everything about the account rather than about a month: who you are, how the
@@ -48,7 +56,9 @@ const AVATAR_SIZE = 72;
  */
 export default function SettingsScreen() {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const v2 = useV2Colors();
+  const ripple = useRipple();
+  const { locale, t } = useTranslation();
   const isNetWorthEnabled = useFeatureFlag(FEATURE_FLAGS.NET_WORTH);
   const profile = useUserProfile();
   const tags = useTags();
@@ -59,6 +69,18 @@ export default function SettingsScreen() {
   const [isEditingProfile, setEditingProfile] = useState(false);
   const [isSigningOut, setSigningOut] = useState(false);
   const [isGivingFeedback, setGivingFeedback] = useState(false);
+  const [latestNote, setLatestNote] = useState<WhatsNewEntry | null>(null);
+
+  // Without a note to show (offline, nothing published for Android) the row
+  // still leads somewhere: the public changelog.
+  async function openWhatsNew() {
+    const entry = await fetchLatestWhatsNew(locale);
+    if (entry === undefined) {
+      void Linking.openURL(APP_URLS.changelog);
+      return;
+    }
+    setLatestNote(entry);
+  }
 
   // The session knows the email before the profile request lands, so the
   // header is never blank on the way in.
@@ -73,54 +95,68 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
+      <ScreenAppBar largeTitle={t("settings.account.title")}>
         <Appbar.BackAction
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
-        <Appbar.Content title={t("settings.account.title")} />
       </ScreenAppBar>
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <View style={styles.profile}>
-          {/* Decorative: the name and email right below carry the identity. */}
-          <Avatar.Text
-            size={AVATAR_SIZE}
-            label={initial}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-          {fullName.length > 0 && <Text variant="titleMedium">{fullName}</Text>}
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {email}
-          </Text>
-          {profile.data !== undefined && (
-            <Button
-              mode="text"
-              icon="pencil-outline"
-              onPress={() => setEditingProfile(true)}
+        <Card mode="contained">
+          <View style={styles.profile}>
+            {/* Decorative: the name and email beside it carry the identity. */}
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.avatar, { backgroundColor: v2.accentWash }]}
             >
-              {t("settings.account.editProfile")}
-            </Button>
-          )}
-        </View>
+              <Text style={[styles.initial, { color: v2.accentInk }]}>
+                {initial}
+              </Text>
+            </View>
+            <View style={styles.identity}>
+              {fullName.length > 0 && (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.name, { color: theme.colors.onSurface }]}
+                >
+                  {fullName}
+                </Text>
+              )}
+              <Text
+                numberOfLines={1}
+                style={[styles.email, { color: theme.colors.onSurfaceVariant }]}
+              >
+                {email}
+              </Text>
+            </View>
+            {profile.data !== undefined && (
+              <ActionButton
+                variant="secondary"
+                size="small"
+                onPress={() => setEditingProfile(true)}
+              >
+                {t("settings.account.editProfile")}
+              </ActionButton>
+            )}
+          </View>
+        </Card>
 
         <SettingsSection title={t("settings.account.sections.application")}>
           <SettingsRow
-            icon="shield-lock-outline"
+            isFirst
+            icon="lock-outline"
             title={t("settings.account.rows.security.title")}
             description={t("settings.account.rows.security.description")}
             onPress={() => router.push("/settings/security")}
           />
           <SettingsRow
             testID="settings-preferences"
-            icon="cog-outline"
+            icon="tune-variant"
             title={t("settings.account.rows.preferences.title")}
             // Préférences holds the default account only with the flag on.
             description={t(
@@ -158,6 +194,7 @@ export default function SettingsScreen() {
 
         <SettingsSection title={t("settings.account.sections.support")}>
           <SettingsRow
+            isFirst
             icon="help-circle-outline"
             title={t("settings.account.rows.faq.title")}
             description={t("settings.account.rows.faq.description")}
@@ -188,42 +225,45 @@ export default function SettingsScreen() {
             description={t("settings.account.rows.whatsNew.description", {
               version,
             })}
-            isExternal
-            onPress={() => void Linking.openURL(APP_URLS.changelog)}
+            onPress={() => void openWhatsNew()}
           />
         </SettingsSection>
 
         <SettingsSection title={t("settings.account.sections.legal")}>
           <SettingsRow
+            isFirst
             icon="file-document-outline"
             title={t("settings.account.rows.terms.title")}
-            description={t("settings.account.rows.terms.description")}
             isExternal
             onPress={() => void Linking.openURL(APP_URLS.terms)}
           />
           <SettingsRow
-            icon="hand-back-right-outline"
+            icon="shield-check-outline"
             title={t("settings.account.rows.privacy.title")}
-            description={t("settings.account.rows.privacy.description")}
             isExternal
             onPress={() => void Linking.openURL(APP_URLS.privacy)}
           />
         </SettingsSection>
 
-        <Button
-          mode="text"
-          textColor={theme.colors.error}
-          onPress={() => setSigningOut(true)}
-        >
-          {t("common.signOut")}
-        </Button>
-
-        <Text
-          variant="labelSmall"
-          style={[styles.version, { color: theme.colors.onSurfaceVariant }]}
-        >
-          {t("settings.account.footer", { version, os: androidRelease })}
-        </Text>
+        <View style={styles.signOut}>
+          <Card mode="contained">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSigningOut(true)}
+              android_ripple={ripple}
+              style={styles.signOutRow}
+            >
+              <Text
+                style={[styles.signOutLabel, { color: theme.colors.primary }]}
+              >
+                {t("common.signOut")}
+              </Text>
+            </Pressable>
+          </Card>
+          <SettingsFootnote align="center">
+            {t("settings.account.footer", { version, os: androidRelease })}
+          </SettingsFootnote>
+        </View>
       </ScrollView>
 
       {/* Mounted only while open: it seeds its fields from the profile once. */}
@@ -242,40 +282,59 @@ export default function SettingsScreen() {
         />
       )}
 
-      <Portal>
-        <Dialog visible={isSigningOut} onDismiss={() => setSigningOut(false)}>
-          <Dialog.Title>{t("settings.account.signOut.title")}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("settings.account.signOut.description")}
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setSigningOut(false)}>
-              {t("common.cancel")}
-            </Button>
-            {/* No navigation here: the root layout sends an unauthenticated
-                session back to the login screen on its own. */}
-            <Button
-              textColor={theme.colors.error}
-              onPress={() => void signOut().catch(() => undefined)}
-            >
-              {t("common.signOut")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      {latestNote !== null && (
+        <WhatsNewModal
+          version={latestNote.version}
+          entries={[latestNote]}
+          onDismiss={() => setLatestNote(null)}
+        />
+      )}
+
+      {/* No navigation here: the root layout sends an unauthenticated session
+          back to the login screen on its own. */}
+      <ConfirmAlert
+        isVisible={isSigningOut}
+        onDismiss={() => setSigningOut(false)}
+        title={t("settings.account.signOut.title")}
+        message={t("settings.account.signOut.description")}
+        confirmLabel={t("common.signOut")}
+        onConfirm={() => void signOut().catch(() => undefined)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: SPACING.md, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  profile: {
-    alignItems: "center",
-    gap: SPACING.sm,
-    paddingVertical: SPACING.md,
+  content: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SPACING.sm,
+    gap: SPACING.lg - 2,
+    paddingBottom: SPACING.xxl,
   },
-  version: { textAlign: "center" },
+  profile: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md - 2,
+    padding: SPACING.md,
+  },
+  avatar: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: AVATAR_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  initial: { fontSize: 26, lineHeight: 32, fontWeight: "700" },
+  identity: { flex: 1, minWidth: 0, gap: SPACING.xxs },
+  name: { fontSize: 20, lineHeight: 26, fontWeight: "700" },
+  email: LEGEND_LABEL,
+  signOut: { gap: SPACING.sm },
+  signOutRow: {
+    minHeight: SETTINGS_ROW.minHeight,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: SPACING.sm + 2,
+  },
+  signOutLabel: { fontSize: 16, lineHeight: 21, fontWeight: "600" },
 });

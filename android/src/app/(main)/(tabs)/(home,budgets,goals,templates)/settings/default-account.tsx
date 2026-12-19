@@ -6,7 +6,7 @@ import { Appbar, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 import { AccountChoiceList } from "@/features/net-worth/components/account-choice-list";
 import { useAccountChoices } from "@/features/net-worth/use-account-selection";
@@ -24,18 +24,17 @@ export default function DefaultAccountScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
+      <ScreenAppBar largeTitle={t("netWorth.account.defaultLabel")}>
         <Appbar.BackAction
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
-        <Appbar.Content title={t("netWorth.account.defaultLabel")} />
       </ScreenAppBar>
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* The why before the list: under it, it only showed past the last account. */}
         <Text
-          variant="bodySmall"
+          variant="bodyMedium"
           style={{ color: theme.colors.onSurfaceVariant }}
         >
           {t("netWorth.account.defaultHint")}
@@ -61,5 +60,10 @@ export default function DefaultAccountScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: SPACING.md, gap: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SPACING.sm,
+    gap: SPACING.lg,
+    paddingBottom: SPACING.xxl,
+  },
 });

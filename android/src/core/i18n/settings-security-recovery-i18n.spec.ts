@@ -36,8 +36,7 @@ describe("settings security recovery localization", () => {
     expect(verify).toContain("API_ERROR_CODES.RECOVERY_KEY_INVALID");
     expect(verify).toContain("API_ERROR_CODES.RECOVERY_KEY_NOT_CONFIGURED");
     expect(confirm).toContain("isInvalidCredentials(error)");
-    expect(screen).toContain("if (!removeAccount.isPending)");
-    expect(screen).toContain("disabled={removeAccount.isPending}");
+    expect(screen).toContain("isBusy={removeAccount.isPending}");
     expect(`${verify}\n${confirm}`).not.toContain(
       "normalizeApiError(error).message",
     );

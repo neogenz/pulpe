@@ -108,7 +108,8 @@ round FAB without label, which « À pointer » and « Mouvements » carry too (
 Budgets, Objectifs and Modèles open on paper under the same header (`TabHeader`; Accueil keeps its `NavTitle`): the tab's
 name in Poppins ExtraBold 34 on the left, the eye and the avatar (a round `accentWash` action, the
 account's initial) on the right. The avatar opens Compte **inside the tab it was tapped from**:
-`settings/` lives in the stack shared by the four tabs, so the system back returns to that tab.
+`settings/` lives in the stack shared by the four tabs, so the system back returns to that tab; Compte and its
+sub-pages are drawn without the bar (`isAccountPage`), as the boards show them.
 Each tab has its own composition, and none of them has a hero card.
 
 - **Accueil**: the month's figure, its sentence, the chart, then « À faire ».
@@ -353,10 +354,22 @@ themselves in red on a wrong code, with the message in red under them. The pad s
 déconnecter » (or « Retour » in the onboarding) is a text link at the top right, the way out of a
 forgotten code a text button at the bottom.
 
-The recovery key shows once, in a sheet that cannot be dismissed: groups of four in monospace on a
+The recovery key shows once, in a sheet that cannot be dismissed: groups of four in bold monospace
+(Android's monospace has no semibold, so 600 would fall back to regular) on a
 white card, « Copier la clé » as a small secondary pill, an ochre banner, one button. The same
 monospace field (`SheetTextField isMonospace`) takes the key back, with its count of characters
 under it. A disabled primary pill is the same green at 45 % (`EMPHASIS.faded`), not Paper's grey.
+
+## Full-screen states
+
+`PlaceholderScreen` draws every state that is only a message, as `Maj-requise`, `Maintenance` and
+`Erreur-reseau` do: a 96 dp disc holding a 44 dp glyph (green wash when it guides, grey when it
+reports), a Poppins ExtraBold 28 title, a 17 grey text, the way out as a primary pill pinned to the
+bottom and the other one as a text button under it. The forced-update and maintenance gates are
+that screen in a `Modal`, with no animation: the maintenance wrench is a glyph like the others.
+« Mot de passe oublié » is a sheet over the sign-in screen (the route is a transparent modal and
+`FormModal` brings the scrim); « Nouveau mot de passe » and « Lien expiré » open from a mail link
+with nothing behind them, so they stay pages.
 
 ## Shell
 
@@ -370,9 +383,19 @@ slot for the screen's action; hero screens wear `HeroAppBar` instead. None is
 styled per screen: a screen that needs a different bar is a screen that needs a
 different design, not a prop.
 
-Settings read like Android's own Settings app: each group titled in sentence case in the
-primary colour (`SettingsSectionTitle`), rows that open a screen marked by nothing but their
-ripple, and only a link that leaves the app carrying `open-in-new`.
+Settings follow the boards, not Android's own Settings app. A screen opens on the back arrow and a
+large Poppins title (`ScreenAppBar largeTitle`). Each group is titled in grey sentence case
+(`SettingsSectionTitle`, 13 semibold, never the primary colour) over one white card of rows
+(`SettingsSection`). A row (`SettingsRow`) is, when it has one, a 32 dp grey square holding an 18 dp glyph (Compte
+and Aide carry one; the rows of Sécurité, Préférences, Langue, Tags and Connexions do not), a 16
+semibold title, a 13 grey line under it, then a chevron; a link that leaves the app swaps the
+chevron for `arrow-top-right`. A choice is a `SettingsSwitchRow` or a `SettingsChoiceRow` with a
+tick, a footnote under the card is a `SettingsFootnote`, and the one destructive row (« Supprimer
+mon compte ») holds a small red pill in its own card. Confirmations are centred `ConfirmAlert`s,
+never Paper dialogs; a form that asks for text (rename a tag, change the password) is a sheet.
+So is the pay day (`PayDaySheet`, opened from Préférences) and « Nouveautés », which reads the latest release note
+on demand and shows it in the same `WhatsNewModal` as the launch check, without marking the version as seen. A
+retry after a failed read (`InlineQueryError`) is a small tinted pill, never an outlined button.
 
 Haptics go through `View.performHapticFeedback` with Android's constants — `SEGMENT_TICK` for a
 choice, `VIRTUAL_KEY` for a commit, `CONFIRM` and `REJECT` for an outcome — never through the

@@ -1,8 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -11,23 +10,20 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryDisc } from "@/core/ui/entry-disc";
 import { EntryError } from "@/core/ui/entry-error";
-import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { FormModal } from "@/core/ui/sheet";
 import {
   SheetCaption,
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SheetPageHeader } from "@/core/ui/sheet-page-header";
 import { splitTagged, stripTags } from "@/core/ui/tagged-text";
-import { BRAND_TYPE, SHEET, SPACING } from "@/core/ui/theme";
+import { BRAND_TYPE, SPACING } from "@/core/ui/theme";
 
 const emailSchema = z.email();
 
 export default function ForgotPasswordScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -57,57 +53,17 @@ export default function ForgotPasswordScreen() {
     setSentTo(address);
   }
 
+  const close = () => router.back();
+
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <SheetPageHeader
-        title={t("auth.forgot.title")}
-        closeLabel={t("common.close")}
-        onClose={() => router.back()}
-      />
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        {sentTo !== null ? (
-          <SentConfirmation address={sentTo} />
-        ) : (
-          <>
-            <Text
-              style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {t("auth.forgot.intro")}
-            </Text>
-            <View style={styles.field}>
-              <SheetLabel>{t("common.email")}</SheetLabel>
-              <SheetTextField
-                testID="forgot-email"
-                label={t("common.email")}
-                placeholder={t("common.emailExample")}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                editable={!isSending}
-              />
-              <SheetCaption>{t("auth.forgot.reassurance")}</SheetCaption>
-            </View>
-            {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
-          </>
-        )}
-      </ScrollView>
-
-      <View
-        style={[
-          styles.footer,
-          {
-            paddingBottom: Math.max(insets.bottom, SPACING.md) + keyboardHeight,
-          },
-        ]}
-      >
-        {sentTo !== null ? (
-          <ActionButton variant="secondary" onPress={() => router.back()}>
+    <FormModal
+      isVisible
+      onDismiss={close}
+      isBusy={isSending}
+      title={t("auth.forgot.title")}
+      footer={
+        sentTo !== null ? (
+          <ActionButton variant="secondary" onPress={close}>
             {t("common.backToSignIn")}
           </ActionButton>
         ) : (
@@ -121,9 +77,37 @@ export default function ForgotPasswordScreen() {
           >
             {t("auth.forgot.send")}
           </ActionButton>
-        )}
-      </View>
-    </View>
+        )
+      }
+    >
+      {sentTo !== null ? (
+        <SentConfirmation address={sentTo} />
+      ) : (
+        <>
+          <Text
+            style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {t("auth.forgot.intro")}
+          </Text>
+          <View style={styles.field}>
+            <SheetLabel>{t("common.email")}</SheetLabel>
+            <SheetTextField
+              testID="forgot-email"
+              label={t("common.email")}
+              placeholder={t("common.emailExample")}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              editable={!isSending}
+            />
+            <SheetCaption>{t("auth.forgot.reassurance")}</SheetCaption>
+          </View>
+          {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
+        </>
+      )}
+    </FormModal>
   );
 }
 
@@ -170,16 +154,8 @@ function SentConfirmation({ address }: { address: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: SHEET.gutter,
-    paddingTop: SPACING.sm + SPACING.xs,
-    gap: SHEET.gap,
-  },
   intro: { fontSize: 16, lineHeight: 23 },
   field: { gap: SPACING.xs + SPACING.xxs },
-  footer: { paddingHorizontal: SHEET.gutter, paddingTop: SPACING.sm },
   confirmation: {
     alignItems: "center",
     gap: SPACING.sm + SPACING.xs,

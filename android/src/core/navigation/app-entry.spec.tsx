@@ -268,7 +268,7 @@ it("lets a session that cannot be read be signed out of", async () => {
   Object.assign(mockSession, { status: "error" });
 
   const view = await render(<RootLayout />);
-  await fireEvent.press(view.getByText("common.signOut"));
+  await fireEvent.press(view.getByText("common.backToSignIn"));
 
   expect(mockSignOut).toHaveBeenCalledTimes(1);
 });

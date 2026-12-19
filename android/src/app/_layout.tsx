@@ -134,11 +134,13 @@ function RootLayout() {
           <RouteStatusBar />
           {status === "error" ? (
             <PlaceholderScreen
-              icon="shield-alert-outline"
+              icon="wifi-off"
+              tone="neutral"
               title={t("auth.restore.title")}
               hint={t("auth.restore.hint")}
               action={{
                 label: t("common.retry"),
+                icon: "refresh",
                 loading: isRetryingSession,
                 onPress: () => {
                   setIsRetryingSession(true);
@@ -150,7 +152,7 @@ function RootLayout() {
               // A session storage that keeps failing to read would otherwise
               // hold the user on this screen for good.
               secondaryAction={{
-                label: t("common.signOut"),
+                label: t("common.backToSignIn"),
                 onPress: () => void signOut().catch(() => undefined),
               }}
             />

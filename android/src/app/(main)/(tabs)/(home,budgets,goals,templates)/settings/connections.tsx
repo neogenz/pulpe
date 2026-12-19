@@ -1,20 +1,18 @@
 import { router } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  List,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatInstantDay } from "@/core/ui/date-format";
-import { Card } from "@/core/ui/card";
+import { InfoBanner } from "@/core/ui/info-banner";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import {
+  SettingsRow,
+  SettingsSection,
+} from "@/features/account/components/settings-section";
 import { useConnections } from "@/features/connections/connections-queries";
 
 /**
@@ -31,12 +29,16 @@ export default function ConnectionsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.connections.title")}
+        caption={
+          list.length > 0 ? t("settings.connections.subtitle") : undefined
+        }
+      >
         <Appbar.BackAction
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
-        <Appbar.Content title={t("settings.connections.title")} />
       </ScreenAppBar>
 
       {connections.isPending ? (
@@ -68,22 +70,16 @@ export default function ConnectionsScreen() {
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl {...pull} />}
         >
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("settings.connections.subtitle")}
-          </Text>
-          <Card mode="contained">
-            {list.map((connection) => (
-              <List.Item
+          <SettingsSection footnote={t("settings.connections.listFooter")}>
+            {list.map((connection, index) => (
+              <SettingsRow
                 key={connection.id}
+                isFirst={index === 0}
                 title={connection.clientName}
                 description={t("settings.connections.since", {
                   mode: t(`settings.connections.modes.${connection.mode}`),
                   date: formatInstantDay(connection.authorizedAt, locale),
                 })}
-                right={(props) => <List.Icon {...props} icon="chevron-right" />}
                 onPress={() =>
                   router.push({
                     pathname: "/settings/connection/[id]",
@@ -92,19 +88,8 @@ export default function ConnectionsScreen() {
                 }
               />
             ))}
-          </Card>
-          <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("settings.connections.listFooter")}
-          </Text>
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("settings.connections.addHint")}
-          </Text>
+          </SettingsSection>
+          <InfoBanner>{t("settings.connections.addHint")}</InfoBanner>
         </ScrollView>
       )}
     </View>
@@ -113,6 +98,11 @@ export default function ConnectionsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: SPACING.md, gap: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SPACING.sm,
+    gap: SPACING.lg - 2,
+    paddingBottom: SPACING.xxl,
+  },
   loading: { marginTop: SPACING.xl },
 });

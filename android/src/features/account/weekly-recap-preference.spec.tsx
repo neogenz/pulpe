@@ -8,8 +8,14 @@ const mockRequestPermission = jest.fn();
 const mockSchedule = jest.fn(async (_input: unknown) => undefined);
 const mockCancel = jest.fn(async () => undefined);
 const mockWriteEnabled = jest.fn();
-const details = { budget: { month: 11 } };
+const details = { budget: { month: 11, year: 2026 } };
 
+jest.mock("@/features/account/components/currency-choice", () => ({
+  CurrencyChoice: () => null,
+}));
+jest.mock("@/features/account/components/pay-day-sheet", () => ({
+  PayDaySheet: () => null,
+}));
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
 }));

@@ -37,6 +37,8 @@ interface ConfirmAlertProps {
   isBusy?: boolean;
   /** The failure of the last attempt, above the buttons. */
   error?: string | null;
+  /** The refusal's words when « Annuler » is not the right one: « Garder CHF ». */
+  cancelLabel?: string;
   /** A milder pill between the two, e.g. « Archiver plutôt ». */
   secondaryLabel?: string;
   onSecondary?: () => void;
@@ -64,6 +66,7 @@ export function ConfirmAlert({
   confirmDisabled = false,
   isBusy = false,
   error = null,
+  cancelLabel,
   secondaryLabel,
   onSecondary,
   dismissable = !isBusy,
@@ -171,7 +174,7 @@ export function ConfirmAlert({
                 disabled={isBusy}
                 contentStyle={styles.buttonContent}
               >
-                {t("common.cancel")}
+                {cancelLabel ?? t("common.cancel")}
               </ActionButton>
             </View>
           </View>

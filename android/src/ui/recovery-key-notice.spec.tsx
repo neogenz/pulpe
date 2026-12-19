@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { RecoveryKeyNotice } from "./recovery-key-notice";
@@ -128,4 +129,16 @@ it("shows the whole key as one selectable text", async () => {
   expect(view.getByText(/AAAA\s+BBBB\s+CCCC\s+DDDD/).props.selectable).toBe(
     true,
   );
+});
+
+it("writes the key in bold monospace, as the board draws it", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  const style = StyleSheet.flatten(view.getByText(/AAAA/).props.style);
+
+  expect(style).toMatchObject({ fontFamily: "monospace", fontWeight: "700" });
 });

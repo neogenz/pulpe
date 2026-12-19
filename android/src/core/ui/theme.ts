@@ -441,6 +441,9 @@ export const ROW = {
   minHeight: 56,
 } as const;
 
+/** A row of a settings card, from the boards' `.row` and `.sico`. */
+export const SETTINGS_ROW = { minHeight: 60, square: 32, glyph: 18 } as const;
+
 /** The code pad as the boards draw it: round keys, the dots above them. */
 export const PIN_PAD = {
   key: 78,
@@ -520,6 +523,20 @@ export const BRAND_TYPE = {
     fontSize: 21,
     lineHeight: 28,
     letterSpacing: -0.5,
+  },
+  /** The title a sheet opens on: « Ton avis sur Pulpe ». */
+  sheetHeading: {
+    fontFamily: DISPLAY_FAMILY.bold,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.3,
+  },
+  /** The title of a full-screen state: « Mise à jour requise », « Connexion impossible ». */
+  statusTitle: {
+    fontFamily: DISPLAY_FAMILY.extraBold,
+    fontSize: 28,
+    lineHeight: 31,
+    letterSpacing: -0.6,
   },
   /** The title of an empty-state card. */
   emptyTitle: {

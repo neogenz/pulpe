@@ -1,13 +1,12 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import PayDayScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/pay-day";
+import { PayDaySheet } from "./pay-day-sheet";
 
 const mockSchedule = jest.fn();
 const mockUpdate = jest.fn();
 let mockRemindersEnabled = false;
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
   SafeAreaView: jest.requireActual("react-native").View,
@@ -38,7 +37,7 @@ jest.mock("@/features/account/account-queries", () => ({
 async function savePayDay(day: number) {
   const view = await render(
     <PaperProvider>
-      <PayDayScreen />
+      <PayDaySheet onDismiss={jest.fn()} />
     </PaperProvider>,
   );
   await fireEvent.press(

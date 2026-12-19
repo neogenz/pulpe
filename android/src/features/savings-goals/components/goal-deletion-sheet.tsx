@@ -8,7 +8,6 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
-  Button,
   Divider,
   Switch,
   Text,
@@ -155,9 +154,13 @@ export function GoalDeletionSheet({
       {impact.isError && (
         <>
           <Text variant="bodyMedium">{t("goals.deletion.impactError")}</Text>
-          <Button mode="outlined" onPress={() => void impact.refetch()}>
+          <ActionButton
+            variant="secondary"
+            size="small"
+            onPress={() => void impact.refetch()}
+          >
             {t("common.retry")}
-          </Button>
+          </ActionButton>
         </>
       )}
 

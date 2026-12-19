@@ -32,8 +32,8 @@
       "requestNewLink": "Demander un nouveau lien"
     },
     "restore": {
-      "hint": "Vérifie ta connexion, puis réessaie. Tes données sont restées sur cet appareil.",
-      "title": "Impossible d'ouvrir ta session"
+      "hint": "Pulpe n'arrive pas à joindre le serveur. Vérifie ta connexion internet, puis réessaie.",
+      "title": "Connexion impossible"
     },
     "signIn": {
       "createAccount": "Créer un compte",
@@ -1753,7 +1753,7 @@
   },
   "settings": {
     "account": {
-      "editProfile": "Modifier mon profil",
+      "editProfile": "Modifier",
       "profile": {
         "emailHint": "Ton email est ton identifiant de connexion.",
         "firstName": "Prénom",
@@ -1764,7 +1764,7 @@
       },
       "rows": {
         "faq": {
-          "description": "Aide et questions fréquentes",
+          "description": "S'ouvre sur pulpe.app",
           "title": "FAQ et support"
         },
         "preferences": {
@@ -1773,7 +1773,6 @@
           "title": "Préférences"
         },
         "privacy": {
-          "description": "Protection de tes données",
           "title": "Avis de confidentialité"
         },
         "security": {
@@ -1789,7 +1788,6 @@
           }
         },
         "terms": {
-          "description": "Conditions d'utilisation de Pulpe",
           "title": "Conditions générales"
         },
         "whatsNew": {
@@ -1814,51 +1812,48 @@
         }
       },
       "sections": {
-        "application": "Paramètres de l'application",
+        "application": "Réglages",
         "legal": "Légal",
-        "support": "Support"
+        "support": "Aide"
       },
       "signOut": {
         "description": "Tu devras te reconnecter avec ton email et ton mot de passe, puis ressaisir ton code PIN.",
-        "title": "Déconnexion"
+        "title": "Se déconnecter ?"
       },
       "title": "Compte",
       "footer": "Pulpe %{version} · Android %{os}"
     },
     "language": {
-      "description": "Choisis la langue de l'application",
       "saveError": "La langue n'a pas pu être enregistrée.",
       "title": "Langue"
     },
     "payDay": {
-      "budgetDescription": "Ton budget « %{month} » couvrira du %{period}.",
-      "budgetTitle": "Ton mois budgétaire",
+      "budgetTitle": "Ton budget « %{month} »",
       "dayLabel": "Le %{day}",
-      "description": "Choisis la date à laquelle tu souhaites commencer à suivre tes dépenses et revenus — ton jour de paie, par exemple.",
-      "save": "Enregistrer",
+      "description": "Le jour où ta paie arrive, en général. Chaque budget va de ce jour à la veille du mois suivant.",
+      "save": "Commencer le %{day}",
       "saveError": "Le jour de paie n'a pas pu être enregistré. Réessaie.",
       "shortMonths": "Les mois plus courts démarreront leur dernier jour.",
-      "startTitle": "Le mois commencera un…",
-      "title": "Jour de paie"
+      "startTitle": "Ton mois commence le…",
+      "title": "Jour de paie",
+      "periodReading": "du %{start} au %{end}",
+      "calendarNote": "Le 1er : le budget suit le mois du calendrier."
     },
     "preferences": {
-      "currencyDescription": "On l'utilise pour afficher tous tes montants.",
       "currencyTitle": "Devise",
       "dataPrivacySection": "Données et confidentialité",
-      "diagnosticsDescription": "Associe à ton compte les événements techniques et erreurs pour comprendre les problèmes et t'aider plus rapidement. Aucun montant ni contenu saisi n'est collecté.",
       "diagnosticsTitle": "Partager les diagnostics",
-      "hideAmountsDescription": "Remplace chaque montant par ••• — pratique dans le train.",
+      "hideAmountsDescription": "Remplace chaque montant par •••, pratique dans le train.",
       "hideAmountsTitle": "Masquer les montants",
-      "payDayDescription": "Le jour où ton mois budgétaire recommence",
       "payDayFirst": "Le 1er",
       "payDayValue": "Le %{day}",
       "privacySection": "Confidentialité",
-      "reminderDescription": "Un rappel par mois, le jour de paie, pour pointer tes dépenses. Tu peux couper quand tu veux.",
+      "reminderDescription": "Pour ouvrir ton nouveau mois",
       "reminderNotificationBody": "Ton budget du mois t'attend. Fais le point en 30 secondes.",
       "reminderNotificationTitle": "Nouveau mois",
       "reminderPermissionBlocked": "Les notifications sont bloquées dans les réglages Android.",
       "remindersSection": "Rappels",
-      "reminderTitle": "Rappel mensuel",
+      "reminderTitle": "Rappel du jour de paie",
       "title": "Préférences",
       "weeklyRecap": {
         "title": "Récap du lundi",
@@ -1873,12 +1868,17 @@
         "allowanceUsual": "Cette semaine : environ %{amount} à dépenser (d'habitude, tu en dépenses %{usual}).",
         "allowance": "Cette semaine : environ %{amount} à dépenser.",
         "expected": "Prévu cette semaine : %{names}."
-      }
+      },
+      "languageRow": "Langue de l'app",
+      "monthSection": "Ton mois",
+      "payDayFootnote": "%{month} court du %{start} au %{end}.",
+      "remindersFootnote": "Tu peux couper quand tu veux.",
+      "diagnosticsFootnote": "Erreurs et événements techniques, liés à ton compte pour t'aider plus vite. Aucun montant ni texte saisi."
     },
     "security": {
-      "accessSection": "Accès",
-      "biometric": "Déverrouillage biométrique",
-      "biometricDescription": "Déverrouille Pulpe sans saisir ton code PIN.",
+      "accessSection": "Déverrouillage",
+      "biometric": "Biométrie",
+      "biometricDescription": "Ouvre Pulpe sans taper ton code",
       "biometricDisableAction": "Désactiver",
       "biometricDisableDescription": "Tu devras saisir ton code PIN à chaque déverrouillage.",
       "biometricDisableError": "La désactivation a échoué. Réessaie.",
@@ -1887,17 +1887,16 @@
       "biometricEnableError": "L'activation a échoué. Réessaie.",
       "biometricEnabled": "Déverrouillage biométrique activé",
       "biometricPrompt": "Déverrouille Pulpe",
-      "biometricSection": "Biométrie",
       "confirmPasswordAction": "Confirmer",
       "confirmPasswordIncorrect": "Mot de passe incorrect.",
-      "changePasswordAction": "Confirmer",
-      "changePasswordConfirm": "Confirme le nouveau mot de passe",
+      "changePasswordAction": "Changer le mot de passe",
+      "changePasswordConfirm": "Confirme le nouveau",
       "changePasswordCurrent": "Mot de passe actuel",
       "changePasswordCurrentIncorrect": "Mot de passe actuel incorrect.",
       "changePasswordError": "Le mot de passe n'a pas pu être modifié.",
       "changePasswordNew": "Nouveau mot de passe",
-      "changePasswordSubtitle": "Confirme ton identité pour modifier ton accès.",
-      "changePasswordTitle": "Changer le mot de passe",
+      "changePasswordSubtitle": "Confirme ton identité pour modifier ton accès. Ton code PIN et tes montants ne changent pas.",
+      "changePasswordTitle": "Mot de passe",
       "changePinCurrentSubtitle": "Saisis-le pour prouver que c'est bien toi. Une nouvelle clé de récupération remplacera la tienne.",
       "changePinError": "Le code PIN n'a pas pu être modifié. Réessaie.",
       "changePinSame": "Choisis un code différent de l'actuel",
@@ -1908,32 +1907,37 @@
       },
       "changePinWrongCurrent": "Le code PIN actuel est incorrect.",
       "dangerSection": "Zone de danger",
-      "deleteAccountDescription": "Supprimer ton compte efface définitivement tes budgets, tes objectifs et tes mouvements après un délai de grâce.",
-      "deleteAccountDialogDescription": "Ton compte sera définitivement supprimé après un délai de 3 jours. Cette action est irréversible.",
+      "deleteAccountDescription": "Tout est effacé après 3 jours",
+      "deleteAccountDialogDescription": "Dans 3 jours, ton compte et tout ce qu'il contient sont effacés : budgets, objectifs, modèles, connexions. Tu ne pourras pas revenir en arrière.",
       "deleteAccountError": "La suppression du compte a échoué.",
       "deleteAccountTitle": "Supprimer mon compte",
       "lockDescription": "Sinon, après %{count} minutes en arrière-plan",
       "lockTitle": "Verrouiller maintenant",
       "passwordChanged": "Mot de passe modifié",
-      "passwordDescription": "Ton mot de passe de connexion",
-      "pinDescription": "Le code qui protège tes montants",
+      "passwordDescription": "Pour te connecter avec %{email}",
+      "pinDescription": "Le changer crée aussi une nouvelle clé",
       "pinTitle": "Code PIN",
       "recoveryError": "L'opération a échoué. Réessaie.",
       "recoveryInvalidCharacters": "Une clé ne contient que des lettres et les chiffres 2 à 7.",
       "recoverySection": "Clé de récupération",
       "regenerateRecoveryDescription": "L'ancienne cessera de fonctionner",
       "regenerateRecoveryMessage": "La clé que tu as notée cessera de fonctionner. La nouvelle s'affichera une seule fois.",
-      "regenerateRecoveryRow": "Régénérer ma clé",
+      "regenerateRecoveryRow": "Générer une nouvelle clé",
       "regenerateRecoveryTitle": "Régénérer ma clé de récupération",
       "verifyRecoveryAction": "Vérifier",
-      "verifyRecoveryDescription": "Contrôle celle que tu as notée, sans la remplacer",
+      "verifyRecoveryDescription": "Teste la clé que tu as notée",
       "verifyRecoveryRow": "Vérifier ma clé",
       "verifyRecoverySubtitle": "Tape ta clé telle que tu l'as notée pour t'assurer qu'elle marche, avant d'en avoir besoin.",
       "verifyRecoveryTitle": "Vérifier ma clé",
       "verifyRecoveryValid": "Cette clé est valide pour ton compte.",
       "title": "Sécurité",
       "verifyRecoveryHint": "Tirets facultatifs. Elle sert seulement à cette vérification : je ne l'enregistre pas.",
-      "verifyRecoveryReady": "%{count} caractères sur %{total}, tu peux vérifier."
+      "verifyRecoveryReady": "%{count} caractères sur %{total}, tu peux vérifier.",
+      "signInSection": "Connexion",
+      "intro": "Tes montants sont chiffrés. Ton code PIN fournit l'une des deux clés qui permettent de les lire.",
+      "recoveryFootnote": "Elle te permet de choisir un nouveau code PIN si tu oublies le tien. Ton mot de passe te sera demandé avant d'en générer une.",
+      "deleteAccountDialogTitle": "Supprimer ton compte ?",
+      "changePasswordMismatch": "Les deux mots de passe ne correspondent pas."
     },
     "tags": {
       "add": "Ajouter",
@@ -1945,7 +1949,6 @@
       "deleteDescription": "« %{name} » sera retiré des prévisions et des mouvements qui le portent. Eux restent.",
       "deleteError": "Le tag n'a pas pu être supprimé. Réessaie.",
       "deleteTitle": "Supprimer ce tag ?",
-      "description": "Tes tags servent à regrouper des prévisions et des mouvements. Ils sont partagés avec le web et l'app iOS.",
       "empty": "Aucun tag pour l'instant.",
       "loadError": "Tes tags n'ont pas pu être chargés.",
       "name": "Nom",
@@ -1962,6 +1965,10 @@
       "validation": {
         "selectionLimit": "%{count} tags maximum",
         "tooLong": "%{count} caractères maximum"
+      },
+      "count": {
+        "one": "%{count} tag personnel",
+        "other": "%{count} tags personnels"
       }
     },
     "currency": {
@@ -1977,15 +1984,15 @@
       "converter": {
         "title": "Convertisseur",
         "hint": "« Depuis » reprend la devise du compte ; « Vers » affiche l’équivalent calculé.",
-        "from": "Depuis",
-        "to": "Vers",
         "auto": "Calcul automatique",
         "loading": "Récupération du cours du jour…",
         "failed": "Impossible de récupérer le cours du jour. Tes montants déjà enregistrés restent intacts.",
         "retry": "Réessayer",
         "rate": "1 %{base} = %{rate} %{target} (%{date})",
         "input": "Montant en %{currency}",
-        "output": "Équivalent %{currency}"
+        "output": "Équivalent %{currency}",
+        "from": "Depuis",
+        "to": "Vers"
       }
     },
     "feedback": {
@@ -2057,19 +2064,21 @@
         "duplicate_template": "Modèle dupliqué",
         "edit_template_lines": "Prévisions du modèle modifiées",
         "adjust_over_months": "Ajusté sur plusieurs mois"
-      }
+      },
+      "todayShort": "Auj.",
+      "yesterdayShort": "Hier"
     }
   },
   "system": {
     "gate": {
       "forceUpdate": {
         "action": "Mettre à jour",
-        "hint": "Cette version n'est plus prise en charge. Installe la dernière pour retrouver tes budgets.",
-        "title": "Une mise à jour t'attend"
+        "hint": "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour retrouver ton budget, rien n'est perdu.",
+        "title": "Mise à jour requise"
       },
       "maintenance": {
-        "hint": "On remet les compteurs d'aplomb. Reviens dans quelques minutes.",
-        "title": "Pulpe est en maintenance"
+        "hint": "J'améliore Pulpe. Tes données sont bien au chaud, réessaie dans quelques instants.",
+        "title": "Maintenance en cours"
       }
     },
     "queryError": "Impossible de charger cette section.",
@@ -2080,8 +2089,9 @@
     },
     "whatsNew": {
       "acknowledge": "C'est parti",
-      "title": "Quoi de neuf",
-      "version": "Version %{version}"
+      "title": "Nouveau dans Pulpe",
+      "version": "Version %{version}",
+      "lead": "Seulement ce qui compte vraiment pour toi."
     }
   },
   "startup": {
@@ -2205,7 +2215,7 @@
   },
   "vault": {
     "confirmPin": "Confirme ton code",
-    "error": "Impossible d'accéder à tes données sécurisées — réessaie.",
+    "error": "Impossible d'accéder à tes données sécurisées. Réessaie.",
     "pinMismatch": "Les codes ne correspondent pas",
     "pinProgress": "Chiffres saisis : %{filled} sur %{total}",
     "notice": {

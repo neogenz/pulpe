@@ -1,10 +1,9 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import TagsSettingsScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/tags";
 
-let mockKeyboardHeight = 0;
+const mockRename = jest.fn();
 const mockMutation = () => ({
   mutate: jest.fn(),
   reset: jest.fn(),
@@ -18,7 +17,8 @@ jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
 jest.mock("@/core/ui/keyboard-inset", () => ({
-  useKeyboardHeight: () => mockKeyboardHeight,
+  ...jest.requireActual("@/core/ui/keyboard-inset"),
+  useKeyboardHeight: () => 0,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
@@ -35,27 +35,9 @@ jest.mock("@/features/tags/tag-queries", () => ({
     refetch: jest.fn(),
   }),
   useCreateTag: () => mockMutation(),
-  useRenameTag: () => mockMutation(),
+  useRenameTag: () => ({ ...mockMutation(), mutate: mockRename }),
   useDeleteTag: () => mockMutation(),
 }));
-
-type Element = ReturnType<Awaited<ReturnType<typeof render>>["getByText"]>;
-
-/** The vertical shift applied to the closest transformed element up the tree. */
-function liftAround(element: Element): number | undefined {
-  let node: Element | null = element;
-  while (node !== null) {
-    const { transform } = StyleSheet.flatten(node.props.style) ?? {};
-    if (Array.isArray(transform)) {
-      const shift = transform.find(
-        (entry): entry is { translateY: number } => "translateY" in entry,
-      );
-      if (shift !== undefined) return shift.translateY;
-    }
-    node = node.parent;
-  }
-  return undefined;
-}
 
 function screen() {
   return (
@@ -66,21 +48,23 @@ function screen() {
 }
 
 beforeEach(() => {
-  mockKeyboardHeight = 0;
+  mockRename.mockClear();
 });
 
 /**
- * The rename field is autofocused, so the keyboard opens with the dialog —
- * and Paper's Dialog, centred in a window that does not shrink for it, put
- * the rename action under the keys.
+ * The rename field autofocuses, so its keyboard opens with the sheet: the
+ * sheet, not the screen, keeps the action above the keys (`sheet.spec.tsx`).
  */
-it("lifts the rename dialog clear of the keyboard its field opens", async () => {
+it("renames a tag from a sheet that starts on its current name", async () => {
   const view = await render(screen());
   await fireEvent.press(view.getByLabelText("settings.tags.renameA11y"));
-  expect(liftAround(view.getByText("settings.tags.rename"))).toBeCloseTo(0);
 
-  mockKeyboardHeight = 280;
-  await view.rerender(screen());
+  const field = view.getByDisplayValue("Vacances");
+  await fireEvent.changeText(field, "  Voyages ");
+  await fireEvent.press(view.getByText("settings.tags.rename"));
 
-  expect(liftAround(view.getByText("settings.tags.rename"))).toBe(-140);
+  expect(mockRename).toHaveBeenCalledWith(
+    { tagId: "tag-1", name: "Voyages" },
+    expect.anything(),
+  );
 });

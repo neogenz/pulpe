@@ -234,7 +234,8 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     fontSize: 18,
     lineHeight: 32,
-    fontWeight: "600",
+    // Android's monospace has only regular and bold: 600 falls back to regular.
+    fontWeight: "700",
     letterSpacing: 0.5,
     textAlign: "center",
   },

@@ -25,6 +25,16 @@ export function currentTab(segments: readonly string[]): string | undefined {
 }
 
 /**
+ * Account and its sub-pages (`settings/…`, shared by every tab): drawn without
+ * the bar, which the account boards do not show. The tab stack under them is
+ * unchanged, so back returns to the tab they were opened from.
+ */
+export function isAccountPage(segments: readonly string[]): boolean {
+  const index = segments.indexOf(TABS_SEGMENT);
+  return index !== -1 && segments.slice(index + 2).includes("settings");
+}
+
+/**
  * The screen name analytics has always received, before the detail screens
  * moved inside the tabs: a tab root keeps `(main)/(tabs)/budgets`, a detail
  * drops the tab it was opened from (`(main)/budget/[id]`), so one screen is

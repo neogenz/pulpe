@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Compte et système
@@ -186,6 +186,14 @@ status: pending
 2. Capturer sous `evidence/phase-10/`, à côté du rendu de la planche : `Compte`, `Securite`, `Compte-mdp`, `Supprimer-compte`, `Preferences`, `Devise`, `Jour-paie`, `Tags`, `Connexions-ia`, `Compte-connexion`, `Nouveautes`, `Avis`, `Maj-requise`, `Maintenance`, `Erreur-reseau`, en clair, et Compte en sombre.
 3. Un commit local, sans pousser, dont le message dit les écarts, dont `Maj-dispo` non construite et les fonctions Android gardées.
 
+### `8)` Reports de la phase 9
+
+> Trois écarts laissés par la phase 9, repris dans ce commit.
+
+1. `app/(auth)/forgot-password.tsx` : « Mot de passe oublié » et « E-mail envoyé » (`Mdp-oublie`, `Mdp-envoye`) passent de page pleine à feuille posée sur l'écran de connexion (`FormModal`, route en modale transparente dans `app/(auth)/_layout.tsx`), clavier compris ; « Nouveau mot de passe » et « Lien expiré » (`reset-password.tsx`, ouverts depuis le lien du mail, rien derrière) restent des pages.
+2. `ui/recovery-key-notice.tsx` : la clé de `Cle-presentation` en monospace gras comme la planche ; ajouter un test sur le style.
+3. Preuves : refaire la paire `evidence/phase-9/Mdp-nouveau.png` avec la vraie capture de « Nouveau mot de passe », et recapturer `Mdp-oublie` clavier fermé.
+
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
@@ -197,3 +205,4 @@ status: pending
 | 5    | Les captures ressemblent à `Avis`, `Nouveautes`, `Maj-requise`, `Maintenance` et `Erreur-reseau` ; `system-gate-screen.spec.tsx` et `app-entry.spec.tsx` passent |
 | 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit les réglages livrés |
 | 7    | `pnpm run quality` sort 0 ; `pnpm test` affiche `Tests:` sans échec et aucun seuil de couverture franchi ; les quinze paires capture et planche existent ; le parcours `i18n` passe |
+| 8    | Les captures ressemblent à `Mdp-oublie`, `Mdp-envoye` (feuille sur la connexion), `Mdp-nouveau` et `Cle-presentation` (clé en gras) ; `forgot-password-sheet.spec.tsx` et `recovery-key-notice.spec.tsx` passent |

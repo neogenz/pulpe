@@ -7,7 +7,7 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, RadioButton, useTheme } from "react-native-paper";
+import { Appbar, useTheme } from "react-native-paper";
 
 import {
   setLocale,
@@ -18,13 +18,16 @@ import { languageWriter } from "@/core/i18n/language-writer";
 import { captureEvent } from "@/core/observability/analytics";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { updateUserSettings } from "@/core/user-settings/user-settings-api";
 import {
   cacheUserSettings,
   useUserSettings,
 } from "@/core/user-settings/user-settings-queries";
-import { SettingsSection } from "@/features/account/components/settings-section";
+import {
+  SettingsChoiceRow,
+  SettingsSection,
+} from "@/features/account/components/settings-section";
 import { readRemindersEnabled } from "@/core/notifications/reminder-flags";
 import { scheduleMonthlyReminder } from "@/core/notifications/scheduler";
 
@@ -57,27 +60,25 @@ export default function LanguageScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
+      <ScreenAppBar largeTitle={t("settings.language.title")}>
         <Appbar.BackAction
           onPress={() => router.back()}
           accessibilityLabel={t("common.back")}
         />
-        <Appbar.Content title={t("settings.language.title")} />
       </ScreenAppBar>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <SettingsSection title={t("settings.language.title")}>
-          <RadioButton.Group value={locale} onValueChange={choose}>
-            {SUPPORTED_LOCALES.map((candidate) => (
-              <RadioButton.Item
-                key={candidate}
-                testID={`settings-language-${candidate}`}
-                value={candidate}
-                label={LOCALE_METADATA[candidate].nativeName}
-                accessibilityLabel={LOCALE_METADATA[candidate].nativeName}
-              />
-            ))}
-          </RadioButton.Group>
+        <SettingsSection>
+          {SUPPORTED_LOCALES.map((candidate, index) => (
+            <SettingsChoiceRow
+              key={candidate}
+              isFirst={index === 0}
+              testID={`settings-language-${candidate}`}
+              title={LOCALE_METADATA[candidate].nativeName}
+              isSelected={candidate === locale}
+              onPress={() => choose(candidate)}
+            />
+          ))}
         </SettingsSection>
       </ScrollView>
 
@@ -90,5 +91,5 @@ export default function LanguageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: SPACING.md },
+  content: { paddingHorizontal: SCREEN_PADDING, paddingTop: SPACING.sm },
 });

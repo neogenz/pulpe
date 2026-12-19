@@ -77,7 +77,7 @@ it.each(
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
-      borderColor: theme.colors.outline,
+      backgroundColor: theme.colors.surface,
     });
   },
 );

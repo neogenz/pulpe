@@ -100,10 +100,12 @@ function VaultBootstrapScreen({
   return (
     <PlaceholderScreen
       icon="cloud-off-outline"
+      tone="neutral"
       title={t("startup.vaultError")}
       hint={t("common.loadErrorHint")}
       action={{
         label: t("common.retry"),
+        icon: "refresh",
         onPress: () => void bootstrapVault(),
       }}
       secondaryAction={signOutAction}

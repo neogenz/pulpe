@@ -6,10 +6,10 @@ const { readFileSync } = jest.requireActual<{
 
 describe("settings security access localization", () => {
   it.each([
-    ["fr", "Sécurité", "Déverrouillage biométrique"],
-    ["en", "Security", "Biometric unlock"],
-    ["de", "Sicherheit", "Biometrische Entsperrung"],
-    ["it", "Sicurezza", "Sblocco biometrico"],
+    ["fr", "Sécurité", "Biométrie"],
+    ["en", "Security", "Biometrics"],
+    ["de", "Sicherheit", "Biometrie"],
+    ["it", "Sicurezza", "Biometria"],
   ])("serves access and biometric copy in %s", (locale, title, biometric) => {
     i18n.locale = locale;
     expect(translate("settings.security.title")).toBe(title);
@@ -32,7 +32,7 @@ describe("settings security access localization", () => {
 
     expect(pin).toContain("API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED");
     expect(password).toContain("isInvalidCredentials(error)");
-    expect(screen).toContain("if (!isBiometricBusy)");
+    expect(screen).toContain("isBusy={isBiometricBusy}");
     expect(screen).toContain("finally {");
     expect(`${pin}\n${password}`).not.toContain(
       "normalizeApiError(error).message",
