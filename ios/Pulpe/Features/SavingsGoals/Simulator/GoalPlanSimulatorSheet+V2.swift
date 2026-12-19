@@ -33,7 +33,9 @@ extension GoalPlanSimulatorSheet {
         }
         let from = Formatters.monthNameInText(for: months[first].month)
         let to = Formatters.monthNameInText(for: months[last].month)
-        return AppLocale.string("Chaque mois, de \(from) à \(to), je mets")
+        return ReportWording.elides(from)
+            ? AppLocale.string("Chaque mois, d'\(from) à \(to), je mets")
+            : AppLocale.string("Chaque mois, de \(from) à \(to), je mets")
     }
 
     @ViewBuilder

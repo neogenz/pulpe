@@ -102,7 +102,8 @@ extension MovementSheet {
 
     /// A free, unpointed movement can move to next month, as on the web (PUL-22 CA1/CA6).
     var postponeAction: MovementPostpone? {
-        guard let tx = context.editing, tx.budgetLineId == nil, tx.checkedAt == nil else { return nil }
+        guard let tx = context.editing,
+              EditTransactionLogic.canPostpone(tx, isCheckedInSheet: isChecked) else { return nil }
         return editActions?.postpone
     }
 

@@ -53,7 +53,7 @@ struct GoalPlanSimEditRow: View {
     /// say it is being edited, and the whole row's height is its tap target.
     private func amountEditor(width: CGFloat?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-            TextField("", value: $amount, format: .number.precision(.fractionLength(0...2)))
+            TextField("", value: $amount, format: .typedAmount)
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .font(PulpeTypography.amountCard)

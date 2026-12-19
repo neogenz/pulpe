@@ -432,7 +432,7 @@ extension SavingsGoalFormSheet {
             TextField(
                 title,
                 value: value,
-                format: .number.precision(.fractionLength(0...2)),
+                format: .typedAmount,
                 prompt: Text(verbatim: "0").foregroundStyle(Color.textSecondary)
             )
             .font(style == .startAmount ? PulpeTypography.rowTitleRegular : PulpeTypography.subtitleFigure)

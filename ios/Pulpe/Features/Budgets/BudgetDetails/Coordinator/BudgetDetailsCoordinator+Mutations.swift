@@ -175,6 +175,15 @@ extension BudgetDetailsCoordinator {
         return updated
     }
 
+    /// Saves an edited movement, then points or unpoints it when « Déjà sur mon compte » no longer
+    /// matches: the PATCH carries no check state, only `toggle-check` does.
+    func saveEditedTransaction(id: String, data: TransactionUpdate, isChecked: Bool) async throws {
+        _ = try await updateTransaction(id: id, data: data)
+        if let stored = dataStore.storedTransactions.first(where: { $0.id == id }), stored.isChecked != isChecked {
+            await dispatch(.toggleTransaction(stored))
+        }
+    }
+
     // MARK: - Savings withdrawal (PUL-292)
 
     /// Grafts the Revenu-M line of a "piocher dans son épargne" couple into the

@@ -176,7 +176,7 @@ struct GoalPlanSimulatorSheet: View {
                 TextField(
                     viewModel.hasVariableMonthlyAmounts ? AppLocale.string("Montants variables") : "0",
                     value: globalAmountBinding,
-                    format: .number.precision(.fractionLength(0...2))
+                    format: .typedAmount
                 )
                 // Variable months leave the field empty: its placeholder reads as a label, not a figure.
                 .font(viewModel.hasVariableMonthlyAmounts ? PulpeTypography.title3 : PulpeTypography.bigAmount)

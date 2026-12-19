@@ -86,79 +86,94 @@ struct PinRecoveryView: View {
 
     private var recoveryKeyStep: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
-                    HStack {
-                        Button(action: onCancel) {
-                            Image(systemName: "chevron.left")
-                                .font(PulpeTypography.headline)
-                                .foregroundStyle(Color.textPrimary)
-                                .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
-                                .background(Color.surfaceContainerLowest, in: .circle)
-                                .shadow(DesignTokens.Shadow.card)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                        HStack {
+                            Button(action: onCancel) {
+                                Image(systemName: "chevron.left")
+                                    .font(PulpeTypography.headline)
+                                    .foregroundStyle(Color.textPrimary)
+                                    .frame(
+                                        width: DesignTokens.TapTarget.minimum,
+                                        height: DesignTokens.TapTarget.minimum
+                                    )
+                                    .background(Color.surfaceContainerLowest, in: .circle)
+                                    .shadow(DesignTokens.Shadow.card)
+                            }
+                            .plainPressedButtonStyle()
+                            .accessibilityLabel("Retour")
+                            Spacer()
                         }
-                        .plainPressedButtonStyle()
-                        .accessibilityLabel("Retour")
-                        Spacer()
-                    }
 
-                    VStack(spacing: DesignTokens.Spacing.md) {
-                        Image(systemName: "key.horizontal")
-                            .font(PulpeTypography.title2)
-                            .foregroundStyle(Color.accentInk)
-                            .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
-                            .background(Color.accentWash, in: .circle)
-                            .accessibilityHidden(true)
-                        Text("Code oublié ?")
-                            .font(PulpeTypography.onboardingTitle)
-                            .tracking(DesignTokens.Tracking.pinTitle)
-                            .foregroundStyle(Color.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("""
-                        Entre la clé de récupération notée quand tu as créé ton code. \
-                        Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec.
-                        """)
-                            .font(PulpeTypography.stepSubtitle)
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                        VStack(spacing: DesignTokens.Spacing.md) {
+                            Image(systemName: "key.horizontal")
+                                .font(PulpeTypography.title2)
+                                .foregroundStyle(Color.accentInk)
+                                .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
+                                .background(Color.accentWash, in: .circle)
+                                .accessibilityHidden(true)
+                            Text("Code oublié ?")
+                                .font(PulpeTypography.onboardingTitle)
+                                .tracking(DesignTokens.Tracking.pinTitle)
+                                .foregroundStyle(Color.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("""
+                            Entre la clé de récupération notée quand tu as créé ton code. \
+                            Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec.
+                            """)
+                                .font(PulpeTypography.stepSubtitle)
+                                .foregroundStyle(Color.textSecondary)
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
 
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        Text("Clé de récupération")
-                            .font(PulpeTypography.inputLabel)
-                            .foregroundStyle(Color.textSecondary)
-                        recoveryKeyInput
-                    }
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                            Text("Clé de récupération")
+                                .font(PulpeTypography.inputLabel)
+                                .foregroundStyle(Color.textSecondary)
+                            recoveryKeyInput
+                                .id(Self.recoveryKeyInputID)
+                        }
 
-                    if let error = viewModel.errorMessage {
-                        Text(error)
-                            .font(PulpeTypography.footnote)
-                            .foregroundStyle(Color.errorPrimary)
-                            .transition(.opacity)
-                    }
+                        if let error = viewModel.errorMessage {
+                            Text(error)
+                                .font(PulpeTypography.footnote)
+                                .foregroundStyle(Color.errorPrimary)
+                                .transition(.opacity)
+                        }
 
-                    stepsCard
+                        stepsCard
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.top, DesignTokens.Spacing.md)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.top, DesignTokens.Spacing.md)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .pulpeBackground()
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: DesignTokens.Spacing.xs) {
-                    continueButton
-                    contactSupportLink
+                .scrollDismissesKeyboard(.interactively)
+                .pulpeBackground()
+                .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.lg) {
+                    VStack(spacing: DesignTokens.Spacing.xs) {
+                        continueButton
+                        contactSupportLink
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.bottom, DesignTokens.Spacing.xs)
+                    .background(Color.appBackground)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.bottom, DesignTokens.Spacing.xs)
-                .background(Color.appBackground)
+                .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
+                // iOS only keeps the cursor line in view, so « Continuer » would cover the rest of
+                // the field: lift the whole field above the bar once the keyboard is up.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    withAnimation(DesignTokens.Animation.smoothEaseOut) {
+                        proxy.scrollTo(Self.recoveryKeyInputID, anchor: .bottom)
+                    }
+                }
             }
-            .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
             .toolbar(.hidden, for: .navigationBar)
             .task { recoveryKeyFocus = true }
         }
     }
+
+    private static let recoveryKeyInputID = "recoveryKeyInput"
 
     /// Where the person stands in the recovery: the first step is the one on screen.
     private var stepsCard: some View {

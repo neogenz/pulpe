@@ -51,19 +51,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**%lld %%** gebunden"
+            "value" : "**%lld %%** verplant"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**%lld %%** committed"
+            "value" : "**%lld%%** committed"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**%lld %%** impegnato"
+            "value" : "**%lld%%** impegnato"
           }
         }
       }
@@ -4231,8 +4231,8 @@
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@. %3$lld%% utilisé. Revenus %4$@. Dépenses %5$@, dont %6$@ d'épargne"
+            "state" : "translated",
+            "value" : "%1$@ %2$@. %3$lld %% utilisé. Revenus %4$@. Dépenses %5$@, dont %6$@ d'épargne"
           }
         },
         "it" : {
@@ -4627,6 +4627,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ spesi · %lld%% utilizzato"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dépensés · %2$lld %% utilisé"
           }
         }
       }
@@ -6868,6 +6874,12 @@
             "state" : "translated",
             "value" : "%lld%%"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %%"
+          }
         }
       },
       "shouldTranslate" : false
@@ -6891,6 +6903,12 @@
             "state" : "translated",
             "value" : "%lld%% utilizzato"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %% utilisé"
+          }
         }
       }
     },
@@ -6910,8 +6928,8 @@
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld%% · %2$@ dépensé"
+            "state" : "translated",
+            "value" : "%1$lld %% · %2$@ dépensé"
           }
         },
         "it" : {
@@ -38296,6 +38314,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaque mois, de %@ à %@, je mets"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every month, from %@ to %@, I put aside"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Monat, von %@ bis %@, lege ich zurück"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni mese, da %@ a %@, metto da parte"
+          }
+        }
+      }
+    },
+    "Chaque mois, d'%@ à %@, je mets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque mois, d'%@ à %@, je mets"
           }
         },
         "en" : {

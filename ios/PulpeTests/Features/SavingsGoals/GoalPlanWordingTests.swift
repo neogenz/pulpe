@@ -36,6 +36,22 @@ struct GoalPlanWordingTests {
         #expect(label == AppLocale.string("Chaque mois, de \(from) à \(to), je mets"))
     }
 
+    @Test("a range starting on a vowel month elides « de » in French")
+    func label_rangeFromApril_elides() {
+        let label = GoalPlanSimulatorSheet.globalAmountLabel(months: [month(4), month(5)])
+
+        let (from, to) = (Formatters.monthNameInText(for: 4), Formatters.monthNameInText(for: 5))
+        #expect(label == AppLocale.string("Chaque mois, d'\(from) à \(to), je mets"))
+    }
+
+    @Test("the availability title elides before a vowel month")
+    func availabilityTitle_april_elides() {
+        #expect(GoalMonthAvailability.title(month: 4) == ReportWording.availableTitle(of: 4))
+        #expect(GoalMonthAvailability.title(month: 4) != AppLocale.string(
+            "Ton disponible de \(Formatters.monthNameInText(for: 4))"
+        ))
+    }
+
     @Test("a frozen month inside the range falls back to the generic wording")
     func label_frozenMonthInside_isGeneric() {
         let label = GoalPlanSimulatorSheet.globalAmountLabel(months: [month(1), month(2, frozenBy: 50), month(3)])

@@ -255,7 +255,7 @@ private struct CheckedBalanceCard: View {
         if total > DesignTokens.Chart.checkDotLimit {
             HeroProgressRow(
                 progress: Double(checked) / Double(total),
-                valueText: (Double(checked) / Double(total)).formatted(.percent.precision(.fractionLength(0)))
+                valueText: (Decimal(checked) * 100 / Decimal(total)).asPercentage()
             )
         } else {
             LazyVGrid(
