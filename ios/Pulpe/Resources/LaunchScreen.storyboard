@@ -38,7 +38,7 @@
                             </stackView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
-                        <!-- Adaptive background color (light: mint #A8E6CF, dark: deep green #0A0F0C) -->
+                        <!-- Paper by day #F7F6F3, by night #121611: LaunchScreenBackground in Pulpe/Pulpe/Resources/Assets.xcassets -->
                         <color key="backgroundColor" name="LaunchScreenBackground"/>
                         <constraints>
                             <constraint firstItem="content-stack" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="stack-centerX"/>

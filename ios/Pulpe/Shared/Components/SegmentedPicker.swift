@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Reusable segmented picker for CaseIterable enums — the app's single 1-of-N control
 /// (V2 `seg`): a `sunk` capsule track with 3pt padding, 36pt segments, the selected one a
-/// white capsule with a small shadow and `ink` text, the others `ink2`.
+/// `segmentThumb` capsule (white with a small shadow by day, `line2` by night) and `ink` text, the others `ink2`.
 /// `itemLabel` returns a plain `Text` (emoji allowed). Values that are not an enum (years)
 /// pass their `options`. At accessibility text sizes the segments stack, one per line, so a
 /// label is read whole instead of being cut to fit a third of the screen.
@@ -79,7 +79,7 @@ struct SegmentedPicker<T: Hashable>: View {
                 .accessibilityShowsLargeContentViewer()
                 .background {
                     if isSelected {
-                        Color.surface
+                        Color.segmentThumb
                             .clipShape(thumbShape)
                             .shadow(DesignTokens.Shadow.segmentThumb)
                             .matchedGeometryEffect(id: "thumb", in: thumb)

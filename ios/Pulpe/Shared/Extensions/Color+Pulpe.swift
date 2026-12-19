@@ -68,10 +68,17 @@ extension Color {
     /// the line colour by night, where a card colour would sink back into the `sunk` cells.
     static let raisedCell = Color(light: .white, dark: Color(hex: 0x3A3733))
 
+    /// The selected segment (V2 `.seg > button.on`): white by day, `line2` by night.
+    static let segmentThumb = Color(light: .white, dark: Color(hex: 0x4A4640))
+
+    /// A dialog floating over the dimmed screen (V2 `.alert`): paper by day, the card colour
+    /// by night, where paper would melt into the dimmed backdrop.
+    static let dialogSurface = Color(light: Color(hex: 0xF7F6F3), dark: Color(hex: 0x1A1816))
+
     // MARK: - Surface (V2: card = white, canvas = bg, sheet, sunk — ios/DESIGN.md §2)
 
     static let surface = Color(light: .white, dark: Color(hex: 0x1A1816))
-    static let surfaceContainerLowest = Color(light: .white, dark: Color(hex: 0x1E1C1A))
+    static let surfaceContainerLowest = Color(light: .white, dark: Color(hex: 0x1A1816))
     static let surfaceContainerLow = Color(light: Color(hex: 0xFCFAF7), dark: Color(hex: 0x1C1A18))
     static let surfaceContainer = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x201E1C))
     /// V2 `sunk` family: recessed fills on a card or the canvas.

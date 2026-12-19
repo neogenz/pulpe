@@ -149,8 +149,10 @@ enum DesignTokens {
         static let surfaceContact = ShadowStyle(color: Color(hex: 0x282014).opacity(0.06), radius: 1, y: 1)
         /// V2 card, second layer: `0 6px 20px -10px rgba(40,32,20,.16)`.
         static let surfaceAmbient = ShadowStyle(color: Color(hex: 0x282014).opacity(0.16), radius: 10, y: 4)
-        /// Selected segment thumb: `0 1px 3px rgba(40,32,20,.14)`.
-        static let segmentThumb = ShadowStyle(color: Color(hex: 0x282014).opacity(0.14), radius: 1.5, y: 1)
+        /// Selected segment thumb: `0 1px 3px rgba(40,32,20,.14)` by day, none by night.
+        static let segmentThumb = ShadowStyle(
+            color: Color(light: Color(hex: 0x282014).opacity(0.14), dark: .clear), radius: 1.5, y: 1
+        )
         /// Floating add button: `0 8px 20px -8px rgba(0,80,30,.55)`.
         static let floatingAction = ShadowStyle(color: Color(hex: 0x00501E).opacity(0.55), radius: 10, y: 6)
     }
