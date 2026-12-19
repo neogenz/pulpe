@@ -6,6 +6,10 @@ import Testing
 @Suite("SegmentedPickerLabel")
 @MainActor
 struct SegmentedPickerLabelTests {
+    // A 375pt phone less a sheet's margins (`SheetFormContainer`), then less a `FormCard`'s padding.
+    private let sheetWidth: CGFloat = 375 - 2 * DesignTokens.Spacing.xl
+    private var cardWidth: CGFloat { sheetWidth - 2 * DesignTokens.Spacing.lg }
+
     @Test func check_onEachOption_drawnOnTheChosenOneOnly() {
         // An empty label leaves only the check to draw.
         #expect(inkedPixels(isSelected: true) > 0)
@@ -17,25 +21,24 @@ struct SegmentedPickerLabelTests {
     }
 
     @Test func segments_sideBySide_onlyWhileEveryLabelFitsAtFullSize() {
-        // 335pt is a 375pt phone less the sheet's margins.
         let owning = ["Was ich habe", "Was ich schulde"]
-        #expect(!isStacked(owning, width: 335, size: .large))
-        #expect(isStacked(owning, width: 335, size: .xxxLarge))
-        #expect(!isStacked(["2025", "2026", "2027"], width: 335, size: .xxxLarge))
+        #expect(!isStacked(owning, width: sheetWidth, size: .large))
+        #expect(isStacked(owning, width: sheetWidth, size: .xxxLarge))
+        #expect(!isStacked(["2025", "2026", "2027"], width: sheetWidth, size: .xxxLarge))
     }
 
     @Test func savingsOrigins_frenchSideBySideInTheBudgetCard_otherwiseStacked() {
-        // 303pt is the budget sheet's card on a 375pt phone. The segment labels are the
-        // French catalog keys, so the other languages come from the same catalog, where
+        // The budget sheet asks it inside a card. The segment labels are the French
+        // catalog keys, so the other languages come from the same catalog, where
         // « Zurückzulegen », « To put back » and « Da rimettere » have no shorter word.
         let french = SavingsOrigin.allCases.map(\.segmentLabel)
-        #expect(!isStacked(french, width: 303, size: .large))
-        #expect(isStacked(french, width: 303, size: .xxxLarge))
+        #expect(!isStacked(french, width: cardWidth, size: .large))
+        #expect(isStacked(french, width: cardWidth, size: .xxxLarge))
         for language in [SupportedLocale.de, .en, .it] {
             let labels = french.map {
                 AppLocale.string(String.LocalizationValue($0), locale: AppLocale.uiLocale(for: language))
             }
-            #expect(isStacked(labels, width: 303, size: .large), "\(language)")
+            #expect(isStacked(labels, width: cardWidth, size: .large), "\(language)")
         }
     }
 
