@@ -344,4 +344,25 @@ extension SavingsGoalFormSheetTests {
         )
         #expect(fromApril?.contains("÷ 3 mois, d'avril à juin") == true)
     }
+
+    /// 5'040 divides evenly by every count up to ten, so the suggested share gives back the
+    /// number of months it was divided over.
+    @Test("the decompose hint counts the same months as the suggested share", arguments: [nil, 5, 25] as [Int?])
+    @MainActor
+    func decomposeHint_countsTheMonthsOfTheSuggestedShare(payDay: Int?) throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 26)))
+        let start = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 3)))
+        let deadline = try #require(calendar.date(from: DateComponents(year: 2027, month: 6, day: 10)))
+        for startDate in [nil, start] {
+            let share = try #require(SavingsPlanCalculator.suggestedMonthlyContribution(
+                targetAmount: 5040, targetDate: deadline, payDayOfMonth: payDay, startDate: startDate, now: now
+            ))
+            let months = NSDecimalNumber(decimal: 5040 / share).intValue
+            let hint = SavingsGoalFormSheet.decomposeContributionHint(
+                remaining: 5040, targetDate: deadline, startDate: startDate,
+                payDayOfMonth: payDay, currency: .chf, now: now
+            )
+            #expect(hint?.contains("÷ \(months) mois") == true)
+        }
+    }
 }

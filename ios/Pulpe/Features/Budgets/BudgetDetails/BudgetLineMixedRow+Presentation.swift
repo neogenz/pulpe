@@ -10,20 +10,24 @@ struct BudgetLineRowPresentation: Equatable {
     let isOver: Bool
     /// Share of the prévision already consumed, `nil` when nothing was spent on it yet.
     let progress: Double?
-    /// max(planned, spent), in ink; an income keeps its `+`.
+    /// An expense keeps its forecast, an income or a saving shows max(planned, received); an
+    /// income keeps its `+`.
     let amount: String
+    /// The same figure with its currency, for VoiceOver.
+    let spokenAmount: String
 
     init(
         line: BudgetLine,
         consumption: BudgetFormulas.Consumption,
         savingsGoalName: String?,
-        isPointed: Bool,
         currency: SupportedCurrency
     ) {
         let allocated = consumption.allocated
         // An overspent expense keeps its forecast on the right; its subtitle says by how much (V2 board).
-        let shown = (line.kind == .expense ? line.amount : max(line.amount, allocated)).asAmount(for: currency)
+        let figure = line.kind == .expense ? line.amount : max(line.amount, allocated)
+        let shown = figure.asAmount(for: currency)
         amount = line.kind == .income ? "+\(shown)" : shown
+        spokenAmount = figure.asCurrency(currency)
 
         // ponytail: a prévision "se consomme" once a movement lands on it; no field says it
         // before that, so a fixed line with nothing spent reads as its rhythm.

@@ -223,7 +223,6 @@ final class BudgetDetailsProjector {
             && ctx.filtersStore.isShowingOnlyUnchecked
             && ctx.sections.allSatisfy { $0.items.isEmpty && $0.free.isEmpty }
             && ctx.separated.isEmpty
-            && ctx.free.isEmpty
             && (!ctx.dataStore.budgetLines.isEmpty || !ctx.dataStore.transactions.isEmpty)
     }
 

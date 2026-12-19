@@ -77,3 +77,37 @@ struct HandNoteDownArrow: Shape {
         .padding()
         .background(Color.appBackground)
 }
+
+extension View {
+    /// Writes a note over a large figure: leaning over the page's top margin, its arrow beside the
+    /// figure. At accessibility sizes the figure fills the row, so the note takes a line of its
+    /// own and loses its arrow.
+    func handNote(_ text: String?) -> some View {
+        modifier(HandNoteOverFigure(text: text))
+    }
+}
+
+private struct HandNoteOverFigure: ViewModifier {
+    let text: String?
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if let text {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
+                    HandNote(text: text)
+                    content
+                }
+            } else {
+                content.overlay(alignment: .topTrailing) {
+                    HandNote(text: text, showsArrow: true)
+                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
+                        .offset(y: -DesignTokens.HandMarks.noteLift)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}

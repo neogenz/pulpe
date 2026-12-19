@@ -126,8 +126,8 @@ struct PostOnboardingHandoffView: View {
 }
 
 /// The tabs with the handoff over them, once, for a user who JUST finished onboarding and
-/// hasn't seen it. Over the tabs rather than in a cover: a cover slid up over the light home,
-/// while this follows the forest loader without a frame of the home showing.
+/// hasn't seen it. Over the tabs rather than in a cover: a cover slid up over the home,
+/// while this follows the paper loader without a frame of the home showing.
 struct PostOnboardingHandoffHost<Content: View>: View {
     @Environment(AppState.self) private var appState
     @ViewBuilder let content: () -> Content

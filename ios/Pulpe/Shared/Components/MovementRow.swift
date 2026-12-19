@@ -73,7 +73,7 @@ struct MovementRow: View {
         if let subtitle = MovementRowPresentation.subtitle(for: transaction, lineName: lineName) {
             if MovementRowPresentation.isUnplannedTag(transaction, lineName: lineName) {
                 Text(subtitle)
-                    .font(PulpeTypography.captionRegular.weight(.semibold))
+                    .font(PulpeTypography.captionSemibold)
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.sm)
                     .padding(.vertical, DesignTokens.Spacing.xxs)

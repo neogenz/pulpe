@@ -7,7 +7,6 @@ import CoreGraphics
 /// by 200 francs and on one that moved by 2 000.
 extension DesignTokens {
     enum Chart {
-        static let dash: [CGFloat] = [5, 4]
         static let markerDash: [CGFloat] = [3, 3]
         /// A savings goal spans ~24 months and is read for its shape, not for a
         /// value at a date — it needs more room than a strip,

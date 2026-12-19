@@ -16,7 +16,7 @@ extension OnboardingState {
         [
             makeStaticSuggestion(
                 "F1A1E501-C0A5-4000-A000-000000000001",
-                amount: 600, type: .expense, name: AppLocale.string("Courses / alimentation")
+                amount: 600, type: .expense, name: AppLocale.string("Courses")
             ),
             makeStaticSuggestion(
                 "F1A1E501-C0A5-4000-A000-000000000002",
@@ -30,7 +30,7 @@ extension OnboardingState {
     }
 
     /// Saving suggestions vary by currency for the retirement-pillar label only:
-    /// Swiss users (`.chf`) see "3ème pilier", others (`.eur`) see "Épargne retraite".
+    /// Swiss users (`.chf`) see "3e pilier", others (`.eur`) see "Épargne retraite".
     /// The UUID and amount stay identical across both variants, so chip identity
     /// (`isSuggestionSelected`, `isKnownSuggestion`) remains currency-agnostic — a
     /// suggestion toggled ON as `.chf` then viewed as `.eur` stays selected (the
@@ -51,7 +51,7 @@ extension OnboardingState {
     /// Currency-specific label for the retirement-pillar saving suggestion.
     private static func retirementPillarName(for currency: SupportedCurrency) -> String {
         switch currency {
-        case .chf: return AppLocale.string("3ème pilier")
+        case .chf: return AppLocale.string("3e pilier")
         case .eur: return AppLocale.string("Épargne retraite")
         }
     }

@@ -15,7 +15,6 @@ struct HomeHeroCardTests {
         #expect(state.estimatedBalance == 800)
         #expect(state.variance == 350)
         #expect(state.verdict == .gain)
-        #expect(state.tone == .favorable)
 
         let onPlan = HeroVerdictPresentation(
             plannedBalance: 450,
@@ -82,7 +81,6 @@ struct HomeHeroCardTests {
         #expect(state.estimatedBalance == -3000)
         #expect(state.variance == -3450)
         #expect(state.verdict == .overrun)
-        #expect(state.tone == .deficit)
     }
 
     @MainActor

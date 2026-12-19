@@ -69,9 +69,6 @@ extension PulpeTypography {
 }
 
 extension PulpeTypography {
-}
-
-extension PulpeTypography {
     /// Title in the forest zone of the login screen (V2 « Content de te revoir »): Poppins 800 30.
     static let authTitle = Font.custom("Poppins-ExtraBold", size: 30, relativeTo: .largeTitle)
 }

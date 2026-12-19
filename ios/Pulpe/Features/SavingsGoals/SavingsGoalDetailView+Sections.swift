@@ -45,14 +45,15 @@ extension SavingsGoalDetailView {
         canAdjust(progress) && planTitle(progress) == nil
     }
 
+    /// A whole plan has no title here: its link sits beside the hero's caption instead.
     private func planButton(_ progress: SavingsGoalProgress, planTitle: String?) -> GoalThisMonthCard.PlanButton? {
-        let title = planTitle ?? AppLocale.string("Ajuster mon plan")
+        guard let planTitle else { return nil }
         if canAdjust(progress) {
-            return .init(title: title, opensSimulator: true, explainsChoice: planTitle != nil) { isSimulating = true }
+            return .init(title: planTitle, opensSimulator: true) { isSimulating = true }
         }
-        if planTitle != nil, SavingsGoalDetailViewModel.canRepairPlan(progress, status: currentGoal.status) {
-            let repairTitle = GoalMonthByMonthPresentation.repairTitle(progress.months) ?? title
-            return .init(title: repairTitle, opensSimulator: false, explainsChoice: true) { showRecoveryRecap = true }
+        if SavingsGoalDetailViewModel.canRepairPlan(progress, status: currentGoal.status) {
+            let repairTitle = GoalMonthByMonthPresentation.repairTitle(progress.months) ?? planTitle
+            return .init(title: repairTitle, opensSimulator: false) { showRecoveryRecap = true }
         }
         return nil
     }

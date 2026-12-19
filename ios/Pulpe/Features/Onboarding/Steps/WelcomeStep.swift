@@ -94,8 +94,7 @@ struct WelcomeStep: View {
         let rent: Decimal = 1850, groceries: Decimal = 84.3
         return OnboardingBudgetRing(
             income: income, charges: charges, savings: savings, currency: .chf,
-            subtitle: "\(SupportedCurrency.chf.rawValue) · \(month)",
-            drawsIn: true
+            subtitle: "\(SupportedCurrency.chf.rawValue) · \(month)"
         )
             .padding(.top, DesignTokens.Spacing.lg)
             .padding(.bottom, DesignTokens.Spacing.xxxl)
@@ -216,7 +215,7 @@ private struct OnboardingSticker: View {
         case .checked:
             Image(systemName: "checkmark")
                 .font(PulpeTypography.caption2.weight(.heavy))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Color.textOnPrimary)
                 .frame(width: DesignTokens.Entry.stepBadge, height: DesignTokens.Entry.stepBadge)
                 .background(Color.pulpePrimary, in: Circle())
         }

@@ -2193,29 +2193,6 @@
         }
       }
     },
-    "aujourd’hui" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "heute"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "today"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "oggi"
-          }
-        }
-      }
-    },
     "commence par là" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2707,29 +2684,6 @@
         }
       }
     },
-    "pointé à l'instant" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "gerade abgehakt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "checked just now"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "spuntato ora"
-          }
-        }
-      }
-    },
     "Épargne · %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2795,29 +2749,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restano %@"
-          }
-        }
-      }
-    },
-    "Pointe ce qui est déjà passé sur ton compte." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hak ab, was schon auf deinem Konto durch ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check off what already went through on your account."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spunta ciò che è già passato sul tuo conto."
           }
         }
       }
@@ -2910,29 +2841,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previsioni del mese"
-          }
-        }
-      }
-    },
-    "Pointe-les dès que le prélèvement est passé" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hak sie ab, sobald die Abbuchung durch ist"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check them once the payment has gone through"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spuntale appena l'addebito è passato"
           }
         }
       }
@@ -3720,29 +3628,6 @@
         }
       }
     },
-    "%@ · pointé" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · abgehakt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · checked"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · spuntato"
-          }
-        }
-      }
-    },
     "au-delà" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4133,28 +4018,6 @@
         }
       },
       "shouldTranslate" : false
-    },
-    " *" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " *"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " *"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " *"
-          }
-        }
-      }
     },
     " · %lld" : {
       "localizations" : {},
@@ -5983,64 +5846,6 @@
         }
       }
     },
-    "%lld mois sur 12" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Monat von 12"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Monate von 12"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld month of 12"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld months of 12"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mese su 12"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mesi su 12"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld mouvements supprimés" : {
       "localizations" : {
         "de" : {
@@ -7164,7 +6969,7 @@
         }
       }
     },
-    "3ème pilier" : {
+    "3e pilier" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10559,28 +10364,6 @@
         }
       }
     },
-    "Cette action est irréversible." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This can't be undone."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non si può tornare indietro."
-          }
-        }
-      }
-    },
     "Cette adresse email ne semble pas valide" : {
       "localizations" : {
         "de" : {
@@ -12385,7 +12168,7 @@
         }
       }
     },
-    "Courses / alimentation" : {
+    "Courses" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14967,28 +14750,6 @@
         }
       }
     },
-    "Estimé fin %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschätzt Ende %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Est. end of %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stimato a fine %@"
-          }
-        }
-      }
-    },
     "Estimé le %@" : {
       "localizations" : {
         "de" : {
@@ -15559,50 +15320,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fuori budget"
-          }
-        }
-      }
-    },
-    "Hors prévision" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausserhalb der Planung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outside planned items"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuori previsioni"
-          }
-        }
-      }
-    },
-    "Hors prévisions" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausserhalb der Planung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outside planned items"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuori previsioni"
           }
         }
       }
@@ -17081,28 +16798,6 @@
         }
       }
     },
-    "Le montant est déjà passé sur ton compte." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Betrag ist bereits über dein Konto gelaufen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The amount has already gone through your account."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'importo è già passato sul tuo conto."
-          }
-        }
-      }
-    },
     "Le montant sera retiré de l'objectif choisi." : {
       "localizations" : {
         "de" : {
@@ -18405,50 +18100,6 @@
         }
       }
     },
-    "Modifier l'épargne" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sparen bearbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit the savings"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifica il risparmio"
-          }
-        }
-      }
-    },
-    "Modifier la dépense" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgabe bearbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit the expense"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifica la spesa"
-          }
-        }
-      }
-    },
     "Modifier la ligne" : {
       "localizations" : {
         "de" : {
@@ -18489,28 +18140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambia l'importo"
-          }
-        }
-      }
-    },
-    "Modifier le revenu" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einnahme bearbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit the income"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifica l'entrata"
           }
         }
       }
@@ -19545,28 +19174,6 @@
         }
       }
     },
-    "Nom de l'objectif" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name des Sparziels"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Goal name"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nome dell'obiettivo"
-          }
-        }
-      }
-    },
     "Nom de l'objectif d'épargne" : {
       "localizations" : {
         "de" : {
@@ -19765,50 +19372,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annota cosa passa sul tuo conto per seguire le tue spese"
-          }
-        }
-      }
-    },
-    "Note ce qui passe sur ton compte pour suivre tes revenus" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte fest, was auf deinem Konto passiert, um deine Einnahmen zu verfolgen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note what goes through your account to track your income"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annota cosa passa sul tuo conto per seguire le tue entrate"
-          }
-        }
-      }
-    },
-    "Note ce qui passe sur ton compte pour suivre ton épargne" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte fest, was auf deinem Konto passiert, um dein Sparen zu verfolgen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note what goes through your account to track your savings"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annota cosa passa sul tuo conto per seguire il tuo risparmio"
           }
         }
       }
@@ -22077,28 +21640,6 @@
         }
       }
     },
-    "Projection planifiée" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplante Prognose"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned projection"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proiezione pianificata"
-          }
-        }
-      }
-    },
     "Prominent" : {
       "localizations" : {},
       "shouldTranslate" : false
@@ -23911,24 +23452,24 @@
         }
       }
     },
-    "Revenu mensuel net" : {
+    "Revenu mensuel net, requis" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Monatliches Nettoeinkommen"
+            "value" : "Monatliches Nettoeinkommen, erforderlich"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Net monthly income"
+            "value" : "Net monthly income, required"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reddito mensile netto"
+            "value" : "Reddito mensile netto, obbligatorio"
           }
         }
       }
@@ -25167,28 +24708,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saldo attuale · %@"
-          }
-        }
-      }
-    },
-    "Solde fin d'année" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldo zum Jahresende"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Year-end balance"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldo di fine anno"
           }
         }
       }
@@ -34101,29 +33620,6 @@
         }
       }
     },
-    "Ces %@ sortent de ton disponible, sauf si tu les reprends sur une autre prévision." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese %@ gehen von deinem verfügbaren Betrag ab, ausser du holst sie aus einer anderen Planung zurück."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This %@ comes out of your available amount, unless you take it back from another forecast."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questi %@ escono dal tuo disponibile, a meno che tu non li riprenda da un'altra previsione."
-          }
-        }
-      }
-    },
     "Reporter en %@ ?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41244,29 +40740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stipendio"
-          }
-        }
-      }
-    },
-    "%@ · %@ prévus" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@ planned"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@ geplant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@ previsti"
           }
         }
       }
@@ -50708,7 +50181,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ungeplant"
+            "value" : "Unvorhergesehen"
           }
         },
         "en" : {

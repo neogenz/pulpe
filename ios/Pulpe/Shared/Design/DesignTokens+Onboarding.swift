@@ -10,9 +10,8 @@ extension DesignTokens {
         static let ringStroke: CGFloat = 14
         /// Clear space between two ring segments, cap to cap.
         static let ringSegmentGap: CGFloat = 5
-        /// Overflow arc around the ring on "À combler".
-        static let ringOverflowGap: CGFloat = 12
-        static let ringOverflowStroke: CGFloat = 6
+        /// Clear space kept around the ring.
+        static let ringClearance: CGFloat = 12
         /// Segment of the step progress bar.
         static let progressSegmentHeight: CGFloat = 5
         /// Grey disc leading a step's amount row (V2 `icon-disc sm`).

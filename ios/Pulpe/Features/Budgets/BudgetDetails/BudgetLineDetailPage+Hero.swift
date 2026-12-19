@@ -35,8 +35,8 @@ struct BudgetLineHero: View {
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
+                    .sensitiveAmount()
             }
-            .sensitiveAmount()
 
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.sunk)

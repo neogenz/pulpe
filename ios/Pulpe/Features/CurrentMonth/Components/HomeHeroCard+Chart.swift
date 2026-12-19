@@ -71,7 +71,7 @@ extension HomeHeroCard {
                         alignment: note.alignment,
                         overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                     ) {
-                        Text("aujourd’hui")
+                        Text("aujourd'hui")
                             .font(PulpeTypography.chartNote)
                             .foregroundStyle(Color.textPrimary)
                             .rotationEffect(DesignTokens.HandMarks.noteTilt, anchor: .bottomLeading)
@@ -150,15 +150,14 @@ extension HomeHeroCard {
     private func periodDates(_ trajectory: BudgetFormulas.BalanceTrajectory, proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             if let start = trajectory.periodStart, let end = trajectory.periodEnd {
-                let format = Formatters.dateFormatter("dMMM")
                 let landing = proxy.position(forY: Self.decimalValue(Self.trend(for: trajectory)))
                     ?? geometry.size.height
                 let room = geometry.size.height - landing
                 ZStack {
-                    Text(format.string(from: start))
+                    Text(Formatters.dayMonthLabel(for: start, abbreviated: true))
                         .foregroundStyle(isShort ? Color.textSecondary : Color.chartAreaInk)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    Text(format.string(from: end))
+                    Text(Formatters.dayMonthLabel(for: end, abbreviated: true))
                         .foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .padding(

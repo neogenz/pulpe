@@ -159,14 +159,13 @@ struct BudgetLinePresentationTests {
         )
     }
 
-    // MARK: - V2 row: one fact, max(planned, spent)
+    // MARK: - V2 row: one fact, one figure
 
     private func row(
         amount: Decimal,
         allocated: Decimal,
         kind: TransactionKind = .expense,
-        recurrence: TransactionRecurrence = .fixed,
-        isPointed: Bool = false
+        recurrence: TransactionRecurrence = .fixed
     ) -> BudgetLineRowPresentation {
         BudgetLineRowPresentation(
             line: TestDataFactory.createBudgetLine(amount: amount, kind: kind, recurrence: recurrence),
@@ -176,7 +175,6 @@ struct BudgetLinePresentationTests {
                 percentage: 0
             ),
             savingsGoalName: nil,
-            isPointed: isPointed,
             currency: .chf
         )
     }
@@ -189,6 +187,14 @@ struct BudgetLinePresentationTests {
         #expect(result.isOver)
         #expect(result.progress == 1)
         #expect(result.amount == "600")
+        #expect(result.spokenAmount == "600 CHF")
+    }
+
+    @Test("an income or a saving that went over what was planned shows what came in")
+    func row_whenMoreReceivedThanPlanned_showsWhatCameIn() {
+        #expect(row(amount: 5000, allocated: 5200, kind: .income).amount == "+5’200")
+        #expect(row(amount: 500, allocated: 588, kind: .saving).amount == "588")
+        #expect(row(amount: 500, allocated: 588, kind: .saving).spokenAmount == "588 CHF")
     }
 
     @Test("a prévision being consumed says what is left and keeps its planned amount")
@@ -203,7 +209,7 @@ struct BudgetLinePresentationTests {
     @Test("an untouched line states its rhythm alone, pointed or not; an income keeps its +")
     func row_whenUntouched_statesTheRhythm() {
         #expect(row(amount: 80, allocated: 0, recurrence: .oneOff).subtitle == "Une fois")
-        #expect(row(amount: 6200, allocated: 0, kind: .income, isPointed: true).subtitle == "Chaque mois")
+        #expect(row(amount: 6200, allocated: 0, kind: .income).subtitle == "Chaque mois")
         #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200")
         #expect(row(amount: 80, allocated: 0).progress == nil)
     }

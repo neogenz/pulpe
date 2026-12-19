@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A row of an action card (V2 `.rows .r`): a 36pt tinted disc with a glyph, a 16pt semibold
-/// title, at most one 13pt fact under it, a chevron. Used by the Home's « À faire ».
+/// title, at most one 13pt fact under it, a chevron.
 struct TodoRow: View {
     enum Tone {
         case calm

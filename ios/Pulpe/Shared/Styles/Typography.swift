@@ -128,7 +128,6 @@ enum PulpeTypography {
 
     static let amountHero = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
     static let amountDisplayLarge = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .largeTitle)
-    static let amountLarge = Font.custom("Poppins-ExtraBold", size: 28, relativeTo: .title)
     static let previewAmount = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
     static let amountXL = Font.custom("Poppins-ExtraBold", size: 24, relativeTo: .title2)
     static let amountCard = Font.custom("Poppins-ExtraBold", size: 20, relativeTo: .title3)
@@ -142,7 +141,6 @@ enum PulpeTypography {
     // MARK: - Labels
 
     static let labelLarge: Font = .system(.subheadline).weight(.semibold)
-    static let labelLargeBold: Font = .system(.subheadline).weight(.bold)
 
     // MARK: - Card / Section
 

@@ -120,8 +120,7 @@ struct HeroAmountField<Field: Hashable>: View {
         .accessibilityLabel(label)
         .accessibilityValue(
             hasAmount
-                ? ["\((amount ?? 0).asAmount(for: currency)) \(currency.symbol)", caption]
-                    .compactMap(\.self).joined(separator: ", ")
+                ? [(amount ?? 0).asCurrency(currency), caption].compactMap(\.self).joined(separator: ", ")
                 : (hint ?? "")
         )
         .animation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut, value: hasAmount)

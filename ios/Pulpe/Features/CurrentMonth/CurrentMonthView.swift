@@ -258,7 +258,7 @@ extension CurrentMonthView {
             let month = noBudgetMonth
             return (
                 Formatters.monthName(for: month.month).capitalized,
-                HomePresentation.periodRange(
+                Formatters.periodRange(
                     month: month.month, year: month.year, payDayOfMonth: userSettingsStore.payDayOfMonth
                 )
             )

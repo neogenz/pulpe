@@ -66,7 +66,6 @@ struct BudgetLineMixedRow: View {
             line: line,
             consumption: consumption,
             savingsGoalName: savingsGoalName,
-            isPointed: isPointed,
             currency: currency
         )
     }
@@ -184,11 +183,14 @@ struct BudgetLineMixedRow: View {
     private var accessibilityLabel: String {
         // The row speaks its state, never its action: the disc carries the verb.
         let status = isPointed ? AppLocale.string("Pointé") : AppLocale.string("À pointer")
+        let presentation = presentation
+        // The ochre subtitle is the only place the overrun is written: it is spoken with the row.
+        let context = [metadata, presentation.isOver ? presentation.subtitle : nil].compactMap(\.self)
         return Self.accessibilityLabel(
             line: line,
             status: status,
-            amount: max(line.amount, consumption.allocated).asCurrency(currency),
-            metadata: metadata,
+            amount: presentation.spokenAmount,
+            metadata: context.isEmpty ? nil : context.joined(separator: " · "),
             tagNames: tagNames
         )
     }

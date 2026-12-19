@@ -37,7 +37,7 @@ struct IncomeStep: View {
                         focus: $focusedField,
                         field: .income,
                         currency: state.currency,
-                        label: AppLocale.string("Revenu mensuel net"),
+                        label: AppLocale.string("Revenu mensuel net, requis"),
                         size: .page
                     )
                     .padding(.horizontal, DesignTokens.Spacing.xs)

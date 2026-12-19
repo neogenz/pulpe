@@ -186,7 +186,7 @@ struct PreviousBudgetSheet: View {
         let free = viewModel.freeTransactions
         if !free.isEmpty {
             TransactionSection(
-                title: AppLocale.string("Hors prévisions"),
+                title: PendingWording.unplannedPlural,
                 transactions: free,
                 syncingIds: []
             )

@@ -2,17 +2,15 @@ import SwiftUI
 
 /// Skeleton placeholder rendered while `BudgetDetailsView` waits for its first payload.
 /// Mirrors the loaded layout region by region so the loading→loaded transition keeps the
-/// same anchors: page header, the hero card (figure, split bar, legend), the filter rail,
-/// then the grouped sections.
+/// same anchors: the flat hero (figure, label, split bar, legend), the filter rail, then the
+/// grouped sections. The month's name lives in the navigation bar, not in the page.
 struct BudgetDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                pageHeader
-                    .padding(.top, DesignTokens.Spacing.sm)
-                heroCard
+                hero
                     .padding(.horizontal, DesignTokens.Spacing.lg)
-                    .padding(.top, DesignTokens.Spacing.lg)
+                    .padding(.top, DesignTokens.HeroAmount.pageTopInset)
                 filterRailSkeleton
                     .padding(.top, DesignTokens.Spacing.xl)
                 ForEach(0..<3, id: \.self) { _ in sectionSkeleton }
@@ -25,67 +23,32 @@ struct BudgetDetailsSkeletonView: View {
         .accessibilityLabel("Chargement du budget")
     }
 
-    // MARK: - Header
+    // MARK: - Hero
 
-    /// `PageHeader`: the month over its period.
-    private var pageHeader: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+    /// Same slots and order as `BudgetDetailHero`, flat on the paper: the figure, its label, the
+    /// split bar, then the one-line legend. No hand note: it is conditional once loaded.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            SkeletonShape(
+                width: DesignTokens.Skeleton.extraLongTextWidth,
+                height: DesignTokens.Skeleton.displayHeight,
+                cornerRadius: DesignTokens.CornerRadius.sm
+            )
             SkeletonShape(
                 width: DesignTokens.Skeleton.mediumTextWidth,
-                height: DesignTokens.Spacing.sectionGap
+                height: DesignTokens.Skeleton.captionHeight
+            )
+            SkeletonShape(
+                height: DesignTokens.ProgressBar.thickHeight,
+                cornerRadius: DesignTokens.ProgressBar.thickHeight / 2
             )
             SkeletonShape(
                 width: DesignTokens.Skeleton.longTextWidth,
-                height: DesignTokens.Skeleton.bodyHeight
+                height: DesignTokens.Skeleton.captionHeight
             )
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
-    }
-
-    // MARK: - Hero
-
-    /// Same slots and order as `BudgetDetailHero`. No rollover line: it is conditional once
-    /// loaded, so a placeholder would promise a row that rarely arrives.
-    private var heroCard: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.mediumTextWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.extraLongTextWidth,
-                    height: DesignTokens.Skeleton.displayHeight,
-                    cornerRadius: DesignTokens.CornerRadius.sm
-                )
-            }
-
-            // `AvailableSplit`: the bar, then its three-column legend.
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                SkeletonShape(
-                    height: DesignTokens.ProgressBar.thickHeight,
-                    cornerRadius: DesignTokens.ProgressBar.thickHeight / 2
-                )
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                            SkeletonShape(
-                                width: DesignTokens.Skeleton.compactTextWidth,
-                                height: DesignTokens.Skeleton.captionHeight
-                            )
-                            SkeletonShape(
-                                width: DesignTokens.Skeleton.shortTextWidth,
-                                height: DesignTokens.Skeleton.lineHeight
-                            )
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-        }
-        .padding(DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeSurfaceCard()
     }
 
     // MARK: - Filter rail

@@ -12,12 +12,11 @@ struct GoalThisMonthCard: View {
     /// Opens the month's budget, where the prévision is pointed; `nil` when it is not known.
     var onOpenMonth: (() -> Void)?
 
-    /// The page's single button: « Planifier décembre à juin » when months ahead hold
-    /// nothing, else « Ajuster mon plan ». The identifier names what it opens.
+    /// « Planifier décembre à juin », shown while months ahead hold nothing; a whole plan is
+    /// adjusted from the hero instead. The identifier names what it opens.
     struct PlanButton {
         let title: String
         let opensSimulator: Bool
-        let explainsChoice: Bool
         let action: () -> Void
     }
 
@@ -85,7 +84,7 @@ struct GoalThisMonthCard: View {
     private func subtitle(_ month: SavingsGoalPlanMonth, isPointed: Bool) -> String {
         if isPointed {
             let checked = month.lines.compactMap { $0.checkedAt.flatMap(GoalHeroPresentation.parseTimestamp) }.max()
-            let day = checked.map { Formatters.dateFormatter("dMMM").string(from: $0) }
+            let day = checked.map { Formatters.dayMonthLabel(for: $0, abbreviated: true) }
             return day.map { AppLocale.string("Pointé le \($0)") } ?? AppLocale.string("Pointé")
         }
         guard month.confirmedAmount > 0 else { return AppLocale.string("Pas encore pointé dans ton budget") }
@@ -100,12 +99,10 @@ struct GoalThisMonthCard: View {
                 .accessibilityIdentifier(
                     plan.opensSimulator ? "savingsGoalAdjustPlanButton" : "savingsGoalPlanMissingMonthsButton"
                 )
-            if plan.explainsChoice {
-                Text("Tu choisis le montant. Rien ne change avant que tu valides.")
-                    .font(PulpeTypography.caption)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
+            Text("Tu choisis le montant. Rien ne change avant que tu valides.")
+                .font(PulpeTypography.caption)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
     }

@@ -42,7 +42,7 @@ extension BudgetDetailsView {
         guard let month = projector.screenState.hero.month, let year = projector.screenState.hero.year else {
             return nil
         }
-        return Self.periodRange(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
+        return Formatters.periodRange(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
     }
 
     var heroNote: String? {
@@ -52,20 +52,11 @@ extension BudgetDetailsView {
         return Self.heroNote(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
     }
 
-    /// "25 oct. au 24 nov.", the period alone: the month's caption in the navigation bar.
-    static func periodRange(month: Int, year: Int, payDayOfMonth: Int?) -> String {
-        let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        let formatter = Formatters.dateFormatter("dMMM")
-        return AppLocale.string(
-            "\(formatter.string(from: dates.startDate)) au \(formatter.string(from: dates.endDate))"
-        )
-    }
-
     /// « 25 oct. au 24 nov. 2027 » (V2 « Nouveau mois »): the year the period ends in, so a
     /// December paid on the 10th reads « 10 déc. au 9 janv. 2028 ».
     static func periodRangeWithYear(month: Int, year: Int, payDayOfMonth: Int?) -> String {
         let end = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth).endDate
-        let range = periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        let range = Formatters.periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
         return "\(range) \(Formatters.dateFormatter("y").string(from: end))"
     }
 
@@ -86,7 +77,7 @@ extension BudgetDetailsView {
     /// "25 oct. au 24 nov. · jour 10 sur 31". The day count only while the period is running.
     static func periodSubtitle(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String {
         let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        let range = periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        let range = Formatters.periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
         if let days = daysUntilStart(month: month, year: year, payDayOfMonth: payDayOfMonth, now: now) {
             return AppLocale.string("\(range) · commence dans \(days) jours")
         }

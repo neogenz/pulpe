@@ -69,7 +69,6 @@ struct CalculationSheet: View {
                 size: .compact,
                 accessibilityIdentifier: "calculationAvailable"
             )
-            .sensitiveAmount()
         }
         .accessibilityElement(children: .combine)
     }

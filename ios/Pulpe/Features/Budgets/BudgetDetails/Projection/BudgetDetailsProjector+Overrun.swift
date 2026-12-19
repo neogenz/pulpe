@@ -1,7 +1,5 @@
 import Foundation
 
-// MARK: - Overrun
-
 /// What the month spends beyond its forecasts, for the ochre end of the hero gauge (V2
 /// `Budget-mois · prévisions dépassées`). Split out to keep every BudgetDetails file ≤350 LOC.
 extension BudgetDetailsProjector {

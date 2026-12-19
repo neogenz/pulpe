@@ -259,4 +259,12 @@ enum Formatters {
         case .de, .en: return dayAndMonth
         }
     }
+
+    /// "25 oct. au 24 nov.": a budget period, from its first day to its last.
+    static func periodRange(month: Int, year: Int, payDayOfMonth: Int?) -> String {
+        let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
+        let start = dayMonthLabel(for: dates.startDate, abbreviated: true)
+        let end = dayMonthLabel(for: dates.endDate, abbreviated: true)
+        return AppLocale.string("\(start) au \(end)")
+    }
 }

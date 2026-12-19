@@ -26,7 +26,6 @@ struct TypographyTests {
     @Test func featureTokens_exist() {
         _ = PulpeTypography.brandTitle
         _ = PulpeTypography.amountHero
-        _ = PulpeTypography.amountLarge
         _ = PulpeTypography.amountMedium
         _ = PulpeTypography.progressValue
         _ = PulpeTypography.progressUnit
@@ -39,7 +38,6 @@ struct TypographyTests {
         _ = PulpeTypography.tutorialStep
         _ = PulpeTypography.bodyLarge
         _ = PulpeTypography.labelLarge
-        _ = PulpeTypography.labelLargeBold
         _ = PulpeTypography.labelMedium
         _ = PulpeTypography.amountHeroLight
         _ = PulpeTypography.amountDisplayLarge

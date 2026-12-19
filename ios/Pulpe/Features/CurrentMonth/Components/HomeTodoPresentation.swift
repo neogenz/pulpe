@@ -48,14 +48,3 @@ enum HomeTodoPresentation {
         }
     }
 }
-
-enum HomePresentation {
-    /// "25 oct. au 24 nov.": the period of a month that has no budget yet, under its name in the bar.
-    static func periodRange(month: Int, year: Int, payDayOfMonth: Int?) -> String {
-        let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        let formatter = Formatters.dateFormatter("dMMM")
-        return AppLocale.string(
-            "\(formatter.string(from: dates.startDate)) au \(formatter.string(from: dates.endDate))"
-        )
-    }
-}

@@ -32,32 +32,14 @@ struct GoalProgressHero: View {
         .accessibilityIdentifier("savingsGoalProgressCard")
     }
 
-    /// As on the month: the note leans over the page's top margin, its arrow beside the figure,
-    /// and takes a line of its own at accessibility sizes.
-    @ViewBuilder
     private var figure: some View {
-        let amount = HeroAmount(
+        HeroAmount(
             amount: presentation.confirmedAmount,
             currency: currency,
             isHighlighted: true,
             size: presentation.isSettled ? .compact : .month
         )
-        if let note = presentation.note {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
-                    HandNote(text: note)
-                    amount
-                }
-            } else {
-                amount.overlay(alignment: .topTrailing) {
-                    HandNote(text: note, showsArrow: true)
-                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
-                        .offset(y: -DesignTokens.HandMarks.noteLift)
-                }
-            }
-        } else {
-            amount
-        }
+        .handNote(presentation.note)
     }
 
     private var captionRow: some View {
@@ -80,6 +62,7 @@ struct GoalProgressHero: View {
                     HStack(spacing: DesignTokens.Spacing.xxs) {
                         Text("Ajuster mon plan")
                         Image(systemName: "chevron.right").font(PulpeTypography.metricLabel)
+                            .accessibilityHidden(true)
                     }
                     .font(PulpeTypography.labelLarge)
                     .foregroundStyle(Color.pulpePrimary)

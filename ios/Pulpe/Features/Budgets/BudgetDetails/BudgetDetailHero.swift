@@ -52,32 +52,14 @@ struct BudgetDetailHero: View {
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
     }
 
-    /// The note leans over the page's top margin, its arrow beside the figure. At accessibility
-    /// sizes the figure fills the row, so the note takes a line of its own and loses its arrow.
-    @ViewBuilder
     private var figure: some View {
-        let amount = HeroAmount(
+        HeroAmount(
             amount: metrics.remaining,
             currency: currency,
             isHighlighted: true,
             accessibilityIdentifier: "budgetDetailHeroAmount"
         )
-        if let note, !isShort {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xs) {
-                    HandNote(text: note)
-                    amount
-                }
-            } else {
-                amount.overlay(alignment: .topTrailing) {
-                    HandNote(text: note, showsArrow: true)
-                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
-                        .offset(y: -DesignTokens.HandMarks.noteLift)
-                }
-            }
-        } else {
-            amount
-        }
+        .handNote(isShort ? nil : note)
     }
 
     private var caption: LocalizedStringKey {

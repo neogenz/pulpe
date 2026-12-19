@@ -9,17 +9,10 @@ struct HeroVerdictPresentation: Equatable {
         case onPlan
     }
 
-    enum Tone: Equatable {
-        case favorable
-        case caution
-        case deficit
-    }
-
     let plannedBalance: Decimal
     let estimatedBalance: Decimal
     let variance: Decimal
     let verdict: Verdict
-    let tone: Tone
 
     /// The day the month left its plan, straight from the plot below. `nil` when it never
     /// did — and also when there is no plot to date it from, where the sentence simply
@@ -38,7 +31,6 @@ struct HeroVerdictPresentation: Equatable {
         let difference = (self.estimatedBalance - self.plannedBalance).rounded(2)
         variance = difference
         verdict = difference > 0 ? .gain : difference < 0 ? .overrun : .onPlan
-        tone = self.estimatedBalance < 0 ? .deficit : difference < 0 ? .caution : .favorable
     }
 
     /// From the period's metrics: the estimate is what remains, the plan is the caller's.

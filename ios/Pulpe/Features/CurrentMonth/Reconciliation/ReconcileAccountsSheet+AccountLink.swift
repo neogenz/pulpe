@@ -69,7 +69,6 @@ struct ReconcileAccountRow: View {
         .padding(.vertical, DesignTokens.Spacing.md)
     }
 
-    /// A « Mon patrimoine » item names itself, « Je dois » under a debt; a free row types its name.
     @ViewBuilder
     private var nameBlock: some View {
         if let asset {
@@ -81,7 +80,10 @@ struct ReconcileAccountRow: View {
                         .foregroundStyle(Color.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum, alignment: .leading)
+            // A named account has one field: touching its name starts the balance too.
+            .contentShape(.interaction, Rectangle())
+            .onTapGesture { focus.wrappedValue = .amount(account.id) }
         } else {
             nameField
         }

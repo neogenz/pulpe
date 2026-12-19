@@ -92,14 +92,6 @@ struct CheckedFilterCounts: Equatable {
     var over = 0
 
     static let zero = CheckedFilterCounts(unchecked: 0, all: 0)
-
-    func count(for option: CheckedFilterOption) -> Int {
-        switch option {
-        case .unchecked: unchecked
-        case .all: all
-        case .over: over
-        }
-    }
 }
 
 // MARK: - Filter rail

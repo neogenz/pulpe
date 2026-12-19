@@ -78,7 +78,6 @@ struct MonthRecapSheet: View {
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
             HeroAmount(amount: recap.carriedOver, currency: currency, alignment: .center, size: .compact)
-                .sensitiveAmount()
             Text(AppLocale.string(
                 "reportés sur \(Formatters.monthNameInText(for: recap.openedMonth)), déjà comptés dans ton disponible"
             ))

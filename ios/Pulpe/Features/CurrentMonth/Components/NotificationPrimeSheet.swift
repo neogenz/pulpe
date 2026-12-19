@@ -12,7 +12,6 @@ struct NotificationPrimeSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        // V2 `Accueil-rappels`: the bell in its wash, the question, the two moments, then the choice.
         VStack(spacing: DesignTokens.Spacing.xl) {
             Spacer(minLength: 0)
 

@@ -19,9 +19,6 @@ extension Color {
     /// Wash behind an ocre label or banner (V2 `over-w`, #F6EBDB light, #3A2A10 dark).
     static let overWash = Color(light: Color(hex: 0xF6EBDB), dark: Color(hex: 0x3A2A10))
 
-    /// Coral (V2 `coral`, #C45028 light, #E8825A dark): a deficit tone, below the ocre in severity of mood.
-    static let coral = Color(light: Color(hex: 0xC45028), dark: Color(hex: 0xE8825A))
-
     /// Map a `TransactionKind` to its semantic financial color.
     static func financialColor(for kind: TransactionKind) -> Color {
         switch kind {
@@ -250,10 +247,9 @@ extension Color {
     /// Translucent tile fill on the hero — a tint, never a solid border.
     static var heroTile: Color { heroInk.opacity(DesignTokens.Opacity.heroTile) }
     /// State accents on the forest — the existing dark-mode palette, AA on `heroSurface`.
-    /// Positive 7.5:1, caution 5.9:1, deficit 5.2:1, info 4.9:1. Identical in both schemes.
+    /// Positive 7.5:1, caution 5.9:1, info 4.9:1. Identical in both schemes.
     static let heroAccentPositive = Color(hex: 0x7EDB83)
     static let heroAccentCaution = Color(hex: 0xE5A33A)
-    static let heroAccentDeficit = Color(hex: 0xF08A6A)
     static let heroAccentInfo = Color(hex: 0x5AA8E0)
 
     // MARK: - Row Card

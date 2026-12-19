@@ -88,7 +88,7 @@ struct BudgetDetailsFreeTransactionRow: View {
         let day = calendar.isDateInToday(date)
             ? AppLocale.string("aujourd'hui")
             : Formatters.dayMonthLabel(for: date)
-        return "\(AppLocale.string("Imprévu")) · \(day)"
+        return "\(PendingWording.unplanned) · \(day)"
     }
 
     private var centerColumn: some View {

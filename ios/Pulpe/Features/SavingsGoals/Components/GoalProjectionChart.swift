@@ -3,10 +3,9 @@ import SwiftUI
 
 /// « Ta trajectoire » (PUL-12+, pilier A) — cumulative savings chart.
 ///
-/// Two balance series anchored → target (`docs/SAVINGS.md` §10.1):
-/// **Épargné** (reality, stops at current month) and **Projection planifiée**
-/// (confirmed balance + remaining planned contributions), drawn as one solid line
-/// over a flat **Cible** rule, with the month the target is reached ringed.
+/// One solid line from the anchor to the target (`docs/SAVINGS.md` §10.1): what is saved so
+/// far, then the confirmed balance plus the remaining planned contributions, over a flat
+/// **Cible** rule, with the month the target is reached ringed.
 struct GoalProjectionChart: View {
     let series: GoalProjectionSeries
     let currency: SupportedCurrency

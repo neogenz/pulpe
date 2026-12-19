@@ -28,7 +28,6 @@ struct HeroContrastTests {
         text("heroInkSecondary", .heroInkSecondary),
         text("heroAccentPositive", .heroAccentPositive),
         text("heroAccentCaution", .heroAccentCaution),
-        text("heroAccentDeficit", .heroAccentDeficit),
         text("heroAccentInfo", .heroAccentInfo),
     ]
 

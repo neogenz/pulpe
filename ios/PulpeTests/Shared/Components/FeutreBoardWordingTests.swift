@@ -42,6 +42,12 @@ struct FeutreBoardWordingTests {
         #expect(Formatters.dayMonthLabel(for: first, in: .fr, abbreviated: true) == "1er nov.")
     }
 
+    @Test("A period that starts on the 1st keeps the French first of the month")
+    func periodRangeFromTheFirst() {
+        #expect(Formatters.periodRange(month: 11, year: 2025, payDayOfMonth: nil) == "1er nov. au 30 nov.")
+        #expect(Formatters.periodRange(month: 11, year: 2025, payDayOfMonth: 25) == "25 oct. au 24 nov.")
+    }
+
     @Test("A past day of the Mouvements list reads « Samedi 1er nov. »")
     func dayGroupLabel() throws {
         let calendar = Calendar(identifier: .gregorian)

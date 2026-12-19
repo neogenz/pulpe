@@ -216,7 +216,7 @@ struct GoalPlanApplyRecapSheet: View {
 private extension GoalPlanApplyRecapSheet {
     @ViewBuilder
     private var diffBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             do {
                 ForEach(Array(listedChanges.enumerated()), id: \.element.id) { index, simMonth in
                     if index > 0 {

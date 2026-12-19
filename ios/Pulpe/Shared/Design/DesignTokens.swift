@@ -97,8 +97,6 @@ enum DesignTokens {
         static let thin: CGFloat = 1
         static let medium: CGFloat = 1.5
         static let thick: CGFloat = 2
-        /// Tracked series on hero charts (`HomeHeroCard+Chart`, `GoalProjectionChart`)
-        static let chartLine: CGFloat = 2
     }
 
     // MARK: - Shadows

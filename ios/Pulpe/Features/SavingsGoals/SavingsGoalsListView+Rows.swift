@@ -41,16 +41,11 @@ struct SavingsGoalRowFact: Equatable {
             }
             let open = progress?.months.count { $0.state != .past && $0.lines.isEmpty } ?? 0
             let toPlan = open > 0 ? AppLocale.string("\(open) mois à planifier") : nil
-            chip = nil
-            text = [date, toPlan].compactMap(\.self).joined(separator: " · ").nilIfEmpty
+            (chip, text) = (nil, nil)
             self.deadline = date
             self.toPlan = toPlan
         }
     }
-}
-
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 /// A goal in progress (V2 `.pot`): name, its deadline or what is left to plan, then the amount
@@ -130,6 +125,7 @@ struct SavingsGoalTile: View {
                     Text(toPlan)
                     Image(systemName: "chevron.right")
                         .font(PulpeTypography.metricMini)
+                        .accessibilityHidden(true)
                 }
                 .font(PulpeTypography.captionSemibold)
                 .foregroundStyle(Color.pulpePrimary)
@@ -187,6 +183,7 @@ struct NewGoalTile: View {
                     .foregroundStyle(Color.accentInk)
                     .frame(width: Tokens.newGoalDisc, height: Tokens.newGoalDisc)
                     .background(Color.accentWash, in: Circle())
+                    .accessibilityHidden(true)
                 Text("Nouvel objectif")
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.pulpePrimary)
