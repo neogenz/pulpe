@@ -40,6 +40,7 @@ struct CurrencySettingView: View {
                 Activé, un choix de devise apparaît à côté du montant quand tu ajoutes une dépense \
                 ou un revenu. Pulpe convertit au cours du jour.
                 """)
+            .foregroundStyle(Color.textSecondary)
         }
         .listRowSettingsBackground()
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
@@ -117,7 +118,7 @@ struct CurrencySettingView: View {
             }
         )) {
             Text("Saisir dans une autre devise")
-                .font(PulpeTypography.listRowTitle)
+                .font(PulpeTypography.rowTitle)
         }
         .tint(Color.pulpePrimary)
         .accessibilityLabel("Saisir dans une autre devise")

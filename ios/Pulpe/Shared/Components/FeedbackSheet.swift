@@ -92,13 +92,14 @@ struct FeedbackSheet: View {
                 .accessibilityHidden(true)
 
             Text("Ton avis sur Pulpe")
-                .font(PulpeTypography.title2)
+                .font(PulpeTypography.statusSheetTitle)
+                .tracking(DesignTokens.Tracking.statusSheet)
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
 
             Label {
                 Text("Privé, jamais publié sur l'App Store.")
-                    .font(PulpeTypography.body)
+                    .font(PulpeTypography.bannerText)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -114,28 +115,29 @@ struct FeedbackSheet: View {
 
     private var formContent: some View {
         VStack(spacing: DesignTokens.Spacing.xxl) {
-            FormCard {
-                VStack(spacing: DesignTokens.Spacing.md) {
-                    Text("Comment ça se passe avec Pulpe ?")
-                        .font(PulpeTypography.title3)
-                        .foregroundStyle(Color.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: DesignTokens.Spacing.md) {
+                Text("Comment ça se passe avec Pulpe ?")
+                    .font(PulpeTypography.headline)
+                    .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    FeedbackRatingControl(
-                        selection: $viewModel.overallRating,
-                        accessibilityContext: nil
-                    )
-                        .accessibilityIdentifier("feedbackOverallRating")
+                FeedbackRatingControl(
+                    selection: $viewModel.overallRating,
+                    accessibilityContext: nil
+                )
+                    .accessibilityIdentifier("feedbackOverallRating")
 
-                    if let overallRating = viewModel.overallRating {
-                        Text(overallRating.accessibilityLabel)
-                            .font(PulpeTypography.labelLarge)
-                            .foregroundStyle(Color.pulpePrimary)
-                    }
+                if let overallRating = viewModel.overallRating {
+                    Text(overallRating.accessibilityLabel)
+                        .font(PulpeTypography.labelLarge)
+                        .foregroundStyle(Color.pulpePrimary)
                 }
-                .padding(.vertical, DesignTokens.Spacing.xl)
             }
+            .padding(.vertical, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .frame(maxWidth: .infinity)
+            .pulpeSurfaceCard()
 
             Button {
                 withAnimation(DesignTokens.Animation.smoothEaseInOut) {
@@ -150,10 +152,10 @@ struct FeedbackSheet: View {
 
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                         Text("Préciser mon avis")
-                            .font(PulpeTypography.headline)
+                            .font(PulpeTypography.rowTitle)
                             .foregroundStyle(Color.textPrimary)
                         Text("\(FeedbackArea.allCases.count) questions rapides et un commentaire, si tu veux")
-                            .font(PulpeTypography.bannerText)
+                            .font(PulpeTypography.footnote)
                             .foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.leading)
                     }
@@ -304,21 +306,21 @@ struct FeedbackSheet: View {
 private struct FeedbackRatingControl: View {
     @Binding var selection: FeedbackRating?
     var accessibilityContext: String?
+    @ScaledMetric(relativeTo: .title2) private var starSize = DesignTokens.Control.ratingStar
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        HStack(spacing: DesignTokens.Spacing.xxs) {
             ForEach(FeedbackRating.allCases) { rating in
                 Button {
                     selection = rating
                 } label: {
                     Image(systemName: isFilled(rating) ? "star.fill" : "star")
-                        .font(PulpeTypography.title2)
+                        .font(.system(size: starSize))
                         .foregroundStyle(isFilled(rating) ? Color.pulpePrimary : Color.textTertiary)
-                        .frame(maxWidth: .infinity)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum)
+                .frame(minWidth: DesignTokens.TapTarget.minimum, minHeight: DesignTokens.TapTarget.minimum)
                 .contentShape(Rectangle())
                 .accessibilityLabel(accessibilityLabel(for: rating))
                 .accessibilityValue(selection == rating ? Text("Sélectionné") : Text(""))

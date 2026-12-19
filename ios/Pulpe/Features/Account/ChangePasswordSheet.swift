@@ -52,6 +52,9 @@ struct ChangePasswordSheet: View {
             .localizedNavigationTitle("Mot de passe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: AppLocale.string("Mot de passe"))
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
@@ -91,14 +94,13 @@ struct ChangePasswordSheet: View {
     private var currentPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Mot de passe actuel")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton mot de passe actuel"),
                 text: $viewModel.currentPassword,
                 isVisible: $showCurrentPassword,
-                systemImage: "lock",
                 focusBinding: $focusedField,
                 focusField: .currentPassword
             )
@@ -110,14 +112,13 @@ struct ChangePasswordSheet: View {
     private var newPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Nouveau mot de passe")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton nouveau mot de passe"),
                 text: $viewModel.newPassword,
                 isVisible: $showNewPassword,
-                systemImage: "lock",
                 focusBinding: $focusedField,
                 focusField: .newPassword
             )
@@ -136,14 +137,13 @@ struct ChangePasswordSheet: View {
     private var confirmPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Confirme le nouveau")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.inputLabel)
                 .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Confirme ton nouveau mot de passe"),
                 text: $viewModel.confirmPassword,
                 isVisible: $showConfirmPassword,
-                systemImage: "lock",
                 hasError: !viewModel.confirmPassword.isEmpty && !viewModel.isPasswordConfirmed,
                 focusBinding: $focusedField,
                 focusField: .confirmPassword
@@ -194,7 +194,7 @@ final class ChangePasswordViewModel {
             } else if !isNewPasswordValid {
                 errorMessage = AppLocale.string("8 caractères minimum")
             } else if !isPasswordConfirmed {
-                errorMessage = AppLocale.string("Les mots de passe ne correspondent pas")
+                errorMessage = AppLocale.string("Les deux mots de passe ne correspondent pas.")
             }
             return
         }

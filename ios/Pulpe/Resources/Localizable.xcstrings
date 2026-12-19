@@ -17503,28 +17503,6 @@
         }
       }
     },
-    "Les mots de passe ne correspondent pas" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Passwörter stimmen nicht überein"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The passwords do not match"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le password non coincidono"
-          }
-        }
-      }
-    },
     "Les paramètres de sécurité sont invalides" : {
       "localizations" : {
         "de" : {
@@ -26613,28 +26591,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo budget del mese ti aspetta. Fai il punto in 30 secondi."
-          }
-        }
-      }
-    },
-    "Ton budget est prêt en 2 minutes" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Budget steht in 2 Minuten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your budget is ready in 2 minutes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo budget è pronto in 2 minuti"
           }
         }
       }
@@ -40716,29 +40672,6 @@
         }
       }
     },
-    "%lld chiffres. Ce code protège tes montants, et je ne le connais pas : choisis-en un dont tu te souviendras." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld digits. This code protects your amounts, and I don't know it: pick one you'll remember."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Ziffern. Dieser Code schützt deine Beträge, und ich kenne ihn nicht: Wähle einen, an den du dich erinnerst."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cifre. Questo codice protegge i tuoi importi e io non lo conosco: scegline uno che ricorderai."
-          }
-        }
-      }
-    },
     "Ensuite, je te donne ta clé de récupération." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41935,29 +41868,6 @@
         }
       }
     },
-    "Entre la clé de récupération notée quand tu as créé ton code. Tu choisiras ensuite un nouveau code, qui protégera tes montants." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the recovery key you noted when you created your code. You'll then choose a new code to protect your amounts."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib den Wiederherstellungsschlüssel ein, den du beim Erstellen deines Codes notiert hast. Danach wählst du einen neuen Code, der deine Beträge schützt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inserisci la chiave di recupero annotata quando hai creato il codice. Poi sceglierai un nuovo codice che proteggerà i tuoi importi."
-          }
-        }
-      }
-    },
     "Si tu oublies ton code, cette clé est le seul moyen de retrouver tes montants. Note-la sur papier ou dans ton gestionnaire de mots de passe." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42052,35 +41962,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hai perso la chiave?"
-          }
-        }
-      }
-    },
-    "J'améliore Pulpe. Tes données sont en sécurité, réessaie dans quelques instants." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "J'améliore Pulpe. Tes données sont en sécurité, réessaie dans quelques instants."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I'm improving Pulpe. Your data is safe, try again in a few moments."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich verbessere Pulpe. Deine Daten sind sicher, versuch es in ein paar Augenblicken erneut."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sto migliorando Pulpe. I tuoi dati sono al sicuro, riprova tra qualche istante."
           }
         }
       }
@@ -42197,64 +42078,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Build Local: il server potrebbe essere spento, lancia pnpm dev."
-          }
-        }
-      }
-    },
-    "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour continuer, rien n'est perdu." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour continuer, rien n'est perdu."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version of Pulpe is no longer supported. Update the app to continue, nothing is lost."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version von Pulpe wird nicht mehr unterstützt. Aktualisiere die App, um fortzufahren, nichts geht verloren."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa versione di Pulpe non è più supportata. Aggiorna l'app per continuare, nulla va perso."
-          }
-        }
-      }
-    },
-    "Quelques améliorations t'attendent. Installe-les quand tu veux." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelques améliorations t'attendent. Installe-les quand tu veux."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A few improvements are waiting. Install them whenever you like."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein paar Verbesserungen warten auf dich. Installiere sie, wann du willst."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ti aspettano alcuni miglioramenti. Installali quando vuoi."
           }
         }
       }
@@ -42549,35 +42372,6 @@
         }
       }
     },
-    "Tes montants sont protégés par ton code PIN. Sans lui, personne ne peut les lire." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes montants sont protégés par ton code PIN. Sans lui, personne ne peut les lire."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your amounts are protected by your PIN. Without it, nobody can read them."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Beträge sind durch deinen PIN-Code geschützt. Ohne ihn kann niemand sie lesen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I tuoi importi sono protetti dal tuo codice PIN. Senza, nessuno può leggerli."
-          }
-        }
-      }
-    },
     "Déverrouillage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42694,35 +42488,6 @@
         }
       }
     },
-    "Elle te permet de retrouver tes montants si tu oublies ton code PIN." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elle te permet de retrouver tes montants si tu oublies ton code PIN."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "It lets you recover your amounts if you forget your PIN."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Damit findest du deine Beträge wieder, wenn du deinen PIN-Code vergisst."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ti permette di ritrovare i tuoi importi se dimentichi il codice PIN."
-          }
-        }
-      }
-    },
     "Générer une nouvelle clé" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42835,35 +42600,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminare il tuo account?"
-          }
-        }
-      }
-    },
-    "Tes budgets, objectifs, modèles et connexions seront effacés après 3 jours. Cette action est irréversible." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes budgets, objectifs, modèles et connexions seront effacés après 3 jours. Cette action est irréversible."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your budgets, goals, templates and connections will be erased after 3 days. This can't be undone."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Budgets, Ziele, Vorlagen und Verbindungen werden nach 3 Tagen gelöscht. Das lässt sich nicht rückgängig machen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I tuoi budget, obiettivi, modelli e connessioni verranno cancellati dopo 3 giorni. Questa azione è irreversibile."
           }
         }
       }
@@ -43009,35 +42745,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 tag personale"
-          }
-        }
-      }
-    },
-    "Tu crées et modifies tes tags sur pulpe.app." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu crées et modifies tes tags sur pulpe.app."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You create and edit your tags on pulpe.app."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du erstellst und bearbeitest deine Tags auf pulpe.app."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crei e modifichi i tuoi tag su pulpe.app."
           }
         }
       }
@@ -51794,6 +51501,314 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "invariato"
+          }
+        }
+      }
+    },
+    "J'améliore Pulpe. Tes données sont bien au chaud, réessaie dans quelques instants." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich verbessere Pulpe. Deine Daten sind gut aufgehoben, versuch es in ein paar Augenblicken erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'm improving Pulpe. Your data is tucked away safely, try again in a few moments."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sto migliorando Pulpe. I tuoi dati sono ben custoditi, riprova tra qualche istante."
+          }
+        }
+      }
+    },
+    "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour retrouver ton budget, rien n'est perdu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von Pulpe wird nicht mehr unterstützt. Aktualisiere die App, um dein Budget wiederzufinden, nichts geht verloren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Pulpe is no longer supported. Update the app to get back to your budget, nothing is lost."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione di Pulpe non è più supportata. Aggiorna l'app per ritrovare il tuo budget, nulla va perso."
+          }
+        }
+      }
+    },
+    "Profite des dernières améliorations. Tu peux l'installer maintenant ou plus tard." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profitiere von den neuesten Verbesserungen. Du kannst sie jetzt oder später installieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enjoy the latest improvements. You can install it now or later."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approfitta degli ultimi miglioramenti. Puoi installarla ora o più tardi."
+          }
+        }
+      }
+    },
+    "Tes montants sont chiffrés. Ton code PIN fournit l'une des deux clés qui permettent de les lire." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Beträge sind verschlüsselt. Dein PIN-Code liefert einen der zwei Schlüssel, mit denen man sie lesen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your amounts are encrypted. Your PIN provides one of the two keys needed to read them."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi importi sono cifrati. Il tuo codice PIN fornisce una delle due chiavi che permettono di leggerli."
+          }
+        }
+      }
+    },
+    "Elle te permet de choisir un nouveau code PIN si tu oublies le tien. Ton mot de passe te sera demandé avant d'en générer une." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit kannst du einen neuen PIN-Code wählen, wenn du deinen vergisst. Bevor du einen neuen erzeugst, wird dein Passwort abgefragt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It lets you choose a new PIN if you forget yours. You'll be asked for your password before generating a new one."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti permette di scegliere un nuovo codice PIN se dimentichi il tuo. Prima di generarne una nuova ti verrà chiesta la password."
+          }
+        }
+      }
+    },
+    "Teste la clé que tu as notée" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teste den Schlüssel, den du notiert hast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test the key you wrote down"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prova la chiave che hai annotato"
+          }
+        }
+      }
+    },
+    "L'ancienne cessera de fonctionner" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der alte funktioniert dann nicht mehr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The old one will stop working"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quella vecchia smetterà di funzionare"
+          }
+        }
+      }
+    },
+    "Les deux mots de passe ne correspondent pas." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die beiden Passwörter stimmen nicht überein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two passwords don't match."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le due password non corrispondono."
+          }
+        }
+      }
+    },
+    "Dans 3 jours, ton compte et tout ce qu'il contient sont effacés : budgets, objectifs, modèles, connexions. Tu ne pourras pas revenir en arrière." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 3 Tagen werden dein Konto und alles darin gelöscht: Budgets, Ziele, Vorlagen, Verbindungen. Du kannst das nicht rückgängig machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 3 days, your account and everything in it are erased: budgets, goals, templates, connections. You won't be able to undo this."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tra 3 giorni il tuo account e tutto ciò che contiene verranno cancellati: budget, obiettivi, modelli, connessioni. Non potrai tornare indietro."
+          }
+        }
+      }
+    },
+    "Montants chiffrés" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beträge verschlüsselt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted amounts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importi cifrati"
+          }
+        }
+      }
+    },
+    "Ton budget est prêt en 2 minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Budget steht in 2 Minuten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your budget is ready in 2 minutes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo budget è pronto in 2 minuti."
+          }
+        }
+      }
+    },
+    "%lld chiffres. Tes montants sont chiffrés avec ce code, et je ne le connais pas : choisis-en un dont tu te souviendras." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Ziffern. Deine Beträge werden mit diesem Code verschlüsselt, und ich kenne ihn nicht: Wähle einen, an den du dich erinnerst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld digits. Your amounts are encrypted with this code, and I don't know it: pick one you'll remember."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cifre. I tuoi importi sono cifrati con questo codice e io non lo conosco: scegline uno che ricorderai."
+          }
+        }
+      }
+    },
+    "Entre la clé de récupération notée quand tu as créé ton code. Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib den Wiederherstellungsschlüssel ein, den du beim Erstellen deines Codes notiert hast. Danach wählst du einen neuen Code, und deine Beträge werden damit neu verschlüsselt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the recovery key you noted when you created your code. You'll then choose a new code, and your amounts will be re-encrypted with it."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci la chiave di recupero annotata quando hai creato il codice. Poi sceglierai un nuovo codice e i tuoi importi verranno cifrati di nuovo con esso."
+          }
+        }
+      }
+    },
+    "Tu crées et renommes tes tags sur le web. Sur l'iPhone, tu les choisis quand tu ajoutes une dépense ou modifies une prévision." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du erstellst und benennst deine Tags im Web. Auf dem iPhone wählst du sie aus, wenn du eine Ausgabe hinzufügst oder eine Planung bearbeitest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You create and rename your tags on the web. On iPhone, you pick them when you add an expense or edit a forecast."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crei e rinomini i tuoi tag sul web. Su iPhone li scegli quando aggiungi una spesa o modifichi una previsione."
           }
         }
       }

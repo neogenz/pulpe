@@ -25,18 +25,51 @@ struct StatusScreen: View {
         }
     }
 
+    /// Full screen, inside a sheet, or inside a flow that keeps its bar.
+    enum Scale {
+        case page
+        case sheet
+        case flow
+
+        fileprivate var titleFont: Font {
+            self == .page ? PulpeTypography.statusPageTitle : PulpeTypography.statusSheetTitle
+        }
+
+        fileprivate var titleTracking: CGFloat {
+            self == .page ? DesignTokens.Tracking.statusPage : DesignTokens.Tracking.statusSheet
+        }
+
+        /// A full page sets its text narrower and airier than a sheet (V2 `.cpt-sys`: 32pt sides,
+        /// 14pt under the title, 1.45 line height), rounded to the spacing scale.
+        var textInset: CGFloat { self == .page ? DesignTokens.Spacing.md : DesignTokens.Spacing.none }
+        var textGap: CGFloat { self == .page ? DesignTokens.Spacing.md : DesignTokens.Spacing.sm }
+        var messageLineSpacing: CGFloat { self == .page ? DesignTokens.Spacing.xs : DesignTokens.Spacing.none }
+
+        fileprivate var messageFont: Font {
+            switch self {
+            case .page: PulpeTypography.body
+            case .sheet: PulpeTypography.bannerText
+            case .flow: PulpeTypography.callout
+            }
+        }
+    }
+
     struct Action {
         let title: String
+        var systemImage: String?
         var isBusy = false
         let perform: () -> Void
     }
 
     let systemImage: String
     var tone: Tone = .accent
+    var scale: Scale = .page
     var discSize: CGFloat = DesignTokens.Control.statusDisc
     /// Identifier of the title + message element, for UI tests.
     var textIdentifier: String?
     let title: String
+    /// Short line between the title and the message, such as a version number.
+    var caption: String?
     let message: String
     var primary: Action?
     var secondary: Action?
@@ -52,19 +85,29 @@ struct StatusScreen: View {
                 .background(tone.disc, in: Circle())
                 .accessibilityHidden(true)
 
-            VStack(spacing: DesignTokens.Spacing.sm) {
+            VStack(spacing: scale.textGap) {
                 Text(title)
-                    .font(PulpeTypography.statusTitle)
+                    .font(scale.titleFont)
+                    .tracking(scale.titleTracking)
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
+                if let caption {
+                    Text(caption)
+                        .font(PulpeTypography.captionSemibold)
+                        .foregroundStyle(Color.textSecondary)
+                }
                 Text(message)
-                    .font(PulpeTypography.bannerText)
+                    .font(scale.messageFont)
+                    .lineSpacing(scale.messageLineSpacing)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
             }
+            .padding(.horizontal, scale.textInset)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(textIdentifier ?? "")
 
+            // Two spacers below one above: the boards sit the message in the upper third.
+            Spacer(minLength: DesignTokens.Spacing.none)
             Spacer(minLength: DesignTokens.Spacing.none)
 
             VStack(spacing: DesignTokens.Spacing.sm) {
@@ -72,6 +115,8 @@ struct StatusScreen: View {
                     Button(action: primary.perform) {
                         if primary.isBusy {
                             ProgressView()
+                        } else if let systemImage = primary.systemImage {
+                            Label(primary.title, systemImage: systemImage)
                         } else {
                             Text(primary.title)
                         }

@@ -45,7 +45,8 @@ struct PinEntryView: View {
             headerSection
             Spacer().frame(height: DesignTokens.Spacing.sectionGap)
             dotsSection
-            Spacer().frame(height: DesignTokens.Spacing.stepHeaderTop)
+            // The dots already reserve a line for the error, so a small gap is enough here.
+            Spacer().frame(height: DesignTokens.Spacing.lg)
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
                 onDelete: { viewModel.deleteLastDigit() },
@@ -85,19 +86,20 @@ struct PinEntryView: View {
                 firstName: firstName,
                 email: nil,
                 avatarUrl: nil,
-                diameter: DesignTokens.IconSize.heroBadge,
+                diameter: DesignTokens.Control.statusDiscCompact,
                 background: .accentWash,
                 foreground: .accentInk,
-                font: PulpeTypography.sectionTitle
+                font: PulpeTypography.pinInitial
             )
             .accessibilityHidden(true)
 
             Text(Self.pinEntryTitle(firstName: firstName))
-                .font(PulpeTypography.entryTitle)
+                .font(PulpeTypography.onboardingTitle)
+                .tracking(DesignTokens.Tracking.pinTitle)
                 .foregroundStyle(Color.textPrimary)
 
             Text("Saisis ton code pour ouvrir ton budget.")
-                .font(PulpeTypography.stepSubtitle)
+                .font(PulpeTypography.callout)
                 .foregroundStyle(Color.textSecondary)
         }
     }

@@ -94,18 +94,18 @@ extension AccountView {
                 diameter: DesignTokens.IconSize.statusDisc,
                 background: .accentWash,
                 foreground: .accentInk,
-                font: PulpeTypography.amountXL
+                font: PulpeTypography.profileInitial
             )
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 if let firstName {
                     Text(firstName)
-                        .font(PulpeTypography.title3)
+                        .font(PulpeTypography.profileName)
                         .foregroundStyle(Color.textPrimary)
                 }
                 Text(email)
-                    .font(PulpeTypography.bannerText)
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -116,7 +116,7 @@ extension AccountView {
                 showEditFirstName = true
             } label: {
                 Text(firstName == nil ? "Ajouter" : "Modifier")
-                    .font(PulpeTypography.buttonSecondary)
+                    .font(PulpeTypography.labelLarge)
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(Color.accentInk)
@@ -132,11 +132,7 @@ extension AccountView {
         }
         .padding(DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity)
-        .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.surface)
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface)
-                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-        }
+        .pulpeSurfaceCard()
     }
 }
 
@@ -265,15 +261,11 @@ extension AccountView {
     private var logoutButton: some View {
         Button { showLogoutConfirmation = true } label: {
             Text("Se déconnecter")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.accentInk)
+                .font(PulpeTypography.rowTitle)
+                .foregroundStyle(Color.pulpePrimary)
                 .frame(maxWidth: .infinity, minHeight: DesignTokens.TapTarget.minimum)
                 .padding(.vertical, DesignTokens.Spacing.sm)
-                .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.card)
-                        .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
-                }
+                .pulpeSurfaceCard()
         }
         .contentShape(Rectangle())
         .plainPressedButtonStyle()
@@ -283,8 +275,8 @@ extension AccountView {
     private var versionFooter: some View {
         VStack(spacing: DesignTokens.Spacing.sm) {
             Text("Pulpe \(AppConfiguration.appVersion) · iOS \(Self.iOSVersion)")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textTertiary)
+                .font(PulpeTypography.footnote)
+                .foregroundStyle(Color.textSecondary)
                 .onLongPressGesture(minimumDuration: 5) {
                     debugToggleTrigger.toggle()
                     withAnimation(DesignTokens.Animation.smoothEaseInOut) {

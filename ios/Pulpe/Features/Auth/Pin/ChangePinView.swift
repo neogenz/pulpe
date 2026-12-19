@@ -80,7 +80,8 @@ struct ChangePinView: View {
                 errorMessage: viewModel.errorMessage
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.stepHeaderTop)
+            // The dots already reserve a line for the error, so a small gap is enough here.
+            Spacer().frame(height: DesignTokens.Spacing.lg)
 
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },

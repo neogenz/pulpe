@@ -43,8 +43,7 @@ struct PayDayPickerSheet: View {
                 }
             }
         }
-        .standardSheetPresentation()
-        .presentationDragIndicator(.hidden)
+        .standardSheetPresentation(detents: [.fraction(DesignTokens.Control.payDaySheetFraction), .large])
         .onAppear {
             let currentDay = userSettingsStore.payDayOfMonth
             viewModel = PayDaySettingViewModel(currentPayDay: currentDay)
@@ -59,7 +58,8 @@ struct PayDayPickerSheet: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("Ton mois commence le…")
-                .font(PulpeTypography.stepTitle)
+                .font(PulpeTypography.sheetHeadline)
+                .tracking(DesignTokens.Tracking.statusSheet)
                 .foregroundStyle(Color.textPrimary)
 
             Text("""
@@ -92,7 +92,7 @@ struct PayDayPickerSheet: View {
             }
         } label: {
             Text("\(day)")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.payDayNumber)
                 .foregroundStyle(isSelected ? Color.accentInk : Color.textPrimary)
                 .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
                 .background(isSelected ? Color.accentWash : Color.surface, in: Circle())
@@ -118,17 +118,17 @@ struct PayDayPickerSheet: View {
         let bounds = PayDayPeriod.bounds(payDay: day)
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Ton budget «\u{00A0}\(PayDayPeriod.monthName)\u{00A0}»")
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.captionSemibold)
                 .foregroundStyle(Color.textSecondary)
 
             if let bounds {
                 Text("\(bounds.start) \u{2192} \(bounds.end)")
-                    .font(PulpeTypography.title3)
+                    .font(PulpeTypography.payDayRange)
                     .foregroundStyle(Color.textPrimary)
                     .minimumScaleFactor(DesignTokens.TextScale.compact)
             }
             Text("Le 1er : le budget suit le mois du calendrier.")
-                .font(PulpeTypography.caption)
+                .font(PulpeTypography.footnote)
                 .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -207,7 +207,7 @@ struct PayDaySettingRow: View {
     var body: some View {
         HStack {
             Text("Jour de paie")
-                .font(PulpeTypography.listRowTitle)
+                .font(PulpeTypography.rowTitle)
             Spacer()
             Text(displayValue)
                 .foregroundStyle(Color.onSurfaceVariant)

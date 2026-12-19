@@ -103,19 +103,20 @@ struct PinRecoveryView: View {
                     }
 
                     VStack(spacing: DesignTokens.Spacing.md) {
-                        Image(systemName: "key")
+                        Image(systemName: "key.horizontal")
                             .font(PulpeTypography.title2)
                             .foregroundStyle(Color.accentInk)
                             .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
                             .background(Color.accentWash, in: .circle)
                             .accessibilityHidden(true)
                         Text("Code oublié ?")
-                            .font(PulpeTypography.entryTitle)
+                            .font(PulpeTypography.onboardingTitle)
+                            .tracking(DesignTokens.Tracking.pinTitle)
                             .foregroundStyle(Color.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                         Text("""
                         Entre la clé de récupération notée quand tu as créé ton code. \
-                        Tu choisiras ensuite un nouveau code, qui protégera tes montants.
+                        Tu choisiras ensuite un nouveau code, et tes montants seront rechiffrés avec.
                         """)
                             .font(PulpeTypography.stepSubtitle)
                             .foregroundStyle(Color.textSecondary)
@@ -125,8 +126,8 @@ struct PinRecoveryView: View {
 
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                         Text("Clé de récupération")
-                            .font(PulpeTypography.metricLabel)
-                            .foregroundStyle(Color.textPrimary)
+                            .font(PulpeTypography.inputLabel)
+                            .foregroundStyle(Color.textSecondary)
                         recoveryKeyInput
                     }
 
@@ -165,14 +166,12 @@ struct PinRecoveryView: View {
             Text("Les étapes")
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.textSecondary)
-            VStack(spacing: 0) {
+            FormCard {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, title in
                     if index > 0 { FormRowDivider() }
                     stepRow(number: index + 1, title: title, isCurrent: index == 0)
                 }
             }
-            .padding(.horizontal, DesignTokens.Spacing.md)
-            .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.card)
         }
         .accessibilityElement(children: .combine)
     }
@@ -247,7 +246,8 @@ struct PinRecoveryView: View {
                 errorMessage: viewModel.errorMessage
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.stepHeaderTop)
+            // The dots already reserve a line for the error, so a small gap is enough here.
+            Spacer().frame(height: DesignTokens.Spacing.lg)
 
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },

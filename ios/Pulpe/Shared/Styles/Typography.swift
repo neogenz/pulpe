@@ -170,7 +170,7 @@ enum PulpeTypography {
     static let labelMedium: Font = .system(.footnote).weight(.medium)
     static let progressValue: Font = .system(.callout).weight(.bold)
     static let onboardingSubtitle: Font = .body
-    static let inputLabel: Font = .system(.subheadline).weight(.semibold)
+    static let inputLabel: Font = .system(.footnote).weight(.semibold)
     static let inputValue: Font = .system(.title2).weight(.medium)
     static let inputHelper: Font = .system(.caption).weight(.medium)
     static let tutorialBody: Font = .subheadline
@@ -178,7 +178,7 @@ enum PulpeTypography {
     static let tabLabel: Font = .system(.caption2).weight(.medium)
     static let buttonPrimary: Font = .system(.body).weight(.semibold)
     static let buttonSecondary: Font = .system(.subheadline).weight(.medium)
-    static let numpadKey: Font = .system(.title).weight(.medium)
+    static let numpadKey = Font.custom("Poppins-SemiBold", size: 30, relativeTo: .title)
     static let numpadSubtext: Font = .caption2
     static let progressUnit: Font = .system(.caption2).weight(.medium)
 

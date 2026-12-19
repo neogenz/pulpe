@@ -23,8 +23,8 @@ struct SecuritySettingsView: View {
                         systemImage: "lock",
                         text: AppLocale.string(
                             """
-                            Tes montants sont protégés par ton code PIN. \
-                            Sans lui, personne ne peut les lire.
+                            Tes montants sont chiffrés. Ton code PIN fournit l'une \
+                            des deux clés qui permettent de les lire.
                             """
                         )
                     )
@@ -120,8 +120,8 @@ struct SecuritySettingsView: View {
             }
         } message: {
             Text("""
-                Tes budgets, objectifs, modèles et connexions seront effacés après 3 jours. \
-                Cette action est irréversible.
+                Dans 3 jours, ton compte et tout ce qu'il contient sont effacés : budgets, objectifs, \
+                modèles, connexions. Tu ne pourras pas revenir en arrière.
                 """)
         }
         .trackScreen("Security")
@@ -131,7 +131,6 @@ struct SecuritySettingsView: View {
         SettingsGroup(header: AppLocale.string("Déverrouillage")) {
             Button { showChangePin = true } label: {
                 SettingsRow(
-                    systemImage: "number",
                     title: AppLocale.string("Code PIN"),
                     subtitle: AppLocale.string("Le changer crée aussi une nouvelle clé")
                 )
@@ -142,9 +141,9 @@ struct SecuritySettingsView: View {
                 Toggle(isOn: $biometricToggle) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                         Text(biometricDisplayName)
-                            .font(PulpeTypography.rowTitleRegular)
+                            .font(PulpeTypography.rowTitle)
                         Text("Ouvre Pulpe sans taper ton code")
-                            .font(PulpeTypography.bannerText)
+                            .font(PulpeTypography.footnote)
                             .foregroundStyle(Color.textSecondary)
                     }
                 }
@@ -159,7 +158,6 @@ struct SecuritySettingsView: View {
         SettingsGroup(header: AppLocale.string("Connexion")) {
             Button { showChangePassword = true } label: {
                 SettingsRow(
-                    systemImage: "key",
                     title: AppLocale.string("Mot de passe"),
                     subtitle: AppLocale.string("Pour te connecter avec \(appState.currentUser?.email ?? "")")
                 )
@@ -171,17 +169,25 @@ struct SecuritySettingsView: View {
     private var recoveryGroup: some View {
         SettingsGroup(
             header: AppLocale.string("Clé de récupération"),
-            footer: AppLocale.string("Elle te permet de retrouver tes montants si tu oublies ton code PIN.")
+            footer: AppLocale.string(
+                """
+                Elle te permet de choisir un nouveau code PIN si tu oublies le tien. \
+                Ton mot de passe te sera demandé avant d'en générer une.
+                """
+            )
         ) {
             Button { showVerifyRecoveryKey = true } label: {
-                SettingsRow(systemImage: "checkmark.shield", title: AppLocale.string("Vérifier ma clé"))
+                SettingsRow(
+                    title: AppLocale.string("Vérifier ma clé"),
+                    subtitle: AppLocale.string("Teste la clé que tu as notée")
+                )
             }
             .buttonStyle(.plain)
             FormRowDivider()
             Button { securityViewModel.showConfirmPassword = true } label: {
                 SettingsRow(
-                    systemImage: "arrow.triangle.2.circlepath",
-                    title: AppLocale.string("Générer une nouvelle clé")
+                    title: AppLocale.string("Générer une nouvelle clé"),
+                    subtitle: AppLocale.string("L'ancienne cessera de fonctionner")
                 )
             }
             .buttonStyle(.plain)
@@ -194,17 +200,17 @@ struct SecuritySettingsView: View {
             HStack(spacing: DesignTokens.Spacing.md) {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                     Text("Supprimer mon compte")
-                        .font(PulpeTypography.rowTitleRegular)
+                        .font(PulpeTypography.rowTitle)
                         .foregroundStyle(Color.textPrimary)
                     Text("Tout est effacé après 3 jours")
-                        .font(PulpeTypography.bannerText)
+                        .font(PulpeTypography.footnote)
                         .foregroundStyle(Color.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Button { showDeleteConfirmation = true } label: {
                     Text("Supprimer")
-                        .font(PulpeTypography.buttonSecondary)
+                        .font(PulpeTypography.labelLarge)
                         .foregroundStyle(Color.destructivePrimary)
                         .padding(.horizontal, DesignTokens.Spacing.lg)
                         .padding(.vertical, DesignTokens.Spacing.sm)

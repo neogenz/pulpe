@@ -35,6 +35,9 @@ struct ResetPasswordFlowView: View {
             .localizedNavigationTitle("Nouveau mot de passe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: AppLocale.string("Nouveau mot de passe"))
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton { handleCloseAction() }
                 }
@@ -74,6 +77,8 @@ struct ResetPasswordFlowView: View {
         StatusScreen(
             systemImage: "link",
             tone: .over,
+            scale: .flow,
+            discSize: DesignTokens.Control.statusDiscCompact,
             title: AppLocale.string("Ce lien n'est plus valable"),
             message: message,
             primary: .init(title: AppLocale.string("Demander un nouveau lien")) { showForgotPassword = true },
@@ -132,15 +137,15 @@ struct ResetPasswordFlowView: View {
                 Text("Choisis ton nouveau mot de passe. Ton code PIN et tes montants ne changent pas.")
             }
         }
-        .font(PulpeTypography.onboardingSubtitle)
+        .font(PulpeTypography.callout)
         .foregroundStyle(Color.textSecondary)
     }
 
     private var newPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Nouveau mot de passe")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.inputLabel)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("8 caractères minimum"),
@@ -161,8 +166,8 @@ struct ResetPasswordFlowView: View {
     private var confirmPasswordField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text("Confirme-le")
-                .font(PulpeTypography.buttonSecondary)
-                .foregroundStyle(Color.textPrimary)
+                .font(PulpeTypography.inputLabel)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Confirme ton nouveau mot de passe"),
@@ -181,7 +186,7 @@ struct ResetPasswordFlowView: View {
                 Label("""
                     Les deux mots de passe ne correspondent pas. Retape le \
                     second.
-                    """, systemImage: "exclamationmark.circle.fill")
+                    """, systemImage: "exclamationmark.circle")
                     .font(PulpeTypography.inputHelper)
                     .foregroundStyle(Color.errorPrimary)
                     .fixedSize(horizontal: false, vertical: true)

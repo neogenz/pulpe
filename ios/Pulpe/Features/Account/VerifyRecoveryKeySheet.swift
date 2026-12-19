@@ -25,7 +25,7 @@ struct VerifyRecoveryKeySheet: View {
                 Tape ta clé telle que tu l'as notée pour t'assurer qu'elle marche, \
                 avant d'en avoir besoin.
                 """)
-            .font(PulpeTypography.subheadline)
+            .font(PulpeTypography.callout)
             .foregroundStyle(Color.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -76,11 +76,11 @@ struct VerifyRecoveryKeySheet: View {
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 Text("Clé de récupération")
-                    .font(PulpeTypography.labelLarge)
+                    .font(PulpeTypography.inputLabel)
                     .foregroundStyle(Color.textSecondary)
                 RecoveryKeyInputField(text: $recoveryKey, isFocused: $isKeyFocused, showsCounter: false)
                 Text("Tirets facultatifs. Elle sert seulement à cette vérification : je ne l'enregistre pas.")
-                    .font(PulpeTypography.caption)
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

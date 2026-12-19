@@ -22,10 +22,11 @@ struct WelcomeStep: View {
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                     Text("Ton mois, prévu d'avance.")
-                        .font(PulpeTypography.brandTitle)
+                        .font(PulpeTypography.welcomeTitle)
+                        .tracking(DesignTokens.Tracking.statusPage)
                         .foregroundStyle(Color.heroInk)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Ton budget est prêt en 2 minutes")
+                    Text("Ton budget est prêt en 2 minutes.")
                         .font(PulpeTypography.onboardingSubtitle)
                         .foregroundStyle(Color.heroInkSecondary)
                 }
@@ -81,13 +82,14 @@ struct WelcomeStep: View {
         .accessibilityLabel("Pulpe")
     }
 
-    /// Decorative: a sample month as the ring, with three stickers that read as its legend —
-    /// the salary it starts from, then a charge and a saving in their segment's colour. They sit
-    /// around the ring, never over the figure in its middle.
+    /// Decorative: a sample month as the ring, with three stickers around it (V2 welcome): a
+    /// planned charge, a spending already ticked off, and the promise that amounts are encrypted.
+    /// They sit around the ring, never over the figure in its middle.
     private var illustration: some View {
         let month = Formatters.monthNameInText(for: Calendar.current.component(.month, from: .now))
-        // The stickers add up to the centre: a budget app's first figures must check out.
+        // The ring's figures add up: 6'200 in, 3'021.50 charges, 588 saved, 2'590.50 left.
         let income: Decimal = 6200, charges: Decimal = 3021.5, savings: Decimal = 588
+        let rent: Decimal = 1850, groceries: Decimal = 84.3
         return OnboardingBudgetRing(
             income: income, charges: charges, savings: savings, currency: .chf,
             subtitle: "\(SupportedCurrency.chf.rawValue) · \(month)",
@@ -98,23 +100,26 @@ struct WelcomeStep: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
                 OnboardingSticker(
-                    systemImage: "house", tint: .financialExpense, wash: .overWash,
-                    label: AppLocale.string("Charges"), amount: charges.asAmount(for: .chf)
+                    icon: .tinted("house", tint: .financialExpense, wash: .overWash),
+                    content: .figure(label: AppLocale.string("Loyer"), amount: rent.asAmount(for: .chf))
                 )
                 .rotationEffect(.degrees(DesignTokens.Entry.stickerTiltTopLeading))
             }
             .overlay(alignment: .bottomTrailing) {
                 OnboardingSticker(
-                    systemImage: TransactionKind.saving.icon, tint: .financialSavings, wash: .accentWash,
-                    label: AppLocale.string("Épargne"), amount: savings.asAmount(for: .chf)
+                    icon: .checked,
+                    content: .entry(
+                        title: "Migros", detail: AppLocale.string("pointé"),
+                        amount: groceries.asAmount(for: .chf)
+                    )
                 )
                 .rotationEffect(.degrees(DesignTokens.Entry.stickerTiltTrailing))
                 .offset(y: -DesignTokens.Spacing.xl)
             }
             .overlay(alignment: .bottomLeading) {
                 OnboardingSticker(
-                    systemImage: TransactionKind.income.icon, tint: .financialIncome, wash: .accentWash,
-                    label: AppLocale.string("Salaire"), amount: "+" + income.asAmount(for: .chf)
+                    icon: .tinted("lock", tint: .financialSavings, wash: .accentWash),
+                    content: .note(AppLocale.string("Montants chiffrés"))
                 )
                 .rotationEffect(.degrees(DesignTokens.Entry.stickerTiltBottomLeading))
             }
@@ -136,7 +141,7 @@ struct WelcomeStep: View {
                 .buttonStyle(ForestTintButtonStyle())
 
             Button("J'ai déjà un compte") { showLogin = true }
-                .font(PulpeTypography.buttonSecondary)
+                .font(PulpeTypography.buttonPrimary)
                 .foregroundStyle(Color.heroAccentPositive)
                 .textLinkButtonStyle()
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
@@ -149,30 +154,44 @@ struct WelcomeStep: View {
     }
 }
 
-/// Floating white card of the welcome illustration (V2 sticker): a tinted icon, a label, an
-/// amount. Light tokens inside, though the forest around it runs in dark mode.
+/// Floating white card of the welcome illustration (V2 `.oz-stk`): an icon and a short text.
+/// Light tokens inside, though the forest around it runs in dark mode.
 private struct OnboardingSticker: View {
-    let systemImage: String
-    let tint: Color
-    let wash: Color
-    let label: String
-    let amount: String
+    enum Icon {
+        case tinted(String, tint: Color, wash: Color)
+        /// The green disc with a tick that marks a spending as « pointé ».
+        case checked
+    }
+
+    enum Content {
+        /// A small label over an amount (« Loyer » / 1'850).
+        case figure(label: String, amount: String)
+        /// A name over its state, the amount on the right (« Migros » / « pointé » · 84.30).
+        case entry(title: String, detail: String, amount: String)
+        /// One line of text (« Montants chiffrés »).
+        case note(String)
+    }
+
+    let icon: Icon
+    let content: Content
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            Image(systemName: systemImage)
-                .font(PulpeTypography.caption2.weight(.bold))
-                .foregroundStyle(tint)
-                .frame(width: DesignTokens.Entry.stepBadge, height: DesignTokens.Entry.stepBadge)
-                .background(wash, in: Circle())
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                Text(label)
-                    .font(PulpeTypography.caption2)
-                    .foregroundStyle(Color.textSecondary)
-                Text(verbatim: amount)
-                    .font(PulpeTypography.metricLabelBold)
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
+            iconView
+            switch content {
+            case let .figure(label, amount):
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+                    detailText(label)
+                    amountText(amount)
+                }
+            case let .entry(title, detail, amount):
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+                    titleText(title)
+                    detailText(detail)
+                }
+                amountText(amount)
+            case let .note(title):
+                titleText(title)
             }
         }
         .padding(.leading, DesignTokens.Spacing.sm)
@@ -181,6 +200,43 @@ private struct OnboardingSticker: View {
         .background(Color.surface, in: Capsule())
         .shadow(DesignTokens.Shadow.elevated)
         .environment(\.colorScheme, .light)
+    }
+
+    @ViewBuilder
+    private var iconView: some View {
+        switch icon {
+        case let .tinted(systemImage, tint, wash):
+            Image(systemName: systemImage)
+                .font(PulpeTypography.caption2.weight(.bold))
+                .foregroundStyle(tint)
+                .frame(width: DesignTokens.Entry.stepBadge, height: DesignTokens.Entry.stepBadge)
+                .background(wash, in: Circle())
+        case .checked:
+            Image(systemName: "checkmark")
+                .font(PulpeTypography.caption2.weight(.heavy))
+                .foregroundStyle(Color.white)
+                .frame(width: DesignTokens.Entry.stepBadge, height: DesignTokens.Entry.stepBadge)
+                .background(Color.pulpePrimary, in: Circle())
+        }
+    }
+
+    private func titleText(_ text: String) -> some View {
+        Text(text)
+            .font(PulpeTypography.labelLarge)
+            .foregroundStyle(Color.textPrimary)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(text)
+            .font(PulpeTypography.stickerDetail)
+            .foregroundStyle(Color.textSecondary)
+    }
+
+    private func amountText(_ amount: String) -> some View {
+        Text(verbatim: amount)
+            .font(PulpeTypography.stickerAmount)
+            .foregroundStyle(Color.textPrimary)
+            .monospacedDigit()
     }
 }
 

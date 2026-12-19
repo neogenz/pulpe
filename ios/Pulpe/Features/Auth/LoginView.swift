@@ -105,11 +105,12 @@ extension LoginView {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 Text("Content de te revoir")
-                    .font(PulpeTypography.onboardingTitle)
+                    .font(PulpeTypography.authTitle)
+                    .tracking(DesignTokens.Tracking.statusPage)
                     .foregroundStyle(Color.heroInk)
                     .accessibilityAddTraits(.isHeader)
                 Text("Connecte-toi pour retrouver ton budget.")
-                    .font(PulpeTypography.onboardingSubtitle)
+                    .font(PulpeTypography.callout)
                     .foregroundStyle(Color.heroInkSecondary)
             }
         }
@@ -143,12 +144,11 @@ extension LoginView {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("E-mail")
                 .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .foregroundStyle(Color.textSecondary)
 
             AuthTextField(
                 prompt: AppLocale.string("Adresse e-mail"),
                 text: $viewModel.email,
-                isFilled: viewModel.isEmailValid,
                 focusBinding: $focusedField,
                 focusField: .email
             )
@@ -168,7 +168,7 @@ extension LoginView {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Text("Mot de passe")
                 .font(PulpeTypography.inputLabel)
-                .foregroundStyle(Color.textPrimary)
+                .foregroundStyle(Color.textSecondary)
 
             AuthSecureField(
                 prompt: AppLocale.string("Ton mot de passe"),
@@ -191,8 +191,8 @@ extension LoginView {
             }
 
             if let loginError {
-                Label(loginError, systemImage: "exclamationmark.circle.fill")
-                    .font(PulpeTypography.inputHelper)
+                Label(loginError, systemImage: "exclamationmark.circle")
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.errorPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .id("loginError")
@@ -212,7 +212,7 @@ extension LoginView {
             Button("Mot de passe oublié ?") {
                 forgotPasswordPresentation = ForgotPasswordPresentation()
             }
-            .font(PulpeTypography.labelMedium)
+            .font(PulpeTypography.labelLarge)
             .foregroundStyle(Color.pulpePrimary)
             .textLinkButtonStyle()
             .accessibilityIdentifier("forgotPasswordButton")

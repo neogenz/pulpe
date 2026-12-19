@@ -30,6 +30,9 @@ struct ForgotPasswordSheet: View {
             .localizedNavigationTitle("Mot de passe oublié")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: AppLocale.string("Mot de passe oublié"))
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton {
                         dismiss()
@@ -42,7 +45,8 @@ struct ForgotPasswordSheet: View {
         .standardSheetPresentation(detents: [.medium, .large])
         .task {
             if viewModel.email.isEmpty { viewModel.email = initialEmail }
-            focusedField = .email
+            // A prefilled e-mail leaves the keyboard closed so it does not cover the button.
+            if viewModel.email.isEmpty { focusedField = .email }
         }
         .accessibilityIdentifier("forgotPasswordPage")
     }
@@ -50,19 +54,18 @@ struct ForgotPasswordSheet: View {
     private var formState: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
             Text("Entre ton e-mail. Je t'envoie un lien pour choisir un nouveau mot de passe.")
-                .font(PulpeTypography.onboardingSubtitle)
+                .font(PulpeTypography.callout)
                 .foregroundStyle(Color.textSecondary)
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 Text("Adresse e-mail")
                     .font(PulpeTypography.inputLabel)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(Color.textSecondary)
 
                 AuthTextField(
                     prompt: AppLocale.string("ton@email.com"),
                     text: $viewModel.email,
                     hasError: viewModel.errorMessage != nil,
-                    isFilled: viewModel.isEmailValid,
                     focusBinding: $focusedField,
                     focusField: .email
                 )
@@ -83,7 +86,7 @@ struct ForgotPasswordSheet: View {
             }
 
             Text("Ton code PIN et tes montants ne changent pas.")
-                .font(PulpeTypography.caption)
+                .font(PulpeTypography.footnote)
                 .foregroundStyle(Color.textSecondary)
 
             Spacer(minLength: DesignTokens.Spacing.none)
@@ -109,15 +112,19 @@ struct ForgotPasswordSheet: View {
     private var successState: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             Image(systemName: "envelope")
-                .font(PulpeTypography.title2)
+                .font(.system(
+                    size: DesignTokens.Control.sheetStatusDisc * DesignTokens.Control.statusGlyphRatio,
+                    weight: .regular
+                ))
                 .foregroundStyle(Color.accentInk)
-                .frame(width: DesignTokens.Control.statusDisc, height: DesignTokens.Control.statusDisc)
+                .frame(width: DesignTokens.Control.sheetStatusDisc, height: DesignTokens.Control.sheetStatusDisc)
                 .background(Color.accentWash, in: Circle())
                 .accessibilityHidden(true)
 
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text("E-mail envoyé")
-                    .font(PulpeTypography.statusTitle)
+                    .font(PulpeTypography.sheetHeadline)
+                    .tracking(DesignTokens.Tracking.statusSheet)
                 Text("""
                     Si un compte existe avec **\(viewModel.email)**, tu vas recevoir un \
                     lien pour choisir un nouveau mot de passe.
@@ -125,7 +132,7 @@ struct ForgotPasswordSheet: View {
                     .font(PulpeTypography.bannerText)
                     .foregroundStyle(Color.textSecondary)
                 Text("Rien reçu ? Regarde dans tes spams.")
-                    .font(PulpeTypography.caption)
+                    .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
             }
             .multilineTextAlignment(.center)

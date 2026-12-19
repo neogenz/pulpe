@@ -29,8 +29,8 @@ struct RecoveryKeyConsentDialog: View {
 
     private var card: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
-            Image(systemName: "key")
-                .font(PulpeTypography.labelLargeBold)
+            Image(systemName: "key.horizontal")
+                .font(.system(size: DesignTokens.Entry.dialogIconGlyph, weight: .semibold))
                 .foregroundStyle(Color.accentInk)
                 .frame(width: DesignTokens.Entry.dialogIconDisc, height: DesignTokens.Entry.dialogIconDisc)
                 .background(Color.accentWash, in: .circle)

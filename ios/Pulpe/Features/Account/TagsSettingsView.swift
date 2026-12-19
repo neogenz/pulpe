@@ -26,7 +26,7 @@ struct TagsSettingsView: View {
             }
         }
         .localizedNavigationTitle("Mes tags")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             await viewModel.load()
         }
@@ -34,25 +34,31 @@ struct TagsSettingsView: View {
 
     private var tagsList: some View {
         List {
+            PageHeader(title: AppLocale.string("Mes tags")).listRow()
+
             Section {
                 ForEach(viewModel.sortedTags) { tag in
                     Text(tag.name)
-                        .font(PulpeTypography.bodyLarge)
+                        .font(PulpeTypography.tagRowName)
                         .accessibilityLabel("Tag \(tag.name)")
                 }
             } header: {
-                Text(viewModel.countLabel)
-                    .font(PulpeTypography.bannerText.weight(.semibold))
-                    .textCase(nil)
+                SettingsSectionHeader(text: viewModel.countLabel)
             } footer: {
-                Text("Tu crées et modifies tes tags sur pulpe.app.")
-                    .font(PulpeTypography.bannerText)
+                Text("""
+                    Tu crées et renommes tes tags sur le web. Sur l'iPhone, tu les choisis \
+                    quand tu ajoutes une dépense ou modifies une prévision.
+                    """)
+                    .font(PulpeTypography.footnote)
+                    .foregroundStyle(Color.textSecondary)
             }
             .listRowSettingsBackground()
         }
         .scrollContentBackground(.hidden)
         .pulpeBackground()
         .listStyle(.insetGrouped)
+        // Only the list draws its own large title; loading, error and empty keep the bar's.
+        .toolbar(removing: .title)
     }
 }
 

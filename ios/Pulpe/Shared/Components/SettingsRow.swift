@@ -4,7 +4,8 @@ import SwiftUI
 /// glyph, a title, an optional value in `ink2` and a chevron when the line opens something.
 /// Not interactive by itself: wrap it in a `Button` or `NavigationLink`.
 struct SettingsRow: View {
-    let systemImage: String
+    /// The boards draw no tile on Sécurité's lines: `nil` leaves the title at the card's edge.
+    var systemImage: String?
     let title: String
     var subtitle: String?
     var value: String?
@@ -14,12 +15,14 @@ struct SettingsRow: View {
 
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: DesignTokens.Control.settingsGlyph, weight: .regular))
-                .foregroundStyle(Color.textSecondary)
-                .frame(width: DesignTokens.Control.settingsTile, height: DesignTokens.Control.settingsTile)
-                .background(Color.sunk, in: .rect(cornerRadius: DesignTokens.CornerRadius.settingsTile))
-                .accessibilityHidden(true)
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: DesignTokens.Control.settingsGlyph, weight: .regular))
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: DesignTokens.Control.settingsTile, height: DesignTokens.Control.settingsTile)
+                    .background(Color.sunk, in: .rect(cornerRadius: DesignTokens.CornerRadius.settingsTile))
+                    .accessibilityHidden(true)
+            }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)

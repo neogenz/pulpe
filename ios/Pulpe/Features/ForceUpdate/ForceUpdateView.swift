@@ -15,9 +15,10 @@ struct ForceUpdateView: View {
         StatusScreen(
             systemImage: "arrow.up.circle",
             title: AppLocale.string("Mise à jour requise"),
-            message: AppLocale.string(
-                "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour continuer, rien n'est perdu."
-            ),
+            message: AppLocale.string("""
+                Cette version de Pulpe n'est plus prise en charge. \
+                Mets l'app à jour pour retrouver ton budget, rien n'est perdu.
+                """),
             primary: storeURL.map { url in
                 .init(title: AppLocale.string("Mettre à jour")) { openURL(url) }
             }

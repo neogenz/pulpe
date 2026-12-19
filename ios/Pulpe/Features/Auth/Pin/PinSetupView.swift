@@ -19,7 +19,7 @@ enum PinSetupMode: Equatable, Sendable {
         case .chooseAndSetupRecovery:
             AppLocale.string(
                 """
-                    \(PinConstants.length) chiffres. Ce code protège tes montants, \
+                    \(PinConstants.length) chiffres. Tes montants sont chiffrés avec ce code, \
                     et je ne le connais pas : choisis-en un dont tu te souviendras.
                     """
             )
@@ -132,29 +132,25 @@ struct PinSetupView: View {
         VStack(spacing: DesignTokens.Spacing.sm) {
             if let eyebrow = viewModel.eyebrow {
                 Text(eyebrow)
-                    .font(PulpeTypography.metricLabelBold)
-                    .foregroundStyle(Color.accentInk)
+                    .font(PulpeTypography.captionSemibold)
+                    .foregroundStyle(Color.textSecondary)
             }
 
             Text(viewModel.title)
-                .font(PulpeTypography.entryTitle)
+                .font(PulpeTypography.onboardingTitle)
+                .tracking(DesignTokens.Tracking.pinTitle)
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
 
-            // The first step's longer subtitle holds its height on « Confirme », so the
-            // title does not drop between the two steps.
-            ZStack(alignment: .top) {
-                subtitle(viewModel.mode.subtitle)
-                    .hidden()
-                    .accessibilityHidden(true)
-                subtitle(viewModel.subtitle)
-            }
+            // The keypad stays put between the steps; on « Confirme » the shorter header
+            // drops to keep the same gap above the dots (V2 boards).
+            subtitle(viewModel.subtitle)
         }
     }
 
     private func subtitle(_ text: String) -> some View {
         Text(text)
-            .font(PulpeTypography.stepSubtitle)
+            .font(PulpeTypography.callout)
             .foregroundStyle(Color.textSecondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

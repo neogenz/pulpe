@@ -258,7 +258,7 @@ enum DesignTokens {
     // MARK: - Numpad
 
     enum Numpad {
-        static let buttonSize: CGFloat = 75
+        static let buttonSize: CGFloat = 78
         static let dotSize: CGFloat = 14
     }
 
@@ -314,7 +314,7 @@ enum DesignTokens {
         /// Settings icon tile (V2 `sico`).
         static let settingsTile: CGFloat = 32
         /// Glyph inside the settings tile.
-        static let settingsGlyph: CGFloat = 18
+        static let settingsGlyph: CGFloat = 16
         /// Disc of an empty state (V2 `empty .idisc`).
         static let emptyDisc: CGFloat = 56
         /// Disc of a full-screen status (maintenance, error, forced update).

@@ -28,3 +28,14 @@ struct PageHeader: View {
         .padding(.vertical)
         .background(Color.appBackground)
 }
+
+extension PageHeader {
+    /// The header as the first row of an inset-grouped `List`. The list already insets its
+    /// cards by `Spacing.lg`; taking that back lines the title up with a scrolling page's.
+    func listRow() -> some View {
+        padding(.horizontal, -DesignTokens.Spacing.lg)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}

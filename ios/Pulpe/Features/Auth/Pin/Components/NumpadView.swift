@@ -10,7 +10,7 @@ struct NumpadView: View {
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             ForEach(rows, id: \.self) { row in
-                HStack(spacing: DesignTokens.Spacing.xxl) {
+                HStack(spacing: DesignTokens.Numpad.columnGap) {
                     ForEach(row) { item in
                         numpadItem(item)
                     }
@@ -127,7 +127,7 @@ private struct NumpadButton<Label: View>: View {
                 .frame(width: DesignTokens.Numpad.buttonSize, height: DesignTokens.Numpad.buttonSize)
                 .background {
                     if hasDisc {
-                        Circle().fill(Color.surface).shadow(DesignTokens.Shadow.subtle)
+                        Circle().fill(Color.surface).pulpeSurfaceShadow()
                     }
                 }
         }

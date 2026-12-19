@@ -18,6 +18,8 @@ struct PreferencesView: View {
 
     var body: some View {
         List {
+            PageHeader(title: AppLocale.string("Préférences")).listRow()
+
             CurrencySettingView(converterFocus: $currencyConverterFocus)
 
             LanguageSettingView()
@@ -33,11 +35,14 @@ struct PreferencesView: View {
             } header: {
                 SettingsSectionHeader(text: AppLocale.string("Ton mois"))
             } footer: {
-                if let bounds = PayDayPeriod.bounds(payDay: userSettingsStore.payDayOfMonth) {
-                    Text("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
-                } else {
-                    Text("Le mois suit le calendrier.")
+                Group {
+                    if let bounds = PayDayPeriod.bounds(payDay: userSettingsStore.payDayOfMonth) {
+                        Text("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
+                    } else {
+                        Text("Le mois suit le calendrier.")
+                    }
                 }
+                .foregroundStyle(Color.textSecondary)
             }
             .listRowSettingsBackground()
 
@@ -53,6 +58,7 @@ struct PreferencesView: View {
                     SettingsSectionHeader(text: AppLocale.string("Mon budget"))
                 } footer: {
                     Text("Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.")
+                        .foregroundStyle(Color.textSecondary)
                 }
                 .listRowSettingsBackground()
             }
@@ -68,13 +74,14 @@ struct PreferencesView: View {
                 SettingsSectionHeader(text: AppLocale.string("Rappels"))
             } footer: {
                 Text("Tu peux couper quand tu veux.")
+                    .foregroundStyle(Color.textSecondary)
             }
             .listRowSettingsBackground()
 
             Section {
                 Toggle(isOn: diagnosticSharingBinding) {
                     Text("Partager les diagnostics")
-                        .font(PulpeTypography.listRowTitle)
+                        .font(PulpeTypography.rowTitle)
                 }
                 .tint(Color.pulpePrimary)
             } header: {
@@ -87,6 +94,7 @@ struct PreferencesView: View {
                     Erreurs et événements techniques, liés à ton compte pour t'aider plus vite. \
                     Aucun montant ni texte saisi.
                     """)
+                .foregroundStyle(Color.textSecondary)
             }
             .listRowSettingsBackground()
         }
@@ -94,7 +102,8 @@ struct PreferencesView: View {
         .pulpeBackground()
         .listStyle(.insetGrouped)
         .localizedNavigationTitle("Préférences")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
         .keyboardFieldNavigation(focus: $currencyConverterFocus, order: [.input])
         .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
         .task(id: scenePhase) {
@@ -112,7 +121,7 @@ struct PreferencesView: View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
-                    .font(PulpeTypography.listRowTitle)
+                    .font(PulpeTypography.rowTitle)
                 Text(detail)
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)

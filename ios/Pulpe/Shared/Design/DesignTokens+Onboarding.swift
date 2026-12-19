@@ -25,6 +25,7 @@ extension DesignTokens {
         /// Centered dialog card (V2 « Clé · consentement »): width cap, icon disc, entrance scale.
         static let dialogMaxWidth: CGFloat = 300
         static let dialogIconDisc: CGFloat = 36
+        static let dialogIconGlyph: CGFloat = 18
         static let dialogEntranceScale: CGFloat = 0.96
         /// Numbered square of a steps card (V2 « PIN · récupération »).
         static let stepBadge: CGFloat = 28

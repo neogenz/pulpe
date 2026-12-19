@@ -24,6 +24,7 @@ struct LanguageSettingView: View {
                 Face ID, photos et partage suivent la langue d'iOS. \
                 Changer de langue redémarre Pulpe.
                 """)
+            .foregroundStyle(Color.textSecondary)
         }
         .listRowSettingsBackground()
     }
@@ -41,13 +42,13 @@ struct LanguageSettingView: View {
         } label: {
             ViewThatFits(in: .horizontal) {
                 HStack {
-                    Text("Langue de l'app").font(PulpeTypography.listRowTitle)
+                    Text("Langue de l'app").font(PulpeTypography.rowTitle)
                     Spacer(minLength: DesignTokens.Spacing.md)
                     selectedLanguage
                 }
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    Text("Langue de l'app").font(PulpeTypography.listRowTitle)
+                    Text("Langue de l'app").font(PulpeTypography.rowTitle)
                     selectedLanguage
                 }
             }
@@ -103,7 +104,7 @@ struct LanguageSettingView: View {
         } label: {
             HStack {
                 Text("Réglages de langue d'iOS")
-                    .font(PulpeTypography.listRowTitle)
+                    .font(PulpeTypography.rowTitle)
                 Spacer()
                 Image(systemName: "arrow.up.right")
                     .font(PulpeTypography.caption)
