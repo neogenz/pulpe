@@ -15,10 +15,10 @@ artistique rather than fighting it.
 
 The split is deliberate, and it is where most of the design judgment lives:
 
-|          | Comes from Paper                                                                                                                                       | Built in `src/core/ui/`                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| **What** | Buttons, text fields, snackbars, switches, list rows, the tab bar                                                                                      | The figure, the hand marks, the highlight, ledger cards, budget line rows, the pin pad          |
-| **Why**  | Neutral chrome. Android users already know these; a hand-rolled text field only ever loses to the platform one on focus states, a11y and IME behaviour | Pulpe's signatures. These are what makes the app read as Pulpe rather than as a Material sample |
+|          | Comes from Paper                                                                                                                                       | Built in `src/core/ui/`                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **What** | Buttons, text fields, snackbars, switches, list rows, the tab bar                                                                                      | The figure, the hand marks, the highlight, ledger cards, budget line rows, the pin pad (in `src/ui/`) |
+| **Why**  | Neutral chrome. Android users already know these; a hand-rolled text field only ever loses to the platform one on focus states, a11y and IME behaviour | Pulpe's signatures. These are what makes the app read as Pulpe rather than as a Material sample       |
 
 The failure mode to avoid is the inverse of the usual one: not "we reinvented a button", but
 "we let a Material Card render a budget line and the screen stopped looking like Pulpe".
@@ -57,8 +57,9 @@ Two Android-specific consequences:
 
 - **`colors.error` is amber (`#9A5500`), not red.** MD3 wires `error` into every field
   validation state, and a form error is not a punishment. True red is `FINANCIAL_COLORS
-.destructive`, reserved for irreversible actions, and it is deliberately not an MD3 role so
-  a component cannot reach it by accident.
+.destructive`, reserved for irreversible actions and for a refusal at the door (wrong password,
+  wrong code, refused sign-up), and it is deliberately not an MD3 role so a component cannot
+  reach it by accident.
 - **`FINANCIAL_COLORS` sits outside the theme.** MD3 has no vocabulary for "this amount is
   income", and mapping income onto `tertiary` would make the palette lie about meaning. Read
   them from the export, keyed by color scheme.
@@ -80,8 +81,8 @@ The Two-Zone Rule of the root doc stops at the native apps: there is no hero car
 coloured ground. Every screen opens on the paper, and its figure sits flat on it, large, in Poppins
 (`HeroAmount`, sized per role: home 78, month 60, balance 36). The state shows in the ink of the
 figure (ink, or ochre with a true minus when the month is short) and in one sentence, never in a
-background. `core/ui/hero.tsx` and `HeroZone` are gone, and `direction-rules.spec.ts` keeps them
-gone. `HERO_COLORS` survives as the name of the ink set (`ink`, `support`, `positive`, `caution`) that
+background. `core/ui/hero.tsx` is gone, and `direction-rules.spec.ts` refuses the names `HeroZone`,
+`ContentZone` and `HeroAppBar`. `HERO_COLORS` survives as the name of the ink set (`ink`, `support`, `positive`, `caution`) that
 a figure and its captions read in. Templates, the goal list and settings have no dominant figure and
 stay on the paper under `ScreenAppBar` / `TabHeader`. The status bar follows the scheme on every
 route (`RouteStatusBar`).
@@ -252,11 +253,13 @@ accents lighten so they still clear contrast on it. Anything that reads a color 
 through the theme or through the scheme-keyed export — a hard-coded hex is a dark-mode bug
 that only shows up on someone else's phone.
 
-The nine `Sombre-*` boards fix what changes in the dark, and each of those values is a token of `V2_COLORS`:
+The nine `Sombre-*` boards fix what changes in the dark, and each of those values is a token of `V2_COLORS`
+(the cents are `HERO_COLORS.dark.support`):
 the highlight band is `#2E6B3C`, the hand tick and the curve are `#CFE8D6` (`handMark`), the area under a
 curve is `#1F3B27` (`chartArea`, `#D6F4CD` in light), the chosen segment of a picker lifts to `#4A4640`
 (`segmentOn`, white in light) and the cents of the Accueil figure take the secondary ink `#C4BCB3`.
-`theme.spec.ts` holds the contrast each of them keeps against the paper and the white card.
+`theme.spec.ts` holds the contrast of `handMark` against the paper and the white card, and of the ink on the
+highlight band.
 
 ## Form modals
 
@@ -270,8 +273,8 @@ the scrim and the Android back action refuse dismissal, so partially applied cha
 
 The header is the boards': the close sits at the left in a 48 dp disc with a hairline ring (a back arrow
 replaces it on a second page), the title is centred in the bar face, and the right slot is empty or holds
-one action. There is no divider under it and none above the footer; the one button at the bottom is the
-green pill.
+one action. A hairline shows under it and above the footer only while content is scrolled under them;
+the one button at the bottom is the green pill.
 
 An amount is never framed. A form that asks for one figure leads with it, `AmountField variant="hero"`:
 the figure alone and centred in the display face, its currency beside it, a grey zero while empty, the
@@ -291,10 +294,10 @@ accessibility focus trap and the back action for free.
 
 ## Alerts and impact
 
-A question that ends in one irreversible act is an alert, `ConfirmAlert`, not a form: a card 300 dp wide on a
-scrim (`ALERT`), the title centred in the system face bold, one or two plain paragraphs, then the actions
-stacked, never side by side. The act is a tinted pill and is red only when it deletes (`variant="destructive"`,
-the one place true red is allowed); the refusal under it is the green text « Annuler ». It is an RN `Modal`
+A question that ends in one irreversible act is an alert, `ConfirmAlert`, not a form: a card inset 45 dp from each side
+(360 dp wide at most) on a scrim (`ALERT`), the title centred in the system face bold, one or two plain paragraphs, then the actions
+stacked, never side by side. The act is a tinted pill and is red only when it deletes
+(`variant="destructive"`); the refusal under it is the green text « Annuler ». It is an RN `Modal`
 and not Paper's `Dialog`, because an alert is raised from inside sheets (a deletion from a line's sheet) and a
 Paper `Portal` would draw behind them. Back, the scrim and the refusal close it, except while the write is
 pending. A question that needs fields stays a sheet (`FormModal`).
@@ -344,9 +347,10 @@ here). Sign-in keeps only a forest header with a pale-disc back control (`DiscCo
 a refused password is a red line under it (`EntryError`, `destructive`; amber is the budget's
 overrun, never a refusal).
 
-The password's screens are pages with the paper-disc cross (`SheetPageHeader`); a mail sent, a
-stale link, a form: an `EntryDisc` (pale green, pale ochre when a link went stale), a Poppins
-title, labels and a pinned button. A sentence with a piece to mark (an address in bold, a
+« Nouveau mot de passe » and « Lien expiré », opened from the mail, are pages with the paper-disc
+cross (`SheetPageHeader`); asking for that mail is a sheet (see Full-screen states). All of them
+carry an `EntryDisc` (pale green, pale ochre when a link went stale), a Poppins title, labels and
+a pinned button. A sentence with a piece to mark (an address in bold, a
 legal link) is one translated string with tags (`<b>`, `<terms>`, `<privacy>`, `splitTagged`),
 never three keys glued together.
 

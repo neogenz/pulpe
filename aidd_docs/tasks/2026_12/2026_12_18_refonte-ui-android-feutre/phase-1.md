@@ -16,7 +16,6 @@ status: done
     ├── app.json  ✏️
     ├── assets/
     │   └── fonts/
-    │       ├── OFL.txt  ✅
     │       ├── Poppins-Bold.ttf  ✅
     │       ├── Poppins-ExtraBold.ttf  ✅
     │       ├── Poppins-Medium.ttf  ✅
@@ -77,7 +76,7 @@ status: done
 
 > La police existe dans l'app, Manrope n'y est plus.
 
-1. Ajouter `Poppins-Medium.ttf`, `Poppins-SemiBold.ttf`, `Poppins-Bold.ttf` et `Poppins-ExtraBold.ttf` (dépôt Google Fonts, dossier `ofl/poppins`, ou les mêmes fichiers que la branche iOS si elle les a déjà) sous `android/assets/fonts/`, avec `OFL.txt` à côté.
+1. Ajouter `Poppins-Medium.ttf`, `Poppins-SemiBold.ttf`, `Poppins-Bold.ttf` et `Poppins-ExtraBold.ttf` (dépôt Google Fonts, dossier `ofl/poppins`, ou les mêmes fichiers que la branche iOS si elle les a déjà) sous `android/assets/fonts/`.
 2. Dans `theme.ts`, donner à `DISPLAY_FAMILY` quatre entrées (`medium`, `semiBold`, `bold`, `extraBold`), une famille par fichier, toujours avec `fontWeight: "normal"`.
 3. Dans `android/src/app/_layout.tsx`, charger les quatre fichiers avec `useFonts` à la place des deux Manrope.
 4. Supprimer `Manrope-Bold.ttf` et `Manrope-ExtraBold.ttf`.

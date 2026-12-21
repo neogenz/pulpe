@@ -20,6 +20,9 @@ typography:
   display:
     fontFamily: "Manrope"
     fontWeight: 800
+  display-android:
+    fontFamily: "Poppins"
+    fontWeight: 800
   body-ios:
     fontFamily: "SF Pro"
     fontWeight: 400
@@ -122,7 +125,7 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 **Character.** Manrope is friendly-modern with a bit of warmth in its terminals — it carries the brand without being decorative. The platform body font carries clarity and accessibility. Two families per platform, never three. No serifs. No mono fonts in chrome (mono is reserved for recovery keys and codes).
 
-**No geometric tech font as a brand voice** — Inter and Geist are out everywhere, and so is Roboto on any platform that is not Android. The *system* font is never a font choice, it is the platform speaking: SF Pro on iOS and Roboto on Android are both the local system face, and picking either buys native rendering, the user's own font-scale setting, and zero bundle weight. Shipping Manrope as Android body text would have cost all three to gain nothing the display face does not already carry.
+**No geometric tech font as a brand voice** — Inter and Geist are out everywhere, and so is Roboto on any platform that is not Android. The *system* font is never a font choice, it is the platform speaking: SF Pro on iOS and Roboto on Android are both the local system face, and picking either buys native rendering, the user's own font-scale setting, and zero bundle weight. Shipping a brand face as Android body text would have cost all three to gain nothing the display face does not already carry.
 
 > **Per-platform scale:** the size scale, line heights, and tracking values live in the platform-specific docs (`ios/DESIGN.md`, `android/DESIGN.md`, `frontend/DESIGN.md`, `landing/DESIGN.md`). The font _family_ commitments above are universal, except Android's display face (Poppins).
 
@@ -138,7 +141,7 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 ## Layout
 
-Pulpe organizes financial information for two reading speeds: an immediate state first, then the detail needed to understand or act on it. Screens with a hero preserve the shared emotion-zone/content-zone split; screens without one still lead with a clear summary before dense operational content.
+Pulpe organizes financial information for two reading speeds: an immediate state first, then the detail needed to understand or act on it. Screens with a hero preserve the shared emotion-zone/content-zone split (not on the native apps, see the Two-Zone Rule); screens without one still lead with a clear summary before dense operational content.
 
 Spacing grows with the available surface without changing the information order. Mobile prioritizes a single vertical flow and reachable actions; wider layouts may add rails, columns, or persistent context, but never force the user to relearn the hierarchy.
 
@@ -191,7 +194,7 @@ What's universal is the **vocabulary**: every platform has a Primary Button, Sec
 - **Do** map every color to a financial concept or state — savings green, income blue, expense amber, deficit red.
 - **Do** address every user with "tu", everywhere, on every platform.
 - **Do** use Manrope for display and amounts on every platform but Android (Poppins); pair with the platform body font (SF Pro / Roboto / DM Sans / Poppins).
-- **Do** keep the emotion zone at the top (constant brand surface, state in the verdict) and the content zone below (neutral warm) wherever a screen has a hero.
+- **Do** keep the emotion zone at the top (constant brand surface, state in the verdict) and the content zone below (neutral warm) wherever a screen has a hero, except on the native apps (see the Two-Zone Rule).
 - **Do** use tabular digits (`monospacedDigit()` / `tabular-nums`) on every numeric amount, except on Android, whose Poppins has none.
 - **Do** preserve enough precision for every amount that explains a monetary state; a non-zero cent value must never be presented as zero.
 - **Do** route every chip / pill through the platform's chip atom — never reinvent the capsule + padding + count badge in feature code.

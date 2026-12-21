@@ -148,7 +148,7 @@ status: done
 
 1. Créer `month-menu.tsx` avec le `Menu` de `android/src/core/ui/menu.tsx` : « Aller à un autre mois », « Comparer mes comptes », le groupe « Afficher » à quatre choix cochables, puis les deux fonctions Android sans planche, « Rechercher » et « Suivi du budget », puis « Supprimer ce mois » avec « Seulement un mois à venir ».
 2. Dans `delete-month-action.tsx`, retirer son propre bouton de menu et garder la confirmation, déclenchée par `month-menu.tsx` ; adapter `delete-month-action.spec.tsx`.
-3. Dans `month-pager.tsx`, présenter les mêmes mois en liste dans une feuille ouverte par « Aller à un autre mois », et retirer le rail sous la barre dans `budget/[id].tsx`. Adapter `month-pager.spec.ts`.
+3. Remplacer `month-pager.tsx` par `month-picker-sheet.tsx`, qui présente les mêmes mois en liste dans une feuille ouverte par « Aller à un autre mois », et retirer le rail sous la barre dans `budget/[id].tsx`. Remplacer `month-pager.spec.ts`.
 4. Écrire `month-menu.spec.tsx` (chaque entrée appelle son action, « Supprimer ce mois » est inactif sur le mois en cours).
 
 ### `4)` Filtres, sections et lignes

@@ -12,8 +12,6 @@ status: done
 .
 └── android/
     ├── DESIGN.md  ✏️
-    ├── maestro/
-    │   └── i18n.yaml  ✏️
     └── src/
         ├── app/
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/change-pin.tsx  ✏️
@@ -23,7 +21,7 @@ status: done
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/default-account.tsx  ✏️
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/index.tsx  ✏️
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/language.tsx  ✏️
-        │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/pay-day.tsx  ✏️
+        │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/pay-day.tsx  ❌
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/preferences.tsx  ✏️
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/security.tsx  ✏️
         │   ├── (main)/(tabs)/(home,budgets,goals,templates)/settings/tags.tsx  ✏️
@@ -56,10 +54,12 @@ status: done
         │       └── segmented-picker.tsx  ✏️
         └── features/
             ├── account/
-            │   ├── pay-day-settings-screen.spec.tsx  ✏️
+            │   ├── pay-day-settings-screen.spec.tsx  ❌
             │   ├── security-settings-screen.spec.tsx  ✏️
             │   └── components/
             │       ├── change-password-sheet.tsx  ✏️
+            │       ├── pay-day-sheet.spec.tsx  ✅
+            │       ├── pay-day-sheet.tsx  ✅
             │       ├── confirm-password-sheet.tsx  ✏️
             │       ├── profile-sheet.tsx  ✏️
             │       └── settings-section.tsx  ✏️
@@ -145,11 +145,11 @@ status: done
 
 > Préférences garde ses pages Android ; chacune prend le contenu de sa planche.
 
-1. Dans `settings/preferences.tsx`, suivre `Preferences` pour les textes et l'ordre des sections qui existent (Devise, Langue, « Ton mois », Rappels, « Données et confidentialité »), avec les pieds de section de la planche ; les lignes ouvrent toujours les pages Devise, Langue, Jour de paie et Compte par défaut ; « Masquer les montants » reste.
+1. Dans `settings/preferences.tsx`, suivre `Preferences` pour les textes et l'ordre des sections qui existent (Devise, Langue, « Ton mois », Rappels, « Données et confidentialité »), avec les pieds de section de la planche ; les lignes ouvrent toujours les pages Devise, Langue et Compte par défaut, « Jour de paie » ouvre sa feuille ; « Masquer les montants » reste.
 2. Dans `settings/currency.tsx`, garder le choix de devise, « Saisir dans une autre devise » et le convertisseur ; l'alerte de changement suit `Devise` avec `ConfirmAlert`.
-3. Dans `settings/pay-day.tsx`, suivre `Jour-paie` en page : titre, légende, jours en ronds blancs, jour choisi en vert pâle à chiffre vert, bloc d'impact à deux dates, bouton « Commencer le %{day} » ; garder `t("settings.payDay.dayLabel", { day })` exigé par `settings-preferences-i18n.spec.ts`.
+3. Dans `pay-day-sheet.tsx`, qui remplace la page `settings/pay-day.tsx`, suivre `Jour-paie` en feuille : titre, légende, jours en ronds blancs, jour choisi en vert pâle à chiffre vert, bloc d'impact à deux dates, bouton « Commencer le %{day} » ; garder `t("settings.payDay.dayLabel", { day })` exigé par `settings-preferences-i18n.spec.ts`.
 4. `settings/language.tsx` et `settings/default-account.tsx`, sans planche : grand titre, lignes de la direction ; garder `settings-language-fr|en|de|it`.
-5. Adapter `pay-day-settings-screen.spec.tsx` et `settings-preferences-i18n.spec.ts`.
+5. Remplacer `pay-day-settings-screen.spec.tsx` par `pay-day-sheet.spec.tsx`, adapter `settings-preferences-i18n.spec.ts`.
 
 ### `4)` Tags et Connexions
 
@@ -200,7 +200,7 @@ status: done
 | ---- | -------------------------------- |
 | 1    | Chaque écran de réglages montre un grand titre Poppins sous la flèche de retour ; `segmented-picker.spec.tsx` passe |
 | 2    | Les captures ressemblent à `Compte`, `Securite`, `Compte-mdp` et `Supprimer-compte` ; `security-settings-screen.spec.tsx` et les deux tests `settings-security-*-i18n.spec.ts` passent |
-| 3    | Les captures ressemblent à `Preferences`, `Devise` et `Jour-paie` (en page) ; changer de devise et de jour de paie marche comme avant ; `pay-day-settings-screen.spec.tsx` passe |
+| 3    | Les captures ressemblent à `Preferences`, `Devise` et `Jour-paie` (en feuille) ; changer de devise et de jour de paie marche comme avant ; `pay-day-sheet.spec.tsx` passe |
 | 4    | Les captures ressemblent à `Tags`, `Connexions-ia` et `Compte-connexion` ; un tag s'ajoute, se renomme et se supprime |
 | 5    | Les captures ressemblent à `Avis`, `Nouveautes`, `Maj-requise`, `Maintenance` et `Erreur-reseau` ; `system-gate-screen.spec.tsx` et `app-entry.spec.tsx` passent |
 | 6    | `cd android && pnpm exec jest src/core/i18n --coverage=false` passe ; `android/DESIGN.md` décrit les réglages livrés |
