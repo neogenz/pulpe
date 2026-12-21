@@ -60,12 +60,7 @@ export function SheetCaption({
   const theme = useTheme();
   return (
     <Text
-      style={[
-        LEGEND_LABEL,
-        styles.caption,
-        { color: theme.colors.onSurfaceVariant },
-        style,
-      ]}
+      style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }, style]}
     >
       {children}
     </Text>
@@ -329,7 +324,6 @@ export function FormRow({
 
 const styles = StyleSheet.create({
   label: { fontWeight: "600", paddingLeft: SPACING.xs },
-  caption: {},
   field: {
     minHeight: SHEET.fieldHeight,
     borderRadius: RADIUS.field,

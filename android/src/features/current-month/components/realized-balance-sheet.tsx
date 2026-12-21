@@ -273,11 +273,13 @@ function CheckedBalanceCard({
       {total > 0 && (
         <>
           {total > CHECK_DOT_LIMIT ? (
-            <View style={[styles.share, { backgroundColor: v2.sunk }]}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={`${Math.round(share * PERCENT)}%`}
+              style={[styles.share, { backgroundColor: v2.sunk }]}
+            >
               <View
-                accessible
-                accessibilityRole="progressbar"
-                accessibilityLabel={`${Math.round(share * PERCENT)}%`}
                 style={[
                   styles.shareFill,
                   { backgroundColor: hero.ink, width: `${share * PERCENT}%` },

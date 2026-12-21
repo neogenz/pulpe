@@ -214,6 +214,7 @@ function MintFailedDialog() {
       message={t("vault.notice.mintFailedBody")}
       confirmLabel={t("vault.notice.understood")}
       onConfirm={acknowledgeRecoveryNotice}
+      cancelLabel={null}
     />
   );
 }

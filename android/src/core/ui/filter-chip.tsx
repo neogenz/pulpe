@@ -60,8 +60,8 @@ export function FilterChip({
       ]}
       // Paper sets no minimum height on an MD3 chip, and the board's pill is 36:
       // twelve short of Material's floor, on the row this app asks the most
-      // taps of. The slop is what Paper hands down to its own
-      // `TouchableRipple`, so the chip keeps its drawn size and answers across 48.
+      // taps of. Paper applies the slop to the ripple inside the pill, which is
+      // 32 high, so the chip keeps its drawn size and answers across 48.
       hitSlop={CHIP_SLOP}
     >
       <Text style={{ color: ink }}>
@@ -85,8 +85,8 @@ export function FilterChip({
   );
 }
 
-/** Half of what `TOUCH_TARGET` is missing, taken on each side. */
-const CHIP_SLOP = 6;
+/** Half of what `TOUCH_TARGET` is missing on the 32 dp ripple, taken on each side. */
+const CHIP_SLOP = 8;
 const SELECTED_RING = 1.5;
 
 const styles = StyleSheet.create({

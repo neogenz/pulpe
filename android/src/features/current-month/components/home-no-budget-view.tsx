@@ -125,7 +125,7 @@ export function HomeNoBudgetView({
                   accessibilityLabel={formatCurrency(amount, currency)}
                   style={[
                     key === "available"
-                      ? BRAND_TYPE.totalAmount
+                      ? BRAND_TYPE.totalFigure
                       : BRAND_TYPE.rowAmount,
                     TABULAR_DIGITS,
                     { color: theme.colors.onSurface },

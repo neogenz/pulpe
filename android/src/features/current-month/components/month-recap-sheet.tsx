@@ -1,5 +1,5 @@
 import type { BudgetSparse, SupportedCurrency } from "pulpe-shared";
-import { StyleSheet, type TextStyle, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -78,8 +78,8 @@ export function MonthRecapSheet({
           closedName,
           amount,
         );
-  const figure = (value: number, role: TextStyle = BRAND_TYPE.rowAmount) => (
-    <Text style={[role, TABULAR_DIGITS]}>{signed(value)}</Text>
+  const figure = (value: number) => (
+    <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>{signed(value)}</Text>
   );
 
   return (
@@ -140,7 +140,12 @@ export function MonthRecapSheet({
         <FormRow
           isBold
           label={t("home.recap.finalBalance")}
-          trailing={figure(recap.carriedOver, BRAND_TYPE.totalFigure)}
+          // A balance, not a term of the sum: no « + » in front.
+          trailing={
+            <Text style={[BRAND_TYPE.totalFigure, TABULAR_DIGITS]}>
+              {amount(recap.carriedOver)}
+            </Text>
+          }
         />
       </FormCard>
 

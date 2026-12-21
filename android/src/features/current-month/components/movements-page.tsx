@@ -9,7 +9,7 @@ import { LedgerCard } from "@/core/ui/ledger";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
+import { LEGEND_LABEL, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { groupByDay } from "../activity-window";
 import {
@@ -198,9 +198,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADIUS.full,
     elevation: 0,
-    minHeight: 44,
+    minHeight: TOUCH_TARGET,
   },
-  searchInput: { minHeight: 44 },
+  searchInput: { minHeight: TOUCH_TARGET },
   empty: { borderRadius: RADIUS.card, padding: SPACING.xl },
   emptyText: { textAlign: "center" },
 });

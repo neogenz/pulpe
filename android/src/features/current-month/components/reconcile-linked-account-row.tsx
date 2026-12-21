@@ -244,7 +244,12 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   amount: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
-  input: { minWidth: 96, textAlign: "right", padding: 0, minHeight: 40 },
+  input: {
+    minWidth: 96,
+    textAlign: "right",
+    padding: 0,
+    minHeight: TOUCH_TARGET,
+  },
   symbol: { minWidth: 30 },
-  remove: { width: TOUCH_TARGET - 8, height: TOUCH_TARGET - 8, margin: 0 },
+  remove: { margin: 0 },
 });

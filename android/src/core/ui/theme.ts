@@ -124,8 +124,6 @@ export const FINANCIAL_COLORS = {
     destructive: "#C62828",
     /** The pale red under an irreversible action, as the boards draw it. */
     destructiveContainer: "#FBE7E6",
-    /** The home's "Ça dérive" bars and figures — `driftAccent` on iOS. */
-    drift: "#AA4522",
     /** An envelope past half its budget, before it overruns. */
     warning: "#8A6400",
   },
@@ -136,7 +134,6 @@ export const FINANCIAL_COLORS = {
     overBudget: "#E5A33A",
     destructive: "#FF6B6B",
     destructiveContainer: "#3A1818",
-    drift: "#E8825A",
     warning: "#FFD54F",
   },
 } as const;
@@ -300,9 +297,14 @@ export const TOUCH_TARGET = 48;
 /**
  * Paper draws its icon buttons 40 wide, and the 10 dp `hitSlop` it adds does not
  * reach past the button's own parent on Android (a tap 6 dp outside the eye disc
- * does nothing on the emulator). The box itself has to be 48.
+ * does nothing on the emulator). The box itself has to be 48, and so does the
+ * circle: Paper keeps the radius of its 40 dp button, which squares a disc off.
  */
-export const TOUCH_BOX = { width: TOUCH_TARGET, height: TOUCH_TARGET } as const;
+export const TOUCH_BOX = {
+  width: TOUCH_TARGET,
+  height: TOUCH_TARGET,
+  borderRadius: TOUCH_TARGET / 2,
+} as const;
 
 /** Android font scale for layouts that need more room for accessibility text. */
 export const ACCESSIBLE_FONT_SCALE = 1.5;
@@ -382,12 +384,8 @@ export const SCREEN_PADDING = SPACING.md;
  * margin off every side, so a pencil and a bin together cost a hundred of the
  * three hundred and sixty a row has to give — enough to truncate the name while
  * the amount column is still half empty, and to make the row half again as tall
- * as the text in it. Pair it with `margin: 0` on the button's own style.
- *
- * The 36dp this renders is the drawing, not the target: Paper's `IconButton`
- * hands its `TouchableRipple` a 10dp `hitSlop` on Android, so the button answers
- * across 56 and clears `TOUCH_TARGET` without being widened. Passing a `hitSlop`
- * of your own here would replace that one and shrink the target.
+ * as the text in it. Pair it with `margin: 0` and `TOUCH_BOX` on the button's
+ * own style.
  */
 export const ROW_ACTION_ICON_SIZE = ICON_SIZE.md;
 
@@ -405,7 +403,7 @@ export const RADIUS = {
   /** The card of a sheet's rows. */
   formCard: 18,
   md: 24,
-  /** The hero card and a toast: Material's extra-large shape. */
+  /** A large card on the page: Material's extra-large shape. */
   zone: 28,
   full: 999,
 } as const;
@@ -428,7 +426,6 @@ export const SHEET = {
   gap: 18,
   fieldHeight: 50,
   rowHeight: 52,
-  /** The typing caret of the big amount. */
 } as const;
 
 /**
@@ -496,13 +493,6 @@ export const DISPLAY_FAMILY = {
  * the size: Poppins is tall, and a tighter box clips its figures.
  */
 export const BRAND_TYPE = {
-  /** The one number a hero exists to show. */
-  heroFigure: {
-    fontFamily: DISPLAY_FAMILY.extraBold,
-    fontSize: 44,
-    lineHeight: 52,
-    letterSpacing: -1,
-  },
   /** The currency set beside a hero figure, on the same baseline. */
   heroCurrency: {
     fontFamily: DISPLAY_FAMILY.bold,
@@ -691,12 +681,6 @@ export const BRAND_TYPE = {
     lineHeight: 28,
     letterSpacing: -0.4,
   },
-  /** The total that closes a short table: heavier than the rows above it. */
-  totalAmount: {
-    fontFamily: DISPLAY_FAMILY.extraBold,
-    fontSize: 18,
-    lineHeight: 24,
-  },
   /** A figure inside a recessed block: « 400 », « juil. 2027 ». */
   midFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
@@ -742,13 +726,6 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 14,
     lineHeight: 19,
-  },
-  /** The sentence that says where the month stands. */
-  statusPhrase: {
-    fontFamily: DISPLAY_FAMILY.semiBold,
-    fontSize: 20,
-    lineHeight: 27,
-    letterSpacing: -0.4,
   },
   /** The note written beside a figure, like a margin remark. */
   handNote: {

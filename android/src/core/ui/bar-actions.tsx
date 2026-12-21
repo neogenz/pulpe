@@ -30,7 +30,6 @@ export function AmountsToggleAction() {
       iconColor={areHidden ? v2.accentInk : theme.colors.onSurface}
       containerColor={areHidden ? v2.accentWash : theme.colors.surface}
       onPress={toggleAmountVisibility}
-      // The disc is 40: the touch area is brought up to Material's 48.
       accessibilityLabel={t(
         areHidden ? "home.hero.showAmounts" : "home.hero.hideAmounts",
       )}

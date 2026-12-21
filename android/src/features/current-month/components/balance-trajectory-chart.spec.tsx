@@ -1,10 +1,11 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { type BudgetLine, calculateBalanceTrajectory } from "pulpe-shared";
 import { State } from "react-native-gesture-handler";
 import {
   fireGestureHandler,
   getByGestureTestId,
 } from "react-native-gesture-handler/jest-utils";
-import { chartHasArea, todayLabelPosition } from "../balance-chart-scale";
+import { todayLabelPosition } from "../balance-chart-scale";
 import type { TrendedTrajectory } from "../current-month-view-model";
 import { BalanceTrajectoryChart } from "./balance-trajectory-chart";
 
@@ -16,11 +17,24 @@ jest.mock("@shopify/react-native-skia", () => ({
   Skia: { Path: { MakeFromSVGString: () => null } },
   Path: () => null,
 }));
-jest.mock("victory-native", () => ({
-  CartesianChart: () => null,
-  Area: () => null,
-  Line: () => null,
-}));
+jest.mock("victory-native", () => {
+  const { View } = jest.requireActual("react-native");
+  return {
+    CartesianChart: ({
+      children,
+    }: {
+      children: (args: object) => React.ReactNode;
+    }) =>
+      children({
+        points: { real: [] },
+        chartBounds: { top: 0, bottom: 150 },
+        xScale: (value: number) => value,
+        yScale: (value: number) => value,
+      }),
+    Area: () => <View testID="chart-area" />,
+    Line: () => <View testID="chart-stroke" />,
+  };
+});
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
@@ -28,7 +42,10 @@ jest.mock("@/core/i18n/locale-store", () => ({
 function trajectory(today: number): TrendedTrajectory {
   return {
     landing: [{ day: 0, balance: 500 }],
-    real: [{ day: 0, balance: 500 }],
+    real: [
+      { day: 0, balance: 500 },
+      { day: today, balance: 500 },
+    ],
     plannedAvailable: 500,
     driftDate: null,
     plannedOutflows: 400,
@@ -74,6 +91,7 @@ it("prints the period's two ends in short form and today beside the dot", async 
   expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("24 août")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
+  expect(view.getByTestId("chart-caption-today")).toHaveStyle({ left: 166 });
 });
 
 it("exposes the label it is given on the image element", async () => {
@@ -135,17 +153,42 @@ describe("todayLabelPosition", () => {
   });
 });
 
-describe("chartHasArea", () => {
-  it("needs two real points: the first day draws a dot alone", () => {
-    expect(chartHasArea(trajectory(0))).toBe(false);
-    expect(
-      chartHasArea({
-        ...trajectory(5),
-        real: [
-          { day: 0, balance: 500 },
-          { day: 5, balance: 450 },
-        ],
-      }),
-    ).toBe(true);
+describe("the real stroke and its area", () => {
+  // Built by the shared calculation: a hand-written trajectory of one reading
+  // is a shape it never returns.
+  async function renderOn(referenceDate: Date) {
+    const computed = calculateBalanceTrajectory({
+      budgetLines: [
+        { id: "salary", kind: "income", amount: 5000 },
+        { id: "rent", kind: "expense", amount: 1800 },
+      ] as BudgetLine[],
+      transactions: [],
+      budget: { month: 8, year: 2026 },
+      payDayOfMonth: 25,
+      referenceDate,
+    });
+    if (computed === null) throw new Error("outside the period");
+    return render(
+      <BalanceTrajectoryChart
+        trajectory={{ ...computed, trend: computed.estimatedBalance }}
+        period={period}
+        reading={null}
+        accessibilityLabel="spoken trajectory"
+      />,
+    );
+  }
+
+  it("are left out on the first day, which draws its dot alone", async () => {
+    const view = await renderOn(new Date(2026, 6, 25, 12));
+
+    expect(view.queryByTestId("chart-area")).toBeNull();
+    expect(view.queryByTestId("chart-stroke")).toBeNull();
+  });
+
+  it("are drawn from the second day on", async () => {
+    const view = await renderOn(new Date(2026, 6, 26, 12));
+
+    expect(view.getByTestId("chart-area")).toBeTruthy();
+    expect(view.getByTestId("chart-stroke")).toBeTruthy();
   });
 });

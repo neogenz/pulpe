@@ -63,8 +63,8 @@ interface FormModalProps {
   footer?: ReactNode;
   /**
    * Where the Android back action goes in a form of several steps: one step
-   * back, not out. The scrim and the close button still dismiss — a tap
-   * outside must never quietly change the step under the user's eyes.
+   * back, not out. The scrim still dismisses — a tap outside must never quietly
+   * change the step under the user's eyes.
    */
   onBack?: () => void;
   showsBackButton?: boolean;
@@ -235,8 +235,8 @@ export function FormModal({
         >
           <View style={styles.header}>
             {/* The way out is at the left, as the boards draw it; a step pushed
-                over the form shows the chevron in its place, and the scrim and the
-                system back still leave the whole sheet. */}
+                over the form shows the chevron in its place, and only the scrim
+                still leaves the whole sheet. */}
             {hasBackButton ? (
               <IconButton
                 icon="chevron-left"
@@ -384,7 +384,6 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.lg,
     gap: SHEET.gap,
   },
-  // The button stands on the sheet itself, no rule above it.
   footer: {
     paddingHorizontal: SHEET.gutter,
     paddingTop: SPACING.sm + SPACING.xs,

@@ -29,7 +29,7 @@ jest.mock("@/core/vault/vault-store", () => {
     pendingRecoveryNotice: {
       kind: "minted",
       recoveryKey: "AAAABBBBCCCCDDDD",
-    } as { kind: "minted"; recoveryKey: string } | null,
+    } as { kind: "minted"; recoveryKey: string } | { kind: string } | null,
   }));
   return {
     useVaultStore,
@@ -64,6 +64,22 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+it("asks nothing when the new key could not be made: one button, no refusal", async () => {
+  const { useVaultStore } = jest.requireMock<
+    typeof import("@/core/vault/vault-store")
+  >("@/core/vault/vault-store");
+  useVaultStore.setState({ pendingRecoveryNotice: { kind: "mintFailed" } });
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  expect(view.getAllByRole("button")).toHaveLength(1);
+  await fireEvent.press(view.getByText("vault.notice.understood"));
+  expect(useVaultStore.getState().pendingRecoveryNotice).toBeNull();
 });
 
 it("shrinks the title instead of breaking German's long word mid-word", async () => {

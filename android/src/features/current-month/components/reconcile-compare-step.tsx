@@ -152,9 +152,6 @@ export function ReconcileCompareStep({
   return (
     <>
       <View style={styles.header}>
-        <Text variant="labelMedium" style={muted}>
-          {t("home.reconcile.compare.stepLabel")}
-        </Text>
         {/* Live: a check moves the verdict while the focus stays on the list. */}
         <View
           ref={heading}

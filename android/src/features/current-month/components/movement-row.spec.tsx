@@ -50,7 +50,6 @@ it("marks a free expense with the Imprévu pill and no subtitle", async () => {
   const view = await renderRow(undefined);
 
   expect(view.getByText("budgets.detail.row.unplanned")).toBeTruthy();
-  expect(view.queryByText("home.movements.unplanned")).toBeNull();
 });
 
 it("lets a saving name itself instead of wearing the pill", async () => {

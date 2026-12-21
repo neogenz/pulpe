@@ -67,7 +67,8 @@ export function HeroAmount({
   const role = SIZES[size];
   const isNegative = value < 0;
   const shown = formatAmount(value, currency).replace(/^-/, MINUS);
-  const centsAt = shown.lastIndexOf(".");
+  // Francs print their cents after a point, euros after a comma.
+  const centsAt = shown.search(/[.,]\d{2}$/);
   const whole = centsAt === -1 ? shown : shown.slice(0, centsAt);
   const cents = centsAt === -1 ? "" : shown.slice(centsAt);
   const symbol = CURRENCY_METADATA[currency].symbol;

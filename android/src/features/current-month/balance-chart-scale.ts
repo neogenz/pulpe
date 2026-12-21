@@ -2,9 +2,12 @@ import type { BalanceTrajectoryPoint as Point } from "pulpe-shared";
 
 import type { TrendedTrajectory } from "./current-month-view-model";
 
-/** The area under the real stroke needs a stroke: two readings at least. */
-export function chartHasArea(trajectory: TrendedTrajectory): boolean {
-  return trajectory.real.length >= 2;
+/**
+ * The first day draws its dot alone: one day elapsed gives two readings, the
+ * opening and today, and the sliver between them reads as a drawing accident.
+ */
+export function chartHasStroke(trajectory: TrendedTrajectory): boolean {
+  return trajectory.today > 1;
 }
 
 interface TodayLabelInput {
@@ -109,8 +112,9 @@ export function showsTrendLabel(trajectory: TrendedTrajectory): boolean {
 }
 
 /**
- * Every value the plot draws: both plan ends, the real stroke, the projection.
- * The trend counts only while it is drawn, so the last day's undrawn landing
+ * Every value the frame makes room for: both plan ends, which have no stroke but
+ * keep the scale honest, the real stroke and the projection. The trend counts
+ * only while it is drawn, so the last day's undrawn landing
  * cannot flatten the month.
  */
 function plotted(trajectory: TrendedTrajectory): number[] {

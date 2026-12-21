@@ -1071,7 +1071,6 @@
         "separatedChoose": "Auswählen"
       },
       "compare": {
-        "stepLabel": "Schritt 2 von 2",
         "less": "Deine Konten haben %{amount} weniger als Pulpe",
         "more": "Deine Konten haben %{amount} mehr als Pulpe",
         "matched": "Auf beiden Seiten gleich",
@@ -1244,7 +1243,6 @@
       },
       "nothing": "Hier gibt es nichts anzuzeigen.",
       "noMatch": "Keine Bewegung passt.",
-      "unplanned": "Ausserhalb der Planung",
       "saving": "Sparen",
       "added": "Bewegung hinzugefügt"
     },

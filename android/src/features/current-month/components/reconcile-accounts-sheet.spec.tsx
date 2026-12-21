@@ -490,7 +490,7 @@ async function tapTwiceInOneFrame(label: { parent: unknown }) {
 
 // Read out with the account it belongs to.
 const AMOUNT = /^home\.reconcile\.accounts\.amountOf:/;
-const STEP_2 = "home.reconcile.compare.stepLabel";
+const STEP_2 = "reconcile-step-heading";
 const NOTE_INCOME = /home\.reconcile\.compare\.yesNoteIncome/;
 const NOTE_EXPENSE = /home\.reconcile\.compare\.yesNoteExpense/;
 
@@ -857,7 +857,7 @@ it("walks back one step at a time from the Android back action, then leaves", as
   const view = await pending;
   await fireEvent.changeText(view.getByLabelText(AMOUNT), "1500");
   await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-  expect(view.getByText(STEP_2)).toBeTruthy();
+  expect(view.getByTestId(STEP_2)).toBeTruthy();
 
   await fireEvent.press(view.getByLabelText("android-back"));
   expect(view.getByLabelText(AMOUNT).props.value).toBe("1500");
@@ -1014,7 +1014,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
     ).toBeNull();
     await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
     // The press went through: an inactive « Comparer » would leave the memory empty too.
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
     expect(readFreeAccounts()).toEqual([]);
   });
 
@@ -1043,7 +1043,7 @@ it("refuses an unreadable amount even beside a valid one", async () => {
 
   expect(view.getByText("home.reconcile.accounts.invalidAmount")).toBeTruthy();
   await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-  expect(view.queryByText(STEP_2)).toBeNull();
+  expect(view.queryByTestId(STEP_2)).toBeNull();
 });
 
 describe("step 2", () => {
@@ -1108,7 +1108,7 @@ describe("step 2", () => {
     await fireEvent.press(view.getByLabelText("android-back"));
     await fireEvent.press(view.getByLabelText("scrim"));
     expect(props.onDismiss).not.toHaveBeenCalled();
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
 
     // The month comes back with Essence checked, then the check settles.
     const checkedMonth = {
@@ -1338,7 +1338,7 @@ describe("step 2", () => {
       view.getByText("home.reconcile.compare.removeOwe:100 CHF"),
     );
 
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
     expect(view.queryByTestId("reconcile-owe-box")).toBeNull();
     expect(view.queryByText("home.reconcile.compare.leadCard")).toBeNull();
   });
@@ -1499,7 +1499,7 @@ describe("step 2", () => {
     const addOwe = view.getByText("home.reconcile.accounts.addOwe");
     await tapTwiceInOneFrame(addOwe);
 
-    expect(view.queryByText(STEP_2)).toBeNull();
+    expect(view.queryByTestId(STEP_2)).toBeNull();
     expect(view.getAllByLabelText(AMOUNT)).toHaveLength(2);
   });
 
@@ -2498,7 +2498,7 @@ describe("the message about the accounts' values (PUL-394 CA8)", () => {
 
     expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
     expect(view.getByText("home.reconcile.title")).toBeTruthy();
-    expect(view.queryByText(STEP_2)).toBeNull();
+    expect(view.queryByTestId(STEP_2)).toBeNull();
     expect(props.onDismiss).not.toHaveBeenCalled();
     expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
     expect(completed()).toHaveLength(1);

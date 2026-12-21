@@ -19,7 +19,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 
 import { scrubDayAt, scrubFigure, type ScrubReading } from "../balance-scrub";
 import {
-  chartHasArea,
+  chartHasStroke,
   chartProjection,
   chartYDomain,
   todayLabelPosition,
@@ -30,8 +30,8 @@ const CHART_HEIGHT = 150;
 const LINE_WIDTH = 4;
 const RULE_WIDTH = 1;
 const DOT_RADIUS = 4.5;
-/** Round dots: a dash one unit long drawn with round caps. */
 const TREND_WIDTH = 2.5;
+/** Round dots: a dash one unit long drawn with round caps. */
 const TREND_DASH = 1;
 const TREND_GAP = 9;
 // A bare drag would take the page's vertical scroll with it; a short hold first keeps the two apart.
@@ -80,7 +80,7 @@ export function BalanceTrajectoryChart({
   const projection = chartProjection(trajectory);
   const domain = chartYDomain(trajectory);
   const lastReal = trajectory.real[trajectory.real.length - 1];
-  const hasArea = chartHasArea(trajectory);
+  const hasStroke = chartHasStroke(trajectory);
   // The dot sits on the stroke the finger reads, else on today's reading.
   const dot =
     reading === null
@@ -133,21 +133,22 @@ export function BalanceTrajectoryChart({
             const [from, to] = projection;
             return (
               <>
-                {hasArea && (
-                  <Area
-                    points={points.real}
-                    y0={chartBounds.bottom}
-                    color={areaColor}
-                    curveType="monotoneX"
-                  />
+                {hasStroke && (
+                  <>
+                    <Area
+                      points={points.real}
+                      y0={chartBounds.bottom}
+                      color={areaColor}
+                      curveType="monotoneX"
+                    />
+                    <Line
+                      points={points.real}
+                      color={lineColor}
+                      strokeWidth={LINE_WIDTH}
+                      curveType="monotoneX"
+                    />
+                  </>
                 )}
-
-                <Line
-                  points={points.real}
-                  color={lineColor}
-                  strokeWidth={LINE_WIDTH}
-                  curveType="monotoneX"
-                />
 
                 {from !== undefined && to !== undefined && (
                   <SkiaLine
@@ -212,7 +213,7 @@ export function BalanceTrajectoryChart({
           style={[
             styles.date,
             styles.start,
-            { color: hasArea && !isShort ? v2.accentInk : hero.support },
+            { color: hasStroke && !isShort ? v2.accentInk : hero.support },
           ]}
         >
           {formatDayMonthShort(period.startDate, locale)}

@@ -2,7 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { FilterChip } from "./filter-chip";
-import { FINANCIAL_COLORS, V2_COLORS } from "./theme";
+import { FINANCIAL_COLORS, TOUCH_TARGET, V2_COLORS } from "./theme";
 
 function chipStyle(view: Awaited<ReturnType<typeof render>>) {
   return StyleSheet.flatten(view.getByTestId("chip-container").props.style);
@@ -29,10 +29,15 @@ it("carries the selection in its wash, its ring and its accessibility state", as
   );
 });
 
-it("takes no room for a check mark when selected", async () => {
-  const view = await render(<FilterChip selected>Tout</FilterChip>);
+/** What Paper leaves of the 36 dp pill to the ripple it hangs the slop on, measured on the emulator. */
+const RIPPLE_HEIGHT = 32;
 
-  expect(view.queryByTestId("selected-icon")).toBeNull();
+it("answers over 48 dp though it is drawn at 36", async () => {
+  const view = await render(<FilterChip selected={false}>Tout</FilterChip>);
+
+  expect(
+    RIPPLE_HEIGHT + 2 * view.getByRole("button").props.hitSlop,
+  ).toBeGreaterThanOrEqual(TOUCH_TARGET);
 });
 
 it("writes a count after the label, in ochre when it counts overruns", async () => {

@@ -107,7 +107,7 @@ export function lineFact(
   };
 }
 
-/** Where a movement was counted: its forecast, else « Hors prévision ». */
+/** Where a movement was counted: its forecast, else « Imprévu ». */
 export function movementPlace(
   t: Translate,
   kind: TransactionKind,
@@ -115,7 +115,9 @@ export function movementPlace(
 ): string {
   if (lineName !== undefined) return lineName;
   return t(
-    kind === "saving" ? "home.movements.saving" : "home.movements.unplanned",
+    kind === "saving"
+      ? "home.movements.saving"
+      : "budgets.detail.row.unplanned",
   );
 }
 

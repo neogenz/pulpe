@@ -116,21 +116,24 @@ describe("the amount without a frame", () => {
     expect(field.props.value).toBe("1\u2019850");
   });
 
-  it("draws the cents smaller than the francs, on the same line", async () => {
-    const { view } = await renderField({ variant: "hero" });
-    const field = view.getByTestId("amount-field-hero");
-    await fireEvent.changeText(field, "18.60");
+  it.each([".", ","])(
+    "draws the cents typed after « %s » smaller than the francs, on the same line",
+    async (separator) => {
+      const { view } = await renderField({ variant: "hero" });
+      const field = view.getByTestId("amount-field-hero");
+      await fireEvent.changeText(field, `18${separator}60`);
 
-    const [francs, cents] = field.props.children.props.children as [
-      string,
-      { props: { style: { fontSize: number }; children: string } },
-    ];
-    expect(francs).toBe("18");
-    expect(cents.props.children).toBe(".60");
-    expect(cents.props.style.fontSize).toBeLessThan(
-      StyleSheet.flatten(field.props.style).fontSize,
-    );
-  });
+      const [francs, cents] = field.props.children.props.children as [
+        string,
+        { props: { style: { fontSize: number }; children: string } },
+      ];
+      expect(francs).toBe("18");
+      expect(cents.props.children).toBe(`${separator}60`);
+      expect(cents.props.style.fontSize).toBeLessThan(
+        StyleSheet.flatten(field.props.style).fontSize,
+      );
+    },
+  );
 
   it("holds the refusal back while a decimal under one is on its way", async () => {
     const { view } = await renderField({

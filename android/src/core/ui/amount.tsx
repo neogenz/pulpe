@@ -56,8 +56,8 @@ interface AmountProps {
 }
 
 /**
- * An amount, in one of three voices, with tabular figures and its financial
- * accent already applied. `style` is for layout — a margin, an alignment — and
+ * An amount, in one of three voices, with its financial accent already applied.
+ * `style` is for layout — a margin, an alignment — and
  * not for taking the typography back.
  */
 export function Amount({

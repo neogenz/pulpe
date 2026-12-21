@@ -21,6 +21,16 @@ it("sets the whole part large and the cents smaller", async () => {
   expect(view.getByText("CHF")).toBeOnTheScreen();
 });
 
+it("sets the cents smaller in euros too, written after a comma", async () => {
+  const view = await render(<HeroAmount value={1357.2} currency="EUR" />);
+
+  expect(
+    StyleSheet.flatten(view.getByText(",20").props.style).fontSize,
+  ).toBeLessThan(
+    StyleSheet.flatten(view.getByText(/357/).props.style).fontSize,
+  );
+});
+
 it("draws the cents of the Accueil figure in the secondary ink, and the month's in the figure's", async () => {
   const home = await render(
     <HeroAmount value={1357.2} currency="CHF" size="home" />,

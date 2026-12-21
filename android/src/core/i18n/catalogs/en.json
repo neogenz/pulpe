@@ -1071,7 +1071,6 @@
         "separatedChoose": "Choose"
       },
       "compare": {
-        "stepLabel": "Step 2 of 2",
         "less": "Your accounts hold %{amount} less than Pulpe",
         "more": "Your accounts hold %{amount} more than Pulpe",
         "matched": "Same on both sides",
@@ -1244,7 +1243,6 @@
       },
       "nothing": "Nothing to show here.",
       "noMatch": "No movement matches.",
-      "unplanned": "Outside planned items",
       "saving": "Savings",
       "added": "Movement added"
     },

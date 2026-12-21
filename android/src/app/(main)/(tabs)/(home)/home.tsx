@@ -563,9 +563,8 @@ export default function HomeScreen() {
           </View>
         </ScrollView>
 
-        {/* Recording an operation is what the app is opened for, so it is the
-          one FAB that names itself. Hidden while a sheet is up, where it would
-          sit over the form it just opened. */}
+        {/* Hidden while a sheet is up, where it would sit over the form it just
+          opened. */}
         {!isAddVisible &&
           !isCalculationVisible &&
           !isRecapOpen &&

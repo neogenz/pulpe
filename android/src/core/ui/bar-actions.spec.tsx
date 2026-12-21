@@ -31,6 +31,16 @@ it("flips the amounts from the bar and says what the next press does", async () 
   expect(view.getByLabelText("home.hero.showAmounts")).toBeTruthy();
 });
 
+it("keeps the eye's disc round at its 48 dp size", async () => {
+  const view = await wrap(<AmountsToggleAction />);
+
+  expect(view.getByTestId("home-amounts-toggle-container")).toHaveStyle({
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  });
+});
+
 it("shows the initial of the first name in the account disc", async () => {
   const onPress = jest.fn();
   mockSession.user = { user_metadata: { firstName: "maxime dupont" } };

@@ -74,7 +74,7 @@ function heroFigure(
   echo: number,
   centsScale: number,
 ) {
-  const point = text.indexOf(".");
+  const point = text.search(/[.,]/);
   return (
     <NativeText>
       {point === -1 ? text : text.slice(0, point)}
