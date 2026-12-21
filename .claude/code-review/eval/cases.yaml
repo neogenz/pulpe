@@ -91,3 +91,19 @@ cases:
     head: afa857c0abb9f2df378c1470ae2d261de0325d94
     expected_findings: []
     source: healthy control for pr-373
+
+  - name: pr-1012
+    base: a2a08ab6d008f8f4faf7b129e067073969102172
+    head: a1a21e3ffff53be8196bd3255764ae28c600b1c8
+    expected_findings:
+      - file: frontend/projects/webapp/src/app/feature/net-worth/components/transfer-form-dialog.ts
+        line: 203
+        severity: important
+        summary: "The swap button is only disabled when « De » or « Vers » is empty. When editing a transfer whose stored « Vers » account has since been archived, « Vers » still lists it as the stored choice, but « De » never offers an archived account. Swapping puts it in « De », the form can still be submitted, and the backend refuses the save with « this transfer account cannot be chosen ». The iOS and Android sheets enable the swap on the same condition."
+        failure_scenario: "A user edits a 200 CHF transfer from « Compte courant » to « Ancien compte », which was archived last month. They tap the swap button, then save: the server refuses and the edit is not saved."
+    source: "PUL-409, fixed in commit 6a6fcd04b"
+  - name: pr-763
+    base: d5e76cc22118e107bb7ed1cb45f46ad8271ce745
+    head: 24886e92d356ea2c6ab1dc8676e846733504cc1d
+    expected_findings: []
+    source: healthy control for pr-1012
