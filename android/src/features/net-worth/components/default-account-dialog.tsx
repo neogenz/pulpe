@@ -51,7 +51,7 @@ export function DefaultAccountDialog({
   );
 }
 
-/** Decorative: the sentence below says the same thing. */
+/** Decorative: the sentence above says the same thing. */
 function MiniWindow({ name }: { name: string }) {
   const { t } = useTranslation();
   const theme = useTheme();

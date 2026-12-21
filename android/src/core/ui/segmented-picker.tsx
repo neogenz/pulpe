@@ -127,8 +127,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.full,
   },
   stackedTrack: { flexDirection: "column", borderRadius: RADIUS.card },
+  // Each segment starts from its own label: equal shares would shrink « Chaque mois » beside « Une fois ».
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: TOUCH_TARGET - SPACING.sm,
     alignItems: "center",
     justifyContent: "center",
@@ -138,7 +140,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   stackedSegment: {
-    flex: 0,
+    flexGrow: 0,
     minHeight: TOUCH_TARGET,
     borderRadius: RADIUS.card - SPACING.xs,
   },

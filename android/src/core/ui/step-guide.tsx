@@ -278,7 +278,6 @@ export function useStepGuide({
         <StepDots count={count} current={step} label={stepLabel(step)} />
         <ActionButton
           onPress={() => (step + 1 < count ? move(step + 1) : onComplete())}
-          contentStyle={styles.buttonContent}
           testID={primaryTestID}
         >
           {primaryLabel(step)}

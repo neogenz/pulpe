@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency } from "pulpe-shared";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Pressable,
@@ -109,6 +109,8 @@ export function ReconcileCompareStep({
   const stacks = useStacksAmounts();
   const heading = useRef<View>(null);
   const rows = useRef<(View | null)[]>([]);
+  // Only a tap here draws its tick: a list shown again (back from the guide) has them already.
+  const [tapped, setTapped] = useState<ReadonlySet<string>>(new Set());
   // Where TalkBack goes once the button that was pressed has left: the title, or the first row it added.
   const refocusOn = useRef<"title" | { rowId: string } | null>(null);
   const muted = { color: theme.colors.onSurfaceVariant };
@@ -360,7 +362,10 @@ export function ReconcileCompareStep({
                   ref={(node) => {
                     rows.current[index] = node;
                   }}
-                  onPress={() => onCheck(row, index)}
+                  onPress={() => {
+                    setTapped((current) => new Set(current).add(row.id));
+                    onCheck(row, index);
+                  }}
                   disabled={isBusy}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: isChecked, disabled: isBusy }}
@@ -370,7 +375,7 @@ export function ReconcileCompareStep({
                 >
                   <View style={styles.suggestionMark}>
                     {isChecked ? (
-                      <HandTick isTraced />
+                      <HandTick isTraced={tapped.has(row.id)} />
                     ) : (
                       <View
                         style={[styles.ring, { borderColor: v2.pointRing }]}

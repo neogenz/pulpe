@@ -36,7 +36,12 @@ it("extends each segment's touch area into the track padding", async () => {
   );
   const view = await render(picker("expense"));
   for (const segment of view.getAllByRole("radio")) {
-    expect(segment).toHaveStyle({ minHeight: TOUCH_TARGET - SPACING.sm });
+    expect(segment).toHaveStyle({
+      minHeight: TOUCH_TARGET - SPACING.sm,
+      // Sized from its own label, not an equal share that shrinks the longest.
+      flexGrow: 1,
+      flexShrink: 1,
+    });
     expect(segment.props.hitSlop).toEqual({
       top: SPACING.xs,
       bottom: SPACING.xs,
