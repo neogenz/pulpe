@@ -93,11 +93,11 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
   }
 
   function signInInstead() {
-    // Sign-in is not mounted while a run is active: the run ends first, and the
-    // landing decision opens it. A direct route to it does nothing at all.
+    // Sign-in is not mounted while a run is active, so the run ends first. Then
+    // straight to it: from this group « / » is the pitch, not the landing decision.
     resetOnboarding();
     preferSignIn(email.trim());
-    router.replace("/");
+    router.replace("/sign-in");
   }
 
   return (

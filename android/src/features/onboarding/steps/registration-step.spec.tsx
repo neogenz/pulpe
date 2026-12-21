@@ -59,8 +59,8 @@ const renderStep = () =>
 
 beforeEach(() => jest.clearAllMocks());
 
-// Sign-in is only mounted once no run is active: the run ends before the move,
-// which goes through the landing decision and carries the address.
+// Sign-in is only mounted once no run is active: the run ends before the move
+// (`vault-routing.spec.tsx` drives it on the real router).
 it("offers to sign in when the address already has an account", async () => {
   jest
     .mocked(signUpWithEmail)
@@ -75,7 +75,7 @@ it("offers to sign in when the address already has an account", async () => {
   await fireEvent.press(
     view.getByText("onboarding.registration.signInInstead"),
   );
-  expect(mockReplace).toHaveBeenCalledWith("/");
+  expect(mockReplace).toHaveBeenCalledWith("/sign-in");
   expect(mockResetOnboarding.mock.invocationCallOrder[0]).toBeLessThan(
     mockReplace.mock.invocationCallOrder[0],
   );

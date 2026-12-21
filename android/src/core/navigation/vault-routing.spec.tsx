@@ -1,5 +1,5 @@
 import { API_ERROR_CODES } from "pulpe-shared";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 import { View } from "react-native";
 
@@ -8,6 +8,10 @@ import VaultLayout from "@/app/(vault)/_layout";
 import IndexRoute from "@/app/index";
 import { ApiError } from "@/core/api/api-error";
 import { useSessionStore } from "@/core/auth/session-store";
+import {
+  forgetLandingPreference,
+  preferSignIn,
+} from "@/core/navigation/landing-preference";
 import { queryClient } from "@/core/query/query-client";
 import { lockVault, useVaultStore } from "@/core/vault/vault-store";
 import { useOnboardingStore } from "@/features/onboarding/onboarding-store";
@@ -190,6 +194,26 @@ it("sends a fresh account to setup", async () => {
   await renderRouter(context, { initialUrl: "/" });
 
   expect(await screen.findByTestId("vault-setup")).toBeTruthy();
+});
+
+// What « Me connecter avec cet email » does (`registration-step.tsx`).
+it("leaves a sign-up for sign-in once the run has ended", async () => {
+  useSessionStore.setState({ status: "unauthenticated" });
+  useOnboardingStore.setState({
+    isFlowActive: true,
+    hasCompletedOnboarding: false,
+  });
+  await renderRouter(context, { initialUrl: "/" });
+  expect(await screen.findByTestId("onboarding")).toBeTruthy();
+
+  await act(async () => {
+    useOnboardingStore.setState({ isFlowActive: false });
+    preferSignIn("camille@example.org");
+    router.replace("/sign-in");
+  });
+
+  expect(await screen.findByTestId("sign-in")).toBeTruthy();
+  forgetLandingPreference();
 });
 
 it("comes back to the home once the vault is unlocked again", async () => {
