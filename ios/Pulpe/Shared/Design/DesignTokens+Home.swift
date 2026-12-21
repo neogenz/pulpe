@@ -40,6 +40,10 @@ extension DesignTokens {
         /// (V2 `Accueil-debut`); under and to the left mirrors the width.
         static let todayNoteAbove = CGSize(width: 20, height: -2)
         static let todayNoteBelow = CGSize(width: 5, height: 29)
+        /// Past this share of the period, the words no longer fit to the right of the dot.
+        static let todayNoteLateRatio = 0.7
+        /// Then they end where the end date does, high enough to clear it and the stroke coming down.
+        static let todayNoteLate = CGSize(width: -dateInset, height: -40)
         /// Below this room under where the dotted stroke lands, the end date goes above it.
         static let dateRoom: CGFloat = 24
         static let dateLift: CGFloat = 16

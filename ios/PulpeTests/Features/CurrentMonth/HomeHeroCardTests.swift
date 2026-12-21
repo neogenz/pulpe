@@ -175,13 +175,22 @@ struct HomeHeroCardTests {
 
     @MainActor
     @Test func todayNote_goesWhereTheStrokesLeaveItRoom() {
-        let domain = 0.0 ... 100.0
+        func note(day: Int, balance: Decimal) -> HomeHeroCard.TodayNote {
+            HomeHeroCard.todayNote(
+                for: .init(day: day, balance: balance), in: 0.0 ... 100.0, today: day, totalDays: 30
+            )
+        }
         // Mid-plot: above and to the right, as on the board.
-        #expect(HomeHeroCard.todayNote(for: .init(day: 10, balance: 50), in: domain, today: 10) == .above)
+        #expect(note(day: 10, balance: 50) == .above)
+        // The last days: over the dot, or the words would leave the screen.
+        #expect(note(day: 21, balance: 50) == .above)
+        #expect(note(day: 22, balance: 50) == .aboveLate)
+        #expect(note(day: 30, balance: 0) == .aboveLate)
         // Near the top mid-month: under the dot, left of the dotted stroke that leaves rightwards.
-        #expect(HomeHeroCard.todayNote(for: .init(day: 10, balance: 95), in: domain, today: 10) == .belowLeft)
+        #expect(note(day: 10, balance: 95) == .belowLeft)
+        #expect(note(day: 27, balance: 95) == .belowLeft)
         // Day 1, the dot on the plot's leading edge: under it and to its right.
-        #expect(HomeHeroCard.todayNote(for: .init(day: 1, balance: 95), in: domain, today: 1) == .belowRight)
+        #expect(note(day: 1, balance: 95) == .belowRight)
     }
 
     @Test func onPlanSentence_highlightsOnlyItsVerdictInEveryLanguage() {

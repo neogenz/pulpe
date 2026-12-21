@@ -57,7 +57,9 @@ extension HomeHeroCard {
                 }
 
                 if let current = trajectory.real.last {
-                    let note = Self.todayNote(for: current, in: yDomain, today: trajectory.today)
+                    let note = Self.todayNote(
+                        for: current, in: yDomain, today: trajectory.today, totalDays: trajectory.totalDays
+                    )
                     PointMark(
                         x: .value("Aujourd’hui", current.day),
                         y: .value("Réel", Self.decimalValue(current.balance))
@@ -178,13 +180,15 @@ extension HomeHeroCard {
     /// Where « aujourd'hui » is written. Up and to the right of the dot (V2 `Main`), unless the
     /// dot sits near the top of the plot, where there is no room: then under it, to its left so
     /// the dotted stroke leaving to the right never crosses it, or to its right on day 1, where
-    /// the dot is on the plot's leading edge (V2 `Accueil-debut`).
+    /// the dot is on the plot's leading edge (V2 `Accueil-debut`). The last days leave no room to
+    /// the right: the words go over the dot, inside the trailing edge.
     enum TodayNote: Equatable {
-        case above, belowLeft, belowRight
+        case above, aboveLate, belowLeft, belowRight
 
         var position: AnnotationPosition {
             switch self {
             case .above: .topTrailing
+            case .aboveLate: .top
             case .belowLeft: .bottomLeading
             case .belowRight: .bottomTrailing
             }
@@ -193,6 +197,7 @@ extension HomeHeroCard {
         var alignment: Alignment {
             switch self {
             case .above: .bottomLeading
+            case .aboveLate: .bottom
             case .belowLeft: .topTrailing
             case .belowRight: .topLeading
             }
@@ -202,6 +207,7 @@ extension HomeHeroCard {
             let below = DesignTokens.HomeChart.todayNoteBelow
             return switch self {
             case .above: DesignTokens.HomeChart.todayNoteAbove
+            case .aboveLate: DesignTokens.HomeChart.todayNoteLate
             case .belowLeft: CGSize(width: -below.width, height: below.height)
             case .belowRight: below
             }
@@ -211,9 +217,13 @@ extension HomeHeroCard {
     static func todayNote(
         for point: BudgetFormulas.BalanceTrajectory.Point,
         in domain: ClosedRange<Double>,
-        today: Int
+        today: Int,
+        totalDays: Int
     ) -> TodayNote {
-        guard writesTodayBelow(point, in: domain) else { return .above }
+        guard writesTodayBelow(point, in: domain) else {
+            let isLate = Double(today) > Double(totalDays) * DesignTokens.HomeChart.todayNoteLateRatio
+            return isLate ? .aboveLate : .above
+        }
         return today > 1 ? .belowLeft : .belowRight
     }
 
