@@ -3,22 +3,29 @@ import {
   CURRENCY_METADATA,
   type SupportedCurrency,
 } from "pulpe-shared";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
-import { useReducedMotion } from "react-native-reanimated";
+import { Button, Icon, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
-import { Card } from "@/core/ui/card";
+import { Amount } from "@/core/ui/amount";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { StateChip } from "@/core/ui/state-chip";
-import { StepDots } from "@/core/ui/step-dots";
-import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import {
+  Beat,
+  SAMPLE_MAX_FONT_SCALE,
+  SampleText,
+  sceneDuration,
+  useReached,
+  useStepGuide,
+} from "@/core/ui/step-guide";
+import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
-import { countAt } from "../net-worth-intro";
 import {
   guideAction,
+  SEPARATED_GUIDE_LAST_BEATS,
   SEPARATED_GUIDE_SAMPLE,
   SEPARATED_GUIDE_STEPS,
   separatedGuideFigures,
@@ -35,13 +42,12 @@ interface SeparatedGuideSheetProps {
 
 const SAMPLE = SEPARATED_GUIDE_SAMPLE;
 const FIGURES = separatedGuideFigures(SAMPLE);
-const COUNT_MS = 900;
 const BASE = "netWorth.separatedGuide";
 
 /**
- * « Séparé du budget » explainer: three scenes, each an example card above one
- * sentence, the scene's title in the sheet's header. « Passer », the back
- * action and the scrim all end it as skipped.
+ * « Séparé du budget » explainer: three scenes on the shared guide frame, each
+ * an example above a title and one sentence. « Passer », the back action and
+ * the scrim all end it as skipped.
  */
 export function SeparatedGuideSheet({
   source,
@@ -49,11 +55,9 @@ export function SeparatedGuideSheet({
   onFinish,
 }: SeparatedGuideSheetProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const ground = useV2Colors().sunk;
   const [index, setIndex] = useState(0);
   const isFinished = useRef(false);
-  const step = SEPARATED_GUIDE_STEPS[index];
-  const action = guideAction(index);
 
   useEffect(() => {
     isFinished.current = false;
@@ -86,67 +90,54 @@ export function SeparatedGuideSheet({
       maximumFractionDigits: 0,
     }).format(value);
 
+  const guide = useStepGuide({
+    step: index,
+    onStepChange: setIndex,
+    count: SEPARATED_GUIDE_STEPS.length,
+    sceneDurationMs: (step) => sceneDuration(SEPARATED_GUIDE_LAST_BEATS[step]),
+    title: (step) => t(`${BASE}.scenes.${SEPARATED_GUIDE_STEPS[step]}.title`),
+    message: (step) =>
+      t(`${BASE}.scenes.${SEPARATED_GUIDE_STEPS[step]}.body`, {
+        rent: figure(SAMPLE.rent),
+        share: figure(SAMPLE.share),
+      }),
+    caption: (step) => sceneLabel(SEPARATED_GUIDE_STEPS[step], figure, t),
+    stepLabel: (step) =>
+      t(`${BASE}.stepOf`, {
+        current: step + 1,
+        total: SEPARATED_GUIDE_STEPS.length,
+      }),
+    primaryLabel: (step) => t(`${BASE}.${guideAction(step)}`),
+    primaryTestID: "separated-guide-primary",
+    onComplete: () => finish(true),
+    exit: (
+      <Button
+        mode="text"
+        onPress={() => finish(false)}
+        contentStyle={styles.buttonContent}
+        testID="separated-guide-skip"
+      >
+        {t(`${BASE}.skip`)}
+      </Button>
+    ),
+    scene: (step) => (
+      <Scene step={SEPARATED_GUIDE_STEPS[step]} figure={figure} />
+    ),
+    sceneBackground: ground,
+  });
+
   return (
     <FormModal
       isVisible
       holdsHeight
-      title={t(`${BASE}.scenes.${step}.title`)}
+      hasBodyHeading
       onDismiss={() => finish(false)}
       showsCloseButton={false}
-      headerAction={
-        <Button
-          mode="text"
-          onPress={() => finish(false)}
-          contentStyle={styles.buttonContent}
-          testID="separated-guide-skip"
-        >
-          {t(`${BASE}.skip`)}
-        </Button>
-      }
-      footer={
-        <View style={styles.footer}>
-          <StepDots
-            count={SEPARATED_GUIDE_STEPS.length}
-            current={index}
-            label={t(`${BASE}.stepOf`, {
-              current: index + 1,
-              total: SEPARATED_GUIDE_STEPS.length,
-            })}
-          />
-          <Button
-            mode="contained"
-            onPress={() =>
-              action === "next" ? setIndex(index + 1) : finish(true)
-            }
-            contentStyle={styles.buttonContent}
-            testID="separated-guide-primary"
-          >
-            {t(`${BASE}.${action}`)}
-          </Button>
-        </View>
-      }
+      page={index}
+      headerAction={guide.headerAction}
+      footer={<View style={styles.footer}>{guide.footer}</View>}
     >
-      {/* Keyed by scene: a new scene mounts fresh and counts again. */}
-      <Card
-        key={step}
-        mode="contained"
-        style={styles.scene}
-        accessible
-        accessibilityLabel={sceneLabel(step, figure, t)}
-      >
-        <Card.Content style={styles.sceneContent}>
-          <Scene step={step} figure={figure} />
-        </Card.Content>
-      </Card>
-      <Text
-        variant="bodyLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t(`${BASE}.scenes.${step}.body`, {
-          rent: figure(SAMPLE.rent),
-          share: figure(SAMPLE.share),
-        })}
-      </Text>
+      {guide.body}
     </FormModal>
   );
 }
@@ -170,61 +161,48 @@ function sceneLabel(step: SeparatedGuideStep, figure: Figure, t: Translate) {
   });
 }
 
-/** A number rolling from `from` to `to`; Reduce Motion shows `to` at once. */
-function useCountUp(from: number, to: number) {
-  const isReduced = useReducedMotion();
-  const [value, setValue] = useState(isReduced ? to : from);
-  useEffect(() => {
-    if (isReduced) return;
-    let frame = 0;
-    let start: number | undefined;
-    const tick = (now: number) => {
-      start ??= now;
-      const progress = (now - start) / COUNT_MS;
-      setValue(countAt(from, to, progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [from, to, isReduced]);
-  return value;
-}
-
-/** A line of the example: its figure rolls from `from` to `to` when they differ. */
-function Line({
+/** A labelled figure card; once its beat is reached it shows `to`, replacing `from` in place. */
+function FigureCard({
   label,
-  badge,
   from,
   to,
+  beat,
   figure,
+  isSeparated = false,
+  children,
 }: {
   label: string;
-  badge?: string;
   from: number;
   to: number;
+  beat: number;
   figure: Figure;
+  isSeparated?: boolean;
+  children?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
-  const value = useCountUp(from, to);
+  const value = useReached(beat) ? to : from;
   return (
-    <View style={styles.line}>
+    <View
+      style={[styles.figureCard, { backgroundColor: theme.colors.surface }]}
+    >
       <View style={styles.labels}>
-        <Text variant="bodyLarge">{label}</Text>
-        {badge !== undefined && (
-          <StateChip tint={theme.colors.primary}>{badge}</StateChip>
+        <SampleText
+          variant="bodySmall"
+          style={[styles.shrink, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {label}
+        </SampleText>
+        {isSeparated && (
+          <StateChip tint={theme.colors.primary}>
+            {t("netWorth.account.separatedBadge")}
+          </StateChip>
         )}
       </View>
-      {from !== to && (
-        <Text
-          variant="bodyMedium"
-          style={[styles.figure, { color: theme.colors.onSurfaceVariant }]}
-        >
-          {`${figure(from)} →`}
-        </Text>
-      )}
-      <Text variant="titleMedium" style={styles.figure}>
+      <Amount size="row" maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}>
         {figure(value)}
-      </Text>
+      </Amount>
+      {children}
     </View>
   );
 }
@@ -232,73 +210,105 @@ function Line({
 function Scene({ step, figure }: { step: SeparatedGuideStep; figure: Figure }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const v2 = useV2Colors();
   const available = t("home.hero.eyebrow");
   const account = t(`${BASE}.sample.account`);
-  const badge = t("netWorth.account.separatedBadge");
-  const note = (text: string) => (
-    <Text
-      variant="labelMedium"
-      style={{ color: theme.colors.onSurfaceVariant }}
-    >
-      {text}
-    </Text>
-  );
 
   if (step === "separate") {
     return (
       <>
-        <Line
+        <FigureCard
           label={available}
           from={SAMPLE.available}
           to={SAMPLE.available}
+          beat={0}
           figure={figure}
         />
-        <Line
-          label={account}
-          badge={badge}
-          from={SAMPLE.account}
-          to={SAMPLE.account}
-          figure={figure}
-        />
+        <Beat at={1}>
+          <FigureCard
+            label={account}
+            from={SAMPLE.account}
+            to={SAMPLE.account}
+            beat={1}
+            figure={figure}
+            isSeparated
+          />
+        </Beat>
       </>
     );
   }
   if (step === "spend") {
     return (
       <>
-        <Line
+        <FigureCard
           label={available}
           from={SAMPLE.available}
           to={SAMPLE.available}
+          beat={0}
           figure={figure}
-        />
-        {note(t("budgets.impact.neutral"))}
-        <Line
+        >
+          <Beat at={6}>
+            <SampleText variant="bodyLarge" style={{ color: v2.accentInk }}>
+              {t("budgets.impact.neutral")}
+            </SampleText>
+          </Beat>
+        </FigureCard>
+        <FigureCard
           label={account}
-          badge={badge}
           from={SAMPLE.account}
           to={FIGURES.accountAfterRent}
+          beat={4}
           figure={figure}
-        />
-        {note(`${t(`${BASE}.sample.rent`)} ${figure(SAMPLE.rent)}`)}
+          isSeparated
+        >
+          <Beat at={2}>
+            <View
+              style={[
+                styles.rent,
+                { borderTopColor: theme.colors.outlineVariant },
+              ]}
+            >
+              <Icon
+                source="home-outline"
+                size={ICON_SIZE.sm}
+                color={theme.colors.onSurfaceVariant}
+              />
+              <SampleText variant="bodyLarge" style={styles.shrink}>
+                {t(`${BASE}.sample.rent`)}
+              </SampleText>
+              <SampleText variant="bodyLarge" style={styles.digits}>
+                {`−${figure(SAMPLE.rent)}`}
+              </SampleText>
+            </View>
+          </Beat>
+        </FigureCard>
       </>
     );
   }
   return (
     <>
-      {note(`${t(`${BASE}.sample.share`)} ${figure(SAMPLE.share)}`)}
-      <Line
+      <FigureCard
         label={available}
         from={SAMPLE.available}
         to={FIGURES.availableAfterShare}
+        beat={3}
         figure={figure}
       />
-      <Line
+      <Beat at={1} style={styles.center}>
+        <View style={[styles.pill, { backgroundColor: v2.accentWash }]}>
+          <SampleText variant="labelLarge" style={{ color: v2.accentInk }}>
+            {`${t(`${BASE}.sample.share`)} ${figure(SAMPLE.share)}`}
+          </SampleText>
+          <Icon source="arrow-down" size={ICON_SIZE.sm} color={v2.accentInk} />
+        </View>
+      </Beat>
+      <FigureCard
         label={account}
-        badge={badge}
         from={FIGURES.accountAfterRent}
         to={FIGURES.accountAfterShare}
+        beat={5}
         figure={figure}
+        isSeparated
       />
     </>
   );
@@ -306,10 +316,29 @@ function Scene({ step, figure }: { step: SeparatedGuideStep; figure: Figure }) {
 
 const styles = StyleSheet.create({
   footer: { gap: SPACING.md },
-  scene: { borderRadius: RADIUS.md },
-  sceneContent: { gap: SPACING.sm },
-  line: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  labels: { flex: 1, gap: SPACING.xs },
-  figure: { fontVariant: ["tabular-nums"] },
+  figureCard: {
+    borderRadius: RADIUS.card,
+    padding: SPACING.md,
+    gap: SPACING.xs,
+  },
+  labels: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  shrink: { flexShrink: 1 },
+  digits: { fontVariant: ["tabular-nums"] },
+  rent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: SPACING.sm,
+  },
+  center: { alignItems: "center" },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
   buttonContent: { minHeight: TOUCH_TARGET },
 });

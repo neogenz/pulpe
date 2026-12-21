@@ -72,6 +72,10 @@ import {
   type BudgetDetailOverlaysHandle,
 } from "@/features/budget-details/components/budget-detail-overlays";
 import { monthOf } from "@/features/budget-details/month-impact";
+import { linkedCounterpart } from "@/features/budget-details/linked-counterpart";
+import { useNetWorth } from "@/features/net-worth/net-worth-queries";
+import { useFeatureFlag } from "@/core/observability/feature-flags";
+import { FEATURE_FLAGS } from "pulpe-shared";
 import { BudgetLineRow } from "@/features/budget-details/components/budget-line-row";
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
@@ -287,6 +291,7 @@ export default function BudgetDetailScreen() {
           : null,
   );
   const tags = useTags();
+  const linkedAssets = useNetWorth(useFeatureFlag(FEATURE_FLAGS.NET_WORTH));
   const payDayOfMonth = settings.data?.payDayOfMonth ?? null;
   // A month that has not started reads as a projection: nothing to point, nothing over.
   const progress =
@@ -706,6 +711,10 @@ export default function BudgetDetailScreen() {
                 tagSummary={tagSummary(
                   row.item.line.tagIds ?? [],
                   tags.data ?? [],
+                )}
+                counterpart={linkedCounterpart(
+                  row.item.line,
+                  linkedAssets.data?.assets ?? [],
                 )}
                 onPress={() => {
                   dismissTip("gestures");

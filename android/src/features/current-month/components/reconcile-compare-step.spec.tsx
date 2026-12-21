@@ -92,6 +92,7 @@ function renderStep(
     onCheck: jest.fn(),
     onRemoveOwe: jest.fn(),
     onViewOthers: jest.fn(),
+    isShowingOthers: false,
     onAddOwe: jest.fn(),
     ...overrides,
   };
@@ -121,6 +122,7 @@ it("lists the happy path's suggestions in order, each with where it comes from",
   await fireEvent.press(rows[1]);
   expect(props.onCheck).toHaveBeenCalledWith(
     expect.objectContaining({ id: "t-essence", source: "transaction" }),
+    1,
   );
 });
 
@@ -192,25 +194,59 @@ it("strikes the old figure through and shows what was found after a partial chec
   );
 });
 
-it("hands the focus to the next suggestion once a check settles", async () => {
+it("keeps a checked row in its place, announced as checked, and takes no focus away from it", async () => {
   const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
   const comparison = buildComparison(happyPath);
   const { props, view: pending } = renderStep(comparison);
   const view = await pending;
   await fireEvent.press(view.getAllByTestId("reconcile-suggestion")[1]);
+  const touched = buildComparison({
+    ...happyPath,
+    transactions: [{ ...essence, checkedAt: STAMP }],
+    touched: [{ row: comparison.suggestions[1], index: 1, isChecked: true }],
+    onList: true,
+  });
   await view.rerender(
-    <ReconcileCompareStep {...props} checkingId="t-essence" />,
+    <ReconcileCompareStep
+      {...props}
+      comparison={touched}
+      checkingId="t-essence"
+    />,
   );
   focus.mockClear();
 
-  await view.rerender(<ReconcileCompareStep {...props} checkingId={null} />);
+  await view.rerender(
+    <ReconcileCompareStep {...props} comparison={touched} checkingId={null} />,
+  );
 
-  // The second row again: the same place, here still Essence, not the title.
-  expect(focus).toHaveBeenCalledTimes(1);
-  expect(focus.mock.calls[0][0]).toMatchObject({
-    props: { testID: "reconcile-suggestion" },
-  });
+  const rows = view.getAllByTestId("reconcile-suggestion");
+  expect(rows).toHaveLength(2);
+  expect(rows[1]).toHaveTextContent(/Essence/);
+  expect(rows[1]).toHaveProp(
+    "accessibilityState",
+    expect.objectContaining({ checked: true }),
+  );
+  // The row stays under TalkBack's finger: no jump to another row.
+  expect(focus).not.toHaveBeenCalled();
   focus.mockRestore();
+});
+
+it("drops the lead once the gap is closed on the list, and once the others are listed", async () => {
+  const comparison = buildComparison(happyPath);
+  const closed = buildComparison({
+    ...happyPath,
+    realizedBalance: 950,
+    transactions: [{ ...essence, checkedAt: STAMP }],
+    touched: [{ row: comparison.suggestions[1], index: 1, isChecked: true }],
+    onList: true,
+  });
+  expect(closed.gap).toBe(0);
+  expect(closed.screen).toBe("suggestions");
+  const atZero = await renderStep(closed).view;
+  expect(atZero.queryByText("home.reconcile.compare.leadExpense")).toBeNull();
+
+  const others = await renderStep(comparison, { isShowingOthers: true }).view;
+  expect(others.queryByText("home.reconcile.compare.leadExpense")).toBeNull();
 });
 
 it("masks the amounts alone, the words and the screen reader's « instead of » included", async () => {
@@ -334,6 +370,7 @@ describe("a saving among the suggestions", () => {
         onDismiss={jest.fn()}
         onRecord={jest.fn()}
         onShowReasons={jest.fn()}
+        hasTouched={false}
       />,
     );
   }
@@ -355,6 +392,26 @@ describe("a saving among the suggestions", () => {
   it("keeps the card's lead with a « Je dois » row", async () => {
     const view = await renderStep(withSaving, { hasOwe: true }).view;
     expect(view.getByText("home.reconcile.compare.leadCard")).toBeTruthy();
+  });
+
+  it("keeps « Aucune dépense ne correspond » when the saving comes from « Voir les autres », as on the web", async () => {
+    const pilier: BudgetLine = {
+      ...vacances,
+      id: "l-pilier",
+      name: "3e pilier",
+      amount: 5000,
+    };
+    const input = { ...happyPath, budgetLines: [assurance, pilier] };
+    expect(buildComparison(input).others.map(({ id }) => id)).toContain(
+      "l-pilier",
+    );
+    const shown = buildComparison({ ...input, showOthers: true });
+    expect(shown.suggestions.map(({ id }) => id)).toContain("l-pilier");
+
+    const actions = await renderActions(shown);
+    expect(
+      actions.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
   });
 
   it("keeps the expense texts without a saving", async () => {
@@ -525,5 +582,137 @@ describe("the account worth the gap and the earlier rows (PUL-388)", () => {
     expect(view.getByTestId("reconcile-suggestion")).toHaveTextContent(
       /earlierRow:Carreleur\|octobre 2025/,
     );
+  });
+
+  it("keeps an earlier month's row checked while its write is still in flight", async () => {
+    const earlier = (checkedAt: string | null, touched = {}) =>
+      buildComparison({
+        ...touched,
+        ...happyPath,
+        budgetLines: [],
+        transactions: [],
+        realizedBalance: 5000,
+        onAccountsCents: 2_200_000,
+        chosen: [dupont],
+        offered: [dupont],
+        earlier: {
+          months: [
+            {
+              budgetId: "00000000-0000-4000-8000-0000000000b0",
+              month: 10,
+              year: 2025,
+              separatedAccounts: [
+                {
+                  accountId: "dupont",
+                  accountName: "",
+                  budgetLines: [],
+                  transactions: [{ ...carreleur, checkedAt }],
+                },
+              ],
+            },
+          ],
+          period: { month: 11, year: 2026 },
+        },
+      });
+    const before = earlier(null);
+    const { props, view: pending } = renderStep(before);
+    const view = await pending;
+    const after = earlier(STAMP, {
+      touched: [{ row: before.suggestions[0], index: 0, isChecked: true }],
+      onList: true,
+    });
+    const checked = (value: boolean) =>
+      expect(view.getByTestId("reconcile-suggestion")).toHaveProp(
+        "accessibilityState",
+        expect.objectContaining({ checked: value }),
+      );
+    checked(false);
+
+    await view.rerender(
+      <ReconcileCompareStep
+        {...props}
+        comparison={after}
+        checkingId="t-carreleur"
+      />,
+    );
+    checked(true);
+    await view.rerender(
+      <ReconcileCompareStep {...props} comparison={after} checkingId={null} />,
+    );
+    checked(true);
+  });
+});
+
+describe("the footer once a row was checked (PUL-398 CA9)", () => {
+  const first = buildComparison(happyPath);
+  const touchedRow = [{ row: first.suggestions[1], index: 1, isChecked: true }];
+  const renderActions = (
+    comparison: ReturnType<typeof buildComparison>,
+    hasTouched: boolean,
+  ) => {
+    const onDismiss = jest.fn();
+    const view = render(
+      <ReconcileCompareActions
+        comparison={comparison}
+        currency="CHF"
+        isBusy={false}
+        isRecordBlocked={false}
+        isRecording={false}
+        onLeave={jest.fn()}
+        onDismiss={onDismiss}
+        onRecord={jest.fn()}
+        onShowReasons={jest.fn()}
+        hasTouched={hasTouched}
+      />,
+    );
+    return { view, onDismiss };
+  };
+
+  it("offers « Continuer » beside « Aucune dépense ne correspond » while a gap remains", async () => {
+    const remaining = buildComparison({
+      ...happyPath,
+      touched: touchedRow,
+      onList: true,
+    });
+    expect(remaining.screen).toBe("suggestions");
+    expect(remaining.gap).not.toBe(0);
+    const { view, onDismiss } = renderActions(remaining, true);
+    const actions = await view;
+
+    expect(
+      actions.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
+    expect(actions.getByText("home.reconcile.compare.leaveAsIs")).toBeTruthy();
+    expect(
+      actions.queryByText("home.reconcile.compare.matchedContinue"),
+    ).toBeNull();
+    await fireEvent.press(actions.getByText("home.reconcile.compare.continue"));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the first buttons before any check, and shows only « C'est bon » at gap zero", async () => {
+    const untouched = await renderActions(first, false).view;
+    expect(untouched.queryByText("home.reconcile.compare.continue")).toBeNull();
+    expect(
+      untouched.getByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeTruthy();
+
+    const closed = await renderActions(
+      buildComparison({
+        ...happyPath,
+        realizedBalance: 950,
+        transactions: [{ ...essence, checkedAt: STAMP }],
+        touched: touchedRow,
+        onList: true,
+      }),
+      true,
+    ).view;
+    expect(
+      closed.getByText("home.reconcile.compare.matchedContinue"),
+    ).toBeTruthy();
+    expect(
+      closed.queryByText("home.reconcile.compare.noExpenseMatches"),
+    ).toBeNull();
+    expect(closed.queryByText("home.reconcile.compare.continue")).toBeNull();
   });
 });

@@ -42,8 +42,6 @@ export const STORAGE_KEYS = {
 
   // Comparer avec mes comptes: the guide opened by itself once on this device
   RECONCILE_GUIDE_SEEN: 'pulpe-reconcile-guide-seen',
-  // Comparer avec mes comptes: the « no longer changes your accounts' values » notice was decided once on this device
-  RECONCILE_VALUES_NOTICE_SEEN: 'pulpe-reconcile-values-notice-seen',
   // Comparer avec mes comptes: names and sides of the free rows, never amounts
   RECONCILE_FREE_ACCOUNTS: 'pulpe-reconcile-free-accounts',
 

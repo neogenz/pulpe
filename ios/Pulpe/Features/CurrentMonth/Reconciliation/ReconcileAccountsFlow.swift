@@ -161,11 +161,14 @@ final class ReconcileAccountsFlow {
         step = .comparison
         isDismissed = false
         beforeChecks = nil
-        checkedSuggestions = []
+        touched = []
+        onList = false
+        isShowingOthers = false
     }
 
     func editAccounts() {
         step = .accounts
+        onList = false
     }
 
     /// « Ajouter ce que je dois » on step 2: back to the balances with a new « Je dois » row whose
@@ -188,10 +191,6 @@ final class ReconcileAccountsFlow {
 
     var linksToNetWorth: Bool { ownAccounts != nil }
 
-    /// Whether an account read at opening was already followed; `nil` when none was read. The opening
-    /// snapshot: finishing writes the follow plan to the store, never to this list.
-    var followedBefore: Bool? { ownAccounts.map { $0.contains(where: \.inPulpe) } }
-
     /// The item behind a row, whose side is fixed and whose last value is shown as its hint.
     func asset(id: AccountReconciliation.Account.ID) -> Asset? {
         guard let assetId = assetIds[id] else { return nil }
@@ -203,14 +202,6 @@ final class ReconcileAccountsFlow {
     func addableAssets(excluding fedAssetIds: Set<String>) -> [Asset] {
         let taken = Set(assetIds.values).union(fedAssetIds)
         return (ownAccounts ?? []).filter { !taken.contains($0.id) }
-    }
-
-    /// The free rows to remember for next time: names and sides.
-    var freeAccountEntries: [ReconcileFreeAccountsStore.Entry] {
-        accounts.filter { assetIds[$0.id] == nil }.compactMap {
-            let name = String($0.label.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-            return name.isEmpty ? nil : .init(name: name, isOwed: $0.isOwed)
-        }
     }
 
     var linkPlan: LinkPlan {
@@ -262,6 +253,7 @@ final class ReconcileAccountsFlow {
     func take(id: String, reloadSeparated: () async -> [Asset]?) async {
         guard !isBusy else { return }
         manualChoice[id] = true
+        onList = false
         await reloadSeparatedValues(using: reloadSeparated)
     }
 
@@ -284,38 +276,23 @@ final class ReconcileAccountsFlow {
     }
 
     private(set) var beforeChecks: BeforeChecks?
-    /// Checked in this comparison: the « Voir les autres » list keeps their check.
-    private(set) var checkedSuggestions: [Suggestion] = []
+    /// Rows tapped in this comparison, each with the place it held at its first tap.
+    private(set) var touched: [Touched] = []
+    /// The place the tapped row held in the list, kept if this tap is its first.
+    private(set) var pendingIndex = 0
+    /// A row was checked or unchecked: only a button leaves the list from then on.
+    private(set) var onList = false
+    /// « Voir les autres » was tapped: the rest of the month's items to check join the suggestions.
+    private(set) var isShowingOthers = false
 
-    /// The tap: the circle fills before the request leaves, so from here nothing may end the
+    func showOthers() { isShowingOthers = true }
+
+    /// The tap, on the row at `index`: the circle fills before the request leaves, so from here nothing may end the
     /// comparison. `false` while the flow is busy or the comparison is completed.
-    func beginCheck() -> Bool {
+    func beginCheck(at index: Int = 0) -> Bool {
         guard !isBusy, !isCompleted else { return false }
+        pendingIndex = index
         isChecking = true
-        return true
-    }
-
-    /// Sends the check `beginCheck()` started through the screen that opened me: the month's items move
-    /// the balance the screen already reads. `false` when refused.
-    func check(
-        _ suggestion: Suggestion, realizedBalance: Decimal,
-        reloadSeparated: () async -> [Asset]? = { nil },
-        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
-        using toggle: () async -> Bool
-    ) async -> Bool {
-        guard isChecking else { return false }
-        defer { isChecking = false }
-        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
-        guard await toggle() else { return false }
-        await reloadSeparatedValues(using: reloadSeparated)
-        if suggestion.earlierMonth != nil {
-            forgetEarlier(suggestion.target)
-            await loadEarlier(using: reloadEarlier)
-        }
-        if beforeChecks?.compared == nil {
-            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
-        }
-        checkedSuggestions.append(suggestion)
         return true
     }
 
@@ -342,7 +319,7 @@ final class ReconcileAccountsFlow {
     }
 
     /// A pointed item leaves the list at once, before the read that confirms it.
-    private func forgetEarlier(_ target: Suggestion.Target) {
+    func forgetEarlier(_ target: Suggestion.Target) {
         let pointed: (line: String?, transaction: String?) = switch target {
         case .budgetLine(let line): (line.id, nil)
         case .transaction(let transaction): (nil, transaction.id)
@@ -375,12 +352,14 @@ final class ReconcileAccountsFlow {
 
     func dismissSuggestions() {
         isDismissed = true
+        onList = false
     }
 
     /// « Retirer « Je dois … » »: I check card purchases when the bill is paid, so what I owe leaves
     /// the comparison, as « Retirer » does on each row.
     func removeOwedRows() {
         let totalBefore = totalCents
+        onList = false
         for account in accounts where account.isOwed {
             removeAccount(id: account.id)
         }
@@ -456,22 +435,38 @@ extension ReconcileAccountsFlow {
         return Set(separatedAccounts.map(\.id).filter { manualChoice[$0] ?? held.contains($0) })
     }
 
-    // MARK: - Draft
-
-    /// Everything typed so far, to reopen on after a lock rebuilt the screen.
-    struct Draft: Equatable {
-        let budgetId: String
-        let accounts: [AccountReconciliation.Account]
-        let assetIds: [AccountReconciliation.Account.ID: String]
-        var chosenSeparatedIds: Set<String> = []
-    }
-
-    /// `nil` once finished: a completed reconciliation leaves nothing to reopen.
-    var draft: Draft? {
-        guard !isCompleted else { return nil }
-        return Draft(
-            budgetId: budgetId, accounts: accounts, assetIds: assetIds, chosenSeparatedIds: chosenSeparatedIds
-        )
+    /// Sends the check, or the uncheck of a row already checked, that `beginCheck(at:)` started through the
+    /// screen that opened me: the month's items move the balance the screen already reads. `false` when
+    /// refused, the row back as it was.
+    func check(
+        _ suggestion: Suggestion, checked: Bool = true, realizedBalance: Decimal,
+        reloadSeparated: () async -> [Asset]? = { nil },
+        reloadEarlier: () async -> [EarlierSeparatedMonth]? = { nil },
+        using toggle: () async -> Bool
+    ) async -> Bool {
+        guard isChecking else { return false }
+        defer { isChecking = false }
+        onList = true
+        let comparedBefore = bankBreakdown(realizedBalance: realizedBalance)?.compared ?? realizedBalance
+        let isFirstTouch = !touched.contains { $0.suggestion.id == suggestion.id }
+        if isFirstTouch { touched.append(Touched(suggestion: suggestion, index: pendingIndex, isChecked: !checked)) }
+        guard await toggle() else {
+            // A refused first tap touched nothing: the footer must not read as « a line was checked ».
+            if isFirstTouch { touched.removeAll { $0.suggestion.id == suggestion.id } }
+            return false
+        }
+        if let position = touched.firstIndex(where: { $0.suggestion.id == suggestion.id }) {
+            touched[position].isChecked = checked
+        }
+        await reloadSeparatedValues(using: reloadSeparated)
+        if suggestion.earlierMonth != nil {
+            if checked { forgetEarlier(suggestion.target) }
+            await loadEarlier(using: reloadEarlier)
+        }
+        if beforeChecks?.compared == nil {
+            beforeChecks = BeforeChecks(compared: comparedBefore, realized: beforeChecks?.realized ?? realizedBalance)
+        }
+        return true
     }
 }
 

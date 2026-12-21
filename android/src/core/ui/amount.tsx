@@ -48,6 +48,8 @@ interface AmountProps {
   size: keyof typeof SIZES;
   tone?: Tone;
   numberOfLines?: number;
+  /** Caps how far a large system font grows the amount: for the sample figures of an illustration. */
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<TextStyle>;
 }
 
@@ -61,6 +63,7 @@ export function Amount({
   size,
   tone = "neutral",
   numberOfLines,
+  maxFontSizeMultiplier,
   style,
 }: AmountProps) {
   const theme = useTheme();
@@ -85,6 +88,7 @@ export function Amount({
     <Text
       variant={SIZES[size]}
       numberOfLines={isHero ? 1 : numberOfLines}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       adjustsFontSizeToFit={isHero}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
       style={[TABULAR_DIGITS, { color }, style]}

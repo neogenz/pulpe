@@ -280,6 +280,16 @@ export class BudgetDetailsStore {
   )
     ? injectNetWorthResource()
     : null;
+  // Every account of Mon patrimoine by id: a line names the one it pays into.
+  readonly linkedAssets = computed(
+    () =>
+      new Map(
+        (this.#netWorth?.value()?.assets ?? []).map((asset) => [
+          asset.id,
+          asset,
+        ]),
+      ),
+  );
   readonly #separatedAccountNames = computed<[string, string][]>(() =>
     (this.#netWorth?.value()?.assets ?? [])
       .filter((asset) => asset.separatedFromBudget)

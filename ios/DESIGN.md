@@ -397,8 +397,8 @@ goes through `SegmentedPicker` (`ios/Pulpe/Shared/Components/SegmentedPicker.swi
 free-floating pills, whose unselected options read as bare text and blur into the chip
 families around them.
 
-- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `surface` capsule with a small shadow and ink text, the others ink2. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
-- **Accessibility sizes:** the segments stack one per line in a `CornerRadius.card` track, labels wrap instead of being cut to a third of the width.
+- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `surface` capsule with a small shadow and ink text, the others ink2. A check (`checkmark`) stands before the selected label; its place is kept on every segment so no label moves or shrinks when the choice changes, and it is hidden from VoiceOver, which already reads the `.isSelected` trait. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
+- **Stacking:** the segments stack one per line in a `CornerRadius.card` track, labels wrap, at accessibility sizes and as soon as one label would not fit its equal share of the width at full size. The room decides, not a text size: at the default size the three savings origins of the budget sheet stay side by side inside their card in French and stack in German, whose « Zurückzulegen » has no shorter word, while the years stay side by side at xxxLarge.
 - **Labels are plain `Text`** (emoji allowed — Devise reads `🇨🇭 CHF`).
 - The wrapper adds the optional form-field title (13pt semibold ink2) and `.sensoryFeedback(.selection)`.
 

@@ -93,11 +93,11 @@ function setup(
     realized,
     ledger: signal(null),
     checkItem: vi.fn(),
+    uncheckItem: vi.fn(),
     currency: signal(options.currency ?? 'CHF'),
     budgetId: '99999999-9999-4999-8999-999999999999',
     period: { month: 11, year: 2026 },
     recordAdjustment: vi.fn(),
-    viewItemsToCheck: vi.fn(),
   };
   const openedData = () => {
     const [, config] = dialog.open.mock.calls[0] as [

@@ -15,6 +15,7 @@ struct NetWorthView: View {
     @State private var deletionRequest: Asset?
     @State private var transferTarget: TransferTarget?
     @State private var renameTarget: NetWorthSections.Group?
+    @State private var defaultRequest: DefaultAccountRequest?
     @AppStorage(NetWorthIntroGate.storageKey) private var hasSeenIntro = false
     @State private var introSource: NetWorthIntroSource?
     @State private var opensFormAfterIntro = false
@@ -86,6 +87,9 @@ struct NetWorthView: View {
             case .edit(let asset):
                 AssetFormSheet(asset: asset, currency: baseCurrency, assets: store.netWorth?.assets ?? [])
             }
+        }
+        .sheet(item: $defaultRequest) { request in
+            DefaultAccountSheet(request: request) { confirmDefault(request) }
         }
         .sheet(item: $renameTarget) { RenameAssetTypeSheet(type: $0) }
         .sheet(item: $transferTarget) { TransferFormSheet(target: $0, accounts: store.netWorth?.assets ?? []) }
@@ -261,14 +265,9 @@ struct NetWorthView: View {
             actions: NetWorthAssetActions(
                 open: { appState.pushOnActiveStack(NetWorthDestination.asset(id: asset.id)) },
                 edit: { form = .edit(asset) },
-                toggleArchive: {
-                    run {
-                        try await store.setArchived(id: asset.id, asset.archivedAt == nil)
-                        await userSettingsStore.forceRefresh()
-                    }
-                },
+                toggleArchive: { toggleArchive(asset) },
                 delete: { deletionRequest = asset },
-                toggleDefault: offersDefault(asset) ? { toggleDefault(asset) } : nil,
+                toggleDefault: offersDefault(asset) ? { askDefault(asset) } : nil,
                 transfer: AccountSides.offersTransfer(store.netWorth?.assets ?? [], accountId: asset.id)
                     ? { transferTarget = .new(fromId: asset.id) }
                     : nil
@@ -294,17 +293,6 @@ struct NetWorthView: View {
         )
     }
 
-    private func toggleDefault(_ asset: Asset) {
-        Task {
-            await userSettingsStore.setDefaultAccount(
-                NetWorthDefaultAccount.settingAfterToggle(of: asset, current: userSettingsStore.defaultAccountId)
-            )
-            if let error = userSettingsStore.error {
-                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
-            }
-        }
-    }
-
     private var baseCurrency: SupportedCurrency { store.totals?.baseCurrency ?? .chf }
 
     /// A failed write is told by a toast; the store has already refetched.
@@ -313,6 +301,58 @@ struct NetWorthView: View {
             do { try await operation() } catch {
                 toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
             }
+        }
+    }
+}
+
+// MARK: - Default account and archiving
+
+extension NetWorthView {
+    private func askDefault(_ asset: Asset) {
+        let isDefault = NetWorthDefaultAccount.isDefault(asset, defaultId: userSettingsStore.defaultAccountId)
+        defaultRequest = DefaultAccountRequest(asset: asset, mode: DefaultAccountMode(isDefault: isDefault))
+    }
+
+    private func confirmDefault(_ request: DefaultAccountRequest) {
+        Task {
+            await userSettingsStore.setDefaultAccount(request.mode.setting(for: request.asset))
+            if let error = userSettingsStore.error {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+            }
+        }
+    }
+
+    private func toggleArchive(_ asset: Asset) {
+        guard asset.archivedAt == nil else {
+            run {
+                try await store.setArchived(id: asset.id, false)
+                await userSettingsStore.forceRefresh()
+            }
+            return
+        }
+        let wasDefault = NetWorthDefaultAccount.wasDefault(asset, defaultId: userSettingsStore.defaultAccountId)
+        run {
+            try await store.setArchived(id: asset.id, true)
+            await userSettingsStore.forceRefresh()
+            toastManager.showWithUndo(
+                AppLocale.string("\(asset.name) est dans les archives."),
+                undo: { await undoArchive(asset, wasDefault: wasDefault) },
+                onFinishedWithoutUndo: {},
+                undoAccessibilityLabel: AppLocale.string("Annuler l'archivage")
+            )
+        }
+    }
+
+    private func undoArchive(_ asset: Asset, wasDefault: Bool) async {
+        do {
+            try await NetWorthDefaultAccount.restoreArchived(
+                asset, wasDefault: wasDefault, store: store, settings: userSettingsStore
+            )
+            if let error = userSettingsStore.error {
+                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
+            }
+        } catch {
+            toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
         }
     }
 }

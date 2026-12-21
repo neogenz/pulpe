@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../counterpart-line';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -86,6 +87,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 @Component({
   selector: 'pulpe-budget-detail-panel',
   imports: [
+    CounterpartLine,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -151,6 +153,12 @@ const DETAIL_SEGMENT_COUNT = 12;
                     </span>
                   </button>
                 </div>
+              }
+              @if (envelope.metadata.counterpart; as counterpart) {
+                <pulpe-counterpart-line
+                  class="mt-1 text-label-small max-w-full"
+                  [counterpart]="counterpart"
+                />
               }
               @if (envelope.data.sourceSavingsGoalName; as sourceName) {
                 <div class="mt-1">
@@ -672,6 +680,7 @@ export class BudgetDetailPanel {
         nextMonthLabel: this.#store.nextMonthLabel(),
       },
       savingsWithdrawalOriginLabel: this.#store.savingsWithdrawalOriginLabel(),
+      linkedAssets: this.#store.linkedAssets(),
     });
   });
 

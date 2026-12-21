@@ -29,7 +29,6 @@ import { MonthRecapDialog } from './components/month-recap-dialog';
 import { PostHogService } from '@core/analytics/posthog';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
-import { REVEAL_ITEMS_TO_CHECK } from '@core/routing/routes-constants';
 import { FirstTransactionTracker } from '@core/transaction';
 
 // Test data factories
@@ -513,6 +512,7 @@ describe('Dashboard (TestBed)', () => {
       checkBudgetLine: vi.fn().mockResolvedValue(null),
       uncheckBudgetLine: vi.fn().mockResolvedValue(null),
       checkTransaction: vi.fn().mockResolvedValue(null),
+      uncheckTransaction: vi.fn().mockResolvedValue(null),
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
@@ -873,6 +873,25 @@ describe('Dashboard (TestBed)', () => {
       );
     });
 
+    it('should uncheck a movement or a prévision of the month and toast a refusal', async () => {
+      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+        await setup(budgetId, undefined);
+      component['openReconcileAccounts']();
+      const { data } = openedWith(mockReconcileDialog);
+
+      await data.uncheckItem({ source: 'transaction', id: 'tx-1' });
+      mockStore.uncheckBudgetLine.mockResolvedValueOnce('Refusé');
+      await data.uncheckItem({ source: 'budgetLine', id: 'line-1' });
+
+      expect(mockStore.uncheckTransaction).toHaveBeenCalledWith('tx-1');
+      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        'Refusé',
+        expect.any(String),
+        expect.objectContaining({ verticalPosition: 'top' }),
+      );
+    });
+
     it('should open the dialog framed for a phone', async () => {
       const { component, mockReconcileDialog, mockBreakpoints } = await setup(
         budgetId,
@@ -1003,22 +1022,6 @@ describe('Dashboard (TestBed)', () => {
         }),
       ).toBe(false);
       expect(mockStore.addTransaction).not.toHaveBeenCalled();
-    });
-
-    it('should open the active budget to show what is left to check, once the dialog has closed', async () => {
-      const { component, mockDialog, mockReconcileDialog, mockRouter } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
-
-      data.viewItemsToCheck();
-      expect(mockRouter.navigate).not.toHaveBeenCalled();
-
-      mockDialog.afterAllClosed.next();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/budget', budgetId], {
-        info: REVEAL_ITEMS_TO_CHECK,
-        scroll: 'manual',
-      });
     });
   });
 

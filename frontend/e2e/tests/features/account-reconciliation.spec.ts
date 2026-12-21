@@ -10,35 +10,20 @@ import {
 import { enableFeatureFlags } from '../../utils/feature-flags';
 
 const GUIDE_SEEN_KEY = 'pulpe-reconcile-guide-seen';
-const VALUES_NOTICE_SEEN_KEY = 'pulpe-reconcile-values-notice-seen';
 
 // The guide opens by itself on a first open: only the flows that start on step 1
-// call this. First-open scenarios start with no key at all. The values notice
-// that ends a first comparison with a followed account is seen too, unless the
-// scenario is about it.
-async function markGuideSeen(
-  page: Page,
-  { valuesNotice = true }: { valuesNotice?: boolean } = {},
-): Promise<void> {
-  await page.addInitScript(
-    ([keys]) => {
-      for (const key of keys) {
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            data: true,
-            updatedAt: new Date().toISOString(),
-          }),
-        );
-      }
-    },
-    [
-      valuesNotice
-        ? [GUIDE_SEEN_KEY, VALUES_NOTICE_SEEN_KEY]
-        : [GUIDE_SEEN_KEY],
-    ],
-  );
+// call this. First-open scenarios start with no key at all.
+async function markGuideSeen(page: Page): Promise<void> {
+  await page.addInitScript((key) => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        version: 1,
+        data: true,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+  }, GUIDE_SEEN_KEY);
 }
 
 // The comparison calls no reconciliation endpoint: each call sent is
@@ -145,8 +130,16 @@ const VIEWPORTS = [
 const SHORT_DESKTOP = { name: 'short desktop', width: 1280, height: 650 };
 // About what Safari leaves on an iPhone SE once its bars are drawn.
 const SHORT_PHONE = { name: 'short phone', width: 375, height: 548 };
+// The sizes PUL-398 requires the guide to fit.
+const GUIDE_VIEWPORTS = [
+  ...VIEWPORTS,
+  { name: 'laptop', width: 1280, height: 720 },
+  { name: 'phone 560', width: 375, height: 560 },
+  SHORT_DESKTOP,
+  SHORT_PHONE,
+];
 
-for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
+for (const viewport of GUIDE_VIEWPORTS) {
   test(`guides the first comparison, then goes straight to step 1 (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
@@ -158,7 +151,7 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
     await expect(page.getByTestId('reconcile-guide')).toBeVisible();
     await expect(
       page.getByTestId('reconcile-guide').getByRole('heading'),
-    ).toHaveText('Vérifie que Pulpe et ta banque disent la même chose');
+    ).toHaveText('Pulpe et ta banque doivent dire pareil');
     await expect(page.getByTestId('reconcile-guide-scene')).toHaveAttribute(
       'aria-hidden',
       'true',
@@ -172,6 +165,14 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
       await expect(page.getByTestId('reconcile-guide-primary')).toBeInViewport({
         ratio: 1,
       });
+      // Retour comes from scene 2 on and stays in view with the main button.
+      if (scene === 0) {
+        await expect(page.getByTestId('reconcile-guide-back')).toHaveCount(0);
+      } else {
+        await expect(page.getByTestId('reconcile-guide-back')).toBeInViewport({
+          ratio: 1,
+        });
+      }
       const [frameBox, drawingBox] = await Promise.all([
         frame.boundingBox(),
         frame.locator(':scope > *').boundingBox(),
@@ -226,6 +227,53 @@ for (const viewport of [...VIEWPORTS, SHORT_DESKTOP, SHORT_PHONE]) {
   });
 }
 
+test('goes back a scene and replays it, with Rejouer once the animation is done', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 2 sur 3',
+  );
+
+  await page.getByTestId('reconcile-guide-back').click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 1 sur 3',
+  );
+  await expect(page.getByTestId('reconcile-guide-back')).toHaveCount(0);
+
+  const replay = page.getByRole('button', { name: "Rejouer l'animation" });
+  await expect(replay).toBeVisible();
+  await replay.click();
+  await expect(page.getByTestId('reconcile-guide-dots')).toHaveAttribute(
+    'aria-label',
+    'Étape 1 sur 3',
+  );
+  await expect(replay).toBeVisible();
+});
+
+// On a short phone the drawing fills its frame, so a Rejouer drawn inside it would cover its corner.
+test('keeps Rejouer above the drawing on a short phone', async ({
+  authenticatedPage: page,
+  currentMonthPage,
+}) => {
+  await page.setViewportSize(SHORT_PHONE);
+  await currentMonthPage.goto();
+  await page.getByTestId('hero-reconcile-button').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+  await page.getByTestId('reconcile-guide-primary').click();
+
+  const replay = page.getByRole('button', { name: "Rejouer l'animation" });
+  await expect(replay).toBeVisible();
+  const button = await replay.boundingBox();
+  const frame = await page.getByTestId('reconcile-guide-scene').boundingBox();
+  expect(button!.y + button!.height).toBeLessThanOrEqual(frame!.y);
+});
+
 test('shows each guide scene at its final state at once under reduced motion', async ({
   authenticatedPage: page,
   currentMonthPage,
@@ -234,17 +282,18 @@ test('shows each guide scene at its final state at once under reduced motion', a
   await currentMonthPage.goto();
   await page.getByTestId('hero-reconcile-button').click();
   const scene = page.getByTestId('reconcile-guide-scene');
-  await expect(scene.locator('.differs')).toHaveCSS('animation-name', 'none');
-  await page.getByTestId('reconcile-guide-primary').click();
+  await expect(
+    page.getByRole('button', { name: "Rejouer l'animation" }),
+  ).toHaveCount(0);
+  await expect(scene.locator('.eq')).toHaveCSS('animation-name', 'none');
   await page.getByTestId('reconcile-guide-primary').click();
   await expect(scene.locator('.tick')).toHaveCSS('animation-name', 'none');
+  await page.getByTestId('reconcile-guide-primary').click();
   await expect(scene.getByText('Pareil des deux côtés')).toHaveCSS(
     'opacity',
     '1',
   );
-  await expect(
-    scene.getByText("Tu vois cette dépense dans l'app de ta banque ?"),
-  ).toHaveCSS('opacity', '0');
+  await expect(scene.getByText('≠')).toHaveCSS('opacity', '0');
 });
 
 test('keeps the live account total visible while editing several accounts on a short mobile viewport', async ({
@@ -590,9 +639,13 @@ async function mockMonthToCheck(page: Page): Promise<void> {
   for (const item of [...lines, ...transactions]) {
     const path = 'transactionDate' in item ? 'transactions' : 'budget-lines';
     await page.route(`**/api/v1/${path}/${item.id}/toggle-check`, (route) => {
-      checked.add(item.id);
+      // The route is a toggle, like the server's.
+      if (!checked.delete(item.id)) checked.add(item.id);
       return route.fulfill({
-        json: { success: true, data: { ...item, checkedAt: today } },
+        json: {
+          success: true,
+          data: { ...item, checkedAt: checked.has(item.id) ? today : null },
+        },
       });
     });
   }
@@ -607,7 +660,7 @@ async function compareWith(page: Page, ...amounts: string[]): Promise<void> {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`suggests the items that explain the gap, then ends matched once they are checked (${viewport.name})`, async ({
+  test(`suggests the items that explain the gap, unchecks one, then ends matched on the explicit button (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
   }) => {
@@ -641,11 +694,28 @@ for (const viewport of VIEWPORTS) {
       'Tes comptes ont 40 CHF de moins que Pulpe',
     );
     await expect(page.getByTestId('reconcile-view-items-button')).toHaveText(
-      'Voir 1 autre à cocher',
+      'Voir 1 autre à pointer',
     );
 
-    await suggestions.filter({ hasText: 'Pharmacie' }).click();
+    const pharmacie = suggestions.filter({ hasText: 'Pharmacie' });
+    await pharmacie.click();
     await expect(heading).toHaveText('Pareil des deux côtés');
+    await expect(pharmacie).toHaveAttribute('aria-checked', 'true');
+    // The screen no longer changes on its own: the list stays until a button leaves it.
+    await expect(page.getByTestId('reconcile-finish-button')).toBeHidden();
+
+    await pharmacie.click();
+    await expect(pharmacie).toHaveAttribute('aria-checked', 'false');
+    await expect(heading).toHaveText(
+      'Tes comptes ont 40 CHF de moins que Pulpe',
+    );
+
+    await pharmacie.click();
+    await expect(heading).toHaveText('Pareil des deux côtés');
+    const sameBothSides = page.getByTestId('reconcile-continue-button');
+    await expect(sameBothSides).toHaveText("C'est bon, pareil des deux côtés");
+    await expect(sameBothSides).toBeInViewport({ ratio: 1 });
+    await sameBothSides.click();
     await expect(page.getByTestId('reconcile-finish-button')).toBeInViewport({
       ratio: 1,
     });
@@ -738,10 +808,10 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('reconcile-next-button').click();
 
     await expect(page.getByTestId('reconcile-compare-step')).toContainText(
-      'Coche les achats faits avec ta carte.',
+      'Pointe les achats faits avec ta carte.',
     );
     await expect(page.getByTestId('reconcile-owe-box')).toContainText(
-      'Tu coches tes achats de carte à la facture ?',
+      'Tu pointes tes achats de carte à la facture ?',
     );
     await page.getByTestId('reconcile-remove-owe-button').click();
 
@@ -802,9 +872,7 @@ test('reads the accounts once after a pointing, with a separated account', async
   expect(reads - before).toBe(1);
 });
 
-// The page scrolls under a sticky toolbar on a phone: the title must land in
-// view and uncovered, not just somewhere in the document.
-test('lands on the items still to check from home, title in view and focused, on a phone', async ({
+test('lists the items still to check inside the comparison and keeps the typed balance, on a phone', async ({
   authenticatedPage: page,
   currentMonthPage,
 }) => {
@@ -818,26 +886,17 @@ test('lands on the items still to check from home, title in view and focused, on
     .getByTestId('reconcile-suggestion')
     .filter({ hasText: 'Essence' })
     .click();
-  await page.getByTestId('reconcile-view-items-button').click();
-  // Closing hands the home's scroll position back: judge the title after it.
-  await expect(page.locator('.cdk-overlay-pane')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/budget\//);
+  const rows = page.getByTestId('reconcile-suggestion');
+  const shownBefore = await rows.count();
 
-  const title = page.locator('#budget-items-title');
-  await expect(title).toBeFocused();
-  await expect(title).toBeInViewport({ ratio: 1 });
-  // Polled: the route's view transition covers the page for a moment.
-  await expect
-    .poll(() =>
-      title.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.left + 4, box.top + 4);
-        return element.contains(hit);
-      }),
-    )
-    .toBe(true);
-  await expect(page.getByTestId('unchecked-filter-chip')).toHaveClass(
-    /mat-button-toggle-checked/,
+  await page.getByTestId('reconcile-view-items-button').click();
+
+  await expect(page.getByTestId('reconcile-view-items-button')).toHaveCount(0);
+  await expect(page.getByTestId('reconcile-compare-step')).toBeVisible();
+  expect(await rows.count()).toBeGreaterThan(shownBefore);
+  await page.getByTestId('reconcile-back-button').click();
+  await expect(page.getByTestId('reconcile-amount-input').first()).toHaveValue(
+    /3.?100/,
   );
 });
 
@@ -994,11 +1053,11 @@ for (const viewport of VIEWPORTS) {
 }
 
 for (const viewport of VIEWPORTS) {
-  test(`says once that the comparison no longer changes the accounts' values, after a first comparison with a followed account (${viewport.name})`, async ({
+  test(`closes right after a first comparison with a followed account (${viewport.name})`, async ({
     authenticatedPage: page,
     currentMonthPage,
   }) => {
-    await markGuideSeen(page, { valuesNotice: false });
+    await markGuideSeen(page);
     await mockNetWorth(page);
     await watchReconciliationCalls(page);
     await page.clock.setFixedTime(new Date());
@@ -1012,21 +1071,7 @@ for (const viewport of VIEWPORTS) {
 
     await page.getByTestId('reconcile-finish-button').click();
 
-    const notice = page.getByTestId('reconcile-values-notice');
-    await expect(notice).toContainText(
-      'Je ne recopie plus tes soldes dans Mon patrimoine',
-    );
     await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    await page.getByTestId('reconcile-values-notice-done').click();
-    await expect(notice).toBeHidden();
-    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
-
-    await page.getByTestId('hero-reconcile-button').click();
-    await page.getByTestId('reconcile-amount-input').first().fill('900');
-    await page.getByTestId('reconcile-next-button').click();
-    await page.getByTestId('reconcile-finish-button').click();
-    await expect(page.getByTestId('reconcile-compare-step')).toBeHidden();
-    await expect(page.getByTestId('reconcile-values-notice')).toHaveCount(0);
   });
 }
 
