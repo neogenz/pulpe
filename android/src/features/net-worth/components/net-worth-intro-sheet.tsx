@@ -378,11 +378,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           {t("netWorth.net")}
         </SampleText>
         <SampleText
-          style={[
-            BRAND_TYPE.sheetHeading,
-            styles.netAmount,
-            { color: theme.colors.onPrimary },
-          ]}
+          style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onPrimary }]}
         >
           {formatSampleCurrency(net, currency)}
         </SampleText>
@@ -681,7 +677,6 @@ const styles = StyleSheet.create({
   },
   barDebt: { position: "absolute", top: 0, bottom: 0, right: 0 },
   net: { borderRadius: RADIUS.card, padding: SPACING.md, alignItems: "center" },
-  netAmount: { fontVariant: ["tabular-nums"], fontWeight: "800" },
   savingsLine: {
     flexDirection: "row",
     alignItems: "center",

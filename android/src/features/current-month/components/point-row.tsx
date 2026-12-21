@@ -127,6 +127,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
     minHeight: ROW.minHeight,
+    paddingVertical: SPACING.sm,
     paddingRight: SPACING.md,
     paddingLeft: SPACING.xs,
   },

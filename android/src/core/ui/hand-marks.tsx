@@ -248,5 +248,6 @@ const styles = StyleSheet.create({
     bottom: -RING_BLEED,
   },
   note: { alignItems: "flex-end" },
-  arrow: { ...ARROW_BOX, marginRight: 36, marginTop: -2 },
+  // Air above the arrow, or its tail reads as the leg of a « p » in the note.
+  arrow: { ...ARROW_BOX, marginRight: 36, marginTop: 3 },
 });

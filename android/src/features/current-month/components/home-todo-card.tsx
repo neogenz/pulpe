@@ -10,7 +10,7 @@ import { HandNote } from "@/core/ui/hand-marks";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useHeroColors } from "@/core/ui/scheme-colors";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { SPACING } from "@/core/ui/theme";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 
 import type { CheckableItem, DriftLine } from "../current-month-view-model";
@@ -186,5 +186,6 @@ export function HandNoteSlot({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   section: { gap: SPACING.sm + SPACING.xs },
-  note: { position: "absolute", top: -SPACING.xs, right: SCREEN_PADDING - 4 },
+  // High enough that the arrow ends in the card above the row's words.
+  note: { position: "absolute", top: -10, right: 4 },
 });

@@ -1,11 +1,11 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { type BudgetLine, calculateBalanceTrajectory } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 import { State } from "react-native-gesture-handler";
 import {
   fireGestureHandler,
   getByGestureTestId,
 } from "react-native-gesture-handler/jest-utils";
-import { todayLabelPosition } from "../balance-chart-scale";
 import type { TrendedTrajectory } from "../current-month-view-model";
 import { BalanceTrajectoryChart } from "./balance-trajectory-chart";
 
@@ -85,13 +85,23 @@ async function renderMeasured(today: number) {
   return view;
 }
 
-it("prints the period's two ends in short form and today beside the dot", async () => {
+it("prints the period's two ends in short form and today under a high dot", async () => {
   const view = await renderMeasured(15);
 
   expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("24 août")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
-  expect(view.getByTestId("chart-caption-today")).toHaveStyle({ left: 166 });
+  expect(view.getByTestId("chart-caption-today")).toHaveStyle({ left: 70 });
+});
+
+it("places the end date by its bottom alone, so that Android never stretches it", async () => {
+  const view = await renderMeasured(15);
+  const endDate = view.getByText("24 août");
+  await fireEvent(endDate, "layout", layout(52));
+
+  const style = StyleSheet.flatten(endDate.props.style);
+  expect(style.bottom).toBeGreaterThanOrEqual(8);
+  expect(style).not.toHaveProperty("top");
 });
 
 it("exposes the label it is given on the image element", async () => {
@@ -124,33 +134,6 @@ it("reads the day under a held finger before it moves", async () => {
   ]);
 
   expect(onScrub.mock.calls).toEqual([[15], [null]]);
-});
-
-describe("todayLabelPosition", () => {
-  const input = {
-    plotWidth: 300,
-    plotHeight: 150,
-    domain: [0, 100] as [number, number],
-    totalDays: 30,
-    dot: { day: 15, balance: 50 },
-    label: { width: 70, height: 20 },
-  };
-
-  it("sits up and to the right of the dot", () => {
-    expect(todayLabelPosition(input)).toEqual({ left: 166, top: 49 });
-  });
-
-  it("is pulled back inside the plot near the right edge", () => {
-    expect(
-      todayLabelPosition({ ...input, dot: { day: 30, balance: 50 } }).left,
-    ).toBe(230);
-  });
-
-  it("never rises above the plot", () => {
-    expect(
-      todayLabelPosition({ ...input, dot: { day: 15, balance: 100 } }).top,
-    ).toBe(0);
-  });
 });
 
 describe("the real stroke and its area", () => {

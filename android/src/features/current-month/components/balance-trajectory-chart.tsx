@@ -14,14 +14,18 @@ import { Area, CartesianChart, Line } from "victory-native";
 import { formatDayMonthShort } from "@/core/ui/date-format";
 import { HandNote } from "@/core/ui/hand-marks";
 import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 import { scrubDayAt, scrubFigure, type ScrubReading } from "../balance-scrub";
 import {
+  balanceShare,
   chartHasStroke,
+  chartLine,
   chartProjection,
   chartYDomain,
+  DATE_INSET,
+  endDateBox,
+  startDateBox,
   todayLabelPosition,
 } from "../balance-chart-scale";
 import type { TrendedTrajectory } from "../current-month-view-model";
@@ -34,6 +38,7 @@ const TREND_WIDTH = 2.5;
 /** Round dots: a dash one unit long drawn with round caps. */
 const TREND_DASH = 1;
 const TREND_GAP = 9;
+const UNMEASURED = { width: 0, height: 0 };
 // A bare drag would take the page's vertical scroll with it; a short hold first keeps the two apart.
 const SCRUB_HOLD_MS = 150;
 
@@ -73,12 +78,15 @@ export function BalanceTrajectoryChart({
   const hero = useHeroColors();
   const v2 = useV2Colors();
   const { locale, t } = useTranslation();
-  const data = trajectory.real.map(({ day, balance }) => ({
-    day,
-    real: balance,
-  }));
   const projection = chartProjection(trajectory);
   const domain = chartYDomain(trajectory);
+  // The chart library rounds any vertical range to « nice » numbers, which would move the
+  // line away from the words placed around it: 0 to 100 is already round, so it stays.
+  const share = (balance: number) => balanceShare(balance, domain);
+  const data = trajectory.real.map(({ day, balance }) => ({
+    day,
+    real: share(balance),
+  }));
   const lastReal = trajectory.real[trajectory.real.length - 1];
   const hasStroke = chartHasStroke(trajectory);
   // The dot sits on the stroke the finger reads, else on today's reading.
@@ -87,7 +95,11 @@ export function BalanceTrajectoryChart({
       ? lastReal
       : { day: reading.day, balance: scrubFigure(reading) };
   const [plotWidth, setPlotWidth] = useState(0);
-  const [label, setLabel] = useState({ width: 0, height: 0 });
+  const [sizes, setSizes] = useState({
+    today: UNMEASURED,
+    start: UNMEASURED,
+    end: UNMEASURED,
+  });
   const read = (event: { x: number }) =>
     onScrub?.(scrubDayAt(event.x, plotWidth, trajectory.totalDays));
   // `onStart` too: a hold that activates on its timer sends no update until the
@@ -102,14 +114,20 @@ export function BalanceTrajectoryChart({
   const areaColor = isShort ? v2.sunk : v2.chartArea;
   // The dark board draws the curve in plain ink once the month is short.
   const lineColor = isShort ? hero.ink : v2.handMark;
-  const measureLabel = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setLabel((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height },
-    );
-  };
+  const measure =
+    (word: keyof typeof sizes) =>
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      const { width, height } = layout;
+      setSizes((current) =>
+        current[word].width === width && current[word].height === height
+          ? current
+          : { ...current, [word]: { width, height } },
+      );
+    };
+  const plot = { width: plotWidth, height: CHART_HEIGHT };
+  const line = chartLine(trajectory, plot);
+  const endDate = endDateBox(sizes.end, plot, line);
+  const today = line[trajectory.real.length - 1];
 
   return (
     <GestureDetector gesture={scrub}>
@@ -124,7 +142,7 @@ export function BalanceTrajectoryChart({
           data={data}
           xKey="day"
           yKeys={["real"]}
-          domain={{ x: [0, trajectory.totalDays], y: domain }}
+          domain={{ x: [0, trajectory.totalDays], y: [0, 100] }}
           // No axes and no grid: the area and the stroke are the whole drawing.
           xAxis={{ lineWidth: 0 }}
           yAxis={[{ lineWidth: 0 }]}
@@ -152,8 +170,8 @@ export function BalanceTrajectoryChart({
 
                 {from !== undefined && to !== undefined && (
                   <SkiaLine
-                    p1={vec(xScale(from.day), yScale(from.balance))}
-                    p2={vec(xScale(to.day), yScale(to.balance))}
+                    p1={vec(xScale(from.day), yScale(share(from.balance)))}
+                    p2={vec(xScale(to.day), yScale(share(to.balance)))}
                     color={v2.ink3}
                     strokeWidth={TREND_WIDTH}
                     strokeCap="round"
@@ -174,7 +192,7 @@ export function BalanceTrajectoryChart({
                 {dot !== undefined && (
                   <Circle
                     cx={xScale(dot.day)}
-                    cy={yScale(dot.balance)}
+                    cy={yScale(share(dot.balance))}
                     r={DOT_RADIUS}
                     color={lineColor}
                   />
@@ -184,24 +202,23 @@ export function BalanceTrajectoryChart({
           }}
         </CartesianChart>
 
-        {reading === null && dot !== undefined && plotWidth > 0 && (
+        {reading === null && today !== undefined && plotWidth > 0 && (
           <View
             testID="chart-caption-today"
             pointerEvents="none"
-            onLayout={measureLabel}
+            onLayout={measure("today")}
             style={[
               styles.today,
               todayLabelPosition({
-                plotWidth,
-                plotHeight: CHART_HEIGHT,
-                domain,
-                totalDays: trajectory.totalDays,
-                dot,
-                label,
+                dot: today,
+                label: sizes.today,
+                plot,
+                line,
+                dates: [startDateBox(sizes.start, plot), endDate],
               }),
               // Parked off-screen until measured: the first frame would
               // otherwise paint it at the left edge and then jump it into place.
-              label.width === 0 && { left: -plotWidth },
+              sizes.today.width === 0 && { left: -plotWidth },
             ]}
           >
             <HandNote>{t("home.hero.chart.today")}</HandNote>
@@ -210,6 +227,7 @@ export function BalanceTrajectoryChart({
 
         <Text
           variant="bodyMedium"
+          onLayout={measure("start")}
           style={[
             styles.date,
             styles.start,
@@ -220,7 +238,14 @@ export function BalanceTrajectoryChart({
         </Text>
         <Text
           variant="bodyMedium"
-          style={[styles.date, styles.end, { color: hero.support }]}
+          onLayout={measure("end")}
+          style={[
+            styles.date,
+            styles.end,
+            // Never `top`: Android keeps the previous `bottom` beside it and stretches the text.
+            { bottom: CHART_HEIGHT - endDate.top - endDate.height },
+            { color: hero.support },
+          ]}
         >
           {formatDayMonthShort(period.endDate, locale)}
         </Text>
@@ -231,7 +256,7 @@ export function BalanceTrajectoryChart({
 
 const styles = StyleSheet.create({
   today: { position: "absolute" },
-  date: { position: "absolute", bottom: SPACING.sm + SPACING.xs },
-  start: { left: SCREEN_PADDING },
-  end: { right: SCREEN_PADDING },
+  date: { position: "absolute", bottom: DATE_INSET.bottom },
+  start: { left: DATE_INSET.side },
+  end: { right: DATE_INSET.side },
 });

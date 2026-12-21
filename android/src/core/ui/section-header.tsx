@@ -130,6 +130,11 @@ const styles = StyleSheet.create({
   // Level with the title's baseline rather than the bottom of its taller line box.
   total: { paddingBottom: SPACING.xxs },
   // The button's own padding would push its label off the content's right edge.
-  link: { minWidth: TOUCH_TARGET, marginRight: -SPACING.sm },
+  link: {
+    minWidth: TOUCH_TARGET,
+    marginRight: -SPACING.sm,
+    // Hangs the target's lower padding under the title, so the label sits on its line.
+    marginBottom: -(TOUCH_TARGET - BRAND_TYPE.sectionTitle.lineHeight) / 2,
+  },
   linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },
 });

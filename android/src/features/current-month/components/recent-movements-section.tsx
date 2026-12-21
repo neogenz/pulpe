@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatRelativeDay } from "@/core/ui/date-format";
+import { capitalizeFirst, formatRelativeDay } from "@/core/ui/date-format";
 import { LedgerCard } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { RADIUS, SPACING } from "@/core/ui/theme";
@@ -73,7 +73,10 @@ export function RecentMovementsSection({
               accessibilityRole="header"
               style={{ color: theme.colors.onSurfaceVariant }}
             >
-              {formatRelativeDay(day.date, now, locale)}
+              {capitalizeFirst(
+                formatRelativeDay(day.date, now, locale),
+                locale,
+              )}
             </Text>
             <LedgerCard>
               {day.transactions.map((transaction) => (
