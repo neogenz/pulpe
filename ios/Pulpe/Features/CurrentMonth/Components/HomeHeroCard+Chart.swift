@@ -77,6 +77,7 @@ extension HomeHeroCard {
                             .font(PulpeTypography.chartNote)
                             .foregroundStyle(Color.textPrimary)
                             .rotationEffect(DesignTokens.HandMarks.noteTilt, anchor: .bottomLeading)
+                            .padding(.trailing, note.trailingInset)
                             .offset(note.offset)
                             .opacity(restingOpacity)
                     }
@@ -152,7 +153,9 @@ extension HomeHeroCard {
     private func periodDates(_ trajectory: BudgetFormulas.BalanceTrajectory, proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             if let start = trajectory.periodStart, let end = trajectory.periodEnd {
-                let landing = proxy.position(forY: Self.decimalValue(Self.trend(for: trajectory)))
+                // The last day draws no dotted stroke: the date clears the real one.
+                let arrival = (Self.projection(for: trajectory).last ?? trajectory.real.last)?.balance
+                let landing = arrival.flatMap { proxy.position(forY: Self.decimalValue($0)) }
                     ?? geometry.size.height
                 let room = geometry.size.height - landing
                 ZStack {
@@ -187,8 +190,7 @@ extension HomeHeroCard {
 
         var position: AnnotationPosition {
             switch self {
-            case .above: .topTrailing
-            case .aboveLate: .top
+            case .above, .aboveLate: .topTrailing
             case .belowLeft: .bottomLeading
             case .belowRight: .bottomTrailing
             }
@@ -196,12 +198,14 @@ extension HomeHeroCard {
 
         var alignment: Alignment {
             switch self {
-            case .above: .bottomLeading
-            case .aboveLate: .bottom
+            case .above, .aboveLate: .bottomLeading
             case .belowLeft: .topTrailing
             case .belowRight: .topLeading
             }
         }
+
+        /// Inside the note, so the chart counts it when it keeps the words on screen: an offset is not.
+        var trailingInset: CGFloat { self == .aboveLate ? DesignTokens.HomeChart.dateInset : 0 }
 
         var offset: CGSize {
             let below = DesignTokens.HomeChart.todayNoteBelow
@@ -220,20 +224,22 @@ extension HomeHeroCard {
         today: Int,
         totalDays: Int
     ) -> TodayNote {
-        guard writesTodayBelow(point, in: domain) else {
-            let isLate = Double(today) > Double(totalDays) * DesignTokens.HomeChart.todayNoteLateRatio
-            return isLate ? .aboveLate : .above
-        }
+        let isLate = Double(today) > Double(totalDays) * DesignTokens.HomeChart.todayNoteLateRatio
+        guard writesTodayBelow(point, in: domain, isLate: isLate) else { return isLate ? .aboveLate : .above }
         return today > 1 ? .belowLeft : .belowRight
     }
 
-    /// The dot sits in the top share of the plot, with no room above it for the note.
+    /// The dot sits in the top share of the plot, with no room above it for the note, or late
+    /// in the period with room under it.
     static func writesTodayBelow(
         _ point: BudgetFormulas.BalanceTrajectory.Point,
-        in domain: ClosedRange<Double>
+        in domain: ClosedRange<Double>,
+        isLate: Bool
     ) -> Bool {
         let fromTop = (domain.upperBound - decimalValue(point.balance)) / (domain.upperBound - domain.lowerBound)
-        return fromTop < DesignTokens.HomeChart.todayNoteRoomRatio
+        return fromTop < (isLate
+            ? DesignTokens.HomeChart.todayNoteLateRoomRatio
+            : DesignTokens.HomeChart.todayNoteRoomRatio)
     }
 
     /// Today's dot steps aside while the finger's is on the plot.

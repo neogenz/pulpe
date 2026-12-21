@@ -182,9 +182,10 @@ struct HomeHeroCardTests {
         }
         // Mid-plot: above and to the right, as on the board.
         #expect(note(day: 10, balance: 50) == .above)
-        // The last days: over the dot, or the words would leave the screen.
-        #expect(note(day: 21, balance: 50) == .above)
-        #expect(note(day: 22, balance: 50) == .aboveLate)
+        // The last days, the words would leave the screen: under the dot, or over a low one.
+        #expect(note(day: 18, balance: 50) == .above)
+        #expect(note(day: 19, balance: 60) == .belowLeft)
+        #expect(note(day: 19, balance: 50) == .aboveLate)
         #expect(note(day: 30, balance: 0) == .aboveLate)
         // Near the top mid-month: under the dot, left of the dotted stroke that leaves rightwards.
         #expect(note(day: 10, balance: 95) == .belowLeft)
