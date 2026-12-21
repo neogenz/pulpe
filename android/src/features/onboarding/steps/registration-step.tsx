@@ -29,7 +29,6 @@ import { LegalConsent } from "../components/legal-consent";
 import { StepScaffold } from "../components/step-scaffold";
 import {
   captureEmailSignupStarted,
-  captureOnboardingAbandoned,
   captureSignupCompleted,
 } from "../onboarding-analytics";
 import { hasAccount } from "../onboarding-selectors";
@@ -96,7 +95,6 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
   function signInInstead() {
     // Sign-in is not mounted while a run is active: the run ends first, and the
     // landing decision opens it. A direct route to it does nothing at all.
-    captureOnboardingAbandoned(useOnboardingStore.getState());
     resetOnboarding();
     preferSignIn(email.trim());
     router.replace("/");

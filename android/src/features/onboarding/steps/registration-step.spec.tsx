@@ -22,7 +22,6 @@ jest.mock("@/core/observability/product-events", () => ({
 }));
 jest.mock("../onboarding-analytics", () => ({
   captureEmailSignupStarted: jest.fn(),
-  captureOnboardingAbandoned: jest.fn(),
   captureSignupCompleted: jest.fn(),
 }));
 jest.mock("../components/step-scaffold", () => {
@@ -42,11 +41,8 @@ jest.mock("../components/step-scaffold", () => {
   };
 });
 jest.mock("../onboarding-store", () => ({
-  useOnboardingStore: Object.assign(
-    (select: (state: unknown) => unknown) =>
-      select({ email: "camille@example.org", firstName: "Camille" }),
-    { getState: () => ({}) },
-  ),
+  useOnboardingStore: (select: (state: unknown) => unknown) =>
+    select({ email: "camille@example.org", firstName: "Camille" }),
   configureEmailUser: jest.fn(),
   goToNextStep: jest.fn(),
   resetOnboarding: () => mockResetOnboarding(),

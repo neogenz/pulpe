@@ -566,11 +566,12 @@ export default function BudgetDetailScreen() {
   );
   const formatPeriodDate = (date: Date) => formatDayMonthShort(date, locale);
   // The month stands alone on the bar, its period under it. The year is said
-  // only of another year's month, which nothing else on the screen would date.
+  // only of another year's month, which nothing else on the screen would date,
+  // and it is the year of the last day: a December paid on the 5th ends in January.
   const periodLine =
     progress === null
       ? ""
-      : `${periodRange(progress, formatPeriodDate, t)}${budget.year === liveYear ? "" : ` ${budget.year}`}`;
+      : `${periodRange(progress, formatPeriodDate, t)}${budget.year === liveYear ? "" : ` ${progress.end.getFullYear()}`}`;
   const note = progress === null ? null : periodNote(progress, t);
   const overrun = overrunTotal(
     details.data.budgetLines,

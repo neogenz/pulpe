@@ -141,7 +141,7 @@ export function MonthRecapSheet({
           // A balance, not a term of the sum: no « + » in front.
           trailing={
             <Text style={[BRAND_TYPE.totalFigure, TABULAR_DIGITS]}>
-              {amount(recap.carriedOver)}
+              {(recap.carriedOver < 0 ? signed : amount)(recap.carriedOver)}
             </Text>
           }
         />

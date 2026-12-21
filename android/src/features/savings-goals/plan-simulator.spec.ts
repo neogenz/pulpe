@@ -342,7 +342,8 @@ describe("readRecap", () => {
 
     expect(repaired).toHaveLength(2);
     expect(reading.created).toBeNull();
-    expect(reading.isAllNew).toBe(false);
+    // The forecast is still added to it, not updated.
+    expect(reading.isAllNew).toBe(true);
   });
 
   it("has no single amount when the months differ", () => {

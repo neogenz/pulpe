@@ -989,8 +989,15 @@ it("dates a month of another year by its period, and leaves this year's unsaid",
   older.budget.year = 2025;
   mockDetails.data = older;
   await view.rerender(<BudgetDetailScreen />);
-
   expect(view.getByText(/^caption:/)).toHaveTextContent(/2025$/);
+
+  // Paid on the 5th, December 2025 runs to the 4th of January 2026.
+  const december = readyDetails();
+  Object.assign(december.budget, { month: 12, year: 2025 });
+  mockDetails.data = december;
+  Object.assign(mockSettings, { data: { currency: "CHF", payDayOfMonth: 5 } });
+  await view.rerender(<BudgetDetailScreen />);
+  expect(view.getByText(/^caption:/)).toHaveTextContent(/2026$/);
 });
 
 it("never calls a free saving « Imprévu »", async () => {

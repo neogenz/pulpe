@@ -218,7 +218,7 @@ export function repairChanges(
 
 /** What the apply recap says around the list of months. */
 export interface RecapReading {
-  /** Every month is one still to create: the list then says « à ajouter ». */
+  /** No month holds a forecast yet: the list then says « à ajouter ». */
   isAllNew: boolean;
   /** The months without a budget, which the banner names. `amount` is null when they differ. */
   created: {
@@ -247,7 +247,7 @@ export function readRecap(
   const isNew = (month: SavingsPlanSimulatedMonth) =>
     month.isProvisionable === true && month.hasBudget !== true;
   const created = changes.filter(isNew);
-  const isAllNew = created.length === changes.length;
+  const isAllNew = changes.every((month) => month.isProvisionable === true);
   const last = progress.months.at(-1);
   const target = progress.targetAmount;
   const attained = changes.find(
@@ -281,7 +281,9 @@ export function readRecap(
         return { kind: "deadline", total: month.simulatedCumulative };
       }
       if (month === attained) return { kind: "target" };
-      return !isAllNew && isNew(month) ? { kind: "toCreate" } : null;
+      return created.length < changes.length && isNew(month)
+        ? { kind: "toCreate" }
+        : null;
     }),
     isSameEffect:
       changes.length > 1 &&

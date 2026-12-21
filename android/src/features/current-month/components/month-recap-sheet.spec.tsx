@@ -10,8 +10,8 @@ jest.mock("@/features/budgets/budget-queries", () => ({
   useBudgetDetails: () => ({ data: undefined }),
 }));
 
-it("signs the terms of the sum but not the balance they add up to", async () => {
-  const view = await render(
+function renderRecap(carriedOver: number) {
+  return render(
     <PaperProvider>
       <MonthRecapSheet
         isVisible
@@ -26,7 +26,7 @@ it("signs the terms of the sum but not the balance they add up to", async () => 
           savings: 500,
           previousRollover: 40,
           endingBalance: 300,
-          carriedOver: 340,
+          carriedOver,
           key: "2026-10",
         }}
         currency="CHF"
@@ -36,8 +36,19 @@ it("signs the terms of the sum but not the balance they add up to", async () => 
       />
     </PaperProvider>,
   );
+}
+
+it("signs the terms of the sum but not the balance they add up to", async () => {
+  const view = await renderRecap(340);
 
   const summary = within(view.getByTestId("month-recap-summary"));
   expect(summary.getByText("+5’000")).toBeTruthy();
   expect(summary.getByText("340")).toBeTruthy();
+});
+
+it("writes a short balance with the minus of the terms above it", async () => {
+  const view = await renderRecap(-340);
+
+  const summary = within(view.getByTestId("month-recap-summary"));
+  expect(summary.getByText("−340")).toBeTruthy();
 });
