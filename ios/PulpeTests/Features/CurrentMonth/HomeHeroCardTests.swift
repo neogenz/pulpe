@@ -194,6 +194,16 @@ struct HomeHeroCardTests {
         #expect(note(day: 1, balance: 95) == .belowRight)
     }
 
+    /// Lower, the late note met the lifted end date; shifted by an offset instead of an inset, the
+    /// first days' note left the screen by its first letter.
+    @Test func todayNote_underTheDotStaysOnScreenAndOffTheEndDate() {
+        #expect(HomeHeroCard.TodayNote.belowLate.offset.height < HomeHeroCard.TodayNote.belowLeft.offset.height)
+        for note in [HomeHeroCard.TodayNote.belowLeft, .belowLate] {
+            #expect(note.insets.leading == DesignTokens.HomeChart.dateInset)
+            #expect(note.offset.width == 0)
+        }
+    }
+
     @Test func endDate_sitsWhereTheBoardsPutIt() {
         let plot = CGSize(width: 390, height: 150)
         func lift(from dot: CGPoint, landing: CGFloat) -> CGFloat {
