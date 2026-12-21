@@ -25,9 +25,8 @@ struct ReconcileCompareStepView: View {
     @State var reasonAnswer: (choice: ReconcileReasonsSheet.Choice, request: ReasonsRequest)?
     /// Back on the title after a write that moved the figures.
     @AccessibilityFocusState var isTitleFocused: Bool
-    /// The month's items as « Voir les … autres » opened them: a row I check there stays checked until I go back.
-    @State private var toCheck: [Suggestion] = []
-    @State private var showsToCheck = false
+    /// The row VoiceOver lands on: the first one « Voir les autres » added.
+    @AccessibilityFocusState var focusedRow: String?
 
     var realizedBalance: Decimal { month.realizedMetrics.realizedBalance }
     var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -37,17 +36,13 @@ struct ReconcileCompareStepView: View {
             if let comparison = flow.comparison(
                 realizedBalance: realizedBalance, lines: checking.budgetLines, transactions: checking.transactions,
                 payDayOfMonth: userSettingsStore.payDayOfMonth,
-                separatedSections: checking.separatedSections, currency: currency
+                separatedSections: checking.separatedSections, currency: currency, budgetItems: checking.items
             ) {
                 content(comparison)
             }
         }
         .background(Color.sheetBackground)
-        .navigationDestination(isPresented: $showsToCheck) { toCheckList }
         .sheet(item: $reasons, onDismiss: actOnReason) { reasonsSheet($0) }
-        .onChange(of: flow.closesToCheckList(realizedBalance: realizedBalance)) { _, closes in
-            if closes { showsToCheck = false }
-        }
         // The comparison closes under the sheets it opened: they go with it.
         .onChange(of: flow.shouldClose(loadedBudgetId: month.budgetId)) { _, closes in
             if closes { reasons = nil }
@@ -134,7 +129,7 @@ struct ReconcileCompareStepView: View {
         FormCard {
             bankLines(comparison)
             FormRowDivider()
-            figureRow(AppLocale.string("Dans Pulpe, déjà coché")) {
+            figureRow(AppLocale.string("Dans Pulpe, déjà pointé")) {
                 // The Accueil's « Solde pointé »: the gap reads it alone.
                 let now = comparison.realized.asMinusSignedCurrency(currency)
                 let before = comparison.realizedBefore?.asMinusSignedCurrency(currency)
@@ -191,25 +186,25 @@ struct ReconcileCompareStepView: View {
 
 extension ReconcileCompareStepView {
     private func suggestions(_ comparison: ReconcileAccountsFlow.Comparison) -> some View {
-        // A checked row leaves: the bar and the struck figure carry what it found.
+        // A row I tapped stays where it was, checked or not: only a button leaves the list.
         let rows = comparison.suggestions
-        let shown = Set(rows.map(\.id))
-        let others = flow.othersToCheck(
-            budgetItems: checking.items, sections: checking.separatedSections, currency: currency, excluding: shown
-        )
         let lead = Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).lead
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(verbatim: lead)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if Self.showsLead(comparison, isShowingOthers: flow.isShowingOthers) {
+                Text(verbatim: lead)
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             suggestionCard(rows)
-            if !others.isEmpty {
+            if !comparison.others.isEmpty {
                 Button {
-                    toCheck = others.map(flow.suggestion(for:))
-                    showsToCheck = true
+                    let firstAdded = comparison.others.first?.id
+                    flow.showOthers()
+                    // The button leaves once pressed: the focus goes to the first row it added.
+                    Task { focusedRow = firstAdded }
                 } label: {
-                    Text(AppLocale.string("Voir les \(others.count) autres à cocher"))
+                    Text(AppLocale.string("Voir les \(comparison.others.count) autres à pointer"))
                         .font(PulpeTypography.labelLarge)
                         .foregroundStyle(Color.pulpePrimary)
                         .expandedTapArea()
@@ -224,28 +219,29 @@ extension ReconcileCompareStepView {
 
     private func suggestionCard(_ rows: [Suggestion]) -> some View {
         FormCard {
-            ForEach(rows) { suggestion in
-                suggestionRow(suggestion)
+            ForEach(Array(rows.enumerated()), id: \.element.id) { place, suggestion in
+                suggestionRow(suggestion, at: place)
                 if suggestion.id != rows.last?.id { FormRowDivider() }
             }
         }
     }
 
-    private func suggestionRow(_ suggestion: Suggestion) -> some View {
-        let isChecked = flow.checkedSuggestions.contains { $0.id == suggestion.id }
+    private func suggestionRow(_ suggestion: Suggestion, at place: Int) -> some View {
+        let isChecked = suggestion.isChecked
         let isHighlighted = suggestion.isExact && !isChecked
         let layout = isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
             : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
         return HStack(spacing: DesignTokens.Spacing.md) {
-            // Pulpe never unchecks: a row checked here stays checked.
             // The circle fills before the request leaves: the exits wait from the tap on.
             PointCircle(
                 isPointed: isChecked, isSyncing: flow.isChecking,
-                onPrepareToggle: { flow.beginCheck() }, onToggle: { Task { await check(suggestion) } }
+                onPrepareToggle: { flow.beginCheck(at: place) },
+                onToggle: { Task { await toggle(suggestion, isChecked: isChecked) } }
             )
-            .disabled(isChecked || month.hasPointingInFlight || flow.isBusy)
+            .disabled(month.hasPointingInFlight || flow.isBusy)
             .accessibilityLabel(flow.pointLabel(of: suggestion, isChecked: isChecked))
+            .accessibilityFocused($focusedRow, equals: suggestion.id)
             layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                     Text(flow.title(of: suggestion))
@@ -284,17 +280,6 @@ extension ReconcileCompareStepView {
         case .date(let date): date.relativeFormatted
         }
     }
-
-    private var toCheckList: some View {
-        ScrollView {
-            suggestionCard(toCheck)
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.vertical, DesignTokens.Spacing.lg)
-        }
-        .background(Color.sheetBackground)
-        .navigationTitle(AppLocale.string("À pointer"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
 }
 
 // MARK: - Footer and actions
@@ -312,14 +297,7 @@ extension ReconcileCompareStepView {
                     .primaryButtonStyle(isEnabled: canFinish)
                     .accessibilityIdentifier("reconcileFinishButton")
             case .suggestions:
-                Button(Self.suggestionsWording(comparison, hasOwedRow: flow.hasOwedRow).dismiss) {
-                    withAnimation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseOut) {
-                        flow.dismissSuggestions()
-                    }
-                }
-                .disabled(flow.isChecking)
-                .secondaryButtonStyle()
-                .accessibilityIdentifier("reconcileDismissSuggestions")
+                suggestionsActions(comparison)
                 leaveButton(AppLocale.string("Laisser comme ça"), isEnabled: canFinish)
             case .salaryEarly:
                 salaryEarlyActions(gap: gap, canFinish: canFinish)
@@ -414,25 +392,6 @@ extension ReconcileCompareStepView {
             .foregroundStyle(Color.textSecondary)
             .sensitiveAmount()
             .accessibilityIdentifier("reconcileAvailableNote")
-    }
-
-    private func check(_ suggestion: Suggestion) async {
-        _ = await flow.check(
-            suggestion, realizedBalance: realizedBalance, reloadSeparated: reloadSeparated,
-            reloadEarlier: ReconcileEarlierMovements.read(budgetId: month.budgetId)
-        ) {
-            do {
-                let didCheck = try await checking.check(suggestion)
-                if !didCheck {
-                    let message = AppLocale.string("\(suggestion.name) n'a pas pu être pointé — réessaie")
-                    toastManager.show(message, type: .error)
-                }
-                return didCheck
-            } catch {
-                toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
-                return false
-            }
-        }
     }
 
     func reloadSeparated() async -> [Asset]? {

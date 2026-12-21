@@ -143,6 +143,24 @@ describe('AccountPickerField', () => {
     expect(options.join('|')).not.toContain('Chantier Dupont');
   });
 
+  it('should mark the budget accounts « Dans le budget » when accounts set apart are listed too', async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+    );
+    const options = await readOptions(await render(null, { kind: 'saving' }));
+    expect(options.some((text) => text.endsWith('Dans le budget'))).toBe(true);
+  });
+
+  it('should not mark the budget accounts when no account set apart is listed', async () => {
+    getNetWorth$.mockReturnValue(
+      of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
+    );
+    const options = await readOptions(
+      await render(null, { list: 'defaultAccount' }),
+    );
+    expect(options.join('|')).not.toContain('Dans le budget');
+  });
+
   it('CA5: with every account set apart, the default account reads « Aucun »', async () => {
     getNetWorth$.mockReturnValue(
       of(netWorthResponse([{ ...CHANTIER_DUPONT }])),
@@ -260,7 +278,7 @@ describe('AccountPickerField', () => {
       ).toEqual([
         'Aucun',
         "Ce que j'ai",
-        'Livret',
+        'LivretDans le budget',
         'Séparés du budget',
         'Chantier DupontSéparé du budget',
         'Compte communSéparé du budget',
@@ -450,8 +468,8 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
 
     expect(await options(fixture)).toEqual([
       "Ce que j'ai",
-      'Compte courant',
-      'Revolut',
+      'Compte courantDans le budget',
+      'RevolutDans le budget',
       'Séparés du budget',
       'Chantier DupontSéparé du budget',
       'Chantier MartinSéparé du budget',

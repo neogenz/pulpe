@@ -20,13 +20,15 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         let row = app.buttons.matching(identifier: "netWorthRowOpen").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.descendants(matching: .any)["12’670 CHF"].exists, "net worth split\n\(app.debugDescription)")
-        try auditAndCapture("list", ours: ["netWorthRowOpen", "Par défaut", "Découvert", "Hors total"])
+        try auditAndCapture("list", ours: ["netWorthRowOpen", "netWorthDefaultBadge", "Découvert", "Hors total"])
         scrollUntilHittable(row)
         app.swipeUp()
         // Scrolled, the top row sits under the bar and is measured against its blur: it was
         // audited above, so only the rows the swipe brought in count here.
         try auditAndCapture("list-rows", ours: ["Découvert", "Hors total"])
-        XCTAssertTrue(label(of: "Compte courant").contains("Par défaut"), app.debugDescription)
+        // CA30: the badge is its own button; the row keeps only a hidden placeholder, so VoiceOver reads it once.
+        XCTAssertEqual(app.buttons["netWorthDefaultBadge"].label, "Compte par défaut, changer", app.debugDescription)
+        XCTAssertFalse(label(of: "Compte courant").contains("Par défaut"), app.debugDescription)
         XCTAssertTrue(label(of: "Compte joint").contains("Découvert"), app.debugDescription)
         XCTAssertTrue(label(of: "Livret EUR").contains("Hors total"), app.debugDescription)
     }

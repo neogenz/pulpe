@@ -741,9 +741,9 @@ struct OnboardingStateTests {
     func suggestions_followTheBoardNames(language: SupportedLocale, groceries: String, pillar: String) {
         let locale = AppLocale.uiLocale(for: language)
 
-        #expect(AppLocale.string("Courses", locale: locale) == groceries)
+        #expect(AppLocale.string("onboarding.suggestion.groceries", locale: locale) == groceries)
         #expect(AppLocale.string("3e pilier", locale: locale) == pillar)
-        #expect(OnboardingState.chargeSuggestions[0].name == AppLocale.string("Courses"))
+        #expect(OnboardingState.chargeSuggestions[0].name == AppLocale.string("onboarding.suggestion.groceries"))
     }
 
     /// PUL-119: the retirement-pillar saving suggestion is labelled per currency —

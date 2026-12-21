@@ -16,6 +16,7 @@ extension BudgetDetailsView {
                 currency: userSettingsStore.currency,
                 goalNamesById: savingsGoalNamesById,
                 tagNamesById: tagStore.namesById,
+                assetsById: assetsById,
                 onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
                 onTapLine: { router.push(.lineDetail(lineId: $0.id)) },
                 onToggleLine: { handlePointGesture(on: $0) },

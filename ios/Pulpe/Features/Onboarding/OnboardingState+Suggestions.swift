@@ -16,7 +16,7 @@ extension OnboardingState {
         [
             makeStaticSuggestion(
                 "F1A1E501-C0A5-4000-A000-000000000001",
-                amount: 600, type: .expense, name: AppLocale.string("Courses")
+                amount: 600, type: .expense, name: AppLocale.string("onboarding.suggestion.groceries")
             ),
             makeStaticSuggestion(
                 "F1A1E501-C0A5-4000-A000-000000000002",

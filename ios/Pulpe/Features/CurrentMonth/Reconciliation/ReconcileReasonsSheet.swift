@@ -135,7 +135,7 @@ struct ReconcileReasonsSheet: View {
     @ViewBuilder
     private func partlySpentReason(_ line: PartlySpent) -> some View {
         let progress = line.amount > 0 ? NSDecimalNumber(decimal: line.spent / line.amount).doubleValue : 0
-        question("Une prévision cochée n'est pas toute dépensée ?")
+        question("Une prévision pointée n'est pas toute dépensée ?")
         picture {
             sideBySide {
                 HStack(spacing: DesignTokens.Spacing.xs) {

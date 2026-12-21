@@ -58,7 +58,7 @@ describe('ReconcileSeparatedSheet', () => {
 
     expect(view.host.textContent).toContain('Comptes séparés');
     expect(view.host.textContent).toContain(
-      "Coche ceux dont l'argent est sur un compte que tu compares.",
+      "Choisis ceux dont l'argent est sur un compte que tu compares.",
     );
     expect(view.host.textContent).toContain('Chantier Dupont');
     expect(view.host.textContent).toContain('20’000');

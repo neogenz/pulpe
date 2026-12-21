@@ -245,13 +245,42 @@ describe('ReconcileAccountsStep', () => {
     ).toEqual(['Solde de UBS', 'Solde de Compte 2']);
   });
 
-  it('should keep a segment of the side control at least 44px high', async () => {
+  it('should expose the side as a radio group whose chosen option is announced', async () => {
     const view = await setup([row(0)]);
 
-    const label = view.host.querySelector(
-      'input[type="radio"]',
-    )!.parentElement!;
-    expect(label.className).toContain('min-h-11');
+    expect(view.host.querySelector('[role="radiogroup"]')).not.toBeNull();
+    const radios = [...view.host.querySelectorAll('[role="radio"]')];
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+    ]);
+
+    (radios[1] as HTMLElement).click();
+    await view.settle();
+
+    expect(view.rows()[0].side).toBe('owe');
+    expect(
+      [...view.host.querySelectorAll('[role="radio"]')].map((radio) =>
+        radio.getAttribute('aria-checked'),
+      ),
+    ).toEqual(['false', 'true']);
+  });
+
+  it('should move the side with the arrow keys', async () => {
+    const view = await setup([row(0)]);
+    const first = view.host.querySelector<HTMLElement>('[role="radio"]')!;
+
+    first.focus();
+    first.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        keyCode: 39,
+        bubbles: true,
+      }),
+    );
+    await view.settle();
+
+    expect(view.rows()[0].side).toBe('owe');
   });
 
   it('should leave Mon patrimoine rows with a fixed side and no radio', async () => {

@@ -1,5 +1,7 @@
 import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 
+import type { DefaultAccountMode } from "./components/default-account-dialog";
+
 const ACCOUNT_LABEL_KEYS = {
   expense: "netWorth.account.labelExpense",
   saving: "netWorth.account.labelSaving",
@@ -63,10 +65,13 @@ export function isDefaultAccount(asset: Asset, defaultId: string | null) {
   return asset.archivedAt === null && asset.id === defaultId;
 }
 
-/** The setting after the menu entry: the default one unsets it, any other takes it (CA47). */
-export function defaultAfterToggle(
+/**
+ * The setting the dialog writes, from the mode it opened in (CA47): a settings reload meanwhile
+ * must not turn « Utiliser par défaut » into its opposite.
+ */
+export function defaultAfterConfirm(
   asset: Asset,
-  current: string | null,
+  mode: DefaultAccountMode,
 ): string | null {
-  return current === asset.id ? null : asset.id;
+  return mode === "set" ? asset.id : null;
 }

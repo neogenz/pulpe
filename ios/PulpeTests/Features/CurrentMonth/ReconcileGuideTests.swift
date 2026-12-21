@@ -26,23 +26,49 @@ struct ReconcileGuideTests {
 
     // MARK: Content
 
-    @Test func sampleTellsOneStory() {
-        #expect(ReconcileGuideSample.gap == 60)
-        #expect(ReconcileGuideSample.pulpeAfterCheck == ReconcileGuideSample.bank)
+    @Test func sampleTotalGoesThousandNineHundredEightHundred() {
+        #expect(ReconcileGuideSample.start == 1000)
+        #expect(ReconcileGuideSample.afterEssence == 900)
+        #expect(ReconcileGuideSample.afterRestaurant == 800)
     }
 
     @Test func threeScenesThenTheForm() {
-        #expect(ReconcileGuideStep.allCases.count == 3)
-        #expect(ReconcileGuideStep.compare.next == .type)
-        #expect(ReconcileGuideStep.check.next == nil)
+        #expect(ReconcileGuideStep.allCases == [.same, .gap, .card])
+        #expect(ReconcileGuideStep.same.next == .gap)
+        #expect(ReconcileGuideStep.card.next == nil)
     }
 
     @Test func sampleAmountsFollowTheCurrencyLocale() {
-        #expect(ReconcileGuideSample.bank.asAmount(for: .chf) == "890")
-        #expect(ReconcileGuideSample.bank.asAmount(for: .eur) == "890")
+        #expect(ReconcileGuideSample.afterEssence.asAmount(for: .chf) == "900")
+        #expect(ReconcileGuideSample.afterEssence.asAmount(for: .eur) == "900")
     }
 
-    // MARK: Events
+    @Test func titlesAndSentencesAreTheValidatedOnes() {
+        #expect(ReconcileGuideCopy.title(.same) == "Pulpe et ta banque doivent dire pareil")
+        #expect(ReconcileGuideCopy.title(.gap) == "Un écart ? Pulpe te montre d'où il vient")
+        #expect(ReconcileGuideCopy.title(.card) == "Carte de crédit : le débit arrive plus tard")
+        #expect(ReconcileGuideCopy.message(.gap)
+            == "Souvent, c'est une dépense pas encore pointée. Tu la pointes ici, c'est réglé.")
+    }
+
+    @Test("the guide says pointer, never cocher", arguments: ReconcileGuideStep.allCases)
+    func noScenePrintsCocher(step: ReconcileGuideStep) {
+        let texts = [ReconcileGuideCopy.title(step), ReconcileGuideCopy.message(step)]
+        #expect(texts.allSatisfy { !$0.lowercased().contains("coch") })
+    }
+
+    @Test("the comparison's link to the other rows says pointer, singular and plural")
+    func othersLinkSaysPointer() {
+        #expect(AppLocale.string("Voir les \(1) autres à pointer") == "Voir 1 autre à pointer")
+        #expect(AppLocale.string("Voir les \(19) autres à pointer") == "Voir les 19 autres à pointer")
+    }
+
+    @Test func sceneThreeCaptionTellsTheCardStory() {
+        let caption = ReconcileGuideCopy.caption(.card, currency: .chf)
+        #expect(caption.contains("800") && caption.contains("900") && caption.contains("100"))
+    }
+
+        // MARK: Events
 
     private typealias Sent = [(event: AnalyticsEvent, source: String?)]
 
@@ -88,31 +114,37 @@ struct ReconcileGuideTests {
         #expect(onlySource)
     }
 
+    @Test func eachSceneReplaysAfterItsOwnLastBeat() {
+        #expect(ReconcileGuideTimeline.sceneDuration(step: 0) == StepGuideNavigation.sceneDuration(lastBeat: 3))
+        #expect(ReconcileGuideTimeline.sceneDuration(step: 1) == StepGuideNavigation.sceneDuration(lastBeat: 9))
+        #expect(ReconcileGuideTimeline.sceneDuration(step: 2) == StepGuideNavigation.sceneDuration(lastBeat: 8))
+    }
+
     // MARK: Reduce Motion
 
-    @Test func reduceMotionDrawsSceneThreeAtItsEndState() {
-        let timeline = ReconcileGuideTimeline(isPlaying: false, reduceMotion: true)
-        let state = ReconcileGuideCheckState(isSettled: timeline.isSettled)
-        #expect(state.pulpeFigure == ReconcileGuideSample.bank)
-        #expect(state.isExpenseChecked)
-        #expect(state.showsMatched)
-    }
-
-    /// Scenes 1 and 2 reveal every element (both amounts and the gap chip; the typed digits and
-    /// the highlighted balance) through `timeline.isSettled`, so reduced motion must start settled.
-    @Test func reduceMotionDrawsScenesOneAndTwoSettledFromTheFirstFrame() {
+    @Test("the two totals agree at the end of every scene", arguments: ReconcileGuideStep.allCases)
+    func totalsAgreeOnceSettled(step: ReconcileGuideStep) {
         let reduced = ReconcileGuideTimeline(isPlaying: false, reduceMotion: true)
-        let animated = ReconcileGuideTimeline(isPlaying: false, reduceMotion: false)
-        #expect(reduced.isSettled)
-        #expect(!animated.isSettled)
-        #expect(ReconcileGuideTimeline(isPlaying: true, reduceMotion: false).isSettled)
+        #expect(ReconcileGuideFigures(step: step, isSettled: reduced.isSettled).isEqual)
     }
 
-    @Test func sceneThreeStartsOnTheUncheckedFigure() {
-        let timeline = ReconcileGuideTimeline(isPlaying: false, reduceMotion: false)
-        let state = ReconcileGuideCheckState(isSettled: timeline.isSettled)
-        #expect(state.pulpeFigure == ReconcileGuideSample.pulpe)
-        #expect(!state.isExpenseChecked)
-        #expect(!state.showsMatched)
+    @Test func sceneTwoStartsOnTheGapThenPulpeDrops() {
+        let before = ReconcileGuideFigures(step: .gap, isSettled: false)
+        #expect((before.bank, before.pulpe) == (900, 1000))
+        let after = ReconcileGuideFigures(step: .gap, isSettled: true)
+        #expect((after.bank, after.pulpe) == (900, 900))
+    }
+
+    @Test func sceneThreeStartsOnTheCardGapThenBankDrops() {
+        let before = ReconcileGuideFigures(step: .card, isSettled: false)
+        #expect((before.bank, before.pulpe) == (900, 800))
+        let after = ReconcileGuideFigures(step: .card, isSettled: true)
+        #expect((after.bank, after.pulpe) == (800, 800))
+    }
+
+    @Test func settledStartsFromTheFirstFrameUnderReduceMotion() {
+        #expect(ReconcileGuideTimeline(isPlaying: false, reduceMotion: true).isSettled)
+        #expect(!ReconcileGuideTimeline(isPlaying: false, reduceMotion: false).isSettled)
+        #expect(ReconcileGuideTimeline(isPlaying: true, reduceMotion: false).isSettled)
     }
 }
