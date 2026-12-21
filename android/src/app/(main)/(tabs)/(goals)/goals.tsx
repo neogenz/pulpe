@@ -36,7 +36,6 @@ import {
   GoalTile,
   NewGoalTile,
 } from "@/features/savings-goals/components/goal-tile";
-import { goalRowFact } from "@/features/savings-goals/goal-presentation";
 import {
   useSavingsGoals,
   useSavingsGoalsProgress,
@@ -253,19 +252,20 @@ function GoalRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const { locale, t } = useTranslation();
-  const fact = goalRowFact(goal, progress, { t, locale, currency });
+  const { t } = useTranslation();
 
   return (
     <LedgerRow
       testID={`goal-row-${goal.id}`}
       title={goal.name}
       subtitle={
-        fact.chip === null ? undefined : (
-          <StateChip tint={theme.colors.onSurfaceVariant}>
-            {fact.chip}
-          </StateChip>
-        )
+        <StateChip tint={theme.colors.onSurfaceVariant}>
+          {t(
+            goal.status === "PAUSED"
+              ? "goals.list.sections.PAUSED"
+              : "goals.status.COMPLETED",
+          )}
+        </StateChip>
       }
       trailing={
         progress === undefined ? undefined : (

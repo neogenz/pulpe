@@ -124,7 +124,7 @@
         "calculation": "Il calcolo",
         "calculationHint": "Apri il dettaglio del calcolo",
         "split": {
-          "engaged": "**%{percent} %** impegnato",
+          "engaged": "<b>%{percent} %</b> impegnato",
           "expenses": "Spese",
           "savings": "Risparmio",
           "summary": "Su %{income}: spese %{expenses}, risparmio %{savings}, disponibile %{available}",
@@ -132,7 +132,6 @@
         },
         "short": "Da coprire"
       },
-      "inEnvelope": "Nella previsione %{name}",
       "loadErrorHint": "Controlla la connessione e riprova.",
       "loadErrorTitle": "Non è stato possibile caricare questo budget",
       "missingHint": "Potrebbe essere stato eliminato da un altro dispositivo.",
@@ -484,36 +483,6 @@
       "impactTitleElided": "Il tuo disponibile di %{month} non cambia",
       "impactNote": "Ogni nuovo mese parte con %{amount} da spendere, più il suo riporto."
     },
-    "monthSubtitle": {
-      "negative": {
-        "1": "Gennaio si recupera in fretta",
-        "2": "Mese corto, piccolo aggiustamento",
-        "3": "Puoi ancora correggere la rotta",
-        "4": "Nulla è irreversibile: aggiusta",
-        "5": "Uno scarto, non una tendenza",
-        "6": "A metà strada, tutto può riequilibrarsi",
-        "7": "L'estate costa, è normale",
-        "8": "Capita: settembre riparte",
-        "9": "Il rientro azzera i contatori",
-        "10": "C'è ancora tempo per correggere",
-        "11": "Quasi finito: tieni duro",
-        "12": "Chiudiamo e aggiustiamo"
-      },
-      "positive": {
-        "1": "Nuovo inizio, nuove ambizioni",
-        "2": "Breve ma decisivo",
-        "3": "La primavera delle buone abitudini",
-        "4": "Le tue finanze prendono forma",
-        "5": "Bel tempo per i tuoi conti",
-        "6": "A metà strada, resti sulla rotta",
-        "7": "Goditela, il budget ti segue",
-        "8": "L'estate vola, il budget tiene",
-        "9": "Il rientro porta nuovo slancio",
-        "10": "L'autunno delle buone scelte",
-        "11": "Presto il bilancio: ci sei",
-        "12": "Ultimo tratto"
-      }
-    },
     "impact": {
       "neutral": "Il tuo disponibile non cambia",
       "over": "Il tuo disponibile scende di %{amount}",
@@ -606,7 +575,6 @@
       "ofTarget": "su %{amount}",
       "fact": {
         "reached": "Obiettivo raggiunto",
-        "toConfirm": "da confermare",
         "overdue": "Scadenza passata",
         "toPlan": {
           "one": "%{count} mese da pianificare",
@@ -1701,7 +1669,6 @@
     },
     "transaction": {
       "add": "Aggiungi",
-      "edit": "Modifica %{name}",
       "monthlyAmount": "Importo mensile",
       "name": "Nome",
       "placeholder": {
@@ -2158,7 +2125,7 @@
       "longPressHint": "Tieni premuto per eliminare",
       "when": "Quando?",
       "whenFixed": "Ogni mese creato con %{name} riceve questa previsione.",
-      "whenOneOff": "Questa previsione è segnata come una tantum nei mesi creati con %{name}.",
+      "whenOneOff": "Questa previsione è segnata « Una volta » nei mesi creati con %{name}.",
       "propagationTitleMonth": "E %{month}?",
       "applyMonth": "Il modello e %{month}",
       "updated": {

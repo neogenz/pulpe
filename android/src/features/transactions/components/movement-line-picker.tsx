@@ -25,6 +25,7 @@ import {
   RADIUS,
   SPACING,
   TABULAR_DIGITS,
+  TOUCH_BOX,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
@@ -224,7 +225,7 @@ export function MovementLinePicker({
             onPress={() => setQuery("")}
             accessibilityRole="button"
             accessibilityLabel={t("common.clearText")}
-            hitSlop={SPACING.sm}
+            style={[TOUCH_BOX, styles.clear]}
           >
             <MaterialCommunityIcons
               name="close-circle"
@@ -344,6 +345,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   searchText: { flex: 1, fontSize: 16, minHeight: TOUCH_TARGET, padding: 0 },
+  clear: { alignItems: "center", justifyContent: "center" },
   trailing: { alignItems: "flex-end" },
   divider: { marginHorizontal: SPACING.md },
   noMatch: { textAlign: "center", paddingVertical: SPACING.lg },

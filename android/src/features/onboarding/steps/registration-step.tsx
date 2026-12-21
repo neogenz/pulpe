@@ -22,18 +22,21 @@ import {
   RADIUS,
   SPACING,
   TOUCH_BOX,
+  TOUCH_TARGET,
 } from "@/core/ui/theme";
 
 import { LegalConsent } from "../components/legal-consent";
 import { StepScaffold } from "../components/step-scaffold";
 import {
   captureEmailSignupStarted,
+  captureOnboardingAbandoned,
   captureSignupCompleted,
 } from "../onboarding-analytics";
 import { hasAccount } from "../onboarding-selectors";
 import {
   configureEmailUser,
   goToNextStep,
+  resetOnboarding,
   setEmail,
   useOnboardingStore,
 } from "../onboarding-store";
@@ -91,10 +94,12 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
   }
 
   function signInInstead() {
-    // The landing decision remembers the choice, or the pitch would win again
-    // the next time this stack regains focus (see the welcome step).
-    preferSignIn();
-    router.replace({ pathname: "/sign-in", params: { email: email.trim() } });
+    // Sign-in is not mounted while a run is active: the run ends first, and the
+    // landing decision opens it. A direct route to it does nothing at all.
+    captureOnboardingAbandoned(useOnboardingStore.getState());
+    resetOnboarding();
+    preferSignIn(email.trim());
+    router.replace("/");
   }
 
   return (
@@ -317,7 +322,7 @@ const styles = StyleSheet.create({
   bannerText: { flex: 1, gap: SPACING.xs },
   bannerMessage: { fontSize: 15, lineHeight: 21 },
   bannerAction: {
-    minHeight: 32,
+    minHeight: TOUCH_TARGET,
     justifyContent: "center",
     alignSelf: "flex-start",
   },

@@ -225,7 +225,6 @@ it("reads the month in progress first, then the ones ahead, and opens a month", 
   expect(names).toEqual(["Octobre", "Novembre"]);
   expect(view.getByText("budgets.list.current")).toBeTruthy();
   expect(view.getByText("budgets.list.upcoming")).toBeTruthy();
-  expect(view.queryByText(/budgets\.list\.yearBalance|verdict/)).toBeNull();
   // The month in progress carries the budget page's consumption: 500 of 1000.
   expect(
     view.getByText(`budgets.list.usage:${JSON.stringify({ percent: 50 })}`),

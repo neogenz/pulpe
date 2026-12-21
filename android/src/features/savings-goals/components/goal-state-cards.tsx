@@ -16,6 +16,7 @@ import { formatMonthName, parseIsoDate } from "@/core/ui/date-format";
 import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
+import { roundUpToCentime } from "../round-up-to-centime";
 import { FigureSentence } from "./figure-sentence";
 
 interface GoalStateCardsProps {
@@ -132,7 +133,7 @@ export function GoalStateCards({
                 </Text>
                 <FigureSentence size="body">
                   {t("goals.states.resumePace", {
-                    amount: formatAmount(required, currency),
+                    amount: formatAmount(roundUpToCentime(required), currency),
                     date: formatMonthName(
                       targetDate.getMonth() + 1,
                       targetDate.getFullYear(),

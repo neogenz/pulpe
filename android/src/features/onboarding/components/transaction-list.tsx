@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
 import { FormCard } from "@/core/ui/sheet-parts";
 import { BRAND_TYPE, SHEET, SPACING } from "@/core/ui/theme";
@@ -44,9 +44,8 @@ export function TransactionList({
             onPress={() => onEdit(transaction)}
             android_ripple={ripple}
             accessibilityRole="button"
-            accessibilityLabel={t("onboarding.transaction.edit", {
-              name: transaction.name,
-            })}
+            accessibilityLabel={`${transaction.name}, ${formatCurrency(transaction.amount, currency)}`}
+            accessibilityHint={t("common.edit")}
             style={styles.row}
           >
             <LineDisc

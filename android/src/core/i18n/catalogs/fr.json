@@ -124,7 +124,7 @@
         "calculation": "Le calcul",
         "calculationHint": "Ouvrir le détail du calcul",
         "split": {
-          "engaged": "**%{percent} %** engagé",
+          "engaged": "<b>%{percent} %</b> engagé",
           "expenses": "Dépenses",
           "savings": "Épargne",
           "summary": "Sur %{income} : dépenses %{expenses}, épargne %{savings}, disponible %{available}",
@@ -132,7 +132,6 @@
         },
         "short": "À combler"
       },
-      "inEnvelope": "Dans la prévision %{name}",
       "loadErrorHint": "Vérifie ta connexion, puis réessaie.",
       "loadErrorTitle": "On n'a pas pu charger ce budget",
       "missingHint": "Il a peut-être été supprimé depuis un autre appareil.",
@@ -484,36 +483,6 @@
       "impactTitleElided": "Ton disponible d'%{month} ne change pas",
       "impactNote": "Chaque nouveau mois part avec %{amount} à dépenser, plus son report."
     },
-    "monthSubtitle": {
-      "negative": {
-        "1": "Janvier se rattrape vite",
-        "2": "Petit mois, petit ajustement",
-        "3": "Tu peux encore corriger le tir",
-        "4": "Rien d'irréversible, ajuste",
-        "5": "Un écart, pas une tendance",
-        "6": "Mi-parcours, tout se rééquilibre",
-        "7": "L'été coûte, c'est normal",
-        "8": "Ça arrive, septembre repart",
-        "9": "La rentrée remet les compteurs",
-        "10": "Encore le temps de corriger",
-        "11": "Presque fini, tiens bon",
-        "12": "On boucle, on ajuste"
-      },
-      "positive": {
-        "1": "Nouveau départ, nouvelles ambitions",
-        "2": "Court mais décisif",
-        "3": "Le printemps des bonnes habitudes",
-        "4": "Tes finances prennent forme",
-        "5": "Le beau temps sur tes comptes",
-        "6": "Mi-parcours, tu tiens le cap",
-        "7": "Profite, ton budget suit",
-        "8": "L'été file, ton budget tient",
-        "9": "La rentrée, un nouveau souffle",
-        "10": "L'automne des bons choix",
-        "11": "Bientôt le bilan, tu gères",
-        "12": "Dernière ligne droite"
-      }
-    },
     "impact": {
       "neutral": "Ton disponible ne bouge pas",
       "over": "Ton disponible baisse de %{amount}",
@@ -606,7 +575,6 @@
       "ofTarget": "sur %{amount}",
       "fact": {
         "reached": "Cible atteinte",
-        "toConfirm": "à confirmer",
         "overdue": "Échéance passée",
         "toPlan": {
           "one": "%{count} mois à planifier",
@@ -809,12 +777,12 @@
         "other": "%{count} prévisions Épargne à mettre à jour"
       },
       "creates": {
-        "one": "%{from} n'a pas de budget. Je le crée depuis ton Mois Type, avec %{amount} pour %{goal}.",
-        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton Mois Type, avec %{amount} pour %{goal}."
+        "one": "%{from} n'a pas de budget. Je le crée depuis ton modèle, avec %{amount} pour %{goal}.",
+        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton modèle, avec %{amount} pour %{goal}."
       },
       "createsVaried": {
-        "one": "%{from} n'a pas de budget. Je le crée depuis ton Mois Type, pour %{goal}.",
-        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton Mois Type, pour %{goal}."
+        "one": "%{from} n'a pas de budget. Je le crée depuis ton modèle, pour %{goal}.",
+        "other": "%{from} à %{to} n'ont pas de budget. Je les crée depuis ton modèle, pour %{goal}."
       },
       "additions": {
         "one": "%{count} prévision Épargne à ajouter",
@@ -1701,7 +1669,6 @@
     },
     "transaction": {
       "add": "Ajouter",
-      "edit": "Modifier %{name}",
       "monthlyAmount": "Montant mensuel",
       "name": "Nom",
       "placeholder": {
@@ -2158,7 +2125,7 @@
       "longPressHint": "Appui long pour supprimer",
       "when": "Quand ?",
       "whenFixed": "Chaque mois créé avec %{name} reçoit cette prévision.",
-      "whenOneOff": "Cette prévision est notée ponctuelle dans les mois créés avec %{name}.",
+      "whenOneOff": "Cette prévision est notée « Une fois » dans les mois créés avec %{name}.",
       "propagationTitleMonth": "Et %{month} ?",
       "applyMonth": "Le modèle et %{month}",
       "updated": {

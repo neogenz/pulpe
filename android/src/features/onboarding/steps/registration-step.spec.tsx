@@ -3,10 +3,12 @@ import { PaperProvider } from "react-native-paper";
 
 import { AUTH_ISSUE_CODES, AuthIssueError } from "@/core/auth/auth-error";
 import { signUpWithEmail } from "@/core/auth/sign-up";
+import { useLandingPreference } from "@/core/navigation/landing-preference";
 
 import { RegistrationStep } from "./registration-step";
 
 const mockReplace = jest.fn();
+const mockResetOnboarding = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
@@ -15,14 +17,12 @@ jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr-CH", t: (key: string) => key }),
 }));
 jest.mock("@/core/auth/sign-up", () => ({ signUpWithEmail: jest.fn() }));
-jest.mock("@/core/navigation/landing-preference", () => ({
-  preferSignIn: jest.fn(),
-}));
 jest.mock("@/core/observability/product-events", () => ({
   captureSignupFailed: jest.fn(),
 }));
 jest.mock("../onboarding-analytics", () => ({
   captureEmailSignupStarted: jest.fn(),
+  captureOnboardingAbandoned: jest.fn(),
   captureSignupCompleted: jest.fn(),
 }));
 jest.mock("../components/step-scaffold", () => {
@@ -42,10 +42,14 @@ jest.mock("../components/step-scaffold", () => {
   };
 });
 jest.mock("../onboarding-store", () => ({
-  useOnboardingStore: (select: (state: unknown) => unknown) =>
-    select({ email: "camille@example.org", firstName: "Camille" }),
+  useOnboardingStore: Object.assign(
+    (select: (state: unknown) => unknown) =>
+      select({ email: "camille@example.org", firstName: "Camille" }),
+    { getState: () => ({}) },
+  ),
   configureEmailUser: jest.fn(),
   goToNextStep: jest.fn(),
+  resetOnboarding: () => mockResetOnboarding(),
   setEmail: jest.fn(),
 }));
 jest.mock("../onboarding-selectors", () => ({ hasAccount: () => false }));
@@ -59,6 +63,8 @@ const renderStep = () =>
 
 beforeEach(() => jest.clearAllMocks());
 
+// Sign-in is only mounted once no run is active: the run ends before the move,
+// which goes through the landing decision and carries the address.
 it("offers to sign in when the address already has an account", async () => {
   jest
     .mocked(signUpWithEmail)
@@ -73,9 +79,13 @@ it("offers to sign in when the address already has an account", async () => {
   await fireEvent.press(
     view.getByText("onboarding.registration.signInInstead"),
   );
-  expect(mockReplace).toHaveBeenCalledWith({
-    pathname: "/sign-in",
-    params: { email: "camille@example.org" },
+  expect(mockReplace).toHaveBeenCalledWith("/");
+  expect(mockResetOnboarding.mock.invocationCallOrder[0]).toBeLessThan(
+    mockReplace.mock.invocationCallOrder[0],
+  );
+  expect(useLandingPreference.getState()).toEqual({
+    prefersSignIn: true,
+    signInEmail: "camille@example.org",
   });
 });
 

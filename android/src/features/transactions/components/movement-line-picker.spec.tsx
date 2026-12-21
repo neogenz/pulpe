@@ -1,6 +1,8 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 import { fireEvent, render } from "@testing-library/react-native";
 
+import { TOUCH_TARGET } from "@/core/ui/theme";
+
 import { lineSections } from "../movement-line-choices";
 import { MovementLinePicker } from "./movement-line-picker";
 
@@ -43,6 +45,20 @@ async function renderPicker(
 }
 
 describe("MovementLinePicker search", () => {
+  it("clears the query from a target a finger can hit", async () => {
+    const view = await renderPicker();
+    await fireEvent.changeText(
+      view.getByTestId("movement-picker-search"),
+      "epi",
+    );
+    const clear = view.getByLabelText("common.clearText");
+    expect(clear).toHaveStyle({ width: TOUCH_TARGET, height: TOUCH_TARGET });
+
+    await fireEvent.press(clear);
+
+    expect(view.getByText("Loyer")).toBeTruthy();
+  });
+
   it("narrows every section to the names that hold the query, accents and case aside", async () => {
     const onPick = jest.fn();
     const view = await renderPicker(onPick);

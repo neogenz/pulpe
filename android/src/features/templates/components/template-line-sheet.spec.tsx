@@ -485,6 +485,48 @@ it("keeps rejected values editable and blocks dismissal while pending", async ()
   expect(baseProps.onDismiss).not.toHaveBeenCalled();
 });
 
+/** November's budget, holding the copy of `line-1`. */
+function novemberWith(copy: { isManuallyAdjusted?: boolean } = {}) {
+  return {
+    lines: [
+      {
+        id: "month-line",
+        budgetId: "budget-1",
+        templateLineId: "line-1",
+        savingsGoalId: null,
+        assetId: null,
+        name: "Ancien nom",
+        amount: 100,
+        kind: "expense",
+        recurrence: "fixed",
+        isManuallyAdjusted: false,
+        checkedAt: "2026-11-10T10:00:00.000Z",
+        ...copy,
+      },
+    ],
+    transactions: [],
+    rollover: 0,
+  } as unknown as MonthLedger;
+}
+
+it("says no amount of a month whose copy was changed by hand", async () => {
+  const view = await render(
+    <TemplateLineSheet
+      {...baseProps}
+      line={existingLine}
+      propagationCount={3}
+      propagationMonth="novembre"
+      monthLedger={novemberWith({ isManuallyAdjusted: true })}
+    />,
+  );
+  await editFields(view);
+  await fireEvent.press(view.getByText("templates.lines.save"));
+
+  expect(view.queryByText(/^templates\.lines\.(becomes|keeps):/)).toBeNull();
+  expect(view.getByText("templates.lines.applyHint")).toBeTruthy();
+  expect(view.getByText("templates.lines.templateOnlyHint")).toBeTruthy();
+});
+
 it("names the current month in the propagation step", async () => {
   const view = await render(
     <TemplateLineSheet
@@ -492,6 +534,7 @@ it("names the current month in the propagation step", async () => {
       line={existingLine}
       propagationCount={3}
       propagationMonth="novembre"
+      monthLedger={novemberWith()}
     />,
   );
   await editFields(view);
@@ -674,31 +717,12 @@ describe("Compte d'en face (PUL-392)", () => {
 
   it("announces the opposite account a propagation moves on a pointed forecast", async () => {
     const line = { ...existingLine, assetId: null } as TemplateLine;
-    const monthLedger = {
-      lines: [
-        {
-          id: "month-line",
-          budgetId: "budget-1",
-          templateLineId: "line-1",
-          savingsGoalId: null,
-          assetId: null,
-          name: "Ancien nom",
-          amount: 100,
-          kind: "expense",
-          recurrence: "fixed",
-          isManuallyAdjusted: false,
-          checkedAt: "2026-11-10T10:00:00.000Z",
-        },
-      ],
-      transactions: [],
-      rollover: 0,
-    } as unknown as MonthLedger;
     const view = await render(
       <TemplateLineSheet
         {...baseProps}
         line={line}
         propagationCount={3}
-        monthLedger={monthLedger}
+        monthLedger={novemberWith()}
       />,
     );
     await pickCounterpart(view, COMPTE_COMMUN);

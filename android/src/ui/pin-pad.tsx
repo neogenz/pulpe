@@ -29,7 +29,7 @@ const GLYPH_SIZE = 28;
 /**
  * What the rest of a code screen takes from the window's height (status bar,
  * « Se déconnecter », title, dots, message, footer), measured on the boards
- * at the system's text size, and what each extra tenth of text size adds.
+ * at the system's text size, and what doubling the text size adds.
  */
 const SCREEN_RESERVED = 484;
 const RESERVED_PER_FONT_SCALE = 200;

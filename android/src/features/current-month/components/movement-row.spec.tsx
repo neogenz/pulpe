@@ -46,13 +46,13 @@ it("names the forecast a movement belongs to and never says it is pointed", asyn
   expect(view.queryByText("budgets.detail.row.unplanned")).toBeNull();
 });
 
-it("marks a free expense with the Imprévu pill and no subtitle", async () => {
+it("says a free expense is « Imprévu »", async () => {
   const view = await renderRow(undefined);
 
   expect(view.getByText("budgets.detail.row.unplanned")).toBeTruthy();
 });
 
-it("lets a saving name itself instead of wearing the pill", async () => {
+it("never calls a free saving « Imprévu »", async () => {
   const view = await renderRow(undefined, { kind: "saving" });
 
   expect(view.queryByText("budgets.detail.row.unplanned")).toBeNull();

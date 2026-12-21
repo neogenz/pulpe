@@ -50,6 +50,23 @@ it("fills from the bottom to the share of the target reached", async () => {
   ).toBe("42%");
 });
 
+it("reads the line under the name with the rest of the tile", async () => {
+  const view = await render(
+    <GoalTile
+      goal={goal}
+      progress={progress({ isOverdue: true })}
+      currency="CHF"
+      onPress={jest.fn()}
+    />,
+  );
+
+  expect(
+    view.getByLabelText(
+      "Voyage au Japon, goals.list.fact.overdue, 2’500 goals.list.ofTarget:6’000",
+    ),
+  ).toBeTruthy();
+});
+
 it("draws an empty tile, with no fill, for a goal that has nothing yet", async () => {
   const view = await render(
     <GoalTile

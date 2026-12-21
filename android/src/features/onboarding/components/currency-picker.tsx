@@ -5,13 +5,13 @@ import {
   type SupportedCurrency,
 } from "pulpe-shared";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Menu } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 const CHIP_HEIGHT = 36;
 
@@ -45,19 +45,22 @@ export function CurrencyChip({
           accessibilityLabel={t("onboarding.currency.change", {
             currency: t(`common.currencyName${selected}`),
           })}
-          // Drawn 36 high; the slop brings the target to 48.
-          hitSlop={SPACING.sm - 2}
-          style={[styles.chip, { backgroundColor: theme.colors.surface }]}
+          style={styles.target}
         >
-          <Text style={[styles.code, { color: theme.colors.onSurface }]}>
-            {selected}
-          </Text>
-          <MaterialCommunityIcons
-            name="chevron-down"
-            size={ICON_SIZE.sm}
-            color={theme.colors.onSurface}
-            importantForAccessibility="no"
-          />
+          {/* The menu's anchor clips a slop: the 48 is the pressable's own. */}
+          <View
+            style={[styles.chip, { backgroundColor: theme.colors.surface }]}
+          >
+            <Text style={[styles.code, { color: theme.colors.onSurface }]}>
+              {selected}
+            </Text>
+            <MaterialCommunityIcons
+              name="chevron-down"
+              size={ICON_SIZE.sm}
+              color={theme.colors.onSurface}
+              importantForAccessibility="no"
+            />
+          </View>
         </Pressable>
       }
     >
@@ -77,6 +80,12 @@ export function CurrencyChip({
 }
 
 const styles = StyleSheet.create({
+  target: {
+    height: TOUCH_TARGET,
+    justifyContent: "center",
+    borderRadius: RADIUS.full,
+    overflow: "hidden",
+  },
   chip: {
     height: CHIP_HEIGHT,
     flexDirection: "row",

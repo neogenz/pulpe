@@ -6,7 +6,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { formatMonthName } from "@/core/ui/date-format";
+import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -105,9 +105,7 @@ export function MonthRecapSheet({
       <View style={styles.carryOver}>
         <SheetLabel>
           {t("home.recap.finished", {
-            month:
-              closedName.charAt(0).toLocaleUpperCase(locale) +
-              closedName.slice(1),
+            month: capitalizeFirst(closedName, locale),
           })}
         </SheetLabel>
         <HeroAmount

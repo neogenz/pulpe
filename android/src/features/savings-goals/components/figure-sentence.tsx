@@ -1,9 +1,8 @@
 import { Text } from "react-native-paper";
 
 import { useHeroColors } from "@/core/ui/scheme-colors";
+import { splitTagged, stripTags } from "@/core/ui/tagged-text";
 import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
-
-const BOLD = /<b>(.*?)<\/b>/;
 
 interface FigureSentenceProps {
   /** A translated sentence whose figures sit in `<b>…</b>`. */
@@ -18,16 +17,17 @@ export function FigureSentence({
   size = "caption",
 }: FigureSentenceProps) {
   const hero = useHeroColors();
-  const parts = children.split(BOLD);
-  const text = size === "caption" ? CAPTION : BODY;
+  const base = size === "caption" ? CAPTION : BODY;
 
   return (
     <Text
-      accessibilityLabel={children.replace(/<\/?b>/g, "")}
-      style={[text, TABULAR_DIGITS, { color: hero.support }]}
+      accessibilityLabel={stripTags(children)}
+      style={[base, TABULAR_DIGITS, { color: hero.support }]}
     >
-      {parts.map((part, index) =>
-        index % 2 === 1 ? (
+      {splitTagged(children).map(({ tag, text }, index) =>
+        tag === null ? (
+          text
+        ) : (
           <Text
             key={index}
             style={[
@@ -37,10 +37,8 @@ export function FigureSentence({
               { color: hero.ink },
             ]}
           >
-            {part}
+            {text}
           </Text>
-        ) : (
-          part
         ),
       )}
     </Text>

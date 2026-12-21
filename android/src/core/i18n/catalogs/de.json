@@ -124,7 +124,7 @@
         "calculation": "Die Rechnung",
         "calculationHint": "Rechendetails öffnen",
         "split": {
-          "engaged": "**%{percent} %** gebunden",
+          "engaged": "<b>%{percent} %</b> gebunden",
           "expenses": "Ausgaben",
           "savings": "Sparen",
           "summary": "Von %{income}: Ausgaben %{expenses}, Sparen %{savings}, verfügbar %{available}",
@@ -132,7 +132,6 @@
         },
         "short": "Zu decken"
       },
-      "inEnvelope": "In der Planung %{name}",
       "loadErrorHint": "Prüfe deine Verbindung und versuche es erneut.",
       "loadErrorTitle": "Dieses Budget konnte nicht geladen werden",
       "missingHint": "Möglicherweise wurde es auf einem anderen Gerät gelöscht.",
@@ -228,11 +227,11 @@
         "spentOf": "ausgegeben von %{amount} geplant",
         "overrunBody": "<b>%{amount} über dem Geplanten.</b> Das geht von deinem Verfügbaren ab.",
         "add": "Hinzufügen",
-        "forecast": "Prognose",
+        "forecast": "Planung",
         "editHint": "Betrag, Name, Tags",
-        "deleteForecast": "Prognose löschen",
+        "deleteForecast": "Planung löschen",
         "deleteHint": "Die Bewegungen werden zu Ungeplantem",
-        "removed": "Prognose gelöscht",
+        "removed": "Planung gelöscht",
         "removedCaption": "%{name} · verfügbar %{amount}",
         "removedCaptionNeutral": "%{name} · verfügbar unverändert"
       },
@@ -484,36 +483,6 @@
       "impactTitleElided": "Dein Verfügbares im %{month} ändert sich nicht",
       "impactNote": "Jeder neue Monat startet mit %{amount} zum Ausgeben, plus seinem Übertrag."
     },
-    "monthSubtitle": {
-      "negative": {
-        "1": "Im Januar lässt sich das schnell aufholen",
-        "2": "Kurzer Monat, kleine Anpassung",
-        "3": "Du kannst noch gegensteuern",
-        "4": "Nichts ist unumkehrbar, passe es an",
-        "5": "Eine Abweichung, kein Trend",
-        "6": "Halbzeit, alles kann sich ausgleichen",
-        "7": "Sommer kostet mehr, das ist normal",
-        "8": "Das passiert, im September geht es neu los",
-        "9": "Neustart nach dem Sommer",
-        "10": "Noch Zeit zum Anpassen",
-        "11": "Fast geschafft, bleib dran",
-        "12": "Abschliessen und anpassen"
-      },
-      "positive": {
-        "1": "Neuer Anfang, neue Ziele",
-        "2": "Kurz, aber entscheidend",
-        "3": "Frühling für gute Gewohnheiten",
-        "4": "Deine Finanzen nehmen Form an",
-        "5": "Gute Aussichten für deine Finanzen",
-        "6": "Halbzeit, du bleibst auf Kurs",
-        "7": "Geniess es, dein Budget hält mit",
-        "8": "Der Sommer vergeht, dein Budget hält",
-        "9": "Neustart nach dem Sommer",
-        "10": "Zeit für gute Entscheidungen",
-        "11": "Bald ist Bilanz, du schaffst das",
-        "12": "Auf der Zielgeraden"
-      }
-    },
     "impact": {
       "neutral": "Dein Verfügbares ändert sich nicht",
       "over": "Dein Verfügbares sinkt um %{amount}",
@@ -606,7 +575,6 @@
       "ofTarget": "von %{amount}",
       "fact": {
         "reached": "Ziel erreicht",
-        "toConfirm": "zu bestätigen",
         "overdue": "Frist abgelaufen",
         "toPlan": {
           "one": "%{count} Monat zu planen",
@@ -668,7 +636,7 @@
         "pastDeadline": "Das Zieldatum darf nicht in der Vergangenheit liegen.",
         "target": "Der Zielbetrag muss grösser als null sein."
       },
-      "targetCaption": "dein Ziel, zur Seite gelegt",
+      "targetCaption": "dein Ziel, das du zurücklegst",
       "impactNote": {
         "one": "%{from} hat noch kein Budget: du planst es über das Ziel.",
         "other": "%{from} bis %{to} haben noch kein Budget: du planst sie über das Ziel."
@@ -805,8 +773,8 @@
       },
       "title": "Plan aktualisieren?",
       "changes": {
-        "one": "%{count} Spar-Prognose zu aktualisieren",
-        "other": "%{count} Spar-Prognosen zu aktualisieren"
+        "one": "%{count} Sparplanung zu aktualisieren",
+        "other": "%{count} Sparplanungen zu aktualisieren"
       },
       "creates": {
         "one": "%{from} hat kein Budget. Ich lege es aus deiner Vorlage an, mit %{amount} für %{goal}.",
@@ -834,8 +802,8 @@
       "empty": "Mit diesem Ziel ist keine Planung oder Bewegung verknüpft.",
       "error": "Löschen fehlgeschlagen. Nichts wurde gelöscht.",
       "forecasts": {
-        "one": "Auch die Prognose",
-        "other": "Auch die %{count} Prognosen"
+        "one": "Auch die Planung",
+        "other": "Auch die %{count} Planungen"
       },
       "goalOnlyHint": "Nur das Ziel wird gelöscht. Alles andere bleibt erhalten.",
       "impactError": "Die Auswirkungen konnten nicht berechnet werden. Nichts wurde gelöscht.",
@@ -1212,8 +1180,8 @@
       },
       "hint": "fang hier an",
       "drift": {
-        "one": "%{count} Planposition überschritten",
-        "other": "%{count} Planpositionen überschritten"
+        "one": "%{count} Planung überschritten",
+        "other": "%{count} Planungen überschritten"
       }
     },
     "start": {
@@ -1701,7 +1669,6 @@
     },
     "transaction": {
       "add": "Hinzufügen",
-      "edit": "%{name} bearbeiten",
       "monthlyAmount": "Monatlicher Betrag",
       "name": "Name",
       "placeholder": {
@@ -2174,7 +2141,7 @@
       "keeps": "%{month} behält %{amount}. Verfügbar unverändert.",
       "applyHint": "Laufende und künftige Budgets folgen deiner Änderung.",
       "templateOnlyHint": "Bereits erstellte Budgets ändern sich nicht.",
-      "propagationManual": "Eine Prognose, die du in einem Monat von Hand geändert hast, bewegt sich nie.",
+      "propagationManual": "Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie.",
       "startTitle": "Anfangsverfügbares der Vorlage"
     },
     "detail": {

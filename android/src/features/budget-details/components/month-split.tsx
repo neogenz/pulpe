@@ -9,6 +9,7 @@ import {
   useHeroColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
+import { splitTagged } from "@/core/ui/tagged-text";
 import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SPACING } from "@/core/ui/theme";
 
 const BAR_HEIGHT = 10;
@@ -159,19 +160,19 @@ export function MonthSplit({
       <View style={styles.legend}>
         {gauge.engagedPercent !== null && (
           <Text style={[LEGEND_LABEL, label]}>
-            {t("budgets.detail.hero.split.engaged", {
-              percent: gauge.engagedPercent,
-            })
-              .split("**")
-              .map((part, index) =>
-                index % 2 === 1 ? (
-                  <Text key={index} style={figure}>
-                    {part}
-                  </Text>
-                ) : (
-                  part
-                ),
-              )}
+            {splitTagged(
+              t("budgets.detail.hero.split.engaged", {
+                percent: gauge.engagedPercent,
+              }),
+            ).map(({ tag, text }) =>
+              tag === null ? (
+                text
+              ) : (
+                <Text key={text} style={figure}>
+                  {text}
+                </Text>
+              ),
+            )}
           </Text>
         )}
         <View style={styles.figures}>

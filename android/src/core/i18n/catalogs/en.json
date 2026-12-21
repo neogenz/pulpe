@@ -124,7 +124,7 @@
         "calculation": "The calculation",
         "calculationHint": "Open the calculation details",
         "split": {
-          "engaged": "**%{percent} %** committed",
+          "engaged": "<b>%{percent} %</b> committed",
           "expenses": "Expenses",
           "savings": "Savings",
           "summary": "Out of %{income}: expenses %{expenses}, savings %{savings}, available %{available}",
@@ -132,7 +132,6 @@
         },
         "short": "To cover"
       },
-      "inEnvelope": "In forecast %{name}",
       "loadErrorHint": "Check your connection, then try again.",
       "loadErrorTitle": "We couldn't load this budget",
       "missingHint": "It may have been deleted from another device.",
@@ -484,36 +483,6 @@
       "impactTitleElided": "Your available amount for %{month} does not change",
       "impactNote": "Each new month starts with %{amount} to spend, plus its carry-over."
     },
-    "monthSubtitle": {
-      "negative": {
-        "1": "Plenty of time to catch up",
-        "2": "Short month, small adjustment",
-        "3": "There is still time to course-correct",
-        "4": "Nothing irreversible, adjust",
-        "5": "A gap, not a trend",
-        "6": "Halfway through, balance can return",
-        "7": "Summer costs more, that's normal",
-        "8": "It happens, September starts fresh",
-        "9": "A new season resets the pace",
-        "10": "Still time to adjust",
-        "11": "Almost there, keep going",
-        "12": "Wrap up and adjust"
-      },
-      "positive": {
-        "1": "Fresh start, new ambitions",
-        "2": "Short but decisive",
-        "3": "Springtime for good habits",
-        "4": "Your finances are taking shape",
-        "5": "Clear skies for your finances",
-        "6": "Halfway through, staying on course",
-        "7": "Enjoy it, your budget keeps up",
-        "8": "Summer flies by, your budget holds",
-        "9": "A fresh start after summer",
-        "10": "A season for good choices",
-        "11": "Time to review soon, you've got this",
-        "12": "The home stretch"
-      }
-    },
     "impact": {
       "neutral": "Your available amount doesn't change",
       "over": "Your available amount drops by %{amount}",
@@ -606,7 +575,6 @@
       "ofTarget": "of %{amount}",
       "fact": {
         "reached": "Target reached",
-        "toConfirm": "to confirm",
         "overdue": "Deadline passed",
         "toPlan": {
           "one": "%{count} month to plan",
@@ -668,7 +636,7 @@
         "pastDeadline": "The deadline can't be in the past.",
         "target": "The target must be greater than zero."
       },
-      "targetCaption": "your target, set aside",
+      "targetCaption": "your target, to set aside",
       "impactNote": {
         "one": "%{from} has no budget yet: you plan it from the goal.",
         "other": "%{from} to %{to} have no budget yet: you plan them from the goal."
@@ -1701,7 +1669,6 @@
     },
     "transaction": {
       "add": "Add",
-      "edit": "Edit %{name}",
       "monthlyAmount": "Monthly amount",
       "name": "Name",
       "placeholder": {
@@ -2158,7 +2125,7 @@
       "longPressHint": "Long press to delete",
       "when": "When?",
       "whenFixed": "Every month created with %{name} gets this forecast.",
-      "whenOneOff": "This forecast is marked one-off in the months created with %{name}.",
+      "whenOneOff": "This forecast is marked “Once” in the months created with %{name}.",
       "propagationTitleMonth": "And %{month}?",
       "applyMonth": "The template and %{month}",
       "updated": {

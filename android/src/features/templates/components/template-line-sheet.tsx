@@ -13,6 +13,7 @@ import { kindOptions, recurrenceOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
+import { capitalizeFirst } from "@/core/ui/date-format";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { AmountField } from "@/core/ui/amount-field";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
@@ -101,7 +102,7 @@ export function TemplateLineSheet({
   onSaved,
 }: TemplateLineSheetProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const goals = useSavingsGoals();
   const create = useCreateTemplateLine();
   const update = useUpdateTemplateLine();
@@ -315,11 +316,11 @@ export function TemplateLineSheet({
   const monthChoice = propagationMonth !== null;
   // Two of the step's sentences open with the month, which is written lower case elsewhere.
   const openingMonth =
-    propagationMonth === null
-      ? ""
-      : propagationMonth.charAt(0).toLocaleUpperCase() +
-        propagationMonth.slice(1);
+    propagationMonth === null ? "" : capitalizeFirst(propagationMonth, locale);
   const changesFigure = line !== undefined && amount !== line.amount;
+  // « passe à … » is false of a month whose copy was changed by hand (no
+  // impact), and of an edit that leaves the amount alone.
+  const saysAmounts = monthChoice && changesFigure && impact !== null;
 
   return (
     <>
@@ -507,7 +508,7 @@ export function TemplateLineSheet({
                 : t("templates.lines.apply")
             }
             description={
-              monthChoice
+              saysAmounts
                 ? t("templates.lines.becomes", {
                     name: name.trim(),
                     amount:
@@ -522,7 +523,7 @@ export function TemplateLineSheet({
           <PropagationChoice
             title={t("templates.lines.templateOnly")}
             description={
-              monthChoice
+              saysAmounts
                 ? t("templates.lines.keeps", {
                     month: openingMonth,
                     amount:

@@ -174,8 +174,7 @@ export default function ResetPasswordScreen() {
   // A link that is no good sends the user back where they can ask for another.
   const requestNewLink = () => {
     preferSignIn();
-    router.replace("/sign-in");
-    router.push("/forgot-password");
+    router.replace("/forgot-password", { withAnchor: true });
   };
 
   return (

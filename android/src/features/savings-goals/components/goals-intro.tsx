@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
-import { formatMonthShort } from "@/core/ui/date-format";
+import { formatMonthYearShort } from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
@@ -50,7 +50,7 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
       today.getMonth() + SAMPLE_LAST_MONTH_OFFSET,
       1,
     );
-    return `${formatMonthShort(end.getMonth() + 1, end.getFullYear(), locale)} ${end.getFullYear()}`;
+    return formatMonthYearShort(end.getMonth() + 1, end.getFullYear(), locale);
   }, [locale]);
 
   return (

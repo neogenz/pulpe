@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount } from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthName, formatMonthShort } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useRipple } from "@/core/ui/ripple";
@@ -256,6 +256,13 @@ export function SpreadFormSection({
                 key={cell.key}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: cell.isSelected }}
+                // « nov. 26 » is heard as the 26th of November.
+                accessibilityLabel={[
+                  `${formatMonthName(cell.month, cell.year, locale)} ${cell.year}`,
+                  ...(share === undefined
+                    ? []
+                    : [formatCurrency(share, currency)]),
+                ].join(", ")}
                 android_ripple={ripple}
                 onPress={() => onToggleMonth(cell.key)}
                 style={[

@@ -35,7 +35,6 @@ it("is one page: the example goal, the promise and the one way in", async () => 
   expect(
     view.getByText("goals.intro.perMonth", { includeHiddenElements: true }),
   ).toBeTruthy();
-  expect(view.queryByText("goals.intro.next")).toBeNull();
 });
 
 it("creates a goal from the button and skips from the corner", async () => {

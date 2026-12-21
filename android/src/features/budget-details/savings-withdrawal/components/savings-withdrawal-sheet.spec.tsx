@@ -49,6 +49,7 @@ it("opens on what the month is short of and covers exactly that", async () => {
   expect(view.getByTestId("amount-field-hero")).toHaveTextContent("71.50");
   expect(view.getByText("+71.50")).toBeTruthy();
   expect(view.getByText("Ce que je mets en place")).toBeTruthy();
+  expect(view.getByText("D'où vient l'argent ? (optionnel)")).toBeTruthy();
 
   await fireEvent.press(view.getByText("Couvrir 71.50 CHF"));
   expect(mockMutate).toHaveBeenCalledWith(

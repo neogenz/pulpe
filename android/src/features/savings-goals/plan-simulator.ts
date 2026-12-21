@@ -243,8 +243,9 @@ export function readRecap(
   changes: SavingsPlanSimulatedMonth[],
   progress: Pick<SavingsGoalProgress, "targetAmount" | "months">,
 ): RecapReading {
+  // A forecast can also be created in a month whose budget already exists.
   const isNew = (month: SavingsPlanSimulatedMonth) =>
-    month.isProvisionable === true;
+    month.isProvisionable === true && month.hasBudget !== true;
   const created = changes.filter(isNew);
   const isAllNew = created.length === changes.length;
   const last = progress.months.at(-1);
@@ -334,10 +335,16 @@ export function amountScale(
       progress,
       Object.fromEntries(editable.map((month) => [monthKey(month), 0])),
     );
+    // What a month already holds pointed is part of its amount, not on top of it.
+    const confirmed = editable.reduce(
+      (sum, month) => sum + month.confirmedAmount,
+      0,
+    );
     required = Math.max(
       0,
       Math.ceil(
-        (progress.targetAmount - none.simulatedFinal) / editable.length,
+        (progress.targetAmount - (none.simulatedFinal - confirmed)) /
+          editable.length,
       ),
     );
   }

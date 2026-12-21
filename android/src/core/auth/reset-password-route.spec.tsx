@@ -98,6 +98,17 @@ describe("password reset route", () => {
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/"));
   });
 
+  it("asks for a new link over sign-in when this one is no good", async () => {
+    mockedBeginRecovery.mockRejectedValue(new Error("expired"));
+    const view = await render(<ResetPasswordScreen />);
+
+    await fireEvent.press(await view.findByText("auth.reset.requestNewLink"));
+
+    expect(mockRouterReplace.mock.calls).toEqual([
+      ["/forgot-password", { withAnchor: true }],
+    ]);
+  });
+
   it("does not submit the changed password twice when teardown fails", async () => {
     mockedEndRecovery.mockResolvedValue({ providerError: new Error("failed") });
     const view = await renderFlow();

@@ -33,7 +33,6 @@ const today = movementOn("2026-11-07T00:00:00.000Z");
 async function renderRow(
   transaction: Transaction,
   options: {
-    envelopeName?: string;
     isUnplanned?: boolean;
     isInEnvelope?: boolean;
   } = {},
@@ -46,7 +45,6 @@ async function renderRow(
         currency="CHF"
         isSyncing={false}
         tagSummary={null}
-        envelopeName={options.envelopeName}
         isUnplanned={options.isUnplanned}
         isInEnvelope={options.isInEnvelope}
         onToggle={jest.fn()}
@@ -69,13 +67,6 @@ it("prints its amount without the currency, and reads it with it", async () => {
 
   expect(view.getByText("6.50")).toBeOnTheScreen();
   expect(view.getByLabelText("6.50 CHF")).toBeOnTheScreen();
-});
-
-it("keeps the plain date for an operation that belongs to an envelope", async () => {
-  const view = await renderRow(today, { envelopeName: "Courses" });
-
-  expect(view.queryByText(/Imprévu/)).toBeNull();
-  expect(view.getByText("aujourd'hui")).toBeOnTheScreen();
 });
 
 it("says nothing of « Imprévu » on a forecast's own page, where every movement belongs to it", async () => {

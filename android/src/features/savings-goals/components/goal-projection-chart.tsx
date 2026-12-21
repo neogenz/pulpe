@@ -27,7 +27,6 @@ const RULE_WIDTH = 1;
 const PROJECTION_WIDTH = 2.5;
 const PROJECTION_DASH = 1;
 const PROJECTION_GAP = 9;
-/** 62 % of the highlight, as hex alpha: the board lets the paper show through. */
 
 interface GoalProjectionChartProps {
   series: ProjectionSeries;

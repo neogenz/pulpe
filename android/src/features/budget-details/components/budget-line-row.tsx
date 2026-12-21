@@ -40,8 +40,7 @@ interface BudgetLineRowProps {
  * One envelope: what it plans, what it has absorbed, and whether it has been
  * pointed — `BudgetLineMixedRow` on iOS. The disc says the nature and is the
  * pointing control; the metadata line says how it recurs and what it is tied
- * to; the amount is already resolved by the selector, and the row only
- * decides which ink it wears.
+ * to.
  */
 export function BudgetLineRow({
   item,
@@ -96,9 +95,11 @@ export function BudgetLineRow({
   const metadata = subtitle
     .filter((part): part is string => part !== null)
     .join(" · ");
-  // The planned amount, without its currency (the hero says it once): what went
-  // past it is the subtitle's to say, and the section's total already counts it.
-  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatAmount(line.amount, currency)}`;
+  // Printed without its currency, which the hero says once. An expense keeps its
+  // plan, its subtitle says what went past it; an income or a saving has no such
+  // subtitle, so its row carries the amount the section's total counts.
+  const amountShown = line.kind === "expense" ? line.amount : item.shownAmount;
+  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatAmount(amountShown, currency)}`;
   // How much of the plan the movements have used; full, and ochre, past it.
   const usedShare =
     consumed === null || line.amount <= 0
@@ -153,7 +154,7 @@ export function BudgetLineRow({
               t(`vocabulary.kind.${line.kind}`),
               line.name,
               metadata,
-              formatCurrency(line.amount, currency),
+              formatCurrency(amountShown, currency),
             ].join(" · ")}
             accessibilityHint={t("budgets.detail.openForecast")}
           >

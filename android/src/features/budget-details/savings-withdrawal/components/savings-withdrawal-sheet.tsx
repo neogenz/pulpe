@@ -159,13 +159,16 @@ export function SavingsWithdrawalSheet({
         onChange={setTyped}
       />
 
-      <SheetTextField
-        label={t("budgets.actions.withdrawal.sourceLabel")}
-        placeholder={defaultSource}
-        value={source}
-        onChangeText={setSource}
-        maxLength={NAME_MAX_LENGTH}
-      />
+      <View>
+        <SheetLabel>{t("budgets.actions.withdrawal.sourceLabel")}</SheetLabel>
+        <SheetTextField
+          label={t("budgets.actions.withdrawal.sourceLabel")}
+          placeholder={defaultSource}
+          value={source}
+          onChangeText={setSource}
+          maxLength={NAME_MAX_LENGTH}
+        />
+      </View>
 
       {amount !== null && amount > 0 && (
         <View style={styles.plan}>

@@ -199,8 +199,9 @@ jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
 jest.mock("@/core/ui/date-format", () => ({
+  capitalizeFirst: (text: string) => text,
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
-  formatDayMonth: () => "day",
+  formatDayMonthShort: () => "day",
   ofMonth: (month: string) => `de ${month}`,
 }));
 jest.mock("@/core/ui/theme", () => ({
@@ -740,7 +741,7 @@ it("loads the previous-year neighbor when January opens directly", async () => {
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2025);
 });
 
-it("opens the savings sheet once when the home asks to cover the month", async () => {
+it("opens the savings sheet when the home asks to cover the month", async () => {
   mockParams.cover = "1";
   mockDetails.data = readyDetails();
   const view = await render(<BudgetDetailScreen />);
@@ -903,6 +904,7 @@ it("reads a month that has not started as a projection, with no state rail", asy
   expect(view.getByText(/upcoming=true$/)).toBeTruthy();
   expect(view.queryByText(/^rail:/)).toBeNull();
   // Nothing to point yet: the list shows everything, not only what is unpointed.
+  expect(view.getByText("line:Salaire")).toBeTruthy();
   expect(view.getByText("budgets.detail.upcomingFooter")).toBeTruthy();
   // No « Ajouter » under a plan: the speed dial is the way to write into it.
   expect(view.queryByText(/^add:/)).toBeNull();
@@ -975,6 +977,31 @@ it("never says everything is pointed while a separated forecast is still listed"
 
   expect(view.getByText("line:Carreleur")).toBeTruthy();
   expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
+});
+
+it("dates a month of another year by its period, and leaves this year's unsaid", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 7, 20, 12), advanceTimers: true });
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+  expect(view.getByText(/^caption:/)).not.toHaveTextContent(/2026/);
+
+  const older = readyDetails();
+  older.budget.year = 2025;
+  mockDetails.data = older;
+  await view.rerender(<BudgetDetailScreen />);
+
+  expect(view.getByText(/^caption:/)).toHaveTextContent(/2025$/);
+});
+
+it("never calls a free saving « Imprévu »", async () => {
+  const details = readyDetails();
+  details.transactions = [
+    transaction({ id: "put-aside", name: "Livret", kind: "saving" }),
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("activity:Livret")).toBeTruthy();
 });
 
 // Today is 2026-08-20: August is the month being lived in.
@@ -1058,6 +1085,22 @@ describe("the month's sections", () => {
       "Loyer",
     );
     expect(view.queryByText(/^rollover:/)).toBeNull();
+  });
+
+  it("says everything is pointed under a carry-over, which keeps the list from being empty", async () => {
+    const details = monthWith(340);
+    details.budgetLines = details.budgetLines.map((l) => ({
+      ...l,
+      checkedAt: "2026-08-02T00:00:00.000Z",
+    }));
+    details.transactions = [];
+    const view = await render(<BudgetDetailScreen />);
+
+    expect(view.getByText(/^rollover:/)).toBeTruthy();
+    expect(view.getByText("budgets.detail.allChecked")).toBeTruthy();
+
+    await fireEvent.press(view.getByText("show-all"));
+    expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
   });
 
   it("shows no carry-over row for a leftover of a fraction of a cent", async () => {

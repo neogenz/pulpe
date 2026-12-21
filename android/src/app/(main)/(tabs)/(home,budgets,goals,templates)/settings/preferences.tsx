@@ -30,7 +30,7 @@ import {
 } from "@/core/ui/amount-visibility";
 import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { captureReminderToggled } from "@/core/observability/product-events";
-import { formatMonthName } from "@/core/ui/date-format";
+import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
 import { Notice } from "@/core/ui/notice";
 import { useCurrentMonth } from "@/features/current-month/current-month-queries";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
@@ -46,10 +46,6 @@ import { PayDaySheet } from "@/features/account/components/pay-day-sheet";
 import { payDayPeriodBounds } from "@/features/account/pay-day-period";
 
 const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
-function capitalized(text: string, locale: string) {
-  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
-}
 
 /**
  * The two assumptions the whole app rests on — when a month starts and how an
@@ -88,7 +84,7 @@ export default function PreferencesScreen() {
     budget === undefined
       ? undefined
       : t("settings.preferences.payDayFootnote", {
-          month: capitalized(
+          month: capitalizeFirst(
             formatMonthName(budget.month, budget.year, `${locale}-CH`),
             locale,
           ),

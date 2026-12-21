@@ -117,10 +117,10 @@ export function GoalPlanSimulatorSheet({
   );
   const firstMonth = editableMonths[0];
   const lastMonth = editableMonths.at(-1);
-  const increase =
-    firstMonth === undefined
-      ? 0
-      : firstMonth.simulatedAmount - currentPlanMovement(firstMonth);
+  const increases = editableMonths.map(
+    (month) => month.simulatedAmount - currentPlanMovement(month),
+  );
+  const increase = increases[0] ?? 0;
   const impact = useAvailableAfterSaving(
     {
       month: firstMonth?.month ?? 1,
@@ -288,7 +288,9 @@ export function GoalPlanSimulatorSheet({
                     t,
                     formatMonthName(firstMonth.month, firstMonth.year, locale),
                   ),
-                  editableMonths.length > 1 && increase > 0
+                  editableMonths.length > 1 &&
+                    increase > 0 &&
+                    increases.every((each) => each === increase)
                     ? t("goals.simulator.thenEach", {
                         amount: formatAmount(increase, currency),
                         last: formatMonthName(

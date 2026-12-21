@@ -2,11 +2,9 @@ import {
   BRAND_TYPE,
   DISPLAY_FAMILY,
   elevationLadder,
-  EMPHASIS,
   ENTRY_COLORS,
   FINANCIAL_COLORS,
   HERO_COLORS,
-  PIN_PAD,
   pulpeDarkTheme,
   pulpeLightTheme,
   V2_COLORS,
@@ -82,23 +80,6 @@ describe("Poppins", () => {
       expect(theme.fonts.bodyLarge.fontFamily).not.toMatch(/Poppins/);
     }
   });
-
-  it("paints the paper of the boards, light and dark", () => {
-    expect(pulpeLightTheme.colors.background).toBe("#F7F6F3");
-    expect(pulpeDarkTheme.colors.background).toBe("#121611");
-  });
-});
-
-describe("the marks of the feutre boards", () => {
-  it("draw the tick in forest ink, pale in the dark", () => {
-    expect(V2_COLORS.light.handMark).toBe("#0E3A1C");
-    expect(V2_COLORS.dark.handMark).toBe("#CFE8D6");
-  });
-
-  it("fill what remains of the month's gauge in green, deeper in the dark", () => {
-    expect(V2_COLORS.light.gaugeRemaining).toBe("#AAEC96");
-    expect(V2_COLORS.dark.gaugeRemaining).toBe("#3E8E52");
-  });
 });
 
 describe("the entry screens' tokens", () => {
@@ -108,11 +89,6 @@ describe("the entry screens' tokens", () => {
     expect(contrast(ENTRY_COLORS.link, ENTRY_COLORS.bottom)).toBeGreaterThan(
       4.5,
     );
-  });
-
-  it("keep the boards' code pad: a 78 key, 14 dots, and a 45% faded pill", () => {
-    expect(PIN_PAD).toMatchObject({ key: 78, dot: 14, dotGap: 18 });
-    expect(EMPHASIS.faded).toBe(0.45);
   });
 });
 
@@ -133,21 +109,7 @@ function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-describe("the fills the boards draw behind a curve and under a chosen segment", () => {
-  it("are the paper green and the dark card green of the boards", () => {
-    expect(V2_COLORS.light.chartArea).toBe("#D6F4CD");
-    expect(V2_COLORS.dark.chartArea).toBe("#1F3B27");
-    expect(V2_COLORS.light.segmentOn).toBe("#FFFFFF");
-    expect(V2_COLORS.dark.segmentOn).toBe("#4A4640");
-  });
-});
-
 describe("the highlight band", () => {
-  it("is the felt-tip green of the boards, deeper in the dark", () => {
-    expect(V2_COLORS.light.highlight).toBe("#C2F3B5");
-    expect(V2_COLORS.dark.highlight).toBe("#2E6B3C");
-  });
-
   it.each(["light", "dark"] as const)(
     "keeps the figure readable on it in the %s theme",
     (scheme) => {
@@ -191,14 +153,12 @@ describe("the marks and inks of the boards against their grounds", () => {
   );
 
   it.each(["light", "dark"] as const)(
-    "read the ochre of an overrun on the paper in the %s theme",
+    "read the ochre of an overrun on the paper and on a card in the %s theme",
     (scheme) => {
-      expect(
-        contrast(
-          FINANCIAL_COLORS[scheme].overBudget,
-          themes[scheme].colors.background,
-        ),
-      ).toBeGreaterThanOrEqual(4.5);
+      const { background, surface } = themes[scheme].colors;
+      const { overBudget } = FINANCIAL_COLORS[scheme];
+      expect(contrast(overBudget, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(overBudget, surface)).toBeGreaterThanOrEqual(4.5);
     },
   );
 

@@ -13,7 +13,7 @@ import {
 import { FadingRail } from "@/core/ui/fading-rail";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { FilterChip } from "@/core/ui/filter-chip";
-import { SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SHEET, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { useRevealInSheet } from "@/core/ui/sheet";
 
@@ -29,7 +29,7 @@ import {
 } from "./tag-selection";
 
 /** The gutter `core/ui/sheet` keeps, and so the one the rail has to give back. */
-const SHEET_PADDING = SPACING.lg;
+const SHEET_PADDING = SHEET.gutter;
 
 interface TagPickerProps {
   selectedIds: string[];

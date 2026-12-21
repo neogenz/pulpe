@@ -61,11 +61,15 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
       onPress={onPress}
       android_ripple={ripple}
       accessibilityRole="button"
-      accessibilityLabel={
+      accessibilityLabel={[
+        goal.name,
+        caption.text,
         target === null
-          ? `${goal.name}, ${saved}`
-          : `${goal.name}, ${saved} ${t("goals.list.ofTarget", { amount: target })}`
-      }
+          ? saved
+          : `${saved} ${t("goals.list.ofTarget", { amount: target })}`,
+      ]
+        .filter((part) => part !== null)
+        .join(", ")}
       style={[styles.tile, { backgroundColor: theme.colors.surface }]}
     >
       <TileFill fraction={fraction} />

@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency, Transaction } from "pulpe-shared";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Icon, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { hapticCommit } from "@/core/ui/haptics";
@@ -32,8 +32,6 @@ interface TransactionRowProps {
   currency: SupportedCurrency;
   isSyncing: boolean;
   tagSummary: string | null;
-  /** The envelope the operation is allocated to; absent for a free one. */
-  envelopeName?: string;
   /** Said « Imprévu » under its name: only the month's list, where a free movement stands among forecasts. */
   isUnplanned?: boolean;
   /** The envelope's own list draws a chevron and the short date (`3 nov.`), as its board does. */
@@ -58,7 +56,6 @@ export function TransactionRow({
   currency,
   isSyncing,
   tagSummary,
-  envelopeName,
   isUnplanned = false,
   isInEnvelope = false,
   onToggle,
@@ -136,28 +133,6 @@ export function TransactionRow({
             >
               {tagSummary === null ? when : `${when} · ${tagSummary}`}
             </Text>
-            {envelopeName === undefined ? null : (
-              // The envelope it belongs to: what sets it apart from a free
-              // operation drawn in the same grammar.
-              <View style={styles.envelope}>
-                <Icon
-                  source="subdirectory-arrow-right"
-                  size={ICON_SIZE.sm}
-                  color={muted}
-                />
-                <Text
-                  variant="bodySmall"
-                  numberOfLines={1}
-                  style={[styles.envelopeName, { color: muted }]}
-                  // Read as part of the row, with the words the arrow stands for.
-                  accessibilityLabel={t("budgets.detail.inEnvelope", {
-                    name: envelopeName,
-                  })}
-                >
-                  {envelopeName}
-                </Text>
-              </View>
-            )}
           </View>
 
           <Text
@@ -207,8 +182,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
   },
   labels: { flex: 1, gap: SPACING.xxs, paddingVertical: SPACING.sm },
-  envelope: { flexDirection: "row", alignItems: "center", gap: SPACING.xxs },
-  envelopeName: { flexShrink: 1 },
   // The row's gap is shaved for the disc's touch target; the amount takes the
   // shave back, or a long name ellipsized 6dp from it and the two read as one.
   amount: { maxWidth: "45%", marginLeft: TARGET_INSET },

@@ -214,6 +214,15 @@ describe("the year view", () => {
     expect(cells[1].budget?.remaining).toBe(180);
   });
 
+  it("stops offering months where the creation form's horizon ends", () => {
+    // October 2026 is the first of the 36 months, September 2029 the last.
+    const cells = yearCells([], 2029, current);
+
+    expect(cells.filter((cell) => cell.canCreate).map((c) => c.month)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+  });
+
   it("lets only an empty month from today on open the creation form", () => {
     const cells = yearCells([yearBudget(2026, 10)], 2026, current);
 

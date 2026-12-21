@@ -306,7 +306,6 @@ function periodKey(period: BudgetPeriod): string {
   return `${period.year}-${period.month}`;
 }
 
-/** The template the account marked default, or simply the first one it has. */
 /** The model new months start from leads the choice, as on the board. */
 function defaultFirst(templates: BudgetTemplate[]): BudgetTemplate[] {
   return [...templates].sort(

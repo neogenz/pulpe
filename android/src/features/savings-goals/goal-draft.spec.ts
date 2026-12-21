@@ -51,6 +51,13 @@ describe("decompositionWindow", () => {
       NOW,
     );
 
+    expect(
+      suggestedMonthly(
+        draft({ targetAmount: 1200, targetDate: "2026-11-30" }),
+        null,
+        NOW,
+      ),
+    ).toBe(1200 / 4);
     expect(window).toEqual({
       count: 4,
       from: { month: 8, year: 2026 },

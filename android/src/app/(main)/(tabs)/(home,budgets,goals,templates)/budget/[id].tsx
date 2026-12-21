@@ -31,7 +31,11 @@ import { Tooltip } from "@/core/tips/tooltip";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
-import { formatDayMonth, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatDayMonthShort,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import {
   FAB_CLEARANCE,
@@ -151,8 +155,6 @@ type DetailRow =
       key: string;
       kind: "transaction";
       transaction: Transaction;
-      /** Set on an allocated operation, named under its date. */
-      envelopeName?: string;
     } & SegmentPosition)
   | ({ key: string; kind: "rollover"; view: RolloverView } & SegmentPosition)
   | ({
@@ -261,14 +263,7 @@ function detailRows({
       view,
     });
     const lines = view.sections.flatMap((section) => section.items);
-    const loose = [
-      ...view.pointedAllocated,
-      ...view.free.map((transaction) => ({
-        transaction,
-        envelopeName: undefined,
-      })),
-    ];
-    const total = lines.length + loose.length;
+    const total = lines.length + view.free.length;
     lines.forEach((item, index) =>
       rows.push({
         key: item.line.id,
@@ -277,12 +272,11 @@ function detailRows({
         ...position(index, total),
       }),
     );
-    loose.forEach(({ transaction, envelopeName }, index) =>
+    view.free.forEach((transaction, index) =>
       rows.push({
         key: transaction.id,
         kind: "transaction",
         transaction,
-        envelopeName,
         ...position(lines.length + index, total),
       }),
     );
@@ -562,16 +556,21 @@ export default function BudgetDetailScreen() {
     ...(boundaryPeriods.data ?? []),
   ]);
 
-  // The month alone on the bar, its period under it: the year is in the range
-  // and in the month list, and the title stays short enough for the bar.
   const monthName = formatMonthName(budget.month, budget.year, locale);
-  const monthTitle = `${monthName.charAt(0).toLocaleUpperCase(locale)}${monthName.slice(1)}`;
+  const monthTitle = capitalizeFirst(monthName, locale);
   // Mid-sentence, the month keeps the casing its language gives it.
   const monthInSentence = `${monthName} ${budget.year}`;
-  const liveMonth = getBudgetPeriodForDate(new Date(), payDayOfMonth).month;
-  const formatPeriodDate = (date: Date) => formatDayMonth(date, locale);
+  const { month: liveMonth, year: liveYear } = getBudgetPeriodForDate(
+    new Date(),
+    payDayOfMonth,
+  );
+  const formatPeriodDate = (date: Date) => formatDayMonthShort(date, locale);
+  // The month stands alone on the bar, its period under it. The year is said
+  // only of another year's month, which nothing else on the screen would date.
   const periodLine =
-    progress === null ? "" : periodRange(progress, formatPeriodDate, t);
+    progress === null
+      ? ""
+      : `${periodRange(progress, formatPeriodDate, t)}${budget.year === liveYear ? "" : ` ${budget.year}`}`;
   const note = progress === null ? null : periodNote(progress, t);
   const overrun = overrunTotal(
     details.data.budgetLines,
@@ -609,6 +608,13 @@ export default function BudgetDetailScreen() {
         previousBudgetId: budget.previousBudgetId ?? null,
       }
     : null;
+  // The carry-over keeps the list from being empty, so the word that says
+  // nothing is left to point goes under it.
+  const isAllPointed =
+    rolloverView !== null &&
+    filters.checked === "unchecked" &&
+    filters.kind === "all" &&
+    sections.length + free.length + separated.length === 0;
   const rows = detailRows({
     sections,
     free,
@@ -791,16 +797,10 @@ export default function BudgetDetailScreen() {
                     row.transaction.tagIds ?? [],
                     tags.data ?? [],
                   )}
-                  envelopeName={row.envelopeName}
-                  isUnplanned={row.envelopeName === undefined}
-                  // An allocated operation opens its envelope: that is what
-                  // explains the allocation, the operation is one tap further.
+                  // Saving is never an alert, here as on the home.
+                  isUnplanned={row.transaction.kind !== "saving"}
                   onPress={() =>
-                    row.transaction.budgetLineId !== null
-                      ? push(
-                          `/budget/${id}/line/${row.transaction.budgetLineId}`,
-                        )
-                      : overlays.current?.editTransaction(row.transaction)
+                    overlays.current?.editTransaction(row.transaction)
                   }
                   onLongPress={(anchor) =>
                     overlays.current?.showTransactionMenu(
@@ -835,8 +835,7 @@ export default function BudgetDetailScreen() {
                   row.item.line.tagIds ?? [],
                   tags.data ?? [],
                 )}
-                // A month still to come keeps no rail and no pointing: every
-                // row opens its detail, and says so.
+                // A month still to come has no rail: every row says it opens.
                 hasChevron={isUpcoming}
                 onPress={() => {
                   dismissTip("gestures");
@@ -941,6 +940,17 @@ export default function BudgetDetailScreen() {
               style={[styles.footer, { color: hero.support }]}
             >
               {t("budgets.detail.upcomingFooter")}
+            </Text>
+          ) : isAllPointed ? (
+            <Text
+              variant="bodyMedium"
+              style={[
+                styles.empty,
+                styles.gutter,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              {t("budgets.detail.allChecked")}
             </Text>
           ) : null
         }

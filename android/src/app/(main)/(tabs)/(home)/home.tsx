@@ -18,7 +18,11 @@ import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { AccountAction, AmountsToggleAction } from "@/core/ui/bar-actions";
 import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonthShort, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatDayMonthShort,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { NavTitle } from "@/core/ui/nav-title";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
@@ -168,10 +172,7 @@ export default function HomeScreen() {
   // settings — sign out, pay day, the very setting that can empty a month.
   // The eye only where there is an amount to hide.
   const headerFor = (caption: string | undefined, hasAmounts: boolean) => (
-    <NavTitle
-      title={monthName.charAt(0).toLocaleUpperCase(locale) + monthName.slice(1)}
-      caption={caption}
-    >
+    <NavTitle title={capitalizeFirst(monthName, locale)} caption={caption}>
       {hasAmounts && <AmountsToggleAction />}
       <AccountAction onPress={() => push("/settings")} />
     </NavTitle>
@@ -496,9 +497,7 @@ export default function HomeScreen() {
                       ? undefined
                       : {
                           title: t("home.recap.rowTitle", {
-                            month:
-                              recapMonth.charAt(0).toLocaleUpperCase(locale) +
-                              recapMonth.slice(1),
+                            month: capitalizeFirst(recapMonth, locale),
                           }),
                           subtitle: recapSubtitle(
                             t,

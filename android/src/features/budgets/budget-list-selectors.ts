@@ -1,4 +1,6 @@
-import type { BudgetSparse } from "pulpe-shared";
+import { type BudgetSparse, periodIndex } from "pulpe-shared";
+
+import { PLANNING_HORIZON_MONTHS } from "./available-months";
 
 export interface BudgetYearSection {
   year: number;
@@ -171,14 +173,13 @@ export interface YearCell {
   /** Null for a month with no budget. */
   budget: BudgetSparse | null;
   state: YearCellState;
-  /** A month with no budget that can still be created: today or later. */
+  /** A month with no budget the creation form offers: today or later, within its horizon. */
   canCreate: boolean;
 }
 
 /**
  * The twelve months of a year as the grid draws them, January first: each one
- * closed, in progress, ahead, or without a budget. The creation form only
- * offers months from today on, so only those empty cells can open it.
+ * closed, in progress, ahead, or without a budget.
  */
 export function yearCells(
   yearBudgets: BudgetSparse[],
@@ -189,9 +190,13 @@ export function yearCells(
     const month = index + 1;
     const budget = yearBudgets.find((row) => row.month === month) ?? null;
     if (budget === null) {
-      const isPast =
-        year < current.year || (year === current.year && month < current.month);
-      return { month, budget, state: "none", canCreate: !isPast };
+      const monthsAhead = periodIndex({ month, year }) - periodIndex(current);
+      return {
+        month,
+        budget,
+        state: "none",
+        canCreate: monthsAhead >= 0 && monthsAhead < PLANNING_HORIZON_MONTHS,
+      };
     }
     const timing = budgetTiming(budget, current);
     return {

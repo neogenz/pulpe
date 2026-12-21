@@ -4,7 +4,7 @@ import { Divider, IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Menu } from "@/core/ui/menu";
-import { TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
+import { RADIUS, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 
 import type { KindFilter } from "../budget-details-selectors";
 
@@ -145,7 +145,7 @@ export function MonthMenu({
 }
 
 const styles = StyleSheet.create({
-  content: { width: 272, borderRadius: 18 },
+  content: { width: 272, borderRadius: RADIUS.formCard },
   item: { minHeight: TOUCH_TARGET, maxWidth: 272 },
   // Grows to the row's width so the trailing icon sits at the right edge, as on the board.
   itemContent: { flex: 1, maxWidth: 272 },

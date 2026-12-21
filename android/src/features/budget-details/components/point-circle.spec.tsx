@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { PointCircle } from "./point-circle";
@@ -130,6 +130,7 @@ describe("the pen", () => {
   it("does not retrace the tick when the tap takes the pointing back", async () => {
     const view = await render(circle(true));
     await fireEvent.press(view.getByRole("checkbox"));
+    await act(() => jest.advanceTimersByTime(100));
 
     expect(mockPathEnds.every((end) => end === 1)).toBe(true);
   });

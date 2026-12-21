@@ -149,7 +149,11 @@ it("shows a pointed line by its tick alone: name not struck, no « pointé » in
 });
 
 describe("the envelope's meter", () => {
-  async function renderSpent(spent: number, hasChevron = false) {
+  async function renderSpent(
+    spent: number,
+    hasChevron = false,
+    kind: BudgetLine["kind"] = "expense",
+  ) {
     const line: BudgetLine = {
       id: "courses",
       budgetId: "budget-1",
@@ -158,7 +162,7 @@ describe("the envelope's meter", () => {
       assetId: null,
       name: "Courses",
       amount: 600,
-      kind: "expense",
+      kind,
       recurrence: "fixed",
       isManuallyAdjusted: false,
       checkedAt: null,
@@ -171,7 +175,7 @@ describe("the envelope's meter", () => {
       budgetLineId: "courses",
       name: "Migros",
       amount: spent,
-      kind: "expense" as const,
+      kind,
       transactionDate: "2026-11-02T10:00:00Z",
       checkedAt: null,
       createdAt: "2026-11-02T10:00:00Z",
@@ -230,6 +234,19 @@ describe("the envelope's meter", () => {
       StyleSheet.flatten(view.getByText("600").props.style).color,
     ).not.toBe(FINANCIAL_COLORS.light.overBudget);
   });
+
+  it.each([
+    { kind: "income" as const, printed: "+650" },
+    { kind: "saving" as const, printed: "650" },
+  ])(
+    "prints and reads what a $kind received past its plan, as its section counts it",
+    async ({ kind, printed }) => {
+      const view = await renderSpent(650, false, kind);
+
+      expect(view.getByText(printed)).toBeOnTheScreen();
+      expect(view.getByRole("button", { name: /650 CHF$/ })).toBeOnTheScreen();
+    },
+  );
 
   it("draws no meter on an envelope nothing was spent in", async () => {
     const view = await renderRow();

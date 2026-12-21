@@ -19,6 +19,7 @@ import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Menu } from "@/core/ui/menu";
 import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
+import { splitTagged } from "@/core/ui/tagged-text";
 
 import { useTags } from "@/features/tags/tag-queries";
 import { tagSummary } from "@/features/tags/tag-selection";
@@ -59,7 +60,6 @@ import {
 const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 const PERCENT = 100;
 const PROGRESS_HEIGHT = 8;
-const BOLD = /<b>(.*?)<\/b>/;
 
 /**
  * One envelope and everything booked against it. The list here is the answer to
@@ -302,28 +302,28 @@ export default function BudgetLineDetailScreen() {
                     ),
                     account: separatedName,
                   })
-                : t("budgets.actions.line.overrunBody", {
-                    amount: formatAmount(
-                      Math.abs(consumption.available),
-                      currency,
-                    ),
-                  })
-                    .split(BOLD)
-                    .map((part, index) =>
-                      index % 2 === 1 ? (
-                        <Text
-                          key={index}
-                          style={[
-                            styles.overrunFigure,
-                            { color: financial.overBudget },
-                          ]}
-                        >
-                          {part}
-                        </Text>
-                      ) : (
-                        part
+                : splitTagged(
+                    t("budgets.actions.line.overrunBody", {
+                      amount: formatAmount(
+                        Math.abs(consumption.available),
+                        currency,
                       ),
-                    )}
+                    }),
+                  ).map(({ tag, text }) =>
+                    tag === null ? (
+                      text
+                    ) : (
+                      <Text
+                        key={text}
+                        style={[
+                          styles.overrunFigure,
+                          { color: financial.overBudget },
+                        ]}
+                      >
+                        {text}
+                      </Text>
+                    ),
+                  )}
             </Text>
           )}
           {canCatchUp && isOverrunLine && (

@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
@@ -16,7 +16,10 @@ import {
   captureLoginCompleted,
   captureLoginFailed,
 } from "@/core/observability/product-events";
-import { preferPitch } from "@/core/navigation/landing-preference";
+import {
+  preferPitch,
+  useLandingPreference,
+} from "@/core/navigation/landing-preference";
 import { ActionButton } from "@/core/ui/action-button";
 import { APP_URLS } from "@/core/ui/app-urls";
 import { DiscControl } from "@/core/ui/disc-control";
@@ -50,8 +53,9 @@ export default function SignInScreen() {
   const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
   // Set when the sign-up refused an address that already has an account.
-  const params = useLocalSearchParams<{ email?: string }>();
-  const [email, setEmail] = useState(params.email ?? "");
+  const [email, setEmail] = useState(
+    () => useLandingPreference.getState().signInEmail,
+  );
   const [password, setPassword] = useState("");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>(null);

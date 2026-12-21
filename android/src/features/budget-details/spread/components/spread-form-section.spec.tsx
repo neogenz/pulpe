@@ -56,6 +56,15 @@ it("takes a month out of the window and shares the total again over the rest", a
   expect(onToggleMonth).toHaveBeenCalledWith("2026-11");
 });
 
+it("reads each cell with its whole month and its share", async () => {
+  const { view } = await renderSection({}, ["2026-12"]);
+
+  expect(
+    view.getByRole("checkbox", { name: /^novembre 2026, 50\sCHF$/i }),
+  ).toBeTruthy();
+  expect(view.getByRole("checkbox", { name: /^décembre 2026$/i })).toBeTruthy();
+});
+
 it("lengthens and shortens the window by one month, never under the minimum", async () => {
   const { onChangeLength, view } = await renderSection({}, [], 2);
 

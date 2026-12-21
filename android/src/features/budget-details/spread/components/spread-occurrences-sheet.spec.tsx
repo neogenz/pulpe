@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { render, within } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { SpreadOccurrencesSheet } from "./spread-occurrences-sheet";
@@ -52,6 +52,6 @@ it("lets a checked month say it is checked without swallowing its amount", async
   const checked = view.getAllByLabelText("budgets.detail.filters.checked");
   expect(checked).toHaveLength(1);
   // The label sits on the mark alone: the month and the amount stay readable.
-  expect(checked[0].props.children).toBeDefined();
-  expect(view.queryByLabelText(/·/)).toBeNull();
+  expect(within(checked[0]).queryByText(/300/)).toBeNull();
+  expect(view.getAllByText(/300/).length).toBeGreaterThanOrEqual(2);
 });

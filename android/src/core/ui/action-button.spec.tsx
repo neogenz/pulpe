@@ -126,7 +126,7 @@ it("reads the dark palette when the system is dark", async () => {
   }
 });
 
-it("draws the small pill at 15 points and keeps the 48dp target", async () => {
+it("draws the small pill's label at 15 points on a 20 line", async () => {
   const view = await render(
     <PaperProvider theme={pulpeLightTheme}>
       <ActionButton variant="secondary" size="small" onPress={jest.fn()}>

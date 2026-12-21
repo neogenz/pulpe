@@ -330,6 +330,21 @@ describe("readRecap", () => {
     expect(reading.isSameEffect).toBe(true);
   });
 
+  it("never calls a month to create one whose budget already exists", () => {
+    const existing = timeline.map((entry) => ({ ...entry, hasBudget: true }));
+    const repaired = planChanges(
+      simulatePlan(existing, plan, {
+        [monthKey(existing[0])]: 400,
+        [monthKey(existing[1])]: 400,
+      }),
+    );
+    const reading = readRecap(repaired, plan);
+
+    expect(repaired).toHaveLength(2);
+    expect(reading.created).toBeNull();
+    expect(reading.isAllNew).toBe(false);
+  });
+
   it("has no single amount when the months differ", () => {
     const uneven = planChanges(
       simulatePlan(timeline, plan, {
@@ -400,6 +415,30 @@ describe("the one monthly amount", () => {
         { amount: 700, isRequired: false },
       ],
     });
+  });
+
+  it("reaches the target with the required amount when a month already holds pointed savings", () => {
+    const started = [
+      month({ month: 12, year: 2026, state: "current", confirmedAmount: 100 }),
+      ...timeline.slice(1),
+    ];
+    const required = amountScale(started, plan, 200)?.chips.find(
+      (chip) => chip.isRequired,
+    );
+    const all = simulatePlan(
+      started,
+      plan,
+      Object.fromEntries(
+        started.map((entry) => [monthKey(entry), required?.amount ?? 0]),
+      ),
+    );
+
+    expect(required?.amount).toBe(400);
+    expect(planVerdict(all).kind).toBe("attained");
+    // The same figure « Réajuster la suite » spreads.
+    expect(Object.values(redistributedOverrides(started, plan) ?? {})).toEqual([
+      400, 400, 400,
+    ]);
   });
 
   it("does not offer the same amount twice when the plan already is the required one", () => {

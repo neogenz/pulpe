@@ -16,10 +16,16 @@ export function TagsRow({ selectedIds, onPress }: TagsRowProps) {
     .filter((tag) => selectedIds.includes(tag.id))
     .map((tag) => tag.name);
 
+  // Tags whose names have not loaded, or could not, are counted: « Aucun » would be false.
+  const unnamed =
+    tags.data === undefined && selectedIds.length > 0
+      ? String(selectedIds.length)
+      : t("settings.tags.none");
+
   return (
     <FormRow
       label={t("settings.tags.pickerTitle")}
-      value={names.length > 0 ? names.join(", ") : t("settings.tags.none")}
+      value={names.length > 0 ? names.join(", ") : unnamed}
       hasChevron
       onPress={onPress}
       testID="tags-row"

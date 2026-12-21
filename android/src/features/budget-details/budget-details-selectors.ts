@@ -15,7 +15,7 @@ const PERCENT = 100;
 
 export type KindFilter = "all" | TransactionKind;
 /** `over`: expenses whose movements went past the planned amount. */
-export type CheckedFilter = "all" | "unchecked" | "checked" | "over";
+export type CheckedFilter = "all" | "unchecked" | "over";
 
 export interface DetailsFilters {
   kind: KindFilter;
@@ -40,7 +40,7 @@ export type ConsumedSubtitle =
 export interface LineItem {
   line: BudgetLine;
   consumption: Consumption;
-  /** max(planned, spent): what the row prints. */
+  /** max(planned, moved): what the month's totals count this line for. */
   shownAmount: number;
   consumed: ConsumedSubtitle | null;
   isOverBudget: boolean;
@@ -120,7 +120,6 @@ export interface SeparatedSectionView {
   income: number;
   expenses: number;
   sections: DetailsSection[];
-  pointedAllocated: PointedAllocatedItem[];
   free: Transaction[];
 }
 
@@ -142,60 +141,9 @@ export function separatedSections(
         transactions,
       ),
       sections: detailsSections(budgetLines, transactions, filters),
-      pointedAllocated: pointedAllocatedTransactions(
-        budgetLines,
-        transactions,
-        filters,
-      ),
       free: freeTransactions(transactions, filters),
     }))
-    .filter(
-      (view) =>
-        view.sections.length + view.pointedAllocated.length + view.free.length >
-        0,
-    );
-}
-
-export interface PointedAllocatedItem {
-  transaction: Transaction;
-  envelopeName: string;
-}
-
-/**
- * Under "Pointé", pointed operations whose envelope is still to point: the
- * envelope is filtered out, so nothing else on the screen surfaces them. Those
- * under a pointed envelope stay out — its row already stands for them.
- */
-export function pointedAllocatedTransactions(
-  budgetLines: BudgetLine[],
-  transactions: Transaction[],
-  filters: DetailsFilters,
-): PointedAllocatedItem[] {
-  if (filters.checked !== "checked") return [];
-  const needle = amountSearchKey(filters.search);
-  const lineById = new Map(budgetLines.map((line) => [line.id, line]));
-
-  return transactions
-    .flatMap((transaction) => {
-      const line =
-        transaction.budgetLineId === null
-          ? undefined
-          : lineById.get(transaction.budgetLineId);
-      if (line === undefined) return [];
-      if (transaction.checkedAt === null || line.checkedAt !== null) return [];
-      if (filters.kind !== "all" && line.kind !== filters.kind) return [];
-      const matchesSearch =
-        filters.search === "" ||
-        containsIgnoringCase(transaction.name, filters.search) ||
-        containsIgnoringCase(line.name, filters.search) ||
-        amountMatches(transaction.amount, needle);
-      return matchesSearch ? [{ transaction, envelopeName: line.name }] : [];
-    })
-    .sort((a, b) =>
-      b.transaction.transactionDate.localeCompare(
-        a.transaction.transactionDate,
-      ),
-    );
+    .filter((view) => view.sections.length + view.free.length > 0);
 }
 
 /**
@@ -313,10 +261,7 @@ function matchesCheckedFilter(
   item: { checkedAt: string | null },
   filter: CheckedFilter,
 ): boolean {
-  if (filter === "all") return true;
-  return filter === "checked"
-    ? item.checkedAt !== null
-    : item.checkedAt === null;
+  return filter === "all" || item.checkedAt === null;
 }
 
 function matchesLineFilter(

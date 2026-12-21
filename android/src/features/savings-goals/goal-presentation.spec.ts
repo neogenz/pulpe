@@ -7,7 +7,6 @@ import type {
 
 import {
   goalHistory,
-  goalRowFact,
   goalTileCaption,
   historySummary,
   monthRuns,
@@ -175,17 +174,8 @@ describe("pastRuns", () => {
     expect(runs[0].subtitle).toContain("goals.detail.run.startPlus");
   });
 
-  it("gives each later pointed run only what it added", () => {
-    const months = [
-      pointed(5, 500),
-      month({ month: 6, year: 2026, state: "past", confirmedCumulative: 500 }),
-      pointed(7, 1000),
-    ];
-
-    const runs = pastRuns(months, 0, words);
-
-    expect(runs.map((run) => run.amount)).toEqual([500, null, 500]);
-    expect(runs[2].subtitle).toBe("goals.history.pointed:1");
+  it("has no run before the first closed month", () => {
+    expect(pastRuns([month({ state: "current" })], 500, words)).toEqual([]);
   });
 });
 
@@ -247,47 +237,6 @@ describe("goalHistory", () => {
     expect(historySummary(history, words)).toBe(
       "goals.history.startAmount:100 CHF, goals.history.pointed:2, goals.history.withdrawalCount:1",
     );
-  });
-});
-
-describe("goalRowFact", () => {
-  const goal = (overrides: Partial<SavingsGoal> = {}) =>
-    ({
-      status: "ACTIVE",
-      targetDate: "2027-11-30",
-      ...overrides,
-    }) as SavingsGoal;
-
-  it("says a reached target waits for confirmation", () => {
-    const fact = goalRowFact(
-      goal(),
-      { suggestCompletion: true } as SavingsGoalProgress,
-      words,
-    );
-
-    expect(fact).toEqual({
-      chip: "goals.list.fact.reached",
-      text: "goals.list.fact.toConfirm",
-    });
-  });
-
-  it("names the months still to plan next to the deadline", () => {
-    const progress = {
-      isOverdue: false,
-      suggestCompletion: false,
-      months: [month({ state: "past" }), month(), month()],
-    } as SavingsGoalProgress;
-
-    expect(goalRowFact(goal(), progress, words).text).toBe(
-      "Novembre 2027 · goals.list.fact.toPlan:2",
-    );
-  });
-
-  it("states a paused goal with a chip alone", () => {
-    expect(goalRowFact(goal({ status: "PAUSED" }), undefined, words)).toEqual({
-      chip: "goals.list.sections.PAUSED",
-      text: null,
-    });
   });
 });
 

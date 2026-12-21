@@ -7,7 +7,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { readRemindersEnabled } from "@/core/notifications/reminder-flags";
 import { scheduleMonthlyReminder } from "@/core/notifications/scheduler";
 import { ActionButton } from "@/core/ui/action-button";
-import { formatMonthName } from "@/core/ui/date-format";
+import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
 import { EntryError } from "@/core/ui/entry-error";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
@@ -164,9 +164,7 @@ export function PayDaySheet({ onDismiss }: { onDismiss: () => void }) {
           ]}
         >
           {t("settings.payDay.budgetTitle", {
-            month:
-              monthName.charAt(0).toLocaleUpperCase(locale) +
-              monthName.slice(1),
+            month: capitalizeFirst(monthName, locale),
           })}
         </Text>
         <View

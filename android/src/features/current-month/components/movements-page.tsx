@@ -3,7 +3,11 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Searchbar, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatDayHeading, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatDayHeading,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { FilterChip } from "@/core/ui/filter-chip";
 import { LedgerCard } from "@/core/ui/ledger";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
@@ -39,7 +43,7 @@ export function MovementsPage() {
           const { budget, transactions } = details;
           const name = formatMonthName(budget.month, budget.year, locale);
           return t("home.movements.subtitle", {
-            month: name.charAt(0).toLocaleUpperCase(locale) + name.slice(1),
+            month: capitalizeFirst(name, locale),
             count: transactions.length,
           });
         },

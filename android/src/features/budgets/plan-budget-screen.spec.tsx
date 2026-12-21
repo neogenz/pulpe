@@ -265,6 +265,12 @@ it("sets the end and the start from the months their rows offer", async () => {
   expect(view.getByText("budgets.plan.chosen:12")).toBeTruthy();
   expect(view.getByText("2028-1 2028")).toBeTruthy();
 
+  // The last end on offer is the server's limit, counted from the start.
+  await fireEvent.press(view.getByText("budgets.plan.to"));
+  expect(view.getByLabelText("option:L2030-1")).toBeTruthy();
+  expect(view.queryByLabelText("option:L2030-2")).toBeNull();
+  await fireEvent.press(view.getByLabelText("option:L2028-1"));
+
   await fireEvent.press(view.getByLabelText("budgets.plan.submit:12"));
   expect(mockGenerate.mutate).toHaveBeenCalledWith(
     expect.objectContaining({ startMonth: 2, startYear: 2027, count: 12 }),

@@ -372,9 +372,8 @@ function emptyRun(
 }
 
 /**
- * The closed months as runs, « Historique » of the board: each pointed run
- * shows what it added since the last pointed one, so the rows add up to the
- * total beside the title, and the starting amount stays with the first.
+ * The closed months that carried a forecast as one run, « Historique » of the
+ * board: its amount is the total beside the title, starting amount included.
  */
 export function pastRuns(
   months: SavingsGoalPlanMonth[],
@@ -383,33 +382,26 @@ export function pastRuns(
 ): MonthRun[] {
   const { t, currency } = words;
   const currentYear = months.find((month) => month.state === "current")?.year;
-  const runs = groupRuns(months.filter((month) => month.state === "past"));
-  const firstPointed = runs.findIndex((run) => run[0].lines.length > 0);
-  return runs.map((run, index) => {
-    const title = rangeTitle(run, true, words, currentYear);
-    if (run[0].lines.length === 0) return emptyRun(run, title, t);
-    const before =
-      runs
-        .slice(0, index)
-        .findLast((earlier) => earlier[0].lines.length > 0)
-        ?.at(-1)?.confirmedCumulative ?? 0;
-    const pointed = t("goals.history.pointed", {
-      count: run.filter((month) => month.confirmedAmount > 0).length,
-    });
-    return {
+  const run = months.filter((month) => month.state === "past");
+  if (run.length === 0) return [];
+  const pointed = t("goals.history.pointed", {
+    count: run.filter((month) => month.confirmedAmount > 0).length,
+  });
+  return [
+    {
       kind: "past",
       months: run,
-      title,
+      title: rangeTitle(run, true, words, currentYear),
       subtitle:
-        index === firstPointed && initialAmount > 0
+        initialAmount > 0
           ? t("goals.detail.run.startPlus", {
               amount: formatCurrency(initialAmount, currency),
               pointed,
             })
           : pointed,
-      amount: run[run.length - 1].confirmedCumulative - before,
-    };
-  });
+      amount: run[run.length - 1].confirmedCumulative,
+    },
+  ];
 }
 
 /** What the plan holds until the last closed month, as « Historique » totals it. */
@@ -683,62 +675,6 @@ export function historySummary(history: GoalHistory, words: Words): string {
   return parts.join(", ");
 }
 
-export interface GoalRowFact {
-  chip: string | null;
-  text: string | null;
-}
-
-/**
- * The one fact under a goal's bar: a chip that names its state, or a plain
- * line with the deadline and how many months still hold no forecast.
- */
-export function goalRowFact(
-  goal: SavingsGoal,
-  progress: SavingsGoalProgress | undefined,
-  words: Words,
-): GoalRowFact {
-  const { t, locale } = words;
-  const deadline =
-    goal.targetDate === null ? null : parseIsoDate(goal.targetDate);
-  if (goal.status === "PAUSED") {
-    return { chip: t("goals.list.sections.PAUSED"), text: null };
-  }
-  if (goal.status === "COMPLETED") {
-    return { chip: t("goals.status.COMPLETED"), text: null };
-  }
-  if (progress?.suggestCompletion === true) {
-    return {
-      chip: t("goals.list.fact.reached"),
-      text: t("goals.list.fact.toConfirm"),
-    };
-  }
-  if (progress?.isOverdue === true) {
-    return {
-      chip: t("goals.list.fact.overdue"),
-      text:
-        deadline === null
-          ? null
-          : formatMonthName(
-              deadline.getMonth() + 1,
-              deadline.getFullYear(),
-              locale,
-            ),
-    };
-  }
-  const open = openMonthCount(progress);
-  const parts = [
-    deadline === null
-      ? null
-      : formatMonthLabel(
-          deadline.getMonth() + 1,
-          deadline.getFullYear(),
-          locale,
-        ),
-    open > 0 ? t("goals.list.fact.toPlan", { count: open }) : null,
-  ].filter((part): part is string => part !== null);
-  return { chip: null, text: parts.length === 0 ? null : parts.join(" · ") };
-}
-
 /** Months from today on that hold no forecast yet: what « Planifier » would fill. */
 function openMonthCount(progress: SavingsGoalProgress | undefined): number {
   return (
@@ -755,9 +691,9 @@ export interface GoalTileCaption {
 }
 
 /**
- * The line under an active goal's name on its tile: what asks to be done
- * (months to plan), else what to know (a reached target to confirm, a passed
- * deadline), else the deadline. Nothing here is an alert: saving is never one.
+ * The line under an active goal's name on its tile: a reached target, else a
+ * passed deadline, else the months to plan, else the deadline. Nothing here is
+ * an alert: saving is never one.
  */
 export function goalTileCaption(
   goal: SavingsGoal,

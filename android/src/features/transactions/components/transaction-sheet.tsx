@@ -162,11 +162,11 @@ interface TransactionSheetProps {
  * Writing an operation and correcting one, in a single form: they ask for the
  * same amount, the same name, the same day and the same tags.
  *
- * Three of the fields are creation-only, and not by choice of layout — the
- * update endpoint takes none of them. Pointing has its own ring on the row, the
- * envelope an operation answers to is settled when it is written because moving
- * it would move two consumptions at once, and the goal an income came out of is
- * an origin, not an attribute to be edited afterwards.
+ * Two of the fields are creation-only, and not by choice of layout: the update
+ * endpoint takes neither. The envelope an operation answers to is settled when it
+ * is written because moving it would move two consumptions at once, and the goal
+ * an income came out of is an origin, not an attribute to be edited afterwards.
+ * Pointing is editable, and goes through its own route once the update is saved.
  */
 export function TransactionSheet({
   isVisible,

@@ -6,7 +6,7 @@ import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
-import { formatInstantDay } from "@/core/ui/date-format";
+import { formatDayMonthShort, formatInstantDay } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
@@ -92,12 +92,7 @@ export default function ConnectionDetailScreen() {
       (midnight(new Date()) - midnight(date)) / 86_400_000,
     );
     // A server clock a little ahead of the phone counts as today.
-    if (daysAgo > 1) {
-      return date.toLocaleDateString(locale, {
-        day: "numeric",
-        month: "short",
-      });
-    }
+    if (daysAgo > 1) return formatDayMonthShort(date, locale);
     const time = date.toLocaleTimeString(locale, {
       hour: "2-digit",
       minute: "2-digit",

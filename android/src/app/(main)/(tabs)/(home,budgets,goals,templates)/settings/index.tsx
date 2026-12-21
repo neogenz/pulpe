@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { FEATURE_FLAGS } from "pulpe-shared";
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useState } from "react";
 import type { WhatsNewEntry } from "pulpe-shared";
 import {
@@ -57,6 +57,7 @@ const AVATAR_SIZE = 64;
  */
 export default function SettingsScreen() {
   const theme = useTheme();
+  const navigation = useNavigation();
   const v2 = useV2Colors();
   const ripple = useRipple();
   const { locale, t } = useTranslation();
@@ -71,11 +72,16 @@ export default function SettingsScreen() {
   const [isSigningOut, setSigningOut] = useState(false);
   const [isGivingFeedback, setGivingFeedback] = useState(false);
   const [latestNote, setLatestNote] = useState<WhatsNewEntry | null>(null);
+  const [isLoadingNote, setLoadingNote] = useState(false);
 
   // Without a note to show (offline, nothing published for Android) the row
   // still leads somewhere: the public changelog.
   async function openWhatsNew() {
+    setLoadingNote(true);
     const entry = await fetchLatestWhatsNew(locale);
+    setLoadingNote(false);
+    // Offline the answer takes seconds: it never opens over another screen.
+    if (!navigation.isFocused()) return;
     if (entry === undefined) {
       void Linking.openURL(APP_URLS.changelog);
       return;
@@ -227,6 +233,7 @@ export default function SettingsScreen() {
             description={t("settings.account.rows.whatsNew.description", {
               version,
             })}
+            isDisabled={isLoadingNote}
             onPress={() => void openWhatsNew()}
           />
         </SettingsSection>

@@ -92,12 +92,14 @@ export function SpreadExistingSheet({
         )
       : null;
 
-  const following = periods.length - (share < 0 ? 0 : 1);
+  // « … chacun » only holds when they are equal: the leftover cents go to the
+  // first shares, and the grid above already prints each one.
+  const following = tranches.filter((_, index) => index !== share);
   const note =
-    following > 0 && tranches.length > 0
+    following.length > 0 && following.every((part) => part === following[0])
       ? t("budgets.actions.spread.followingNote", {
-          count: following,
-          amount: formatAmount(tranches[tranches.length - 1], currency),
+          count: following.length,
+          amount: formatAmount(following[0], currency),
         })
       : undefined;
 

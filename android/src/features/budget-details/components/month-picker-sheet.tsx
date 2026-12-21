@@ -78,9 +78,8 @@ export function MonthPickerSheet({
 }
 
 /**
- * "Mai" among its own year's months, "Mai 2025" once the year differs from the
- * one being looked at — the suffix appears exactly where it disambiguates, and
- * nowhere else, because the title above already names the year.
+ * "Mai" among the months of the year being looked at, "Mai 2025" for any other:
+ * the suffix appears exactly where it disambiguates.
  */
 export function tabLabel(
   month: BudgetSparse,
