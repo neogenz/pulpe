@@ -23,7 +23,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget/budget-api';
-import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { STORAGE_KEYS } from '@core/storage';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -112,14 +112,13 @@ async function setup(
     /** What the server answers after a pointing, for the next read of the accounts. */
     reread?: () => Asset[];
     checkItem?: ReconcileAccountsDialogData['checkItem'];
+    uncheckItem?: ReconcileAccountsDialogData['uncheckItem'];
     /** What the server says about past comparisons; `'error'` refuses it. */
     recordAdjustment?: ReconcileAccountsDialogData['recordAdjustment'];
     /** My accounts in « Mon patrimoine »; left out, the feature is off. */
     accounts?: Asset[];
     recordSnapshots?: AssetApi['recordSnapshots$'];
     showGuide?: boolean;
-    /** The « I no longer change your accounts' values » notice: seen unless a case is about it. */
-    noticeSeen?: boolean;
     defaultAccountId?: string | null;
     /** Names and sides remembered on this device. */
     free?: { name: string; side: 'own' | 'owe' }[];
@@ -136,12 +135,6 @@ async function setup(
   } = {},
 ) {
   localStorage.clear();
-  if (options.noticeSeen !== false) {
-    localStorage.setItem(
-      STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN,
-      JSON.stringify({ version: 1, data: true, updatedAt: '2026-12-02' }),
-    );
-  }
   if (options.free) {
     localStorage.setItem(
       STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS,
@@ -170,12 +163,12 @@ async function setup(
     realized,
     ledger,
     checkItem: options.checkItem ?? vi.fn().mockResolvedValue(undefined),
+    uncheckItem: options.uncheckItem ?? vi.fn().mockResolvedValue(undefined),
     currency: signal('CHF'),
     budgetId: BUDGET_ID,
     period: { month: 11, year: 2026 },
     recordAdjustment:
       options.recordAdjustment ?? vi.fn().mockResolvedValue(true),
-    viewItemsToCheck: vi.fn(),
     netWorth: options.accounts
       ? {
           items: options.accounts,
@@ -470,6 +463,20 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.data.recordAdjustment).not.toHaveBeenCalled();
     });
 
+    it('should show the timing tip under the heading', async () => {
+      const view = await setup();
+
+      expect(view.byTestId('reconcile-timing-tip')?.textContent).toContain(
+        'Le plus simple : compare le jour de ta paie, juste après le débit de ta carte.',
+      );
+      const heading = view.byTestId('reconcile-step-heading')!;
+      expect(
+        heading.compareDocumentPosition(
+          view.byTestId('reconcile-timing-tip')!,
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it('should start with a single empty amount and keep « Comparer » disabled until it reads', async () => {
       const view = await setup();
 
@@ -543,10 +550,11 @@ describe('ReconcileAccountsDialog', () => {
       const names = view.allByTestId('reconcile-label-input');
       expect(names).toHaveLength(2);
       expect(document.activeElement).toBe(names[1]);
-      expect(view.allByTestId('reconcile-side-owe-radio')[1]).toHaveProperty(
-        'checked',
-        true,
-      );
+      expect(
+        view
+          .allByTestId('reconcile-side-owe-radio')[1]
+          .classList.contains('mat-button-toggle-checked'),
+      ).toBe(true);
     });
 
     it('should remove a row through a button that names it, leaving Mon patrimoine alone', async () => {
@@ -821,7 +829,236 @@ describe('ReconcileAccountsDialog', () => {
       );
     });
 
-    it('should open the items still to check', async () => {
+    // The page applies each toggle to its own figures, as its store does.
+    describe('reversible checks', () => {
+      const PHARMACIE = {
+        ...ESSENCE,
+        id: 'tx-pharmacie',
+        name: 'Pharmacie',
+        amount: 40,
+      };
+      const ASSURANCE_TX = {
+        ...ESSENCE,
+        id: 'tx-assurance',
+        name: 'Assurance',
+        amount: 100,
+      };
+      const CHECKED_AT = '2026-11-20T10:00:00Z';
+
+      async function setupPage(
+        bank: string,
+        options: {
+          refuse?: boolean;
+          checked?: (typeof ESSENCE)[];
+          payDayOfMonth?: number;
+        } = {},
+      ) {
+        const state = {
+          transactions: [
+            ASSURANCE_TX,
+            ESSENCE,
+            PHARMACIE,
+            ...(options.checked ?? []).map((t) => ({
+              ...t,
+              checkedAt: CHECKED_AT,
+            })),
+          ],
+          balance: 1050,
+        };
+        const holder: { view?: Awaited<ReturnType<typeof setup>> } = {};
+        const toggle = (isChecked: boolean) =>
+          vi.fn(async ({ id }: { id: string }) => {
+            if (options.refuse) return;
+            const item = state.transactions.find((t) => t.id === id)!;
+            state.transactions = state.transactions.map((t) =>
+              t.id === id
+                ? { ...t, checkedAt: isChecked ? CHECKED_AT : null }
+                : t,
+            );
+            state.balance += isChecked ? -item.amount : item.amount;
+            holder.view!.realized.set({ ...REALIZED, balance: state.balance });
+            holder.view!.ledger.set({
+              budgetLines: [],
+              transactions: state.transactions,
+            });
+          });
+        const view = await setup({
+          realized: { ...REALIZED, balance: state.balance },
+          ledger: { budgetLines: [], transactions: state.transactions },
+          checkItem: toggle(true),
+          uncheckItem: toggle(false),
+          payDayOfMonth: options.payDayOfMonth,
+        });
+        holder.view = view;
+        await compare(view, bank);
+        return view;
+      }
+
+      const rows = (view: Awaited<ReturnType<typeof setup>>) =>
+        view.allByTestId('reconcile-suggestion').map((row) => ({
+          name: row.textContent?.match(/Assurance|Essence|Pharmacie/)?.[0],
+          checked: row.getAttribute('aria-checked'),
+        }));
+      const tap = (view: Awaited<ReturnType<typeof setup>>, name: string) =>
+        view.click(
+          view
+            .allByTestId('reconcile-suggestion')
+            .find((row) => row.textContent?.includes(name)),
+        );
+
+      it('should keep a checked row in its place, checked, and recalculate the figures (CA5)', async () => {
+        const view = await setupPage('950');
+        const before = rows(view).map(({ name }) => name);
+        const place = before.indexOf('Essence');
+
+        await tap(view, 'Essence');
+
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view)[place]).toEqual({ name: 'Essence', checked: 'true' });
+        expect(view.byTestId('reconcile-found')?.textContent).toContain(
+          `${money(60, 'CHF')} trouvés`,
+        );
+      });
+
+      it('should uncheck the row on a second tap and recalculate the figures (CA6)', async () => {
+        const view = await setupPage('950');
+        await tap(view, 'Essence');
+
+        await tap(view, 'Essence');
+
+        expect(view.data.uncheckItem).toHaveBeenCalledTimes(1);
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
+          'false',
+        );
+        expect(view.byTestId('reconcile-compared')?.textContent).toBe(
+          money(1050, 'CHF'),
+        );
+        expect(view.byTestId('reconcile-found')).toBeNull();
+      });
+
+      it('should never list an item checked before the dialog opened (CA7)', async () => {
+        const view = await setupPage('950', {
+          checked: [{ ...ESSENCE, id: 'tx-old', name: 'Loyer', amount: 5 }],
+        });
+
+        expect(view.host.textContent).not.toContain('Loyer');
+        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+      });
+
+      it('should stay on the list at a gap of 0, then end matched on the explicit button (CA8, CA9)', async () => {
+        const view = await setupPage('950');
+        expect(view.byTestId('reconcile-continue-button')).toBeNull();
+        expect(view.byTestId('reconcile-suggestions-lead')).not.toBeNull();
+
+        await tap(view, 'Assurance');
+
+        expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
+          'Pareil des deux côtés',
+        );
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
+        expect(view.byTestId('reconcile-suggestions-lead')).toBeNull();
+        expect(view.byTestId('reconcile-finish-button')).toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
+        const button = view.byTestId('reconcile-continue-button');
+        expect(button?.textContent).toContain(
+          "C'est bon, pareil des deux côtés",
+        );
+        expect(view.byTestId('reconcile-leave-button')).not.toBeNull();
+
+        await view.click(button);
+
+        expect(view.byTestId('reconcile-finish-button')).not.toBeNull();
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(0);
+      });
+
+      it('should offer Continuer as the one filled button once a row is checked, with « Aucun… » as text (CA9)', async () => {
+        const view = await setupPage('950');
+        const dismissBefore = view.byTestId('reconcile-dismiss-button');
+        expect(dismissBefore?.className).toContain('mat-mdc-outlined-button');
+
+        await tap(view, 'Essence');
+
+        const continueButton = view.byTestId('reconcile-continue-button');
+        expect(continueButton?.textContent).toContain('Continuer');
+        expect(continueButton?.className).toContain(
+          'mat-mdc-unelevated-button',
+        );
+        expect(
+          view.byTestId('reconcile-dismiss-button')?.className,
+        ).not.toContain('mat-mdc-outlined-button');
+      });
+
+      it.each([
+        ['smallGap', '945', 'Assurance', null, 'reconcile-small-gap'],
+        ['largeGap', '950', 'Essence', null, 'reconcile-large-gap'],
+        // The page moved on its own while the list was open.
+        ['moreOnAccounts', '950', 'Pharmacie', 850, 'reconcile-large-gap'],
+      ])(
+        'should go to %s on Continuer once the list is left (CA9)',
+        async (_screen, bank, name, laterBalance, testId) => {
+          const view = await setupPage(bank);
+          await tap(view, name);
+          if (laterBalance !== null) {
+            view.realized.set({ ...REALIZED, balance: laterBalance });
+            await view.render();
+            expect(view.allByTestId('reconcile-suggestion')).not.toHaveLength(
+              0,
+            );
+          }
+
+          await view.click(view.byTestId('reconcile-continue-button'));
+
+          expect(view.allByTestId('reconcile-suggestion')).toHaveLength(0);
+          expect(view.byTestId(testId)).not.toBeNull();
+        },
+      );
+
+      it('should go to salaryEarly on Continuer when the pay day is close (CA9)', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 10, 23));
+        try {
+          const view = await setupPage('950', { payDayOfMonth: 25 });
+          await tap(view, 'Pharmacie');
+          view.realized.set({ ...REALIZED, balance: 850 });
+          await view.render();
+
+          await view.click(view.byTestId('reconcile-continue-button'));
+
+          expect(view.byTestId('reconcile-salary-early')).not.toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('should give the displayed state back when the page refuses the check (CA10)', async () => {
+        const view = await setupPage('950', { refuse: true });
+
+        await tap(view, 'Essence');
+
+        expect(view.data.checkItem).toHaveBeenCalledTimes(1);
+        expect(rows(view).find(({ name }) => name === 'Essence')?.checked).toBe(
+          'false',
+        );
+        expect(view.byTestId('reconcile-compared')?.textContent).toBe(
+          money(1050, 'CHF'),
+        );
+        // Nothing was checked: the footer still offers « Rien ne correspond », not « Continuer ».
+        expect(view.byTestId('reconcile-continue-button')).toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).not.toBeNull();
+      });
+
+      it('should keep the checks on the page when the dialog closes (CA10)', async () => {
+        const view = await setupPage('950');
+        await tap(view, 'Essence');
+
+        view.byTestId('reconcile-close-button')?.click();
+
+        expect(view.data.uncheckItem).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should list the items still to check in the dialog, keeping the comparison open', async () => {
       const view = await setup({
         realized: { ...REALIZED, balance: 1050 },
         ledger: {
@@ -832,10 +1069,22 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '950');
 
       const link = view.byTestId('reconcile-view-items-button');
-      expect(link?.textContent).toContain('Voir les 2 autres à cocher');
+      expect(link?.textContent).toContain('Voir les 2 autres à pointer');
+      const shownBefore = view.allByTestId('reconcile-suggestion').length;
+
       await view.click(link);
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-      expect(view.data.viewItemsToCheck).toHaveBeenCalledTimes(1);
+
+      expect(view.dialogRef.close).not.toHaveBeenCalled();
+      expect(view.byTestId('reconcile-compare-step')).not.toBeNull();
+      expect(view.byTestId('reconcile-view-items-button')).toBeNull();
+      expect(view.allByTestId('reconcile-suggestion')).toHaveLength(
+        shownBefore + 2,
+      );
+      await view.fixture.whenStable();
+      expect(document.activeElement).toBe(
+        view.allByTestId('reconcile-suggestion')[shownBefore],
+      );
+      expect(view.byTestId('reconcile-suggestions-lead')).toBeNull();
     });
 
     it('should complete with nothing noted on « Laisser comme ça »', async () => {
@@ -867,7 +1116,7 @@ describe('ReconcileAccountsDialog', () => {
       await compare(view, '1750', '800');
 
       expect(view.byTestId('reconcile-compare-step')?.textContent).toContain(
-        'Coche les achats faits avec ta carte.',
+        'Pointe les achats faits avec ta carte.',
       );
       // From the keyboard: the button holds the focus when it is pressed.
       view.byTestId('reconcile-remove-owe-button')?.focus();
@@ -876,6 +1125,9 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
         'Tes comptes ont 700 CHF de plus que Pulpe',
       );
+      // Not the emptied suggestions list: its actions are gone, the large-gap screen answers.
+      expect(view.byTestId('reconcile-large-gap')).not.toBeNull();
+      expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
       // The button left with the focus: the heading takes it.
       expect(document.activeElement).toBe(
         view.byTestId('reconcile-step-heading'),
@@ -945,8 +1197,8 @@ describe('ReconcileAccountsDialog', () => {
   describe('gaps below and the noted entry', () => {
     // A saving is no expense: the button stops naming one, the card lead stays.
     it.each([
-      { owe: false, lead: "Coche les dépenses et l'épargne" },
-      { owe: true, lead: 'Coche les achats faits avec ta carte.' },
+      { owe: false, lead: "Pointe les dépenses et l'épargne" },
+      { owe: true, lead: 'Pointe les achats faits avec ta carte.' },
     ])(
       'should offer « Rien ne correspond » when a saving is suggested (« Je dois » row: $owe)',
       async ({ owe, lead }) => {
@@ -1182,11 +1434,30 @@ describe('ReconcileAccountsDialog', () => {
     const PRO = linkedAsset({ name: 'Compte pro' });
     const pointed = { ...REALIZED, balance: 5_000 };
 
+    it('should name every separated account in the question', async () => {
+      const view = await setup({
+        accounts: [PRO],
+        separated: [
+          CHANTIER,
+          linkedAsset({
+            id: '77777777-7777-4777-8777-777777777777',
+            name: 'Pilier 3a',
+            inPulpe: false,
+            separatedFromBudget: true,
+          }),
+        ],
+      });
+
+      expect(
+        view.byTestId('reconcile-separated-question')?.textContent?.trim(),
+      ).toBe('Tu gardes Chantier Dupont ou Pilier 3a sur un de ces comptes ?');
+    });
+
     it('should ask the question and offer « Choisir » only with an offerable separated account', async () => {
       const offered = await setup({ accounts: [PRO], separated: [CHANTIER] });
-      expect(offered.byTestId('reconcile-separated')?.textContent).toContain(
-        'Une partie de cet argent est à un compte séparé ?',
-      );
+      expect(
+        offered.byTestId('reconcile-separated-question')?.textContent?.trim(),
+      ).toBe('Tu gardes Chantier Dupont sur un de ces comptes ?');
       expect(
         offered.byTestId('reconcile-separated-button')?.textContent,
       ).toContain('Choisir');
@@ -1362,7 +1633,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           if (read.fails) throw new Error('offline');
@@ -1373,6 +1647,7 @@ describe('ReconcileAccountsDialog', () => {
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '25000');
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      await view.click(view.byTestId('reconcile-continue-button'));
 
       expect(view.byTestId('reconcile-separated-stale')?.textContent).toContain(
         "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
@@ -1401,13 +1676,17 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
       });
       holder.view = view;
       await view.click(view.byTestId('reconcile-separated-button'));
       await compare(view, '25000');
       await view.click(view.allByTestId('reconcile-suggestion')[0]);
+      await view.click(view.byTestId('reconcile-continue-button'));
       expect(recordButton(view)?.disabled).toBe(false);
 
       const read = new Subject<never>();
@@ -1434,7 +1713,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           throw new Error('offline');
@@ -1492,7 +1774,10 @@ describe('ReconcileAccountsDialog', () => {
         realized: { ...REALIZED, balance: 5_060 },
         ledger: { budgetLines: [], transactions: [ESSENCE] },
         checkItem: vi.fn(async () => {
-          holder.view?.ledger.set({ budgetLines: [], transactions: [] });
+          holder.view?.ledger.set({
+            budgetLines: [],
+            transactions: [{ ...ESSENCE, checkedAt: '2026-11-20T10:00:00Z' }],
+          });
         }),
         reread: () => {
           if (read.fails) throw new Error('offline');
@@ -1848,18 +2133,8 @@ describe('ReconcileAccountsDialog', () => {
     });
   });
 
-  describe('the values notice (PUL-394)', () => {
-    const WITH_DEFAULT =
-      'Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
-    const WITHOUT_DEFAULT =
-      'Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.';
+  describe('the end of a comparison', () => {
     const SETTLED = { ...REALIZED, balance: 300 };
-    const isNoticeSeen = (view: Awaited<ReturnType<typeof setup>>) =>
-      view.fixture.debugElement.injector
-        .get(StorageService)
-        .get<boolean>(STORAGE_KEYS.RECONCILE_VALUES_NOTICE_SEEN);
-    const notice = (view: Awaited<ReturnType<typeof setup>>) =>
-      view.byTestId('reconcile-values-notice');
 
     // Types 300 on the first row, which matches the realized balance, and finishes.
     async function finish(view: Awaited<ReturnType<typeof setup>>) {
@@ -1869,52 +2144,15 @@ describe('ReconcileAccountsDialog', () => {
       await view.render();
     }
 
-    it('CA8: shows the notice in place of the steps when a followed account ended the first comparison, and closes on « Compris »', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        realized: SETTLED,
-        noticeSeen: false,
-        defaultAccountId: UBS_ID,
-      });
-
-      await finish(view);
-
-      expect(notice(view)?.textContent).toContain(WITH_DEFAULT);
-      expect(view.host.classList).toContain('notice-open');
-      expect(
-        view.byTestId('reconcile-values-notice-done')?.textContent?.trim(),
-      ).toBe('Compris');
-      expect(view.dialogRef.close).not.toHaveBeenCalled();
-      expect(isNoticeSeen(view)).toBe(true);
-
-      await view.click(view.byTestId('reconcile-values-notice-done'));
-
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('CA8: drops « un mouvement où tu as choisi un compte » only with a default account', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        realized: SETTLED,
-        noticeSeen: false,
-      });
-
-      await finish(view);
-
-      expect(notice(view)?.textContent).toContain(WITHOUT_DEFAULT);
-    });
-
-    it('CA8: sends the completion once and still saves the followed accounts once', async () => {
+    it('should send the completion once, save the followed accounts once and close', async () => {
       const view = await setup({
         accounts: [UBS, POSTFINANCE],
         realized: SETTLED,
-        noticeSeen: false,
       });
       await view.click(view.byTestId('reconcile-remove-button'));
 
       await finish(view);
 
-      expect(notice(view)).not.toBeNull();
       expect(
         view.postHog.captureEvent.mock.calls.filter(
           ([name]) =>
@@ -1925,70 +2163,7 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
         inPulpe: false,
       });
-    });
-
-    it('CA8: reads « followed before » at the opening, whatever the comparison stops following', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        free: [{ name: 'Cash', side: 'own' }],
-        realized: SETTLED,
-        noticeSeen: false,
-      });
-      await view.click(view.byTestId('reconcile-remove-button'));
-
-      await finish(view);
-
-      expect(view.assetApi.update$).toHaveBeenCalledWith(UBS_ID, {
-        inPulpe: false,
-      });
-      expect(notice(view)).not.toBeNull();
-    });
-
-    it('CA8: closes as before when the notice was already seen', async () => {
-      const view = await setup({ accounts: [UBS], realized: SETTLED });
-
-      await finish(view);
-
-      expect(notice(view)).toBeNull();
       expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('CA8: closes and marks the notice seen when no account was followed', async () => {
-      const view = await setup({
-        accounts: [REVOLUT],
-        realized: SETTLED,
-        noticeSeen: false,
-      });
-
-      await finish(view);
-
-      expect(notice(view)).toBeNull();
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-      expect(isNoticeSeen(view)).toBe(true);
-    });
-
-    it('CA8: closes without deciding when the accounts were not read', async () => {
-      const view = await setup({ realized: SETTLED, noticeSeen: false });
-
-      await finish(view);
-
-      expect(notice(view)).toBeNull();
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(1);
-      expect(isNoticeSeen(view)).toBeNull();
-    });
-
-    it('closes the notice on Escape or a click outside', async () => {
-      const view = await setup({
-        accounts: [UBS],
-        realized: SETTLED,
-        noticeSeen: false,
-      });
-      await finish(view);
-
-      view.keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
-      view.backdropClick.next(new MouseEvent('click'));
-
-      expect(view.dialogRef.close).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -2539,8 +2714,21 @@ describe('ReconcileAccountsDialog', () => {
           accounts: [PRO],
           separated: [UNLINKED],
           realized: pointed,
+          ledger: {
+            budgetLines: [],
+            transactions: [
+              {
+                ...ESSENCE,
+                id: 'tx-refund',
+                name: 'Remboursement',
+                kind: 'income',
+              },
+            ],
+          },
         });
         await compare(view, '25000');
+        // A suggestion is listed beside the question, so the list holds the screen.
+        expect(view.allByTestId('reconcile-suggestion')).toHaveLength(1);
 
         expect(text(view, 'reconcile-gap-match')).toContain(
           'Chantier Dupont vaut 20’000 CHF : son argent est sur ce compte ?',
@@ -2553,6 +2741,9 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.byTestId('reconcile-step-heading')?.textContent).toContain(
           'Pareil des deux côtés',
         );
+        // The matched screen ends the comparison: no emptied suggestions list.
+        expect(view.byTestId('reconcile-finish-button')).not.toBeNull();
+        expect(view.byTestId('reconcile-dismiss-button')).toBeNull();
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       });
 
@@ -2729,6 +2920,45 @@ describe('ReconcileAccountsDialog', () => {
           1,
         );
         expect(view.assetApi.getNetWorth$).not.toHaveBeenCalled();
+      });
+
+      it('should keep an earlier row listed, checked, then unchecked by a second tap (CA12)', async () => {
+        const state = { checked: false };
+        const view = await setup({
+          accounts: [PRO],
+          separated: [CHANTIER],
+          earlier: () => (state.checked ? [] : withCarreleur),
+          reread: () => [
+            { ...CHANTIER, latestValue: state.checked ? 17_000 : 20_000 },
+          ],
+          realized: pointed,
+        });
+        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+          state.checked = !state.checked;
+          return of({ success: true as const });
+        });
+        await compare(view, '22000');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(suggestions(view)).toEqual([
+          expect.stringContaining('Carreleur, octobre'),
+        ]);
+        expect(
+          view
+            .allByTestId('reconcile-suggestion')[0]
+            .getAttribute('aria-checked'),
+        ).toBe('true');
+
+        await view.click(view.allByTestId('reconcile-suggestion')[0]);
+
+        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledTimes(2);
+        expect(
+          view
+            .allByTestId('reconcile-suggestion')[0]
+            .getAttribute('aria-checked'),
+        ).toBe('false');
+        expect(text(view, 'reconcile-deduction')).toContain('20’000');
       });
 
       it('should point an earlier prévision through the budget line route', async () => {

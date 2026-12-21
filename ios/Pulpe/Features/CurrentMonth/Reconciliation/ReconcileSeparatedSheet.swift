@@ -18,7 +18,7 @@ struct ReconcileSeparatedSheet: View {
                         row(account)
                     }
                 } header: {
-                    Text("Coche ceux dont l'argent est sur un compte que tu compares.")
+                    Text("Choisis ceux dont l'argent est sur un compte que tu compares.")
                         .textCase(nil)
                 }
             }

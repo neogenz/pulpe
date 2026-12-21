@@ -1,17 +1,7 @@
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { Icon, Text, useTheme } from "react-native-paper";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Icon, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -19,36 +9,38 @@ import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
 import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { StepDots } from "@/core/ui/step-dots";
 import {
-  BRAND_TYPE,
+  Beat,
+  SAMPLE_MAX_FONT_SCALE,
+  SampleText,
+  sceneDuration,
+  useReached,
+  useStepGuide,
+} from "@/core/ui/step-guide";
+import {
+  ACCESSIBLE_FONT_SCALE,
   ICON_SIZE,
   RADIUS,
   SPACING,
   TOUCH_TARGET,
 } from "@/core/ui/theme";
-import { countAt } from "@/features/net-worth/net-worth-intro";
 
 import { markReconcileGuideSeen } from "../reconcile-guide-gate";
 import { plain } from "../reconciliation";
 import {
+  GUIDE_BEATS,
   GUIDE_SAMPLE,
   GUIDE_SCENES,
   guideAction,
-  guideGap,
+  guideAmounts,
+  guideFigures,
   type GuideOutcome,
   type GuideScene,
   type GuideSource,
 } from "../reconcile-guide";
 
-/** Gap between two beats of a scene's animation. */
-const BEAT_MS = 150;
-const MOVE_MS = 450;
-const COUNT_MS = 600;
-const EASE_OUT = Easing.out(Easing.cubic);
-/** A row's ring and tick (28 and 26), a little smaller for the sample. */
-const GUIDE_CIRCLE_SIZE = 24;
-const GUIDE_TICK_SIZE = 22;
+/** A row's ring and tick, a little smaller for the sample. */
+const POINT_SIZE = 20;
 
 interface ReconcileGuideOptions {
   /** `null` while the guide is not showing. */
@@ -70,7 +62,6 @@ export function useReconcileGuidePage({
   onFinish,
 }: ReconcileGuideOptions) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const ground = useV2Colors().sunk;
   const [index, setIndex] = useState(0);
   const isFinished = useRef(false);
@@ -93,9 +84,6 @@ export function useReconcileGuidePage({
     };
   }, [source]);
 
-  if (source === null) return null;
-  const eventSource: GuideSource = source;
-
   function finish(outcome: GuideOutcome) {
     if (isFinished.current) return;
     isFinished.current = true;
@@ -103,20 +91,30 @@ export function useReconcileGuidePage({
       outcome === "completed"
         ? ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_GUIDE_COMPLETED
         : ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_GUIDE_SKIPPED,
-      { source: eventSource },
+      { source: source ?? "auto" },
     );
     setIndex(0);
     onFinish(outcome);
   }
 
-  const scene = GUIDE_SCENES[index];
-  const action = guideAction(index);
   const base = "home.reconcile.guide";
-
-  return {
-    skip: () => finish("skipped"),
+  const frame = useStepGuide({
+    step: index,
+    onStepChange: setIndex,
+    count: GUIDE_SCENES.length,
+    sceneDurationMs: (step) =>
+      sceneDuration(GUIDE_BEATS[GUIDE_SCENES[step]].matched),
+    title: (step) => t(`${base}.scenes.${GUIDE_SCENES[step]}.title`),
+    message: (step) => t(`${base}.scenes.${GUIDE_SCENES[step]}.body`),
+    caption: (step) => caption(GUIDE_SCENES[step], currency, t),
+    stepLabel: (step) =>
+      t(`${base}.stepOf`, { current: step + 1, total: GUIDE_SCENES.length }),
+    primaryLabel: (step) =>
+      t(`${base}.${guideAction(step) === "next" ? "next" : "start"}`),
+    primaryTestID: "reconcile-guide-primary",
+    onComplete: () => finish("completed"),
     // « Passer » on every scene, in the header like web and iOS.
-    skipAction: (
+    exit: (
       <ActionButton
         variant="text"
         onPress={() => finish("skipped")}
@@ -126,448 +124,298 @@ export function useReconcileGuidePage({
         {t(`${base}.skip`)}
       </ActionButton>
     ),
-    body: (
-      <>
-        {/* Keyed by scene: a new scene mounts fresh and plays again. Sized to
-            its drawing; the sheet, not the scene, keeps the footer still. */}
-        <View
-          key={scene}
-          testID="reconcile-guide-scene"
-          style={[styles.scene, { backgroundColor: ground }]}
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-        >
-          <Scene scene={scene} currency={currency} />
-        </View>
-        {/* Live: TalkBack keeps its focus on « Suivant », so it reads the new scene out. */}
-        <View accessibilityLiveRegion="polite" style={styles.text}>
-          <Text
-            accessibilityRole="header"
-            textBreakStrategy="balanced"
-            style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
-          >
-            {t(`${base}.scenes.${scene}.title`)}
-          </Text>
-          <Text
-            variant="bodyLarge"
-            style={{ color: theme.colors.onSurfaceVariant }}
-            textBreakStrategy="balanced"
-          >
-            {t(`${base}.scenes.${scene}.body`)}
-          </Text>
-        </View>
-      </>
-    ),
-    footer: (
-      <>
-        <StepDots
-          count={GUIDE_SCENES.length}
-          current={index}
-          label={t(`${base}.stepOf`, {
-            current: index + 1,
-            total: GUIDE_SCENES.length,
-          })}
-        />
-        <View style={styles.actions}>
-          <ActionButton
-            onPress={() =>
-              action === "next" ? setIndex(index + 1) : finish("completed")
-            }
-            style={styles.primary}
-            contentStyle={styles.buttonContent}
-            testID="reconcile-guide-primary"
-          >
-            {t(`${base}.${action === "next" ? "next" : "start"}`)}
-          </ActionButton>
-        </View>
-      </>
-    ),
+    scene: (step) => <Example scene={GUIDE_SCENES[step]} currency={currency} />,
+    sceneBackground: ground,
+    isOpen: source !== null,
+  });
+
+  if (source === null) return null;
+  return {
+    step: index,
+    skip: () => finish("skipped"),
+    skipAction: frame.headerAction,
+    body: frame.body,
+    footer: frame.footer,
   };
 }
 
-// MARK: Motion
-
-type BeatKind = "in" | "out" | "pop";
-
-/**
- * One thing of a scene, on its beat: `in` grows in from below, `out` shrinks
- * away upwards, `pop` springs in. Reduce Motion starts every beat at its end.
- */
-function Beat({
-  at,
-  kind = "in",
-  style,
-  children,
-}: {
-  at: number;
-  kind?: BeatKind;
-  style?: StyleProp<ViewStyle>;
-  children?: ReactNode;
-}) {
-  const isReduced = useReducedMotion();
-  const progress = useSharedValue(isReduced ? 1 : 0);
-  useEffect(() => {
-    if (isReduced) return;
-    progress.value = withDelay(
-      at * BEAT_MS,
-      kind === "pop"
-        ? withSpring(1, { damping: 12 })
-        : withTiming(1, { duration: MOVE_MS, easing: EASE_OUT }),
-    );
-  }, [at, kind, isReduced, progress]);
-  // Transforms only (`EMPHASIS` owns opacity): a thing is scale 0 until its beat.
-  const animated = useAnimatedStyle(() => {
-    const p = progress.value;
-    const rest = kind === "out" ? p : 1 - p;
-    return {
-      transform: [
-        { translateY: (kind === "out" ? -SPACING.sm : SPACING.sm) * rest },
-        { scale: kind === "out" ? 1 - p : p },
-      ],
-    };
+/** What TalkBack reads for the drawing, which is hidden otherwise. */
+function caption(
+  scene: GuideScene,
+  currency: SupportedCurrency,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const { afterEssence, afterRestaurant } = guideAmounts(GUIDE_SAMPLE);
+  return t(`home.reconcile.guide.scenes.${scene}.example`, {
+    start: plain(GUIDE_SAMPLE.start, currency),
+    afterEssence: plain(afterEssence, currency),
+    afterRestaurant: plain(afterRestaurant, currency),
+    essence: plain(GUIDE_SAMPLE.essence, currency),
+    restaurant: plain(GUIDE_SAMPLE.restaurant, currency),
   });
-  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }
+
+// MARK: Scene
 
 /**
- * Something answered on its beat: it folds away, height and all, so the end
- * state keeps no hole where it was. Reduce Motion never shows it.
+ * The bank and Pulpe side by side with a sign between them, then « Pareil des
+ * deux côtés ». Every scene shares this layout; what differs is the rows, the
+ * figures and the beat each element enters on.
  */
-function Fold({ at, children }: { at: number; children: ReactNode }) {
-  const isReduced = useReducedMotion();
-  const height = useSharedValue<number | null>(null);
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    if (isReduced) return;
-    progress.value = withDelay(
-      at * BEAT_MS,
-      withTiming(1, { duration: MOVE_MS, easing: EASE_OUT }),
-    );
-  }, [at, isReduced, progress]);
-  const folding = useAnimatedStyle(() =>
-    height.value === null
-      ? {}
-      : { height: height.value * (1 - progress.value) },
-  );
-  if (isReduced) return null;
-  return (
-    <Animated.View style={[styles.fold, folding]}>
-      <View
-        onLayout={(event) => {
-          height.value ??= event.nativeEvent.layout.height;
-        }}
-      >
-        <Beat at={at} kind="out">
-          {children}
-        </Beat>
-      </View>
-    </Animated.View>
-  );
-}
-
-/** A number rolling from `from` to `to`, starting at beat `at`. */
-function useCountUp(from: number, to: number, at: number) {
-  const isReduced = useReducedMotion();
-  const [value, setValue] = useState(isReduced ? to : from);
-  useEffect(() => {
-    if (isReduced) return;
-    let frame = 0;
-    let start: number | undefined;
-    const tick = (now: number) => {
-      start ??= now + at * BEAT_MS;
-      const progress = (now - start) / COUNT_MS;
-      setValue(countAt(from, to, progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [from, to, at, isReduced]);
-  return value;
-}
-
-// MARK: Scenes
-
-function Scene({
+function Example({
   scene,
   currency,
 }: {
   scene: GuideScene;
   currency: SupportedCurrency;
 }) {
-  if (scene === "compare") return <CompareScene currency={currency} />;
-  if (scene === "type") return <TypeScene currency={currency} />;
-  return <CheckScene currency={currency} />;
-}
-
-/** The bank says 890, Pulpe 950: they differ, and by how much. */
-function CompareScene({ currency }: { currency: SupportedCurrency }) {
-  const { t } = useTranslation();
-  const financial = useFinancialColors();
+  const beats = GUIDE_BEATS[scene];
   const v2 = useV2Colors();
-  const { bank, pulpe } = GUIDE_SAMPLE;
-  return (
-    <>
-      <View style={styles.pair}>
-        <Beat at={0} style={styles.grow}>
-          <BankCard>
-            <Text variant="labelMedium">
-              {t("home.reconcile.guide.sample.checking")}
-            </Text>
-            <Amount size="row">{plain(bank, currency)}</Amount>
-          </BankCard>
-        </Beat>
-        <Beat at={4} kind="pop">
-          <View style={[styles.badge, { backgroundColor: v2.overWash }]}>
-            <Text variant="titleMedium" style={{ color: financial.overBudget }}>
-              ≠
-            </Text>
-          </View>
-        </Beat>
-        <Beat at={2} style={styles.grow}>
-          <PulpeCard>
-            <Text variant="labelMedium">
-              {t("home.reconcile.guide.sample.checked")}
-            </Text>
-            <Amount size="row">{plain(pulpe, currency)}</Amount>
-          </PulpeCard>
-        </Beat>
-      </View>
-      <Beat at={6} style={styles.center}>
-        <View style={[styles.chip, { backgroundColor: v2.overWash }]}>
-          <Text variant="labelLarge" style={{ color: financial.overBudget }}>
-            {t("home.reconcile.guide.sample.difference", {
-              amount: String(guideGap(GUIDE_SAMPLE)),
-            })}
-          </Text>
-        </View>
-      </Beat>
-    </>
-  );
-}
-
-/** The bank balance is read, 8, 9, 0 are typed, « Comparer » is pressed. */
-function TypeScene({ currency }: { currency: SupportedCurrency }) {
-  const { t } = useTranslation();
+  const financial = useFinancialColors();
   const theme = useTheme();
-  const isReduced = useReducedMotion();
-  const press = useSharedValue(1);
-  useEffect(() => {
-    if (isReduced) return;
-    press.value = withDelay(
-      BEAT_MS * 12,
-      withSequence(
-        withTiming(0.94, { duration: 120 }),
-        withTiming(1, { duration: 180 }),
-      ),
-    );
-  }, [isReduced, press]);
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: press.value }],
-  }));
-  const digits = String(GUIDE_SAMPLE.bank).split("");
+  // Side by side would cut the amounts at a large font.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const isSwapped = useReached(beats.swap);
+  const isTicked = useReached(beats.tick);
+  const figures = guideFigures(scene, isSwapped);
+  // As on the web, « = » comes one beat after the two totals meet.
+  const isEqual = useReached(beats.equal);
+  const { t } = useTranslation();
+
   return (
     <>
-      <Beat at={0}>
-        <BankCard>
-          <Text variant="labelMedium">
-            {t("home.reconcile.guide.sample.checking")}
-          </Text>
-          <View style={styles.circled}>
-            <Amount size="row">{plain(GUIDE_SAMPLE.bank, currency)}</Amount>
-            {/* The balance is circled before its digits are typed below. */}
-            <Beat
-              at={2}
-              kind="pop"
-              style={[
-                styles.balanceRing,
-                { borderColor: theme.colors.primary },
-              ]}
-            />
-          </View>
-        </BankCard>
-      </Beat>
-      <View style={styles.center}>
-        <Icon
-          source="arrow-down"
-          size={ICON_SIZE.lg}
-          color={theme.colors.onSurfaceVariant}
-        />
-      </View>
-      <Beat at={3}>
-        <PulpeCard>
-          <Text variant="labelMedium">
-            {t("home.reconcile.guide.sample.onAccounts")}
-          </Text>
-          <View style={styles.typed}>
-            {digits.map((digit, i) => (
-              <Beat key={i} at={5 + i}>
-                <Text style={[BRAND_TYPE.sectionTitle, styles.digit]}>
-                  {digit}
-                </Text>
-              </Beat>
-            ))}
-          </View>
-          <Animated.View
+      <View style={stacks ? styles.stack : styles.pair}>
+        <Beat at={0} style={styles.card}>
+          <SampleScreen isBank>
+            <SampleText
+              variant="labelMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {t("home.reconcile.guide.sample.onAccounts")}
+            </SampleText>
+            <Amount
+              size="row"
+              numberOfLines={1}
+              maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}
+            >
+              {plain(figures.bank, currency)}
+            </Amount>
+            {scene === "card" && (
+              <CardLine beat={beats.swap - 1} currency={currency} />
+            )}
+          </SampleScreen>
+        </Beat>
+        <Beat at={2} kind="pop" style={styles.sign}>
+          <View
             style={[
-              styles.compareButton,
-              { backgroundColor: theme.colors.primary },
-              pressStyle,
+              styles.badge,
+              { backgroundColor: isEqual ? v2.accentWash : v2.overWash },
             ]}
           >
-            <Text
-              variant="labelLarge"
-              style={{ color: theme.colors.onPrimary }}
+            <SampleText
+              variant="titleMedium"
+              style={{ color: isEqual ? v2.accentInk : financial.overBudget }}
             >
-              {t("home.reconcile.guide.sample.compare")}
-            </Text>
-          </Animated.View>
-        </PulpeCard>
+              {isEqual ? "=" : "≠"}
+            </SampleText>
+          </View>
+        </Beat>
+        <Beat at={1} style={styles.card}>
+          <SampleScreen isBank={false}>
+            <SampleText
+              variant="labelMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {t("home.reconcile.guide.sample.checked")}
+            </SampleText>
+            <Amount
+              size="row"
+              numberOfLines={1}
+              maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}
+            >
+              {plain(figures.pulpe, currency)}
+            </Amount>
+            {scene === "gap" && (
+              <Beat at={beats.row}>
+                <SampleRow
+                  name={t("home.reconcile.guide.sample.essence")}
+                  amount={plain(GUIDE_SAMPLE.essence, currency)}
+                  isChecked={isTicked}
+                />
+              </Beat>
+            )}
+            {scene === "card" && (
+              <Beat at={beats.row}>
+                <SampleRow
+                  name={t("home.reconcile.guide.sample.restaurant")}
+                  amount={plain(GUIDE_SAMPLE.restaurant, currency)}
+                  isChecked
+                  icon="credit-card-outline"
+                />
+              </Beat>
+            )}
+          </SampleScreen>
+        </Beat>
+      </View>
+      <Beat at={beats.matched} style={styles.center}>
+        <View style={[styles.matched, { backgroundColor: v2.accentWash }]}>
+          <Icon source="check" size={ICON_SIZE.sm} color={v2.accentInk} />
+          <SampleText variant="labelLarge" style={{ color: v2.accentInk }}>
+            {t("home.reconcile.guide.sample.matched")}
+          </SampleText>
+        </View>
       </Beat>
     </>
   );
 }
 
-/**
- * The bank's expense is found and checked, Pulpe goes from 950 to 890, both
- * sides agree: the question, the row it asks about, then the verdict it leads
- * to, in the order of web and iOS.
- */
-function CheckScene({ currency }: { currency: SupportedCurrency }) {
+/** The card's debt in the bank card, tied to the restaurant pointed on the Pulpe side. */
+function CardLine({
+  beat,
+  currency,
+}: {
+  beat: number;
+  currency: SupportedCurrency;
+}) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const financial = useFinancialColors();
   const v2 = useV2Colors();
-  const { bank, pulpe, expense } = GUIDE_SAMPLE;
-  const pulpeFigure = useCountUp(pulpe, bank, 6);
+  const theme = useTheme();
   return (
-    <PulpeCard>
-      <View style={styles.checkList}>
-        <View style={styles.figures}>
-          <Text variant="bodyMedium" style={styles.grow}>
-            {t("home.reconcile.guide.sample.onAccounts")}
-          </Text>
-          <Amount size="meta">{plain(bank, currency)}</Amount>
-        </View>
-        <View style={styles.figures} testID="reconcile-guide-pulpe-row">
-          <Text variant="bodyMedium" style={styles.grow}>
-            {t("home.reconcile.guide.sample.pulpeChecked")}
-          </Text>
-          <Amount size="meta">{plain(pulpeFigure, currency)}</Amount>
-        </View>
-        <Fold at={5}>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-            textBreakStrategy="balanced"
-          >
-            {t("home.reconcile.guide.sample.question")}
-          </Text>
-        </Fold>
-        {/* Same edges as the figures above: the ring hangs outside the row. */}
-        <View style={styles.figures}>
-          <View style={styles.circle}>
-            {/* As on a real row: the ring gives way to the tick, on one beat. */}
-            <Beat
-              at={4}
-              kind="out"
-              style={[styles.circleRing, { borderColor: v2.pointRing }]}
-            />
-            <Beat at={4} kind="pop" style={styles.circleTick}>
-              <HandTick size={GUIDE_TICK_SIZE} />
-            </Beat>
-          </View>
-          <Text variant="bodyMedium" style={styles.grow}>
-            {t("home.reconcile.guide.sample.expense")}
-          </Text>
-          <Amount size="meta">{plain(expense, currency)}</Amount>
-          <Beat
-            at={6}
-            kind="out"
-            style={[styles.ring, { borderColor: financial.overBudget }]}
-          />
-        </View>
-        <Beat
-          at={11}
-          style={[styles.matched, { backgroundColor: v2.accentWash }]}
-        >
-          <Icon source="check" size={ICON_SIZE.sm} color={v2.accentInk} />
-          <Text variant="labelLarge" style={{ color: v2.accentInk }}>
-            {t("home.reconcile.guide.sample.matched")}
-          </Text>
-        </Beat>
+    <Beat at={4} style={styles.cardLine}>
+      <View style={[styles.rule, { backgroundColor: theme.colors.outline }]} />
+      <View style={styles.inline}>
+        <Icon
+          source="credit-card-outline"
+          size={ICON_SIZE.sm}
+          color={theme.colors.onSurfaceVariant}
+        />
+        <SampleText variant="labelMedium" style={styles.shrink}>
+          {t("home.reconcile.guide.sample.card")}
+        </SampleText>
       </View>
-    </PulpeCard>
+      <Beat at={beat}>
+        <View style={[styles.chip, { backgroundColor: v2.overWash }]}>
+          <SampleText variant="labelMedium">
+            {t("home.reconcile.guide.sample.owe", {
+              amount: plain(GUIDE_SAMPLE.restaurant, currency),
+            })}
+          </SampleText>
+        </View>
+        <SampleText
+          variant="labelSmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {t("home.reconcile.guide.sample.notYetOut")}
+        </SampleText>
+      </Beat>
+    </Beat>
   );
 }
 
-// MARK: Pieces
-
-function BankCard({ children }: { children: ReactNode }) {
-  const { t } = useTranslation();
+/** A line of the Pulpe card: its pointing circle and name, the amount under it. */
+function SampleRow({
+  name,
+  amount,
+  isChecked,
+  icon,
+}: {
+  name: string;
+  amount: string;
+  isChecked: boolean;
+  icon?: string;
+}) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-      <View
-        style={[
-          styles.cardHeader,
-          { backgroundColor: theme.colors.inverseSurface },
-        ]}
-      >
-        <Icon
-          source="bank-outline"
-          size={ICON_SIZE.sm}
-          color={theme.colors.inverseOnSurface}
-        />
-        <Text
-          variant="labelLarge"
-          style={{ color: theme.colors.inverseOnSurface }}
-        >
-          {t("home.reconcile.guide.sample.bank")}
-        </Text>
+    <View style={styles.cardLine}>
+      <View style={[styles.rule, { backgroundColor: theme.colors.outline }]} />
+      <View style={styles.inline}>
+        {isChecked ? (
+          <HandTick size={POINT_SIZE} />
+        ) : (
+          <View style={[styles.ring, { borderColor: v2.pointRing }]} />
+        )}
+        <SampleText variant="labelMedium" style={styles.shrink}>
+          {name}
+        </SampleText>
       </View>
-      <View style={styles.cardBody}>{children}</View>
+      <View
+        style={[styles.chip, { backgroundColor: theme.colors.surfaceVariant }]}
+      >
+        {icon !== undefined && (
+          <Icon
+            source={icon}
+            size={ICON_SIZE.sm}
+            color={theme.colors.onSurface}
+          />
+        )}
+        <SampleText variant="labelMedium" style={styles.digits}>
+          {amount}
+        </SampleText>
+      </View>
     </View>
   );
 }
 
-function PulpeCard({ children }: { children: ReactNode }) {
+/** A mini app screen: a header naming whose screen it is, then its content. */
+function SampleScreen({
+  isBank,
+  children,
+}: {
+  isBank: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-      <View style={styles.cardHeader}>
-        <View
-          style={[styles.mark, { backgroundColor: theme.colors.primary }]}
-        />
-        <Text variant="labelLarge" style={{ color: theme.colors.primary }}>
-          {t("home.reconcile.guide.sample.pulpe")}
-        </Text>
+    <View style={[styles.screen, { backgroundColor: theme.colors.surface }]}>
+      <View style={styles.screenHeader}>
+        {isBank ? (
+          <Icon
+            source="bank-outline"
+            size={ICON_SIZE.sm}
+            color={theme.colors.onSurfaceVariant}
+          />
+        ) : (
+          <View
+            style={[styles.mark, { backgroundColor: theme.colors.primary }]}
+          />
+        )}
+        <SampleText
+          variant="labelLarge"
+          numberOfLines={1}
+          style={[
+            styles.shrink,
+            { color: isBank ? theme.colors.onSurface : theme.colors.primary },
+          ]}
+        >
+          {isBank ? t("home.reconcile.guide.sample.bank") : "Pulpe"}
+        </SampleText>
       </View>
-      <View style={styles.cardBody}>{children}</View>
+      <View style={[styles.rule, { backgroundColor: theme.colors.outline }]} />
+      <View style={styles.screenBody}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scene: {
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    justifyContent: "center",
-    gap: SPACING.sm,
-  },
-  pair: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  grow: { flex: 1 },
+  pair: { flexDirection: "row", alignItems: "stretch", gap: SPACING.sm },
+  stack: { gap: SPACING.sm },
+  card: { flex: 1 },
+  sign: { alignSelf: "center" },
   center: { alignItems: "center" },
-  card: { borderRadius: RADIUS.card, overflow: "hidden" },
-  cardHeader: {
+  screen: { flex: 1, borderRadius: RADIUS.card, overflow: "hidden" },
+  screenHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.xs,
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
   },
-  cardBody: { padding: SPACING.sm, gap: SPACING.xxs },
-  mark: { width: 12, height: 12, borderRadius: RADIUS.xs },
+  screenBody: { padding: SPACING.sm, gap: SPACING.xs },
+  rule: { height: StyleSheet.hairlineWidth },
+  mark: { width: 14, height: 14, borderRadius: RADIUS.xs },
+
   badge: {
     width: 32,
     height: 32,
@@ -575,67 +423,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  chip: {
-    borderRadius: RADIUS.full,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-  },
-  text: { gap: SPACING.md },
-  // Room above and below for the ring, clear of the account's name.
-  circled: {
-    alignSelf: "flex-start",
-    paddingHorizontal: SPACING.sm,
-    marginVertical: SPACING.xs,
-  },
-  balanceRing: {
-    position: "absolute",
-    top: -SPACING.xs,
-    bottom: -SPACING.xs,
-    left: 0,
-    right: 0,
-    borderWidth: 2,
-    borderRadius: RADIUS.full,
-  },
-  typed: { flexDirection: "row", minHeight: 32, alignItems: "center" },
-  digit: { fontVariant: ["tabular-nums"], fontWeight: "700" },
-  compareButton: {
-    alignSelf: "flex-start",
-    borderRadius: RADIUS.full,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-  },
-  checkList: { gap: SPACING.sm },
-  figures: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  fold: { overflow: "hidden" },
   matched: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: SPACING.xs,
     borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
   },
-  ring: {
-    position: "absolute",
-    top: -SPACING.xs,
-    bottom: -SPACING.xs,
-    left: -SPACING.xs,
-    right: -SPACING.xs,
-    borderWidth: 2,
-    borderRadius: RADIUS.sm,
+  cardLine: { gap: SPACING.xs },
+  inline: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  shrink: { flexShrink: 1 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: SPACING.xs,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xxs,
   },
-  circle: { width: GUIDE_CIRCLE_SIZE, height: GUIDE_CIRCLE_SIZE },
-  circleRing: {
-    ...StyleSheet.absoluteFill,
+  digits: { fontVariant: ["tabular-nums"] },
+  ring: {
+    width: POINT_SIZE,
+    height: POINT_SIZE,
     borderRadius: RADIUS.full,
     borderWidth: 2,
   },
-  circleTick: {
-    ...StyleSheet.absoluteFill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actions: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  primary: { flex: 1 },
   buttonContent: { minHeight: TOUCH_TARGET },
 });

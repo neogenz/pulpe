@@ -15,6 +15,8 @@ struct BudgetLineMixedRow: View {
     let tagNames: [String]
     /// Pre-resolved origin month for a savings-withdrawal repayment.
     var savingsWithdrawalOriginMonthName: String?
+    /// The linked account, resolved by the section: the row never reads `AssetStore`.
+    var counterpart: BudgetLineCounterpart?
     /// Anchors the checking tip's arrow on this row's disc — the control it teaches.
     var showsCheckingTip = false
     var onPrepareTogglePointed: () -> Bool = { true }
@@ -51,12 +53,16 @@ struct BudgetLineMixedRow: View {
 
     /// Resolved once so the row body and the VoiceOver label can never drift apart.
     private var metadata: String? {
-        Self.metadataText(
-            isSpread: line.isSpread,
-            savingsGoalName: savingsGoalName,
-            isSavingsWithdrawalIncome: line.isSavingsWithdrawalIncome,
-            savingsGoalSource: line.savingsGoalSource
-        )
+        let facts = [
+            Self.metadataText(
+                isSpread: line.isSpread,
+                savingsGoalName: savingsGoalName,
+                isSavingsWithdrawalIncome: line.isSavingsWithdrawalIncome,
+                savingsGoalSource: line.savingsGoalSource
+            ),
+            counterpart?.text,
+        ].compactMap { $0 }
+        return facts.isEmpty ? nil : facts.joined(separator: " · ")
     }
 
     private var presentation: BudgetLineRowPresentation {
@@ -106,6 +112,7 @@ struct BudgetLineMixedRow: View {
                         .truncationMode(.tail)
                         .sensitiveAmount()
                         .accessibilityIdentifier("budgetLineMixedRowMetadata-\(line.id)")
+                    if let counterpart { counterpartLine(counterpart) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -140,6 +147,18 @@ struct BudgetLineMixedRow: View {
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("Touche pour ouvrir le détail")
         .accessibilityIdentifier("budgetLineMixedRow-\(line.id)")
+    }
+
+    private func counterpartLine(_ counterpart: BudgetLineCounterpart) -> some View {
+        HStack(spacing: DesignTokens.Spacing.xs) {
+            Image(systemName: "wallet.pass").accessibilityHidden(true)
+            Text(counterpart.text)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .truncationMode(.tail)
+        }
+        .font(PulpeTypography.captionRegular)
+        .foregroundStyle(Color.textSecondary)
+        .accessibilityIdentifier("budgetLineCounterpart-\(line.id)")
     }
 
     private func amountText(_ amount: String) -> some View {

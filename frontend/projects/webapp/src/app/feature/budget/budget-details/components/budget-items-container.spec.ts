@@ -1,3 +1,4 @@
+import type { LinkedAssets } from '../view-models/budget-item-data-builder';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,6 +81,7 @@ interface MockStore {
   hasNextMonthBudget: ReturnType<typeof signal<boolean>>;
   nextMonthLabel: ReturnType<typeof signal<string>>;
   savingsWithdrawalOriginLabel: ReturnType<typeof signal<string>>;
+  linkedAssets: ReturnType<typeof signal<LinkedAssets>>;
   savingsWithdrawalDeficit: ReturnType<typeof signal<number>>;
   savingsGoalNameById: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
   collapsedSections: ReturnType<typeof signal<ReadonlySet<string>>>;
@@ -122,6 +124,7 @@ function createMockStore(): MockStore {
     hasNextMonthBudget: signal(false),
     nextMonthLabel: signal(''),
     savingsWithdrawalOriginLabel: signal(''),
+    linkedAssets: signal<LinkedAssets>(new Map()),
     savingsWithdrawalDeficit: signal(0),
     savingsGoalNameById: signal<ReadonlyMap<string, string>>(new Map()),
     collapsedSections: signal<ReadonlySet<string>>(new Set()),
@@ -244,6 +247,41 @@ describe('BudgetItemsContainer — separated account sections', () => {
     const text: string = fixture.nativeElement.textContent;
     expect(text).toContain('Chantier Dupont');
     expect(text).toContain('Menuisier');
+  });
+
+  it("names the debt a separated account's prévision repays, as the budget's own cards do", () => {
+    const creditId = '22222222-2222-4222-8222-222222222222';
+    const mockStore = createMockStore();
+    mockStore.linkedAssets.set(
+      new Map([[creditId, { name: 'Crédit auto', direction: 'owe' }]]),
+    );
+    mockStore.separatedSections.set([
+      {
+        accountId: 'acc-1',
+        accountName: 'Compte joint',
+        income: 0,
+        expenses: 400,
+        budgetLines: [
+          createMockBudgetLine({
+            id: 'sep-line-1',
+            name: 'Leasing',
+            amount: 400,
+            kind: 'expense',
+            assetId: creditId,
+          }),
+        ],
+        transactions: [],
+      },
+    ]);
+    const fixture = setupComponent(mockStore, createMockDialogService(), {
+      open: vi.fn(),
+    });
+
+    fixture.detectChanges();
+
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Leasing');
+    expect(text).toContain('Crédit auto');
   });
 
   const chantier = (tagIds: string[]) => ({
@@ -452,27 +490,6 @@ describe('BudgetItemsContainer — contextual empty states', () => {
     const nativeEl: HTMLElement = fixture.nativeElement;
     expect(nativeEl.textContent).toContain('Aucune prévision trouvée');
     expect(nativeEl.textContent).not.toContain('Tout est pointé');
-  });
-});
-
-// « Voir les autres à cocher » of the comparison announces items a search or a
-// tag could hide: the list shows them all, title in view and focused.
-describe('BudgetItemsContainer — revealing the items still to check', () => {
-  it('turns on « À pointer », clears the search and the tags, and focuses the title', () => {
-    const mockStore = createMockStore();
-    mockStore.searchText.set('Loyer');
-    const fixture = setupComponent(mockStore, createMockDialogService(), {
-      open: vi.fn(),
-    });
-    fixture.componentInstance.selectedTagIds.set(['tag-1']);
-    fixture.detectChanges();
-
-    fixture.componentInstance.revealItemsToCheck();
-
-    expect(mockStore.setIsShowingOnlyUnchecked).toHaveBeenCalledWith(true);
-    expect(mockStore.setSearchText).toHaveBeenCalledWith('');
-    expect(fixture.componentInstance.selectedTagIds()).toEqual([]);
-    expect(document.activeElement?.id).toBe('budget-items-title');
   });
 });
 

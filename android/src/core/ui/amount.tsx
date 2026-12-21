@@ -52,6 +52,8 @@ interface AmountProps {
   numberOfLines?: number;
   /** What a screen reader says when the printed amount leaves its currency out. */
   accessibilityLabel?: string;
+  /** Caps how far a large system font grows the amount: for the sample figures of an illustration. */
+  maxFontSizeMultiplier?: number;
   style?: StyleProp<TextStyle>;
 }
 
@@ -66,6 +68,7 @@ export function Amount({
   tone = "neutral",
   numberOfLines,
   accessibilityLabel,
+  maxFontSizeMultiplier,
   style,
 }: AmountProps) {
   const theme = useTheme();
@@ -92,6 +95,7 @@ export function Amount({
       variant={typeof role === "string" ? role : undefined}
       accessibilityLabel={accessibilityLabel}
       numberOfLines={isHero ? 1 : numberOfLines}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       adjustsFontSizeToFit={isHero}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
       style={[

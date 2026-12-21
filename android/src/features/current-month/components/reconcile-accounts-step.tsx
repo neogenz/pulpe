@@ -2,23 +2,26 @@ import type { SupportedCurrency } from "pulpe-shared";
 import { parseAccountAmount } from "pulpe-shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Icon, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
 import { useRipple } from "@/core/ui/ripple";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { FormCard, SheetCaption } from "@/core/ui/sheet-parts";
 import {
   BRAND_TYPE,
   ICON_SIZE,
   LEGEND_LABEL,
+  RADIUS,
   SHEET,
   SPACING,
   TABULAR_DIGITS,
 } from "@/core/ui/theme";
 
 import type { AccountRow, RowsSummary } from "../reconcile-account-links";
+import { joinDisjunctive } from "../reconciliation";
 import { money } from "./reconcile-compare-step";
 import { ReconcileAccountRow } from "./reconcile-linked-account-row";
 
@@ -47,6 +50,8 @@ interface ReconcileAccountsStepProps {
   onAddOwe: () => void;
   /** Names of the separated accounts chosen; `null` hides the question: nothing to choose from. */
   chosenNames: string[] | null;
+  /** Names of every separated account « Choisir » offers: the question names them. */
+  offeredNames: string[];
   onChooseSeparated: () => void;
 }
 
@@ -68,10 +73,12 @@ export function ReconcileAccountsStep({
   onAddAccount,
   onAddOwe,
   chosenNames,
+  offeredNames,
   onChooseSeparated,
 }: ReconcileAccountsStepProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
+  const v2 = useV2Colors();
   const ripple = useRipple();
   const muted = { color: theme.colors.onSurfaceVariant };
 
@@ -79,6 +86,19 @@ export function ReconcileAccountsStep({
     <>
       <View style={styles.header}>
         <SheetCaption>{t("home.reconcile.accounts.hint")}</SheetCaption>
+        <View
+          style={[styles.tip, { backgroundColor: v2.sunk }]}
+          testID="reconcile-timing-tip"
+        >
+          <Icon
+            source="calendar-outline"
+            size={ICON_SIZE.md}
+            color={theme.colors.primary}
+          />
+          <Text variant="bodyMedium" style={styles.grow}>
+            {t("home.reconcile.accounts.timingTip")}
+          </Text>
+        </View>
       </View>
       {rows === null && <ActivityIndicator />}
       <FormCard>
@@ -163,7 +183,9 @@ export function ReconcileAccountsStep({
       {rows !== null && chosenNames !== null && (
         <View style={styles.help}>
           <SheetCaption>
-            {t("home.reconcile.accounts.separatedQuestion")}
+            {t("home.reconcile.accounts.separatedQuestion", {
+              accounts: joinDisjunctive(offeredNames, locale),
+            })}
           </SheetCaption>
           {chosenNames.length > 0 && (
             <Text variant="bodyMedium" testID="reconcile-separated-chosen">
@@ -186,7 +208,7 @@ export function ReconcileAccountsStep({
 }
 
 const styles = StyleSheet.create({
-  header: { gap: SPACING.xs },
+  header: { gap: SPACING.sm },
   help: { gap: SPACING.xs },
   link: { alignSelf: "flex-start" },
   addRow: {
@@ -196,6 +218,13 @@ const styles = StyleSheet.create({
     minHeight: SHEET.rowHeight,
   },
   addLabel: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  tip: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: SPACING.sm,
+    borderRadius: RADIUS.card,
+    padding: SPACING.md,
+  },
   total: {
     flexDirection: "row",
     alignItems: "center",

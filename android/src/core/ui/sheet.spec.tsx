@@ -331,6 +331,27 @@ describe("sheets", () => {
     jest.restoreAllMocks();
   });
 
+  it("opens a guide's next step at its top", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo");
+    const sheet = (page: number) => (
+      <PaperProvider>
+        <FormModal isVisible onDismiss={jest.fn()} page={page}>
+          <Text>Step</Text>
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(sheet(0));
+    await fireEvent.scroll(view.getByTestId("form-modal-body"), {
+      nativeEvent: { contentOffset: { x: 0, y: 120 } },
+    });
+    scrollTo.mockClear();
+
+    await view.rerender(sheet(1));
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    scrollTo.mockRestore();
+  });
+
   it("refuses the form's own back too while a write is pending", async () => {
     const onBack = jest.fn();
     const view = await render(
@@ -400,13 +421,13 @@ describe("sheets", () => {
   });
 
   it("never measures the window without also asking for the keyboard", () => {
-    // Reading only the font scale sizes nothing the keyboard covers. The code
-    // pad has no text field, so no keyboard ever rises over it.
+    // The keyboard changes neither the font scale nor the width: reading only one of them is safe.
+    // The code pad has no text field, so no keyboard ever rises over it.
     const NO_KEYBOARD = ["src/ui/pin-pad.tsx"];
     const blind = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return (
-        /useWindowDimensions\(\)(?!\.fontScale)/.test(source) &&
+        /useWindowDimensions\(\)(?!\.(?:fontScale|width)\b)/.test(source) &&
         !source.includes("useKeyboardHeight") &&
         !NO_KEYBOARD.includes(path)
       );

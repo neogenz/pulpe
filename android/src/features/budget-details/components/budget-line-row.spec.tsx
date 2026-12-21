@@ -262,3 +262,52 @@ describe("the envelope's meter", () => {
     expect(month.getByTestId("budget-row-chevron")).toBeTruthy();
   });
 });
+
+describe("linked account", () => {
+  async function renderLinked(overrides: Partial<BudgetLine> = {}) {
+    const line = {
+      id: "line-1",
+      budgetId: "budget-1",
+      templateLineId: null,
+      savingsGoalId: null,
+      assetId: "asset-1",
+      name: "Versement",
+      amount: 100,
+      kind: "saving",
+      recurrence: "fixed",
+      isManuallyAdjusted: false,
+      checkedAt: null,
+      createdAt: "2026-11-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
+      ...overrides,
+    } as BudgetLine;
+    const [section] = detailsSections([line], [], DEFAULT_FILTERS);
+    return render(
+      <BudgetLineRow
+        item={section.items[0]}
+        currency="CHF"
+        isSyncing={false}
+        tagSummary={null}
+        counterpart={{ labelKey: "netWorth.link.ownLabel", name: "Pilier 3a" }}
+        onPress={jest.fn()}
+        onToggle={jest.fn()}
+      />,
+    );
+  }
+
+  it("names the account on the row and keeps its icon out of TalkBack", async () => {
+    const view = await renderLinked();
+    expect(view.getByText("Paid into · Pilier 3a")).toBeTruthy();
+    expect(
+      view.getByRole("button", { name: /Paid into · Pilier 3a/ }),
+    ).toBeTruthy();
+    expect(
+      view.getByText("Paid into · Pilier 3a").parent?.children[0],
+    ).toHaveProp("importantForAccessibility", "no-hide-descendants");
+  });
+
+  it("leaves the account to the goal when the line follows one", async () => {
+    const view = await renderLinked({ savingsGoalId: "goal-1" });
+    expect(view.queryByText(/Pilier 3a/)).toBeNull();
+  });
+});

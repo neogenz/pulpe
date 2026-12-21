@@ -262,10 +262,6 @@ export default function HomeScreen() {
           setNotice({ kind: "reconciled" });
         }}
         onRecordFailed={() => setNotice({ kind: "reconcileFailure" })}
-        onViewItemsToCheck={() => {
-          setReconcileBudgetId(null);
-          push("/to-point");
-        }}
         // Only read while open, which takes a captured budget.
         budgetId={reconcileBudgetId ?? ""}
         month={reconcileMonth}

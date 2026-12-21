@@ -65,3 +65,9 @@ jest.mock("@shopify/react-native-skia", () => {
     },
   };
 });
+
+/**
+ * `GestureHandlerRootView` installs the native module on render; the official
+ * jest setup swaps it for a stand-in so a guide's swipe can be driven in a spec.
+ */
+require("react-native-gesture-handler/jestSetup");

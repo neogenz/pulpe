@@ -1,31 +1,39 @@
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Icon, Text, useTheme } from "react-native-paper";
+import { Icon, useTheme } from "react-native-paper";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { Card } from "@/core/ui/card";
+import { formatSampleCurrency } from "@/core/ui/amount-format";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
-import { StepDots } from "@/core/ui/step-dots";
+import {
+  Beat,
+  BEAT_MS,
+  SAMPLE_MAX_FONT_SCALE,
+  SampleText,
+  sceneDuration,
+  useReached,
+  useStepGuide,
+} from "@/core/ui/step-guide";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { plain } from "@/features/current-month/reconciliation";
 
 import {
   countAt,
+  INTRO_LAST_BEATS,
   INTRO_SAMPLE,
   INTRO_STEPS,
   introTotals,
@@ -48,15 +56,15 @@ interface NetWorthIntroSheetProps {
 }
 
 const TOTALS = introTotals(INTRO_SAMPLE);
-/** Gap between two beats of a step's animation. */
-const BEAT_MS = 150;
 const MOVE_MS = 600;
+/** A row's ring and tick, a little smaller for the sample. */
+const POINT_SIZE = 24;
 const EASE_OUT = Easing.out(Easing.cubic);
 
 /**
- * « Mon patrimoine » explainer: three steps, each an animated example card
- * above a short text, the step's title in the sheet's header. The close
- * button, the back action and the scrim all end it as skipped.
+ * « Mon patrimoine » explainer: three steps on the shared guide frame, each an
+ * animated example above a title and a short text. The close button, the back
+ * action and the scrim all end it as skipped.
  */
 export function NetWorthIntroSheet({
   source,
@@ -65,11 +73,9 @@ export function NetWorthIntroSheet({
   onFinish,
 }: NetWorthIntroSheetProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const ground = useV2Colors().sunk;
   const [step, setStep] = useState(0);
   const isFinished = useRef(false);
-  const action = primaryAction(step, isEmpty);
-  const stepName = INTRO_STEPS[step];
 
   useEffect(() => {
     captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, { source });
@@ -92,66 +98,43 @@ export function NetWorthIntroSheet({
     onFinish(outcome);
   }
 
-  function onPrimary() {
-    if (action === "next") setStep(step + 1);
-    else finish({ kind: "completed", action });
-  }
+  const guide = useStepGuide({
+    step,
+    onStepChange: setStep,
+    count: INTRO_STEPS.length,
+    sceneDurationMs: (index) => sceneDuration(INTRO_LAST_BEATS[index]),
+    title: (index) => t(`netWorth.intro.steps.${INTRO_STEPS[index]}.title`),
+    message: (index) =>
+      t(`netWorth.intro.steps.${INTRO_STEPS[index]}.body`, {
+        line: formatSampleCurrency(INTRO_SAMPLE.savingsLine, currency),
+      }),
+    caption: (index) => sceneLabel(INTRO_STEPS[index], currency, t),
+    stepLabel: (index) =>
+      t("netWorth.intro.stepOf", {
+        current: index + 1,
+        total: INTRO_STEPS.length,
+      }),
+    primaryLabel: (index) =>
+      t(`netWorth.intro.actions.${primaryAction(index, isEmpty)}`),
+    primaryTestID: "net-worth-intro-primary",
+    onComplete: () => {
+      const action = primaryAction(step, isEmpty);
+      if (action !== "next") finish({ kind: "completed", action });
+    },
+    scene: (index) => <Scene step={INTRO_STEPS[index]} currency={currency} />,
+    sceneBackground: ground,
+  });
 
   return (
     <FormModal
       isVisible
       holdsHeight
-      title={t(`netWorth.intro.steps.${stepName}.title`)}
       onDismiss={() => finish({ kind: "skipped", step })}
-      footer={
-        <View style={styles.footer}>
-          <StepDots
-            count={INTRO_STEPS.length}
-            current={step}
-            label={t("netWorth.intro.stepOf", {
-              current: step + 1,
-              total: INTRO_STEPS.length,
-            })}
-          />
-          <ActionButton onPress={onPrimary} testID="net-worth-intro-primary">
-            {t(`netWorth.intro.actions.${action}`)}
-          </ActionButton>
-        </View>
-      }
+      page={step}
+      headerAction={guide.headerAction}
+      footer={<View style={styles.footer}>{guide.footer}</View>}
     >
-      {/* Keyed by step: a new step mounts fresh and plays its animation again. */}
-      <Card
-        key={stepName}
-        mode="contained"
-        style={styles.scene}
-        accessible
-        accessibilityLabel={sceneLabel(stepName, currency, t)}
-      >
-        <Card.Content style={styles.sceneContent}>
-          <View style={styles.sceneHeader}>
-            <Text
-              variant="labelLarge"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {stepName === "overview"
-                ? t("netWorth.intro.sample.everything")
-                : stepName === "update"
-                  ? t("netWorth.net")
-                  : ""}
-            </Text>
-            <ExampleChip />
-          </View>
-          {stepName === "overview" && <OverviewScene currency={currency} />}
-          {stepName === "netWorth" && <NetWorthScene currency={currency} />}
-          {stepName === "update" && <UpdateScene currency={currency} />}
-        </Card.Content>
-      </Card>
-      <Text
-        variant="bodyLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t(`netWorth.intro.steps.${stepName}.body`)}
-      </Text>
+      {guide.body}
     </FormModal>
   );
 }
@@ -161,15 +144,51 @@ function sceneLabel(
   currency: SupportedCurrency,
   t: ReturnType<typeof useTranslation>["t"],
 ): string {
-  const money = (value: number) => formatCurrency(value, currency);
+  const money = (value: number) => formatSampleCurrency(value, currency);
   return t(`netWorth.intro.steps.${step}.scene`, {
+    checking: money(TOTALS.checking),
+    savings: money(TOTALS.savings),
+    car: money(INTRO_SAMPLE.assets[2].value),
     gross: money(TOTALS.gross),
     debt: money(INTRO_SAMPLE.debt),
-    net: money(TOTALS.netBefore),
-    before: money(INTRO_SAMPLE.savingsBefore),
-    after: money(INTRO_SAMPLE.savingsAfter),
-    netAfter: money(TOTALS.netAfter),
+    net: money(TOTALS.net),
+    line: money(INTRO_SAMPLE.savingsLine),
+    checkingAfter: money(TOTALS.checkingAfter),
+    savingsAfter: money(TOTALS.savingsAfter),
   });
+}
+
+function Scene({
+  step,
+  currency,
+}: {
+  step: IntroStep;
+  currency: SupportedCurrency;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const heading =
+    step === "overview"
+      ? t("netWorth.intro.sample.everything")
+      : step === "netWorth"
+        ? t("netWorth.net")
+        : t("netWorth.intro.sample.budgetMonth");
+  return (
+    <>
+      <View style={styles.sceneHeader}>
+        <SampleText
+          variant="labelLarge"
+          style={[styles.shrink, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {heading}
+        </SampleText>
+        <ExampleChip />
+      </View>
+      {step === "overview" && <OverviewScene currency={currency} />}
+      {step === "netWorth" && <NetWorthScene currency={currency} />}
+      {step === "update" && <UpdateScene currency={currency} />}
+    </>
+  );
 }
 
 // MARK: Motion
@@ -245,7 +264,9 @@ function OverviewScene({ currency }: { currency: SupportedCurrency }) {
   const total = useCountUp(0, TOTALS.gross, BEAT_MS * 4);
   return (
     <>
-      <Amount size="hero">{formatCurrency(total, currency)}</Amount>
+      <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="hero">
+        {formatSampleCurrency(total, currency)}
+      </Amount>
       {INTRO_SAMPLE.assets.map((line, index) => (
         <ScatteredRow
           key={line.labelKey}
@@ -279,10 +300,12 @@ function ScatteredRow({
   return (
     <Animated.View style={[styles.row, style]}>
       <SampleIcon icon={icon} />
-      <Text variant="bodyLarge" style={styles.grow} numberOfLines={1}>
+      <SampleText variant="bodyLarge" style={styles.grow} numberOfLines={1}>
         {t(labelKey)}
-      </Text>
-      <Amount size="row">{formatCurrency(value, currency)}</Amount>
+      </SampleText>
+      <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="row">
+        {formatSampleCurrency(value, currency)}
+      </Amount>
     </Animated.View>
   );
 }
@@ -303,27 +326,33 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
   const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 0.85 + 0.15 * pop.value }],
   }));
-  const net = useCountUp(TOTALS.gross, TOTALS.netBefore, BEAT_MS * 6);
+  const net = useCountUp(TOTALS.gross, TOTALS.net, BEAT_MS * 6);
 
   return (
     <>
       <Animated.View style={[styles.row, have]}>
         <View style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
-        <Text variant="bodyLarge" style={styles.grow}>
+        <SampleText variant="bodyLarge" style={styles.grow}>
           {t("netWorth.have")}
-        </Text>
-        <Amount size="row">{formatCurrency(TOTALS.gross, currency)}</Amount>
+        </SampleText>
+        <Amount maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE} size="row">
+          {formatSampleCurrency(TOTALS.gross, currency)}
+        </Amount>
       </Animated.View>
       <Animated.View style={[styles.row, owe]}>
         <View style={[styles.dot, { backgroundColor: financial.overBudget }]} />
-        <Text variant="bodyLarge" style={styles.grow} numberOfLines={1}>
+        <SampleText variant="bodyLarge" style={styles.grow} numberOfLines={1}>
           {t("netWorth.owe")}
-          <Text style={{ color: theme.colors.onSurfaceVariant }}>
+          <SampleText style={{ color: theme.colors.onSurfaceVariant }}>
             {` · ${t("netWorth.intro.sample.loan")}`}
-          </Text>
-        </Text>
-        <Amount size="row" tone="overBudget">
-          {`−${formatCurrency(INTRO_SAMPLE.debt, currency)}`}
+          </SampleText>
+        </SampleText>
+        <Amount
+          maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}
+          size="row"
+          tone="overBudget"
+        >
+          {`−${formatSampleCurrency(INTRO_SAMPLE.debt, currency)}`}
         </Amount>
       </Animated.View>
       <View style={[styles.bar, { backgroundColor: theme.colors.primary }]}>
@@ -342,99 +371,252 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           popStyle,
         ]}
       >
-        <Text variant="titleSmall" style={{ color: theme.colors.onPrimary }}>
+        <SampleText
+          variant="titleSmall"
+          style={{ color: theme.colors.onPrimary }}
+        >
           {t("netWorth.net")}
-        </Text>
-        <Text
+        </SampleText>
+        <SampleText
           style={[
             BRAND_TYPE.sheetHeading,
             styles.netAmount,
             { color: theme.colors.onPrimary },
           ]}
         >
-          {formatCurrency(net, currency)}
-        </Text>
+          {formatSampleCurrency(net, currency)}
+        </SampleText>
       </Animated.View>
     </>
   );
 }
 
-/** The pencil is pressed, one value changes, the net worth follows; then the budget hint. */
+/** Beats of the last step, one at a time: the line is pointed, the stem then the fork light up, the signs then the tags appear, and the balances change together. */
+const UPDATE_BEATS = {
+  check: 4,
+  stem: 5,
+  fork: 6,
+  signs: 8,
+  tags: 9,
+  balances: 11,
+} as const;
+
+/** The savings line is pointed, a wire runs from it to the two accounts of « Mon patrimoine », and their balances change together with what each loses or gains under it. */
 function UpdateScene({ currency }: { currency: SupportedCurrency }) {
-  const { t } = useTranslation();
   const theme = useTheme();
-  const v2 = useV2Colors();
-  const isReduced = useReducedMotion();
-  const savings = useCountUp(
-    INTRO_SAMPLE.savingsBefore,
-    INTRO_SAMPLE.savingsAfter,
-    BEAT_MS * 7,
-    500,
-  );
-  const net = useCountUp(TOTALS.netBefore, TOTALS.netAfter, BEAT_MS * 7, 500);
-  const isUpdated = savings === INTRO_SAMPLE.savingsAfter;
-  const press = useSharedValue(1);
-  useEffect(() => {
-    if (isReduced) return;
-    press.value = withDelay(
-      BEAT_MS * 5,
-      withSequence(
-        withTiming(0.88, { duration: 150 }),
-        withTiming(1, { duration: 200 }),
-      ),
-    );
-  }, [isReduced, press]);
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: press.value }],
-  }));
-  const hint = useSlideIn(BEAT_MS * 12);
+  const { t } = useTranslation();
+  const isChecked = useReached(UPDATE_BEATS.check);
+  const haveBalancesMoved = useReached(UPDATE_BEATS.balances);
+  const isStemLit = useReached(UPDATE_BEATS.stem);
+  const isForkLit = useReached(UPDATE_BEATS.fork);
+  const line = (isLit: boolean) =>
+    isLit ? theme.colors.primary : theme.colors.outlineVariant;
 
   return (
     <>
-      <Amount size="hero">{formatCurrency(net, currency)}</Amount>
-      <View style={[styles.row, styles.updated, { backgroundColor: v2.sunk }]}>
-        <SampleIcon icon="piggy-bank-outline" />
-        <View style={styles.grow}>
-          <Text variant="bodyLarge">{t("netWorth.intro.sample.savings")}</Text>
-          <Text
-            variant="bodySmall"
-            style={{
-              color: isUpdated ? v2.accentInk : theme.colors.onSurfaceVariant,
-            }}
-          >
-            {t(
-              isUpdated
-                ? "netWorth.intro.updatedToday"
-                : "netWorth.intro.updatedLongAgo",
-            )}
-          </Text>
-        </View>
-        <Amount size="row">{formatCurrency(savings, currency)}</Amount>
-        <Animated.View
+      <SavingsLine isChecked={isChecked} currency={currency} />
+      <View style={styles.hub}>
+        <View style={[styles.stem, { backgroundColor: line(isStemLit) }]} />
+        <SampleText
+          variant="labelLarge"
           style={[
-            styles.pencil,
-            { backgroundColor: theme.colors.primary },
-            pressStyle,
+            styles.hubTitle,
+            {
+              color: isStemLit
+                ? theme.colors.primary
+                : theme.colors.onSurfaceVariant,
+            },
           ]}
         >
-          <Icon
-            source="pencil"
-            size={ICON_SIZE.sm}
-            color={theme.colors.onPrimary}
+          {t("netWorth.title")}
+        </SampleText>
+        <SampleText
+          variant="labelSmall"
+          style={[styles.hubTitle, { color: theme.colors.onSurfaceVariant }]}
+        >
+          {t(
+            haveBalancesMoved
+              ? "netWorth.intro.sample.balancesAfter"
+              : "netWorth.intro.sample.balancesBefore",
+          )}
+        </SampleText>
+        <View style={styles.fork}>
+          <View
+            style={[styles.forkBar, { backgroundColor: line(isForkLit) }]}
           />
-        </Animated.View>
+          <View
+            style={[
+              styles.forkLeg,
+              styles.legLeft,
+              { backgroundColor: line(isForkLit) },
+            ]}
+          />
+          <View
+            style={[
+              styles.forkLeg,
+              styles.legRight,
+              { backgroundColor: line(isForkLit) },
+            ]}
+          />
+        </View>
       </View>
-      <Animated.View
-        style={[styles.hint, { borderColor: theme.colors.outline }, hint]}
-      >
-        <Icon source="swap-vertical" size={ICON_SIZE.sm} color={v2.accentInk} />
-        <Text variant="bodyMedium" style={styles.grow}>
-          {t("netWorth.intro.budgetHint", {
-            amount: formatCurrency(INTRO_SAMPLE.budgetSuggestion, currency),
-          })}
-        </Text>
-      </Animated.View>
+      <View style={styles.accounts}>
+        <AccountCard isGain={false} currency={currency} />
+        <AccountCard isGain currency={currency} />
+      </View>
     </>
+  );
+}
+
+function SavingsLine({
+  isChecked,
+  currency,
+}: {
+  isChecked: boolean;
+  currency: SupportedCurrency;
+}) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  const { t } = useTranslation();
+  return (
+    <View
+      style={[
+        styles.savingsLine,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: isChecked
+            ? theme.colors.primary
+            : theme.colors.outlineVariant,
+        },
+      ]}
+    >
+      {isChecked ? (
+        <HandTick size={POINT_SIZE} isTraced />
+      ) : (
+        <View style={[styles.ring, { borderColor: v2.pointRing }]} />
+      )}
+      <View style={styles.grow}>
+        <SampleText variant="bodyLarge">
+          {t("netWorth.intro.sample.savings")}
+        </SampleText>
+        <SampleText
+          variant="bodySmall"
+          style={{
+            color: isChecked ? v2.accentInk : theme.colors.onSurfaceVariant,
+          }}
+        >
+          {t(
+            isChecked
+              ? "budgets.detail.filters.checked"
+              : "budgets.detail.filters.unchecked",
+          )}
+        </SampleText>
+      </View>
+      <Amount size="row" maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}>
+        {formatSampleCurrency(INTRO_SAMPLE.savingsLine, currency)}
+      </Amount>
+    </View>
+  );
+}
+
+/** What one account of « Mon patrimoine » loses or gains: its role, its balance, and the move under it. */
+function AccountCard({
+  isGain,
+  currency,
+}: {
+  isGain: boolean;
+  currency: SupportedCurrency;
+}) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
+  const { t } = useTranslation();
+  const hasSign = useReached(UPDATE_BEATS.signs);
+  const hasTag = useReached(UPDATE_BEATS.tags);
+  const hasMoved = useReached(UPDATE_BEATS.balances);
+  const line = INTRO_SAMPLE.assets[isGain ? 1 : 0];
+  const sign = isGain ? "+" : "−";
+  const balance = isGain
+    ? hasMoved
+      ? TOTALS.savingsAfter
+      : TOTALS.savings
+    : hasMoved
+      ? TOTALS.checkingAfter
+      : TOTALS.checking;
+  return (
+    <View style={[styles.account, { backgroundColor: theme.colors.surface }]}>
+      <View
+        style={[
+          styles.badge,
+          {
+            backgroundColor: hasSign
+              ? v2.accentWash
+              : theme.colors.surfaceVariant,
+          },
+        ]}
+      >
+        <Icon
+          source={line.icon}
+          size={ICON_SIZE.sm}
+          color={hasSign ? v2.accentInk : theme.colors.onSurfaceVariant}
+        />
+        {hasSign && (
+          <Beat
+            at={0}
+            kind="pop"
+            style={[
+              styles.sign,
+              {
+                backgroundColor: isGain
+                  ? theme.colors.primary
+                  : theme.colors.onSurfaceVariant,
+                borderColor: theme.colors.surface,
+              },
+            ]}
+          >
+            <SampleText
+              variant="labelMedium"
+              style={{
+                color: isGain ? theme.colors.onPrimary : theme.colors.surface,
+              }}
+            >
+              {sign}
+            </SampleText>
+          </Beat>
+        )}
+      </View>
+      <SampleText
+        variant="labelSmall"
+        style={{ color: theme.colors.onSurfaceVariant }}
+      >
+        {t(isGain ? "netWorth.link.ownLabel" : "netWorth.account.labelSaving")}
+      </SampleText>
+      <SampleText variant="labelLarge" style={styles.center}>
+        {t(line.labelKey)}
+      </SampleText>
+      <Amount size="row" maxFontSizeMultiplier={SAMPLE_MAX_FONT_SCALE}>
+        {formatSampleCurrency(balance, currency)}
+      </Amount>
+      {hasTag && (
+        <Beat
+          at={0}
+          kind="pop"
+          style={[
+            styles.tag,
+            isGain
+              ? { backgroundColor: v2.accentWash }
+              : { borderColor: theme.colors.onSurfaceVariant, borderWidth: 1 },
+          ]}
+        >
+          <SampleText
+            variant="labelLarge"
+            numberOfLines={1}
+            style={{ color: isGain ? v2.accentInk : theme.colors.onSurface }}
+          >
+            {`${sign}${plain(INTRO_SAMPLE.savingsLine, currency)}`}
+          </SampleText>
+        </Beat>
+      )}
+    </View>
   );
 }
 
@@ -453,7 +635,7 @@ function ExampleChip() {
   const { t } = useTranslation();
   const v2 = useV2Colors();
   return (
-    <Text
+    <SampleText
       variant="labelMedium"
       style={[
         styles.chip,
@@ -461,20 +643,19 @@ function ExampleChip() {
       ]}
     >
       {t("netWorth.intro.example")}
-    </Text>
+    </SampleText>
   );
 }
 
 const styles = StyleSheet.create({
   footer: { gap: SPACING.md },
-  scene: { borderRadius: RADIUS.md },
-  sceneContent: { gap: SPACING.sm },
   sceneHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: SPACING.sm,
   },
+  shrink: { flexShrink: 1 },
   chip: {
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.sm,
@@ -483,6 +664,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   grow: { flex: 1 },
+  center: { textAlign: "center" },
   icon: {
     width: 36,
     height: 36,
@@ -500,21 +682,65 @@ const styles = StyleSheet.create({
   barDebt: { position: "absolute", top: 0, bottom: 0, right: 0 },
   net: { borderRadius: RADIUS.card, padding: SPACING.md, alignItems: "center" },
   netAmount: { fontVariant: ["tabular-nums"], fontWeight: "800" },
-  updated: { borderRadius: RADIUS.card, padding: SPACING.sm },
-  pencil: {
+  savingsLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    borderWidth: 2,
+    borderRadius: RADIUS.card,
+    padding: SPACING.md,
+  },
+  ring: {
+    width: POINT_SIZE,
+    height: POINT_SIZE,
+    borderWidth: 2,
+    borderRadius: RADIUS.full,
+  },
+  hub: { alignItems: "center" },
+  hubTitle: { textAlign: "center" },
+  stem: { width: 2, height: SPACING.lg },
+  fork: { alignSelf: "stretch", height: SPACING.xl },
+  forkBar: {
+    position: "absolute",
+    top: 0,
+    left: "25%",
+    right: "25%",
+    height: 2,
+  },
+  forkLeg: { position: "absolute", top: 0, bottom: 0, width: 2 },
+  legLeft: { left: "25%" },
+  legRight: { right: "25%" },
+  accounts: { flexDirection: "row", gap: SPACING.md, alignItems: "flex-start" },
+  account: {
+    flex: 1,
+    alignItems: "center",
+    gap: SPACING.xxs,
+    borderRadius: RADIUS.card,
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.md,
+  },
+  badge: {
     width: 36,
     height: 36,
+    borderRadius: RADIUS.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: SPACING.xxs,
+  },
+  sign: {
+    position: "absolute",
+    right: -SPACING.sm,
+    bottom: -SPACING.xs,
+    width: 22,
+    height: 22,
     borderRadius: RADIUS.full,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
-  hint: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderRadius: RADIUS.card,
-    padding: SPACING.sm,
+  tag: {
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xxs,
   },
 });

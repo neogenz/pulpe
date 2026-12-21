@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../../counterpart-line';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -27,6 +28,7 @@ import type {
 @Component({
   selector: 'pulpe-name-cell',
   imports: [
+    CounterpartLine,
     MatIconModule,
     MatTooltipModule,
     DatePipe,
@@ -108,6 +110,12 @@ import type {
               </mat-icon>
               <span class="truncate ph-no-capture">{{ goalName }}</span>
             </span>
+          }
+          @if (line().metadata.counterpart; as counterpart) {
+            <pulpe-counterpart-line
+              class="text-label-small"
+              [counterpart]="counterpart"
+            />
           }
           @if (source(); as goalSource) {
             <pulpe-savings-goal-source-line

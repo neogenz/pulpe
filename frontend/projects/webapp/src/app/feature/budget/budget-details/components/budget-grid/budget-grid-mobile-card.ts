@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../counterpart-line';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
 @Component({
   selector: 'pulpe-budget-grid-mobile-card',
   imports: [
+    CounterpartLine,
     MatSlideToggleModule,
     MatIconModule,
     MatButtonModule,
@@ -160,6 +162,13 @@ import { BudgetActionMenu } from '../budget-action-menu';
               linkedGoalName()
             }}</span>
           </div>
+        }
+
+        @if (item().metadata.counterpart; as counterpart) {
+          <pulpe-counterpart-line
+            class="text-label-small mb-2 max-w-full"
+            [counterpart]="counterpart"
+          />
         }
 
         @if (item().data.sourceSavingsGoalName; as sourceName) {

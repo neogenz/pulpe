@@ -15,10 +15,11 @@ jest.mock("react-native-reanimated", () => {
   const passThrough = (value: unknown) => value;
   return {
     __esModule: true,
-    default: { View },
+    default: { View, createAnimatedComponent: passThrough },
     Easing: { out: passThrough, cubic: passThrough },
     useReducedMotion: () => mockReduced,
     useSharedValue: (value: number) => ({ value }),
+    useEvent: () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
     withDelay: (_delay: number, value: unknown) => value,
     withSequence: (...values: unknown[]) => values.at(-1),
@@ -80,6 +81,9 @@ jest.mock("@/core/ui/sheet", () => {
 const SEPARATOR = new Intl.NumberFormat("de-CH").format(1000)[1];
 const n = (text: string) => text.replaceAll("’", SEPARATOR);
 
+// The drawing is hidden from TalkBack on purpose: its sentence is the label.
+const hidden = { includeHiddenElements: true };
+
 const capture = jest.mocked(captureEvent);
 const endEvents = () =>
   capture.mock.calls.filter(
@@ -102,7 +106,7 @@ beforeEach(() => {
   mockReduced = true;
 });
 
-it("tells the story in three scenes, « Passer » on each, « Compris » on the last", async () => {
+it("tells the story in three scenes, « Passer » on each, « Compris » on the last, « Retour » from the second", async () => {
   const { view } = await open();
   expect(view.getByText("De l'argent à suivre, pas à dépenser")).toBeTruthy();
   expect(
@@ -110,38 +114,39 @@ it("tells the story in three scenes, « Passer » on each, « Compris » on the 
       "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.",
     ),
   ).toBeTruthy();
-  expect(view.getByText("Disponible à dépenser")).toBeTruthy();
-  expect(view.getByText(n("3’000"))).toBeTruthy();
-  expect(view.getByText(n("4’000"))).toBeTruthy();
-  expect(view.getByText("Séparé du budget")).toBeTruthy();
+  expect(view.getByText("Disponible à dépenser", hidden)).toBeTruthy();
+  expect(view.getByText(n("4’000"), hidden)).toBeTruthy();
+  expect(view.getByText(n("3’000"), hidden)).toBeTruthy();
+  expect(view.getByText("Séparé du budget", hidden)).toBeTruthy();
   expect(view.getByLabelText("Étape 1 sur 3")).toBeTruthy();
   expect(view.getByText("Passer")).toBeTruthy();
   expect(view.getByText("Suivant")).toBeTruthy();
+  expect(view.queryByText("Retour")).toBeNull();
 
   await next(view);
-  expect(view.getByText("Ses dépenses ne touchent que lui")).toBeTruthy();
+  expect(view.getByText("Le loyer ne touche pas ton disponible")).toBeTruthy();
   expect(
     view.getByText(
       n(
-        "Choisis le compte commun pour ton loyer de 2’400 : il baisse, ton disponible ne bouge pas.",
+        "Choisis le compte commun pour ton loyer de 2’000 : il baisse, ton disponible ne bouge pas.",
       ),
     ),
   ).toBeTruthy();
-  expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
-  expect(view.getByText(n("1’600"))).toBeTruthy();
+  expect(view.getByText("Ton disponible ne bouge pas", hidden)).toBeTruthy();
+  expect(view.getByText(n("1’000"), hidden)).toBeTruthy();
   expect(view.getByLabelText("Étape 2 sur 3")).toBeTruthy();
-  expect(view.getByText("Passer")).toBeTruthy();
+  expect(view.getByText("Retour")).toBeTruthy();
 
   await next(view);
   expect(view.getByText("Ta part sort de ton budget")).toBeTruthy();
   expect(
     view.getByText(
       n(
-        "Ta part de 1’500 est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.",
+        "Ta part de 1’000 est une dépense de ton budget, versée sur le compte commun : ton disponible baisse une fois, le compte commun monte.",
       ),
     ),
   ).toBeTruthy();
-  expect(view.getByText(n("3’100"))).toBeTruthy();
+  expect(view.getByText(n("2’000"), hidden)).toBeTruthy();
   expect(view.getByLabelText("Étape 3 sur 3")).toBeTruthy();
   expect(view.getByText("Passer")).toBeTruthy();
   expect(view.getByText("Compris")).toBeTruthy();
@@ -152,7 +157,7 @@ it("reads each example as one sentence for a screen reader", async () => {
   expect(
     view.getByLabelText(
       n(
-        "Exemple : disponible à dépenser 3’000, compte commun 4’000, séparé du budget.",
+        "Exemple : disponible à dépenser 4’000, compte commun 3’000, séparé du budget.",
       ),
     ),
   ).toBeTruthy();
@@ -161,7 +166,7 @@ it("reads each example as one sentence for a screen reader", async () => {
   expect(
     view.getByLabelText(
       n(
-        "Exemple : le loyer de 2’400 fait passer le compte commun de 4’000 à 1’600, ton disponible ne bouge pas.",
+        "Exemple : le loyer de 2’000 fait passer le compte commun de 3’000 à 1’000, ton disponible ne bouge pas.",
       ),
     ),
   ).toBeTruthy();
@@ -170,7 +175,7 @@ it("reads each example as one sentence for a screen reader", async () => {
   expect(
     view.getByLabelText(
       n(
-        "Exemple : ta part de 1’500 fait passer ton disponible de 3’000 à 1’500 et le compte commun de 1’600 à 3’100.",
+        "Exemple : ta part de 1’000 fait passer ton disponible de 4’000 à 3’000 et le compte commun de 1’000 à 2’000.",
       ),
     ),
   ).toBeTruthy();
@@ -179,13 +184,13 @@ it("reads each example as one sentence for a screen reader", async () => {
 it("shows the arrival figures at once under Reduce Motion, and rolls to them otherwise", async () => {
   const reduced = await open();
   await next(reduced.view);
-  expect(reduced.view.getByText(n("1’600"))).toBeTruthy();
+  expect(reduced.view.getByText(n("1’000"), hidden)).toBeTruthy();
   await reduced.view.unmount();
 
   mockReduced = false;
   const moving = await open();
   await next(moving.view);
-  expect(moving.view.queryByText(n("1’600"))).toBeNull();
+  expect(moving.view.queryByText(n("1’000"), hidden)).toBeNull();
 });
 
 it("sends viewed with its source, then one completed on « Compris »", async () => {

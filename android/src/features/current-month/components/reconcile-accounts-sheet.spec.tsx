@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 import type {
   Asset,
   BudgetLine,
@@ -327,16 +333,6 @@ jest.mock("../reconcile-guide-gate", () => {
     },
   };
 });
-// Seen by default: the comparisons below end as they always did.
-let mockSeenNotice = true;
-const mockMarkNoticeSeen = jest.fn(() => {
-  mockSeenNotice = true;
-});
-jest.mock("../reconcile-values-notice-gate", () => ({
-  ...jest.requireActual("../reconcile-values-notice-gate"),
-  hasSeenReconcileValuesNotice: () => mockSeenNotice,
-  markReconcileValuesNoticeSeen: () => mockMarkNoticeSeen(),
-}));
 // The guide's own behavior is its page's spec; here it only has to be a page.
 const mockGuideSkip = jest.fn();
 jest.mock("./reconcile-guide-page", () => {
@@ -445,7 +441,6 @@ function renderSheet(
     isVisible: true,
     onDismiss: jest.fn(),
     onRecorded: jest.fn(),
-    onViewItemsToCheck: jest.fn(),
     onRecordFailed: jest.fn(),
     budgetId: "budget-1",
     month,
@@ -497,7 +492,6 @@ const NOTE_EXPENSE = /home\.reconcile\.compare\.yesNoteExpense/;
 beforeEach(() => {
   jest.clearAllMocks();
   mockSeenGuide = true;
-  mockSeenNotice = true;
   mockDefaultAccountId = null;
   Object.assign(mockCreate, { isPending: false, isError: false });
   mockFollow.isError = false;
@@ -550,7 +544,6 @@ describe("guide", () => {
     isVisible: true,
     onDismiss: jest.fn(),
     onRecorded: jest.fn(),
-    onViewItemsToCheck: jest.fn(),
     onRecordFailed: jest.fn(),
     budgetId: "budget-1",
     currency: "CHF" as const,
@@ -1151,8 +1144,13 @@ describe("step 2", () => {
     );
     await settlePharmacie(true);
 
-    expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+    // Both rows stay listed, checked: the match is a screen to leave, not a jump.
+    expect(view.getAllByTestId("reconcile-suggestion")).toHaveLength(2);
     expect(view.getByText("busy:false")).toBeTruthy();
+    await fireEvent.press(
+      view.getByText("home.reconcile.compare.matchedContinue"),
+    );
+    expect(view.getByTestId("reconcile-matched")).toBeTruthy();
     await fireEvent.press(view.getByText("home.reconcile.compare.finish"));
     expect(captureEvent).toHaveBeenCalledTimes(1);
     expect(captureEvent).toHaveBeenCalledWith(
@@ -1160,6 +1158,37 @@ describe("step 2", () => {
       { adjustment_kind: "none" },
     );
     expect(props.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a check back with a second tap on the same row, which keeps its place", async () => {
+    const { props, view: pending } = renderSheet(PULPE, [essence, pharmacie]);
+    const view = await pending;
+    await reachVerdict(view, "950");
+    const placeOfEssence = () =>
+      view
+        .getAllByTestId("reconcile-suggestion")
+        .findIndex((row) => within(row).queryByText("Essence") !== null);
+    const before = placeOfEssence();
+
+    await fireEvent.press(view.getByText("Essence"));
+    await view.rerender(
+      <ReconcileAccountsSheet
+        {...props}
+        month={{
+          ...props.month,
+          realized: { ...props.month.realized, realizedBalance: 990 },
+          transactions: [{ ...essence, checkedAt: STAMP }, pharmacie],
+        }}
+      />,
+    );
+    expect(placeOfEssence()).toBe(before);
+
+    await fireEvent.press(view.getByText("Essence"));
+    expect(mockToggle.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(mockToggle.mutateAsync).toHaveBeenLastCalledWith({
+      source: "transaction",
+      sourceId: "t-essence",
+    });
   });
 
   it("keeps the figure from before the first check through a second one", async () => {
@@ -1503,12 +1532,19 @@ describe("step 2", () => {
     expect(view.getAllByLabelText(AMOUNT)).toHaveLength(2);
   });
 
-  it("opens « À pointer » from « Voir les autres »", async () => {
+  it("adds the others under the suggestions, in the same window, on « Voir les autres »", async () => {
     const { props, view: pending } = renderSheet(PULPE, [essence, refund]);
     const view = await pending;
     await reachVerdict(view, "950");
+    const before = view.getAllByTestId("reconcile-suggestion").length;
+
     await fireEvent.press(view.getByText("home.reconcile.compare.othersOne:1"));
-    expect(props.onViewItemsToCheck).toHaveBeenCalledTimes(1);
+
+    expect(view.getAllByTestId("reconcile-suggestion")).toHaveLength(
+      before + 1,
+    );
+    expect(view.queryByText("home.reconcile.compare.othersOne:1")).toBeNull();
+    expect(props.onDismiss).not.toHaveBeenCalled();
     expect(captureEvent).not.toHaveBeenCalled();
   });
 });
@@ -1620,7 +1656,7 @@ describe("separated accounts (PUL-391)", () => {
       categories: [{ id: "type", name: "Comptes", total: 0 }],
       assets,
     });
-  const QUESTION = "home.reconcile.accounts.separatedQuestion";
+  const QUESTION = /home\.reconcile\.accounts\.separatedQuestion/;
   const FIVE_THOUSAND = { realizedBalance: 5000 };
 
   // Midday: the comparison reads today to date its candidates.
@@ -1694,6 +1730,17 @@ describe("separated accounts (PUL-391)", () => {
 
     offered(account("a", true), dupont);
     expect((await renderSheet().view).getByText(QUESTION)).toBeTruthy();
+  });
+
+  it("names the accounts it asks about, joined by « ou »", async () => {
+    offered(dupont, commun);
+    const view = await renderSheet().view;
+
+    expect(
+      view.getByText(
+        "home.reconcile.accounts.separatedQuestion:Chantier Dupont ou Compte commun",
+      ),
+    ).toBeTruthy();
   });
 
   it("steps the form aside for « Choisir », lists each account with its value, and names the chosen (CA7)", async () => {
@@ -1804,7 +1851,11 @@ describe("separated accounts (PUL-391)", () => {
         }}
       />,
     );
+    // The pointed row stays on the list; « Continuer » leaves it for the matched screen.
     expect(view.getByText("home.reconcile.compare.matched")).toBeTruthy();
+    await fireEvent.press(
+      view.getByText("home.reconcile.compare.matchedContinue"),
+    );
     expect(view.getByTestId("reconcile-matched")).toHaveTextContent(/17’000/);
   });
 
@@ -2413,8 +2464,31 @@ describe("separated accounts (PUL-391)", () => {
         sourceId: "t-october",
       });
       expect(mockEarlier.reread).toHaveBeenCalledTimes(1);
-      // Gone at once, whatever the re-read brings back.
-      expect(view.queryByTestId("reconcile-suggestion")).toBeNull();
+      // It keeps its place, checked, so a second tap can take it back.
+      expect(view.getByTestId("reconcile-suggestion")).toHaveProp(
+        "accessibilityState",
+        expect.objectContaining({ checked: true }),
+      );
+    });
+
+    it("checks the earlier movement at the tap, and unchecks it if the server refuses (CA12)", async () => {
+      let refuse: () => void = () => undefined;
+      mockToggle.mutateAsync.mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            refuse = () => reject(new Error("refused"));
+          }),
+      );
+      const view = await openWithEarlier([earlierMonth(10, 2026, [october])]);
+      const isChecked = () =>
+        view.getByTestId("reconcile-suggestion").props.accessibilityState
+          ?.checked;
+
+      await fireEvent.press(view.getByTestId("reconcile-suggestion"));
+      expect(isChecked()).toBe(true);
+
+      await act(() => refuse());
+      expect(isChecked()).toBe(false);
     });
 
     it("adds the year when it is not the compared month's", async () => {
@@ -2453,163 +2527,5 @@ describe("separated accounts (PUL-391)", () => {
     expect(view.getByTestId("reconcile-follow-error-notice")).toHaveTextContent(
       "home.reconcile.followFailed",
     );
-  });
-});
-
-describe("the message about the accounts' values (PUL-394 CA8)", () => {
-  const BALANCE = AMOUNT;
-  const WITHOUT_DEFAULT = "home.reconcile.valuesNotice.withoutDefault";
-  const WITH_DEFAULT = "home.reconcile.valuesNotice.withDefault";
-  const DONE = "home.reconcile.valuesNotice.done";
-  const FINISH = "home.reconcile.compare.finish";
-  const linked = (...assets: Asset[]): LinkedAccounts => ({
-    categories: [{ id: "type", name: "Comptes", total: 0 }],
-    assets,
-  });
-  const completed = () =>
-    jest
-      .mocked(captureEvent)
-      .mock.calls.filter(
-        ([event]) => event === "account_reconciliation_completed",
-      );
-
-  beforeEach(() => {
-    mockSeenNotice = false;
-  });
-
-  /** Compte a, followed before this comparison, leaves for b: the follow plan has a write. */
-  async function endWithFollowedAccount() {
-    offer(linked(account("a", true), account("b", false)));
-    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
-    const view = await pending;
-    await fireEvent.press(
-      view.getByLabelText("home.reconcile.accounts.remove:Compte a"),
-    );
-    await fireEvent.press(view.getByText("home.reconcile.accounts.addAccount"));
-    await fireEvent.press(view.getByTestId("reconcile-add-asset-b"));
-    await fireEvent.changeText(view.getByLabelText(BALANCE), "4200");
-    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-    await fireEvent.press(view.getByText(FINISH));
-    return { props, view };
-  }
-
-  it("says it once after the first comparison that had a followed account, and leaves on « Compris »", async () => {
-    const { props, view } = await endWithFollowedAccount();
-
-    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
-    expect(view.getByText("home.reconcile.title")).toBeTruthy();
-    expect(view.queryByTestId(STEP_2)).toBeNull();
-    expect(props.onDismiss).not.toHaveBeenCalled();
-    expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
-    expect(completed()).toHaveLength(1);
-    expect(mockMarkNoticeSeen).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(view.getByText(DONE));
-
-    expect(props.onDismiss).toHaveBeenCalledTimes(1);
-    expect(props.onRecorded).not.toHaveBeenCalled();
-    expect(mockFollow.mutate).toHaveBeenCalledTimes(1);
-    expect(completed()).toHaveLength(1);
-  });
-
-  it("holds « Écart noté » back until « Compris » when an adjustment was written", async () => {
-    offer(linked(account("a", true)));
-    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
-    const view = await pending;
-    await fireEvent.changeText(view.getByLabelText(BALANCE), "4220");
-    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-    await fireEvent.press(view.getByText(NOTE_INCOME));
-    await act(() => mockCreate.mutate.mock.calls[0][1].onSuccess());
-
-    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
-    expect(props.onRecorded).not.toHaveBeenCalled();
-
-    await fireEvent.press(view.getByText(DONE));
-
-    expect(props.onRecorded).toHaveBeenCalledTimes(1);
-    expect(props.onDismiss).not.toHaveBeenCalled();
-  });
-
-  it("is also left by the scrim or back, as « Compris »", async () => {
-    const { props, view } = await endWithFollowedAccount();
-
-    await fireEvent.press(view.getByLabelText("android-back"));
-
-    expect(props.onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps nothing when the vault locks on the message's page", async () => {
-    const { view } = await endWithFollowedAccount();
-    expect(view.getByText(WITHOUT_DEFAULT)).toBeTruthy();
-
-    mockVaultStatus = "locked";
-    await view.unmount();
-
-    expect(pendingReconcileResume()).toBeNull();
-  });
-
-  it("forgets the draft of an earlier lock when the comparison ends on the message", async () => {
-    keepReconcileDraft({
-      budgetId: "budget-1",
-      rows: [
-        {
-          id: 0,
-          label: "Compte a",
-          amountText: "1500",
-          side: "own",
-          account: { kind: "asset", id: "a" },
-        },
-      ],
-      chosenIds: [],
-      unchosenIds: [],
-    });
-    const { view } = await endWithFollowedAccount();
-
-    mockVaultStatus = "locked";
-    await view.unmount();
-
-    expect(pendingReconcileResume()).toBeNull();
-  });
-
-  it("names « un mouvement où tu as choisi un compte » unless a default account is set", async () => {
-    mockDefaultAccountId = "a";
-    const { view } = await endWithFollowedAccount();
-
-    expect(view.getByText(WITH_DEFAULT)).toBeTruthy();
-    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
-  });
-
-  it("shows nothing and marks it seen when no account was followed before", async () => {
-    offer(linked(account("a", false)));
-    const { props, view: pending } = renderSheet({ realizedBalance: 4200 });
-    const view = await pending;
-    await fireEvent.changeText(view.getByLabelText(BALANCE), "4200");
-    await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-    await fireEvent.press(view.getByText(FINISH));
-
-    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
-    expect(props.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockMarkNoticeSeen).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows nothing and marks nothing with Mon patrimoine off: the accounts were not read", async () => {
-    offer(null);
-    const { props, view: pending } = renderSheet(REALIZED_LEVEL);
-    const view = await pending;
-    await reachVerdict(view, "1500");
-    await fireEvent.press(view.getByText(FINISH));
-
-    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
-    expect(props.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockMarkNoticeSeen).not.toHaveBeenCalled();
-  });
-
-  it("ends as it always did once seen", async () => {
-    mockSeenNotice = true;
-    const { props, view } = await endWithFollowedAccount();
-
-    expect(view.queryByText(WITHOUT_DEFAULT)).toBeNull();
-    expect(props.onDismiss).toHaveBeenCalledTimes(1);
-    expect(mockMarkNoticeSeen).not.toHaveBeenCalled();
   });
 });

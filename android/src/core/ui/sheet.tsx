@@ -82,6 +82,8 @@ interface FormModalProps {
   headerAction?: ReactNode;
   /** Off for a page whose header action is already its way out (« Passer »). */
   showsCloseButton?: boolean;
+  /** A guide's step: each new one opens at its top, not where the last one was scrolled. */
+  page?: number;
   /**
    * Once the sheet is on screen. A field's `autoFocus` runs before the sheet's
    * window can take the keyboard: a sheet that opens on typing focuses it here.
@@ -115,6 +117,7 @@ export function FormModal({
   fillsHeight = false,
   headerAction,
   showsCloseButton = true,
+  page,
   onShow,
   children,
 }: FormModalProps) {
@@ -164,6 +167,9 @@ export function FormModal({
       requestAnimationFrame(() => scroll?.scrollTo({ y, animated: false }));
     }
   }, [showsBackButton]);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [page]);
   // A sheet closed from a step must not hand its offset to the next opening.
   useEffect(() => {
     if (isVisible) return;
