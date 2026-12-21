@@ -20,6 +20,7 @@ struct TemplateListView: View {
                 ErrorView(error: error) {
                     await viewModel.loadTemplates()
                 }
+                .clearsFloatingAddButton()
                 .transition(.opacity)
             } else if viewModel.templates.isEmpty {
                 emptyState

@@ -28,6 +28,7 @@ struct SavingsGoalsListView: View {
                 SavingsGoalsListSkeletonView()
             } else if store.hasError, let error = store.error {
                 ErrorView(error: error) { await store.forceRefresh() }
+                    .clearsFloatingAddButton()
             } else if store.goals.isEmpty {
                 emptyState
             } else {

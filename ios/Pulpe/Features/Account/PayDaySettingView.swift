@@ -31,9 +31,9 @@ struct PayDayPickerSheet: View {
             .background(Color.sheetBackground)
             .safeAreaInset(edge: .bottom) {
                 continueButton
-                    .padding(.horizontal, DesignTokens.Spacing.xxl)
-                    .padding(.bottom, DesignTokens.Spacing.xxl)
-                    .background(.ultraThinMaterial)
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.vertical, DesignTokens.Spacing.md)
+                    .background(Color.sheetBackground)
             }
             .localizedNavigationTitle("Jour de paie")
             .navigationBarTitleDisplayMode(.inline)

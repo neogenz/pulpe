@@ -55,6 +55,18 @@ struct PinRecoveryViewModelTests {
         #expect(sut.recoveryKeyInput == "ABCD")
     }
 
+    /// The typed value can come back equal to the stored one: a refused character, then its deletion.
+    @Test func updateRecoveryKey_deletingARefusedCharacter_clearsError() {
+        let sut = makeSUT()
+        sut.updateRecoveryKey("ABCD")
+        sut.updateRecoveryKey("ABCD0")
+        #expect(sut.errorMessage != nil)
+
+        sut.updateRecoveryKey("ABCD")
+
+        #expect(sut.errorMessage == nil)
+    }
+
     @Test func updateRecoveryKey_clearsError() {
         let sut = makeSUT()
         // Set up some error state indirectly (via failed submit)

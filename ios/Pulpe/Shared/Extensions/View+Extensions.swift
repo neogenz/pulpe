@@ -364,6 +364,11 @@ extension View {
         contentMargins(.bottom, DesignTokens.Layout.rootBottomInset, for: .scrollContent)
     }
 
+    /// For a root tab page that does not scroll: keeps its bottom button above the floating "+".
+    func clearsFloatingAddButton() -> some View {
+        safeAreaPadding(.bottom, DesignTokens.Control.fabTabBarGap + DesignTokens.Control.fab)
+    }
+
     /// A root tab screen hides its navigation bar title, so iOS draws no scroll edge effect
     /// there: this blur keeps scrolled content from running bare under the status bar.
     /// It spans the top inset, not a fixed height: the open iPhone Duo moves the status bar

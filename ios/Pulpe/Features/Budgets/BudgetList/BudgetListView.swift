@@ -24,6 +24,7 @@ struct BudgetListView: View {
                 ErrorView(error: error) {
                     await store.forceRefresh()
                 }
+                .clearsFloatingAddButton()
                 .transition(.opacity)
             } else if store.budgets.isEmpty {
                 PulpeEmptyState(

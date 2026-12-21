@@ -54,8 +54,8 @@ extension Color {
     static let appBackground = Color(light: Color(hex: 0xF7F6F3), dark: Color(hex: 0x121611))
 
     // MARK: - Sheet Background
-    // V2 `sheet`. Light #F6F5F1. Dark #111111 (darker than the card surface).
-    static let sheetBackground = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x111111))
+    // V2 `sheet`. Light #F6F5F1. Dark #121611, the paper, so a card still reads on a sheet.
+    static let sheetBackground = Color(light: Color(hex: 0xF6F5F1), dark: Color(hex: 0x121611))
 
     /// V2 `sunk`: a recessed fill (segmented track, impact block, neutral banner, settings tile).
     /// Light #ECEAE4, dark #2A2826.

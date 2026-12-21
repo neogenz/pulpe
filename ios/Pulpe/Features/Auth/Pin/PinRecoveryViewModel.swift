@@ -52,8 +52,8 @@ final class PinRecoveryViewModel {
 
     func updateRecoveryKey(_ input: String) {
         // The field writes its own value back when it opens: that is not typing, and it would
-        // erase the error of a failed recovery before anyone reads it.
-        guard input != recoveryKeyInput else { return }
+        // erase the error of a failed recovery (`isError`) before anyone reads it.
+        guard !isError || input != recoveryKeyInput else { return }
 
         if RecoveryKeyFormatter.containsInvalidCharacters(input) {
             errorMessage = AppLocale.string("Ta clé contient des caractères invalides")

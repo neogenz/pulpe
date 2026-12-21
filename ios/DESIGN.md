@@ -277,7 +277,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 - **Canvas / bg** (`#F7F6F3`): `Color.appBackground`. Dark: `#121611`. Warm paper, the default surface of every screen.
 - **Card** (`#FFFFFF`, dark `#1A1816`): `Color.surface`. Radius 22, soft two-layer shadow (`pulpeSurfaceCard()`).
-- **Sheet** (`#F6F5F1`): `Color.sheetBackground`.
+- **Sheet** (`#F6F5F1`, dark `#121611`, the paper): `Color.sheetBackground`.
 - **Sunk** (`#ECEAE4`, dark `#2A2826`): `Color.sunk` (= `surfaceContainerHigh`). Segmented track, impact block, neutral banner, settings tile.
 
 ### Text

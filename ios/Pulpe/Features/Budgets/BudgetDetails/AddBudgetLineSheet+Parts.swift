@@ -115,7 +115,9 @@ extension AddBudgetLineSheet {
         guard let first = spreadCalculator.selectedMonths.first, let last = spreadCalculator.selectedMonths.last else {
             return nil
         }
-        return Self.spreadRangeCaption(from: first.name.lowercased(), to: last.name.lowercased())
+        return Self.spreadRangeCaption(
+            from: Formatters.monthNameInText(for: first.month), to: Formatters.monthNameInText(for: last.month)
+        )
     }
 
     static func spreadRangeCaption(from: String, to: String) -> String {
