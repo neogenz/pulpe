@@ -43,6 +43,14 @@ describe("FormRow", () => {
     expect(widthOf(alone, "Rappel")).toBeUndefined();
   });
 
+  // The label stops at its cap: without this, « Aucun › » stood 30 dp short of the edge.
+  it("gives a short value the room the label leaves", async () => {
+    const view = await render(
+      inProvider(<FormRow label="Tags" value="Aucun" hasChevron />),
+    );
+    expect(view.getByText("Aucun")).toHaveStyle({ flexGrow: 1 });
+  });
+
   it("reads a closed control as a disabled button", async () => {
     const view = await render(
       inProvider(

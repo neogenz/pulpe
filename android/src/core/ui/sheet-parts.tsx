@@ -367,5 +367,12 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: 16, lineHeight: 22 },
   bold: { fontWeight: "700" },
   valueBold: { fontWeight: "600" },
-  rowValue: { flexShrink: 1, fontSize: 16, lineHeight: 22, textAlign: "right" },
+  // Grows past the label's cap, or a short value would leave its chevron short of the edge.
+  rowValue: {
+    flexGrow: 1,
+    flexShrink: 1,
+    fontSize: 16,
+    lineHeight: 22,
+    textAlign: "right",
+  },
 });
