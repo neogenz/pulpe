@@ -16,7 +16,8 @@ struct HomeTodoHeader: View {
                     title
                     Spacer(minLength: DesignTokens.Spacing.lg)
                     HandNote(text: AppLocale.string("commence par là"), showsArrow: true)
-                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
+                        .padding(.trailing, DesignTokens.Spacing.xs)
+                        .offset(y: -DesignTokens.HandMarks.noteHeaderLift)
                         // The arrow hangs over the card without pushing it down.
                         .frame(height: 0, alignment: .top)
                         .allowsHitTesting(false)

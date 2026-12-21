@@ -16,6 +16,9 @@ extension DesignTokens {
         static let noteLift: CGFloat = 31
         /// The note's text ends this far before the trailing edge of the figure's row.
         static let noteTrailingInset: CGFloat = 18
+        /// Beside « À faire » the note rises this far above the title, so its arrow ends in the
+        /// card over the first row's words, never on them.
+        static let noteHeaderLift: CGFloat = 10
         /// The arrow starts under the note, this much further from the trailing edge.
         static let noteArrowTrailingInset: CGFloat = 36
         /// Air between the words and the arrow's tail, so it never reads as the leg of a « p » or a « j ».
