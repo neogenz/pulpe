@@ -139,7 +139,6 @@ struct NetWorthView: View {
                 PageHeader(title: AppLocale.string("Mon patrimoine"))
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                 NetWorthHero(sections: sections)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
                 if let netWorth = store.netWorth, let graph = NetWorthSankey.build(netWorth) {
                     NetWorthBreakdownCard(graph: graph, totals: netWorth.totals)
                 }
@@ -161,6 +160,7 @@ struct NetWorthView: View {
         if !groups.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 SectionHeader(title: title)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
                 ForEach(groups) { group in
                     card(group, sections: sections)
                 }

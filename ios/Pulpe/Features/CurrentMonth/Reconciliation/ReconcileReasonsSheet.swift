@@ -117,7 +117,7 @@ struct ReconcileReasonsSheet: View {
                     }
                     .frame(maxWidth: isStacked ? nil : .infinity, alignment: .leading)
                     // A sample, never my money: bare, like the small gap's café.
-                    Text(verbatim: Decimal(350).asAmount(for: currency)).monospacedDigit()
+                    Text(verbatim: Decimal(350).asAmount(for: currency)).font(PulpeTypography.legendAmount)
                 }
             }
             picture {

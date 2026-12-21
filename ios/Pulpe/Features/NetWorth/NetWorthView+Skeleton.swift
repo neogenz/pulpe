@@ -70,6 +70,7 @@ struct NetWorthSkeletonView: View {
                 width: DesignTokens.Skeleton.shortTextWidth,
                 height: DesignTokens.Skeleton.lineHeight
             )
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             groupCardSkeleton(rowCount: 3)
             groupCardSkeleton(rowCount: 2)
         }

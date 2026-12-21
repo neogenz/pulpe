@@ -9,36 +9,40 @@ struct NetWorthHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text("Fortune nette")
-                .font(PulpeTypography.pageSubtitle)
-                .foregroundStyle(Color.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
-                Text(sections.net.asAmount(for: sections.baseCurrency))
-                    .font(PulpeTypography.bigAmount)
-                Text(sections.baseCurrency.symbol)
-                    .font(PulpeTypography.bigCurrencySuffix)
+            // Words sit on the section titles' edge; the notice below keeps the cards'.
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                Text("Fortune nette")
+                    .font(PulpeTypography.pageSubtitle)
                     .foregroundStyle(Color.textSecondary)
-            }
-            .foregroundStyle(isNegative ? Color.financialOverBudget : Color.textPrimary)
-            .lineLimit(1)
-            .minimumScaleFactor(DesignTokens.TextScale.floor)
-            // One amount, one VoiceOver stop: apart, the figure was read without its currency.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(sections.net.asCurrency(sections.baseCurrency))
-            .sensitiveAmount()
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs) {
+                    Text(sections.net.asAmount(for: sections.baseCurrency))
+                        .font(PulpeTypography.bigAmount)
+                    Text(sections.baseCurrency.symbol)
+                        .font(PulpeTypography.bigCurrencySuffix)
+                        .foregroundStyle(Color.textSecondary)
+                }
+                .foregroundStyle(isNegative ? Color.financialOverBudget : Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+                // One amount, one VoiceOver stop: apart, the figure was read without its currency.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(sections.net.asCurrency(sections.baseCurrency))
+                .sensitiveAmount()
 
-            HStack(spacing: DesignTokens.Spacing.xl) {
-                figure(title: AppLocale.string("Ce que j'ai"), amount: sections.gross)
-                figure(title: AppLocale.string("Ce que je dois"), amount: sections.debtsTotal)
-            }
+                HStack(spacing: DesignTokens.Spacing.xl) {
+                    figure(title: AppLocale.string("Ce que j'ai"), amount: sections.gross)
+                    figure(title: AppLocale.string("Ce que je dois"), amount: sections.debtsTotal)
+                }
 
-            if isNegative {
-                // swiftlint:disable:next line_length
-                note("Ce que je dois dépasse ce que j'ai aujourd'hui. Chaque remboursement pointé ramène ce chiffre vers zéro.")
+                if isNegative {
+                    // swiftlint:disable:next line_length
+                    note("Ce que je dois dépasse ce que j'ai aujourd'hui. Chaque remboursement pointé ramène ce chiffre vers zéro.")
+                }
+                if sections.hasForeignValues {
+                    note("Les valeurs en devise étrangère sont converties au taux du jour.")
+                }
             }
-            if sections.hasForeignValues {
-                note("Les valeurs en devise étrangère sont converties au taux du jour.")
-            }
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             if sections.incomplete, !sections.unconverted.isEmpty {
                 InfoBanner(.over, systemImage: "exclamationmark.circle", text: incompleteNotice)
             }

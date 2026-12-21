@@ -154,8 +154,7 @@ struct NetWorthBreakdownCard: View {
 
     private func color(_ kind: NetWorthSankey.Kind) -> Color {
         switch kind {
-        case .category, .gross: Color.pulpePrimary
-        case .net: Color.gaugeRemaining
+        case .category, .gross, .net: Color.pulpePrimary
         case .debt, .shortfall: Color.financialOverBudget
         }
     }

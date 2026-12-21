@@ -76,8 +76,7 @@ struct DefaultAccountSheet: View {
             .primaryButtonStyle()
             .accessibilityIdentifier("defaultAccountConfirm")
             Button("Annuler") { dismiss() }
-                .sheetDismissLinkStyle()
-                .frame(maxWidth: .infinity)
+                .tertiaryButtonStyle()
                 .accessibilityIdentifier("defaultAccountCancel")
         }
     }
