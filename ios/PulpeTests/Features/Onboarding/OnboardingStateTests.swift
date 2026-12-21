@@ -746,6 +746,20 @@ struct OnboardingStateTests {
         #expect(OnboardingState.chargeSuggestions[0].name == AppLocale.string("onboarding.suggestion.groceries"))
     }
 
+    @Test(arguments: [
+        ("Courses", "Courses / alimentation"),
+        ("3e pilier", "3ème pilier"),
+        ("Restaurants & sorties", "Restaurants & sorties"),
+        ("Säule 3a", "Säule 3a")
+    ])
+    func suggestionToggled_sendsTheNameDashboardsAlreadyCount(shown: String, sent: String) {
+        let suggestion = OnboardingTransaction(amount: 600, type: .expense, name: shown)
+
+        let properties = OnboardingState.suggestionToggledProperties(suggestion, selected: true)
+
+        #expect(properties["suggestion_name"] as? String == sent)
+    }
+
     /// PUL-119: the retirement-pillar saving suggestion is labelled per currency —
     /// Swiss users see "3e pilier", others "Épargne retraite". UUID + amount are
     /// identical so chip identity stays currency-agnostic (see `isKnownSuggestion`).

@@ -96,13 +96,27 @@ extension OnboardingState {
     ) {
         AnalyticsService.shared.capture(
             .onboardingSuggestionToggled,
-            properties: [
-                "step": Self.analyticsStep(for: suggestion.type),
-                "suggestion_name": suggestion.name,
-                "selected": selected
-            ]
+            properties: Self.suggestionToggledProperties(suggestion, selected: selected)
         )
     }
+
+    static func suggestionToggledProperties(
+        _ suggestion: OnboardingTransaction,
+        selected: Bool
+    ) -> [String: Any] {
+        [
+            "step": analyticsStep(for: suggestion.type),
+            "suggestion_name": shippedAnalyticsNames[suggestion.name] ?? suggestion.name,
+            "selected": selected
+        ]
+    }
+
+    /// The chips took shorter French names; dashboards, the webapp and Android still count these
+    /// two suggestions under their first ones.
+    private static let shippedAnalyticsNames = [
+        "Courses": "Courses / alimentation",
+        "3e pilier": "3ème pilier"
+    ]
 
     func captureCustomTransactionAdded(_ tx: OnboardingTransaction) {
         AnalyticsService.shared.capture(
