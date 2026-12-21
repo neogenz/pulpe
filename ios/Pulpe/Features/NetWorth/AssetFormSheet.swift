@@ -372,7 +372,9 @@ extension AssetFormSheet {
             }
             if let warning = defaultAccountWarning { caption(warning) }
             Button("Comment ça marche ?") { openGuide(.help) }
-                .font(PulpeTypography.captionRegular)
+                .font(PulpeTypography.labelLarge)
+                .foregroundStyle(Color.pulpePrimary)
+                .textLinkButtonStyle()
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .frame(minHeight: DesignTokens.ListRow.minHeight)
                 .accessibilityIdentifier("separatedGuideLink")

@@ -143,7 +143,7 @@ struct ReconcileReasonsSheet: View {
                     Text(line.name).lineLimit(isStacked ? nil : 1).sensitiveAmount()
                 }
                 .frame(maxWidth: isStacked ? nil : .infinity, alignment: .leading)
-                Text(verbatim: line.amount.asCurrency(currency)).monospacedDigit().sensitiveAmount()
+                Text(verbatim: line.amount.asCurrency(currency)).font(PulpeTypography.legendAmount).sensitiveAmount()
             }
             .font(PulpeTypography.captionRegular)
             ZStack(alignment: .leading) {
@@ -176,7 +176,7 @@ struct ReconcileReasonsSheet: View {
         question("Tu as reçu de l'argent ?")
         samplePicture(
             name: AppLocale.string("Prime · \(today)"), chip: AppLocale.string("Pas dans Pulpe"),
-            amount: "+\(gap.asCurrency(currency))", tint: .financialIncome
+            amount: "+\(gap.asCurrency(currency))"
         )
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Button(amountsHidden
@@ -198,7 +198,7 @@ struct ReconcileReasonsSheet: View {
         question("Ton compte épargne est dans la liste ?")
         samplePicture(
             name: AppLocale.string("Compte épargne"), chip: AppLocale.string("À retirer"),
-            amount: gap.asCurrency(currency), tint: .textPrimary
+            amount: gap.asCurrency(currency)
         )
         Button(AppLocale.string("Revoir mes comptes")) { choose(.reviewAccounts) }
             .secondaryButtonStyle(size: .small)
@@ -220,13 +220,14 @@ struct ReconcileReasonsSheet: View {
     }
 
     private var checkedMark: some View {
-        Image(systemName: "checkmark.square.fill")
-            .foregroundStyle(Color.pulpePrimary)
+        HandTick()
+            .handMarkStroke()
+            .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
             .accessibilityHidden(true)
     }
 
     /// A line as a bank shows it: its name, a chip saying where it stands, its amount.
-    private func samplePicture(name: String, chip: String, amount: String, tint: Color) -> some View {
+    private func samplePicture(name: String, chip: String, amount: String) -> some View {
         picture {
             sideBySide(alignment: .top, spacing: DesignTokens.Spacing.md) {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
@@ -246,7 +247,7 @@ struct ReconcileReasonsSheet: View {
                 Text(verbatim: amount)
                     .font(PulpeTypography.rowAmount)
                     .monospacedDigit()
-                    .foregroundStyle(tint)
+                    .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(DesignTokens.TextScale.compact)
                     .sensitiveAmount()

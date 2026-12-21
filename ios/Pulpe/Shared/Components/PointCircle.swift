@@ -41,26 +41,12 @@ struct PointCircle: View {
 
     var body: some View {
         Button(action: handleToggle) {
-            ZStack {
-                Circle()
-                    .strokeBorder(Color.pointRing, lineWidth: DesignTokens.Checkbox.ringWidth)
-                    .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
-                    .scaleEffect(displayedIsPointed && !reduceMotion ? DesignTokens.Animation.settleScale : 1)
-                    .opacity(displayedIsPointed ? 0 : 1)
-                    .animation(fillAnimation, value: displayedIsPointed)
-
-                HandTick()
-                    .trim(from: 0, to: reduceMotion || displayedIsPointed ? 1 : 0)
-                    .handMarkStroke()
-                    .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
-                    .opacity(displayedIsPointed ? 1 : 0)
-                    .animation(tickAnimation, value: displayedIsPointed)
-            }
-            .frame(
-                width: DesignTokens.TapTarget.minimum,
-                height: DesignTokens.TapTarget.minimum
-            )
-            .contentShape(Circle())
+            PointingMark(isPointed: displayedIsPointed, ringAnimation: fillAnimation, tickAnimation: tickAnimation)
+                .frame(
+                    width: DesignTokens.TapTarget.minimum,
+                    height: DesignTokens.TapTarget.minimum
+                )
+                .contentShape(Circle())
         }
         .buttonStyle(PointCirclePressStyle(reduceMotion: reduceMotion))
         .disabled(isCompleting || isSyncing)
@@ -100,6 +86,34 @@ struct PointCircle: View {
         guard isCompleting else { return }
         isCompleting = false
         onCompletionStateChange(false)
+    }
+}
+
+/// What the circle draws, without its button: the ring, then the hand tick alone. The guides' examples
+/// show it too, on their own beats.
+struct PointingMark: View {
+    let isPointed: Bool
+    let ringAnimation: Animation
+    let tickAnimation: Animation
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(Color.pointRing, lineWidth: DesignTokens.Checkbox.ringWidth)
+                .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
+                .scaleEffect(isPointed && !reduceMotion ? DesignTokens.Animation.settleScale : 1)
+                .opacity(isPointed ? 0 : 1)
+                .animation(ringAnimation, value: isPointed)
+
+            HandTick()
+                .trim(from: 0, to: reduceMotion || isPointed ? 1 : 0)
+                .handMarkStroke()
+                .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
+                .opacity(isPointed ? 1 : 0)
+                .animation(tickAnimation, value: isPointed)
+        }
     }
 }
 

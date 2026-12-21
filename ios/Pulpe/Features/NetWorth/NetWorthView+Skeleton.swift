@@ -9,6 +9,7 @@ struct NetWorthSkeletonView: View {
                 headerSkeleton
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                     heroSkeleton
+                        .padding(.horizontal, DesignTokens.Spacing.xs)
                     groupSectionSkeleton
                 }
                 .padding(.horizontal, DesignTokens.Spacing.lg)

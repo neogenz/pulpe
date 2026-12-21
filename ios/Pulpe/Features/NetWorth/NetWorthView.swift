@@ -139,6 +139,7 @@ struct NetWorthView: View {
                 PageHeader(title: AppLocale.string("Mon patrimoine"))
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                 NetWorthHero(sections: sections)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
                 if let netWorth = store.netWorth, let graph = NetWorthSankey.build(netWorth) {
                     NetWorthBreakdownCard(graph: graph, totals: netWorth.totals)
                 }
@@ -229,9 +230,8 @@ struct NetWorthView: View {
             .font(PulpeTypography.labelLarge)
             .foregroundStyle(Color.textPrimary)
         let total = Text(group.total.asCurrency(currency))
-            .font(PulpeTypography.labelLarge)
+            .font(PulpeTypography.legendAmount)
             .foregroundStyle(Color.textSecondary)
-            .monospacedDigit()
             .sensitiveAmount()
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
