@@ -37,17 +37,19 @@ extension DesignTokens {
         static let dateInset: CGFloat = 16
         static let dateBottomInset: CGFloat = 8
         /// Where « aujourd'hui » sits from the dot's edge, above it (V2 `Main`) or under it
-        /// (V2 `Accueil-debut`); under and to the left mirrors the width.
+        /// (V2 `Accueil-debut`).
         static let todayNoteAbove = CGSize(width: 20, height: -2)
         static let todayNoteBelow = CGSize(width: 5, height: 29)
-        /// Past this share of the period, the words no longer fit to the right of the dot: at the
-        /// largest text on a 375pt screen, they already run off at 0.62.
-        static let todayNoteLateRatio = 0.6
+        /// Late in the period, closer under the stroke: lower, the words met the end date once it
+        /// is lifted over the dotted stroke's landing.
+        static let todayNoteBelowLate = CGSize(width: 0, height: 10)
+        /// Past this share of the period, the words to the right of the dot meet the end date or
+        /// leave a 375pt screen.
+        static let todayNoteLateRatio = 0.5
         /// Then, over a low dot, they end at most where the end date does, high enough to clear it.
         static let todayNoteLate = CGSize(width: 0, height: -40)
-        /// Below this room under where the dotted stroke lands, the end date goes above it.
-        static let dateRoom: CGFloat = 24
-        static let dateLift: CGFloat = 16
+        /// Between the end date and a stroke, over or under it: enough to clear the dot too.
+        static let dateGap: CGFloat = 6
         /// A dot in this top share of the plot gets « aujourd'hui » under it, not above.
         static let todayNoteRoomRatio = 0.25
         /// Late in the period, how far down the dot can be and still leave the note room between

@@ -182,16 +182,55 @@ struct HomeHeroCardTests {
         }
         // Mid-plot: above and to the right, as on the board.
         #expect(note(day: 10, balance: 50) == .above)
-        // The last days, the words would leave the screen: under the dot, or over a low one.
-        #expect(note(day: 18, balance: 50) == .above)
-        #expect(note(day: 19, balance: 60) == .belowLeft)
-        #expect(note(day: 19, balance: 50) == .aboveLate)
+        // The second half, no room to the right: under the dot, or over a low one.
+        #expect(note(day: 15, balance: 50) == .above)
+        #expect(note(day: 16, balance: 60) == .belowLate)
+        #expect(note(day: 16, balance: 50) == .aboveLate)
         #expect(note(day: 30, balance: 0) == .aboveLate)
         // Near the top mid-month: under the dot, left of the dotted stroke that leaves rightwards.
         #expect(note(day: 10, balance: 95) == .belowLeft)
-        #expect(note(day: 27, balance: 95) == .belowLeft)
+        #expect(note(day: 27, balance: 95) == .belowLate)
         // Day 1, the dot on the plot's leading edge: under it and to its right.
         #expect(note(day: 1, balance: 95) == .belowRight)
+    }
+
+    @Test func endDate_sitsWhereTheBoardsPutIt() {
+        let plot = CGSize(width: 390, height: 150)
+        func lift(from dot: CGPoint, landing: CGFloat) -> CGFloat {
+            HomeHeroCard.endDateLift(
+                size: CGSize(width: 50, height: 16), plot: plot, strokes: [dot, CGPoint(x: 390, y: landing)]
+            )
+        }
+        // `Main`: the dotted stroke lands high enough, the date stays at the bottom.
+        #expect(lift(from: CGPoint(x: 117, y: 46), landing: 121) == 0)
+        // `Accueil-a-combler`: it lands on the bottom edge, the date goes just above it.
+        #expect(abs(lift(from: CGPoint(x: 117, y: 76), landing: 149) - 15) < 2)
+        // A month falling in its last days: the date stays at the bottom, left of the fall.
+        #expect(lift(from: CGPoint(x: 365, y: 40), landing: 150) == 0)
+    }
+
+    @Test(arguments: [CGFloat(375), 402], [CGSize(width: 40, height: 16), CGSize(width: 62, height: 24)])
+    func endDate_neverTouchesAStroke(width: CGFloat, date: CGSize) {
+        let plot = CGSize(width: width, height: 150)
+        let right = width - DesignTokens.HomeChart.dateInset
+        for day in 1 ... 30 {
+            for dotY in stride(from: CGFloat(10), through: 150, by: 10) {
+                for landing in stride(from: CGFloat(10), through: 150, by: 10) {
+                    let dot = CGPoint(x: width * CGFloat(day) / 30, y: dotY)
+                    let strokes = [CGPoint(x: 0, y: 10), dot, CGPoint(x: width, y: landing)]
+
+                    let lift = HomeHeroCard.endDateLift(size: date, plot: plot, strokes: strokes)
+
+                    let bottom = plot.height - DesignTokens.HomeChart.dateBottomInset - lift
+                    let touches = stride(from: right - date.width, through: right, by: 1).contains { x in
+                        let (start, end) = x <= dot.x ? (strokes[0], dot) : (dot, strokes[2])
+                        let y = start.y + (end.y - start.y) * (x - start.x) / (end.x - start.x)
+                        return y > bottom - date.height && y < bottom
+                    }
+                    #expect(!touches, "day \(day), dot \(dotY), landing \(landing)")
+                }
+            }
+        }
     }
 
     @Test func onPlanSentence_highlightsOnlyItsVerdictInEveryLanguage() {

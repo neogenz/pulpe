@@ -77,7 +77,7 @@ extension HomeHeroCard {
                             .font(PulpeTypography.chartNote)
                             .foregroundStyle(Color.textPrimary)
                             .rotationEffect(DesignTokens.HandMarks.noteTilt, anchor: .bottomLeading)
-                            .padding(.trailing, note.trailingInset)
+                            .padding(note.insets)
                             .offset(note.offset)
                             .opacity(restingOpacity)
                     }
@@ -148,27 +148,26 @@ extension HomeHeroCard {
         }
     }
 
-    /// Pay day at the bottom left, on the area; the period's end at the right, under where the
-    /// dotted stroke arrives, or above it when the stroke leaves no room below.
+    /// Pay day at the bottom left, on the area; the period's end at the right, under the strokes,
+    /// or just above them when they leave no room below.
     private func periodDates(_ trajectory: BudgetFormulas.BalanceTrajectory, proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             if let start = trajectory.periodStart, let end = trajectory.periodEnd {
-                // The last day draws no dotted stroke: the date clears the real one.
-                let arrival = (Self.projection(for: trajectory).last ?? trajectory.real.last)?.balance
-                let landing = arrival.flatMap { proxy.position(forY: Self.decimalValue($0)) }
-                    ?? geometry.size.height
-                let room = geometry.size.height - landing
+                let strokes = (trajectory.real + Self.projection(for: trajectory)).compactMap { point in
+                    proxy.position(for: (x: point.day, y: Self.decimalValue(point.balance)))
+                }
+                let plot = geometry.size
                 ZStack {
                     Text(Formatters.dayMonthLabel(for: start, abbreviated: true))
                         .foregroundStyle(isShort ? Color.textSecondary : Color.chartAreaInk)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     Text(Formatters.dayMonthLabel(for: end, abbreviated: true))
                         .foregroundStyle(Color.textSecondary)
+                        .alignmentGuide(.bottom) { date in
+                            let size = CGSize(width: date.width, height: date.height)
+                            return date[.bottom] + Self.endDateLift(size: size, plot: plot, strokes: strokes)
+                        }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .padding(
-                            .bottom,
-                            room < DesignTokens.HomeChart.dateRoom ? max(room, 0) + DesignTokens.HomeChart.dateLift : 0
-                        )
                 }
                 .padding(.horizontal, DesignTokens.HomeChart.dateInset)
                 .padding(.bottom, DesignTokens.HomeChart.dateBottomInset)
@@ -183,15 +182,16 @@ extension HomeHeroCard {
     /// Where « aujourd'hui » is written. Up and to the right of the dot (V2 `Main`), unless the
     /// dot sits near the top of the plot, where there is no room: then under it, to its left so
     /// the dotted stroke leaving to the right never crosses it, or to its right on day 1, where
-    /// the dot is on the plot's leading edge (V2 `Accueil-debut`). The last days leave no room to
-    /// the right: the words go over the dot, inside the trailing edge.
+    /// the dot is on the plot's leading edge (V2 `Accueil-debut`). The second half of the period
+    /// leaves no room to the right: the words go under a dot still high, else over it, inside the
+    /// trailing edge.
     enum TodayNote: Equatable {
-        case above, aboveLate, belowLeft, belowRight
+        case above, aboveLate, belowLeft, belowLate, belowRight
 
         var position: AnnotationPosition {
             switch self {
             case .above, .aboveLate: .topTrailing
-            case .belowLeft: .bottomLeading
+            case .belowLeft, .belowLate: .bottomLeading
             case .belowRight: .bottomTrailing
             }
         }
@@ -199,21 +199,29 @@ extension HomeHeroCard {
         var alignment: Alignment {
             switch self {
             case .above, .aboveLate: .bottomLeading
-            case .belowLeft: .topTrailing
+            case .belowLeft, .belowLate: .topTrailing
             case .belowRight: .topLeading
             }
         }
 
         /// Inside the note, so the chart counts it when it keeps the words on screen: an offset is not.
-        var trailingInset: CGFloat { self == .aboveLate ? DesignTokens.HomeChart.dateInset : 0 }
+        var insets: EdgeInsets {
+            let edge = DesignTokens.HomeChart.dateInset
+            return switch self {
+            case .above, .belowRight: EdgeInsets()
+            case .aboveLate: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: edge)
+            case .belowLeft, .belowLate:
+                EdgeInsets(top: 0, leading: edge, bottom: 0, trailing: DesignTokens.HomeChart.todayNoteBelow.width)
+            }
+        }
 
         var offset: CGSize {
-            let below = DesignTokens.HomeChart.todayNoteBelow
-            return switch self {
+            switch self {
             case .above: DesignTokens.HomeChart.todayNoteAbove
             case .aboveLate: DesignTokens.HomeChart.todayNoteLate
-            case .belowLeft: CGSize(width: -below.width, height: below.height)
-            case .belowRight: below
+            case .belowLeft: CGSize(width: 0, height: DesignTokens.HomeChart.todayNoteBelow.height)
+            case .belowLate: DesignTokens.HomeChart.todayNoteBelowLate
+            case .belowRight: DesignTokens.HomeChart.todayNoteBelow
             }
         }
     }
@@ -226,6 +234,7 @@ extension HomeHeroCard {
     ) -> TodayNote {
         let isLate = Double(today) > Double(totalDays) * DesignTokens.HomeChart.todayNoteLateRatio
         guard writesTodayBelow(point, in: domain, isLate: isLate) else { return isLate ? .aboveLate : .above }
+        guard !isLate else { return .belowLate }
         return today > 1 ? .belowLeft : .belowRight
     }
 
@@ -251,6 +260,21 @@ extension HomeHeroCard {
     var settlingOpacity: Double {
         guard isSettling else { return 1 }
         return settlePulse || reduceMotion ? DesignTokens.Opacity.settling : 1
+    }
+
+    /// How far the end date rises from the plot's bottom to clear the strokes that cross its width.
+    nonisolated static func endDateLift(size: CGSize, plot: CGSize, strokes: [CGPoint]) -> CGFloat {
+        let right = plot.width - DesignTokens.HomeChart.dateInset
+        let left = right - size.width
+        let crossings = zip(strokes, strokes.dropFirst()).flatMap { start, end -> [CGFloat] in
+            guard end.x > start.x, start.x < right, end.x > left else { return [] }
+            let slope = (end.y - start.y) / (end.x - start.x)
+            return [max(start.x, left), min(end.x, right)].map { start.y + slope * ($0 - start.x) }
+        }
+        guard let highest = crossings.min(), let lowest = crossings.max() else { return 0 }
+        let restingBottom = plot.height - DesignTokens.HomeChart.dateBottomInset
+        guard lowest + DesignTokens.HomeChart.dateGap > restingBottom - size.height else { return 0 }
+        return restingBottom - (highest - DesignTokens.HomeChart.dateGap)
     }
 
     /// The plan's straight fall, opening amount to planned remaining, over the whole period.
