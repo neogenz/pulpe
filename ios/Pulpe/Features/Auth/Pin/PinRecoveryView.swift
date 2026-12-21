@@ -116,15 +116,15 @@ struct PinRecoveryView: View {
                                 .font(PulpeTypography.inputLabel)
                                 .foregroundStyle(Color.textSecondary)
                             recoveryKeyInput
-                                .id(Self.recoveryKeyInputID)
+                            if let error = viewModel.errorMessage {
+                                Text(error)
+                                    .font(PulpeTypography.footnote)
+                                    .foregroundStyle(Color.errorPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .transition(.opacity)
+                            }
                         }
-
-                        if let error = viewModel.errorMessage {
-                            Text(error)
-                                .font(PulpeTypography.footnote)
-                                .foregroundStyle(Color.errorPrimary)
-                                .transition(.opacity)
-                        }
+                        .id(Self.recoveryKeyBlockID)
 
                         stepsCard
                     }
@@ -167,11 +167,12 @@ struct PinRecoveryView: View {
                 }
                 .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
                 // iOS only keeps the cursor line in view, so « Continuer » would cover the rest of
-                // the field: lift the whole field above the bar once the keyboard is up.
+                // the field: lift the field and its error above the bar once the keyboard is up.
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    withAnimation(DesignTokens.Animation.smoothEaseOut) {
-                        proxy.scrollTo(Self.recoveryKeyInputID, anchor: .bottom)
-                    }
+                    liftKeyBlock(with: proxy)
+                }
+                .onChange(of: viewModel.errorMessage) { _, error in
+                    if error != nil, recoveryKeyFocus { liftKeyBlock(with: proxy) }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -179,7 +180,13 @@ struct PinRecoveryView: View {
         }
     }
 
-    private static let recoveryKeyInputID = "recoveryKeyInput"
+    private static let recoveryKeyBlockID = "recoveryKeyBlock"
+
+    private func liftKeyBlock(with proxy: ScrollViewProxy) {
+        withAnimation(DesignTokens.Animation.smoothEaseOut) {
+            proxy.scrollTo(Self.recoveryKeyBlockID, anchor: .bottom)
+        }
+    }
 
     /// Where the person stands in the recovery: the first step is the one on screen.
     private var stepsCard: some View {
