@@ -23,6 +23,9 @@ typography:
   display-ios:
     fontFamily: "Poppins"
     fontWeight: 800
+  display-android:
+    fontFamily: "Poppins"
+    fontWeight: 800
   body-ios:
     fontFamily: "SF Pro"
     fontWeight: 400
@@ -63,7 +66,7 @@ This system explicitly rejects: cold corporate banking apps with navy and aggres
 - Warm neutral canvas (`#F7F6F3` family), never cold gray, never green-tinted
 - Color carries meaning: green = savings/positive, amber = expense, blue = income, red = global deficit or high-consequence system feedback only
 - Soft springs (response 0.4–0.6s, damping 0.65–0.85), zero bounce except on the landing page
-- Display face for titles and amounts (Manrope on Android and web; Poppins on iOS and landing) + body font per platform (SF Pro on iOS, Roboto on Android, DM Sans on web, Poppins on landing). Two families per platform, max
+- Display face for titles and amounts (Poppins on iOS, Android and landing; Manrope on web) + body font per platform (SF Pro on iOS, Roboto on Android, DM Sans on web, Poppins on landing). Two families per platform, max
 - WCAG AA contrast, accessibility primary citizen on every surface
 - Tutoiement always; microcopy disarms anxiety
 
@@ -108,11 +111,11 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 **The Anxiety Red Rule.** Red never represents a spending category or local budget overrun. The red family is reserved for a global deficit hero and for genuine error or irreversible-action feedback. Lines, rows, transactions, pills, and labels for expenses use **amber**, never red. _Le rouge n'est pas punitif_ — quoting our own design doctrine.
 
-**The Two-Zone Rule.** Every screen with a hero is split. The **emotion zone** at the top is a deep, constant brand surface; the financial state is read in the verdict sentence, one chip and the chart accent — never in the color of the surface itself. The **content zone** below is neutral warm and ruthlessly readable. Implementation differs per platform (surface hex, corner radius, boundary shadow) but the conceptual split is universal. See platform docs for values.
+**The Two-Zone Rule.** Every screen with a hero is split. The **emotion zone** at the top is a deep, constant brand surface; the financial state is read in the verdict sentence, one chip and the chart accent — never in the color of the surface itself. The **content zone** below is neutral warm and ruthlessly readable. Implementation differs per platform (surface hex, corner radius, boundary shadow) but the conceptual split is universal, except on the native apps: since the « feutre hybride » direction iOS and Android draw their heroes flat on the paper, with no zone and no card, and the state still shows only in the figure's ink and its sentence. See platform docs for values.
 
 ## Typography
 
-**Display:** Manrope on Android and web, bold and extrabold weights only. Poppins on landing and on iOS (iOS weights and roles live in `ios/DESIGN.md`). Carries the brand. Used for hero amounts, brand titles, headline numbers, and the Kind Tag inline label.
+**Display:** Poppins on iOS, Android and landing (weights and roles live in `ios/DESIGN.md` and `android/DESIGN.md`). Manrope on web, bold and extrabold weights only. Carries the brand. Used for hero amounts, brand titles, headline numbers, and the Kind Tag inline label.
 
 **Body / UI:** platform-specific.
 
@@ -121,11 +124,11 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 - **Web (Angular):** DM Sans — `--plain-family`.
 - **Landing (Next.js):** Poppins (only Poppins, no display/body split — landing is poster-flat).
 
-**Numbers:** tabular figures everywhere amounts appear on Android (`fontVariant: ["tabular-nums"]`) and web (`font-feature-settings: "tnum"` or `tabular-nums`). Not on iOS: Poppins ships no fixed-width digits, so `monospacedDigit()` changes nothing there.
+**Numbers:** tabular figures everywhere amounts appear on web (`font-feature-settings: "tnum"` or `tabular-nums`). Not on iOS or Android: they draw amounts in Poppins, which ships no fixed-width digits, so `monospacedDigit()` and `fontVariant: ["tabular-nums"]` change nothing there.
 
 **Character.** Manrope is friendly-modern with a bit of warmth in its terminals — it carries the brand without being decorative. The platform body font carries clarity and accessibility. Two families per platform, never three. No serifs. No mono fonts in chrome (mono is reserved for recovery keys and codes).
 
-**No geometric tech font as a brand voice** — Inter and Geist are out everywhere, and so is Roboto on any platform that is not Android. The *system* font is never a font choice, it is the platform speaking: SF Pro on iOS and Roboto on Android are both the local system face, and picking either buys native rendering, the user's own font-scale setting, and zero bundle weight. Shipping Manrope as Android body text would have cost all three to gain nothing the display face does not already carry.
+**No geometric tech font as a brand voice** — Inter and Geist are out everywhere, and so is Roboto on any platform that is not Android. The *system* font is never a font choice, it is the platform speaking: SF Pro on iOS and Roboto on Android are both the local system face, and picking either buys native rendering, the user's own font-scale setting, and zero bundle weight. Shipping a brand face as Android body text would have cost all three to gain nothing the display face does not already carry.
 
 > **Per-platform scale:** the size scale, line heights, and tracking values live in the platform-specific docs (`ios/DESIGN.md`, `android/DESIGN.md`, `frontend/DESIGN.md`, `landing/DESIGN.md`). The font _family_ commitments above are universal.
 
@@ -133,7 +136,7 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 **The Tutoiement Rule.** Always "tu", never "vous". This is brand voice, not preference. Errors explain what happened and suggest a next step — never blame the user. Empty states guide. Microcopy disarms anxiety: _"Ça arrive"_, _"Tu le sais, et c'est déjà ça."_
 
-**The Tabular Digits Rule.** Every numeric amount uses tabular figures on Android and web. Digits don't wobble between updates. Non-negotiable on hero amounts, row amounts, pill counts. iOS is out of this rule: its display face, Poppins, has no tabular figures.
+**The Tabular Digits Rule.** Every numeric amount uses tabular figures on web. Digits don't wobble between updates. Non-negotiable on hero amounts, row amounts, pill counts. iOS and Android are out of this rule: their display face, Poppins, has no tabular figures.
 
 **The Two-Family Rule.** Two font families per platform, max. Display + body. No third family. No mono in chrome. The landing page uses one family (Poppins) — single-family is allowed when the surface is simple enough.
 
@@ -141,7 +144,7 @@ A neutral warm canvas with three semantic accents, one cautionary amber, and a t
 
 ## Layout
 
-Pulpe organizes financial information for two reading speeds: an immediate state first, then the detail needed to understand or act on it. Screens with a hero preserve the shared emotion-zone/content-zone split; screens without one still lead with a clear summary before dense operational content.
+Pulpe organizes financial information for two reading speeds: an immediate state first, then the detail needed to understand or act on it. Screens with a hero preserve the shared emotion-zone/content-zone split (not on the native apps, see the Two-Zone Rule); screens without one still lead with a clear summary before dense operational content.
 
 Spacing grows with the available surface without changing the information order. Mobile prioritizes a single vertical flow and reachable actions; wider layouts may add rails, columns, or persistent context, but never force the user to relearn the hierarchy.
 
@@ -209,9 +212,9 @@ Limit: summaries read, not the full papers, and no study tests example amounts i
 
 - **Do** map every color to a financial concept or state — savings green, income blue, expense amber, deficit red.
 - **Do** address every user with "tu", everywhere, on every platform.
-- **Do** use the display face for display and amounts: Manrope on Android and web, Poppins on iOS and landing; pair with the platform body font (SF Pro / Roboto / DM Sans / Poppins).
-- **Do** keep the emotion zone at the top (constant brand surface, state in the verdict) and the content zone below (neutral warm) wherever a screen has a hero.
-- **Do** use tabular digits (`tabular-nums`) on every numeric amount on Android and web.
+- **Do** use the display face for display and amounts: Poppins on iOS, Android and landing, Manrope on web; pair with the platform body font (SF Pro / Roboto / DM Sans / Poppins).
+- **Do** keep the emotion zone at the top (constant brand surface, state in the verdict) and the content zone below (neutral warm) wherever a screen has a hero, except on the native apps (see the Two-Zone Rule).
+- **Do** use tabular digits (`tabular-nums`) on every numeric amount on web.
 - **Do** preserve enough precision for every amount that explains a monetary state; a non-zero cent value must never be presented as zero.
 - **Do** route every chip / pill through the platform's chip atom — never reinvent the capsule + padding + count badge in feature code.
 - **Do** confirm an unrecoverable local encryption PIN and show the signed-in identity before it is created.
