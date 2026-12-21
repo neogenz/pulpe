@@ -311,7 +311,7 @@ actor APIClient {
         case 429:
             return .rateLimited
         case 500...599:
-            return .serverError(message: AppLocale.string("Quelque chose n'a pas fonctionné — réessaie"))
+            return .serverError(message: AppLocale.string("Quelque chose n'a pas fonctionné, réessaie"))
         default:
             return .unknown(statusCode: statusCode)
         }

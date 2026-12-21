@@ -325,7 +325,7 @@ struct EditTemplateLineSheet: View {
             let updatedLine = response.updated.first ?? templateLine
             let affectedCount = response.propagation?.affectedBudgetsCount ?? 0
             let message = affectedCount > 0
-                ? AppLocale.string("Prévision modifiée — \(affectedCount) budgets mis à jour")
+                ? AppLocale.string("Prévision modifiée, \(affectedCount) budgets mis à jour")
                 : AppLocale.string("Prévision modifiée")
             finishSave(
                 updatedLine: updatedLine,

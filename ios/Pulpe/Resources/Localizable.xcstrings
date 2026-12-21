@@ -11091,24 +11091,24 @@
         }
       }
     },
-    "Clé de récupération invalide — vérifie que tu as bien copié la clé" : {
+    "Clé de récupération invalide, vérifie que tu as bien copié la clé" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wiederherstellungsschlüssel ungültig — prüf, ob du ihn richtig kopiert hast"
+            "value" : "Wiederherstellungsschlüssel ungültig, prüf, ob du ihn richtig kopiert hast"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recovery key not valid — check that you copied it correctly"
+            "value" : "Recovery key not valid, check that you copied it correctly"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiave di recupero non valida — controlla di averla copiata bene"
+            "value" : "Chiave di recupero non valida, controlla di averla copiata bene"
           }
         }
       }
@@ -11817,24 +11817,24 @@
         }
       }
     },
-    "Connexion impossible — vérifie ta connexion internet" : {
+    "Connexion impossible, vérifie ta connexion internet" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbindung nicht möglich — prüf deine Internetverbindung"
+            "value" : "Verbindung nicht möglich, prüf deine Internetverbindung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot connect — check your internet connection"
+            "value" : "Cannot connect, check your internet connection"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connessione impossibile — controlla la connessione internet"
+            "value" : "Connessione impossibile, controlla la connessione internet"
           }
         }
       }
@@ -21755,7 +21755,7 @@
         }
       }
     },
-    "Prévision modifiée — %lld budgets mis à jour" : {
+    "Prévision modifiée, %lld budgets mis à jour" : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -21763,13 +21763,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Planposten geändert — %lld Budget aktualisiert"
+                  "value" : "Planposten geändert, %lld Budget aktualisiert"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Planposten geändert — %lld Budgets aktualisiert"
+                  "value" : "Planposten geändert, %lld Budgets aktualisiert"
                 }
               }
             }
@@ -21781,13 +21781,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Planned item updated — %lld budget updated"
+                  "value" : "Planned item updated, %lld budget updated"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Planned item updated — %lld budgets updated"
+                  "value" : "Planned item updated, %lld budgets updated"
                 }
               }
             }
@@ -21799,13 +21799,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Prévision modifiée — %lld budget mis à jour"
+                  "value" : "Prévision modifiée, %lld budget mis à jour"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Prévision modifiée — %lld budgets mis à jour"
+                  "value" : "Prévision modifiée, %lld budgets mis à jour"
                 }
               }
             }
@@ -21817,13 +21817,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Previsione modificata — %lld budget aggiornato"
+                  "value" : "Previsione modificata, %lld budget aggiornato"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Previsione modificata — %lld budget aggiornati"
+                  "value" : "Previsione modificata, %lld budget aggiornati"
                 }
               }
             }
@@ -22369,24 +22369,24 @@
         }
       }
     },
-    "Quelque chose n'a pas fonctionné — réessaie" : {
+    "Quelque chose n'a pas fonctionné, réessaie" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Etwas hat nicht geklappt — versuch es noch einmal"
+            "value" : "Etwas hat nicht geklappt, versuch es noch einmal"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something did not work — try again"
+            "value" : "Something did not work, try again"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualcosa non ha funzionato — riprova"
+            "value" : "Qualcosa non ha funzionato, riprova"
           }
         }
       }
@@ -25639,28 +25639,6 @@
         }
       }
     },
-    "Ta session a expiré — reconnecte-toi" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Sitzung ist abgelaufen — melde dich neu an"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your session expired — sign in again"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La tua sessione è scaduta — accedi di nuovo"
-          }
-        }
-      }
-    },
     "Ta session a expiré, connecte-toi avec ton mot de passe" : {
       "localizations" : {
         "de" : {
@@ -27089,28 +27067,6 @@
         }
       }
     },
-    "Trop de tentatives — patiente un moment" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu viele Versuche — warte einen Moment"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Too many attempts — wait a moment"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Troppi tentativi — aspetta un momento"
-          }
-        }
-      }
-    },
     "Trop de tentatives, patiente un moment" : {
       "localizations" : {
         "de" : {
@@ -27638,24 +27594,24 @@
         }
       }
     },
-    "Un budget existe déjà pour cette période — choisis un autre mois" : {
+    "Un budget existe déjà pour cette période, choisis un autre mois" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diesen Zeitraum gibt es schon ein Budget — wähl einen anderen Monat"
+            "value" : "Für diesen Zeitraum gibt es schon ein Budget, wähl einen anderen Monat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A budget already exists for this period — pick another month"
+            "value" : "A budget already exists for this period, pick another month"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esiste già un budget per questo periodo — scegli un altro mese"
+            "value" : "Esiste già un budget per questo periodo, scegli un altro mese"
           }
         }
       }
@@ -27682,24 +27638,24 @@
         }
       }
     },
-    "Un code PIN existe déjà pour ce compte — saisis-le" : {
+    "Un code PIN existe déjà pour ce compte, saisis-le" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für dieses Konto gibt es bereits einen PIN-Code — gib ihn ein"
+            "value" : "Für dieses Konto gibt es bereits einen PIN-Code, gib ihn ein"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A PIN already exists for this account — enter it"
+            "value" : "A PIN already exists for this account, enter it"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per questo account esiste già un codice PIN — inseriscilo"
+            "value" : "Per questo account esiste già un codice PIN, inseriscilo"
           }
         }
       }
@@ -43221,13 +43177,13 @@
         }
       }
     },
-    "Ton budget «%@»" : {
+    "Ton budget « %@ »" : {
       "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ton budget «%@»"
+            "value" : "Ton budget « %@ »"
           }
         },
         "en" : {
@@ -51784,6 +51740,374 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulpe sceglierà sempre questo conto come predefinito quando aggiungi una spesa o un risparmio. Puoi cambiarlo ogni volta."
+          }
+        }
+      }
+    },
+    "D'%@ à %@. Chaque mois reçoit sa part." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von %@ bis %@. Jeder Monat bekommt seinen Anteil."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@ to %@. Each month gets its share."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da %@ a %@. Ogni mese riceve la sua parte."
+          }
+        }
+      }
+    },
+    "Choisis un mois" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl einen Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a month"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un mese"
+          }
+        }
+      }
+    },
+    "Préparation de tes objectifs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Sparziele werden vorbereitet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting your goals ready"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparo i tuoi obiettivi"
+          }
+        }
+      }
+    },
+    "Préparation de ton objectif" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Sparziel wird vorbereitet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting your goal ready"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparo il tuo obiettivo"
+          }
+        }
+      }
+    },
+    "Pointer un mouvement" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Bewegung abhaken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check off activity"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spuntare un movimento"
+          }
+        }
+      }
+    },
+    "Dès qu'un mouvement est passé sur ton compte, touche le rond devant sa ligne. Pulpe garde le fil de ce qui est réel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobald eine Bewegung über dein Konto gelaufen ist, tippe auf den Kreis vor ihrer Zeile. Pulpe behält im Blick, was wirklich passiert ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once activity has gone through your account, tap the circle in front of its line. Pulpe keeps track of what is real."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando un movimento è passato sul tuo conto, tocca il cerchio davanti alla sua riga. Pulpe tiene il filo di ciò che è reale."
+          }
+        }
+      }
+    },
+    "Appuie pour l'afficher à côté" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe, um ihn daneben anzuzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to show it alongside"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca per mostrarlo a lato"
+          }
+        }
+      }
+    },
+    "Chargement de tes connexions..." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Verbindungen werden geladen..."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading your connections..."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carico le tue connessioni..."
+          }
+        }
+      }
+    },
+    "Aucun assistant branché" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Assistent verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No assistant connected"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun assistente collegato"
+          }
+        }
+      }
+    },
+    "Tu peux brancher Pulpe dans ChatGPT ou Claude pour gérer ton budget en parlant. Rien n'est partagé tant que tu n'as rien autorisé." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst Pulpe mit ChatGPT oder Claude verbinden und dein Budget im Gespräch verwalten. Es wird nichts geteilt, solange du nichts erlaubt hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can connect Pulpe to ChatGPT or Claude to manage your budget by talking. Nothing is shared until you allow it."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puoi collegare Pulpe a ChatGPT o Claude per gestire il tuo budget parlando. Non viene condiviso nulla finché non dai il permesso."
+          }
+        }
+      }
+    },
+    "%@ · autorisé le %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · autorisiert am %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · authorized on %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · autorizzato il %@"
+          }
+        }
+      }
+    },
+    "%@ ne pourra plus lire ni modifier ton budget. Pour le rebrancher, il faudra l'autoriser à nouveau avec ton code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann dein Budget nicht mehr lesen oder ändern. Um ihn wieder zu verbinden, musst du ihn erneut mit deinem Code autorisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will no longer be able to read or change your budget. To connect it again, you'll need to authorize it again with your code."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non potrà più leggere né modificare il tuo budget. Per ricollegarlo, dovrai autorizzarlo di nuovo con il tuo codice."
+          }
+        }
+      }
+    },
+    "Aucune action pour l'instant." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Aktionen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No actions yet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessuna azione."
+          }
+        }
+      }
+    },
+    "Impossible de charger les dernières actions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten Aktionen konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the latest actions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare le ultime azioni."
+          }
+        }
+      }
+    },
+    "Lecture seule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read only"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sola lettura"
+          }
+        }
+      }
+    },
+    "Lecture et écriture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesen und schreiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read and write"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lettura e scrittura"
           }
         }
       }

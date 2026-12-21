@@ -98,13 +98,13 @@ enum APIError: LocalizedError {
         case .notFound:
             return "Ressource introuvable — réessaie ou mets l'app à jour"
         case .networkError:
-            return "Connexion impossible — vérifie ta connexion internet"
+            return "Connexion impossible, vérifie ta connexion internet"
         case .decodingError:
             return "Les données reçues sont illisibles — réessaie"
 
         // Known error codes
         case .budgetAlreadyExists:
-            return "Un budget existe déjà pour cette période — choisis un autre mois"
+            return "Un budget existe déjà pour cette période, choisis un autre mois"
         case .templateNotFound:
             return "Ce modèle n'existe plus — choisis-en un autre"
         case .templateLimitReached:
@@ -122,7 +122,7 @@ enum APIError: LocalizedError {
         case .clientKeyInvalid:
             return "Ton code d'accès a été modifié — saisis ton nouveau code"
         case .recoveryKeyInvalid:
-            return "Clé de récupération invalide — vérifie que tu as bien copié la clé"
+            return "Clé de récupération invalide, vérifie que tu as bien copié la clé"
         case .recoveryKeyNotConfigured:
             return "Aucune clé de récupération n'est enregistrée — génère-en une depuis « Clé de récupération »."
         case .rekeyPartialFailure:

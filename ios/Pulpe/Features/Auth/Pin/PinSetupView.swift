@@ -373,7 +373,7 @@ final class PinSetupViewModel {
         switch error {
         case .clientKeyInvalid:
             Logger.encryption.warning("PIN setup: existing key_check detected — account already has a PIN")
-            showError(AppLocale.string("Un code PIN existe déjà pour ce compte — saisis-le"))
+            showError(AppLocale.string("Un code PIN existe déjà pour ce compte, saisis-le"))
         default:
             Logger.encryption.error("PIN setup failed: \(error.localizedDescription)")
             showError(AppLocale.string("Une erreur est survenue, réessaie"))

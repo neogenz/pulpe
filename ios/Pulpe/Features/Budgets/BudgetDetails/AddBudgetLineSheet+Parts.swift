@@ -115,9 +115,13 @@ extension AddBudgetLineSheet {
         guard let first = spreadCalculator.selectedMonths.first, let last = spreadCalculator.selectedMonths.last else {
             return nil
         }
-        return AppLocale.string(
-            "De \(first.name.lowercased()) à \(last.name.lowercased()). Chaque mois reçoit sa part."
-        )
+        return Self.spreadRangeCaption(from: first.name.lowercased(), to: last.name.lowercased())
+    }
+
+    static func spreadRangeCaption(from: String, to: String) -> String {
+        ReportWording.elides(from)
+            ? AppLocale.string("D'\(from) à \(to). Chaque mois reçoit sa part.")
+            : AppLocale.string("De \(from) à \(to). Chaque mois reçoit sa part.")
     }
 
     @ViewBuilder

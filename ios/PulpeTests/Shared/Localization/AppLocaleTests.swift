@@ -87,4 +87,41 @@ struct AppLocaleTests {
 
         #expect(AppLocale.string(key, locale: Locale(identifier: "de")) == "Pulpe")
     }
+
+    /// Texts that reached the screen in French in every language, their key missing from the catalog.
+    @Test(arguments: [SupportedLocale.de, .en, .it])
+    func textsOnceMissingFromTheCatalog_areTranslated(_ language: SupportedLocale) {
+        let texts: [String.LocalizationValue] = [
+            "Ton budget «\u{00A0}\("octobre")\u{00A0}»",
+            "Pointer un mouvement",
+            """
+            Dès qu'un mouvement est passé sur ton compte, touche le rond devant sa ligne. \
+            Pulpe garde le fil de ce qui est réel.
+            """,
+            "Choisis un mois",
+            "Préparation de tes objectifs",
+            "Préparation de ton objectif",
+            "Appuie pour l'afficher à côté",
+            "Chargement de tes connexions...",
+            "Aucun assistant branché",
+            """
+            Tu peux brancher Pulpe dans ChatGPT ou Claude pour gérer ton budget en parlant. \
+            Rien n'est partagé tant que tu n'as rien autorisé.
+            """,
+            "\("ChatGPT") · autorisé le \("1.12.2026")",
+            """
+            \("ChatGPT") ne pourra plus lire ni modifier ton budget. \
+            Pour le rebrancher, il faudra l'autoriser à nouveau avec ton code.
+            """,
+            "Aucune action pour l'instant.",
+            "Impossible de charger les dernières actions.",
+            "Lecture seule",
+            "Lecture et écriture",
+        ]
+        for text in texts {
+            let french = AppLocale.string(text, locale: Locale(identifier: "fr_CH"))
+            let translated = AppLocale.string(text, locale: AppLocale.uiLocale(for: language))
+            #expect(translated != french, "\(french)")
+        }
+    }
 }

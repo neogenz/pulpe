@@ -21,7 +21,7 @@ enum AuthServiceError: LocalizedError, Equatable {
         case .loginFailed(let message):
             return AppLocale.string("La connexion n'a pas abouti — \(message)")
         case .sessionExpired:
-            return AppLocale.string("Ta session a expiré — reconnecte-toi")
+            return AppLocale.string("Ta session a expiré, reconnecte-toi")
         case .emptyFirstName:
             return AppLocale.string(Self.emptyFirstNamePrompt)
         }

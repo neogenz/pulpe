@@ -93,7 +93,7 @@ struct CreateBudgetView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             periodRows
             if viewModel.periodAlreadyExists {
-                Text(AppLocale.string("Un budget existe déjà pour cette période — choisis un autre mois"))
+                Text(AppLocale.string("Un budget existe déjà pour cette période, choisis un autre mois"))
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.xs)
