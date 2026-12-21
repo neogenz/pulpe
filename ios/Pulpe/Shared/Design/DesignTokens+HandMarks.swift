@@ -18,8 +18,8 @@ extension DesignTokens {
         static let noteTrailingInset: CGFloat = 18
         /// The arrow starts under the note, this much further from the trailing edge.
         static let noteArrowTrailingInset: CGFloat = 36
-        /// The arrow's tail tucks under the note's last letters.
-        static let noteArrowOverlap: CGFloat = 2
+        /// Air between the words and the arrow's tail, so it never reads as the leg of a « p » or a « j ».
+        static let noteArrowGap: CGFloat = 3
         /// A note whose arrow points back to what was just typed (« enchanté » after the first
         /// name) starts its text this far into the arrow's box, and its arrow this far past the text.
         static let noteLeadingTextInset: CGFloat = 25

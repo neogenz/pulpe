@@ -6,16 +6,6 @@ extension DesignTokens {
         static let disc: CGFloat = 36
     }
 
-    /// « commence par là » and its arrow over the « À faire » card (V2 `.kb .hn`, `.kb .arr`),
-    /// measured from the card's trailing edge and the top of the title.
-    enum HomeTodoNote {
-        static let textTrailing: CGFloat = 58
-        static let textTop: CGFloat = 2
-        static let arrowSize = CGSize(width: 40, height: 52)
-        static let arrowTrailing: CGFloat = 14
-        static let arrowTop: CGFloat = 4
-    }
-
     /// The Home's top, flat on the paper (V2 `.k1 .hero`, `.k1 .edge`).
     enum HomeHero {
         /// Room between the bar and the figure.
