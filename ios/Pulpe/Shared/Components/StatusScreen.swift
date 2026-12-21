@@ -76,39 +76,21 @@ struct StatusScreen: View {
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
-            Spacer(minLength: DesignTokens.Spacing.none)
-
-            Image(systemName: systemImage)
-                .font(.system(size: discSize * DesignTokens.Control.statusGlyphRatio, weight: .regular))
-                .foregroundStyle(tone.glyph)
-                .frame(width: discSize, height: discSize)
-                .background(tone.disc, in: Circle())
-                .accessibilityHidden(true)
-
-            VStack(spacing: scale.textGap) {
-                Text(title)
-                    .font(scale.titleFont)
-                    .tracking(scale.titleTracking)
-                    .foregroundStyle(Color.textPrimary)
-                    .multilineTextAlignment(.center)
-                if let caption {
-                    Text(caption)
-                        .font(PulpeTypography.captionSemibold)
-                        .foregroundStyle(Color.textSecondary)
+            // A half-height sheet or a large text size can leave less room than the message
+            // needs: it scrolls over the pinned actions instead of being cut.
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: DesignTokens.Spacing.lg) {
+                    Spacer(minLength: DesignTokens.Spacing.none)
+                    status
+                    // Two spacers below one above: the boards sit the message in the upper third.
+                    Spacer(minLength: DesignTokens.Spacing.none)
+                    Spacer(minLength: DesignTokens.Spacing.none)
                 }
-                Text(message)
-                    .font(scale.messageFont)
-                    .lineSpacing(scale.messageLineSpacing)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
+                ScrollView {
+                    status.frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, scale.textInset)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(textIdentifier ?? "")
-
-            // Two spacers below one above: the boards sit the message in the upper third.
-            Spacer(minLength: DesignTokens.Spacing.none)
-            Spacer(minLength: DesignTokens.Spacing.none)
 
             VStack(spacing: DesignTokens.Spacing.sm) {
                 if let primary {
@@ -134,6 +116,39 @@ struct StatusScreen: View {
         .padding(.bottom, DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pulpeBackground()
+    }
+
+    private var status: some View {
+        VStack(spacing: DesignTokens.Spacing.lg) {
+            Image(systemName: systemImage)
+                .font(.system(size: discSize * DesignTokens.Control.statusGlyphRatio, weight: .regular))
+                .foregroundStyle(tone.glyph)
+                .frame(width: discSize, height: discSize)
+                .background(tone.disc, in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(spacing: scale.textGap) {
+                Text(title)
+                    .font(scale.titleFont)
+                    .tracking(scale.titleTracking)
+                    .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                if let caption {
+                    Text(caption)
+                        .font(PulpeTypography.captionSemibold)
+                        .foregroundStyle(Color.textSecondary)
+                }
+                Text(message)
+                    .font(scale.messageFont)
+                    .lineSpacing(scale.messageLineSpacing)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, scale.textInset)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(textIdentifier ?? "")
+        }
     }
 }
 

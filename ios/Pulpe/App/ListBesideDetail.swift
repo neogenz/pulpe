@@ -29,8 +29,5 @@ struct ListBesideDetail<List: View, Detail: View>: View {
 
             detail
         }
-        // Panes meet at a straight seam: a rounded corner beside the divider or the bar
-        // reads as a stray curve, not as the zone's shape.
-        .environment(\.contentZoneSquareCorners, [.leading, .trailing])
     }
 }

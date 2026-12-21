@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Full-screen error view with retry option
+/// A page whose load failed, with a way to try again.
 struct ErrorView: View {
     let error: Error
     let retryAction: (() async -> Void)?
@@ -12,31 +12,23 @@ struct ErrorView: View {
     }
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Oups", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(DomainErrorLocalizer.localize(error))
-        } actions: {
-            if let retryAction {
-                Button {
+        StatusScreen(
+            systemImage: "exclamationmark.triangle",
+            tone: .neutral,
+            scale: .flow,
+            discSize: DesignTokens.Control.statusDiscCompact,
+            title: AppLocale.string("Oups"),
+            message: DomainErrorLocalizer.localize(error),
+            primary: retryAction.map { retry in
+                .init(title: AppLocale.string("Réessayer"), systemImage: "arrow.clockwise", isBusy: isRetrying) {
                     Task {
                         isRetrying = true
                         defer { isRetrying = false }
-                        await retryAction()
-                    }
-                } label: {
-                    if isRetrying {
-                        ProgressView()
-                    } else {
-                        Text("Réessayer")
+                        await retry()
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.pulpePrimary)
-                .controlSize(.regular)
-                .disabled(isRetrying)
             }
-        }
+        )
     }
 }
 

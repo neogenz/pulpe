@@ -96,7 +96,6 @@ struct ForgotPasswordSheet: View {
             } label: {
                 if viewModel.isSubmitting {
                     ProgressView()
-                        .tint(.white)
                         .accessibilityLabel("Envoi en cours")
                 } else {
                     Text("Envoyer le lien")

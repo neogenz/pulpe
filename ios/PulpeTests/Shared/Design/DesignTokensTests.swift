@@ -13,7 +13,6 @@ struct DesignTokensTests {
             DesignTokens.Opacity.badgeBackground,
             DesignTokens.Opacity.accent,
             DesignTokens.Opacity.secondary,
-            DesignTokens.Opacity.glow,
             DesignTokens.Opacity.strong,
             DesignTokens.Opacity.heavy,
             DesignTokens.Opacity.pressed,
@@ -35,7 +34,6 @@ struct DesignTokensTests {
             DesignTokens.Opacity.badgeBackground,
             DesignTokens.Opacity.accent,
             DesignTokens.Opacity.secondary,
-            DesignTokens.Opacity.glow,
             DesignTokens.Opacity.strong,
             DesignTokens.Opacity.heavy,
             DesignTokens.Opacity.overlay

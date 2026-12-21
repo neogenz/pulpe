@@ -115,7 +115,6 @@ struct ResetPasswordFlowView: View {
             } label: {
                 if viewModel.isSubmitting {
                     ProgressView()
-                        .tint(.white)
                         .accessibilityLabel("Réinitialisation en cours")
                 } else {
                     Text("Valider")
@@ -290,16 +289,16 @@ final class ResetPasswordFlowViewModel {
         } catch let apiError as APIError {
             handleAPIError(apiError)
         } catch {
-            errorMessage = AppLocale.string("Quelque chose n'a pas fonctionné — réessaie")
+            errorMessage = AppLocale.string("Quelque chose n'a pas fonctionné, réessaie")
         }
     }
 
     private func handleAPIError(_ error: APIError) {
         switch error {
         case .rateLimited:
-            errorMessage = AppLocale.string("Trop de tentatives — patiente un moment")
+            errorMessage = AppLocale.string("Trop de tentatives, patiente un moment")
         case .networkError:
-            errorMessage = AppLocale.string("Connexion impossible — vérifie ta connexion internet")
+            errorMessage = AppLocale.string("Connexion impossible, vérifie ta connexion internet")
         default:
             errorMessage = error.localizedDescription
         }

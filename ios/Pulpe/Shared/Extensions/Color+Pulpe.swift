@@ -221,17 +221,6 @@ extension Color {
     /// Deficit (Sunset Coral): warm peach → neutral warm
     static let dashboardGradientDeficit = Color(light: Color(hex: 0xFADCD0), dark: Color(hex: 0x201008))
 
-    // MARK: - Home Dashboard
-
-    /// Cast by the hero surface onto the content zone below it. In light mode the two
-    /// zones are close in value and would otherwise read as one flat plane, so the drop is
-    /// the whole depth cue; in dark mode the tonal jump already carries it and a black
-    /// shadow on a near-black canvas only muddies the edge.
-    static let homeZoneBoundaryShadow = Color(
-        light: .black.opacity(DesignTokens.Opacity.glow),
-        dark: .clear
-    )
-
     // MARK: - Hero Zone (ios/DESIGN.md §2 — constant brand-forest surface, never state-tinted)
     // Financial state lives in the verdict, a chip and the chart accent, never in the
     // surface color. Ratios measured in `HeroContrastTests`.

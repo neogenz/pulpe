@@ -40,8 +40,6 @@ enum DesignTokens {
         static let lg: CGFloat = 30
         /// Extra large: hero cards (32pt)
         static let xl: CGFloat = 32
-        /// Bottom sweep of a full-bleed zone (home hero) — reads as a sheet over the page (44pt)
-        static let zone: CGFloat = 44
         /// Hairline: thin separators in Form (1pt)
         static let hairline: CGFloat = 1
     }
@@ -120,17 +118,6 @@ enum DesignTokens {
             radius: 8,
             y: 4
         )
-        /// Full-bleed zone boundary — the dashboard's emotion surface over the ledger.
-        /// It is the only cue that the two zones sit at different depths rather than being
-        /// die-cut from the same sheet, so it stays close to the edge that casts it:
-        /// spread over a wide blur it dissolved into the canvas and read as nothing.
-        /// Scheme-aware colour, because dark mode gets its depth from tone instead.
-        /// Negative offset: the content card casts it upward onto the forest it rises over.
-        static let zoneBoundary = ShadowStyle(
-            color: .homeZoneBoundaryShadow,
-            radius: 6,
-            y: -3
-        )
         /// Input fields (auth, currency)
         static let input = ShadowStyle(
             color: .black.opacity(0.04),
@@ -170,8 +157,6 @@ enum DesignTokens {
         static let accent: Double = 0.15
         /// Secondary fills, progress tracks
         static let secondary: Double = 0.2
-        /// Glow effects, shadows
-        static let glow: Double = 0.25
         /// Strong accents, selected states
         static let strong: Double = 0.3
         /// Onboarding progress indicator — completed-segment track fill
@@ -394,8 +379,6 @@ enum DesignTokens {
         static let greetingWidth = longTextWidth
         /// A single line of placeholder text.
         static let lineHeight: CGFloat = 18
-        /// A `HeroMetricTile` placeholder: value + label lines plus `md` padding on each side.
-        static let heroTileHeight: CGFloat = 64
         static let sectionHeight: CGFloat = 20
         static let controlHeight: CGFloat = 36
         static let amountHeight: CGFloat = 44
@@ -423,9 +406,6 @@ enum DesignTokens {
         static let rootBottomInset: CGFloat = 120
         /// Widest sentence under an empty state's title.
         static let emptyMessageMaxWidth: CGFloat = 290
-        /// How far a scroll-native zone background bleeds past its edge, so overscroll and the
-        /// status bar never show the canvas behind it. Anything taller than a screen works.
-        static let overscrollBleed: CGFloat = 1000
         /// A list beside the page it opens on the open iPhone Duo: a third of the window, so the
         /// page keeps an iPhone width in portrait, between a floor where « Septembre » and a
         /// four-digit balance still share a row and a ceiling past which rows only stretch.
@@ -440,9 +420,6 @@ enum DesignTokens {
     }
 
     enum Motion {
-        /// Fraction of the scroll offset the home hero follows, so the content card appears
-        /// to rise over it. 0 = scrolls 1:1 with the card (what Reduce Motion gets).
-        static let heroParallax: CGFloat = 0.35
         /// Degrees a row of the net-worth explainer is tilted while it slides into its card.
         static let introRowTilt: Double = 8
     }

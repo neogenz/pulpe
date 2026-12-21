@@ -42,9 +42,8 @@ struct HeroContrastTests {
         assertPairs(Self.textPairs)
     }
 
-    /// Light only: in dark mode the forest sits on a near-black canvas (1.2:1) and the zone
-    /// boundary is carried by the tonal step and the rounded corners, not by contrast —
-    /// the same reason `Shadow.zoneBoundary` is clear in dark mode.
+    /// Light only: in dark mode the forest sits on a near-black canvas (1.2:1), where the tonal
+    /// step and the rounded corners carry its edge, not contrast.
     @Test func nonTextPairsClearGraphicFloorInLight() {
         assertPairs(Self.nonTextPairs, schemes: [.light])
     }

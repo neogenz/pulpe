@@ -229,7 +229,6 @@ extension LoginView {
         } label: {
             if viewModel.isLoading {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Connexion en cours")
             } else {
                 Text("Se connecter")

@@ -117,13 +117,13 @@ struct OnboardingStepView<Zone: View, Content: View>: View {
             onNext()
         } label: {
             if state.isLoading {
-                ProgressView().tint(.white).accessibilityLabel("Chargement")
+                ProgressView().accessibilityLabel("Chargement")
             } else {
                 Text(ctaTitle ?? buttonTitle)
             }
         }
-        // A request in flight keeps the solid fill: its white spinner would vanish on the
-        // disabled tint, and the CTA would flash pale then green again before the step slides.
+        // A request in flight keeps the solid fill: the CTA would flash pale then green again
+        // before the step slides.
         .primaryButtonStyle(isEnabled: isEnabled || state.isLoading)
         .sensoryFeedback(.success, trigger: canProceedTrigger)
         .accessibilityValue(isEnabled ? "" : "désactivé")

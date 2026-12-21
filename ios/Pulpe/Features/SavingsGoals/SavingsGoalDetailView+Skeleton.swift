@@ -1,27 +1,18 @@
 import SwiftUI
 
-/// Loading state for the goal detail. Hero zone then content zone, same paddings as
-/// `content(progress:)`, so the surfaces are already painted when the data lands.
+/// Loading state for the goal detail. Same slots and paddings as `content(progress:)`, flat on
+/// the paper: the hero, then titled cards, so nothing moves when the data lands.
 struct SavingsGoalDetailSkeletonView: View {
     var body: some View {
         ScrollView {
-            VStack(spacing: DesignTokens.Spacing.none) {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                 heroSkeleton
-                    // Placeholders on the forest: the canvas tint would vanish into it.
-                    .environment(\.skeletonTint, Color.heroTile)
-                    .padding(.horizontal, DesignTokens.Spacing.lg)
-                    .padding(.vertical, DesignTokens.Spacing.lg)
-                    .heroZone()
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    cardSkeleton
-                    cardSkeleton
-                }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-                .padding(.top, DesignTokens.Spacing.xxl)
-                .padding(.bottom, DesignTokens.Spacing.lg)
-                .contentZone()
+                sectionSkeleton
+                sectionSkeleton
             }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.top, DesignTokens.HeroAmount.pageTopInset)
+            .padding(.bottom, DesignTokens.Spacing.lg)
         }
         .scrollContentBackground(.hidden)
         .shimmering()
@@ -29,80 +20,65 @@ struct SavingsGoalDetailSkeletonView: View {
         .accessibilityIdentifier("savingsGoalDetailSkeletonRoot")
     }
 
-    /// `GoalProgressHero`: figure over its target line, the layered bar, the tile row,
-    /// then the verdict sentences.
+    /// `GoalProgressHero`: the figure, its caption row, then the bar over its legend.
     private var heroSkeleton: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.compactTextWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.longTextWidth,
-                    height: DesignTokens.Spacing.sectionGap
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.mediumTextWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
-            }
-
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                SkeletonShape(
-                    height: DesignTokens.ProgressBar.thickHeight,
-                    cornerRadius: .infinity
-                )
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            SkeletonShape(
+                width: DesignTokens.Skeleton.extraLongTextWidth,
+                height: DesignTokens.Skeleton.displayHeight
+            )
+            SkeletonShape(
+                width: DesignTokens.Skeleton.longTextWidth,
+                height: DesignTokens.Skeleton.captionHeight
+            )
+            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            SkeletonShape(height: DesignTokens.GoalHero.barHeight, cornerRadius: .infinity)
+                .padding(.top, DesignTokens.Spacing.xs)
+            HStack {
                 SkeletonShape(
                     width: DesignTokens.Skeleton.numericWidth,
                     height: DesignTokens.Skeleton.captionHeight
                 )
-            }
-
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                tileSkeleton
-                tileSkeleton
-            }
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                SkeletonShape(height: DesignTokens.Skeleton.lineHeight)
+                Spacer()
                 SkeletonShape(
-                    width: DesignTokens.Skeleton.extraLongTextWidth,
+                    width: DesignTokens.Skeleton.longTextWidth,
                     height: DesignTokens.Skeleton.captionHeight
                 )
             }
         }
+        .padding(.horizontal, DesignTokens.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var tileSkeleton: some View {
-        SkeletonShape(
-            height: DesignTokens.Skeleton.heroTileHeight,
-            cornerRadius: DesignTokens.CornerRadius.card
-        )
-    }
-
-    /// A section card: leading glyph, title over its message, on the shared card surface.
-    private var cardSkeleton: some View {
+    /// « Ce mois-ci », « À venir »: a section title over a card of one row.
+    private var sectionSkeleton: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-                SkeletonCircle(size: DesignTokens.IconSize.compact)
-
+            SkeletonShape(
+                width: DesignTokens.Skeleton.mediumTextWidth,
+                height: DesignTokens.Skeleton.sectionHeight
+            )
+            HStack(spacing: DesignTokens.Spacing.md) {
+                SkeletonCircle(size: DesignTokens.Checkbox.size)
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                     SkeletonShape(
                         width: DesignTokens.Skeleton.mediumTextWidth,
-                        height: DesignTokens.Skeleton.bodyHeight
+                        height: DesignTokens.Skeleton.lineHeight
                     )
-                    SkeletonShape(height: DesignTokens.Skeleton.captionHeight)
                     SkeletonShape(
-                        width: DesignTokens.Skeleton.longTextWidth,
+                        width: DesignTokens.Skeleton.compactTextWidth,
                         height: DesignTokens.Skeleton.captionHeight
                     )
                 }
+                Spacer(minLength: DesignTokens.Spacing.sm)
+                SkeletonShape(
+                    width: DesignTokens.Skeleton.shortTextWidth,
+                    height: DesignTokens.Skeleton.lineHeight
+                )
             }
+            .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .pulpeSurfaceCard()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pulpeCard()
     }
 }
 

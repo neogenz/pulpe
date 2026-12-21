@@ -19,57 +19,35 @@ struct ConfirmPasswordSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: DesignTokens.Spacing.xl) {
-                Text("Pour ta sécurité, confirme ton mot de passe pour continuer.")
-                    .font(PulpeTypography.bodyLarge)
-                    .foregroundStyle(Color.textSecondaryOnboarding)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+            ScrollView {
+                VStack(spacing: DesignTokens.Spacing.lg) {
+                    Text("Pour ta sécurité, confirme ton mot de passe pour continuer.")
+                        .font(PulpeTypography.subheadline)
+                        .foregroundStyle(Color.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, DesignTokens.Spacing.sm)
 
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    AuthSecureField(
-                        prompt: AppLocale.string("Mot de passe"),
-                        text: $password,
-                        isVisible: $showPassword,
-                        systemImage: "lock",
-                        hasError: errorMessage != nil,
-                        focusBinding: $focusedField,
-                        focusField: .password
-                    )
-                    .accessibilityIdentifier("confirmPasswordInput")
-                    .accessibilityLabel("Mot de passe")
-                    .accessibilityHint("Saisis ton mot de passe pour confirmer")
-                    .textContentType(.password)
+                    passwordField
 
-                    if let error = errorMessage {
-                        Text(error)
-                            .font(PulpeTypography.labelMedium)
-                            .foregroundStyle(Color.errorPrimary)
-                            .padding(.leading, DesignTokens.Spacing.xs)
+                    if let errorMessage {
+                        ErrorBanner(message: errorMessage)
                     }
                 }
-                .padding(.horizontal)
-
-                Spacer()
-
-                Button {
-                    verifyTask = Task { await verifyPassword() }
-                } label: {
-                    if isVerifying {
-                        ProgressView()
-                            .tint(.white)
-                            .accessibilityLabel("Vérification en cours")
-                    } else {
-                        Text("Confirmer")
-                    }
-                }
-                .primaryButtonStyle(isEnabled: !password.isEmpty && !isVerifying)
-                .disabled(password.isEmpty || isVerifying)
-                .padding(.horizontal)
+                .padding(DesignTokens.Spacing.xl)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                submitButton
+                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                    .padding(.vertical, DesignTokens.Spacing.md)
+                    .background(Color.sheetBackground)
             }
             .localizedNavigationTitle("Vérification")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: AppLocale.string("Vérification"))
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
@@ -82,6 +60,42 @@ struct ConfirmPasswordSheet: View {
         }
         .standardSheetPresentation()
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
+    }
+
+    private var submitButton: some View {
+        Button {
+            verifyTask = Task { await verifyPassword() }
+        } label: {
+            if isVerifying {
+                ProgressView()
+                    .accessibilityLabel("Vérification en cours")
+            } else {
+                Text("Confirmer")
+            }
+        }
+        .primaryButtonStyle(isEnabled: !password.isEmpty && !isVerifying)
+        .disabled(password.isEmpty || isVerifying)
+    }
+
+    private var passwordField: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text("Mot de passe")
+                .font(PulpeTypography.inputLabel)
+                .foregroundStyle(Color.textSecondary)
+
+            AuthSecureField(
+                prompt: AppLocale.string("Ton mot de passe actuel"),
+                text: $password,
+                isVisible: $showPassword,
+                hasError: errorMessage != nil,
+                focusBinding: $focusedField,
+                focusField: .password
+            )
+            .textContentType(.password)
+            .accessibilityIdentifier("confirmPasswordInput")
+            .accessibilityLabel("Mot de passe")
+            .accessibilityHint("Saisis ton mot de passe pour confirmer")
+        }
     }
 
     private func verifyPassword() async {

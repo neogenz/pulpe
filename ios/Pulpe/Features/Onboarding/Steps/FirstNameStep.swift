@@ -43,6 +43,7 @@ struct FirstNameStep: View {
         )
         .font(PulpeTypography.monthHeroUnits)
         .tracking(DesignTokens.HeroAmount.unitsTracking)
+        .minimumScaleFactor(DesignTokens.TextScale.floor)
         .foregroundStyle(Color.textPrimary)
         .tint(Color.pulpePrimary)
         .textContentType(.givenName)

@@ -60,7 +60,6 @@ struct VerifyRecoveryKeySheet: View {
         } label: {
             if isVerifying {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Vérification en cours")
             } else {
                 Text("Vérifier")

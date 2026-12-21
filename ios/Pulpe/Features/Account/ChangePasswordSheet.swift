@@ -80,7 +80,6 @@ struct ChangePasswordSheet: View {
         } label: {
             if viewModel.isSubmitting {
                 ProgressView()
-                    .tint(.white)
                     .accessibilityLabel("Mise à jour en cours")
             } else {
                 Text("Changer le mot de passe")

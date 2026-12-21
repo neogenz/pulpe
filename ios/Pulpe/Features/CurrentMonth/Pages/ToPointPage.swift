@@ -81,25 +81,19 @@ struct ToPointPage: View {
                     .expandedTapArea()
                 }
                 .textLinkButtonStyle()
+                .layoutPriority(1)
                 .accessibilityIdentifier("toPointCompare")
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
-                HeroAmount(
-                    amount: balance,
-                    currency: currency,
-                    isHighlighted: true,
-                    size: .compact,
-                    accessibilityIdentifier: "toPointBalance"
-                )
-                .fixedSize(horizontal: true, vertical: false)
-                if let openingBalance, openingBalance != balance {
-                    Text(verbatim: openingBalance.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(Color.textTertiary)
-                        .strikethrough()
-                        .sensitiveAmount()
-                        .transition(.opacity)
+            // Side by side while both fit whole; a longer balance takes the row and shrinks to it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+                    balanceFigure.fixedSize(horizontal: true, vertical: false)
+                    openingFigure
+                }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    balanceFigure
+                    openingFigure
                 }
             }
             .animation(DesignTokens.Animation.smoothEaseInOut, value: balance)
@@ -110,6 +104,28 @@ struct ToPointPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DesignTokens.Spacing.xl)
+    }
+
+    private var balanceFigure: some View {
+        HeroAmount(
+            amount: balance,
+            currency: currency,
+            isHighlighted: true,
+            size: .compact,
+            accessibilityIdentifier: "toPointBalance"
+        )
+    }
+
+    @ViewBuilder
+    private var openingFigure: some View {
+        if let openingBalance, openingBalance != balance {
+            Text(verbatim: openingBalance.asAmount(for: currency))
+                .font(PulpeTypography.rowAmount)
+                .foregroundStyle(Color.textTertiary)
+                .strikethrough()
+                .sensitiveAmount()
+                .transition(.opacity)
+        }
     }
 
     // MARK: - Sections

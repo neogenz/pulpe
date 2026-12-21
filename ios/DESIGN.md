@@ -254,9 +254,9 @@ The seeds in `../DESIGN.md` are abstract. The values below are the **iOS canonic
 - **Income** (`#0061A6`): `Color.financialIncome`. **Savings** (`#157038`): `Color.financialSavings`. **Expense** (`#B35800`): `Color.financialExpense`. Amounts stay ink; the nature is read on bars, dots and section headers.
 - **Over / ocre** (`#905800`, dark `#E5A33A`): `Color.financialOverBudget`, wash `#F6EBDB` (dark `#3A2A10`): `Color.overWash`. "Dépassé" in words, never red.
 
-### Hero Zone (legacy, until the screens are rebuilt)
+### Forest Surface
 
-The forest hero is no longer the default surface. These tokens stay only for the screens not yet migrated to the V2 canvas.
+No page of the signed-in app sits on the forest. It stays on the entry screens (welcome, login) and on the hero card of two sheets (`PreviousBudgetSheet`, `RealizedBalanceSheet`).
 
 The hero surface is the brand forest, never tinted by financial state. Ratios measured by `HeroContrastTests` (WCAG 2.1, text 4.5:1, non-text 3:1):
 
@@ -298,9 +298,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 ### iOS-Specific Named Rules
 
-**The Paper Canvas Rule.** Every screen sits on `Color.appBackground` with white cards (`pulpeSurfaceCard()`); the forest hero zone (`heroZone()` / `contentZone()`) survives only on screens not yet rebuilt and is not a pattern to copy. The month and the account live in the native navigation bar.
-
-**The One Hero Rule (legacy).** Every surface with a dominant financial state (home, budget detail, yearly view, savings-goal detail) composes its hero from the shared `HeroZone` family (`heroZone()` / `contentZone()`, `HeroFigure`, `HeroMetricTile`). No screen draws its own hero grammar.
+**The Paper Canvas Rule.** Every screen sits on `Color.appBackground` with white cards (`pulpeSurfaceCard()`), its loading, empty and error states included (`LoadingView`, `PulpeEmptyState`, `ErrorView`). The month and the account live in the native navigation bar.
 
 **The One Ledger Rule.** Every list is a grouped card, rows separated by hairlines (`Color.outlineVariant`). A row is `PulpeListRow`: leading 28pt `PointCircle` (2pt `pointRing` ring; pointed = a hand-drawn tick alone, `HandTick` in `handMark` ink, the ring gone and no disc), 16pt semibold title, one 13pt `ink2` fact, trailing Poppins 700 16pt amount in ink, `RowChevron` when the row opens something, 60pt minimum. No category icons in rows. A pointed row keeps full opacity: no dim, no strikethrough. The circle is the pointing control; a leading swipe on the row is the second path to the same toggle.
 
@@ -353,7 +351,6 @@ Pulpe iOS is **flat by default with restrained tonal layering**. Shadows are dif
 - **Floating action** (`0 8px 20px -8px rgba(0,80,30,.55)`): `Shadow.floatingAction`, the FAB only.
 - **Subtle** (`0 1px 2px rgba(0,0,0,0.05)`): Legacy per-row card lift.
 - **Elevated** (`0 4px 8px rgba(0,0,0,0.08)`): Modals, dialog surfaces. A dialog over the dimmed screen sits on `dialogSurface`: paper by day, the card colour `#1A1816` by night, where paper would melt into the dimmed backdrop.
-- **Zone Boundary** (`Shadow.zoneBoundary`): cast by the hero surface onto the content zone, light mode only.
 - **Input** (`0 2px 6px rgba(0,0,0,0.04)`): Auth and currency input field rest state.
 - **Toast** (`0 4px 8px rgba(0,0,0,0.10)`): Toast notifications.
 
@@ -361,7 +358,7 @@ Pulpe iOS is **flat by default with restrained tonal layering**. Shadows are dif
 
 **The Glass Restraint Rule.** iOS 26 Liquid Glass appears on **navigation only** — toolbars, tab bars, floating buttons, sheets with partial detents. _Never_ on content cards, list rows, or text. The system handles this for standard navigation components; custom views must `.glassEffect()` only on navigation chrome. Pre-auth flows (welcome, login, onboarding) may use glow / shadow for brand expressivity; the authenticated app stays restrained.
 
-**The Hero Depth Rule.** The hero's depth is a two-stop gradient (`heroSurfaceTop` → `heroSurface`) plus `Shadow.zoneBoundary`. Nothing else: no inner glow, no glass, no border on tiles (a translucent tint, never a solid stroke). On the home screen only, the hero follows the scroll at `Motion.heroParallax` (`heroZone(parallax: true)`) so the card reads as covering it; every other hero scrolls 1:1, and Reduce Motion turns the parallax off everywhere.
+**The Hero Depth Rule.** The depth of a forest card is a two-stop gradient (`heroSurfaceTop` → `heroSurface`). Nothing else: no inner glow, no glass, no border on tiles (a translucent tint, never a solid stroke).
 
 **The Sheet Background Rule.** Every sheet must declare `.standardSheetPresentation()` (which bundles `.presentationBackground(Color.sheetBackground)` + detents + drag indicator + corner radius). iOS 26's Liquid Glass bleeds through any sheet without an explicit presentation background. **No exceptions.** Custom-background sheets (gradient sheets like RecoveryKey) declare `.presentationBackground { ... }` explicitly.
 

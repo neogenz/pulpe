@@ -67,6 +67,8 @@ struct CapsuleButtonBody: View {
             .frame(minHeight: grows ? size.height : nil)
             .frame(height: grows ? nil : size.height)
             .foregroundStyle(foreground)
+            // A spinner standing in for the label ignores the foreground style and reads the tint.
+            .tint(foreground)
             .background(fill, in: shape)
             // The visual stays 40pt for the small variant; the hit area never drops below 44.
             .frame(minHeight: DesignTokens.TapTarget.minimum)
