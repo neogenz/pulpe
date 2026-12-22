@@ -147,8 +147,9 @@ export function separatedSections(
 }
 
 /**
- * What each state chip would show given the kind filter in force — the rail
- * `BudgetTypeFilter` counts "À pointer" and "Dépassées" the same way.
+ * What each state chip would show given the kind filter in force. A movement
+ * outside any forecast is a row of the month like the others, so it counts too,
+ * as in `BudgetDetailsProjector.addingFreeMovements` on iOS.
  */
 export function checkedCounts(
   budgetLines: BudgetLine[],
@@ -160,11 +161,12 @@ export function checkedCounts(
   );
   const count = (checked: CheckedFilter) =>
     lines.filter((line) => matchesLineFilter(line, transactions, checked))
-      .length;
+      .length +
+    freeTransactions(transactions, { kind, checked, search: "" }).length;
 
   return {
     unchecked: count("unchecked"),
-    all: lines.length,
+    all: count("all"),
     over: count("over"),
   };
 }

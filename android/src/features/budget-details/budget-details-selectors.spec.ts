@@ -217,10 +217,10 @@ describe("over filter", () => {
     expect(freeTransactions(transactions, filter)).toEqual([]);
   });
 
-  it("counts each state chip against the kind in force", () => {
+  it("counts each state chip against the kind in force, loose movements included", () => {
     expect(checkedCounts(lines, transactions, "all")).toEqual({
-      unchecked: 3,
-      all: 3,
+      unchecked: 4,
+      all: 4,
       over: 1,
     });
     expect(checkedCounts(lines, transactions, "income").over).toBe(0);

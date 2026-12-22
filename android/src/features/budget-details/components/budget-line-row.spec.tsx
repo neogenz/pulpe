@@ -34,6 +34,7 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
 async function renderRow(
   sourceSavingsGoalId?: string,
   checkedAt: string | null = null,
+  overrides: Partial<BudgetLine> = {},
 ) {
   const line: BudgetLine = {
     id: "line-1",
@@ -50,6 +51,7 @@ async function renderRow(
     checkedAt,
     createdAt: "2026-11-01T00:00:00Z",
     updatedAt: "2026-11-01T00:00:00Z",
+    ...overrides,
   };
   const [section] = detailsSections([line], [], {
     ...DEFAULT_FILTERS,
@@ -310,4 +312,17 @@ describe("linked account", () => {
     const view = await renderLinked({ savingsGoalId: "goal-1" });
     expect(view.queryByText(/Pilier 3a/)).toBeNull();
   });
+});
+
+it("names the goal of a saving spread over months, not its spreading", async () => {
+  const spread = { spreadGroupId: "group-1" };
+  const { view: goal } = await renderRow(undefined, null, {
+    ...spread,
+    savingsGoalId: "goal-1",
+  });
+  expect(goal.getByText(/Goal/)).toBeTruthy();
+  expect(goal.queryByText(/Spread/)).toBeNull();
+
+  const { view: plain } = await renderRow(undefined, null, spread);
+  expect(plain.getByText(/Spread/)).toBeTruthy();
 });

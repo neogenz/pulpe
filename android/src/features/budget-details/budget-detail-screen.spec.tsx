@@ -212,6 +212,7 @@ jest.mock("@/core/ui/theme", () => ({
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),
+  useV2Colors: () => ({ ink3: "gray" }),
 }));
 jest.mock("@/core/ui/nav-title", () => {
   const { Text, View } = jest.requireActual("react-native");
@@ -649,6 +650,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams.id = "budget-1";
   delete mockParams.cover;
+  delete mockParams.checked;
   Object.assign(mockDetails, {
     data: undefined,
     isPending: false,
@@ -753,6 +755,14 @@ it("opens the savings sheet when the home asks to cover the month", async () => 
   const view = await render(<BudgetDetailScreen />);
 
   await waitFor(() => expect(view.getByText("withdrawal")).toBeTruthy());
+});
+
+it("opens on « Dépassées » when the home sends there", async () => {
+  mockParams.checked = "over";
+  mockDetails.data = readyDetails();
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("filters:all:over")).toBeTruthy();
 });
 
 it("opens no sheet on its own without the cover parameter", async () => {

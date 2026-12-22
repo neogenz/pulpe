@@ -165,3 +165,50 @@ describe("an envelope that went past its plan", () => {
     expect(view.getByText("budgets.actions.line.deleteForecast")).toBeTruthy();
   });
 });
+
+describe("a one-off expense with no movement yet", () => {
+  beforeEach(() => {
+    mockLineId = "line-1";
+    mockDetails.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        budget: { id: "budget-1", year: 2026, month: 11 },
+        budgetLines: [
+          {
+            id: "line-1",
+            name: "Pneus d'hiver",
+            kind: "expense",
+            recurrence: "one_off",
+            amount: 480,
+            checkedAt: null,
+            savingsGoalId: null,
+            spreadGroupId: null,
+          },
+        ],
+        transactions: [],
+        separatedAccounts: [],
+      },
+      refetch: mockDetailsRefetch,
+    });
+  });
+
+  afterEach(() => {
+    mockLineId = "missing-line";
+  });
+
+  it("shows « Lisser » and « Reporter » on the page, and no empty card of movements", async () => {
+    const view = await render(<BudgetLineDetailScreen />);
+
+    expect(
+      view.getByText("budgets.mutations.forecast.spreadTitle"),
+    ).toBeTruthy();
+    expect(view.getByText("budgets.actions.line.postpone")).toBeTruthy();
+    expect(view.queryByText("budgets.actions.line.movements")).toBeNull();
+    expect(
+      view.getByText("budgets.actions.line.untouched.expense", {
+        exact: false,
+      }),
+    ).toBeTruthy();
+  });
+});

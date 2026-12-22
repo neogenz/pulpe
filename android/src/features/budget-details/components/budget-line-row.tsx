@@ -75,10 +75,10 @@ export function BudgetLineRow({
   // Consumption speaks first (« Reste 188.50 »); an untouched line names where
   // it comes from instead.
   const fact =
-    line.spreadGroupId != null
-      ? t("budgets.detail.spread")
-      : line.savingsGoalId != null
-        ? t("budgets.detail.goalShort")
+    line.savingsGoalId != null
+      ? t("budgets.detail.goalShort")
+      : line.spreadGroupId != null
+        ? t("budgets.detail.spread")
         : line.kind === "income" && line.savingsWithdrawalGroupId != null
           ? t("budgets.detail.withdrawal")
           : line.sourceSavingsGoalName != null

@@ -11,7 +11,7 @@ import { forwardRef, useImperativeHandle, useState } from "react";
 
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
-import { formatMonthName } from "@/core/ui/date-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
 import { Notice } from "@/core/ui/notice";
@@ -393,9 +393,12 @@ export const BudgetLineDetailOverlays = forwardRef<
           isDestructive
           isBusy={removePair.isPending}
           onConfirm={() => deletePair("pair")}
-          secondaryLabel={t("budgets.actions.line.keepIncome", {
-            month: incomeMonthName,
-          })}
+          secondaryLabel={t(
+            elidedKey("budgets.actions.line.keepIncome", incomeMonthName),
+            {
+              month: incomeMonthName,
+            },
+          )}
           onSecondary={() => deletePair("repayment")}
         />
       )}

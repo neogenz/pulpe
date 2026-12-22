@@ -1,31 +1,24 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { BudgetFormulas, type SupportedCurrency } from "pulpe-shared";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  FAB,
-  IconButton,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
 
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
-import { Menu } from "@/core/ui/menu";
 import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
+import { SheetCaption } from "@/core/ui/sheet-parts";
 import { splitTagged } from "@/core/ui/tagged-text";
 
 import { useTags } from "@/features/tags/tag-queries";
 import { tagSummary } from "@/features/tags/tag-selection";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatAmount } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import {
@@ -33,7 +26,7 @@ import {
   useHeroColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
-import { FAB_CLEARANCE, RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { EMPHASIS, FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -88,7 +81,6 @@ export default function BudgetLineDetailScreen() {
   const isPendingCheck = usePendingCheck(id);
   const pull = usePullToRefresh(() => details.refetch());
   const overlays = useRef<BudgetLineDetailOverlaysHandle>(null);
-  const [isMenuOpen, setMenuOpen] = useState(false);
 
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
   const payDayOfMonth = settings.data?.payDayOfMonth ?? null;
@@ -153,11 +145,14 @@ export default function BudgetLineDetailScreen() {
   const isPostponeTargetMissing =
     targetPeriods.isSuccess &&
     !hasBudgetForPeriod(targetPeriods.data, postponeTarget);
+  // Nothing went through yet: the figure is what was planned, highlighted like the month's.
+  const isUntouched = consumption.allocated === 0;
   const isOverrunLine = line.kind === "expense" && consumption.available < 0;
   const barColor = isOverrunLine ? financial.overBudget : hero.ink;
   // The board's caption says what the figure counts: spent, for an expense.
-  const caption =
-    line.kind === "expense"
+  const caption = isUntouched
+    ? t(`budgets.actions.line.untouched.${line.kind}`)
+    : line.kind === "expense"
       ? t("budgets.actions.line.spentOf", {
           amount: formatAmount(line.amount, currency),
         })
@@ -167,13 +162,18 @@ export default function BudgetLineDetailScreen() {
         });
   const canCatchUp =
     separatedName === undefined && isOverrun(line, transactions);
-  const menuItems = [
-    line.spreadGroupId != null,
+  // Spreading redistributes a one-off's own total forward. A recurring forecast
+  // already spans months, and a revenue has no shape to spread — both are out by
+  // the endpoint's own rules.
+  const canSpread =
     line.spreadGroupId == null &&
-      line.recurrence === "one_off" &&
-      line.kind !== "income",
-    isPostponeEligible(line, transactions.length),
-  ].some(Boolean);
+    line.recurrence === "one_off" &&
+    line.kind !== "income";
+  const targetMonthName = formatMonthName(
+    postponeTarget.month,
+    postponeTarget.year,
+    locale,
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
@@ -181,89 +181,18 @@ export default function BudgetLineDetailScreen() {
         title={line.name}
         caption={`${t(`vocabulary.kind.${line.kind}`)} · ${recurrenceLabel(t, line.recurrence).toLocaleLowerCase(locale)}`}
         onBack={() => router.back()}
-      >
-        {menuItems && (
-          <Menu
-            visible={isMenuOpen}
-            onDismiss={() => setMenuOpen(false)}
-            anchor={
-              <IconButton
-                style={TOUCH_BOX}
-                icon="dots-vertical"
-                onPress={() => setMenuOpen(true)}
-                accessibilityLabel={t("budgets.actions.line.actions")}
-              />
-            }
-          >
-            {line.spreadGroupId != null && (
-              <Menu.Item
-                leadingIcon="calendar-multiple"
-                title={t("budgets.actions.line.viewSpread")}
-                onPress={() => {
-                  setMenuOpen(false);
-                  overlays.current?.showOccurrences();
-                }}
-              />
-            )}
-            {/* Spreading redistributes a one-off's own total forward. A recurring
-              forecast already spans months, and a revenue has no shape to
-              spread — both are out by the endpoint's own rules. */}
-            {line.spreadGroupId == null &&
-              line.recurrence === "one_off" &&
-              line.kind !== "income" && (
-                <Menu.Item
-                  leadingIcon="calendar-multiple"
-                  title={t("budgets.mutations.forecast.spreadTitle")}
-                  onPress={() => {
-                    setMenuOpen(false);
-                    overlays.current?.showSpread();
-                  }}
-                />
-              )}
-            {/* The endpoint refuses six shapes of line outright, and no amount of
-              retrying changes any of them — so the entry is simply not there.
-              The seventh refusal, a next month that was never created, is the
-              user's to lift: it stays on screen and says how. */}
-            {isPostponeEligible(line, transactions.length) && (
-              <Menu.Item
-                leadingIcon={
-                  isPostponeTargetMissing
-                    ? "calendar-alert"
-                    : "calendar-arrow-right"
-                }
-                title={
-                  isPostponeTargetMissing
-                    ? t("budgets.actions.line.createTargetBudget", {
-                        month: formatMonthName(
-                          postponeTarget.month,
-                          postponeTarget.year,
-                          locale,
-                        ),
-                      })
-                    : t("budgets.actions.line.postpone")
-                }
-                disabled={isPostponeTargetMissing}
-                onPress={() => {
-                  setMenuOpen(false);
-                  overlays.current?.postpone();
-                }}
-              />
-            )}
-          </Menu>
-        )}
-      </NavTitle>
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        {/* What the envelope has taken, flat on the paper: an envelope has no
-            verdict of its own, so the figure is not highlighted. */}
         <View style={styles.summary}>
           <HeroAmount
-            value={consumption.allocated}
+            value={isUntouched ? line.amount : consumption.allocated}
             currency={currency}
             size="balance"
+            isHighlighted={isUntouched}
           />
           <Text variant="bodyMedium" style={{ color: hero.support }}>
             {caption}
@@ -338,75 +267,119 @@ export default function BudgetLineDetailScreen() {
           )}
         </View>
 
-        <SectionHeader
-          title={t("budgets.actions.line.movements")}
-          link={{
-            label: t("budgets.actions.line.add"),
-            onPress: () => overlays.current?.addTransaction(),
-          }}
-        />
-
-        {transactions.length === 0 ? (
-          <LedgerCard>
-            <LedgerRow
-              leading={
-                <IconDisc
-                  name="inbox-outline"
-                  tint={theme.colors.onSurfaceVariant}
-                />
-              }
-              title={t("budgets.actions.line.emptyTitle")}
-              subtitle={t("budgets.actions.line.empty")}
+        {/* Empty, the page goes straight to its actions: the « + » notes the first one. */}
+        {transactions.length > 0 && (
+          <>
+            <SectionHeader
+              title={t("budgets.actions.line.movements")}
+              link={{
+                label: t("budgets.actions.line.add"),
+                onPress: () => overlays.current?.addTransaction(),
+              }}
             />
-          </LedgerCard>
-        ) : (
-          <LedgerCard>
-            {transactions.map((transaction) => (
-              <TransactionRow
-                key={transaction.id}
-                transaction={transaction}
-                isInEnvelope
-                currency={currency}
-                isSyncing={isPendingCheck({
-                  source: "transaction",
-                  sourceId: transaction.id,
-                })}
-                tagSummary={tagSummary(
-                  transaction.tagIds ?? [],
-                  tags.data ?? [],
-                )}
-                onPress={() => overlays.current?.editTransaction(transaction)}
-                onToggle={() =>
-                  void toggle
-                    .mutateAsync({
-                      source: "transaction",
-                      sourceId: transaction.id,
-                    })
-                    // Per call: `mutate`'s callbacks belong to the latest call alone,
-                    // so a failure on a row pointed just before another went unsaid.
-                    .catch(() => overlays.current?.showToggleFailure())
-                }
-              />
-            ))}
-          </LedgerCard>
+
+            <LedgerCard>
+              {transactions.map((transaction) => (
+                <TransactionRow
+                  key={transaction.id}
+                  transaction={transaction}
+                  isInEnvelope
+                  currency={currency}
+                  isSyncing={isPendingCheck({
+                    source: "transaction",
+                    sourceId: transaction.id,
+                  })}
+                  tagSummary={tagSummary(
+                    transaction.tagIds ?? [],
+                    tags.data ?? [],
+                  )}
+                  onPress={() => overlays.current?.editTransaction(transaction)}
+                  onToggle={() =>
+                    void toggle
+                      .mutateAsync({
+                        source: "transaction",
+                        sourceId: transaction.id,
+                      })
+                      // Per call: `mutate`'s callbacks belong to the latest call alone,
+                      // so a failure on a row pointed just before another went unsaid.
+                      .catch(() => overlays.current?.showToggleFailure())
+                  }
+                />
+              ))}
+            </LedgerCard>
+          </>
         )}
 
         <SectionHeader title={t("budgets.actions.line.forecast")} />
-        <LedgerCard>
+        <LedgerCard dividerInset={SPACING.md}>
           <LedgerRow
             title={t("budgets.mutations.edit")}
             subtitle={t("budgets.actions.line.editHint")}
             hasChevron
             onPress={() => overlays.current?.editLine()}
           />
+          {line.spreadGroupId != null && (
+            <LedgerRow
+              title={t("budgets.actions.line.viewSpread")}
+              hasChevron
+              onPress={() => overlays.current?.showOccurrences()}
+            />
+          )}
+          {canSpread && (
+            <LedgerRow
+              title={t("budgets.mutations.forecast.spreadTitle")}
+              subtitle={t("budgets.actions.line.spreadHint")}
+              hasChevron
+              onPress={() => overlays.current?.showSpread()}
+            />
+          )}
+          {/* The endpoint refuses six shapes of line outright, and no amount of
+              retrying changes any of them — so the entry is simply not there.
+              The seventh refusal, a next month that was never created, is the
+              user's to lift: it stays on screen and says how. */}
+          {isPostponeEligible(line, transactions.length) &&
+            (isPostponeTargetMissing ? (
+              <View style={styles.unavailable}>
+                <LedgerRow
+                  title={t("budgets.actions.line.postpone")}
+                  subtitle={t(
+                    elidedKey(
+                      "budgets.actions.line.createTargetBudget",
+                      targetMonthName,
+                    ),
+                    { month: targetMonthName },
+                  )}
+                  accessibilityState={{ disabled: true }}
+                />
+              </View>
+            ) : (
+              <LedgerRow
+                title={t("budgets.actions.line.postpone")}
+                subtitle={t("budgets.actions.line.postponeHint", {
+                  from: formatMonthName(budget.month, budget.year, locale),
+                  to: targetMonthName,
+                })}
+                hasChevron
+                onPress={() => overlays.current?.postpone()}
+              />
+            ))}
           <LedgerRow
             title={t("budgets.actions.line.deleteForecast")}
-            subtitle={t("budgets.actions.line.deleteHint")}
+            subtitle={
+              transactions.length > 0
+                ? t("budgets.actions.line.deleteHint")
+                : undefined
+            }
             isDestructive
             hasChevron
             onPress={() => overlays.current?.confirmDelete()}
           />
         </LedgerCard>
+        {line.recurrence === "fixed" && (
+          <SheetCaption style={styles.oneOffNote}>
+            {t("budgets.actions.line.oneOffOnly")}
+          </SheetCaption>
+        )}
       </ScrollView>
 
       {/* Allocating happens here and only here: the envelope being filled is
@@ -452,5 +425,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   fill: { height: "100%", borderRadius: RADIUS.full },
+  unavailable: { opacity: EMPHASIS.disabled },
+  oneOffNote: { paddingHorizontal: SPACING.xs, marginTop: -SPACING.xs },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

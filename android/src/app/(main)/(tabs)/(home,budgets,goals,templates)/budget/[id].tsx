@@ -24,7 +24,7 @@ import { usePushOnce } from "@/core/navigation/push-once";
 import { LedgerSegment } from "@/core/ui/ledger";
 import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useHeroColors } from "@/core/ui/scheme-colors";
+import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { armTip, dismissTip, useIsTipArmed } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
@@ -313,9 +313,15 @@ export default function BudgetDetailScreen() {
   // Repaints this screen when amounts are hidden or shown; the masking
   // itself lives in the formatters.
   useAmountMasking();
-  const { id, cover } = useLocalSearchParams<{ id: string; cover?: string }>();
+  const { id, cover, checked } = useLocalSearchParams<{
+    id: string;
+    cover?: string;
+    /** `over` when the Home's « prévisions dépassées » opened the month. */
+    checked?: string;
+  }>();
   const theme = useTheme();
   const hero = useHeroColors();
+  const v2 = useV2Colors();
   const push = usePushOnce();
   const { locale, t } = useTranslation();
   // The search bar replaces the app bar, and unlike the app bar it does not
@@ -389,7 +395,11 @@ export default function BudgetDetailScreen() {
       () => overlays.current?.showToggleFailure(),
     );
   }
-  const [chosenFilters, setFilters] = useState<DetailsFilters>(DEFAULT_FILTERS);
+  const [chosenFilters, setFilters] = useState<DetailsFilters>(
+    checked === "over"
+      ? { ...DEFAULT_FILTERS, checked: "over" }
+      : DEFAULT_FILTERS,
+  );
   const filters: DetailsFilters = useMemo(
     () => (isUpcoming ? { ...chosenFilters, checked: "all" } : chosenFilters),
     [isUpcoming, chosenFilters],
@@ -659,6 +669,7 @@ export default function BudgetDetailScreen() {
             mode="view"
             autoFocus
             placeholder={t("budgets.detail.search")}
+            placeholderTextColor={v2.ink3}
             value={filters.search}
             onChangeText={(search) => setFilters({ ...filters, search })}
             icon="arrow-left"

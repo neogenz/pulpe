@@ -86,6 +86,13 @@ export const TREND_ICONS = {
   neutral: "trending-neutral",
 } as const satisfies Record<ImpactTone, string>;
 
+/** A figure shown before and after draws its own trend; without both, the tone says it. */
+function trendOf(before?: number, after?: number): ImpactTone | null {
+  if (before === undefined || after === undefined) return null;
+  if (after === before) return "neutral";
+  return after > before ? "ok" : "over";
+}
+
 /**
  * What an action does to a figure, shown before the user validates, laid out like
  * the web's `movement-effect-block`: a grey trend icon before the sentence, then
@@ -187,7 +194,7 @@ export function ImpactBlock({
       )}
       <View style={styles.verdict}>
         <MaterialCommunityIcons
-          name={TREND_ICONS[tone]}
+          name={TREND_ICONS[trendOf(before, after) ?? tone]}
           size={ICON_SIZE.md}
           color={theme.colors.onSurfaceVariant}
         />

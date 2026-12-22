@@ -241,8 +241,6 @@ export function CatchUpSheet({
                   month: monthName,
                 }),
               )}
-              // The board keeps this block quiet whichever way the disponible moves.
-              tone="neutral"
             />
           )}
         </>

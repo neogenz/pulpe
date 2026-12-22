@@ -170,8 +170,8 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expectAccountLine(view, DUPONT, "20’000", "-5’000", "−25’000");
-    expect(inkOf(view.getByText("-5’000"))).toBe(
+    expectAccountLine(view, DUPONT, "20’000", "−5’000", "−25’000");
+    expect(inkOf(view.getByText("−5’000"))).toBe(
       FINANCIAL_COLORS.light.overBudget,
     );
   });
@@ -503,3 +503,26 @@ describe("the optional secondary choice of the confirmation sheet (PUL-390)", ()
     expect(view.queryByText("Archiver plutôt")).toBeNull();
   });
 });
+
+it.each([
+  [1000, 1500, "ok"],
+  [1000, 200, "over"],
+  [1000, 1000, "neutral"],
+] as const)(
+  "draws the way the figure goes from %d to %d, whatever the tone it is given",
+  async (before, after, trend) => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible de mai"
+          tone="neutral"
+          currency="CHF"
+          before={before}
+          after={after}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByTestId(`icon-${TREND_ICONS[trend]}`)).toBeTruthy();
+  },
+);

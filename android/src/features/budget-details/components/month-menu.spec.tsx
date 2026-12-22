@@ -1,4 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
+import { MD3LightTheme } from "react-native-paper";
 
 import { MonthMenu } from "./month-menu";
 
@@ -145,4 +147,13 @@ it("keeps « Supprimer ce mois » disabled, with its reason, when the month cann
   expect(entry).toBeDisabled();
   await fireEvent.press(entry);
   expect(handlers.onDelete).not.toHaveBeenCalled();
+});
+
+it("greys the title of « Supprimer ce mois » with its reason", async () => {
+  const { view } = await open({ canDelete: false });
+  const title = view.getByText("budgets.detail.deleteMonth.action");
+
+  expect(StyleSheet.flatten(title.props.style).color).toBe(
+    MD3LightTheme.colors.onSurfaceDisabled,
+  );
 });
