@@ -1,6 +1,8 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { translate } from "@/core/i18n/i18n";
+
 import { useOnboardingStore } from "../onboarding-store";
 import { PinSetupStep } from "./pin-setup-step";
 
@@ -87,6 +89,7 @@ it("starts over without creating the budget when the code cannot be set", async 
   await type(view, "1234");
 
   await waitFor(() => expect(view.getByText("vault.setup.title")).toBeTruthy());
+  expect(view.getByText(translate("vault.error"))).toBeTruthy();
   expect(mockSubmit).not.toHaveBeenCalled();
   expect(useOnboardingStore.getState().hasCompletedPinSetup).toBe(false);
 });
