@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Keyboard, StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import SignInScreen from "@/app/(auth)/sign-in";
@@ -16,10 +16,10 @@ jest.mock("@/core/ui/keyboard-inset", () => ({
   useKeyboardHeight: () => mockKeyboardHeight,
 }));
 let mockIsFocused = true;
+const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useIsFocused: () => mockIsFocused,
-  Link: ({ children }: { children: React.ReactNode }) => children,
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
@@ -94,11 +94,20 @@ it("stays still behind « Mot de passe oublié », whose keyboard is not its own
 
 it("stays still behind « Mot de passe oublié » opened from a field of its own", async () => {
   const view = await render(page());
+  const dismiss = jest.spyOn(Keyboard, "dismiss");
   await fireEvent(view.getByTestId("sign-in-email"), "focus");
+  await fireEvent.press(view.getByText("auth.signIn.forgotPassword"));
+  // Without the caret taken away, the field would not say it is tapped again.
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(mockPush).toHaveBeenCalledWith("/forgot-password");
+
   mockIsFocused = false;
   mockKeyboardHeight = 300;
   await view.rerender(page());
+  expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
 
+  mockIsFocused = true;
+  await view.rerender(page());
   expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
 });
 

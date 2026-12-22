@@ -123,13 +123,17 @@ export default function GoalDetailScreen() {
     return (
       <View
         style={[styles.screen, { backgroundColor: theme.colors.background }]}
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={t("common.loading")}
       >
         {pendingBar}
         <View style={styles.hero}>
-          <View style={[styles.bone, { backgroundColor: hero.tile }]} />
+          {/* Not on the page itself: its label outlived the loading, and
+              TalkBack read the whole page as « Chargement… ». */}
+          <View
+            style={[styles.bone, { backgroundColor: hero.tile }]}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={t("common.loading")}
+          />
         </View>
       </View>
     );

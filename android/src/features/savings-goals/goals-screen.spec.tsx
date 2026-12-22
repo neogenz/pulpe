@@ -1,10 +1,12 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { SavingsGoal } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import GoalsScreen from "@/app/(main)/(tabs)/(goals)/goals";
+import { queryClient } from "@/core/query/query-client";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { pulpeLightTheme } from "@/core/ui/theme";
 
@@ -15,8 +17,14 @@ const mockGoals = {
   refetch: jest.fn(async () => undefined),
 };
 const mockProgress: Record<string, unknown> = {};
+let mockHasProgressFailed = false;
 let mockHasSeenIntro = true;
 
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ fontScale: mockFontScale, width: 411, height: 914 }),
+}));
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), setParams: jest.fn() },
   useFocusEffect: jest.fn(),
@@ -41,7 +49,11 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
 }));
 jest.mock("@/features/savings-goals/goals-queries", () => ({
   useSavingsGoals: () => mockGoals,
-  useSavingsGoalsProgress: () => mockProgress,
+  goalKeys: { all: ["savings-goals"] },
+  useSavingsGoalsProgress: () => ({
+    byGoalId: mockProgress,
+    hasFailed: mockHasProgressFailed,
+  }),
 }));
 jest.mock("@/features/savings-goals/goals-intro-gate", () => ({
   hasSeenGoalsIntro: () => mockHasSeenIntro,
@@ -69,9 +81,11 @@ function renderScreen() {
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <PaperProvider theme={pulpeLightTheme}>
-        <GoalsScreen />
-      </PaperProvider>
+      <QueryClientProvider client={queryClient}>
+        <PaperProvider theme={pulpeLightTheme}>
+          <GoalsScreen />
+        </PaperProvider>
+      </QueryClientProvider>
     </SafeAreaProvider>,
   );
 }
@@ -82,6 +96,8 @@ beforeEach(() => {
   mockGoals.data = [];
   mockGoals.isPending = false;
   mockHasSeenIntro = true;
+  mockHasProgressFailed = false;
+  mockFontScale = 1;
   for (const key of Object.keys(mockProgress)) delete mockProgress[key];
 });
 
@@ -133,6 +149,48 @@ it("announces no total while one goal is still being read", async () => {
   // The line keeps its height for the total to come.
   expect(view.getByTestId("highlighted-sentence").props.children).toBe(" ");
 });
+
+it("reads the progressions again too when the page is pulled", async () => {
+  const invalidate = jest
+    .spyOn(queryClient, "invalidateQueries")
+    .mockResolvedValue();
+  mockGoals.data = [goal("a", "ACTIVE")];
+  const view = await renderScreen();
+  const scroll = view.getByTestId("goals-scroll");
+
+  await act(async () => scroll.props.refreshControl.props.onRefresh());
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["savings-goals"] });
+});
+
+it("says a progression could not be read, and tries again", async () => {
+  const invalidate = jest
+    .spyOn(queryClient, "invalidateQueries")
+    .mockResolvedValue();
+  mockGoals.data = [goal("a", "ACTIVE")];
+  mockHasProgressFailed = true;
+  const view = await renderScreen();
+
+  expect(view.getByRole("alert")).toBeTruthy();
+  expect(view.queryByTestId("highlighted-sentence")).toBeNull();
+  await fireEvent.press(view.getByText("common.retry"));
+
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["savings-goals"] });
+});
+
+it.each([
+  [1, "50%" as const],
+  [2, "100%" as const],
+])(
+  "gives each tile the width its name needs (text %s times)",
+  async (fontScale, width) => {
+    mockFontScale = fontScale;
+    mockGoals.data = [goal("a", "ACTIVE")];
+    const view = await renderScreen();
+
+    expect(view.getByTestId("goal-row-a").parent).toHaveStyle({ width });
+  },
+);
 
 it("draws active goals as tiles and the others as rows that open them", async () => {
   mockGoals.data = [goal("a", "ACTIVE"), goal("p", "PAUSED")];

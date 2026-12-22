@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { RADIUS, SCREEN_PADDING, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -24,6 +25,8 @@ const BAR_HEIGHT = {
 export function HomeHeroSkeleton() {
   const hero = useHeroColors();
   const { t } = useTranslation();
+  // The pace sentence is all figures: hidden amounts leave it out.
+  const hasTail = !useAmountVisibility((state) => state.areAmountsHidden);
   const tone = { backgroundColor: hero.tile };
 
   return (
@@ -37,7 +40,7 @@ export function HomeHeroSkeleton() {
       <View style={[styles.bar, styles.amount, tone]} />
       <View style={[styles.bar, styles.caption, tone]} />
       <View style={[styles.bar, styles.verdict, tone]} />
-      <View style={[styles.bar, styles.tail, tone]} />
+      {hasTail && <View style={[styles.bar, styles.tail, tone]} />}
       <View style={[styles.bar, styles.chart, tone]} />
     </View>
   );

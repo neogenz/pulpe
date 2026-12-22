@@ -18,6 +18,7 @@ import {
   formatDayMonthShort,
   formatMonthLabel,
   formatMonthName,
+  formatMonthYearShort,
   parseIsoDate,
 } from "@/core/ui/date-format";
 
@@ -274,6 +275,24 @@ function rangeName(
   );
 }
 
+/**
+ * « Planifier déc. 2026 à mai 2027 »: over two years the full names are wider
+ * than the button of a narrow phone, and the last month was cut.
+ */
+function planButtonTitle(months: SavingsGoalPlanMonth[], words: Words): string {
+  const { t, locale } = words;
+  const first = months[0];
+  const last = months[months.length - 1];
+  const range =
+    first.year === last.year
+      ? rangeTitle(months, false, words)
+      : t("goals.detail.range.to", {
+          first: formatMonthYearShort(first.month, first.year, locale),
+          last: formatMonthYearShort(last.month, last.year, locale),
+        });
+  return t("goals.detail.plan.plan", { range });
+}
+
 /** A month the repair can write a linked forecast into. */
 function isRepairable(month: SavingsGoalPlanMonth): boolean {
   return month.hasBudget === true && month.isProvisionable === true;
@@ -308,9 +327,7 @@ export function repairTitle(
   if (!isSameYearPair && !isContiguous) {
     return words.t("goals.detail.plan.planCount", { count: repairable.length });
   }
-  return words.t("goals.detail.plan.plan", {
-    range: rangeTitle(repairable, false, words),
-  });
+  return planButtonTitle(repairable, words);
 }
 
 export interface MonthRun {
@@ -474,11 +491,7 @@ export function pastTotal(runs: MonthRun[]): number | null {
 
 export function planTitle(runs: MonthRun[], words: Words): string | null {
   const empty = runs.find((run) => run.kind === "empty");
-  return empty === undefined
-    ? null
-    : words.t("goals.detail.plan.plan", {
-        range: rangeTitle(empty.months, false, words),
-      });
+  return empty === undefined ? null : planButtonTitle(empty.months, words);
 }
 
 export type UpcomingItem =

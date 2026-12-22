@@ -1,6 +1,6 @@
-import { Link, useIsFocused, useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Linking, StyleSheet, Text, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { authLoginSchema } from "pulpe-shared";
@@ -104,6 +104,13 @@ export default function SignInScreen() {
       password,
     });
     if (error) throw error;
+  }
+
+  function openForgotPassword() {
+    // A field that keeps the caret announces no focus when it is tapped again.
+    Keyboard.dismiss();
+    setHasTakenFocus(false);
+    router.push("/forgot-password");
   }
 
   const isBusy = pending !== null;
@@ -210,11 +217,14 @@ export default function SignInScreen() {
                   <EntryError>{refusal.message}</EntryError>
                 )}
                 <View style={styles.forgot}>
-                  <Link href="/forgot-password" asChild>
-                    <ActionButton variant="text" size="small" disabled={isBusy}>
-                      {t("auth.signIn.forgotPassword")}
-                    </ActionButton>
-                  </Link>
+                  <ActionButton
+                    variant="text"
+                    size="small"
+                    disabled={isBusy}
+                    onPress={openForgotPassword}
+                  >
+                    {t("auth.signIn.forgotPassword")}
+                  </ActionButton>
                 </View>
               </View>
 

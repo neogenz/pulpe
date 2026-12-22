@@ -95,7 +95,7 @@ export function GoalThisMonth({
           <ActionButton
             variant="primary"
             onPress={plan.onPress}
-            // « Planifier décembre 2026 à mai 2027 » must keep its last month.
+            // On a narrow phone the longest ranges keep their last month up to here.
             maxFontSizeMultiplier={1.1}
           >
             {plan.title}

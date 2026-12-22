@@ -39,3 +39,13 @@ it("has no arrow on a screen that cannot go back", async () => {
 
   expect(view.queryByLabelText("Go back")).toBeNull();
 });
+
+it("stops growing before the bar, whose height is fixed, cuts its caption", async () => {
+  const view = await renderBar(
+    <NavTitle title="Novembre" caption="25 oct. au 24 nov." />,
+  );
+
+  for (const text of ["Novembre", "25 oct. au 24 nov."]) {
+    expect(view.getByText(text).props.maxFontSizeMultiplier).toBe(1.3);
+  }
+});

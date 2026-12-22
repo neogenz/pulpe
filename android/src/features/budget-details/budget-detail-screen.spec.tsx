@@ -1130,6 +1130,21 @@ describe("the month's sections", () => {
     },
   );
 
+  it("names an old month's source before the list has come down to it", async () => {
+    monthWith(340);
+    mockPeriodsByYear.set(2026, [
+      { id: "budget-0", month: 7, year: 2026 },
+      { id: "budget-1", month: 8, year: 2026 },
+    ]);
+    mockBudgetList = [{ id: "recent", month: 12, year: 2029 }];
+    await render(<BudgetDetailScreen />);
+
+    expect(mockTranslate).toHaveBeenCalledWith(
+      "budgets.detail.rollover.title",
+      { month: "2026-7" },
+    );
+  });
+
   it("names no month while the budget it comes from is not known", async () => {
     monthWith(340);
     mockBudgetList = null;

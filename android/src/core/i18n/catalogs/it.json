@@ -690,7 +690,7 @@
         "explain": "Scegli tu l'importo. Nulla cambia finché non confermi."
       },
       "range": {
-        "to": "Da %{first} a %{last}",
+        "to": "%{first} - %{last}",
         "and": "%{first} e %{last}"
       },
       "run": {

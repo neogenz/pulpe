@@ -11,6 +11,9 @@ import {
   TOUCH_BOX,
 } from "@/core/ui/theme";
 
+/** The bar keeps its height: past this size its second line would be cut. */
+const MAX_FONT_SCALE = 1.3;
+
 interface NavTitleProps {
   title: string;
   /** One quiet line under the title: a month's period, a goal's target. */
@@ -69,6 +72,7 @@ export function NavTitle({
             <Text
               accessibilityRole="header"
               numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               style={[
                 BRAND_TYPE.barTitle,
                 { color: theme.colors.onBackground },
@@ -80,6 +84,7 @@ export function NavTitle({
               <Text
                 variant="bodySmall"
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 style={{ color: theme.colors.onSurfaceVariant }}
               >
                 {caption}

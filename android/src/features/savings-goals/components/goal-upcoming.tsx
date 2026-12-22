@@ -1,6 +1,6 @@
 import type { SupportedCurrency } from "pulpe-shared";
-import { View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { useWindowDimensions, View } from "react-native";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
@@ -9,7 +9,7 @@ import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { StateChip } from "@/core/ui/state-chip";
-import { SPACING } from "@/core/ui/theme";
+import { ACCESSIBLE_FONT_SCALE, SPACING } from "@/core/ui/theme";
 
 import type { UpcomingItem } from "../goal-presentation";
 import { GoalWithdrawalRow } from "./goal-withdrawal-row";
@@ -46,7 +46,18 @@ export function GoalUpcoming({
   const theme = useTheme();
   const { t } = useTranslation();
 
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+
   if (items.length === 0 && !hasWithdrawalsFailed) return null;
+
+  const figureOf = (amount: number | null) =>
+    amount === null ? (
+      <StateChip tint={theme.colors.onSurfaceVariant}>
+        {t("goals.detail.nothingPlanned")}
+      </StateChip>
+    ) : (
+      <Amount size="row">{formatAmount(amount, currency)}</Amount>
+    );
 
   return (
     <View style={{ gap: SPACING.sm }} testID={testID}>
@@ -61,20 +72,26 @@ export function GoalUpcoming({
               <LedgerRow
                 key={item.id}
                 title={item.run.title}
-                subtitle={item.run.subtitle}
-                hasChevron={onOpenRun !== undefined && item.run.amount !== null}
-                onPress={item.run.amount === null ? undefined : onOpenRun}
-                trailing={
-                  item.run.amount === null ? (
-                    <StateChip tint={theme.colors.onSurfaceVariant}>
-                      {t("goals.detail.nothingPlanned")}
-                    </StateChip>
+                // « Janvier 2027 à février 2028 » must keep its last month.
+                wrapsTitle
+                subtitle={
+                  stacks ? (
+                    <>
+                      <Text
+                        variant="bodyMedium"
+                        style={{ color: theme.colors.onSurfaceVariant }}
+                      >
+                        {item.run.subtitle}
+                      </Text>
+                      {figureOf(item.run.amount)}
+                    </>
                   ) : (
-                    <Amount size="row">
-                      {formatAmount(item.run.amount, currency)}
-                    </Amount>
+                    item.run.subtitle
                   )
                 }
+                hasChevron={onOpenRun !== undefined && item.run.amount !== null}
+                onPress={item.run.amount === null ? undefined : onOpenRun}
+                trailing={stacks ? undefined : figureOf(item.run.amount)}
               />
             ) : (
               <GoalWithdrawalRow

@@ -193,7 +193,10 @@ export function GoalGenerationStopSheet({
           {...impactBlockFor(
             impact,
             impact.tone === "neutral"
-              ? t("budgets.impact.neutral")
+              ? // The first month alone is known: the later ones may gain.
+                t(elidedKey("budgets.plan.impactTitle", firstMonthName), {
+                  month: firstMonthName,
+                })
               : t(elidedKey("goals.stop.impactTitle", firstMonthName), {
                   month: firstMonthName,
                 }),

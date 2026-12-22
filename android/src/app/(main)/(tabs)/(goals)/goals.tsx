@@ -4,8 +4,15 @@ import type {
   SavingsGoalStatus,
   SupportedCurrency,
 } from "pulpe-shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { ActivityIndicator, FAB, useTheme } from "react-native-paper";
 
 import { usePushOnce } from "@/core/navigation/push-once";
@@ -17,9 +24,15 @@ import { SectionHeader } from "@/core/ui/section-header";
 import { StateChip } from "@/core/ui/state-chip";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatAmount } from "@/core/ui/amount-format";
+import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { TabHeader } from "@/core/ui/tab-header";
-import { BRAND_TYPE, FAB_CLEARANCE, SPACING } from "@/core/ui/theme";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  FAB_CLEARANCE,
+  SPACING,
+} from "@/core/ui/theme";
 import { EmptyCard } from "@/core/ui/empty-card";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { HighlightedSentence } from "@/core/ui/text-highlight";
@@ -37,6 +50,7 @@ import {
   NewGoalTile,
 } from "@/features/savings-goals/components/goal-tile";
 import {
+  goalKeys,
   useSavingsGoals,
   useSavingsGoalsProgress,
 } from "@/features/savings-goals/goals-queries";
@@ -50,12 +64,18 @@ export default function GoalsScreen() {
   const theme = useTheme();
   const hero = useHeroColors();
   const push = usePushOnce();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const fab = useFabOnScroll();
+  const hasLargeText = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
   const settings = useUserSettings();
   const goals = useSavingsGoals();
-  const progressById = useSavingsGoalsProgress(goals.data ?? []);
-  const pull = usePullToRefresh(() => goals.refetch());
+  const { byGoalId: progressById, hasFailed: hasProgressFailed } =
+    useSavingsGoalsProgress(goals.data ?? []);
+  // The progressions too: the total and the tiles read them, not the list.
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: goalKeys.all });
+  const pull = usePullToRefresh(refresh);
   // Read once, at mount: the flag is written the moment the intro is answered,
   // and re-reading it mid-render would make the intro vanish under the user.
   const [isIntroVisible, setIntroVisible] = useState(
@@ -137,6 +157,8 @@ export default function GoalsScreen() {
   const total = progresses.every((progress) => progress !== undefined)
     ? progresses.reduce((sum, progress) => sum + progress.confirmed, 0)
     : null;
+  // Two columns of large text would break a goal's name mid-word.
+  const tileSlot = hasLargeText ? styles.wideSlot : styles.tileSlot;
   const open = (goal: SavingsGoal) => push(`/goal/${goal.id}`);
 
   return (
@@ -159,25 +181,30 @@ export default function GoalsScreen() {
         </ScrollView>
       ) : (
         <ScrollView
+          testID="goals-scroll"
           contentContainerStyle={styles.content}
           {...fab.scrollProps}
           refreshControl={<RefreshControl {...pull} />}
         >
-          <HighlightedSentence
-            style={{ ...styles.total, color: hero.support }}
-            markStyle={{ ...styles.totalMark, color: hero.ink }}
-          >
-            {total === null
-              ? BLANK_LINE
-              : t("goals.list.totalSet", {
-                  amount: formatAmount(total, currency),
-                })}
-          </HighlightedSentence>
+          {hasProgressFailed ? (
+            <InlineQueryError onRetry={() => void refresh()} />
+          ) : (
+            <HighlightedSentence
+              style={{ ...styles.total, color: hero.support }}
+              markStyle={{ ...styles.totalMark, color: hero.ink }}
+            >
+              {total === null
+                ? BLANK_LINE
+                : t("goals.list.totalSet", {
+                    amount: formatAmount(total, currency),
+                  })}
+            </HighlightedSentence>
+          )}
           <View style={styles.section}>
             <SectionHeader title={t("goals.list.sections.ACTIVE")} />
             <View style={styles.tiles}>
               {activeGoals.map((goal) => (
-                <View key={goal.id} style={styles.tileSlot}>
+                <View key={goal.id} style={tileSlot}>
                   <GoalTile
                     goal={goal}
                     progress={progressById[goal.id]}
@@ -186,7 +213,7 @@ export default function GoalsScreen() {
                   />
                 </View>
               ))}
-              <View style={styles.tileSlot}>
+              <View style={tileSlot}>
                 <NewGoalTile onPress={() => create()} />
               </View>
             </View>
@@ -332,5 +359,6 @@ const styles = StyleSheet.create({
     marginHorizontal: -HALF_GUTTER,
   },
   tileSlot: { width: "50%", padding: HALF_GUTTER },
+  wideSlot: { width: "100%", padding: HALF_GUTTER },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

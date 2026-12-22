@@ -4,6 +4,11 @@ import type { SavingsGoalPlanMonth } from "pulpe-shared";
 import type { MonthRun, UpcomingItem } from "../goal-presentation";
 import { GoalUpcoming } from "./goal-upcoming";
 
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ fontScale: mockFontScale, width: 411, height: 914 }),
+}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
@@ -33,6 +38,10 @@ const props = {
   hasWithdrawalsFailed: false,
   onRetry: jest.fn(),
 };
+
+beforeEach(() => {
+  mockFontScale = 1;
+});
 
 it("shows the total beside the title and a chevron on a run that opens", async () => {
   const onOpenRun = jest.fn();
@@ -64,4 +73,34 @@ it("leaves a run that holds no amount without a press", async () => {
 
   fireEvent.press(view.getByText("Juillet à octobre"));
   expect(onOpenRun).not.toHaveBeenCalled();
+});
+
+it("never cuts the last month of a range", async () => {
+  const view = await render(
+    <GoalUpcoming
+      {...props}
+      total={null}
+      items={[item("b", run("Janvier 2027 à février 2028", null))]}
+    />,
+  );
+
+  expect(
+    view.getByText("Janvier 2027 à février 2028").props.numberOfLines,
+  ).toBeUndefined();
+});
+
+it("puts the state under the month in large text, where side by side cut both", async () => {
+  mockFontScale = 2;
+  const view = await render(
+    <GoalUpcoming
+      {...props}
+      total={null}
+      items={[item("b", run("Janvier à décembre 2027", null))]}
+    />,
+  );
+  const month = view.getByText("Janvier à décembre 2027");
+
+  expect(month.parent).toContainElement(
+    view.getByText("goals.detail.nothingPlanned"),
+  );
 });

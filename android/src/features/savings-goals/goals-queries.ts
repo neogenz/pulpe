@@ -75,7 +75,13 @@ export function useSavingsGoalsProgress(goals: SavingsGoal[]) {
       results.forEach((result, index) => {
         if (result.data !== undefined) byGoalId[goals[index].id] = result.data;
       });
-      return byGoalId;
+      return {
+        byGoalId,
+        // A re-read that fails keeps the amounts already known.
+        hasFailed: results.some(
+          (result) => result.isError && result.data === undefined,
+        ),
+      };
     },
   });
 }

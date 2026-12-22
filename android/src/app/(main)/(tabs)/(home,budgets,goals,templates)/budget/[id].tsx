@@ -599,7 +599,12 @@ export default function BudgetDetailScreen() {
   const totals = sectionTotals(metrics);
 
   const rollover = budget.rollover ?? 0;
-  const source = reportSource(budget, allBudgets.data ?? []);
+  // The list comes by pages, newest first: an old month may not be in it yet.
+  const source =
+    reportSource(
+      budget,
+      months.filter((month) => month.id === budget.previousBudgetId),
+    ) ?? reportSource(budget, allBudgets.data ?? []);
   const sourceMonthName =
     source === null ? null : formatMonthName(source.month, source.year, locale);
   const hasRolloverRow =

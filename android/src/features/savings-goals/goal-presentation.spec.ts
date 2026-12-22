@@ -5,6 +5,8 @@ import type {
   SavingsGoalWithdrawal,
 } from "pulpe-shared";
 
+import { translateForLocale } from "@/core/i18n/i18n";
+
 import {
   futureLineRuns,
   goalHistory,
@@ -56,6 +58,30 @@ describe("repairTitle", () => {
     expect(repairTitle(months, words)).toBe(
       "goals.detail.plan.plan:goals.detail.range.to:mars|mai",
     );
+  });
+
+  it("shortens the months of a range over two years, too long for the button", () => {
+    const months = [
+      month({ month: 12, year: 2026 }),
+      month({ month: 1 }),
+      month({ month: 2 }),
+    ];
+
+    expect(repairTitle(months, words)).toBe(
+      "goals.detail.plan.plan:goals.detail.range.to:déc. 2026|févr. 2027",
+    );
+  });
+
+  it("reads the same in Italian at the start of a title and after the verb", () => {
+    const italian: Words = {
+      locale: "it",
+      currency: "CHF",
+      t: (key, options) => translateForLocale("it", key, options),
+    };
+    const months = [9, 10, 11].map((index) => month({ month: index }));
+
+    expect(repairTitle(months, italian)).toBe("Pianifica settembre - novembre");
+    expect(monthRuns(months, italian)[0].title).toBe("Settembre - novembre");
   });
 
   it("counts the months when they have a gap", () => {

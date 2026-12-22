@@ -466,6 +466,21 @@ describe("a saving without a prévision", () => {
     ).toEqual({ totalRealized: 300, isComplete: false });
   });
 
+  it("never makes up for the transfer another goal still waits for", () => {
+    const retirement = line({
+      id: "retirement",
+      kind: "saving",
+      amount: 200,
+      checkedAt: null,
+    });
+    const more = freeSaving({ budgetLineId: "savings", amount: 500 });
+
+    expect(viewModelOf([planned, retirement], [more]).savings).toEqual({
+      totalRealized: 500,
+      isComplete: false,
+    });
+  });
+
   it("adds to what the month put aside", () => {
     expect(viewModelOf([planned], [freeSaving()]).savings).toEqual({
       totalRealized: 500,

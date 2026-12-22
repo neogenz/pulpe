@@ -404,15 +404,18 @@ function summarizeSavings(
   );
   const totalPlanned = savingLines.reduce((sum, line) => sum + line.amount, 0);
   const totalRealized = realizedSavingsOf(budgetLines, transactions);
-  // The free savings are put aside too, but they leave the planned transfers to make.
-  const plannedRealized = BudgetFormulas.calculateRealizedSavings(
-    budgetLines,
-    transactions,
-  );
 
   return {
     totalRealized,
-    isComplete: totalPlanned > 0 && plannedRealized >= totalPlanned,
+    // One by one: neither a free saving nor more put into one goal makes the
+    // transfer another still waits for.
+    isComplete:
+      totalPlanned > 0 &&
+      savingLines.every(
+        (line) =>
+          BudgetFormulas.calculateRealizedSavings([line], transactions) >=
+          line.amount,
+      ),
   };
 }
 

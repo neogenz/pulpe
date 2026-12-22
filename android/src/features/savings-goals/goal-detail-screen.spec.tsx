@@ -593,3 +593,12 @@ describe("a goal whose months hold no forecast", () => {
     expect(screen.getByText(/^goals\.recap\.confirm/)).toBeTruthy();
   });
 });
+
+it("announces the loading without taking the whole page for it", async () => {
+  jest.mocked(api.get).mockReturnValue(new Promise(() => undefined));
+  queryClient.clear();
+  await open();
+
+  const loading = screen.getByLabelText("common.loading");
+  expect(loading).not.toContainElement(screen.getByLabelText("common.back"));
+});

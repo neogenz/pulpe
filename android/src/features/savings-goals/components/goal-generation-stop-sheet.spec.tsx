@@ -35,7 +35,7 @@ const lines = [8, 9, 10].map((month) => ({
   amount: 500,
 }));
 
-it("still says the savings stay when taking them out gives nothing back", async () => {
+it("speaks for the first month alone when taking them out gives nothing back to it", async () => {
   setLocale("fr");
   mockAvailable.mockReturnValueOnce({
     before: 1000,
@@ -59,7 +59,7 @@ it("still says the savings stay when taking them out gives nothing back", async 
     </PaperProvider>,
   );
 
-  expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
+  expect(view.getByText("Ton disponible d'août ne change pas")).toBeTruthy();
   expect(view.getByText(/^Les 3’200 déjà épargnés/)).toBeTruthy();
   expect(view.queryByText(/^Si tu retires/)).toBeNull();
   expect(view.queryByText(/1’000/)).toBeNull();
