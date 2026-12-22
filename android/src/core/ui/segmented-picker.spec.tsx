@@ -110,6 +110,19 @@ it.each(
   },
 );
 
+it("keeps years side by side at a large text size", async () => {
+  mockFontScale = Math.fround(1.3);
+  const view = await render(
+    <SegmentedPicker
+      value="2026"
+      onValueChange={jest.fn()}
+      accessibilityLabel="year"
+      buttons={["2026", "2027"].map((year) => ({ value: year, label: year }))}
+    />,
+  );
+  expect(view.getByLabelText("year")).toHaveStyle({ flexDirection: "row" });
+});
+
 it("checks the chosen option only, out of the screen reader's reach", async () => {
   mockFontScale = 1;
   const picker = (value: string) => (

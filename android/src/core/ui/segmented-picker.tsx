@@ -30,11 +30,17 @@ interface SegmentedPickerProps<T extends string> {
 // threshold sits below 1.3 because Android hands that size over as the float 1.2999999…
 const STACKED_FONT_SCALE = 1.25;
 
+// « 2026 » or « CHF »: up to three of them share a line at any text size, and stacking the years
+// pushed the current month out of the budget list's first screen.
+const SHORT_LABEL_LENGTH = 4;
+const MAX_SHORT_SEGMENTS = 3;
+
 /**
  * A choice among two or three, on the V2 board: a recessed capsule track and a
  * white capsule under the one in force — `SegmentedPicker` on iOS. Takes the
  * props of Paper's `SegmentedButtons`, which it replaces. At large font sizes the
- * segments stack, one per line as on iOS, so a label is never cut mid-word.
+ * segments stack, one per line as on iOS, so a label is never cut mid-word; a few
+ * short labels stay side by side.
  */
 export function SegmentedPicker<T extends string>({
   value,
@@ -45,7 +51,10 @@ export function SegmentedPicker<T extends string>({
   const theme = useTheme();
   const v2 = useV2Colors();
   const fontScale = useWindowDimensions().fontScale;
-  const isStacked = fontScale >= STACKED_FONT_SCALE;
+  const fitsOneLine =
+    buttons.length <= MAX_SHORT_SEGMENTS &&
+    buttons.every(({ label }) => label.length <= SHORT_LABEL_LENGTH);
+  const isStacked = fontScale >= STACKED_FONT_SCALE && !fitsOneLine;
   // The check grows with the text, as the iOS symbol does.
   const checkSize = Math.round(ICON_SIZE.sm * fontScale);
 
