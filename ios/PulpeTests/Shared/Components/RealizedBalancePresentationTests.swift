@@ -6,7 +6,8 @@ import Testing
 struct RealizedBalancePresentationTests {
     /// Income 5'000, spending 3'000 and savings 500 planned, 100 carried over.
     private func presentation(
-        income: Decimal, expenses: Decimal, savings: Decimal, checked: Int = 3
+        income: Decimal, expenses: Decimal, savings: Decimal, checked: Int = 3,
+        locale: Locale = AppLocale.currentUILocale
     ) -> RealizedBalancePresentation {
         RealizedBalancePresentation(
             metrics: .init(
@@ -16,7 +17,8 @@ struct RealizedBalancePresentationTests {
             realizedMetrics: .init(
                 realizedIncome: income, realizedExpenses: expenses, realizedBalance: 100 + income - expenses,
                 checkedItemsCount: checked, totalItemsCount: 10, checkedSavingsAmount: savings
-            )
+            ),
+            locale: locale
         )
     }
 
@@ -32,10 +34,9 @@ struct RealizedBalancePresentationTests {
 
     /// Months to come are « In arrivo » in Italian: said of money, it reads as money coming in.
     @Test(arguments: [("de", "Geht noch ab"), ("en", "To go out"), ("it", "In uscita")])
-    func moneyStillToGoOut_neverReadsAsMoneyComingIn(language: String, expected: String) throws {
-        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
-        let bundle = try #require(Bundle(path: path))
-        #expect(bundle.localizedString(forKey: "realizedBalance.toGoOut", value: nil, table: nil) == expected)
+    func moneyStillToGoOut_neverReadsAsMoneyComingIn(language: String, expected: String) {
+        let rows = presentation(income: 5000, expenses: 1200, savings: 200, locale: Locale(identifier: language)).rows
+        #expect(rows.last?.title == expected)
     }
 
     @Test("the count agrees with one item and with none")

@@ -5,6 +5,7 @@ import Foundation
 struct RealizedBalancePresentation {
     let metrics: BudgetFormulas.Metrics
     let realizedMetrics: BudgetFormulas.RealizedMetrics
+    var locale = AppLocale.currentUILocale
 
     struct Row: Equatable {
         let title: String
@@ -23,20 +24,21 @@ struct RealizedBalancePresentation {
         let outgoing = realizedMetrics.realizedBalance + incoming - metrics.remaining
 
         var rows = [Row(
-            title: AppLocale.string("Pointé"),
+            title: AppLocale.string("Pointé", locale: locale),
             caption: realizedMetrics.totalItemsCount == 0 ? nil :
-                "\(AppLocale.string("\(checked) pointées")), \(AppLocale.string("\(unchecked) à pointer"))",
+                AppLocale.string("\(checked) pointées", locale: locale) + ", "
+                    + AppLocale.string("\(unchecked) à pointer", locale: locale),
             amount: realizedMetrics.realizedBalance
         )]
         if incoming.rounded(2) > 0 {
-            rows.append(Row(title: AppLocale.string("À recevoir"), amount: incoming))
+            rows.append(Row(title: AppLocale.string("À recevoir", locale: locale), amount: incoming))
         }
         if outgoing.rounded(2) > 0 {
             rows.append(Row(
-                title: AppLocale.string("realizedBalance.toGoOut"),
+                title: AppLocale.string("realizedBalance.toGoOut", locale: locale),
                 // More income than planned is part of this gap, and is neither.
                 caption: realizedMetrics.realizedIncome <= metrics.totalIncome
-                    ? AppLocale.string("Dépenses et épargne") : nil,
+                    ? AppLocale.string("Dépenses et épargne", locale: locale) : nil,
                 amount: -outgoing
             ))
         }

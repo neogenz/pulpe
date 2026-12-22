@@ -124,6 +124,9 @@ final class TwoPanesUITests: XCTestCase {
         let skeleton = app.descendants(matching: .any)["homeSkeletonRoot"].firstMatch
         XCTAssertTrue(skeleton.waitForExistence(timeout: 15), app.debugDescription)
         attachScreenshot("two-panes-home-skeleton")
+        // Only the lists on the right scroll, past the pane that will hold the figure.
+        let lists = app.scrollViews["homeSkeletonRoot"].firstMatch
+        XCTAssertGreaterThan(lists.frame.minX, app.windows.firstMatch.frame.width / 3, app.debugDescription)
         XCTAssertFalse(app.navigationBars.staticTexts["Accueil"].exists, app.debugDescription)
     }
 

@@ -57,10 +57,7 @@ struct PinSetupView: View {
     }
 
     var body: some View {
-        PinFittingLayout(
-            regularHeight: onLogout == nil
-                ? DesignTokens.Numpad.setupRegularHeightWithoutLogout : DesignTokens.Numpad.regularHeight
-        ) { content($0) }
+        PinFittingLayout(regularHeight: regularHeight) { content($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Color.appBackground.ignoresSafeArea() }
             .sensoryFeedback(.error, trigger: viewModel.hapticError)
@@ -79,6 +76,10 @@ struct PinSetupView: View {
                     Task { await onComplete() }
                 }
             }
+    }
+
+    var regularHeight: CGFloat {
+        onLogout == nil ? DesignTokens.Numpad.setupRegularHeightWithoutLogout : DesignTokens.Numpad.regularHeight
     }
 
     // MARK: - Content

@@ -21,15 +21,32 @@ struct GoalListFactsTests {
     }
 
     private func progress(
-        isOverdue: Bool = false, suggestCompletion: Bool = false, months: [SavingsGoalPlanMonth] = []
+        isOverdue: Bool = false, suggestCompletion: Bool = false, confirmed: Decimal = 0,
+        months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
             goalId: "g1", status: .active, startDate: nil, targetAmount: 3000, targetDate: nil,
-            plannedCumulative: 0, plannedProjection: 0, confirmed: 0, initialAmount: 0, achievementPercent: 0,
+            plannedCumulative: 0, plannedProjection: 0, confirmed: confirmed, initialAmount: 0, achievementPercent: 0,
             monthsElapsed: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
             projected: nil, paceStatus: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0,
             originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
         )
+    }
+
+    @Test func theTotalWaitsForEveryGoal() {
+        let goals = ["a", "b"].map {
+            SavingsGoal(
+                id: $0, userId: nil, name: $0, targetAmount: 3000, targetDate: nil, status: .active,
+                createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            )
+        }
+        let read = ["a": progress(confirmed: 400), "b": progress(confirmed: 0)]
+        let total = { SavingsGoalsListView.savedTotal(of: goals, progressById: $0) }
+        #expect(total(read) == 400)
+        #expect(total(["a": progress(confirmed: 400)]) == nil)
+        #expect(total([:]) == nil)
+        // One left over from a goal since deleted.
+        #expect(total(read.merging(["gone": progress(confirmed: 900)]) { first, _ in first }) == 400)
     }
 
     @Test func aGoalNotInProgressWearsItsStateOnly() {

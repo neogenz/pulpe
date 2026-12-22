@@ -76,6 +76,17 @@ struct ShortAndNarrowScreenTests {
         #expect(height(shows: true) > 150)
     }
 
+    // MARK: - « Une idée ? Un souci ? »
+
+    @Test("Choosing a subject leaves the field below where it is", arguments: SuggestionCategory.allCases)
+    func suggestionChipsKeepTheirHeight(category: SuggestionCategory) {
+        func height(_ selection: SuggestionCategory?) -> CGFloat {
+            let width = 393 - 2 * DesignTokens.Spacing.xl
+            return size(SuggestionCategoryChips(selection: selection) { _ in }, width: width).height
+        }
+        #expect(height(category) == height(nil))
+    }
+
     // MARK: - PIN
 
     private var pinEntry: PinEntryView {
@@ -107,7 +118,8 @@ struct ShortAndNarrowScreenTests {
     @Test("At sign-up, without « Se déconnecter », the regular keys fit an 812pt iPhone")
     func pinSetupFitsAtSignUp() {
         let view = PinSetupView(onComplete: {}, onLogout: nil)
-        let height = DesignTokens.Numpad.setupRegularHeightWithoutLogout
+        let height = view.regularHeight
+        #expect(height < PinSetupView(onComplete: {}, onLogout: {}).regularHeight)
         #expect(size(view.content(.regular).environment(\.pinDensity, .regular), width: 375).height <= height)
         #expect(PinDensity(height: 728, regularHeight: height) == .regular)
     }

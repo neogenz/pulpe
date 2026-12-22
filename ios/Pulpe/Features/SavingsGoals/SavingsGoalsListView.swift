@@ -107,9 +107,29 @@ struct SavingsGoalsListView: View {
         PageHeader(title: AppLocale.string("Objectifs"))
     }
 
-    /// « 9’400 mis de côté »: what every goal holds, the tab's one highlighted figure.
+    /// The progressions are read after the list: a total missing one would be too low, and wrong.
+    nonisolated static func savedTotal(
+        of goals: [SavingsGoal], progressById: [String: SavingsGoalProgress]
+    ) -> Decimal? {
+        let saved = goals.compactMap { progressById[$0.id]?.confirmed }
+        return saved.count == goals.count ? saved.reduce(0, +) : nil
+    }
+
     private var totalLine: some View {
-        let total = store.progressById.values.reduce(Decimal.zero) { $0 + $1.confirmed }
+        Group {
+            if let total = Self.savedTotal(of: store.goals, progressById: store.progressById) {
+                totalText(total)
+            } else {
+                // Still: a progression that could not be read leaves nothing on its way.
+                SavingsGoalsTotalPlaceholder()
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.top, -DesignTokens.Spacing.md)
+    }
+
+    /// « 9’400 mis de côté »: what every goal holds, the tab's one highlighted figure.
+    private func totalText(_ total: Decimal) -> some View {
         let amount = total.asAmount(for: userSettingsStore.currency)
         return Text(highlighting: AppLocale.attributed("**\(amount)** mis de côté")) { figure in
             figure.font(PulpeTypography.subtitleFigure).foregroundStyle(Color.textPrimary)
@@ -120,8 +140,6 @@ struct SavingsGoalsListView: View {
         // goal's amount already wears the screen's one highlight.
         .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold", isActive: !amountsHidden && onSelect == nil))
         .sensitiveAmount()
-        .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.top, -DesignTokens.Spacing.md)
         .accessibilityIdentifier("savingsGoalsTotal")
     }
 
@@ -179,7 +197,10 @@ struct SavingsGoalsListView: View {
             .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
-        .refreshable { await store.forceRefresh() }
+        .refreshable {
+            await store.forceRefresh()
+            await store.refreshProgress()
+        }
         .accessibilityIdentifier("savingsGoalsListRoot")
     }
 

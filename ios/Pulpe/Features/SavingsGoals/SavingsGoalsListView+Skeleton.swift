@@ -8,7 +8,7 @@ struct SavingsGoalsListSkeletonView: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
                 PageHeader(title: AppLocale.string("Objectifs"))
                 Group {
-                    SkeletonLine(font: PulpeTypography.subtitleFigure, width: DesignTokens.Skeleton.longTextWidth)
+                    SavingsGoalsTotalPlaceholder()
                         .padding(.horizontal, DesignTokens.Spacing.xl)
                         .padding(.top, -DesignTokens.Spacing.md)
                     tiles.padding(.horizontal, DesignTokens.Spacing.lg)
@@ -38,6 +38,13 @@ struct SavingsGoalsListSkeletonView: View {
                 }
             }
         }
+    }
+}
+
+/// Where « 9’400 mis de côté » will be written.
+struct SavingsGoalsTotalPlaceholder: View {
+    var body: some View {
+        SkeletonLine(font: PulpeTypography.subtitleFigure, width: DesignTokens.Skeleton.longTextWidth)
     }
 }
 

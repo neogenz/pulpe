@@ -49,8 +49,8 @@ struct GoalGenerationStopSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
-    /// What removing gives back to the first month's disponible; `nil` until that month is read.
-    @State private var freed: Decimal?
+    /// The first month's disponible as it is and once the prévisions are gone; `nil` until it is read.
+    @State private var available: (before: Decimal, after: Decimal)?
     @State private var isApplying = false
     @State private var error: Error?
 
@@ -107,15 +107,15 @@ struct GoalGenerationStopSheet: View {
             }
         }
         .task {
-            guard case .status = context, let id = firstBudget?.id,
+            guard case .status = context, let id = firstBudgetId,
                   let details = try? await BudgetService.shared.getBudgetWithDetails(id: id) else { return }
-            freed = Self.freedAmount(removing: lines, from: details)
+            available = Self.available(in: details, removing: lines)
         }
     }
 
-    private var firstBudget: BudgetSparse? {
+    private var firstBudgetId: String? {
         guard let first = lines.first else { return nil }
-        return budgetListStore?.budgets.first { $0.month == first.month && $0.year == first.year }
+        return budgetListStore?.budgets.first { $0.month == first.month && $0.year == first.year }?.id
     }
 
     private var introduction: String {
@@ -179,7 +179,7 @@ struct GoalGenerationStopSheet: View {
     /// only: a moved deadline keeps the toolbar-free list and its own wording.
     @ViewBuilder
     private var removalImpact: some View {
-        if case .status = context, let first = lines.first, let before = firstBudget?.remaining, let freed {
+        if case .status = context, let first = lines.first, let available {
             let title = ReportWording.availableIfRemovedTitle(of: first.month)
             let note = savedAmount.map {
                 AppLocale.string("""
@@ -187,15 +187,17 @@ struct GoalGenerationStopSheet: View {
                     déjà épargnés restent de côté dans les deux cas.
                     """)
             }
-            if freed == 0 {
+            if available.after == available.before {
                 ImpactBlock(
-                    title: title, before: nil, after: before, currency: currency, note: note,
+                    title: title, before: nil, after: available.before, currency: currency, note: note,
                     afterCaption: AppLocale.string("inchangé")
                 )
             } else {
                 ImpactBlock(
                     title: title,
-                    impact: MovementImpact(before: before, after: before + freed, lineBefore: nil, lineAfter: nil),
+                    impact: MovementImpact(
+                        before: available.before, after: available.after, lineBefore: nil, lineAfter: nil
+                    ),
                     currency: currency,
                     tone: .neutral,
                     note: note
@@ -252,6 +254,16 @@ struct GoalGenerationStopSheet: View {
 }
 
 extension GoalGenerationStopSheet {
+    /// Both figures from the month just read: the list of budgets can be older than the last movement.
+    static func available(
+        in month: BudgetDetails, removing lines: [SavingsGoalFutureLine]
+    ) -> (before: Decimal, after: Decimal) {
+        let before = BudgetFormulas.calculateAllMetrics(
+            budgetLines: month.budgetLines, transactions: month.transactions, rollover: month.budget.rollover.orZero
+        ).remaining
+        return (before, before + freedAmount(removing: lines, from: month))
+    }
+
     /// A prévision costs max(prévu, Réels), and its Réels stay counted once it is gone. One on a
     /// separated account is not in the month's lines: it gives nothing back.
     static func freedAmount(removing lines: [SavingsGoalFutureLine], from month: BudgetDetails) -> Decimal {

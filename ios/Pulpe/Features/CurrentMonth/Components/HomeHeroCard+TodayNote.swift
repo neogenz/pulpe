@@ -81,11 +81,23 @@ extension HomeHeroCard {
         return min(DesignTokens.HomeChart.todayNoteLateRoomRatio, Double(1 - under / height))
     }
 
-    /// In the open Duo's pane the end date sits higher, over the home indicator: how much further
-    /// up « aujourd'hui » goes over a low dot so the two never touch.
+    /// The plot and its two dates, at the size they are written.
+    struct PeriodDates {
+        let plot: CGSize
+        /// A sideways notch pushes the start date in, not the curve.
+        var leadingInset: CGFloat = 0
+        let bottomInset: CGFloat
+        let start: CGSize
+        let end: CGSize
+    }
+
+    /// How much further up « aujourd'hui » goes over a low dot so that it never touches a date: the
+    /// start's while the words still stand over it, the end's late in the period.
     static func todayNoteLift(
-        for trajectory: BudgetFormulas.BalanceTrajectory, plot: CGSize, dateBottomInset: CGFloat
+        _ note: TodayNote, for trajectory: BudgetFormulas.BalanceTrajectory, over dates: PeriodDates
     ) -> CGFloat {
+        let plot = dates.plot
+        guard plot.width > 0, !trajectory.real.isEmpty else { return 0 }
         let domain = chartYDomain(for: trajectory)
         let strokes = (trajectory.real + projection(for: trajectory)).map { point in
             let fromTop = (domain.upperBound - decimalValue(point.balance)) / (domain.upperBound - domain.lowerBound)
@@ -93,17 +105,27 @@ extension HomeHeroCard {
                 x: plot.width * CGFloat(point.day) / CGFloat(trajectory.totalDays), y: plot.height * CGFloat(fromTop)
             )
         }
-        guard !trajectory.real.isEmpty else { return 0 }
-        let line = DesignTokens.HomeChart.dateLine
+        let dot = strokes[trajectory.real.count - 1]
         let gap = DesignTokens.HomeChart.dateGap
-        let dateBottom = dateBottomInset + endDateLift(
-            size: CGSize(width: DesignTokens.HomeChart.dateMaxWidth, height: line),
-            plot: plot, strokes: strokes, bottomInset: dateBottomInset
-        )
-        let dot = plot.height - strokes[trajectory.real.count - 1].y
-        let noteBottom = dot - DesignTokens.HomeChart.todayNoteLate.height
-        // Lifted over a steep last stroke, the date already clears the words from above.
-        guard dateBottom < noteBottom + line + gap else { return 0 }
-        return max(0, dateBottom + line + gap - noteBottom)
+        let dateBottom: CGFloat
+        let dateTop: CGFloat
+        switch note {
+        case .above:
+            let startEnd = dates.leadingInset + DesignTokens.HomeChart.dateInset + dates.start.width
+            guard dot.x + note.offset.width < startEnd + gap else { return 0 }
+            dateBottom = dates.bottomInset
+            dateTop = dateBottom + dates.start.height
+        case .aboveLate:
+            dateBottom = dates.bottomInset + endDateLift(
+                size: dates.end, plot: plot, strokes: strokes, bottomInset: dates.bottomInset
+            )
+            dateTop = dateBottom + dates.end.height
+        case .belowLeft, .belowLate, .belowRight:
+            return 0
+        }
+        let noteBottom = plot.height - dot.y + DesignTokens.HomeChart.todayNoteStandoff - note.offset.height
+        // A date high enough already clears the words from above.
+        guard dateBottom < noteBottom + DesignTokens.HomeChart.dateLine + gap else { return 0 }
+        return max(0, dateTop + gap - noteBottom)
     }
 }

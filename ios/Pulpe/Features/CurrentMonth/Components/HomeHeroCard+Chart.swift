@@ -46,6 +46,7 @@ extension HomeHeroCard {
                 .chartYAxis(.hidden)
                 .chartLegend(.hidden)
                 .frame(height: height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chartWidth = $0 }
                 .dynamicTypeSize(...DesignTokens.HomeChart.largestText)
                 // Not blurred when amounts are hidden (V2 Accueil-masque): the shape carries no figure.
                 // VoiceOver reads the whole trajectory from this label, the accessible route into a graph.
@@ -127,17 +128,14 @@ extension HomeHeroCard {
         dateBottomInset: CGFloat
     ) -> some ChartContent {
         if let current = trajectory.real.last {
-            let paneLift = pane.map {
-                Self.todayNoteLift(
-                    for: trajectory,
-                    plot: CGSize(width: $0.frame.width + $0.frame.insets.leading, height: height),
-                    dateBottomInset: dateBottomInset
-                )
-            } ?? 0
             let note = Self.todayNote(
                 for: current, in: yDomain, today: trajectory.today, totalDays: trajectory.totalDays,
                 lateRoomRatio: Self.todayNoteLateRoomRatio(height: height, dateBottomInset: dateBottomInset)
             )
+            let lift = Self.todayNoteLift(note, for: trajectory, over: PeriodDates(
+                plot: CGSize(width: chartWidth, height: height), leadingInset: pane?.frame.insets.leading ?? 0,
+                bottomInset: dateBottomInset, start: startDateSize, end: endDateSize
+            ))
             PointMark(
                 x: .value("Aujourd’hui", current.day),
                 y: .value("Réel", Self.decimalValue(current.balance))
@@ -157,7 +155,7 @@ extension HomeHeroCard {
                     .rotationEffect(DesignTokens.HandMarks.noteTilt, anchor: .bottomLeading)
                     .padding(note.insets)
                     .offset(note.offset)
-                    .offset(y: note == .aboveLate ? -paneLift : 0)
+                    .offset(y: -lift)
                     .opacity(restingOpacity)
             }
         }
@@ -199,9 +197,11 @@ extension HomeHeroCard {
                 ZStack {
                     Text(Formatters.dayMonthLabel(for: start, abbreviated: true))
                         .foregroundStyle(isShort ? Color.textSecondary : Color.chartAreaInk)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { startDateSize = $0 }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     Text(Formatters.dayMonthLabel(for: end, abbreviated: true))
                         .foregroundStyle(Color.textSecondary)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { endDateSize = $0 }
                         .alignmentGuide(.bottom) { date in
                             let size = CGSize(width: date.width, height: date.height)
                             return date[.bottom] + Self.endDateLift(

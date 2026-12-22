@@ -109,6 +109,7 @@ struct ListPagesLoadingTests {
         months.stubbedSparse = content == .empty ? [] : Self.months
         let goals = MockSavingsGoalService()
         goals.stubbedGoals = content == .empty ? [] : [Self.goal]
+        goals.stubbedProgress = Self.progress
         let budgetStore = BudgetListStore(budgetService: months)
         let goalStore = SavingsGoalStore(service: goals)
         if content == .loading {
@@ -154,6 +155,14 @@ struct ListPagesLoadingTests {
     private static let goal = SavingsGoal(
         id: "goal", userId: "user", name: "Vacances", targetAmount: 1_200, targetDate: nil, status: .active,
         createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+    )
+
+    /// Read, the page writes « 300 mis de côté » where its placeholder stood.
+    private static let progress = SavingsGoalProgress(
+        goalId: "goal", status: .active, targetAmount: 1_200, targetDate: nil, plannedCumulative: 0, confirmed: 300,
+        initialAmount: 0, achievementPercent: 25, monthsElapsed: 0, monthsRemaining: 0, isOverdue: false, pace: 0,
+        confirmedPace: 0, required: nil, projected: nil, paceStatus: nil, suggestCompletion: false, linkedLineCount: 0,
+        originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: []
     )
 
     private struct Templates: TemplateServicing {

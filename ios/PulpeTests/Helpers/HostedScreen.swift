@@ -47,13 +47,14 @@ final class HostedScreen {
         field.becomeFirstResponder()
     }
 
-    func pixels() throws -> ScreenPixels {
+    /// `paperRow`: a row whose left margin is bare, halfway down unless told otherwise.
+    func pixels(paperRow: Int? = nil) throws -> ScreenPixels {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        guard let source = image.cgImage, let pixels = ScreenPixels(of: source) else {
+        guard let source = image.cgImage, let pixels = ScreenPixels(of: source, paperRow: paperRow) else {
             throw URLError(.cannotDecodeContentData)
         }
         return pixels
@@ -67,7 +68,7 @@ struct ScreenPixels {
     private let bytes: [UInt8]
     private let paper: [Int]
 
-    init?(of source: CGImage) {
+    init?(of source: CGImage, paperRow: Int? = nil) {
         width = source.width
         height = source.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
@@ -77,8 +78,7 @@ struct ScreenPixels {
         ) else { return nil }
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
         bytes = pixels
-        // The left margin, halfway down, is always bare.
-        let margin = (source.height / 2 * source.width + 2) * 4
+        let margin = ((paperRow ?? source.height / 2) * source.width + 2) * 4
         paper = pixels[margin..<margin + 3].map(Int.init)
     }
 
@@ -91,6 +91,7 @@ struct ScreenPixels {
     /// The top edge of the first block at least this tall, read down one column: a shadow or a
     /// tint may precede it, the edge itself is the sharpest step.
     func firstBlock(below top: Int, x: Int, rows: Int) -> Int? {
+        guard top < height - 1 else { return nil }
         var start: Int?
         for y in top..<height - 1 {
             // One row of paper colour is the soft edge of a placeholder on its white card.
@@ -105,6 +106,18 @@ struct ScreenPixels {
 
     private func step(x: Int, y: Int) -> Int {
         zip(color(x: x, y: y), color(x: x, y: y - 1)).map { abs($0 - $1) }.reduce(0, +)
+    }
+
+    /// The bands of rows where something is drawn in these columns, a line of text or its placeholder.
+    func bands(columns: Range<Int>, from top: Int) -> [ClosedRange<Int>] {
+        let drawn = (top..<height).filter { y in columns.contains { !isPaper(x: $0, y: y) } }
+        return drawn.reduce(into: []) { bands, y in
+            if let last = bands.last, last.upperBound == y - 1 {
+                bands[bands.count - 1] = last.lowerBound...y
+            } else {
+                bands.append(y...y)
+            }
+        }
     }
 
     /// The first band of rows holding dark text.

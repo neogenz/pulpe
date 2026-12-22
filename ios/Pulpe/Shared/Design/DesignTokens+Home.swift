@@ -63,6 +63,8 @@ extension DesignTokens {
         static let todayNoteLateRatio = 0.5
         /// Then, over a low dot, they end at most where the end date does, high enough to clear it.
         static let todayNoteLate = CGSize(width: 0, height: -40)
+        /// Where the chart itself lays the words, from the dot's centre: its radius, then a small gap.
+        static let todayNoteStandoff: CGFloat = 9
         /// Between the end date and a stroke, over or under it: enough to clear the dot too.
         static let dateGap: CGFloat = 6
         /// A dot in this top share of the plot gets « aujourd'hui » under it, not above.
@@ -72,7 +74,6 @@ extension DesignTokens {
         static let todayNoteLateRoomRatio = 0.45
         /// Tallest line the end date takes under `largestText`.
         static let dateLine: CGFloat = 24
-        static let dateMaxWidth: CGFloat = 80
     }
 }
 

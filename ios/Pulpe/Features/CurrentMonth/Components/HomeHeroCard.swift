@@ -32,6 +32,10 @@ struct HomeHeroCard: View {
     @State var settlePulse = false
     /// The day under the finger while the plot is being scrubbed, `nil` at rest.
     @State var scrubDay: Int?
+    /// The plot and its two dates as drawn: « aujourd'hui » keeps clear of the dates.
+    @State var chartWidth: CGFloat = 0
+    @State var startDateSize = CGSize.zero
+    @State var endDateSize = CGSize.zero
 
     var currency: SupportedCurrency { userSettingsStore.currency }
     private var scrubReading: ScrubReading? {

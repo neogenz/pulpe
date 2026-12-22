@@ -55,6 +55,28 @@ struct GoalSheetsPresentationTests {
         #expect(GoalGenerationStopSheet.freedAmount(removing: lines, from: month) == expected)
     }
 
+    /// 200 spent since the list of budgets was read, which still says 1'000.
+    @Test("the sheet starts from the month just read, not from an older list")
+    func availableIfRemoved() {
+        let month = BudgetDetails(
+            budget: TestDataFactory.createBudget(rollover: 300),
+            transactions: [TestDataFactory.createTransaction(id: "lunch", amount: 200)],
+            budgetLines: [
+                TestDataFactory.createBudgetLine(id: "salary", amount: 2_700, kind: .income),
+                TestDataFactory.createBudgetLine(id: "rent", amount: 1_500),
+                TestDataFactory.createBudgetLine(id: "trip", amount: 500, kind: .saving),
+            ]
+        )
+        func available(removing id: String) -> [Decimal] {
+            let line = SavingsGoalFutureLine(budgetLineId: id, amount: 500, month: 1, year: 2027)
+            let figures = GoalGenerationStopSheet.available(in: month, removing: [line])
+            return [figures.before, figures.after]
+        }
+        #expect(available(removing: "trip") == [800, 1_300])
+        // On a separated account, it was never in the month: « inchangé ».
+        #expect(available(removing: "separated") == [800, 800])
+    }
+
     @Test("simulator shortcuts start at the required pace, then round up to the hundred")
     func quickAmounts() throws {
         #expect(GoalPlanSimulatorSheet.quickAmounts(required: 400) == [400, 500, 700])

@@ -18,15 +18,13 @@ struct CurrentMonthSkeletonView: View {
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                VStack(spacing: DesignTokens.Spacing.md) {
-                    figure
-                    caption
-                    sentence
+            VStack(alignment: .leading, spacing: DesignTokens.HomeHero.todoGap) {
+                VStack(spacing: DesignTokens.Spacing.none) {
+                    figures(isPane: false)
                     SkeletonCurve()
                         .frame(height: DesignTokens.HomeChart.height)
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
                 .frame(maxWidth: .infinity)
                 cards
             }
@@ -40,12 +38,7 @@ struct CurrentMonthSkeletonView: View {
             HomeHeroPaneColumn(pane: pane) {
                 SkeletonShape(width: DesignTokens.Skeleton.shortTextWidth, height: DesignTokens.Skeleton.lineHeight)
             } figures: {
-                VStack(spacing: DesignTokens.Spacing.none) {
-                    figure
-                    caption.padding(.top, DesignTokens.HomeHero.noteGap)
-                    sentence.padding(.top, DesignTokens.HomePane.sentenceGap)
-                }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
+                figures(isPane: true)
             } chart: { height in
                 SkeletonCurve()
                     .frame(height: height)
@@ -58,16 +51,35 @@ struct CurrentMonthSkeletonView: View {
         }
     }
 
-    private var figure: some View {
-        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
+    /// The hero's own texts and gaps, with the month off its plan as it most often is: the sentence
+    /// on two lines and, on a page that scrolls, the pace on two more.
+    private func figures(isPane: Bool) -> some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            HeroAmount(amount: 0, currency: .chf, alignment: .center, size: .home)
+                .hidden()
+                .overlay {
+                    SkeletonShape(width: DesignTokens.Skeleton.longTextWidth, height: DesignTokens.Spacing.sectionGap)
+                }
+            SkeletonLine(font: PulpeTypography.callout, width: DesignTokens.Skeleton.longTextWidth)
+                .padding(.top, DesignTokens.HomeHero.noteGap)
+            VStack(spacing: DesignTokens.Spacing.xs) {
+                twoLines(PulpeTypography.verdictSentence)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                if !isPane { twoLines(PulpeTypography.callout) }
+            }
+            .padding(.top, isPane ? DesignTokens.HomePane.sentenceGap : DesignTokens.HomeHero.sentenceGap)
+            SkeletonLine(font: PulpeTypography.labelLarge, width: DesignTokens.Skeleton.compactTextWidth)
+                .frame(minHeight: DesignTokens.TapTarget.minimum)
+                .padding(.top, isPane ? DesignTokens.HomePane.linkGap : DesignTokens.Spacing.none)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
-    private var caption: some View {
-        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
-    }
-
-    private var sentence: some View {
-        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
+    private func twoLines(_ font: Font) -> some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            SkeletonLine(font: font, width: DesignTokens.Skeleton.extraLongTextWidth)
+            SkeletonLine(font: font, width: DesignTokens.Skeleton.longTextWidth)
+        }
     }
 
     private var cards: some View {
@@ -79,8 +91,9 @@ struct CurrentMonthSkeletonView: View {
     }
 
     private func cardSkeleton(rows: Int) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactGap) {
+            SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                .padding(.leading, DesignTokens.Spacing.xs)
             VStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(0..<rows, id: \.self) { index in
                     if index > 0 { Divider() }

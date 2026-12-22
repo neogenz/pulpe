@@ -100,6 +100,8 @@ struct HomeHeroPaneColumn<Title: View, Figures: View, Chart: View>: View {
                         .frame(minHeight: pane.columnHeight)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // The curve ends the pane: the tab's room for the floating button would show under it.
+                .contentMargins(.bottom, 0, for: .scrollContent)
             }
         }
     }
