@@ -10,7 +10,7 @@
 
 ## Components
 - Angular combines Material with `ui/`/`pattern/`; iOS uses shared SwiftUI atoms; landing owns small `components/ui` primitives.
-- iOS « feutre »: the hero figure sits on the paper with no card (the previous-month and pointed-balance sheets excepted), an amount field has no frame, one green highlight per screen, a pointed line shows a hand-drawn tick, not a filled disc (widgets excepted).
+- iOS « feutre »: the hero figure sits on the paper with no card, an amount field has no frame, one green highlight per screen, a pointed line shows a hand-drawn tick, not a filled disc (widgets excepted).
 - Android (Expo): react-native-paper chrome, signatures in `android/src/core/ui/` (the pin pad in `android/src/ui/`). Roboto body, paper canvas `#F7F6F3` (`#121611` dark), hero flat on the paper, one text highlight per screen, hand-drawn tick for a pointed line, no frame around an amount.
 
 ## Accessibility
