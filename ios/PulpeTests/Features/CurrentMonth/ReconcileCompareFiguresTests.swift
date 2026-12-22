@@ -20,7 +20,7 @@ struct ReconcileCompareFiguresTests {
         #expect(matched.accounts + card.stillPlanned == card.remaining)
     }
 
-    // MARK: - « Dans Pulpe, déjà coché »
+    // MARK: - « Dans Pulpe, déjà pointé »
 
     @Test("the Pulpe figure is the Accueil's 900.00, and the gap reads it alone")
     func pulpeFigure_isTheCheckedBalance() async throws {
@@ -44,7 +44,7 @@ struct ReconcileCompareFiguresTests {
         #expect(await flow.check(coursesRow, realizedBalance: 900) { true })
         let checked = TestDataFactory.createBudgetLine(id: "courses", name: "Courses", amount: 60, isChecked: true)
         let matched = try #require(flow.comparison(realizedBalance: 840, lines: [checked], transactions: []))
-        #expect(matched.screen == .matched)
+        #expect(matched.screen == .suggestions)
         #expect(matched.realized == 840)
         #expect(matched.realizedBefore == 900)
 
@@ -104,12 +104,12 @@ struct ReconcileCompareFiguresTests {
         #expect(comparison.suggestions.map(\.id) == ["bl-pilier"])
 
         let wording = ReconcileCompareStepView.suggestionsWording(comparison, hasOwedRow: false)
-        let savingsLead = AppLocale.string("Coche les dépenses et l'épargne que tu vois dans l'app de ta banque.")
+        let savingsLead = AppLocale.string("Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.")
         #expect(wording.lead == savingsLead)
         #expect(wording.dismiss == AppLocale.string("Rien ne correspond"))
 
         let owed = ReconcileCompareStepView.suggestionsWording(comparison, hasOwedRow: true)
-        #expect(owed.lead == AppLocale.string("Coche les achats faits avec ta carte."))
+        #expect(owed.lead == AppLocale.string("Pointe les achats faits avec ta carte."))
         #expect(owed.dismiss == AppLocale.string("Rien ne correspond"))
     }
 
@@ -131,18 +131,36 @@ struct ReconcileCompareFiguresTests {
         let essence = TestDataFactory.createTransaction(id: "essence", name: "Essence", amount: 100)
         let below = try #require(flow.comparison(realizedBalance: 1050, lines: [], transactions: [essence]))
         let expenses = ReconcileCompareStepView.suggestionsWording(below, hasOwedRow: false)
-        #expect(expenses.lead == AppLocale.string("Coche les dépenses que tu vois dans l'app de ta banque."))
+        #expect(expenses.lead == AppLocale.string("Pointe les dépenses que tu vois dans l'app de ta banque."))
         #expect(expenses.dismiss == AppLocale.string("Aucune dépense ne correspond"))
         let card = ReconcileCompareStepView.suggestionsWording(below, hasOwedRow: true)
-        #expect(card.lead == AppLocale.string("Coche les achats faits avec ta carte."))
+        #expect(card.lead == AppLocale.string("Pointe les achats faits avec ta carte."))
         #expect(card.dismiss == AppLocale.string("Aucune dépense ne correspond"))
 
         let prime = TestDataFactory.createTransaction(id: "prime", name: "Prime", amount: 100, kind: .income)
         let above = try #require(flow.comparison(realizedBalance: 850, lines: [], transactions: [prime]))
         #expect(above.screen == .suggestions)
         let income = ReconcileCompareStepView.suggestionsWording(above, hasOwedRow: false)
-        #expect(income.lead == AppLocale.string("Coche les revenus que tu vois dans l'app de ta banque."))
+        #expect(income.lead == AppLocale.string("Pointe les revenus que tu vois dans l'app de ta banque."))
         #expect(income.dismiss == AppLocale.string("Aucun revenu ne correspond"))
+    }
+
+    @Test("no sentence over the rows once the gap is closed on the list, nor once the others are listed")
+    func showsLead_hiddenAtZeroGapAndWithOthers() async throws {
+        let flow = await makeComparingFlow("840")
+        let courses = TestDataFactory.createBudgetLine(id: "courses", name: "Courses", amount: 60)
+        let opened = try #require(flow.comparison(realizedBalance: 900, lines: [courses], transactions: []))
+        #expect(ReconcileCompareStepView.showsLead(opened, isShowingOthers: false))
+        #expect(!ReconcileCompareStepView.showsLead(opened, isShowingOthers: true))
+
+        let coursesRow = try #require(opened.suggestions.first)
+        #expect(flow.beginCheck())
+        #expect(await flow.check(coursesRow, realizedBalance: 900) { true })
+        let checked = TestDataFactory.createBudgetLine(id: "courses", name: "Courses", amount: 60, isChecked: true)
+        let closed = try #require(flow.comparison(realizedBalance: 840, lines: [checked], transactions: []))
+        #expect(closed.screen == .suggestions)
+        #expect(closed.gap == 0)
+        #expect(!ReconcileCompareStepView.showsLead(closed, isShowingOthers: false))
     }
 
     // MARK: - Helpers

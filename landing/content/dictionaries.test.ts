@@ -105,6 +105,7 @@ describe("landing dictionaries", () => {
       it: /transazione/i,
     };
     const FORMAL_BY_LANG: Record<string, RegExp> = {
+      fr: /(?<!\p{L})(?:(?<!rendez-)vous|votre|vos|(?!assez|chez|rendez-)\p{L}{2,}ez)(?!\p{L})/iu,
       de: /(?<![A-Za-zÄÖÜäöüß])(Sie|Ihre?[mnrs]?|Ihnen)(?![a-zäöüß])/,
       it: /(?<![A-Za-zÀ-ÿ])(Lei|Suoi?|Sua|Sue|Vostr[aeio])(?![a-zà-ÿ])/,
     };

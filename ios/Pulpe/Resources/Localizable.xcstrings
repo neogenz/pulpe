@@ -93,28 +93,6 @@
         }
       }
     },
-    "%@ de différence" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Unterschied"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ difference"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ di differenza"
-          }
-        }
-      }
-    },
     "%@ depuis ta saisie du %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -207,6 +185,28 @@
         }
       }
     },
+    "Carte de crédit : le débit arrive plus tard" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credit card: the debit comes later"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreditkarte: Die Abbuchung kommt später"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carta di credito: l'addebito arriva dopo"
+          }
+        }
+      }
+    },
     "Ce type contient encore des éléments — déplace-les d'abord vers un autre type" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -294,28 +294,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta."
-          }
-        }
-      }
-    },
-    "Coche l'essence de 60 : Pulpe est à jour avec ta banque." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hake das Benzin über 60 ab: Pulpe ist auf dem Stand deiner Bank."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check the 60 fuel expense: Pulpe is up to date with your bank."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spunta la benzina da 60: Pulpe è allineata alla tua banca."
           }
         }
       }
@@ -456,7 +434,7 @@
         }
       }
     },
-    "Dans Pulpe, déjà coché" : {
+    "Dans Pulpe, déjà pointé" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -524,50 +502,6 @@
         }
       }
     },
-    "Déjà coché" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schon abgehakt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Already checked"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Già spuntato"
-          }
-        }
-      }
-    },
-    "Essence · hier" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benzin · gestern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuel · yesterday"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benzina · ieri"
-          }
-        }
-      }
-    },
     "Exemple : disponible à dépenser %@, compte commun %@, séparé du budget." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -614,6 +548,50 @@
         }
       }
     },
+    "Exemple : ta banque affiche %@, Pulpe %@. Tu pointes l'essence de %@ : %@ des deux côtés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: your bank shows %@, Pulpe %@. You check off the gas expense of %@: %@ on both sides."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Deine Bank zeigt %@, Pulpe %@. Du hakst das Benzin von %@ ab: %@ auf beiden Seiten."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: la tua banca mostra %@, Pulpe %@. Spunti la benzina da %@: %@ da entrambe le parti."
+          }
+        }
+      }
+    },
+    "Exemple : ta banque affiche %@, Pulpe a %@ de pointé. Pareil des deux côtés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: your bank shows %@, Pulpe has %@ checked. Same on both sides."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Deine Bank zeigt %@, in Pulpe sind %@ abgehakt. Auf beiden Seiten gleich."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: la tua banca mostra %@, Pulpe ha %@ spuntati. Uguale da entrambe le parti."
+          }
+        }
+      }
+    },
     "Exemple : ta part de %@ fait passer ton disponible de %@ à %@ et le compte commun de %@ à %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -633,6 +611,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esempio: la tua quota di %@ porta il tuo disponibile da %@ a %@ e il conto cointestato da %@ a %@."
+          }
+        }
+      }
+    },
+    "Exemple : tu as pointé le restaurant de %@ payé par carte. Côté banque, il n'est pas encore sorti du compte : Pulpe affiche %@, ta banque %@. Tu ajoutes ta carte de crédit en Je dois, %@ : %@ des deux côtés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: you checked off the restaurant bill of %@ paid by card. At the bank, it hasn't left the account yet: Pulpe shows %@, your bank %@. You add your credit card under I owe, %@: %@ on both sides."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Du hast das Restaurant von %@ abgehakt, mit Karte bezahlt. Bei der Bank ist es noch nicht vom Konto abgegangen: Pulpe zeigt %@, deine Bank %@. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, %@: %@ auf beiden Seiten."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esempio: hai spuntato il ristorante da %@ pagato con la carta. In banca non è ancora uscito dal conto: Pulpe mostra %@, la tua banca %@. Aggiungi la tua carta di credito in Devo, %@: %@ da entrambe le parti."
           }
         }
       }
@@ -679,52 +679,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo registro come spesa questo mese: il tuo disponibile scende di %@."
-          }
-        }
-      }
-    },
-    "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I no longer copy your balances into My assets when you compare. They move when you check off a movement where you picked an account, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
-          }
-        }
-      }
-    },
-    "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I no longer copy your balances into My assets when you compare. They move when you check off a movement, or when you edit their value. A transfer between two of your accounts is recorded from My assets."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio."
           }
         }
       }
@@ -841,6 +795,66 @@
         }
       }
     },
+    "netWorth.intro.sample.savings" : {
+      "comment" : "Name of the sample saving forecast on the « Pointer déplace l'argent » slide of the Mon patrimoine intro. Not the saving kind « Épargne », translated differently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersparnisse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épargne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risparmi"
+          }
+        }
+      }
+    },
+    "netWorth.link.drawnFrom" : {
+      "comment" : "Prefix of the account a linked income forecast comes from, on its row: « Pris sur · Livret ». Not the expense or saving form's « Pris sur », translated differently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geholt von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taken from"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pris sur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presa da"
+          }
+        }
+      }
+    },
     "Note un virement déjà fait à ta banque. Je n'envoie pas d'argent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -939,28 +953,6 @@
         }
       }
     },
-    "Ouvre l'app de ta banque et recopie le montant de ton compte." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne die App deiner Bank und übernimm den Betrag deines Kontos."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open your bank's app and copy your account's amount."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri l'app della tua banca e copia l'importo del tuo conto."
-          }
-        }
-      }
-    },
     "Pareil des deux côtés" : {
       "localizations" : {
         "de" : {
@@ -979,28 +971,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uguale da entrambe le parti"
-          }
-        }
-      }
-    },
-    "Pulpe te montre ce qui manque" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulpe zeigt dir, was fehlt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulpe shows you what's missing"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulpe ti mostra cosa manca"
           }
         }
       }
@@ -1329,25 +1299,25 @@
         }
       }
     },
-    "Ses dépenses ne touchent que lui" : {
+    "Le loyer ne touche pas ton disponible" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seine Ausgaben betreffen nur dieses Konto"
+            "value" : "Die Miete berührt dein Verfügbares nicht"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its expenses only touch it"
+            "value" : "Rent doesn't touch your available to spend"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le sue spese toccano solo questo conto"
+            "value" : "L'affitto non tocca il tuo disponibile"
           }
         }
       }
@@ -1467,72 +1437,6 @@
         }
       }
     },
-    "Tape ce que ta banque affiche" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippe ein, was deine Bank anzeigt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type what your bank shows"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Digita ciò che mostra la tua banca"
-          }
-        }
-      }
-    },
-    "Tu vois cette dépense dans l'app de ta banque ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siehst du diese Ausgabe in der App deiner Bank?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do you see this expense in your bank's app?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vedi questa spesa nell'app della tua banca?"
-          }
-        }
-      }
-    },
-    "Tu évites les mauvaises surprises : si un montant manque, Pulpe te le montre." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "So vermeidest du böse Überraschungen: Fehlt ein Betrag, zeigt Pulpe ihn dir."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No bad surprises: if an amount is missing, Pulpe shows it to you."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eviti brutte sorprese: se manca un importo, Pulpe te lo mostra."
-          }
-        }
-      }
-    },
     "Type" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1556,7 +1460,7 @@
         }
       }
     },
-    "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible." : {
+    "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1602,46 +1506,24 @@
         }
       }
     },
-    "Utiliser par défaut dans le budget" : {
+    "Un écart ? Pulpe te montre d'où il vient" : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im Budget als Standard verwenden"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use as default in my budget"
+            "value" : "A gap? Pulpe shows you where it comes from"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Unterschied? Pulpe zeigt dir, woher er kommt"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa come predefinito nel budget"
-          }
-        }
-      }
-    },
-    "Vérifie que Pulpe et ta banque disent la même chose" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfe, ob Pulpe und deine Bank dasselbe sagen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check that Pulpe and your bank say the same thing"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica che Pulpe e la tua banca dicano la stessa cosa"
+            "value" : "Una differenza? Pulpe ti mostra da dove viene"
           }
         }
       }
@@ -3192,6 +3074,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Già superate"
+          }
+        }
+      }
+    },
+    "Dans le budget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Budget"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the budget"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel budget"
           }
         }
       }
@@ -23013,6 +22918,28 @@
         }
       }
     },
+    "Rejouer l'animation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animation wiederholen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay the animation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riproduci di nuovo l'animazione"
+          }
+        }
+      }
+    },
     "Remettre sur ton épargne" : {
       "localizations" : {
         "de" : {
@@ -23367,6 +23294,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Risorsa non trovata — riprova o aggiorna l'app"
+          }
+        }
+      }
+    },
+    "Restaurant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurant"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ristorante"
+          }
+        }
+      }
+    },
+    "Restaurant, pas encore sorti du compte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurant, not out of the account yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurant, noch nicht vom Konto abgegangen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ristorante, non ancora uscito dal conto"
           }
         }
       }
@@ -25309,6 +25280,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sotto zero fino a %@"
+          }
+        }
+      }
+    },
+    "Souvent, c'est une dépense pas encore pointée. Tu la pointes ici, c'est réglé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Often it's an expense you haven't checked off yet. Check it off here and it's settled."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oft ist es eine Ausgabe, die noch nicht abgehakt ist. Du hakst sie hier ab, und alles stimmt."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spesso è una spesa non ancora spuntata. La spunti qui e il conto torna."
           }
         }
       }
@@ -28013,6 +28006,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questo mese spendi più di quanto guadagni."
+          }
+        }
+      }
+    },
+    "Tu gardes %@ sur un de ces comptes ?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liegt %@ auf einem dieser Konten?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do you keep %@ on one of these accounts?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni %@ su uno di questi conti?"
           }
         }
       }
@@ -33249,6 +33265,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il più alto tra previsto e speso"
+          }
+        }
+      }
+    },
+    "Le plus simple : compare le jour de ta paie, juste après le débit de ta carte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Easiest: compare on payday, right after your card payment leaves your account."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am einfachsten: Vergleiche am Zahltag, direkt nach der Abbuchung deiner Karte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il più semplice: confronta il giorno dello stipendio, subito dopo l'addebito della tua carta."
           }
         }
       }
@@ -43405,6 +43443,28 @@
         }
       }
     },
+    "C'est bon, pareil des deux côtés" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passt, auf beiden Seiten gleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All good, the same on both sides"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Va bene, uguale da entrambi i lati"
+          }
+        }
+      }
+    },
     "Cette version de Pulpe n'est plus prise en charge. Mets l'app à jour pour continuer, rien n'est perdu." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43749,6 +43809,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulpe %@ · iOS %@"
+          }
+        }
+      }
+    },
+    "Pulpe et ta banque doivent dire pareil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe and your bank must say the same thing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe und deine Bank müssen dasselbe sagen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe e la tua banca devono dire la stessa cosa"
           }
         }
       }
@@ -44821,6 +44903,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Errori ed eventi tecnici, collegati al tuo account per aiutarti più in fretta. Nessun importo né testo digitato."
+          }
+        }
+      }
+    },
+    "Essence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gas"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benzin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benzina"
           }
         }
       }
@@ -47619,72 +47723,6 @@
         }
       }
     },
-    "Mis à jour aujourd'hui" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heute aktualisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updated today"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiornato oggi"
-          }
-        }
-      }
-    },
-    "Mis à jour il y a 2 mois" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vor 2 Monaten aktualisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Updated 2 months ago"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiornato 2 mesi fa"
-          }
-        }
-      }
-    },
-    "%@ mis de côté et pointé dans ton budget → +%@ ici." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ in deinem Budget zur Seite gelegt und abgehakt → hier +%@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ set aside and checked in your budget → +%@ here."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ messi da parte e spuntati nel tuo budget → +%@ qui."
-          }
-        }
-      }
-    },
     "Tout ton argent, au même endroit" : {
       "localizations" : {
         "de" : {
@@ -47729,46 +47767,112 @@
         }
       }
     },
-    "Garde-la à jour en un geste" : {
+    "Mon budget · décembre" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit einem Tipp aktuell halten"
+            "value" : "Mein Budget · Dezember"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep it up to date in one tap"
+            "value" : "My budget · December"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tienilo aggiornato con un tocco"
+            "value" : "Il mio budget · dicembre"
           }
         }
       }
     },
-    "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes." : {
+    "Soldes avant pointage" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt."
+            "value" : "Salden vor dem Abhaken"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accounts, savings, investments, and also your car or your flat: add everything you own."
+            "value" : "Balances before checking"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi."
+            "value" : "Saldi prima della spunta"
+          }
+        }
+      }
+    },
+    "Soldes après pointage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salden nach dem Abhaken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balances after checking"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saldi dopo la spunta"
+          }
+        }
+      }
+    },
+    "Pointer déplace l'argent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abhaken bewegt das Geld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking it off moves the money"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spuntare sposta i soldi"
+          }
+        }
+      }
+    },
+    "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes. Ta banque affiche un autre montant ? Tape le nouveau." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt. Deine Bank zeigt einen anderen Betrag? Gib den neuen ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts, savings, investments, and also your car or your flat: add everything you own. Your bank shows a different amount? Type the new one."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi. La tua banca mostra un altro importo? Digita quello nuovo."
           }
         }
       }
@@ -47795,24 +47899,24 @@
         }
       }
     },
-    "Une valeur change ? Tu la mets à jour. Et quand tu pointes de l'argent mis de côté dans ton budget, je l'ajoute ici." : {
+    "Ton épargne de %@ est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Wert ändert sich? Du aktualisierst ihn. Und wenn du in deinem Budget zur Seite gelegtes Geld abhakst, füge ich es hier hinzu."
+            "value" : "Deine Ersparnis von %@ wird von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Wenn du sie abhakst, führt Pulpe diese Bewegung aus."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A value changes? You update it. And when you check money set aside in your budget, I add it here."
+            "value" : "Your savings of %@ are taken from your current account and paid into your savings account. When you check them off, Pulpe makes this move."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un valore cambia? Lo aggiorni. E quando spunti dei soldi messi da parte nel tuo budget, li aggiungo qui."
+            "value" : "Il tuo risparmio di %@ è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Quando lo spunti, Pulpe fa questo movimento."
           }
         }
       }
@@ -47949,24 +48053,24 @@
         }
       }
     },
-    "Exemple : compte courant, épargne, placements et voiture réunis, %@ en tout." : {
+    "Exemple : compte courant %@, compte épargne %@ et voiture %@, %@ en tout." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beispiel: Bankkonto, Ersparnisse, Anlagen und Auto zusammen, insgesamt %@."
+            "value" : "Beispiel: Bankkonto %1$@, Sparkonto %2$@ und Auto %3$@, insgesamt %4$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Example: current account, savings, investments and car together, %@ in all."
+            "value" : "Example: current account %1$@, savings account %2$@ and car %3$@, %4$@ in all."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esempio: conto corrente, risparmi, investimenti e auto insieme, %@ in tutto."
+            "value" : "Esempio: conto corrente %1$@, conto risparmio %2$@ e auto %3$@, %4$@ in tutto."
           }
         }
       }
@@ -47993,24 +48097,24 @@
         }
       }
     },
-    "Exemple : l'épargne passe de %@ à %@, la fortune nette monte à %@." : {
+    "Exemple : dans ton budget de décembre, ton épargne de %@ est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : dans Mon patrimoine, le compte courant perd %@ et passe de %@ à %@, le compte épargne gagne %@ et passe de %@ à %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beispiel: Die Ersparnisse steigen von %1$@ auf %2$@, das Nettovermögen auf %3$@."
+            "value" : "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von %1$@ von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: In Mein Vermögen verliert das Bankkonto %2$@ und sinkt von %3$@ auf %4$@, das Sparkonto gewinnt %5$@ und steigt von %6$@ auf %7$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Example: savings go from %1$@ to %2$@, net worth rises to %3$@."
+            "value" : "Example: in your December budget, your savings of %1$@ are taken from your current account and paid into your savings account. You check them off: in My net worth, the current account loses %2$@ and goes from %3$@ to %4$@, the savings account gains %5$@ and goes from %6$@ to %7$@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esempio: i risparmi passano da %1$@ a %2$@, il patrimonio netto sale a %3$@."
+            "value" : "Esempio: nel tuo budget di dicembre, il tuo risparmio di %1$@ è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Lo spunti: in Il mio patrimonio, il conto corrente perde %2$@ e passa da %3$@ a %4$@, il conto risparmio guadagna %5$@ e passa da %6$@ a %7$@."
           }
         }
       }
@@ -48055,6 +48159,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Devo"
+          }
+        }
+      }
+    },
+    "Je dois %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I owe %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich schulde %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devo %@"
           }
         }
       }
@@ -48121,6 +48247,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tutto quello che devi, acquisti recenti compresi. Non il tuo limite."
+          }
+        }
+      }
+    },
+    "Tout ce que tu pointes dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything you check off in Pulpe has already gone through your account. So the two totals are equal."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles, was du in Pulpe abhakst, ist schon über dein Konto gelaufen. Die beiden Summen sind also gleich."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto ciò che spunti in Pulpe è già passato sul tuo conto. I due totali sono quindi uguali."
           }
         }
       }
@@ -48521,7 +48669,7 @@
         }
       }
     },
-    "Coche les revenus que tu vois dans l'app de ta banque." : {
+    "Pointe les revenus que tu vois dans l'app de ta banque." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48543,7 +48691,7 @@
         }
       }
     },
-    "Coche les achats faits avec ta carte." : {
+    "Pointe les achats faits avec ta carte." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48565,7 +48713,7 @@
         }
       }
     },
-    "Coche les dépenses que tu vois dans l'app de ta banque." : {
+    "Pointe les dépenses que tu vois dans l'app de ta banque." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48631,7 +48779,7 @@
         }
       }
     },
-    "Tu coches tes achats de carte à la facture ?" : {
+    "Tu pointes tes achats de carte à la facture ?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49027,7 +49175,7 @@
         }
       }
     },
-    "Voir les %lld autres à cocher" : {
+    "Voir les %lld autres à pointer" : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -49071,13 +49219,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Voir %lld autre à cocher"
+                  "value" : "Voir %lld autre à pointer"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Voir les %lld autres à cocher"
+                  "value" : "Voir les %lld autres à pointer"
                 }
               }
             }
@@ -49367,7 +49515,29 @@
         }
       }
     },
-    "Coche les dépenses et l'épargne que tu vois dans l'app de ta banque." : {
+    "Tu as pointé un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You checked off a purchase paid by card, but your bank hasn't taken it from your account yet. Add your card under I owe with that amount."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast einen Kauf mit Karte abgehakt, aber deine Bank hat ihn noch nicht von deinem Konto abgezogen. Füge deine Karte unter «Ich schulde» mit diesem Betrag hinzu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai spuntato un acquisto pagato con la carta, ma la tua banca non l'ha ancora prelevato dal tuo conto. Aggiungi la tua carta in Devo con questo importo."
+          }
+        }
+      }
+    },
+    "Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49543,7 +49713,7 @@
         }
       }
     },
-    "Une prévision cochée n'est pas toute dépensée ?" : {
+    "Une prévision pointée n'est pas toute dépensée ?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50934,28 +51104,6 @@
         }
       }
     },
-    "Une partie de cet argent est à un compte séparé ?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehört ein Teil dieses Geldes zu einem getrennten Konto?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Is part of this money in a separate account?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una parte di questi soldi è su un conto separato?"
-          }
-        }
-      }
-    },
     "Comptes séparés" : {
       "localizations" : {
         "de" : {
@@ -50978,7 +51126,7 @@
         }
       }
     },
-    "Coche ceux dont l'argent est sur un compte que tu compares." : {
+    "Choisis ceux dont l'argent est sur un compte que tu compares." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50989,13 +51137,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tick the ones whose money sits in an account you're comparing."
+            "value" : "Choose the ones whose money sits in an account you're comparing."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spunta quelli i cui soldi sono su un conto che stai confrontando."
+            "value" : "Scegli quelli i cui soldi sono su un conto che stai confrontando."
           }
         }
       }
@@ -51839,7 +51987,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preso da"
+            "value" : "Prelevato da"
           }
         }
       }
@@ -51909,6 +52057,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ è separato dal tuo budget — questo movimento resta fuori dal budget. Per mettere da parte denaro dal tuo budget, aggiungi un risparmio o una spesa con « Versato su »."
+          }
+        }
+      }
+    },
+    "Compté dans ce que tu mets de côté" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt zu dem, was du beiseitelegst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counted in what you set aside"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta in ciò che metti da parte"
+          }
+        }
+      }
+    },
+    "Compté dans tes dépenses du mois" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt zu deinen Ausgaben des Monats"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counted in your spending this month"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta nelle tue spese del mese"
+          }
+        }
+      }
+    },
+    "Inverser De et Vers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von und Nach tauschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swap From and To"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inverti Da e A"
+          }
+        }
+      }
+    },
+    "Reste dû sur %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch offen bei %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still owed on %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora dovuto su %@"
           }
         }
       }
@@ -52520,6 +52760,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spunta il resto nell'app"
+          }
+        }
+      }
+    },
+    "Utiliser par défaut…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Standard verwenden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use by default…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa come predefinito…"
+          }
+        }
+      }
+    },
+    "Ne compte plus dans ta fortune. Tu le retrouves dans Archives." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt nicht mehr zu deinem Vermögen. Du findest es im Archiv."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No longer counts in your net worth. You'll find it under Archived."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non conta più nel tuo patrimonio. Lo ritrovi negli archiviati."
+          }
+        }
+      }
+    },
+    "Disparaît avec tout son historique." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschwindet mit seinem ganzen Verlauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disappears with its whole history."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparisce con tutta la sua cronologia."
+          }
+        }
+      }
+    },
+    "%@ est dans les archives." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist im Archiv."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is in the archive."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è negli archiviati."
+          }
+        }
+      }
+    },
+    "Courses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einkauf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groceries"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spesa"
+          }
+        }
+      }
+    },
+    "Utiliser par défaut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Standard verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use by default"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa come predefinito"
+          }
+        }
+      }
+    },
+    "Compte par défaut, changer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardkonto, ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default account, change"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conto predefinito, cambia"
+          }
+        }
+      }
+    },
+    "Annuler l'archivage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivierung rückgängig machen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo archiving"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulla l'archiviazione"
+          }
+        }
+      }
+    },
+    "Pulpe choisira toujours ce compte par défaut quand tu ajoutes une dépense ou une épargne. Tu peux le changer à chaque fois." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe wählt immer standardmässig dieses Konto, wenn du eine Ausgabe oder Sparen hinzufügst. Du kannst es jedes Mal ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe will always pick this account by default when you add an expense or savings. You can change it each time."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulpe sceglierà sempre questo conto come predefinito quando aggiungi una spesa o un risparmio. Puoi cambiarlo ogni volta."
           }
         }
       }

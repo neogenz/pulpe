@@ -324,7 +324,7 @@ Manrope for display + Pulpe amounts; SF Pro (system) for everything else. Dynami
 - **Body** (SF 17): default content. **Button** (SF 17 semibold); small button and chip 15 semibold (`chipLabel`).
 - **Row title** (SF 16 semibold): `rowTitle`. **Row amount** (Manrope 700, 16pt, tabular): `rowAmount`.
 - **Caption** (SF 13, ink2): `captionRegular`. 13pt is the floor for any text.
-- **Impact "after"** (Manrope 700, 17pt): `impactAmount`.
+- **Impact "after"** (Manrope 700, 17pt): `impactAmount`, the figure of an `ImpactBlock` whose title only names it. Its "before" is `impactAmountRegular` (Manrope 400, 17pt).
 - Every amount uses tabular digits. All roles scale with Dynamic Type (`relativeTo:`).
 
 Legacy display roles (`displayYear`, `dashboardHeroAmount`, `amountHero`…) remain for screens not yet rebuilt.
@@ -397,8 +397,8 @@ goes through `SegmentedPicker` (`ios/Pulpe/Shared/Components/SegmentedPicker.swi
 free-floating pills, whose unselected options read as bare text and blur into the chip
 families around them.
 
-- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `surface` capsule with a small shadow and ink text, the others ink2. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
-- **Accessibility sizes:** the segments stack one per line in a `CornerRadius.card` track, labels wrap instead of being cut to a third of the width.
+- **Rendering:** a `sunk` capsule track with 3pt padding, 36pt segments; the selected segment is a `surface` capsule with a small shadow and ink text, the others ink2. A check (`checkmark`) stands before the selected label; its place is kept on every segment so no label moves or shrinks when the choice changes, and it is hidden from VoiceOver, which already reads the `.isSelected` trait. Built from buttons (44pt hit area, `.isSelected` trait, Reduce Motion respected), so the track still separates segmented _choices_ from chip _actions_.
+- **Stacking:** the segments stack one per line in a `CornerRadius.card` track, labels wrap, at accessibility sizes and as soon as one label would not fit its equal share of the width at full size. The room decides, not a text size: at the default size the three savings origins of the budget sheet stay side by side inside their card in French and stack in German, whose « Zurückzulegen » has no shorter word, while the years stay side by side at xxxLarge.
 - **Labels are plain `Text`** (emoji allowed — Devise reads `🇨🇭 CHF`).
 - The wrapper adds the optional form-field title (13pt semibold ink2) and `.sensoryFeedback(.selection)`.
 
@@ -427,7 +427,7 @@ families around them.
 ### V2 building blocks
 
 - **`PulpeListRow`:** the row grammar above. **`SectionAddRow`:** 52pt "add a prévision" row, green 15pt semibold text, 28pt `accentWash` disc with a plus.
-- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, caption title, struck-through "before" in ink3 → "after" Manrope 700 17pt, optional caption.
+- **`ImpactBlock`:** what an action does to a figure: `sunk`, radius 16, optional caption. A grey trend glyph (`chart.line.downtrend.xyaxis`, `uptrend`, `flattrend`), hidden from VoiceOver, sits before the title, which is 16pt semibold in ink, never tinted. A title that states the move (« Ton disponible baisse de 600 ») reads like the web: under it, "before" 13pt regular in ink2, never struck through → "after" 13pt bold. Account lines below the divider use the same pair. A title that only names the figure (« Disponible de départ ») keeps the figure the block's largest text: "before" `impactAmountRegular` in ink2 → "after" `impactAmount`.
 - **`InfoBanner`:** radius 16, 15pt; `.neutral` (sunk), `.over` (over-wash, ocre glyph), `.ok` (accent wash), `.err` (red wash, red glyph). Never a button.
 - **`PulpeEmptyState`:** 56pt `accentWash` disc, 20pt bold title, one 15pt ink2 sentence, one small primary action. **`StatusScreen`:** the full-screen version for maintenance, error and update.
 - **`NetWorthBreakdownCard`:** « Répartition aujourd'hui », a drawn flow diagram (assets, categories, gross, then debts and net worth) in a `surface` card; sideways scroll below `sankeyMinWidth`, bands at `sankeyBandOpacity`, debts and net worth below zero in the ocre ink, never red; one VoiceOver summary for the whole drawing: the totals, then each Type and each debt Type with its amount, once (the legend stays hidden from VoiceOver). At accessibility sizes the drawing keeps only its bands and the labels move to a legend under it, since points-sized bands cannot hold large text.

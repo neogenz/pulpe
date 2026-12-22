@@ -548,7 +548,7 @@ describe("French health-premiums guide", async () => {
 
   it("links a specific source beside every official figure", () => {
     for (const source of [
-      /news-27-09-2022/,
+      /nsb\?id=90514/,
       /msg-id-97889/,
       /news\.admin\.ch\/fr\/nsb\?id=102592/,
       /watson\.ch\/fr\/suisse\/assurance-maladie\//,

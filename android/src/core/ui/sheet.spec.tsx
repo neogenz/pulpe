@@ -1,5 +1,11 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { DeviceEventEmitter, Dimensions, ScrollView, Text } from "react-native";
+import {
+  DeviceEventEmitter,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+} from "react-native";
 import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
@@ -327,6 +333,27 @@ describe("sheets", () => {
     jest.restoreAllMocks();
   });
 
+  it("opens a guide's next step at its top", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo");
+    const sheet = (page: number) => (
+      <PaperProvider>
+        <FormModal isVisible onDismiss={jest.fn()} page={page}>
+          <Text>Step</Text>
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(sheet(0));
+    await fireEvent.scroll(view.getByTestId("form-modal-body"), {
+      nativeEvent: { contentOffset: { x: 0, y: 120 } },
+    });
+    scrollTo.mockClear();
+
+    await view.rerender(sheet(1));
+
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    scrollTo.mockRestore();
+  });
+
   it("refuses the form's own back too while a write is pending", async () => {
     const onBack = jest.fn();
     const view = await render(
@@ -396,11 +423,11 @@ describe("sheets", () => {
   });
 
   it("never measures the window without also asking for the keyboard", () => {
-    // Reading only the font scale sizes nothing the keyboard covers.
+    // The keyboard changes neither the font scale nor the width: reading only one of them is safe.
     const blind = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return (
-        /useWindowDimensions\(\)(?!\.fontScale)/.test(source) &&
+        /useWindowDimensions\(\)(?!\.(?:fontScale|width)\b)/.test(source) &&
         !source.includes("useKeyboardHeight")
       );
     });
@@ -427,5 +454,53 @@ describe("sheets", () => {
 
     await act(() => DeviceEventEmitter.emit("keyboardDidHide"));
     expect(sheet).toHaveStyle({ marginBottom: 0 });
+  });
+});
+
+describe("the scroll lines of a form sheet (PUL-409)", () => {
+  async function scrolled(contentHeight: number, offset: number) {
+    const view = await render(
+      <PaperProvider>
+        <FormModal
+          isVisible
+          title="Form title"
+          footer={<Text>Footer</Text>}
+          onDismiss={jest.fn()}
+        >
+          <Text>Body</Text>
+        </FormModal>
+      </PaperProvider>,
+    );
+    const body = view.getByTestId("form-modal-body");
+    await fireEvent(body, "layout", {
+      nativeEvent: { layout: { height: 300 } },
+    });
+    await fireEvent(body, "contentSizeChange", 300, contentHeight);
+    await fireEvent.scroll(body, {
+      nativeEvent: { contentOffset: { y: offset } },
+    });
+    const shown = (testID: string) =>
+      StyleSheet.flatten(view.getByTestId(testID).props.style)
+        .backgroundColor !== "transparent";
+    return {
+      above: shown("form-modal-header-divider"),
+      below: shown("form-modal-footer-divider"),
+    };
+  }
+
+  it("draws the bottom line only at the top of a long content", async () => {
+    expect(await scrolled(900, 0)).toEqual({ above: false, below: true });
+  });
+
+  it("draws both lines in the middle", async () => {
+    expect(await scrolled(900, 200)).toEqual({ above: true, below: true });
+  });
+
+  it("draws the top line only at the bottom", async () => {
+    expect(await scrolled(900, 600)).toEqual({ above: true, below: false });
+  });
+
+  it("draws no line when the content fits", async () => {
+    expect(await scrolled(300, 0)).toEqual({ above: false, below: false });
   });
 });

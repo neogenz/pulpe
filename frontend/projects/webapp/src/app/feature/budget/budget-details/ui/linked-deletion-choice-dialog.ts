@@ -32,7 +32,9 @@ export interface LinkedDeletionChoiceDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
 
     <mat-dialog-content>
-      <p class="whitespace-pre-line text-body-large text-on-surface">
+      <p
+        class="ph-no-capture whitespace-pre-line text-body-large text-on-surface"
+      >
         {{ data.message }}
       </p>
     </mat-dialog-content>

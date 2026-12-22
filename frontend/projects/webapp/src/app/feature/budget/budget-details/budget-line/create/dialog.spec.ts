@@ -942,8 +942,8 @@ describe('AddBudgetLineDialog', () => {
         'Ton disponible baisse de 1’500',
       ]);
       expect(text('[data-testid="movement-effect-account"]')).toEqual([
-        'Compte courant : 5’000 → 3’500',
-        'Compte commun : 4’000 → 5’500',
+        'Compte courant −1’500 5’000 → 3’500',
+        'Compte commun +1’500 4’000 → 5’500',
       ]);
     });
   });

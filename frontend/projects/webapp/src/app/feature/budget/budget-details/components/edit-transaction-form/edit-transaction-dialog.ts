@@ -20,6 +20,7 @@ import {
 } from './edit-transaction-form';
 import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { type Transaction, type TransactionUpdate } from 'pulpe-shared';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface EditTransactionDialogData {
   transaction: Transaction;
@@ -46,6 +47,7 @@ export interface EditTransactionDialogData {
     },
   ],
   imports: [
+    DialogScrollEdges,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -57,7 +59,7 @@ export interface EditTransactionDialogData {
       {{ 'transactionForm.editTitle' | transloco }}
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <pulpe-edit-transaction-form
         #editForm
         class="block pt-4"

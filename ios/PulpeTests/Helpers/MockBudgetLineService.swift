@@ -19,6 +19,9 @@ final class MockBudgetLineService: BudgetLineServicing {
     /// Answers in turn before `stubbedToggle`, for a flow that toggles the same line twice.
     var stubbedToggles: [BudgetLine] = []
     var toggleError: Error?
+    /// Holds each answer until the test releases it, to play taps settling out of order.
+    var toggleGate: ((String) async throws -> Void)?
+    var deleteGate: ((String) async throws -> Void)?
     private(set) var toggledIds: [String] = []
 
     // Spread (PUL-17) — stubbed responses + recorded inputs so occurrence/spread
@@ -40,10 +43,12 @@ final class MockBudgetLineService: BudgetLineServicing {
     func deleteBudgetLine(id: String) async throws {
         deleteBudgetLineCallCount += 1
         deletedIds.append(id)
+        try await deleteGate?(id)
         if let deleteError { throw deleteError }
     }
 
     func toggleCheck(id: String) async throws -> BudgetLine {
+        try await toggleGate?(id)
         if let toggleError { throw toggleError }
         toggledIds.append(id)
         if !stubbedToggles.isEmpty { return stubbedToggles.removeFirst() }

@@ -788,9 +788,11 @@ extension CurrentMonthStore {
         _ = syncingBudgetLineIds.insert(line.id)
 
         // Optimistic update
-        let originalLines = storedBudgetLines
+        var flip: (original: BudgetLine, written: BudgetLine)?
         if let index = storedBudgetLines.firstIndex(where: { $0.id == line.id }) {
-            storedBudgetLines[index] = line.toggled()
+            let written = line.toggled()
+            flip = (storedBudgetLines[index], written)
+            storedBudgetLines[index] = written
             applyLocalRowChange()
         }
 
@@ -801,13 +803,13 @@ extension CurrentMonthStore {
             lastLoadTime = Date()
         } catch let apiError as APIError {
             // Only refresh on error to rollback
-            storedBudgetLines = originalLines
+            storedBudgetLines = storedBudgetLines.undoing(flip)
             self.error = apiError
             applyLocalRowChange()
             await forceRefresh()
             didSucceed = false
         } catch {
-            storedBudgetLines = originalLines
+            storedBudgetLines = storedBudgetLines.undoing(flip)
             self.error = .networkError(error)
             applyLocalRowChange()
             await forceRefresh()
@@ -830,9 +832,11 @@ extension CurrentMonthStore {
         _ = syncingTransactionIds.insert(transaction.id)
 
         // Optimistic update
-        let originalTransactions = storedTransactions
+        var flip: (original: Transaction, written: Transaction)?
         if let index = storedTransactions.firstIndex(where: { $0.id == transaction.id }) {
-            storedTransactions[index] = transaction.toggled()
+            let written = transaction.toggled()
+            flip = (storedTransactions[index], written)
+            storedTransactions[index] = written
             applyLocalRowChange()
         }
 
@@ -843,13 +847,13 @@ extension CurrentMonthStore {
             lastLoadTime = Date()
         } catch let apiError as APIError {
             // Only refresh on error to rollback
-            storedTransactions = originalTransactions
+            storedTransactions = storedTransactions.undoing(flip)
             self.error = apiError
             applyLocalRowChange()
             await forceRefresh()
             didSucceed = false
         } catch {
-            storedTransactions = originalTransactions
+            storedTransactions = storedTransactions.undoing(flip)
             self.error = .networkError(error)
             applyLocalRowChange()
             await forceRefresh()
@@ -880,7 +884,7 @@ extension CurrentMonthStore {
         defer { isSettling = false }
 
         // Optimistic update
-        let originalLines = storedBudgetLines
+        let removed = storedBudgetLines.firstIndex { $0.id == line.id }.map { ($0, storedBudgetLines[$0]) }
         storedBudgetLines.removeAll { $0.id == line.id }
         applyLocalRowChange()
         onMutation?()
@@ -888,14 +892,19 @@ extension CurrentMonthStore {
         do {
             try await budgetLineService.deleteBudgetLine(id: line.id)
         } catch let apiError as APIError {
-            storedBudgetLines = originalLines
+            restore(removed)
             self.error = apiError
             applyLocalRowChange()
         } catch {
-            storedBudgetLines = originalLines
+            restore(removed)
             self.error = .networkError(error)
             applyLocalRowChange()
         }
+    }
+
+    private func restore(_ removed: (index: Int, line: BudgetLine)?) {
+        guard let removed, !storedBudgetLines.contains(where: { $0.id == removed.line.id }) else { return }
+        storedBudgetLines.insert(removed.line, at: min(removed.index, storedBudgetLines.count))
     }
 
     func updateBudgetLine(_ line: BudgetLine) async {

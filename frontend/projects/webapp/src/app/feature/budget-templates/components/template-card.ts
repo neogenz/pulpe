@@ -36,9 +36,11 @@ const LEADING_EMOJI_REGEX =
               class="template-card__mark flex size-11 shrink-0 items-center justify-center rounded-corner-medium bg-secondary-container text-on-secondary-container"
             >
               @if (emoji(); as leadingEmoji) {
-                <span class="text-2xl" aria-hidden="true">{{
-                  leadingEmoji
-                }}</span>
+                <span
+                  class="ph-no-capture amounts-visible text-2xl"
+                  aria-hidden="true"
+                  >{{ leadingEmoji }}</span
+                >
               } @else {
                 <mat-icon aria-hidden="true">view_quilt</mat-icon>
               }

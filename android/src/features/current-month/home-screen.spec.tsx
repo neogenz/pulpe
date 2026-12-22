@@ -297,7 +297,6 @@ jest.mock(
         onDismiss,
         onRecorded,
         onRecordFailed,
-        onViewItemsToCheck,
       }: {
         isVisible: boolean;
         budgetId: string;
@@ -305,7 +304,6 @@ jest.mock(
         onDismiss: () => void;
         onRecorded: () => void;
         onRecordFailed?: () => void;
-        onViewItemsToCheck: () => void;
       }) {
         useEffect(() => {
           mockSheetLifecycle.mounts += 1;
@@ -331,9 +329,6 @@ jest.mock(
             </Pressable>
             <Pressable onPress={onRecorded}>
               <Text>record-adjustment</Text>
-            </Pressable>
-            <Pressable onPress={onViewItemsToCheck}>
-              <Text>view-items</Text>
             </Pressable>
           </View>
         ) : null;
@@ -663,18 +658,6 @@ it.each([
     expect(mockSheetLifecycle).toEqual({ mounts: 1, unmounts: 0 });
   },
 );
-
-it("opens « À pointer » from the reconciliation to show what is left to check", async () => {
-  Object.assign(mockCurrentMonth, readyMonth());
-  const view = await render(<HomeScreen />);
-  await fireEvent.press(view.getByText("open-calculation"));
-  await fireEvent.press(view.getByText("reconcile-from-calculation"));
-
-  await fireEvent.press(view.getByText("view-items"));
-
-  expect(router.push).toHaveBeenCalledWith("/to-point");
-  expect(view.queryByText(/reconcile-sheet/)).toBeNull();
-});
 
 it("surfaces pointing and undo failures without hiding the recovery action", async () => {
   Object.assign(mockCurrentMonth, readyMonth());

@@ -25,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       imageAlt: site.socialImageAlt,
       type: "website",
+      alternateLocale: ["fr_FR"],
     }),
   };
 }
@@ -95,9 +96,9 @@ export default async function PrivacyPage() {
                   montants, mots de passe, clés de récupération et libellés
                   financiers en sont exclus. Le partage des diagnostics peut
                   être arrêté immédiatement dans les préférences de chaque
-                  appareil ; ce choix coupe les nouvelles captures et efface
-                  l’association locale à l’identité PostHog. Le replay est
-                  désactivé en production.
+                  appareil&nbsp;; ce choix coupe les nouvelles captures et
+                  efface l’association locale à l’identité PostHog. Le replay
+                  est désactivé en production.
                 </p>
               </section>
 

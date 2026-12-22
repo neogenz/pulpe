@@ -74,7 +74,7 @@ struct EffectAnnouncementTests {
         ))
         #expect(impact.title(currency: .chf) == "Ton disponible ne bouge pas")
         let account = try #require(impact.accounts.first)
-        #expect(ImpactBlock.AccountLine(account).label == "Chantier Dupont :")
+        #expect(ImpactBlock.AccountLine(account).title == "Chantier Dupont")
         #expect(account.before == 20000 && account.after == 19920)
         #expect(impact.pendingTitle == nil)
         #expect(impact.announcement(currency: .chf)
@@ -125,7 +125,7 @@ struct EffectAnnouncementTests {
             )
         ))
         let line = ImpactBlock.AccountLine(try #require(impact.accounts.first))
-        #expect(line.label == "Chantier Lyon :")
+        #expect(line.title == "Chantier Lyon")
         #expect(line.text(line.before, blockCurrency: .chf) == Decimal(1000).asCurrency(.eur))
         #expect(line.text(line.after, blockCurrency: .chf) == Decimal(790).asCurrency(.eur))
     }
@@ -138,7 +138,7 @@ struct EffectAnnouncementTests {
             )
         ))
         let account = try #require(impact.accounts.first)
-        #expect(ImpactBlock.AccountLine(account).label == "Reste dû sur Carte pro :")
+        #expect(ImpactBlock.AccountLine(account).title == "Reste dû sur Carte pro")
         #expect(account.before == 0 && account.after == 300)
         #expect(impact.announcement(currency: .chf).contains("Reste dû sur Carte pro : \(amount(0)) → \(amount(300))"))
     }

@@ -238,6 +238,30 @@ export class ProductTourService {
     this.#rememberScrollPositions();
     let completed = false;
 
+    // A refresh during a step change would pin the new popover to the previous target.
+    let isChangingStep = false;
+    const stopFollowing = () => {
+      pageObserver.disconnect();
+      this.#document.removeEventListener('scroll', followTarget, true);
+    };
+    const followTarget = () => {
+      // driver.js skips onDestroyed when destroyed before its first step settles.
+      if (!tourDriver.isActive()) return stopFollowing();
+      if (!isChangingStep) tourDriver.refresh();
+    };
+    // driver.js re-measures its target only when the window resizes or scrolls,
+    // so a banner loaded above the target or a scroll inside <main> left the
+    // highlight behind.
+    const pageObserver = new MutationObserver(followTarget);
+    pageObserver.observe(this.#document.body, {
+      childList: true,
+      subtree: true,
+    });
+    this.#document.addEventListener('scroll', followTarget, {
+      capture: true,
+      passive: true,
+    });
+
     const driverConfig: Config = {
       showProgress: true,
       showButtons: ['next', 'previous', 'close'],
@@ -272,6 +296,13 @@ export class ProductTourService {
           this.#transloco.translate('productTour.controls.close'),
         );
       },
+      onHighlightStarted: () => {
+        isChangingStep = true;
+      },
+      onHighlighted: () => {
+        isChangingStep = false;
+        tourDriver.refresh();
+      },
       onNextClick: (_element, _step, { driver: currentDriver }) => {
         if (currentDriver.isLastStep()) {
           completed = true;
@@ -282,6 +313,7 @@ export class ProductTourService {
         currentDriver.moveNext();
       },
       onDestroyed: () => {
+        stopFollowing();
         this.#activeDriver = null;
         this.#cleanupDriverArtifacts();
         this.#markTour(tourId, completed ? 'completed' : 'dismissed');

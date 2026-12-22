@@ -1,23 +1,27 @@
-import { fireEvent, render, within } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { ANALYTICS_EVENTS, type SupportedCurrency } from "pulpe-shared";
 import { View } from "react-native";
 
 import { captureEvent } from "@/core/observability/analytics";
+import { BEAT_MS } from "@/core/ui/step-guide";
 
 import type { GuideSource } from "../reconcile-guide";
+import { plain } from "../reconciliation";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
 
 // The official mock pulls react-native-worklets' native module, which Jest 29
-// cannot load. Reduce Motion is on: every scene shows its end state at once.
+// cannot load. Reduce Motion is on unless a test turns it off: every scene shows its end state at once.
+let mockReducedMotion = true;
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
   const passThrough = (value: unknown) => value;
   return {
     __esModule: true,
-    default: { View },
+    default: { View, createAnimatedComponent: passThrough },
     Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => true,
+    useReducedMotion: () => mockReducedMotion,
     useSharedValue: (value: number) => ({ value }),
+    useEvent: () => undefined,
     useAnimatedStyle: (style: () => object) => style(),
     withDelay: (_delay: number, value: unknown) => value,
     withSequence: (...values: unknown[]) => values.at(-1),
@@ -29,7 +33,9 @@ jest.mock("@/core/observability/analytics", () => ({
   captureEvent: jest.fn(),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+  }),
 }));
 let mockAmountsHidden = false;
 jest.mock("@/core/ui/amount-visibility", () => ({
@@ -69,7 +75,10 @@ beforeEach(() => {
   capture.mockClear();
   mockMarkSeen.mockClear();
   mockAmountsHidden = false;
+  mockReducedMotion = true;
 });
+
+const hidden = { includeHiddenElements: true };
 
 it("walks the three scenes, title and sentence each, the drawing hidden from TalkBack", async () => {
   const { view } = await open();
@@ -77,39 +86,74 @@ it("walks the three scenes, title and sentence each, the drawing hidden from Tal
     ANALYTICS_EVENTS.ACCOUNT_RECONCILIATION_GUIDE_VIEWED,
     { source: "auto" },
   );
-  for (const scene of ["compare", "type", "check"]) {
+  for (const scene of ["same", "gap", "card"]) {
     expect(
       view.getByText(`home.reconcile.guide.scenes.${scene}.title`),
     ).toBeTruthy();
     expect(
       view.getByText(`home.reconcile.guide.scenes.${scene}.body`),
     ).toBeTruthy();
-    expect(view.queryByTestId("reconcile-guide-scene")).toBeNull();
-    expect(
-      view.getByTestId("reconcile-guide-scene", {
-        includeHiddenElements: true,
-      }),
-    ).toBeTruthy();
-    if (scene !== "check") {
+    // One stop for TalkBack: the sentence of the example, not its cards.
+    expect(view.getByTestId("step-guide-scene").props.accessibilityLabel).toBe(
+      `home.reconcile.guide.scenes.${scene}.example`,
+    );
+    if (scene !== "card") {
       await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
     }
   }
   expect(view.getByText("home.reconcile.guide.start")).toBeTruthy();
-  // Reduce Motion: Pulpe's figure is already 890 at first render.
-  const row = view.getByTestId("reconcile-guide-pulpe-row", {
-    includeHiddenElements: true,
-  });
-  expect(
-    within(row).getByText("890", { includeHiddenElements: true }),
-  ).toBeTruthy();
-  expect(view.queryByText("950", { includeHiddenElements: true })).toBeNull();
 });
+
+it.each([
+  ["same", 0, [1000, 1000]],
+  ["gap", 1, [900, 900]],
+  ["card", 2, [800, 800]],
+] as const)(
+  "reduced motion draws the %s scene at its end, the two totals equal",
+  async (_scene, presses, totals) => {
+    const { view } = await open();
+    for (let press = 0; press < presses; press += 1) {
+      await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
+    }
+    // The sample row of the scene (100) sits beside the two totals.
+    expect(view.getAllByText(plain(totals[0], "CHF"), hidden)).toHaveLength(2);
+    expect(view.getByText("=", hidden)).toBeTruthy();
+    expect(view.queryByText("≠", hidden)).toBeNull();
+  },
+);
+
+it.each([
+  ["gap", 1, 8],
+  ["card", 2, 7],
+] as const)(
+  "plays the %s scene's « = » on its own beat, after the totals meet",
+  async (_scene, presses, equalBeat) => {
+    mockReducedMotion = false;
+    jest.useFakeTimers();
+    try {
+      const { view } = await open();
+      for (let press = 0; press < presses; press += 1) {
+        await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
+      }
+      await act(async () =>
+        jest.advanceTimersByTime((equalBeat - 1) * BEAT_MS),
+      );
+      expect(view.getByText("≠", hidden)).toBeTruthy();
+
+      await act(async () => jest.advanceTimersByTime(BEAT_MS));
+      expect(view.getByText("=", hidden)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
 
 it("ends once as completed on « Comparer maintenant »", async () => {
   const { view, onFinish } = await open();
   for (let press = 0; press < 3; press += 1) {
     await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
   }
+  // A press after the end counts for nothing.
   await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
 
   expect(onFinish).toHaveBeenCalledTimes(1);
@@ -137,22 +181,20 @@ it("ends once as skipped, with the source it was opened from", async () => {
 it("leaves the sample figures readable when amounts are hidden", async () => {
   mockAmountsHidden = true;
   const { view } = await open();
-  expect(
-    view.getByText("home.reconcile.guide.scenes.compare.title"),
-  ).toBeTruthy();
-  expect(view.getByText("890", { includeHiddenElements: true })).toBeTruthy();
-  expect(view.queryByText("•••", { includeHiddenElements: true })).toBeNull();
+  expect(view.getByText("home.reconcile.guide.scenes.same.title")).toBeTruthy();
+  expect(view.getAllByText(plain(1000, "CHF"), hidden).length).toBeGreaterThan(
+    0,
+  );
+  expect(view.queryByText("•••", hidden)).toBeNull();
 });
 
 it("shows the sample figures in the budget currency, amounts hidden or not", async () => {
   mockAmountsHidden = true;
   const eur = await open("auto", "EUR");
   expect(
-    eur.view.getByText("890", { includeHiddenElements: true }),
-  ).toBeTruthy();
-  expect(
-    eur.view.queryByText("•••", { includeHiddenElements: true }),
-  ).toBeNull();
+    eur.view.getAllByText(plain(1000, "EUR"), hidden).length,
+  ).toBeGreaterThan(0);
+  expect(eur.view.queryByText("•••", hidden)).toBeNull();
 });
 
 it("counts a guide unmounted with no exit as skipped once, and remembers it", async () => {
@@ -177,23 +219,26 @@ it("does not count a second end when a finished guide unmounts", async () => {
   expect(mockMarkSeen).not.toHaveBeenCalled();
 });
 
-it("ends the last scene on the checked expense, then the verdict, its question answered", async () => {
+it("draws the card scene with the debt line tied to the pointed restaurant", async () => {
   const { view } = await open();
   for (let press = 0; press < 2; press += 1) {
     await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
   }
-  const hidden = { includeHiddenElements: true };
-  const scene = view.getByTestId("reconcile-guide-scene", hidden);
 
-  expect(
-    within(scene).queryByText("home.reconcile.guide.sample.question", hidden),
-  ).toBeNull();
-  expect(
-    within(scene)
-      .getAllByText(/sample\.(expense|matched)$/, hidden)
-      .map((node) => node.props.children),
-  ).toEqual([
-    "home.reconcile.guide.sample.expense",
-    "home.reconcile.guide.sample.matched",
-  ]);
+  for (const key of ["restaurant", "card", "notYetOut", "matched"]) {
+    expect(
+      view.getByText(`home.reconcile.guide.sample.${key}`, hidden),
+    ).toBeTruthy();
+  }
+});
+
+it("goes back from the second scene, and shows no « Retour » on the first", async () => {
+  const { view } = await open();
+  expect(view.queryByTestId("step-guide-back")).toBeNull();
+
+  await fireEvent.press(view.getByTestId("reconcile-guide-primary"));
+  expect(view.getByText("home.reconcile.guide.scenes.gap.title")).toBeTruthy();
+  await fireEvent.press(view.getByTestId("step-guide-back"));
+
+  expect(view.getByText("home.reconcile.guide.scenes.same.title")).toBeTruthy();
 });

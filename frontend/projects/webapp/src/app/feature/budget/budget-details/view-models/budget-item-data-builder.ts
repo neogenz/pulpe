@@ -1,9 +1,15 @@
-import type { Transaction, BudgetLine, TransactionKind } from 'pulpe-shared';
+import type {
+  Asset,
+  Transaction,
+  BudgetLine,
+  TransactionKind,
+} from 'pulpe-shared';
 import { calculateAllConsumptions } from '@core/budget/budget-line-consumption';
 import {
   isDataRow,
   type BudgetLineTableItem,
   type GroupHeaderTableItem,
+  type LinkedCounterpart,
   type TableRowItem,
   type TransactionTableItem,
 } from './table-items.view-model';
@@ -213,11 +219,40 @@ function getPostponeDisabledReason(
   return null;
 }
 
+export type LinkedAssets = ReadonlyMap<
+  string,
+  Pick<Asset, 'name' | 'direction'>
+>;
+
+const NO_LINKED_ASSETS: LinkedAssets = new Map();
+
+// « Versée sur Pilier 3a »: the account of Mon patrimoine a line moves money to or from.
+function linkedCounterpart(
+  budgetLine: BudgetLine,
+  linkedAssets: LinkedAssets,
+): LinkedCounterpart | null {
+  const asset = budgetLine.assetId
+    ? linkedAssets.get(budgetLine.assetId)
+    : undefined;
+  if (!asset) return null;
+  if (budgetLine.kind === 'income') {
+    return { labelKey: 'netWorth.link.drawnFrom', name: asset.name };
+  }
+  return {
+    labelKey:
+      asset.direction === 'owe'
+        ? 'netWorth.link.oweLabel'
+        : 'netWorth.link.ownLabel',
+    name: asset.name,
+  };
+}
+
 function createBudgetLineViewModel(
   budgetLine: BudgetLine,
   consumptionMap: Map<string, { consumed: number; transactionCount: number }>,
   postpone: PostponeContext,
   savingsWithdrawalOriginLabel: string,
+  linkedAssets: LinkedAssets,
 ): BudgetLineTableItem {
   const isPropagationLocked =
     !!budgetLine.templateLineId && !!budgetLine.isManuallyAdjusted;
@@ -280,6 +315,7 @@ function createBudgetLineViewModel(
         budgetLine.kind === 'saving' && budgetLine.savingsWithdrawalGroupId
           ? savingsWithdrawalOriginLabel
           : null,
+      counterpart: linkedCounterpart(budgetLine, linkedAssets),
       // Un retrait annoncé se pointe comme les autres prévisions, mais son état
       // vient de sa réalisation (le revenu réel couvre le montant), jamais de
       // `checkedAt` que le serveur refuse sur une source vivante. Une source
@@ -313,18 +349,21 @@ export function createBudgetLineTableItem(params: {
   transactions: Transaction[];
   postpone?: PostponeContext;
   savingsWithdrawalOriginLabel?: string;
+  linkedAssets?: LinkedAssets;
 }): BudgetLineTableItem {
   const {
     budgetLine,
     transactions,
     postpone = NO_POSTPONE_CONTEXT,
     savingsWithdrawalOriginLabel = '',
+    linkedAssets = NO_LINKED_ASSETS,
   } = params;
   return createBudgetLineViewModel(
     budgetLine,
     calculateAllConsumptions([budgetLine], transactions),
     postpone,
     savingsWithdrawalOriginLabel,
+    linkedAssets,
   );
 }
 
@@ -369,6 +408,7 @@ function mapToTableItems(
   consumptionMap: Map<string, { consumed: number; transactionCount: number }>,
   postpone: PostponeContext,
   savingsWithdrawalOriginLabel: string,
+  linkedAssets: LinkedAssets,
 ): (BudgetLineTableItem | TransactionTableItem)[] {
   return items.map((item) => {
     if (item.itemType === 'budget_line') {
@@ -377,6 +417,7 @@ function mapToTableItems(
         consumptionMap,
         postpone,
         savingsWithdrawalOriginLabel,
+        linkedAssets,
       );
     }
     return createTransactionViewModel(item.item, postpone);
@@ -390,6 +431,7 @@ export function buildViewData(params: {
   searchText?: string;
   postpone?: PostponeContext;
   savingsWithdrawalOriginLabel?: string;
+  linkedAssets?: LinkedAssets;
 }): TableRowItem[] {
   const {
     budgetLines,
@@ -398,6 +440,7 @@ export function buildViewData(params: {
     searchText,
     postpone = NO_POSTPONE_CONTEXT,
     savingsWithdrawalOriginLabel = '',
+    linkedAssets = NO_LINKED_ASSETS,
   } = params;
 
   const consumptionMap = calculateAllConsumptions(budgetLines, transactions);
@@ -410,6 +453,7 @@ export function buildViewData(params: {
     consumptionMap,
     postpone,
     savingsWithdrawalOriginLabel,
+    linkedAssets,
   );
 
   if (searchText) {

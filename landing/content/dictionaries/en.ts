@@ -106,7 +106,7 @@ const en: Dictionary = {
     howItWorks: {
       heading: "Your budget in three steps.",
       screenAlt:
-        "Pulpe in French. In December, 1,289.50 CHF is left to spend and five entries need checking.",
+        "Pulpe in French. In December, 4,870 CHF is left to spend and fifteen entries need checking.",
       screenCaption: "A different budget on iPhone",
       webScreenCaption: "A different budget, on computer and iPhone",
       webPhoneCaption: "A different budget in the web app",

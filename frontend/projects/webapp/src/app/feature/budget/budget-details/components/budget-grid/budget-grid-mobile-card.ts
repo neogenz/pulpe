@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../counterpart-line';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
 @Component({
   selector: 'pulpe-budget-grid-mobile-card',
   imports: [
+    CounterpartLine,
     MatSlideToggleModule,
     MatIconModule,
     MatButtonModule,
@@ -162,6 +164,13 @@ import { BudgetActionMenu } from '../budget-action-menu';
           </div>
         }
 
+        @if (item().metadata.counterpart; as counterpart) {
+          <pulpe-counterpart-line
+            class="text-label-small mb-2 max-w-full"
+            [counterpart]="counterpart"
+          />
+        }
+
         @if (item().data.sourceSavingsGoalName; as sourceName) {
           <pulpe-savings-goal-source-line
             class="text-label-small mb-2 max-w-full"
@@ -196,7 +205,9 @@ import { BudgetActionMenu } from '../budget-action-menu';
             <mat-icon class="text-sm! shrink-0 h-auto! w-auto!">
               search
             </mat-icon>
-            <span class="truncate">{{ matchAnnotation() }}</span>
+            <span class="ph-no-capture amounts-visible truncate">{{
+              matchAnnotation()
+            }}</span>
           </div>
         }
 
@@ -223,7 +234,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
               </span>
               <span class="text-body-small font-medium">
                 @if (progressMessage.key === 'budgetLine.exceededBy') {
-                  <span class="text-financial-over-budget">{{
+                  <span class="ph-no-capture text-financial-over-budget">{{
                     progressMessage.key
                       | transloco
                         : {

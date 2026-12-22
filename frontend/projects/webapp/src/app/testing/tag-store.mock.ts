@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 export interface MockTagStore {
   tags: { value: WritableSignal<Tag[]> };
   tagNameById: WritableSignal<Map<string, string>>;
+  resolveNames: (tagIds: readonly string[] | undefined) => string[];
   addTag: ReturnType<typeof vi.fn>;
   ensureLoaded: ReturnType<typeof vi.fn>;
   setTags: (tags: Tag[]) => void;
@@ -25,6 +26,8 @@ export function createMockTagStore(initialTags: Tag[] = []): MockTagStore {
   return {
     tags: { value: tagsValue },
     tagNameById,
+    resolveNames: (tagIds) =>
+      (tagIds ?? []).flatMap((id) => tagNameById().get(id) ?? []),
     addTag: vi.fn().mockResolvedValue(undefined),
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     setTags(tags: Tag[]): void {

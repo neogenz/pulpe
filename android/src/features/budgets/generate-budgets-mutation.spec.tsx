@@ -24,7 +24,7 @@ jest.mock("@/features/templates/template-queries", () => ({
 it("invalidates the budget, goal and template prefixes after generation", async () => {
   const client = new QueryClient({
     defaultOptions: {
-      mutations: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: Infinity },
       queries: { retry: false },
     },
   });

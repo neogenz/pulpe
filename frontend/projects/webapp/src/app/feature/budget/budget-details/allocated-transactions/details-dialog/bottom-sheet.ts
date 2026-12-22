@@ -73,7 +73,7 @@ import { Amount } from '@ui/amount/amount';
       <!-- Header -->
       <div class="flex justify-between items-center">
         <h2
-          class="text-title-large text-on-surface m-0"
+          class="ph-no-capture amounts-visible text-title-large text-on-surface m-0"
           data-testid="sheet-title"
         >
           {{ data.budgetLine.name }}
@@ -169,7 +169,7 @@ import { Amount } from '@ui/amount/amount';
         />
         <div class="text-label-small text-on-surface-variant text-center mt-1">
           @if (progress.key === 'budgetLine.exceededBy') {
-            <span class="text-financial-over-budget">
+            <span class="ph-no-capture text-financial-over-budget">
               {{
                 progress.key
                   | transloco

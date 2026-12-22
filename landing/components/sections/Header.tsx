@@ -83,7 +83,7 @@ export function Header({
               <Button
                 variant="ghost"
                 size="sm"
-                className="px-2 sm:px-4"
+                className="max-sm:px-2"
                 href={angularUrl("/login", "header_login", locale)}
                 data-cta-name="se_connecter"
                 data-cta-location="header"

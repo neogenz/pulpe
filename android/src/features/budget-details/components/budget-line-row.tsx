@@ -1,6 +1,6 @@
 import type { SupportedCurrency } from "pulpe-shared";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { Icon, Text, useTheme } from "react-native-paper";
 
 import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -11,6 +11,7 @@ import { useRipple } from "@/core/ui/ripple";
 import {
   ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
+  ICON_SIZE,
   ROW,
   SPACING,
   TABULAR_DIGITS,
@@ -18,6 +19,7 @@ import {
 } from "@/core/ui/theme";
 
 import type { LineItem } from "../budget-details-selectors";
+import type { LinkedCounterpart } from "../linked-counterpart";
 
 import { PointCircle } from "./point-circle";
 import { SwipeToPoint } from "./swipe-to-point";
@@ -27,6 +29,7 @@ interface BudgetLineRowProps {
   currency: SupportedCurrency;
   isSyncing: boolean;
   tagSummary: string | null;
+  counterpart?: LinkedCounterpart | null;
   onPress: () => void;
   onToggle: () => void;
 }
@@ -43,6 +46,7 @@ export function BudgetLineRow({
   currency,
   isSyncing,
   tagSummary,
+  counterpart = null,
   onPress,
   onToggle,
 }: BudgetLineRowProps) {
@@ -89,6 +93,13 @@ export function BudgetLineRow({
   const metadata = subtitle
     .filter((part): part is string => part !== null)
     .join(" · ");
+  // A goal already names the other side of the movement.
+  const counterpartText =
+    counterpart !== null &&
+    line.savingsGoalId == null &&
+    line.sourceSavingsGoalName == null
+      ? `${t(counterpart.labelKey)} · ${counterpart.name}`
+      : null;
   const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatCurrency(item.shownAmount, currency)}`;
 
   const isPointable = line.sourceSavingsGoalId == null;
@@ -137,8 +148,11 @@ export function BudgetLineRow({
               t(`vocabulary.kind.${line.kind}`),
               line.name,
               metadata,
+              counterpartText,
               formatCurrency(item.shownAmount, currency),
-            ].join(" · ")}
+            ]
+              .filter((part) => part !== null)
+              .join(" · ")}
             accessibilityHint={t("budgets.detail.openForecast")}
           >
             {/* Planned withdrawals are pointed from their goal. */}
@@ -167,6 +181,27 @@ export function BudgetLineRow({
               >
                 {metadata}
               </Text>
+              {counterpartText !== null && (
+                <View style={styles.counterpart}>
+                  <View
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityElementsHidden
+                  >
+                    <Icon
+                      source="wallet-outline"
+                      size={ICON_SIZE.sm}
+                      color={muted}
+                    />
+                  </View>
+                  <Text
+                    variant="bodySmall"
+                    numberOfLines={1}
+                    style={[styles.counterpartText, { color: muted }]}
+                  >
+                    {counterpartText}
+                  </Text>
+                </View>
+              )}
               {stacksAmount && amount}
             </View>
             {!stacksAmount && amount}
@@ -186,6 +221,12 @@ const DISC_GAP = SPACING.sm + SPACING.xs - TARGET_INSET;
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
+  counterpart: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xs,
+  },
+  counterpartText: { flexShrink: 1 },
   discInset: { paddingLeft: SPACING.md - TARGET_INSET },
   open: {
     flex: 1,

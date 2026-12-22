@@ -23,6 +23,7 @@ import {
   CHANTIER_MARTIN,
   COMPTE_COURANT,
   netWorthResponse,
+  OLD_ACCOUNT,
   REVOLUT_TRANSFER,
   TRANSFER_ASSETS,
 } from '@app/testing/net-worth-fixtures';
@@ -226,7 +227,11 @@ describe('TransferFormDialog', () => {
       fixture.nativeElement.querySelectorAll(
         '[data-testid="movement-effect-account"]',
       ),
-    ).map((node) => plain(node.textContent));
+    ).map((row) =>
+      Array.from(row.children)
+        .map((cell) => plain(cell.textContent))
+        .join(' '),
+    );
   const submit = (fixture: ComponentFixture<unknown>) =>
     byTestId(fixture, 'transfer-submit-button') as HTMLButtonElement;
   // `disabledInteractive` shows the state through aria, not the native attribute.
@@ -261,6 +266,13 @@ describe('TransferFormDialog', () => {
         `[data-testid="transfer-${field}-option-${accountId}"]`,
       )!
       .click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  }
+
+  async function swap(fixture: ComponentFixture<unknown>): Promise<void> {
+    byTestId(fixture, 'transfer-swap-button')!.click();
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
@@ -306,8 +318,8 @@ describe('TransferFormDialog', () => {
         'Ton disponible ne bouge pas',
       );
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 5’000 → 4’400',
-        'Revolut : 200 → 800',
+        'Compte courant −600 5’000 → 4’400',
+        'Revolut +600 200 → 800',
       ]);
       submit(fixture).click();
       expect(save).toHaveBeenCalledWith({
@@ -431,8 +443,8 @@ describe('TransferFormDialog', () => {
       await pick(fixture, 'to', CHANTIER_MARTIN.id);
       await type(fixture, 'transfer-amount-input', '2000');
       expect(effectLines(fixture)).toEqual([
-        'Chantier Dupont : 20’000 → 18’000',
-        'Chantier Martin : 3’000 → 5’000',
+        'Chantier Dupont −2’000 20’000 → 18’000',
+        'Chantier Martin +2’000 3’000 → 5’000',
       ]);
     });
 
@@ -456,7 +468,7 @@ describe('TransferFormDialog', () => {
       fixture.detectChanges();
 
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 5’000 → 4’400',
+        'Compte courant −600 5’000 → 4’400',
         'Revolut : déjà compris dans ta saisie du 11 novembre',
       ]);
       submit(fixture).click();
@@ -486,7 +498,9 @@ describe('TransferFormDialog', () => {
       );
       await type(fixture, 'transfer-amount-input', '6000');
 
-      expect(effectLines(fixture)[0]).toBe('Compte courant : 5’000 → −1’000');
+      expect(effectLines(fixture)[0]).toBe(
+        'Compte courant −6’000 5’000 → −1’000',
+      );
     });
   });
 
@@ -508,8 +522,8 @@ describe('TransferFormDialog', () => {
         'Ton disponible baisse de 4’500',
       );
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 5’000 → 500',
-        'Chantier Dupont : 20’000 → 24’500',
+        'Compte courant −4’500 5’000 → 500',
+        'Chantier Dupont +4’500 20’000 → 24’500',
       ]);
 
       // Switch kind to expense and customize description
@@ -598,8 +612,8 @@ describe('TransferFormDialog', () => {
         'Ton disponible monte de 2’000',
       );
       expect(effectLines(fixture)).toEqual([
-        'Épargne projet : 10’000 → 8’000',
-        'Compte courant : 5’000 → 7’000',
+        'Épargne projet −2’000 10’000 → 8’000',
+        'Compte courant +2’000 5’000 → 7’000',
       ]);
 
       const past = new Date(2026, 10, 5);
@@ -802,6 +816,128 @@ describe('TransferFormDialog', () => {
     });
   });
 
+  describe('swapping « De » and « Vers »', () => {
+    const description = (fixture: ComponentFixture<unknown>) =>
+      (byTestId(fixture, 'transfer-description-input') as HTMLInputElement)
+        .value;
+    const swapButton = (fixture: ComponentFixture<unknown>) =>
+      byTestId(fixture, 'transfer-swap-button') as HTMLButtonElement | null;
+
+    it('should exchange the two accounts and update the effect', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', REVOLUT_TRANSFER.id);
+      await type(fixture, 'transfer-amount-input', '600');
+
+      await swap(fixture);
+
+      expect(select(fixture, 'from')).toBe('Revolut');
+      expect(select(fixture, 'to')).toBe('Compte courant');
+      expect(effectLines(fixture)).toEqual([
+        'Revolut −600 200 → −400',
+        'Compte courant +600 5’000 → 5’600',
+      ]);
+    });
+
+    it('should be disabled while « Vers » is empty', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id }, [
+        COMPTE_COURANT,
+      ]);
+
+      expect(swapButton(fixture)!.disabled).toBe(true);
+    });
+
+    it('should be disabled while the write is pending', async () => {
+      save.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      const fixture = await render(
+        { fromId: COMPTE_COURANT.id },
+        TWO_BUDGET_CHF_ACCOUNTS,
+      );
+      await type(fixture, 'transfer-amount-input', '600');
+      expect(swapButton(fixture)!.disabled).toBe(false);
+
+      submit(fixture).click();
+      fixture.detectChanges();
+
+      expect(swapButton(fixture)!.disabled).toBe(true);
+    });
+
+    it('should be absent on a creation line and on a transfer whose other account was deleted', async () => {
+      const creation = await render({
+        transfer: stored({ toAssetId: CHANTIER_MARTIN.id, isCreation: true }),
+      });
+      expect(swapButton(creation)).toBeNull();
+
+      TestBed.resetTestingModule();
+      const orphan = await render({ transfer: stored({ toAssetId: null }) });
+      expect(swapButton(orphan)).toBeNull();
+    });
+
+    it('should turn budget → separated into separated → budget: no Épargne/Dépense choice, the « from » description, an income', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+      expect(byTestId(fixture, 'transfer-kind-toggle')).not.toBeNull();
+      expect(description(fixture)).toBe('Virement vers Chantier Dupont');
+
+      await swap(fixture);
+
+      expect(byTestId(fixture, 'transfer-kind-toggle')).toBeNull();
+      expect(description(fixture)).toBe('Virement de Chantier Dupont');
+      expect(text(fixture, 'movement-effect-verdict')).toBe(
+        'Ton disponible monte de 4’500',
+      );
+    });
+
+    it('should keep a typed description', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-description-input', 'Rachat LPP');
+
+      await swap(fixture);
+
+      expect(description(fixture)).toBe('Rachat LPP');
+    });
+
+    it('should leave « Vers » empty and block saving when the stored « De » is archived', async () => {
+      const fixture = await render({
+        transfer: stored({ fromAssetId: 'archived-account' }),
+      });
+
+      await swap(fixture);
+
+      expect(select(fixture, 'from')).toBe('Revolut');
+      expect(select(fixture, 'to')).toBe('Aucun');
+      expect(isDisabled(submit(fixture))).toBe(true);
+    });
+
+    it('should be disabled when the stored « Vers » is archived, since « De » cannot offer it', async () => {
+      const fixture = await render({
+        transfer: stored({ toAssetId: OLD_ACCOUNT.id }),
+      });
+
+      expect(select(fixture, 'to')).toBe('Ancien compte');
+      expect(swapButton(fixture)!.disabled).toBe(true);
+    });
+
+    it('should change the « Compté dans » line when Épargne or Dépense is picked', async () => {
+      const fixture = await render({ fromId: COMPTE_COURANT.id });
+      await pick(fixture, 'to', CHANTIER_DUPONT.id);
+      await type(fixture, 'transfer-amount-input', '4500');
+      expect(text(fixture, 'movement-effect-counted-as')).toBe(
+        'Compté dans ce que tu mets de côté',
+      );
+
+      byTestId(fixture, 'transfer-kind-expense')!
+        .querySelector<HTMLElement>('button')!
+        .click();
+      fixture.detectChanges();
+
+      expect(text(fixture, 'movement-effect-counted-as')).toBe(
+        'Compté dans tes dépenses du mois',
+      );
+    });
+  });
+
   describe('editing a transfer', () => {
     const afterTransfer = [
       { ...COMPTE_COURANT, latestValue: 4_400 },
@@ -828,8 +964,8 @@ describe('TransferFormDialog', () => {
       await type(fixture, 'transfer-amount-input', '700');
 
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 4’400 → 4’300',
-        'Revolut : 800 → 900',
+        'Compte courant −100 4’400 → 4’300',
+        'Revolut +100 800 → 900',
       ]);
       submit(fixture).click();
       expect(save).toHaveBeenCalledWith({
@@ -917,8 +1053,8 @@ describe('TransferFormDialog', () => {
       expect(text(fixture, 'transfer-title')).toBe('Supprimer ce virement ?');
       expect(byTestId(fixture, 'transfer-subtitle')).toBeNull();
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 4’300 → 5’000',
-        'Revolut : 900 → 200',
+        'Compte courant +700 4’300 → 5’000',
+        'Revolut −700 900 → 200',
       ]);
       expect(close).not.toHaveBeenCalled();
       byTestId(fixture, 'transfer-delete-confirm-button')!.click();
@@ -1136,8 +1272,8 @@ describe('TransferFormDialog', () => {
       await type(fixture, 'transfer-amount-input', '3500');
 
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 2’000 → 1’500',
-        'Chantier Martin : 3’000 → 3’500',
+        'Compte courant −500 2’000 → 1’500',
+        'Chantier Martin +500 3’000 → 3’500',
       ]);
       submit(fixture).click();
       expect(save).toHaveBeenCalledWith({
@@ -1158,8 +1294,8 @@ describe('TransferFormDialog', () => {
 
       expect(text(fixture, 'transfer-title')).toBe('Supprimer cette ligne ?');
       expect(effectLines(fixture)).toEqual([
-        'Compte courant : 2’000 → 5’000',
-        'Chantier Martin : 3’000 → 0',
+        'Compte courant +3’000 2’000 → 5’000',
+        'Chantier Martin −3’000 3’000 → 0',
       ]);
     });
 

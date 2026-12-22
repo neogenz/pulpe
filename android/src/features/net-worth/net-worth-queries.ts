@@ -22,13 +22,13 @@ import {
   deleteAsset,
   deleteTransfer,
   fetchAssetBudgetImpact,
-  fetchAssetHistory,
   fetchNetWorth,
   recordAssetSnapshots,
   renameAssetCategory,
   updateAsset,
   updateTransfer,
 } from "./net-worth-api";
+import { assetHistoryQueryOptions } from "./asset-history-query";
 import { netWorthKeys } from "./net-worth-keys";
 
 export { netWorthKeys };
@@ -68,10 +68,7 @@ export function useAssetHistory(assetId: string) {
   const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
   return useInfiniteQuery({
-    queryKey: netWorthKeys.history(assetId),
-    queryFn: ({ pageParam }) => fetchAssetHistory(assetId, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    ...assetHistoryQueryOptions(assetId),
     enabled: isUnlocked,
   });
 }
@@ -142,6 +139,13 @@ export function useUpdateAsset() {
       }
       if (input.changes.separatedFromBudget === true) {
         await invalidateUserSettings();
+      }
+      // While it was archived its history answered 404, and TanStack keeps that error until the next read lands.
+      if (input.changes.archived === false) {
+        queryClient.removeQueries({
+          queryKey: netWorthKeys.history(input.assetId),
+          predicate: (query) => query.state.status === "error",
+        });
       }
       return record;
     },

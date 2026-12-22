@@ -57,7 +57,9 @@
           {{ periodDisplay() }}
         </p>
         } @if (budget.description) {
-        <p class="text-body-medium text-on-surface-variant mt-1">
+        <p
+          class="ph-no-capture amounts-visible text-body-medium text-on-surface-variant mt-1"
+        >
           {{ budget.description }}
         </p>
         }
@@ -127,6 +129,7 @@
   @if (store.isViewingCurrentPeriod()) {
   <button
     matButton
+    class="self-center"
     (click)="openReconcileAccounts()"
     data-testid="budget-reconcile-button"
   >
