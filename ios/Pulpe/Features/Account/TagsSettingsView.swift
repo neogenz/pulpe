@@ -8,59 +8,69 @@ struct TagsSettingsView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
             if viewModel.isLoading {
+                header
                 LoadingView(message: AppLocale.string("Chargement de tes tags..."))
             } else if let error = viewModel.error {
+                header
                 ErrorView(error: error) {
                     await viewModel.load()
                 }
-            } else if viewModel.tags.isEmpty {
-                PulpeEmptyState(
-                    systemImage: "tag",
-                    title: AppLocale.string("Aucun tag personnel"),
-                    message: AppLocale.string("Les tags créés sur le web apparaîtront ici.")
-                )
             } else {
-                tagsList
+                tagsPage
             }
         }
-        // Only the list draws its own large title; loading, error and empty keep the bar's.
-        .barTitle(
-            verbatim: viewModel.tags.isEmpty ? AppLocale.string("Mes tags") : "",
-            backTitle: AppLocale.string("Mes tags")
-        )
+        .background { Color.appBackground.ignoresSafeArea() }
+        .pageTitleInHeader("Mes tags")
         .task {
             await viewModel.load()
         }
     }
 
-    private var tagsList: some View {
-        List {
-            PageHeader(title: AppLocale.string("Mes tags")).listRow()
+    private var header: some View {
+        PageHeader(title: AppLocale.string("Mes tags"))
+            .padding(.top, DesignTokens.Spacing.sm)
+    }
 
-            Section {
-                ForEach(viewModel.sortedTags) { tag in
-                    Text(tag.name)
-                        .font(PulpeTypography.tagRowName)
-                        .accessibilityLabel("Tag \(tag.name)")
+    private var tagsPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                header
+                if viewModel.tags.isEmpty {
+                    PulpeEmptyState(
+                        systemImage: "tag",
+                        title: AppLocale.string("Aucun tag personnel"),
+                        message: AppLocale.string("Les tags créés sur le web apparaîtront ici.")
+                    )
+                } else {
+                    tagsGroup
+                        .padding(.horizontal, DesignTokens.Spacing.lg)
                 }
-            } header: {
-                SettingsSectionHeader(text: viewModel.countLabel)
-            } footer: {
-                Text("""
-                    Tu crées et renommes tes tags sur le web. Sur l'iPhone, tu les choisis \
-                    quand tu ajoutes une dépense ou modifies une prévision.
-                    """)
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.textSecondary)
             }
-            .listRowSettingsBackground()
+            .padding(.bottom, DesignTokens.Spacing.xxl)
         }
-        .scrollContentBackground(.hidden)
-        .pulpeBackground()
-        .listStyle(.insetGrouped)
-        .toolbar(removing: .title)
+    }
+
+    private var tagsGroup: some View {
+        SettingsGroup(
+            header: viewModel.countLabel,
+            footer: AppLocale.string("""
+                Tu crées et renommes tes tags sur le web. Sur l'iPhone, tu les choisis \
+                quand tu ajoutes une dépense ou modifies une prévision.
+                """)
+        ) {
+            ForEach(viewModel.sortedTags) { tag in
+                if tag.id != viewModel.sortedTags.first?.id {
+                    FormRowDivider()
+                }
+                Text(tag.name)
+                    .font(PulpeTypography.tagRowName)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
+                    .accessibilityLabel("Tag \(tag.name)")
+            }
+        }
     }
 }
 

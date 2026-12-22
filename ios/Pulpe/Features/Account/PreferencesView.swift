@@ -17,90 +17,25 @@ struct PreferencesView: View {
     private let reminderPrefs = ReminderPreferences()
 
     var body: some View {
-        List {
-            PageHeader(title: AppLocale.string("Préférences")).listRow()
-
-            CurrencySettingView(converterFocus: $currencyConverterFocus)
-
-            LanguageSettingView()
-
-            Section {
-                Button {
-                    showPayDayPicker = true
-                } label: {
-                    PayDaySettingRow()
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } header: {
-                SettingsSectionHeader(text: AppLocale.string("Ton mois"))
-            } footer: {
-                Group {
-                    if let bounds = PayDayPeriod.bounds(payDay: userSettingsStore.payDayOfMonth) {
-                        Text("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
-                    } else {
-                        Text("Le mois suit le calendrier.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                PageHeader(title: AppLocale.string("Préférences"))
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                    CurrencySettingView(converterFocus: $currencyConverterFocus)
+                    LanguageSettingView()
+                    monthGroup
+                    if featureFlags.isNetWorthEnabled, !assetStore.activeAssets.isEmpty {
+                        defaultAccountGroup
                     }
+                    remindersGroup
+                    privacyGroup
                 }
-                .foregroundStyle(Color.textSecondary)
+                .padding(.horizontal, DesignTokens.Spacing.lg)
             }
-            .listRowSettingsBackground()
-
-            if featureFlags.isNetWorthEnabled, !assetStore.activeAssets.isEmpty {
-                Section {
-                    AccountPickerField(
-                        selection: defaultAccountBinding,
-                        title: AppLocale.string("Compte par défaut"),
-                        style: .row,
-                        isDefaultAccountSetting: true
-                    )
-                } header: {
-                    SettingsSectionHeader(text: AppLocale.string("Mon budget"))
-                } footer: {
-                    Text("Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.")
-                        .foregroundStyle(Color.textSecondary)
-                }
-                .listRowSettingsBackground()
-            }
-
-            Section {
-                reminderToggle(
-                    "Rappel du jour de paie", detail: "Pour ouvrir ton nouveau mois", isOn: reminderBinding
-                )
-                reminderToggle(
-                    "Récap du lundi", detail: "Ta semaine et ce qu'il te reste", isOn: weeklyRecapBinding
-                )
-            } header: {
-                SettingsSectionHeader(text: AppLocale.string("Rappels"))
-            } footer: {
-                Text("Tu peux couper quand tu veux.")
-                    .foregroundStyle(Color.textSecondary)
-            }
-            .listRowSettingsBackground()
-
-            Section {
-                Toggle(isOn: diagnosticSharingBinding) {
-                    Text("Partager les diagnostics")
-                        .font(PulpeTypography.rowTitle)
-                }
-                .tint(Color.pulpePrimary)
-            } header: {
-                SettingsSectionHeader(text: AppLocale.string("Données et confidentialité"))
-            } footer: {
-                // One literal, continued across lines: `"a" + "b"` is a String expression,
-                // so `Text` picks its non-localizing overload and the copy never reaches
-                // the catalog. Same trap everywhere long copy is wrapped.
-                Text("""
-                    Erreurs et événements techniques, liés à ton compte pour t'aider plus vite. \
-                    Aucun montant ni texte saisi.
-                    """)
-                .foregroundStyle(Color.textSecondary)
-            }
-            .listRowSettingsBackground()
+            .padding(.top, DesignTokens.Spacing.sm)
+            .padding(.bottom, DesignTokens.Spacing.xxl)
         }
-        .scrollContentBackground(.hidden)
-        .pulpeBackground()
-        .listStyle(.insetGrouped)
+        .background { Color.appBackground.ignoresSafeArea() }
         .pageTitleInHeader("Préférences")
         .keyboardFieldNavigation(focus: $currencyConverterFocus, order: [.input])
         .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
@@ -110,6 +45,73 @@ struct PreferencesView: View {
         }
         .sheet(isPresented: $showPayDayPicker) {
             PayDayPickerSheet()
+        }
+    }
+
+    private var monthGroup: some View {
+        SettingsGroup(header: AppLocale.string("Ton mois"), footer: monthFooter) {
+            Button { showPayDayPicker = true } label: {
+                SettingsRow(title: AppLocale.string("Jour de paie"), value: payDayLabel)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var monthFooter: String {
+        guard let bounds = PayDayPeriod.bounds(payDay: userSettingsStore.payDayOfMonth) else {
+            return AppLocale.string("Le mois suit le calendrier.")
+        }
+        return AppLocale.string("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
+    }
+
+    private var payDayLabel: String {
+        userSettingsStore.payDayOfMonth.map { AppLocale.string("Le \($0)") } ?? AppLocale.string("1er du mois")
+    }
+
+    private var defaultAccountGroup: some View {
+        SettingsGroup(
+            header: AppLocale.string("Mon budget"),
+            footer: AppLocale.string(
+                "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois."
+            )
+        ) {
+            AccountPickerField(
+                selection: defaultAccountBinding,
+                title: AppLocale.string("Compte par défaut"),
+                style: .row,
+                isDefaultAccountSetting: true
+            )
+        }
+    }
+
+    private var remindersGroup: some View {
+        SettingsGroup(
+            header: AppLocale.string("Rappels"), footer: AppLocale.string("Tu peux couper quand tu veux.")
+        ) {
+            reminderToggle(
+                "Rappel du jour de paie", detail: "Pour ouvrir ton nouveau mois", isOn: reminderBinding
+            )
+            FormRowDivider()
+            reminderToggle(
+                "Récap du lundi", detail: "Ta semaine et ce qu'il te reste", isOn: weeklyRecapBinding
+            )
+        }
+    }
+
+    private var privacyGroup: some View {
+        SettingsGroup(
+            header: AppLocale.string("Données et confidentialité"),
+            footer: AppLocale.string("""
+                Erreurs et événements techniques, liés à ton compte pour t'aider plus vite. \
+                Aucun montant ni texte saisi.
+                """)
+        ) {
+            Toggle(isOn: diagnosticSharingBinding) {
+                Text("Partager les diagnostics")
+                    .font(PulpeTypography.rowTitle)
+            }
+            .tint(Color.pulpePrimary)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         }
     }
 
@@ -126,6 +128,8 @@ struct PreferencesView: View {
             }
         }
         .tint(Color.pulpePrimary)
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(minHeight: DesignTokens.ListRow.minHeight)
     }
 
     /// User-driven toggle state. A custom `Binding` (not `.onChange`) so the

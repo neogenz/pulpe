@@ -29,7 +29,7 @@ struct SettingsGroup<Content: View>: View {
     }
 }
 
-/// The sentence-case header of a settings group, also used as a `List` section header.
+/// The sentence-case header of a settings group.
 struct SettingsSectionHeader: View {
     /// Already localized (`AppLocale.string`), like `SettingsGroup.header`.
     let text: String

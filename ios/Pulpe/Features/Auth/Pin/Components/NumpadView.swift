@@ -127,7 +127,13 @@ private struct NumpadButton<Label: View>: View {
                 .frame(width: DesignTokens.Numpad.buttonSize, height: DesignTokens.Numpad.buttonSize)
                 .background {
                     if hasDisc {
-                        Circle().fill(Color.surface).pulpeSurfaceShadow()
+                        Circle().fill(Color.surface)
+                            .pulpeSurfaceShadow()
+                            .overlay {
+                                Circle().strokeBorder(
+                                    Color.rowCardBorder, lineWidth: DesignTokens.BorderWidth.hairline
+                                )
+                            }
                     }
                 }
         }

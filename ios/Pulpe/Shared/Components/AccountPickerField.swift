@@ -69,7 +69,7 @@ struct AccountPickerField: View {
     /// prefills. The sheet owns the flag, because the field leaves the screen and comes back
     /// (a prévision picked then dropped) and must not prefill over « Aucun » a second time.
     var didPrefill: Binding<Bool>?
-    /// Alone in its own card, or a bare row for a `List`.
+    /// Alone in its own card, or a bare row inside the caller's.
     var style: FormRowStyle = .standalone
     /// The « Compte par défaut » setting: never a separated account (CA5).
     var isDefaultAccountSetting = false
@@ -175,8 +175,8 @@ struct AccountPickerField: View {
         .accessibilityValue(selectedAsset?.name ?? none)
     }
 
-    /// In a card, the shared goal-picker row (stacked at accessibility sizes); in a `List`, the
-    /// plain row of the other settings.
+    /// In its own card, the shared goal-picker row (stacked at accessibility sizes); as a bare row,
+    /// the one of the other settings.
     @ViewBuilder
     private func label(value: String, isPlaceholder: Bool) -> some View {
         if style == .standalone, !dynamicTypeSize.isAccessibilitySize {
@@ -202,10 +202,9 @@ struct AccountPickerField: View {
                 Spacer()
                 Text(value).foregroundStyle(Color.onSurfaceVariant).lineLimit(1)
             }
-            Image(systemName: "chevron.right")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textTertiary)
+            RowChevron()
         }
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         // A Menu label centers wrapped lines by default: « Compte par défaut » wraps from XXL.
         .multilineTextAlignment(.leading)
         .contentShape(Rectangle())

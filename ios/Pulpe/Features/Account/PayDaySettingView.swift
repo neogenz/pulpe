@@ -24,17 +24,12 @@ struct PayDayPickerSheet: View {
 
                     hintCard
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, 100)
             }
             .background(Color.sheetBackground)
-            .safeAreaInset(edge: .bottom) {
-                continueButton
-                    .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.vertical, DesignTokens.Spacing.md)
-                    .background(Color.sheetBackground)
-            }
+            .pulpeStickyBottomCTA { continueButton }
             .barTitle("Jour de paie")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -195,32 +190,6 @@ enum PayDayPeriod {
         let parts = period.components(separatedBy: " - ")
         guard parts.count == 2 else { return nil }
         return (parts[0], parts[1])
-    }
-}
-
-// MARK: - Row for PreferencesView
-
-struct PayDaySettingRow: View {
-    @Environment(UserSettingsStore.self) private var userSettingsStore
-
-    var body: some View {
-        HStack {
-            Text("Jour de paie")
-                .font(PulpeTypography.rowTitle)
-            Spacer()
-            Text(displayValue)
-                .foregroundStyle(Color.onSurfaceVariant)
-            Image(systemName: "chevron.right")
-                .font(PulpeTypography.caption)
-                .foregroundStyle(Color.textTertiary)
-        }
-    }
-
-    private var displayValue: String {
-        guard let day = userSettingsStore.payDayOfMonth else {
-            return AppLocale.string("1er du mois")
-        }
-        return AppLocale.string("Le \(day)")
     }
 }
 

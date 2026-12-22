@@ -95,6 +95,7 @@ struct SavingsGoalTile: View {
                     .fill(Color.accentWash)
             }
             .clipShape(shape)
+            .pulpeCardBorder(cornerRadius: DesignTokens.CornerRadius.surface)
             .pulpeSurfaceShadow()
         }
         .overlay {

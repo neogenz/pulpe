@@ -163,7 +163,7 @@ extension View {
     }
 
     /// Applied to an action menu's content so each row's SF Symbol matches its
-    /// own title colour. `MainTabView` tints the whole app `Color.pulpePrimary`,
+    /// own title colour. `PulpeApp` tints the whole app `Color.pulpePrimary`,
     /// and SwiftUI paints menu icons with that tint while leaving titles at the
     /// label colour — green pictos next to black text. A row that carries its
     /// own colour (`DeleteMenuButton`) overrides this with a nearer `.tint`.
@@ -287,12 +287,6 @@ extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
-
-    /// Card background for a settings-screen `Section` — the `surfaceContainerLowest` tone
-    /// shared by Account, Preferences, Security, Tags and Currency.
-    func listRowSettingsBackground() -> some View {
-        listRowBackground(Color.surfaceContainerLowest)
-    }
 }
 
 // MARK: - Card Modifiers
@@ -305,6 +299,7 @@ private struct CardBackgroundModifier: ViewModifier {
         content
             .background(Color.surfaceContainerLowest, in: .rect(cornerRadius: cornerRadius))
             .clipShape(.rect(cornerRadius: cornerRadius))
+            .pulpeCardBorder(cornerRadius: cornerRadius)
     }
 }
 
@@ -326,7 +321,8 @@ private struct GlassEffectModifier: ViewModifier {
 }
 
 extension View {
-    /// Flat card background for content (white in light, dark gray in dark mode)
+    /// Flat card background for content (white in light, dark gray in dark mode, where the
+    /// hairline of `pulpeCardBorder` keeps it apart from the page).
     func pulpeCardBackground(cornerRadius: CGFloat = DesignTokens.CornerRadius.lg) -> some View {
         modifier(CardBackgroundModifier(cornerRadius: cornerRadius))
     }
@@ -351,11 +347,10 @@ extension View {
     /// from the page. Paired here because a card with no lift and a lift with no card
     /// are each half a boundary, and the call sites shouldn't have to remember both.
     /// The shadow carries the separation in light mode; it renders on nothing over
-    /// `appBackground`'s dark tone, so the border takes over there instead.
+    /// `appBackground`'s dark tone, where the card background's own border takes over.
     func pulpeRowCard(cornerRadius: CGFloat = DesignTokens.CornerRadius.card) -> some View {
         pulpeCardBackground(cornerRadius: cornerRadius)
             .shadow(DesignTokens.Shadow.subtle)
-            .pulpeCardBorder(cornerRadius: cornerRadius)
     }
 
     /// Bottom inset of a root tab screen's scrolling content: clears the tab bar and the
@@ -454,7 +449,9 @@ private struct PulpeStickyBottomCTAModifier<CTA: View>: ViewModifier {
             // As wide as the cards above it, on the same paper: no rule cuts the sheet in two.
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.vertical, DesignTokens.Spacing.md)
-            .background(Color.appBackground, ignoresSafeAreaEdges: .bottom)
+            // Down under the keyboard too: its floating toolbar is see-through, and the form scrolled
+            // under the button would show between the button and the keys.
+            .background(Color.appBackground.ignoresSafeArea(edges: .bottom))
     }
 }
 
