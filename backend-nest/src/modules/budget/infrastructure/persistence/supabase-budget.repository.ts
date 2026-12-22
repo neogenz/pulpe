@@ -67,6 +67,18 @@ type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
 
+interface RecalcRows {
+  budgetLines: Pick<
+    BudgetLineRow,
+    'id' | 'budget_id' | 'kind' | 'amount' | 'account_id'
+  >[];
+  transactions: Pick<
+    TransactionRow,
+    'budget_id' | 'kind' | 'amount' | 'budget_line_id' | 'account_id'
+  >[];
+  accounts: readonly NamedSideAccount[];
+}
+
 @Injectable()
 export class SupabaseBudgetRepository
   implements BudgetRepositoryPort, SavingsGoalHorizonPort
@@ -491,17 +503,56 @@ export class SupabaseBudgetRepository
     budgetId: string,
     sideAccounts?: readonly NamedSideAccount[],
   ): Promise<BudgetDataForRecalc> {
+    const rows = await this.#fetchRecalcRows([budgetId], sideAccounts);
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return this.#toRecalcData(budgetId, rows, dek);
+  }
+
+  async fetchBudgetsDataForRecalc(
+    budgetIds: string[],
+  ): Promise<Map<string, BudgetDataForRecalc>> {
+    const dataByBudget = new Map<string, BudgetDataForRecalc>();
+    if (budgetIds.length === 0) return dataByBudget;
+
+    const { budgetLines, transactions, accounts } =
+      await this.#fetchRecalcRows(budgetIds);
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    const linesByBudget = this.groupByBudgetId(budgetLines);
+    const transactionsByBudget = this.groupByBudgetId(transactions);
+
+    for (const budgetId of budgetIds) {
+      const rows = {
+        budgetLines: linesByBudget.get(budgetId) ?? [],
+        transactions: transactionsByBudget.get(budgetId) ?? [],
+        accounts,
+      };
+      try {
+        dataByBudget.set(budgetId, this.#toRecalcData(budgetId, rows, dek));
+      } catch (error) {
+        const isUndecryptable =
+          error instanceof BusinessException &&
+          error.code === ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED.code;
+        if (!isUndecryptable) throw error;
+      }
+    }
+    return dataByBudget;
+  }
+
+  async #fetchRecalcRows(
+    budgetIds: string[],
+    sideAccounts?: readonly NamedSideAccount[],
+  ): Promise<RecalcRows> {
     const supabase = this.supabaseProvider.client;
     // Paged like every other read of these two tables: this one persists the
     // balance it computes, so a truncated page would not just display a wrong
     // total, it would write one.
-    const [allLines, allTransactions, accounts] = await Promise.all([
+    const [budgetLines, transactions, accounts] = await Promise.all([
       this.readPagedRows(
-        [budgetId],
+        budgetIds,
         (ids, from, to) =>
           supabase
             .from('budget_line')
-            .select('id, kind, amount, account_id')
+            .select('id, budget_id, kind, amount, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -512,11 +563,11 @@ export class SupabaseBudgetRepository
         },
       ),
       this.readPagedRows(
-        [budgetId],
+        budgetIds,
         (ids, from, to) =>
           supabase
             .from('transaction')
-            .select('kind, amount, budget_line_id, account_id')
+            .select('budget_id, kind, amount, budget_line_id, account_id')
             .in('budget_id', ids)
             .order('id', { ascending: true })
             .range(from, to),
@@ -528,13 +579,19 @@ export class SupabaseBudgetRepository
       ),
       sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
     ]);
-    const { budgetLines, transactions } = this.#keepBudgetSide(
-      allLines,
-      allTransactions,
-      accounts,
-    );
+    return { budgetLines, transactions, accounts };
+  }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+  #toRecalcData(
+    budgetId: string,
+    rows: RecalcRows,
+    dek: Buffer,
+  ): BudgetDataForRecalc {
+    const { budgetLines, transactions } = this.#keepBudgetSide(
+      rows.budgetLines,
+      rows.transactions,
+      rows.accounts,
+    );
     // Strict on purpose: recalculation persists its result, so an
     // undecryptable ciphertext must abort the write instead of zeroing the
     // total (fetchBudgetData keeps the fail-open display behavior).

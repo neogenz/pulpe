@@ -7,6 +7,7 @@ import { Buffer } from 'node:buffer';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { ListBudgetsQuery } from 'pulpe-shared';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import { BusinessException } from '@common/exceptions/business.exception';
 import type { InfoLogger } from '@common/logger';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import type { CacheService } from '@modules/cache/cache.service';
@@ -14,7 +15,6 @@ import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';
-import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budget-balances.use-case';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 
@@ -121,14 +121,19 @@ const provider = {
 
 function fullListUseCase(): FindAllBudgetsUseCase {
   const repo = new SupabaseBudgetRepository(provider, encryption);
-  const recalculate = new RecalculateBudgetBalancesUseCase(repo, logger);
   return new FindAllBudgetsUseCase(
     repo,
     cache,
     new FindAllSparseBudgetsUseCase(repo, logger),
-    recalculate,
     logger,
   );
+}
+
+/** What GET /budgets answers without `fields`, oldest month first. */
+async function fullList() {
+  const result = await fullListUseCase().execute(user);
+  if (result.kind !== 'list') throw new Error('expected the full list');
+  return result.budgets.reverse();
 }
 
 /** What GET /budgets answers with `fields`, oldest month first. */
@@ -233,6 +238,95 @@ function addSeparatedMovements(budgetId: string): void {
     budget_line_id: tiler,
   });
 }
+
+describe('full budget list', () => {
+  /** Tells a stored balance (10) from the one the movements give (60). */
+  function addMonthsStoredAt10(count: number): void {
+    addMonths(count);
+    for (const row of tables.monthly_budget) row.ending_balance = 'enc:10';
+  }
+
+  it.each([2, 24])('makes 4 reads for %d budgets', async (count) => {
+    addMonths(count);
+
+    expect(await fullList()).toHaveLength(count);
+
+    expect([...reads].sort()).toEqual([
+      'asset',
+      'budget_line',
+      'monthly_budget',
+      'transaction',
+    ]);
+  });
+
+  it('adds the balance of each month to the stored ones before it and leaves a separated account out', async () => {
+    addWinterMonths();
+    addSeparatedMovements('2026-02');
+
+    const budgets = await fullList();
+
+    expect(budgets.map((b) => b.id)).toEqual(['2026-01', '2026-02', '2026-04']);
+    expect(budgets.map((b) => cents(b.remaining))).toEqual([
+      50010, 40005, 55010,
+    ]);
+  });
+
+  it.each([
+    ['prévision', addLine],
+    ['movement', addTransaction],
+  ])(
+    'keeps the stored balance of the only month holding an unreadable %s',
+    async (_case, add) => {
+      addMonthsStoredAt10(3);
+      add('2026-02', { kind: 'expense', amount: UNREADABLE });
+
+      const budgets = await fullList();
+
+      expect(budgets.map((b) => cents(b.remaining))).toEqual([
+        6000,
+        1000 + 1000,
+        6000 + 2000,
+      ]);
+      expect(warn.mock.calls.map(([context]) => context.budgetId)).toEqual([
+        '2026-02',
+      ]);
+    },
+  );
+
+  it('counts the movements past the first page', async () => {
+    const january = addBudget(2026, 1, 'enc:0');
+    for (let i = 0; i < POSTGREST_PAGE_SIZE; i++)
+      addTransaction(january, { kind: 'expense', amount: 'enc:1' });
+    const february = addBudget(2026, 2, 'enc:0');
+    addTransaction(february, { kind: 'expense', amount: 'enc:25.50' });
+
+    const budgets = await fullList();
+
+    expect(budgets.map((b) => cents(b.remaining))).toEqual([
+      -POSTGREST_PAGE_SIZE * 100,
+      -2550,
+    ]);
+  });
+
+  it('answers every month with its stored balance when the movements cannot be read', async () => {
+    addMonthsStoredAt10(3);
+    isFailing = (table) => table === 'budget_line';
+
+    const budgets = await fullList();
+
+    expect(budgets.map((b) => cents(b.remaining))).toEqual([1000, 2000, 3000]);
+  });
+});
+
+it.each([
+  ['full', fullList],
+  ['sparse', sparseList],
+])('refuses the %s list when the budgets cannot be read', async (_, list) => {
+  addMonths(1);
+  isFailing = (table, columns) => table === 'monthly_budget' && columns === '*';
+
+  await expect(list()).rejects.toThrow(BusinessException);
+});
 
 describe('sparse budget list', () => {
   it.each([2, 24])('makes 5 reads for %d budgets', async (count) => {
