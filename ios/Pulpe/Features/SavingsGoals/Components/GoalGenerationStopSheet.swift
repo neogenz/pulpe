@@ -49,6 +49,8 @@ struct GoalGenerationStopSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
+    /// What removing gives back to the first month's disponible; `nil` until that month is read.
+    @State private var freed: Decimal?
     @State private var isApplying = false
     @State private var error: Error?
 
@@ -104,6 +106,16 @@ struct GoalGenerationStopSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
             }
         }
+        .task {
+            guard case .status = context, let id = firstBudget?.id,
+                  let details = try? await BudgetService.shared.getBudgetWithDetails(id: id) else { return }
+            freed = Self.freedAmount(removing: lines, from: details)
+        }
+    }
+
+    private var firstBudget: BudgetSparse? {
+        guard let first = lines.first else { return nil }
+        return budgetListStore?.budgets.first { $0.month == first.month && $0.year == first.year }
     }
 
     private var introduction: String {
@@ -163,25 +175,32 @@ struct GoalGenerationStopSheet: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// « Si tu retires : ton disponible de <1er mois> » A → A + its prévision. Status context
+    /// « Si tu retires : ton disponible de <1er mois> » A → A + what it gives back. Status context
     /// only: a moved deadline keeps the toolbar-free list and its own wording.
     @ViewBuilder
     private var removalImpact: some View {
-        if case .status = context, let first = lines.first,
-           let before = budgetListStore?.budgets
-               .first(where: { $0.month == first.month && $0.year == first.year })?.remaining {
-            ImpactBlock(
-                title: ReportWording.availableIfRemovedTitle(of: first.month),
-                impact: MovementImpact(before: before, after: before + first.amount, lineBefore: nil, lineAfter: nil),
-                currency: currency,
-                tone: .neutral,
-                note: savedAmount.map {
-                    AppLocale.string("""
-                        Si tu gardes sans objectif, il ne change pas. Les \($0.asAmount(for: currency)) \
-                        déjà épargnés restent de côté dans les deux cas.
-                        """)
-                }
-            )
+        if case .status = context, let first = lines.first, let before = firstBudget?.remaining, let freed {
+            let title = ReportWording.availableIfRemovedTitle(of: first.month)
+            let note = savedAmount.map {
+                AppLocale.string("""
+                    Si tu gardes sans objectif, il ne change pas. Les \($0.asAmount(for: currency)) \
+                    déjà épargnés restent de côté dans les deux cas.
+                    """)
+            }
+            if freed == 0 {
+                ImpactBlock(
+                    title: title, before: nil, after: before, currency: currency, note: note,
+                    afterCaption: AppLocale.string("inchangé")
+                )
+            } else {
+                ImpactBlock(
+                    title: title,
+                    impact: MovementImpact(before: before, after: before + freed, lineBefore: nil, lineAfter: nil),
+                    currency: currency,
+                    tone: .neutral,
+                    note: note
+                )
+            }
         }
     }
 
@@ -233,6 +252,16 @@ struct GoalGenerationStopSheet: View {
 }
 
 extension GoalGenerationStopSheet {
+    /// A prévision costs max(prévu, Réels), and its Réels stay counted once it is gone. One on a
+    /// separated account is not in the month's lines: it gives nothing back.
+    static func freedAmount(removing lines: [SavingsGoalFutureLine], from month: BudgetDetails) -> Decimal {
+        let removed = Set(lines.map(\.budgetLineId))
+        return month.budgetLines.filter { removed.contains($0.id) }.reduce(0) { total, line in
+            let real = month.transactions.filter { $0.budgetLineId == line.id }.reduce(Decimal.zero) { $0 + $1.amount }
+            return total + max(line.amount, real) - real
+        }
+    }
+
     struct LineGroup: Equatable, Identifiable {
         let title: String
         let detail: String?

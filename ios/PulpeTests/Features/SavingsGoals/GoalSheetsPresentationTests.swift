@@ -34,6 +34,27 @@ struct GoalSheetsPresentationTests {
         )
     }
 
+    @Test("removing a prévision gives back only what its movements have not used", arguments: [
+        (Decimal(0), Decimal(500)), (200, 300), (500, 0), (650, 0),
+    ])
+    func freedByRemoval(real: Decimal, expected: Decimal) {
+        let month = BudgetDetails(
+            budget: TestDataFactory.createBudget(),
+            transactions: [
+                TestDataFactory.createTransaction(budgetLineId: "trip", amount: real, kind: .saving),
+                TestDataFactory.createTransaction(id: "other", budgetLineId: "rent", amount: 90),
+            ],
+            budgetLines: [
+                TestDataFactory.createBudgetLine(id: "trip", amount: 500, kind: .saving),
+                TestDataFactory.createBudgetLine(id: "rent", amount: 1_500),
+            ]
+        )
+        let lines = ["trip", "separated"].map {
+            SavingsGoalFutureLine(budgetLineId: $0, amount: 500, month: 1, year: 2027)
+        }
+        #expect(GoalGenerationStopSheet.freedAmount(removing: lines, from: month) == expected)
+    }
+
     @Test("simulator shortcuts start at the required pace, then round up to the hundred")
     func quickAmounts() throws {
         #expect(GoalPlanSimulatorSheet.quickAmounts(required: 400) == [400, 500, 700])
