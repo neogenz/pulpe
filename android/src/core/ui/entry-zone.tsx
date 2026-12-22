@@ -18,6 +18,8 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { useSystemStore } from "@/core/system/system-store";
+
 import { ENTRY_COLORS } from "./theme";
 
 /** The board's `.oz` glow: an ellipse 110% wide and 60% tall, fading out at 62%. */
@@ -41,6 +43,7 @@ export function EntryForest({
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width, height } = size;
+  const gate = useSystemStore((state) => state.gate);
 
   function measure(event: LayoutChangeEvent) {
     const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
@@ -57,8 +60,9 @@ export function EntryForest({
       onLayout={measure}
       style={[{ backgroundColor: ENTRY_COLORS.bottom }, style]}
     >
-      {/* The bar's icons are light on the green, in both schemes. */}
-      <StatusBar style="light" />
+      {/* The bar's icons are light on the green, in both schemes. The last bar
+          mounted wins, so the forest gives way to a system screen over it. */}
+      {gate === "ok" && <StatusBar style="light" />}
       {width > 0 && (
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           <Rect x={0} y={0} width={width} height={height}>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "react-native-paper";
@@ -40,6 +40,9 @@ export function PinScreen({
 }: PinScreenProps) {
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
+  // The tallest header met so far: a step that says less must not move the pad
+  // under a thumb already typing.
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   return (
     <SafeAreaView
@@ -72,7 +75,14 @@ export function PinScreen({
         </View>
 
         <View style={styles.middle}>
-          <View style={styles.header}>
+          <View
+            testID="pin-screen-header"
+            onLayout={(event) => {
+              const { height } = event.nativeEvent.layout;
+              setHeaderHeight((held) => Math.max(held, height));
+            }}
+            style={[styles.header, { minHeight: headerHeight }]}
+          >
             {mark}
             {eyebrow ? (
               <Text
@@ -131,6 +141,7 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: SPACING.sm,
     paddingHorizontal: SPACING.sm,
   },

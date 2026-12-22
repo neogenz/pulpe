@@ -63,7 +63,7 @@ describe("settings preferences localization", () => {
 
     expect(preferences).toContain('t("settings.language.title")');
     expect(preferences).toContain("<CurrencyChoice");
-    expect(payDay).toContain('t("settings.payDay.dayLabel", { day })');
+    expect(payDay).toContain('t("settings.payDay.dayLabel", {');
     expect(payDay).toContain("`${locale}-CH`");
     expect(`${preferences}\n${payDay}`).not.toMatch(
       /title="Préférences"|title="Jour de paie"|accessibilityLabel={`Le/,

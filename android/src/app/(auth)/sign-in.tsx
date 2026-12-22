@@ -1,6 +1,6 @@
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { authLoginSchema } from "pulpe-shared";
@@ -27,6 +27,7 @@ import { EntryError } from "@/core/ui/entry-error";
 import { EntryForest, EntryLeaf } from "@/core/ui/entry-zone";
 import { GoogleMark } from "@/core/ui/google-mark";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { FieldBlock, KeyboardScrollView } from "@/core/ui/keyboard-scroll";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 import {
@@ -105,19 +106,13 @@ export default function SignInScreen() {
   }
 
   const isBusy = pending !== null;
+  const isTyping = keyboardHeight > 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      {/* The window does not shrink when the keyboard opens — the app is
-          edge-to-edge, so the IME arrives as an inset the layout never sees.
-          Padding the scroll content by that inset is what lets the form rise,
-          and what keeps "Se connecter" reachable while typing. */}
-      <ScrollView
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingBottom: keyboardHeight,
-        }}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardScrollView
+        contentContainerStyle={styles.content}
+        lift={isTyping ? keyboardHeight + insets.bottom : 0}
       >
         <EntryForest
           style={[styles.header, { paddingTop: insets.top + SPACING.sm }]}
@@ -133,11 +128,15 @@ export default function SignInScreen() {
               }}
             />
           </View>
-          <EntryLeaf size={40} />
+          {/* While typing the header keeps its title alone, or an error under
+              the password would push « Se connecter » below the keys. */}
+          {!isTyping && <EntryLeaf size={40} />}
           <Text accessibilityRole="header" style={styles.title}>
             {t("auth.signIn.title")}
           </Text>
-          <Text style={styles.subtitle}>{t("auth.signIn.subtitle")}</Text>
+          {!isTyping && (
+            <Text style={styles.subtitle}>{t("auth.signIn.subtitle")}</Text>
+          )}
         </EntryForest>
 
         <View
@@ -153,74 +152,82 @@ export default function SignInScreen() {
               journeys: "Mot de passe" matches both this field and its label,
               and a login test that taps the wrong one is worse than no login
               test. */}
-          <View style={styles.field}>
-            <SheetLabel>{t("auth.signIn.email")}</SheetLabel>
-            <SheetTextField
-              testID="sign-in-email"
-              label={t("auth.signIn.email")}
-              placeholder={t("common.emailExample")}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              editable={!isBusy}
-            />
-          </View>
+          {/* Both blocks end on the button: it stays in sight with the field
+              being typed in, and the error between them. */}
+          <FieldBlock style={styles.form}>
+            <View style={styles.field}>
+              <SheetLabel>{t("auth.signIn.email")}</SheetLabel>
+              <SheetTextField
+                testID="sign-in-email"
+                label={t("auth.signIn.email")}
+                placeholder={t("common.emailExample")}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                editable={!isBusy}
+              />
+            </View>
 
-          <View style={styles.field}>
-            <SheetLabel>{t("common.password")}</SheetLabel>
-            <SheetTextField
-              testID="sign-in-password"
-              label={t("common.password")}
-              placeholder={t("auth.signIn.passwordPlaceholder")}
-              value={password}
-              onChangeText={setPassword}
-              autoCapitalize="none"
-              autoComplete="current-password"
-              secureTextEntry={!isPasswordVisible}
-              editable={!isBusy}
-              isInvalid={refusal?.field === "password"}
-              trailing={
-                <IconButton
-                  icon={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
-                  size={ICON_SIZE.md - 2}
-                  iconColor={theme.colors.onSurfaceVariant}
-                  style={[styles.eye, TOUCH_BOX]}
-                  onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-                  accessibilityLabel={
-                    isPasswordVisible
-                      ? t("auth.signIn.hidePassword")
-                      : t("auth.signIn.showPassword")
+            <FieldBlock style={styles.form}>
+              <View style={styles.field}>
+                <SheetLabel>{t("common.password")}</SheetLabel>
+                <SheetTextField
+                  testID="sign-in-password"
+                  label={t("common.password")}
+                  placeholder={t("auth.signIn.passwordPlaceholder")}
+                  value={password}
+                  onChangeText={setPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  secureTextEntry={!isPasswordVisible}
+                  editable={!isBusy}
+                  isInvalid={refusal?.field === "password"}
+                  trailing={
+                    <IconButton
+                      icon={
+                        isPasswordVisible ? "eye-off-outline" : "eye-outline"
+                      }
+                      size={ICON_SIZE.md - 2}
+                      iconColor={theme.colors.onSurfaceVariant}
+                      style={[styles.eye, TOUCH_BOX]}
+                      onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                      accessibilityLabel={
+                        isPasswordVisible
+                          ? t("auth.signIn.hidePassword")
+                          : t("auth.signIn.showPassword")
+                      }
+                    />
                   }
                 />
-              }
-            />
-            {refusal?.field === "password" && (
-              <EntryError>{refusal.message}</EntryError>
-            )}
-            <View style={styles.forgot}>
-              <Link href="/forgot-password" asChild>
-                <ActionButton variant="text" size="small" disabled={isBusy}>
-                  {t("auth.signIn.forgotPassword")}
-                </ActionButton>
-              </Link>
-            </View>
-          </View>
+                {refusal?.field === "password" && (
+                  <EntryError>{refusal.message}</EntryError>
+                )}
+                <View style={styles.forgot}>
+                  <Link href="/forgot-password" asChild>
+                    <ActionButton variant="text" size="small" disabled={isBusy}>
+                      {t("auth.signIn.forgotPassword")}
+                    </ActionButton>
+                  </Link>
+                </View>
+              </View>
 
-          <ActionButton
-            testID="sign-in-submit"
-            loading={pending === "password"}
-            disabled={isBusy || !isFormValid}
-            onPress={() => void run("password", submitPassword)}
-            accessibilityLabel={
-              pending === "password"
-                ? t("auth.signIn.submitting")
-                : t("auth.signIn.submit")
-            }
-          >
-            {t("auth.signIn.submit")}
-          </ActionButton>
+              <ActionButton
+                testID="sign-in-submit"
+                loading={pending === "password"}
+                disabled={isBusy || !isFormValid}
+                onPress={() => void run("password", submitPassword)}
+                accessibilityLabel={
+                  pending === "password"
+                    ? t("auth.signIn.submitting")
+                    : t("auth.signIn.submit")
+                }
+              >
+                {t("auth.signIn.submit")}
+              </ActionButton>
+            </FieldBlock>
+          </FieldBlock>
 
           {isGoogleSignInAvailable && (
             <>
@@ -316,13 +323,26 @@ export default function SignInScreen() {
             </Text>
           </View>
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
+      {/* The bar's icons are light: at a large text size the form scrolls the
+          forest away and would leave them on the paper. */}
+      {isTyping && (
+        <View style={[styles.statusStrip, { height: insets.top }]} />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  content: { flexGrow: 1 },
+  statusStrip: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: ENTRY_COLORS.top,
+  },
   header: {
     paddingHorizontal: SPACING.lg,
     paddingBottom: SPACING.md + ZONE_RISE,
@@ -347,6 +367,7 @@ const styles = StyleSheet.create({
     gap: SHEET.gap - 4,
     elevation: 8,
   },
+  form: { gap: SHEET.gap - 4 },
   field: { gap: SPACING.xs + SPACING.xxs },
   eye: { margin: 0 },
   // The text button keeps its own 12 of side padding: pull it back so the label
@@ -357,6 +378,7 @@ const styles = StyleSheet.create({
   google: { borderWidth: 1 },
   signUp: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
     gap: SPACING.xs,
@@ -364,11 +386,16 @@ const styles = StyleSheet.create({
   signUpText: { fontSize: 15, lineHeight: 20 },
   legal: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "center",
     gap: SPACING.xs + 1,
   },
-  legalText: { fontSize: 13, lineHeight: 18, textDecorationLine: "underline" },
+  legalText: { fontSize: 13, lineHeight: 18 },
   // 48 to touch while the row keeps the boards' height: the padding is
   // taken back by the margin.
-  legalHit: { paddingVertical: 15, marginVertical: -15 },
+  legalHit: {
+    paddingVertical: 15,
+    marginVertical: -15,
+    textDecorationLine: "underline",
+  },
 });

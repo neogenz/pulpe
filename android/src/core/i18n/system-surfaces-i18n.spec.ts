@@ -6,10 +6,10 @@ const { readFileSync } = jest.requireActual<{
 
 describe("system surface localization", () => {
   it.each([
-    ["fr", "Maintenance en cours", "Nouveau dans Pulpe"],
-    ["en", "Maintenance in progress", "New in Pulpe"],
-    ["de", "Wartung läuft", "Neu in Pulpe"],
-    ["it", "Manutenzione in corso", "Novità in Pulpe"],
+    ["fr", "Maintenance en cours", "Nouveau\ndans Pulpe"],
+    ["en", "Maintenance in progress", "New\nin Pulpe"],
+    ["de", "Wartung läuft", "Neu\nin Pulpe"],
+    ["it", "Manutenzione in corso", "Novità\nin Pulpe"],
   ])("serves gate and release copy in %s", (locale, gate, whatsNew) => {
     i18n.locale = locale;
     expect(translate("system.gate.maintenance.title")).toBe(gate);

@@ -61,6 +61,7 @@ export function PlaceholderScreen({
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.middle}>
+        <View style={styles.above} />
         <View
           style={[
             styles.disc,
@@ -95,6 +96,7 @@ export function PlaceholderScreen({
             {hint}
           </Text>
         )}
+        <View style={styles.below} />
       </View>
       {(action !== undefined || secondaryAction !== undefined) && (
         <View style={styles.actions}>
@@ -124,10 +126,12 @@ const styles = StyleSheet.create({
   middle: {
     flex: 1,
     alignItems: "center",
-    justifyContent: "center",
     gap: SPACING.md - 2,
     paddingHorizontal: SPACING.xl,
   },
+  // The boards hold the block a little over the middle.
+  above: { flex: 1 },
+  below: { flex: 1.4 },
   disc: {
     width: DISC_SIZE,
     height: DISC_SIZE,

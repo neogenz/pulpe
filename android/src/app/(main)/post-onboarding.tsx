@@ -15,6 +15,8 @@ import { BRAND_TYPE, ICON_SIZE, RADIUS, SHEET, SPACING } from "@/core/ui/theme";
 import { acknowledgeHandoff } from "@/features/onboarding/onboarding-store";
 
 const DISC = 44;
+/** The stroke fills 14 of the glyph's 24 units: about 21 dp wide, as on the board. */
+const TICK = 36;
 
 /**
  * Shown once, between the flow and the app. The budget that just got created is
@@ -77,7 +79,7 @@ export default function PostOnboardingScreen() {
             description={t("main.handoff.point.description")}
             mark={
               <View style={styles.disc}>
-                <HandTick size={DISC / 2} />
+                <HandTick size={TICK} />
               </View>
             }
           />

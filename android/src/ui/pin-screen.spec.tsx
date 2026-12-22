@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
@@ -60,4 +60,28 @@ it("recentres the step above the keyboard and leaves it as it was without one", 
 
   expect(bottomPaddingAround(view.getByText("Recovery key field"))).toBe(320);
   expect(view.getByText("Contact support")).toBeTruthy();
+});
+
+it("holds its pad in place when the next step has a shorter header", async () => {
+  const step = (subtitle?: string) => (
+    <PaperProvider>
+      <PinScreen title="Code" subtitle={subtitle}>
+        <Text>Pad</Text>
+      </PinScreen>
+    </PaperProvider>
+  );
+  const view = await render(step("Four digits, asked for at every opening"));
+  const header = () => view.getByTestId("pin-screen-header");
+  const layout = (height: number) => ({
+    nativeEvent: { layout: { x: 0, y: 0, width: 300, height } },
+  });
+
+  await act(() => fireEvent(header(), "layout", layout(120)));
+  await view.rerender(step());
+  await act(() => fireEvent(header(), "layout", layout(120)));
+
+  expect(header()).toHaveStyle({
+    minHeight: 120,
+    justifyContent: "flex-end",
+  });
 });

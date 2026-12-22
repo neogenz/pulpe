@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,6 +7,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { hapticCommit } from "@/core/ui/haptics";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { KeyboardScrollView } from "@/core/ui/keyboard-scroll";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   BRAND_TYPE,
@@ -128,10 +129,7 @@ export function StepScaffold({
           collapsed the content height and the steps stopped scrolling at all.
           The frame is worth more than the flourish. */}
       <View style={styles.body}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
+        <KeyboardScrollView contentContainerStyle={styles.content}>
           <View style={styles.titles}>
             <Text
               accessibilityRole="header"
@@ -156,7 +154,7 @@ export function StepScaffold({
           </View>
 
           <View style={styles.fields}>{children}</View>
-        </ScrollView>
+        </KeyboardScrollView>
       </View>
 
       {/* The window does not shrink when the keyboard opens — the app is

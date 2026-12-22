@@ -1662,7 +1662,7 @@
       },
       "criterion": "%{label}: %{status}",
       "error": "Konto konnte nicht erstellt werden, versuche es erneut.",
-      "legal": "Mit der Kontoerstellung akzeptierst du unsere <terms>Nutzungsbedingungen</terms> und unsere <privacy>Datenschutzrichtlinie</privacy>.",
+      "legal": "Mit der Kontoerstellung akzeptierst du unsere <terms>Nutzungsbedingungen</terms> und bestätigst, unsere <privacy>Datenschutzrichtlinie</privacy> gelesen zu haben.",
       "met": "erfüllt",
       "missing": "nicht erfüllt",
       "submit": "Mein Konto erstellen",
@@ -1728,7 +1728,7 @@
       "googleError": "Google-Anmeldung nicht möglich, versuche es erneut.",
       "signIn": "Ich habe bereits ein Konto",
       "subtitle": "Dein Budget steht in 2 Minuten.",
-      "title": "Dein Monat, im Voraus geplant.",
+      "title": "Dein Monat,\nim Voraus geplant.",
       "stickers": {
         "rent": "Miete",
         "merchant": "Migros",
@@ -1844,7 +1844,6 @@
       "hideAmountsTitle": "Beträge ausblenden",
       "payDayFirst": "Am 1.",
       "payDayValue": "Am %{day}.",
-      "privacySection": "Datenschutz",
       "reminderDescription": "Um deinen neuen Monat zu öffnen",
       "reminderNotificationBody": "Dein Monatsbudget wartet auf dich. Verschaffe dir in 30 Sekunden einen Überblick.",
       "reminderNotificationTitle": "Neuer Monat",
@@ -2086,7 +2085,7 @@
     },
     "whatsNew": {
       "acknowledge": "Los geht's",
-      "title": "Neu in Pulpe",
+      "title": "Neu\nin Pulpe",
       "version": "Version %{version}",
       "lead": "Nur das, was für dich wirklich zählt."
     }

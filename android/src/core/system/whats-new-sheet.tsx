@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
+import { useEffect, useMemo } from "react";
 import type { WhatsNewEntry } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
 import { useSessionStore } from "@/core/auth/session-store";
@@ -20,6 +20,11 @@ import {
   whatsNewIdentity,
 } from "./whats-new-store";
 import { CURRENT_APP_VERSION } from "./system-store";
+
+/** The leaf and its vein, in a 24-unit box. */
+const LEAF_OUTLINE =
+  "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12";
+const LEAF_GRID = 24;
 
 /**
  * What changed since the last version this device ran. Checked once the vault
@@ -103,12 +108,7 @@ export function WhatsNewModal({
           </Text>
         </View>
         <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
-          <MaterialCommunityIcons
-            name="leaf"
-            size={28}
-            color={theme.colors.onPrimary}
-            importantForAccessibility="no"
-          />
+          <LeafGlyph size={28} color={theme.colors.onPrimary} />
         </View>
       </View>
       <Text style={[styles.lead, { color: theme.colors.onSurfaceVariant }]}>
@@ -123,6 +123,30 @@ export function WhatsNewModal({
         />
       ))}
     </FormModal>
+  );
+}
+
+/** The board's leaf in outline: the icon font only has a filled one. */
+function LeafGlyph({ size, color }: { size: number; color: string }) {
+  const path = useMemo(() => Skia.Path.MakeFromSVGString(LEAF_OUTLINE), []);
+  return (
+    <Canvas
+      style={{ width: size, height: size }}
+      importantForAccessibility="no-hide-descendants"
+    >
+      {path !== null && (
+        <Group transform={[{ scale: size / LEAF_GRID }]}>
+          <Path
+            path={path}
+            style="stroke"
+            strokeWidth={2}
+            strokeCap="round"
+            strokeJoin="round"
+            color={color}
+          />
+        </Group>
+      )}
+    </Canvas>
   );
 }
 

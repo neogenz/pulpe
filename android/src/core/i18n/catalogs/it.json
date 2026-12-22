@@ -1662,7 +1662,7 @@
       },
       "criterion": "%{label}: %{status}",
       "error": "Impossibile creare l'account, riprova.",
-      "legal": "Creando il tuo account, accetti i nostri <terms>termini e condizioni</terms> e la nostra <privacy>informativa sulla privacy</privacy>.",
+      "legal": "Creando il tuo account, accetti i nostri <terms>termini di utilizzo</terms> e confermi di aver letto la nostra <privacy>informativa sulla privacy</privacy>.",
       "met": "soddisfatto",
       "missing": "da soddisfare",
       "submit": "Crea il mio account",
@@ -1728,7 +1728,7 @@
       "googleError": "Accesso con Google non riuscito, riprova.",
       "signIn": "Ho già un account",
       "subtitle": "Il tuo budget è pronto in 2 minuti.",
-      "title": "Il tuo mese, previsto in anticipo.",
+      "title": "Il tuo mese,\nprevisto in anticipo.",
       "stickers": {
         "rent": "Affitto",
         "merchant": "Migros",
@@ -1844,7 +1844,6 @@
       "hideAmountsTitle": "Nascondi gli importi",
       "payDayFirst": "Il 1°",
       "payDayValue": "Il %{day}",
-      "privacySection": "Privacy",
       "reminderDescription": "Per aprire il tuo nuovo mese",
       "reminderNotificationBody": "Il budget del mese ti aspetta. Controllalo in 30 secondi.",
       "reminderNotificationTitle": "Nuovo mese",
@@ -2086,7 +2085,7 @@
     },
     "whatsNew": {
       "acknowledge": "Si comincia",
-      "title": "Novità in Pulpe",
+      "title": "Novità\nin Pulpe",
       "version": "Versione %{version}",
       "lead": "Solo ciò che conta davvero per te."
     }

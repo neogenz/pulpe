@@ -5,7 +5,9 @@ import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { SubmissionOverlay } from "@/features/onboarding/components/submission-overlay";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
 import { Notice } from "@/core/ui/notice";
+import { ACTION_HEIGHT, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import {
   captureOnboardingAbandoned,
   isRunResumedFromDraft,
@@ -39,6 +41,7 @@ import { WelcomeStep } from "@/features/onboarding/steps/welcome-step";
  */
 export default function OnboardingRoute() {
   const router = useRouter();
+  const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
   const currentStep = useOnboardingStore((state) => state.currentStep);
   const isSubmitting = useSubmissionStore((state) => state.status !== "idle");
@@ -119,6 +122,19 @@ export default function OnboardingRoute() {
       <Notice
         visible={isResumeNoticeVisible}
         onDismiss={() => setResumeNoticeVisible(false)}
+        // Above « Continuer », which the first step needs at once. The code step
+        // has no such button, and there the lifted notice would cover the pad.
+        wrapperStyle={
+          currentStep === "pinSetup"
+            ? undefined
+            : {
+                bottom:
+                  ACTION_HEIGHT.pill +
+                  SCREEN_PADDING +
+                  SPACING.sm +
+                  keyboardHeight,
+              }
+        }
       >
         {t("onboarding.resumed")}
       </Notice>

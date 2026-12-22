@@ -31,7 +31,6 @@ import { formatMonthName } from "@/core/ui/date-format";
 import { EntryError } from "@/core/ui/entry-error";
 import { EntryForest, EntryLeaf } from "@/core/ui/entry-zone";
 import { GoogleMark } from "@/core/ui/google-mark";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import {
   BRAND_TYPE,
   ENTRY,
@@ -216,15 +215,13 @@ function StickerDisc({
 
 function RentSticker({ style }: { style: StyleProp<ViewStyle> }) {
   const { t } = useTranslation();
-  const financial = useFinancialColors();
-  const v2 = useV2Colors();
   return (
     <Sticker style={style}>
-      <StickerDisc background={v2.overWash}>
+      <StickerDisc background={ENTRY_COLORS.rentWash}>
         <MaterialCommunityIcons
           name="home-outline"
           size={18}
-          color={financial.expense}
+          color={ENTRY_COLORS.rentInk}
         />
       </StickerDisc>
       <View style={styles.stack}>
@@ -263,15 +260,13 @@ function PointedSticker({ style }: { style: StyleProp<ViewStyle> }) {
 
 function EncryptedSticker({ style }: { style: StyleProp<ViewStyle> }) {
   const { t } = useTranslation();
-  const financial = useFinancialColors();
-  const v2 = useV2Colors();
   return (
     <Sticker style={style}>
-      <StickerDisc background={v2.accentWash}>
+      <StickerDisc background={ENTRY_COLORS.lockWash}>
         <MaterialCommunityIcons
           name="lock-outline"
           size={18}
-          color={financial.savings}
+          color={ENTRY_COLORS.lockInk}
         />
       </StickerDisc>
       <Text style={styles.stickerLabel}>

@@ -50,6 +50,14 @@ jest.mock("../onboarding-store", () => ({
 }));
 jest.mock("../onboarding-selectors", () => ({ hasAccount: () => false }));
 
+jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    __esModule: true,
+    default: ({ name }: { name: string }) => <Text>{`icon:${name}`}</Text>,
+  };
+});
+
 const renderStep = () =>
   render(
     <PaperProvider>
@@ -94,4 +102,19 @@ it("says only that the account could not be created for any other failure, with 
     expect(view.getByText("onboarding.registration.error")).toBeTruthy(),
   );
   expect(view.queryByText("onboarding.registration.signInInstead")).toBeNull();
+});
+
+it("takes its tick off an address that was just refused", async () => {
+  jest
+    .mocked(signUpWithEmail)
+    .mockRejectedValue(new AuthIssueError(AUTH_ISSUE_CODES.ACCOUNT_EXISTS));
+  const view = await renderStep();
+  expect(view.getByText("icon:check")).toBeTruthy();
+
+  await fireEvent.press(view.getByText("continue"));
+  await waitFor(() =>
+    expect(view.getByText("onboarding.registration.exists")).toBeTruthy(),
+  );
+
+  expect(view.queryByText("icon:check")).toBeNull();
 });

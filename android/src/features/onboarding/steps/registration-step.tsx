@@ -14,6 +14,7 @@ import { signUpWithEmail } from "@/core/auth/sign-up";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { preferSignIn } from "@/core/navigation/landing-preference";
 import { captureSignupFailed } from "@/core/observability/product-events";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 import {
@@ -126,7 +127,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
         />
       )}
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("onboarding.registration.email")}</SheetLabel>
         <SheetTextField
           label={t("common.email")}
@@ -143,7 +144,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
           leadingIcon="email-outline"
           isInvalid={refusal === "exists"}
           trailing={
-            isEmailValid ? (
+            isEmailValid && refusal !== "exists" ? (
               <MaterialCommunityIcons
                 name="check"
                 size={ICON_SIZE.md - 2}
@@ -153,9 +154,9 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
             ) : undefined
           }
         />
-      </View>
+      </FieldBlock>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("common.password")}</SheetLabel>
         <SheetTextField
           testID="registration-password"
@@ -219,7 +220,7 @@ export function RegistrationStep({ onExit }: { onExit: () => void }) {
             );
           })}
         </View>
-      </View>
+      </FieldBlock>
 
       <View style={styles.encrypted}>
         <MaterialCommunityIcons
@@ -295,7 +296,6 @@ function RefusalBanner({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: SPACING.xs + SPACING.xxs },
   eye: { margin: 0 },
   criteria: {
     gap: SPACING.sm,
