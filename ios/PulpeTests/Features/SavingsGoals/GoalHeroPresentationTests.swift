@@ -133,4 +133,21 @@ struct GoalHeroPresentationTests {
         let hero = GoalHeroPresentation(progress: makeProgress(targetAmount: nil), status: .active, currency: currency)
         #expect(hero.bar == nil)
     }
+
+    @Test("Pausing says nothing while the sheet that tells it is up; the other changes keep their toast")
+    @MainActor
+    func statusMessageStaysOffTheStopSheet() {
+        #expect(SavingsGoalDetailView.statusMessage(.paused, opensStopSheet: true) == nil)
+        #expect(SavingsGoalDetailView.statusMessage(.paused, opensStopSheet: false) == "Objectif mis en pause")
+        #expect(SavingsGoalDetailView.statusMessage(.active, opensStopSheet: false) == "Objectif ré-ouvert")
+    }
+
+    @Test("« Retraits » shows on a reached goal only")
+    @MainActor
+    func withdrawalsShowOnAReachedGoal() {
+        #expect(SavingsGoalDetailView.showsWithdrawals(makeProgress(), status: .completed))
+        #expect(SavingsGoalDetailView.showsWithdrawals(makeProgress(suggestCompletion: true), status: .active))
+        #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(), status: .active))
+        #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(suggestCompletion: true), status: .paused))
+    }
 }

@@ -120,7 +120,7 @@ struct GoalUpcomingSection: View {
                     .monospacedDigit()
                     .sensitiveAmount()
             } else {
-                GoalFactChip(label: AppLocale.string("Rien de prévu"))
+                FactChip(label: AppLocale.string("Rien de prévu"))
             }
         }
         // The subtitle can name money too (« Départ 400 + 3 mois pointés »).

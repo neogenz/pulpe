@@ -95,7 +95,6 @@ struct BudgetMixedSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             SectionHeader(title: headerTitle, trailingAmount: total.asAmount(for: currency))
-                .padding(.horizontal, DesignTokens.Spacing.xs)
 
             VStack(spacing: 0) {
                 ForEach(items) { item in

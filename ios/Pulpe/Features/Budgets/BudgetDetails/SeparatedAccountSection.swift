@@ -85,6 +85,7 @@ struct SeparatedAccountSection: View {
                 .sensitiveAmount()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, DesignTokens.Spacing.xs)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

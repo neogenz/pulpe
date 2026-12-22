@@ -65,23 +65,22 @@ struct AssetDetailView: View {
 
     private func summary(_ asset: Asset) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            Text(asset.latestValue.netWorthSigned(asset.currency, showsPlus: false))
-                .font(PulpeTypography.amountHero)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.floor)
-                .sensitiveAmount()
-            if let projection = model.monthEndProjection {
-                Text(projection.label(currency: asset.currency))
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                HeroAmount(amount: asset.latestValue, currency: asset.currency, size: .compact)
+                if let projection = model.monthEndProjection {
+                    Text(projection.label(currency: asset.currency))
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityLabel(projection.accessibilityLabel(currency: asset.currency))
+                        .sensitiveAmount()
+                }
+                Text(asset.lastEntryCaption())
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .accessibilityLabel(projection.accessibilityLabel(currency: asset.currency))
                     .sensitiveAmount()
             }
-            Text(asset.lastEntryCaption())
-                .font(PulpeTypography.captionRegular)
-                .foregroundStyle(Color.textSecondary)
-                .sensitiveAmount()
+            // Words sit on the page title's edge; the buttons keep the cards'.
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             actions(asset)
         }
     }
@@ -107,6 +106,7 @@ struct AssetDetailView: View {
                 Text(AppLocale.string("Tu n'as rien pointé depuis ta saisie du \(dayLabel(entryDate))."))
                     .font(PulpeTypography.bannerText)
                     .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
             }
             LazyVStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(model.entries) { entry in

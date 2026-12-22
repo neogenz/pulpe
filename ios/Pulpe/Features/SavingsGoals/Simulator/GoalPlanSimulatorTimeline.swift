@@ -26,6 +26,7 @@ struct GoalPlanSimulatorTimeline: View {
                 // permanence occupe la ligne du titre sans jamais servir.
                 if viewModel.isDirty { resetButton }
             }
+            .padding(.horizontal, DesignTokens.Spacing.xs)
 
             // Même carte-registre que « Ton plan » sur l'écran de détail : les
             // rangées portent leur padding vertical, la carte ouvre les côtés.

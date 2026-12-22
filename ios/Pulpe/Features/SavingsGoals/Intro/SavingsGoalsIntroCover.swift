@@ -97,7 +97,7 @@ private struct IntroExampleGoalCard: View {
                     .font(PulpeTypography.cardTitle)
                     .foregroundStyle(Color.textPrimary)
                 Spacer(minLength: DesignTokens.Spacing.sm)
-                GoalFactChip(label: AppLocale.string("Exemple"))
+                FactChip(label: AppLocale.string("Exemple"))
             }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {

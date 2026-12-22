@@ -32,6 +32,44 @@ extension ReportWording {
             )
     }
 
+    /// « Créer le budget de mars » / « Créer le budget d'août ».
+    static func createBudgetTitle(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Créer le budget d'\(monthName)")
+            : AppLocale.string("Créer le budget de \(monthName)")
+    }
+
+    static func missingBudgetNote(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Crée d'abord le budget d'\(monthName)")
+            : AppLocale.string("Crée d'abord le budget de \(monthName)")
+    }
+
+    static func spreadRemainderNote(of monthName: String) -> String {
+        elides(monthName)
+            ? AppLocale.string("Le mois d'\(monthName) porte quelques centimes de plus.")
+            : AppLocale.string("Le mois de \(monthName) porte quelques centimes de plus.")
+    }
+
+    static func availableIfRemovedTitle(of month: Int) -> String {
+        let name = Formatters.monthNameInText(for: month)
+        return elides(name)
+            ? AppLocale.string("Si tu retires : ton disponible d'\(name)")
+            : AppLocale.string("Si tu retires : ton disponible de \(name)")
+    }
+
+    /// « Retiré de Voyage au Japon : il y reste 2'950. », without the figure while it is unknown.
+    static func goalWithdrawalNote(goal: String, left: String?) -> String {
+        guard let left else {
+            return elides(goal)
+                ? AppLocale.string("Retiré d'\(goal).")
+                : AppLocale.string("Retiré de \(goal).")
+        }
+        return elides(goal)
+            ? AppLocale.string("Retiré d'\(goal) : il y reste \(left).")
+            : AppLocale.string("Retiré de \(goal) : il y reste \(left).")
+    }
+
     /// « Ton disponible de novembre » / « Ton disponible d'avril »: the impact block's title.
     static func availableTitle(of month: Int) -> String {
         let name = Formatters.monthNameInText(for: month)

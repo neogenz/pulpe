@@ -190,6 +190,7 @@ struct SavingsGoalDetailView: View {
             thisMonthCard(progress, hero: hero)
             upcomingSection(progress)
             historySection(progress, isSettled: hero.isSettled)
+            withdrawalsSection(progress)
         }
     }
 
@@ -254,14 +255,22 @@ extension SavingsGoalDetailView {
             toastManager.show(DomainErrorLocalizer.localize(error), type: .error)
             return
         }
-        let message = switch status {
+        if status != .active {
+            await proposeGenerationStop()
+        }
+        if let message = Self.statusMessage(status, opensStopSheet: generationStop != nil) {
+            toastManager.show(message)
+        }
+    }
+
+    /// Nothing when the sheet on future months opens: its title already says the new status, and a
+    /// toast would cover its buttons.
+    static func statusMessage(_ status: SavingsGoalStatus, opensStopSheet: Bool) -> String? {
+        guard !opensStopSheet else { return nil }
+        return switch status {
         case .completed: AppLocale.string("Objectif marqué comme atteint")
         case .paused: AppLocale.string("Objectif mis en pause")
         case .active: AppLocale.string("Objectif ré-ouvert")
-        }
-        toastManager.show(message)
-        if status != .active {
-            await proposeGenerationStop()
         }
     }
 

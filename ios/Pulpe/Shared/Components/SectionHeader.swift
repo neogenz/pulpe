@@ -25,8 +25,8 @@ struct SectionHeader: View {
     /// Identifier for the link button, when a screen's tests need to reach it by
     /// name. The header composes the a11y label itself, so this only names the node.
     var linkAccessibilityIdentifier: String?
-    /// The link's glyph: a chevron right goes somewhere, a chevron down unfolds in place.
-    var linkSystemImage = "chevron.right"
+    /// The link's glyph: a chevron right goes somewhere, a chevron down unfolds in place, none opens a form.
+    var linkSystemImage: String? = "chevron.right"
     /// A « + » reads before what it adds (« + Ajouter »); a chevron after where it goes.
     private var linkGlyphLeads: Bool { linkSystemImage == "plus" }
 
@@ -53,6 +53,8 @@ struct SectionHeader: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Cards sit at the page's margin; words sit a little inside, on the page title's edge.
+        .padding(.horizontal, DesignTokens.Spacing.xs)
     }
 
     private var titleBlock: some View {
@@ -101,8 +103,11 @@ struct SectionHeader: View {
         }
     }
 
+    @ViewBuilder
     private var linkGlyph: some View {
-        Image(systemName: linkSystemImage).font(PulpeTypography.metricLabel)
+        if let linkSystemImage {
+            Image(systemName: linkSystemImage).font(PulpeTypography.metricLabel)
+        }
     }
 
     @ViewBuilder

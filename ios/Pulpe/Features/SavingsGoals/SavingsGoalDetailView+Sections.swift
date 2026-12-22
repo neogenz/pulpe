@@ -125,6 +125,48 @@ extension SavingsGoalDetailView {
         }
     }
 
+    /// « Retraits » of a goal reached (V2 `Objectif-atteint`): its money is there to be spent, so taking
+    /// some out leaves the menu for the page, and what already went out is listed under it.
+    @ViewBuilder
+    func withdrawalsSection(_ progress: SavingsGoalProgress) -> some View {
+        if Self.showsWithdrawals(progress, status: currentGoal.status) {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                SectionHeader(
+                    title: AppLocale.string("Retraits"),
+                    link: requestGoalWithdrawal.map { request in
+                        (label: AppLocale.string("Faire un retrait"), action: { request(goal.id) })
+                    },
+                    linkAccessibilityIdentifier: "savingsGoalWithdrawalLink",
+                    linkSystemImage: nil
+                )
+                if !viewModel.withdrawals.isEmpty {
+                    VStack(spacing: DesignTokens.Spacing.none) {
+                        ForEach(viewModel.withdrawals) { withdrawal in
+                            if withdrawal.id != viewModel.withdrawals.first?.id {
+                                Divider().overlay(Color.outlineVariant)
+                            }
+                            GoalRealizedWithdrawalRow(
+                                withdrawal: withdrawal, currency: currency, onOpenBudget: openWithdrawal
+                            )
+                        }
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
+                    .pulpeSurfaceCard()
+                }
+                Text("Un retrait baisse ton épargné, jamais ton rythme.")
+                    .font(PulpeTypography.captionRegular)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, DesignTokens.Spacing.xs)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("savingsGoalWithdrawalsSection")
+        }
+    }
+
+    static func showsWithdrawals(_ progress: SavingsGoalProgress, status: SavingsGoalStatus) -> Bool {
+        status == .completed || (status == .active && progress.suggestCompletion == true)
+    }
+
     /// Everything the goal itself can do, out of the reading path.
     @ViewBuilder
     var goalMenu: some View {
@@ -146,11 +188,12 @@ extension SavingsGoalDetailView {
                     .accessibilityIdentifier("savingsGoalAddWithdrawalButton")
             }
             Divider()
-            Button("Supprimer l'objectif", systemImage: "trash", role: .destructive) { showDeletion = true }
+            DeleteMenuButton(title: "Supprimer l'objectif") { showDeletion = true }
                 .accessibilityIdentifier("savingsGoalDeleteButton")
         } label: {
             Label("Actions de l'objectif", systemImage: "ellipsis")
         }
+        .pulpeMenuContent()
         .accessibilityIdentifier("savingsGoalMenuButton")
     }
 }

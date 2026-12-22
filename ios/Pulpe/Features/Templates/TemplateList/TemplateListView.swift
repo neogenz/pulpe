@@ -307,12 +307,7 @@ struct TemplateRow: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap))
                 : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
             layout {
-                Text("Par défaut")
-                    .font(PulpeTypography.captionSemibold)
-                    .foregroundStyle(Color.accentInk)
-                    .padding(.horizontal, DesignTokens.Spacing.sm)
-                    .padding(.vertical, DesignTokens.Spacing.xxs)
-                    .background(Color.accentWash, in: Capsule())
+                FactChip(label: AppLocale.string("Par défaut"), tone: .accent)
                 if let lineCount = summary?.lineCount {
                     Text("\(lineCount) lignes")
                 }

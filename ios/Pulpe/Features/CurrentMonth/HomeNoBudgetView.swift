@@ -42,7 +42,7 @@ struct HomeNoBudgetView: View {
             VStack(spacing: DesignTokens.Spacing.lg) {
                 card
                 VStack(spacing: DesignTokens.Spacing.sm) {
-                    Button(AppLocale.string("Créer le budget de \(monthName)")) {
+                    Button(ReportWording.createBudgetTitle(of: monthName)) {
                         Task {
                             if let budget = await viewModel.createBudget() { onCreated(budget) }
                         }
@@ -103,8 +103,7 @@ struct HomeNoBudgetView: View {
                             .foregroundStyle(Color.textPrimary)
                         Spacer(minLength: DesignTokens.Spacing.sm)
                         if template.isDefaultTemplate {
-                            PulpeChip(label: AppLocale.string("Par défaut"), style: .muted)
-                                .allowsHitTesting(false)
+                            FactChip(label: AppLocale.string("Par défaut"))
                         }
                     }
                     .frame(minHeight: DesignTokens.ListRow.formRowHeight)

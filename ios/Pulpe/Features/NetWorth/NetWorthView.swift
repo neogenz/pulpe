@@ -158,7 +158,6 @@ struct NetWorthView: View {
         if !groups.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 SectionHeader(title: title)
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
                 ForEach(groups) { group in
                     card(group, sections: sections)
                 }
@@ -212,6 +211,7 @@ struct NetWorthView: View {
                 } label: {
                     NetWorthMenuLabel()
                 }
+                .pulpeMenuContent()
                 .accessibilityLabel(AppLocale.string("Actions pour \(group.name)"))
                 .accessibilityIdentifier("netWorthTypeMenu")
             } else {

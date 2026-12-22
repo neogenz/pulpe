@@ -112,7 +112,7 @@ struct SavingsGoalTile: View {
             if let chip = fact.chip {
                 // Stacked: a half-width tile cuts « Échéance passée » when the month sits beside it.
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    GoalFactChip(label: chip)
+                    FactChip(label: chip)
                     // « à confirmer », or the month a late goal was due.
                     if let text = fact.text {
                         Text(text)
@@ -214,7 +214,7 @@ struct SavingsGoalRow: View {
                 Text(goal.name)
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.textPrimary)
-                if let chip = fact.chip { GoalFactChip(label: chip) }
+                if let chip = fact.chip { FactChip(label: chip) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let progress {

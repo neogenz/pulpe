@@ -64,7 +64,7 @@ struct GoalPlannedWithdrawalRow: View {
     private func plannedDescription(_ item: GoalWithdrawals.PlannedItem) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             Text(item.name)
-                .font(PulpeTypography.labelLarge)
+                .font(PulpeTypography.rowTitle)
                 .foregroundStyle(Color.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: item.isPlanOnly
@@ -86,8 +86,8 @@ struct GoalPlannedWithdrawalRow: View {
 
     private func plannedAmount(_ item: GoalWithdrawals.PlannedItem) -> some View {
         VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
-            Text((-item.primaryAmount).asCurrency(currency))
-                .font(PulpeTypography.amountMedium)
+            Text((-item.primaryAmount).asMinusSignedAmount(for: currency))
+                .font(PulpeTypography.rowAmount)
                 .monospacedDigit()
                 .foregroundStyle(Color.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -104,76 +104,33 @@ struct GoalPlannedWithdrawalRow: View {
 }
 
 struct GoalRealizedWithdrawalRow: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     let withdrawal: SavingsGoalWithdrawal
     let currency: SupportedCurrency
     let onOpenBudget: (String) -> Void
 
-    var body: some View { realizedRow(withdrawal) }
-
-    private func realizedRow(_ withdrawal: SavingsGoalWithdrawal) -> some View {
+    var body: some View {
         Button {
             onOpenBudget(withdrawal.budgetId)
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
-                if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        realizedDescription(withdrawal)
-                        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                            Spacer(minLength: DesignTokens.Spacing.none)
-                            realizedAmount(withdrawal)
-                            WithdrawalChevron()
-                        }
-                    }
-                } else {
-                    realizedDescription(withdrawal)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    realizedAmount(withdrawal)
-                    WithdrawalChevron()
-                }
+            PulpeListRow(title: withdrawal.name, subtitle: status) {
+                Text((-withdrawal.amount).asMinusSignedAmount(for: currency))
+                    .monospacedDigit()
+                    .sensitiveAmount()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, DesignTokens.Spacing.md)
         }
         .plainPressedButtonStyle()
-        .frame(minHeight: DesignTokens.TapTarget.minimum)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(realizedAccessibilityLabel(withdrawal))
+        .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("Ouvre le budget")
     }
 
-    private func realizedDescription(_ withdrawal: SavingsGoalWithdrawal) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-            Text(withdrawal.name)
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(realizedStatus(withdrawal))
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func realizedAmount(_ withdrawal: SavingsGoalWithdrawal) -> some View {
-        Text((-withdrawal.amount).asCurrency(currency))
-            .font(PulpeTypography.amountMedium)
-            .monospacedDigit()
-            .foregroundStyle(Color.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .sensitiveAmount()
-    }
-
-    private func realizedStatus(_ withdrawal: SavingsGoalWithdrawal) -> String {
+    private var status: String {
         "\(withdrawal.transactionDate.abbreviatedDateFormatted) · "
             + (withdrawal.checkedAt == nil ? AppLocale.string("À pointer") : AppLocale.string("Pointé"))
     }
 
-    private func realizedAccessibilityLabel(_ withdrawal: SavingsGoalWithdrawal) -> String {
-        let status = realizedStatus(withdrawal)
+    private var accessibilityLabel: String {
         let amount = withdrawal.amount.asCurrency(currency)
         return AppLocale.string("\(withdrawal.name), \(status), retrait réalisé \(amount)")
     }
