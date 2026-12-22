@@ -19,15 +19,6 @@ extension Color {
     /// Wash behind an ocre label or banner (V2 `over-w`, #F6EBDB light, #3A2A10 dark).
     static let overWash = Color(light: Color(hex: 0xF6EBDB), dark: Color(hex: 0x3A2A10))
 
-    /// Map a `TransactionKind` to its semantic financial color.
-    static func financialColor(for kind: TransactionKind) -> Color {
-        switch kind {
-        case .income: financialIncome
-        case .expense: financialExpense
-        case .saving: financialSavings
-        }
-    }
-
     // MARK: - Brand Colors
 
     /// The one action colour (V2 `accent`, #006E25 light, #7EDB83 dark). Green acts, ink reads.

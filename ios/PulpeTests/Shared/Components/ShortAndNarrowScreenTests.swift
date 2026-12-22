@@ -14,10 +14,10 @@ struct ShortAndNarrowScreenTests {
     // MARK: - « Suivi du budget »
 
     /// Folded iPhone Duo, 375, 393 and 402pt iPhones, minus the sheet's margins.
-    @Test("The pointed balance card never asks for more width than the screen gives", arguments: [350, 375, 393, 402])
-    func checkedBalanceCardFitsTheScreen(screen: CGFloat) {
-        let room = screen - 2 * DesignTokens.Spacing.lg
-        let card = CheckedBalanceCard(
+    @Test("The pointed balance never asks for more width than the screen gives", arguments: [350, 375, 393, 402])
+    func pointedBalanceFitsTheScreen(screen: CGFloat) {
+        let room = screen - 2 * DesignTokens.Spacing.xl
+        let figures = RealizedBalanceFigures(
             metrics: .init(
                 totalIncome: 9869.02, totalExpenses: 6234.98, totalSavings: 2220, available: 9869.02,
                 endingBalance: 4434.04, remaining: 4434.04, rollover: 759.02
@@ -28,17 +28,52 @@ struct ShortAndNarrowScreenTests {
             ),
             currency: .chf
         )
-        // The grid rounds its columns to the pixel.
-        #expect(size(card, width: room).width < room + 1)
+        // A text measures up to the next pixel.
+        #expect(size(figures, width: room).width < room + 1)
     }
 
     @Test("The coming months fit the screen with amounts over 10'000", arguments: [350, 375, 393, 402])
     func forecastFitsTheScreen(screen: CGFloat) {
-        let room = screen - 2 * DesignTokens.Spacing.lg
-        let forecasts = [4434.04, 5743.06, 7052.08, 8361.10, 9670.12, 10979.14].enumerated().map { index, balance in
+        let room = screen - 2 * DesignTokens.Spacing.xl
+        #expect(size(ForecastSection(forecasts: forecasts, currency: .chf), width: room).width <= room)
+    }
+
+    private var forecasts: [MonthlyForecast] {
+        [4434.04, 5743.06, 7052.08, 8361.10, 9670.12, 10979.14].enumerated().map { index, balance in
             MonthlyForecast(month: index + 1, year: 2027, availableBalance: balance)
         }
-        #expect(size(ForecastSection(forecasts: forecasts, currency: .chf), width: room).width <= room)
+    }
+
+    @Test("A shrunk amount keeps the height of the others, so every bar stands on one line")
+    func forecastLabelsShareOneHeight() {
+        let section = ForecastSection(forecasts: forecasts, currency: .chf)
+        let heights = [3, 1].flatMap { inset in
+            forecasts.map { size(section.valueLabel($0, isSelected: false), width: 48 - CGFloat(inset)).height }
+        }
+        #expect(Set(heights).count == 1)
+    }
+
+    @Test("The amount and its currency stay on one line, whichever month is read", arguments: [350, 375, 393, 402])
+    func forecastFigureKeepsItsCurrency(screen: CGFloat) {
+        let section = ForecastSection(forecasts: forecasts, currency: .chf)
+        let room = screen - 2 * (DesignTokens.Spacing.xl + DesignTokens.Spacing.lg)
+        let heights = forecasts.map { size(section.figure(selected: $0, lowest: forecasts[0]), width: room).height }
+        let oneLine = size(Text(verbatim: "0").font(PulpeTypography.amountXL), width: room).height
+        #expect(Set(heights).count == 1)
+        #expect(heights[0] < 2 * oneLine)
+    }
+
+    // MARK: - Pinned button
+
+    @Test("A pinned button that is not there paints nothing over the page")
+    func absentPinnedButtonTakesNoRoom() {
+        func height(shows isShown: Bool) -> CGFloat {
+            let page = Color.clear.frame(height: 100)
+                .pulpeStickyBottomCTA { if isShown { Color.clear.frame(height: 50) } }
+            return size(page, width: 375).height
+        }
+        #expect(height(shows: false) == 100)
+        #expect(height(shows: true) > 150)
     }
 
     // MARK: - PIN

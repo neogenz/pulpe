@@ -32,11 +32,6 @@ extension DesignTokens {
         /// The dot under the selected month's name.
         static let forecastSelectionDot: CGFloat = 6
 
-        /// One dot per budget item on the pointed-balance card. Past `checkDotLimit` (two
-        /// rows) the dots stop being countable and the card falls back to a progress bar.
-        static let checkDotColumns = 25
-        static let checkDotLimit = 50
-
         /// Breakdown diagram: below `sankeyMinWidth` the card scrolls sideways instead of
         /// squeezing the columns. `sankeyLabelWidth` is kept free beside the first and last
         /// columns for their labels.

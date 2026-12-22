@@ -107,7 +107,7 @@ struct BudgetLineMixedRow: View {
                         .truncationMode(.tail)
                     if stacksAmount { amountText(presentation.amount) }
                     if let progress = presentation.progress {
-                        consumptionBar(progress: progress, isOver: presentation.isOver)
+                        ForecastBar(progress: progress, isOver: presentation.isOver)
                     }
                     Text(presentation.subtitle)
                         .font(presentation.isOver ? PulpeTypography.captionSemibold : PulpeTypography.captionRegular)
@@ -171,19 +171,6 @@ struct BudgetLineMixedRow: View {
             .lineLimit(1)
             .minimumScaleFactor(DesignTokens.TextScale.compact)
             .sensitiveAmount()
-    }
-
-    /// Thin bar under the name of a prévision being consumed, in secondary ink (V2 `.meter`);
-    /// ocre once it overflows.
-    private func consumptionBar(progress: Double, isOver: Bool) -> some View {
-        ZStack(alignment: .leading) {
-            Color.progressTrack.clipShape(.capsule)
-            ProgressBarShape(progress: CGFloat(progress))
-                .fill(isOver ? Color.financialOverBudget : Color.textSecondary)
-        }
-        .frame(height: DesignTokens.ProgressBar.height)
-        .padding(.vertical, DesignTokens.Spacing.xxs)
-        .accessibilityHidden(true)
     }
 
     // MARK: - Actions

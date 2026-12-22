@@ -73,13 +73,20 @@ struct AppLocaleTests {
         #expect(AppLocale.string("\(4) périodes", locale: english) == "4 periods")
     }
 
-    /// `Text` shows the `**` of a plural variation as literal asterisks ("**12** pointées").
-    @Test func attributed_resolvesThePluralThenParsesItsMarkdown() {
-        let italian = AppLocale.attributed("**\(1)** pointées", locale: Locale(identifier: "it"))
-        let bold = italian.runs.first { $0.inlinePresentationIntent == .stronglyEmphasized }
+    @Test func pointedCount_agreesInItalianAndFrench() {
+        #expect(AppLocale.string("\(1) pointées", locale: Locale(identifier: "it")) == "1 spuntata")
+        #expect(AppLocale.string("\(2) pointées", locale: Locale(identifier: "it")) == "2 spuntate")
+        #expect(AppLocale.string("\(1) pointées", locale: Locale(identifier: "fr")) == "1 pointée")
+    }
 
-        #expect(String(italian.characters) == "1 spuntata")
-        #expect(bold.map { String(italian[$0.range].characters) } == "1")
+    @Test func attributed_parsesTheMarkdownOfTheRequestedLanguage() {
+        let amount = "120 CHF"
+        let german = AppLocale.attributed("Reste **\(amount)**", locale: Locale(identifier: "de"))
+        let bold = german.runs.first { $0.inlinePresentationIntent == .stronglyEmphasized }
+
+        #expect(!String(german.characters).contains("*"))
+        #expect(!String(german.characters).hasPrefix("Reste "))
+        #expect(bold.map { String(german[$0.range].characters) } == amount)
     }
 
     @Test func string_fallsBackToFrenchForAnUntranslatedKey() {

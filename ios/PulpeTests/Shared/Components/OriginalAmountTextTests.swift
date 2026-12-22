@@ -2,15 +2,13 @@ import Foundation
 @testable import Pulpe
 import Testing
 
-@Suite("TransactionAmountView.secondaryText")
-struct TransactionAmountViewTests {
+@Suite("Movement: the amount as it was typed")
+struct OriginalAmountTextTests {
     // Swiss grouping separator (U+2019-style apostrophe used by de_CH / fr_CH locales).
 
     // MARK: - Helpers
 
     private static func makeTransaction(
-        kind: TransactionKind = .expense,
-        checkedAt: Date? = nil,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
         targetCurrency: SupportedCurrency? = nil,
@@ -22,10 +20,10 @@ struct TransactionAmountViewTests {
             budgetLineId: nil,
             name: "Test",
             amount: 100,
-            kind: kind,
+            kind: .expense,
             transactionDate: Date(),
             category: nil,
-            checkedAt: checkedAt,
+            checkedAt: nil,
             createdAt: Date(),
             updatedAt: Date(),
             originalAmount: originalAmount,
@@ -40,7 +38,7 @@ struct TransactionAmountViewTests {
     @Test func row_withoutConversionMetadata_returnsNil() {
         let transaction = Self.makeTransaction()
 
-        let secondary = TransactionAmountView.secondaryText(for: transaction, in: .chf)
+        let secondary = transaction.originalAmountText(in: .chf)
 
         #expect(secondary == nil)
     }
@@ -53,7 +51,7 @@ struct TransactionAmountViewTests {
             exchangeRate: 1
         )
 
-        let secondary = TransactionAmountView.secondaryText(for: transaction, in: .chf)
+        let secondary = transaction.originalAmountText(in: .chf)
 
         #expect(secondary == nil)
     }
@@ -67,7 +65,7 @@ struct TransactionAmountViewTests {
         )
 
         let formatted = try #require(
-            TransactionAmountView.secondaryText(for: transaction, in: .chf)
+            transaction.originalAmountText(in: .chf)
         )
 
         #expect(formatted.hasSuffix("€"))
@@ -83,7 +81,7 @@ struct TransactionAmountViewTests {
         )
 
         let formatted = try #require(
-            TransactionAmountView.secondaryText(for: transaction, in: .chf)
+            transaction.originalAmountText(in: .chf)
         )
 
         #expect(
@@ -104,35 +102,10 @@ struct TransactionAmountViewTests {
         )
 
         let formatted = try #require(
-            TransactionAmountView.secondaryText(for: transaction, in: .eur)
+            transaction.originalAmountText(in: .eur)
         )
 
         #expect(formatted.hasSuffix("CHF"))
         #expect(containsSwissGroupingSeparator(formatted))
-    }
-
-    // MARK: - Primary style (checked = muted)
-
-    @Test func primary_unchecked_isNotMuted() {
-        let transaction = Self.makeTransaction(checkedAt: nil)
-
-        #expect(TransactionAmountView.isMutedStyle(for: transaction) == false)
-    }
-
-    @Test func primary_checked_isMuted() {
-        let transaction = Self.makeTransaction(checkedAt: Date())
-
-        #expect(TransactionAmountView.isMutedStyle(for: transaction) == true)
-    }
-
-    @Test("checked transactions render muted across all kinds", arguments: [
-        TransactionKind.expense,
-        TransactionKind.income,
-        TransactionKind.saving,
-    ])
-    func primary_checkedAcrossKinds_isMuted(kind: TransactionKind) {
-        let transaction = Self.makeTransaction(kind: kind, checkedAt: Date())
-
-        #expect(TransactionAmountView.isMutedStyle(for: transaction) == true)
     }
 }

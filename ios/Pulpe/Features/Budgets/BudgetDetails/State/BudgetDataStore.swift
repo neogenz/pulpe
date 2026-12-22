@@ -279,6 +279,8 @@ final class BudgetDataStore {
     /// the coordinator invalidate app-scoped stores (e.g. `BudgetListStore`)
     /// without this State layer knowing about them (PUL-270).
     @ObservationIgnored var onMutation: (@MainActor () -> Void)?
+    /// The budget list's last invalidation this month caused itself.
+    @ObservationIgnored var ownInvalidation: Int?
 
     /// Sync current in-memory state to the detail cache so popping back and
     /// re-entering doesn't flash stale data after an optimistic mutation.

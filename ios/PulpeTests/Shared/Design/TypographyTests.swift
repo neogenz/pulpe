@@ -40,7 +40,6 @@ struct TypographyTests {
         _ = PulpeTypography.labelLarge
         _ = PulpeTypography.labelMedium
         _ = PulpeTypography.amountHeroLight
-        _ = PulpeTypography.amountDisplayLarge
         _ = PulpeTypography.previewAmount
         _ = PulpeTypography.amountXL
         _ = PulpeTypography.cardTitle

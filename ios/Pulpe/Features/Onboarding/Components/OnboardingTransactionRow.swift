@@ -12,15 +12,15 @@ struct OnboardingTransactionRow: View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             Button(action: onEdit) {
                 HStack(spacing: DesignTokens.Spacing.md) {
-                    // Charges sit on the same grey disc as the fixed ones above them (V2 « Onboarding · Charges »).
-                    if transaction.type == .expense {
-                        OnboardingRowIcon(systemName: transaction.type.icon)
-                    } else {
+                    // Only savings are tinted (V2 « Onboarding · Épargne »); incomes and charges sit on the grey disc.
+                    if transaction.type == .saving {
                         OnboardingRowIcon(
                             systemName: transaction.type.icon,
-                            tint: transaction.type.color,
-                            background: transaction.type.color.opacity(DesignTokens.Opacity.accent)
+                            tint: .financialSavings,
+                            background: .financialSavings.opacity(DesignTokens.Opacity.accent)
                         )
+                    } else {
+                        OnboardingRowIcon(systemName: transaction.type.icon)
                     }
                     Text(transaction.name)
                         .font(PulpeTypography.rowTitleRegular)

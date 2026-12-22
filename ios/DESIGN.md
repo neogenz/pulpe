@@ -251,12 +251,12 @@ The seeds in `../DESIGN.md` are abstract. The values below are the **iOS canonic
 
 ### Financial Accents (bars and dots only)
 
-- **Income** (`#0061A6`): `Color.financialIncome`. **Savings** (`#157038`): `Color.financialSavings`. **Expense** (`#B35800`): `Color.financialExpense`. Amounts stay ink; the nature is read on dots and section headers. A bar that fills up (a prévision, the month) is ink, whatever its nature.
+- **Income** (`#0061A6`): `Color.financialIncome`. **Savings** (`#157038`): `Color.financialSavings`. **Expense** (`#B35800`): `Color.financialExpense`. Amounts stay ink. The income blue and the expense orange tint two places only, the icon discs of the onboarding preview and of Bienvenue; everywhere else the nature is read in words, never in a colour. A bar that fills up (a prévision, the month) is ink, whatever its nature.
 - **Over / ocre** (`#905800`, dark `#E5A33A`): `Color.financialOverBudget`, wash `#F6EBDB` (dark `#3A2A10`): `Color.overWash`. "Dépassé" in words, never red, and never ochre for anything else: not a chosen chip, not a gauge still under its forecast.
 
 ### Forest Surface
 
-No page of the signed-in app sits on the forest. It stays on the entry screens (welcome, login) and on the hero card of two sheets (`PreviousBudgetSheet`, `RealizedBalanceSheet`).
+No page of the signed-in app sits on the forest. It stays on the entry screens (welcome, login).
 
 The hero surface is the brand forest, never tinted by financial state. Ratios measured by `HeroContrastTests` (WCAG 2.1, text 4.5:1, non-text 3:1):
 
@@ -302,7 +302,7 @@ The previous state-tinted heroes (`#14AD45`, `#D88010` under white ink) measured
 
 **The One Ledger Rule.** Every list is a grouped card, rows separated by hairlines (`Color.outlineVariant`). A row is `PulpeListRow`: leading 28pt `PointCircle` (2pt `pointRing` ring; pointed = a hand-drawn tick alone, `HandTick` in `handMark` ink, the ring gone and no disc), 16pt semibold title, one 13pt `ink2` fact, trailing Poppins 700 16pt amount in ink, `RowChevron` when the row opens something, 60pt minimum. No category icons in rows. A pointed row keeps full opacity: no dim, no strikethrough. The circle is the pointing control; a leading swipe on the row is the second path to the same toggle.
 
-**The Three Families Rule.** At most three chip families are visible on a screen. Any 1-of-N choice is a `SegmentedPicker`. `PulpeChip.muted` never sits on the bare canvas. Hero stat pills are `HeroMetricTile`s, not chips.
+**The Three Families Rule.** At most three chip families are visible on a screen. Any 1-of-N choice is a `SegmentedPicker`. `PulpeChip.muted` never sits on the bare canvas. Stat tiles set side by side go in a `HeroMetricTileRow`, not in chips.
 
 **The Home Ledger Rule.** Under the hero, everything on the page is a **titled block on a card**, never a run of rows on the bare page; « À faire » titles itself with `HomeTodoHeader`, the hand-written note included. A section names itself with `SectionHeader`, inset by `Spacing.xs` so its title starts under the page title while the cards sit 4pt further out — the section title, an optional amount under it, and, when there is somewhere to go, a **named** link (`Tout voir`, `Budget`) rather than a bare chevron. That header sits on the page background, outside the card, so the card boundary marks where the section's content starts. Under it, one card (`pulpeRowCard()` — the shared card fill plus the subtle lift) carries the rows. A row opens on its pointing circle or its name, never on a category icon. A hairline may separate rows **inside** a card and nothing else — on the bare page a rule divides nothing and reads as unfinished. Activity groups its rows by day, the day named once above its card instead of repeated under every row. `SectionHeader` owns the screen's only Dynamic Type branch; the rows below it wrap rather than re-stack. The rule is not the home's alone: `SectionHeader` lives in `Shared/Components/`, the savings-goal detail names every one of its sections with it, and budget detail carries the same rail and the same `pulpeRowCard()` — a card with the fill but no lift reads as a different radius, not as a quieter one.
 
@@ -328,7 +328,7 @@ Poppins ships as four static files, one weight each: Medium (500), SemiBold (600
 - All roles scale with Dynamic Type (`relativeTo:`).
 - Poppins has no fixed-width digits: `.monospacedDigit()` on a Poppins role changes nothing, so a figure that changes under the finger can shift its width.
 
-Legacy display roles (`displayYear`, `dashboardHeroAmount`, `amountHero`…) remain for screens not yet rebuilt.
+Legacy display roles (`displayYear`, `amountHero`…) remain for screens not yet rebuilt.
 
 Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
@@ -338,7 +338,7 @@ Live tokens: `ios/Pulpe/Shared/Styles/Typography.swift`.
 
 **Account reconciliation.** Its pointed-balance breakdown keeps spending and savings on separate rows, matching the existing iOS realized-balance sheet. Web and Android combine those rows as checked outflows; this is an intentional presentation difference, not a different formula. Both savings and spending are subtracted, and the total and verdict remain identical across platforms. Every reconciliation amount uses the user's currency, with its cents whenever it has some, so a one-cent gap reads `0.01`.
 
-**The Hero Flat Rule.** The month hero (`BudgetDetailHero`) is flat on the paper canvas: no card, no border, no shadow. The figure is `HeroAmount`: Poppins ExtraBold 60pt units, 32pt cents, the currency in Poppins Bold 16pt `textSecondary` on the same baseline, all in `Color.textPrimary`; a short month turns the figure ochre with a true minus. Under it, the caption (« Disponible à dépenser », « Disponible prévu » for a month not started, « À combler » when short) with the « Le calcul » link, then the `AvailableSplit` gauge. A short current or coming month adds one full-width small secondary button, « Couvrir avec mon épargne ». A hand note (`HandNote`, Poppins 15 tilted -3° with a drawn arrow) says how long the month runs (« pour 21 jours », « dans 22 jours »); it is dropped when the month is short or over, and loses its arrow at accessibility sizes. The savings-goal detail hero keeps the flat rule: a highlighted `HeroAmount` in `Color.textPrimary`, the only other colour from the progress bar underneath.
+**The Hero Flat Rule.** The month hero (`BudgetDetailHero`) is flat on the paper canvas: no card, no border, no shadow. The figure is `HeroAmount`: Poppins ExtraBold 60pt units, 32pt cents, the currency in Poppins Bold 16pt `textSecondary` on the same baseline, all in `Color.textPrimary`; a short month turns the figure ochre with a true minus. Under it, the caption (« Disponible à dépenser », « Disponible prévu » for a month not started, « À combler » when short) with the « Le calcul » link, then the `AvailableSplit` gauge. A short current or coming month adds one full-width small secondary button, « Couvrir avec mon épargne ». A hand note (`HandNote`, Poppins 15 tilted -3° with a drawn arrow) says how long the month still runs, today not counted (« pour 21 jours »), or when it starts (« dans 22 jours »); it is dropped when the month is short, over or on its last day, and loses its arrow at accessibility sizes. The savings-goal detail hero keeps the flat rule: a highlighted `HeroAmount` in `Color.textPrimary`, the only other colour from the progress bar underneath.
 
 **The One Highlight Rule.** A highlighter band (`textHighlight`, `Color.highlight` `#C2F3B5`, dark `#2E6B3C`) marks at most one figure per screen, behind text only: the band covers 0.92em at the baseline, overhangs 0.16em each side (0.08em of it reserved in the layout), its corners slanted like a felt pen. It never sits under a negative figure (the ochre says enough) nor under hidden amounts (its width would give away the digit count). Ink on it clears 4.5:1 in both themes (`HeroContrastTests`).
 
@@ -391,8 +391,6 @@ The Budget Detail filter rail uses `PulpeChip` (`ios/Pulpe/Shared/Components/Pul
 - **No `.compact`:** Pulpe pillar `Légèreté` excludes tight density.
 - **Disabled state:** `opacity(DesignTokens.Opacity.disabled)`, no tap, no haptic. Used on filter pills with count = 0 (except `.all`).
 
-Hero metrics are `HeroMetricTile`s (translucent `heroTile` fill), never chips.
-
 ### Segmented Choice (SegmentedPicker)
 
 Every 1-of-N control (nature, Une seule fois / Lisser, Total / Par mois, Devise, Statut)
@@ -405,11 +403,6 @@ families around them.
 - **Labels are plain `Text`** (emoji allowed — Devise reads `🇨🇭 CHF`).
 - The wrapper adds the optional form-field title (13pt semibold ink2) and `.sensoryFeedback(.selection)`.
 
-### Kind Tag (Inline Label)
-
-- **Style:** 10pt Poppins ExtraBold, uppercased, tracking `0.7px`, semantic financial color (income blue, saving green, expense neutral `textSecondary`).
-- **Why neutral expense color:** _Le rouge n'est pas punitif_. Even the kind tag for expense lines uses neutral ink rather than amber, because the _amount column_ already carries the amber.
-
 ### Cards / Containers
 
 - **Per-Row Card (Budget Line / Transaction Row):** a `PulpeListRow` inside a grouped white card. Pointed rows keep full opacity (no dim, no strikethrough). Tap on circle toggles pointed; tap on row opens the detail sheet.
@@ -419,8 +412,8 @@ families around them.
 
   The curve holds no text but its two dates and « aujourd'hui », so its height is fixed. The real stroke is `handMark` over the `chartArea` fill; once the month is short the stroke turns plain ink over `chartAreaShort`; the trend is a dotted `textTertiary` stroke, every element clearing 3:1 against the paper in both schemes. On the first day there is no area yet: the dot and the dotted trend alone. « aujourd'hui » sits above and right of the dot, or under it when the dot is near the top, left of the dotted stroke so the two never cross (right of it on day 1); in the second half of the period it goes under the dot too, or over a dot too low to leave it room, inside the trailing edge and clear of the end date. The trend is the pace at which the month has left its plan, carried over the days left and shrunk toward the plan by how few days are known (`BalanceTrajectory.trendBalance`, `Chart.trendPriorDays`), leaning on `DriftHistory` once the backend has closed months. A finger on the curve shows the day touched in the figure (« Réel le 10 décembre · Prévu … »). The hero figure stays the estimate; the trend is never the first number. Amount masking and a spoken trajectory for VoiceOver (« Ce qu’il te reste jour après jour : … ») are mandatory.
 
-- **Hero Card (Previous Budget and « Solde pointé » sheets):** the two heroes still on a card, since no validated board draws these sheets: a `heroSurfaceTop` to `heroSurface` gradient, `cornerRadius.xl` (32pt), no shadow, the figure then « Dépensé » and « Revenus » tiles.
-- **Context Link Row (`ContextLinkRow`):** Tappable card linking a detail screen to the set its subject belongs to — the occurrences of a lissage, the objectif a prévision funds. Semantic icon (`actionIcon`, financial tint) → title (`listRowTitle`, `textPrimary`, wraps rather than truncates) → `chevron.right` (`caption`, `textTertiary`). Carries its **own** surface via `pulpeCard()`, never the host's: the same row sits in a `List` and in a `ScrollView`, and a host-provided background renders it as a full-bleed system band in one and a bare line in the other. Hosting it in a `List` therefore needs `.listRowCustomStyled()` + `.listSectionSeparator(.hidden)`.
+- **Figures sheets (« Le calcul », « Suivi du budget »):** the figure on the paper (`HeroAmount` `.compact`) under its label, then `FormCard`s of `FormulaRow`s ending on the total, and a pinned button on `sheetFooter()`. « Suivi du budget » goes from « Pointé » to « Disponible à dépenser » by what is still to come in and out, then « Ce que tu as pointé »: Dépenses, Revenus, Épargne in ink, with the thin `ForecastBar`, ochre only past the plan. The report row of a month opens the previous month itself, pushed on the same stack.
+- **Context Link Row (`ContextLinkRow`):** Tappable card linking a detail screen to the set its subject belongs to — the occurrences of a lissage, the objectif a prévision funds. Semantic icon (`actionIcon`; the savings green for a goal, `textSecondary` otherwise) → title (`listRowTitle`, `textPrimary`, wraps rather than truncates) → `chevron.right` (`caption`, `textTertiary`). Carries its **own** surface via `pulpeCard()`, never the host's: the same row sits in a `List` and in a `ScrollView`, and a host-provided background renders it as a full-bleed system band in one and a bare line in the other. Hosting it in a `List` therefore needs `.listRowCustomStyled()` + `.listSectionSeparator(.hidden)`.
 
 ### Inputs
 
@@ -486,7 +479,7 @@ families around them.
 - **Do** route every visual value through `DesignTokens.*` (Spacing/CornerRadius/Opacity/Animation/BorderWidth/FrameHeight/IconSize/ChipMetrics) or `Color+Pulpe` semantic colors.
 - **Do** apply `.standardSheetPresentation()` on every sheet — without it, iOS 26 Liquid Glass bleeds through.
 - **Do** put `frame(minHeight: 44)` on the **Button** (not the label) and pair with `.contentShape()`.
-- **Do** use `Color.financialIncome` / `Color.financialSavings` / `Color.financialExpense` for category accents, and `Color.financialOverBudget` for envelopes that have actually overrun.
+- **Do** keep amounts, rows and sheets in ink whatever their nature, and use `Color.financialOverBudget` for envelopes that have actually overrun.
 - **Do** use `PrimaryButtonStyle` / `SecondaryButtonStyle` / `TertiaryButtonStyle` / `DestructiveButtonStyle` / `IconButtonStyle` / `TextLinkButtonStyle` / `PlainPressedButtonStyle` / `CircleIconButtonStyle` — never hand-roll a button.
 - **Do** use Poppins (`PulpeTypography.amountHero`, `.pageTitle`, `.sectionTitle`) for display, brand titles, and amount text. Use SF Pro (system) for everything else.
 - **Do** keep `monospacedDigit()` on every `Text` rendering a Decimal: an amount set in SF (`amountMedium`) still gets fixed-width digits, while on Poppins it changes nothing.

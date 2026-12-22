@@ -2665,6 +2665,59 @@
         }
       }
     },
+    "%lld pointées" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld abgehakt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld checked"
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pointée"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pointées"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld spuntata"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld spuntate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Prévisions du mois" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4266,50 +4319,6 @@
         }
       }
     },
-    "%@ de déficit" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Fehlbetrag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ shortfall"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ di ammanco"
-          }
-        }
-      }
-    },
-    "%@ disponible à dépenser" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ verfügbar zum Ausgeben"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ available to spend"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ disponibile da spendere"
-          }
-        }
-      }
-    },
     "%@ dépensés sur %@ prévu" : {
       "localizations" : {
         "de" : {
@@ -4334,56 +4343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ spesi su %@ previsti"
-          }
-        }
-      }
-    },
-    "%@ dépensés · %lld%% utilisé" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ausgegeben · %lld%% verbraucht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ spent · %lld%% used"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ spesi · %lld%% utilizzato"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ dépensés · %2$lld %% utilisé"
-          }
-        }
-      }
-    },
-    "%@ dépensés · Dépassé de %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ausgegeben · %@ darüber"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ spent · %@ over"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ spesi · %@ oltre"
           }
         }
       }
@@ -4772,50 +4731,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · su %@"
-          }
-        }
-      }
-    },
-    "%@ à recevoir" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ zu erhalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ to receive"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ da ricevere"
-          }
-        }
-      }
-    },
-    "%@ à venir" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ gehen noch ab"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ to go out"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ in uscita"
           }
         }
       }
@@ -6584,34 +6499,6 @@
       },
       "shouldTranslate" : false
     },
-    "%lld%% utilisé" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% verbraucht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% used"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% utilizzato"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %% utilisé"
-          }
-        }
-      }
-    },
     "%lld%% · %@ dépensé" : {
       "localizations" : {
         "de" : {
@@ -6668,80 +6555,6 @@
         }
       }
     },
-    "**%lld** pointées" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%lld** abgehakt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%lld** checked"
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "**%lld** pointée"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "**%lld** pointées"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "**%lld** spuntata"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "**%lld** spuntate"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "**%lld** à pointer" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%lld** offen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%lld** to check"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "**%lld** da spuntare"
-          }
-        }
-      }
-    },
     "+%@ au-delà du prévu" : {
       "localizations" : {
         "de" : {
@@ -6760,28 +6573,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%@ oltre il previsto"
-          }
-        }
-      }
-    },
-    ", saisi en %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", erfasst in %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", entered in %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", inserito in %@"
           }
         }
       }
@@ -13393,28 +13184,6 @@
         }
       }
     },
-    "Déficit" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fehlbetrag"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shortfall"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ammanco"
-          }
-        }
-      }
-    },
     "Déficit %@" : {
       "localizations" : {
         "de" : {
@@ -13655,24 +13424,25 @@
         }
       }
     },
-    "Dépensé" : {
+    "Dépenses et épargne" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ausgegeben"
+            "value" : "Ausgaben und Sparen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spent"
+            "value" : "Expenses and savings"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speso"
+            "value" : "Spese e risparmio"
           }
         }
       }
@@ -13695,28 +13465,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spesi %@"
-          }
-        }
-      }
-    },
-    "Dépensé: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgegeben: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spent: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spesi: %@"
           }
         }
       }
@@ -17479,10 +17227,6 @@
         }
       }
     },
-    "Long Press" : {
-      "localizations" : {},
-      "shouldTranslate" : false
-    },
     "Loyer" : {
       "localizations" : {
         "de" : {
@@ -18585,28 +18329,6 @@
         }
       }
     },
-    "Montant restant: %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restbetrag: %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amount left: %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importo rimanente: %@."
-          }
-        }
-      }
-    },
     "Montants variables" : {
       "localizations" : {
         "de" : {
@@ -19191,32 +18913,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No, solo la previsione"
-          }
-        }
-      }
-    },
-    "Not syncing" : {
-      "localizations" : {},
-      "shouldTranslate" : false
-    },
-    "Note ce qui passe sur ton compte pour suivre tes dépenses" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte fest, was auf deinem Konto passiert, um deine Ausgaben zu verfolgen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note what goes through your account to track your expenses"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annota cosa passa sul tuo conto per seguire le tue spese"
           }
         }
       }
@@ -21983,50 +21679,6 @@
         }
       }
     },
-    "Prévu et réel" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplant und tatsächlich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned and actual"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsto ed effettivo"
-          }
-        }
-      }
-    },
-    "Prévu: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplant: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planned: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsto: %@"
-          }
-        }
-      }
-    },
     "Pulpe" : {
       "localizations" : {},
       "shouldTranslate" : false
@@ -22857,28 +22509,6 @@
         }
       }
     },
-    "Reste" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rest"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resta"
-          }
-        }
-      }
-    },
     "Reste %@ à provisionner" : {
       "localizations" : {
         "de" : {
@@ -22897,28 +22527,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restano %@ da accantonare"
-          }
-        }
-      }
-    },
-    "Reste: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übrig: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left: %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restante: %@"
           }
         }
       }
@@ -23447,28 +23055,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niente di irreversibile — aggiusta"
-          }
-        }
-      }
-    },
-    "Rien de noté ici" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hier ist nichts notiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing noted here"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qui non c'è niente di segnato"
           }
         }
       }
@@ -25281,32 +24867,6 @@
         }
       }
     },
-    "Synchronisation en cours" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird synchronisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Syncing"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizzazione in corso"
-          }
-        }
-      }
-    },
-    "Syncing" : {
-      "localizations" : {},
-      "shouldTranslate" : false
-    },
     "Sécurité" : {
       "localizations" : {
         "de" : {
@@ -26507,28 +26067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tocca per modificare · Scorri per completare o eliminare · Tieni premuto per vedere i dettagli"
-          }
-        }
-      }
-    },
-    "Touche pour noter un montant, maintiens pour voir les mouvements" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipp, um einen Betrag zu erfassen; halt gedrückt, um die Bewegungen zu sehen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to log an amount, press and hold to see the activity"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca per annotare un importo, tieni premuto per vedere i movimenti"
           }
         }
       }
@@ -27768,6 +27306,28 @@
         }
       }
     },
+    "Ce que tu as pointé" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du abgehakt hast"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you've checked"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quello che hai spuntato"
+          }
+        }
+      }
+    },
     "Une nouvelle version de Pulpe est disponible. Mets l'app à jour pour continuer." : {
       "localizations" : {
         "de" : {
@@ -27852,28 +27412,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utente non connesso"
-          }
-        }
-      }
-    },
-    "Utilisation du budget" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genutztes Budget"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Budget usage"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilizzo del budget"
           }
         }
       }
@@ -28326,50 +27864,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vedi i miei obiettivi di risparmio"
-          }
-        }
-      }
-    },
-    "Voir moins" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weniger zeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See less"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vedi meno"
-          }
-        }
-      }
-    },
-    "Voir plus (+%lld)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mehr zeigen (+%lld)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See more (+%lld)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vedi altro (+%lld)"
           }
         }
       }
@@ -30016,6 +29510,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In arrivo"
+          }
+        }
+      }
+    },
+    "À recevoir" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu erhalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To receive"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da ricevere"
           }
         }
       }

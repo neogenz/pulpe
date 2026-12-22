@@ -111,7 +111,7 @@ struct GoalDeletionSheet: View {
         VStack(spacing: DesignTokens.Spacing.lg) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.title)
-                .foregroundStyle(Color.financialExpense)
+                .foregroundStyle(Color.textSecondary)
                 .accessibilityHidden(true)
             Text("Impossible de calculer l'impact. Rien n'a été supprimé.")
                 .font(PulpeTypography.bodyLarge)

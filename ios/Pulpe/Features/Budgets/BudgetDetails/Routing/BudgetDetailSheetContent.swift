@@ -30,8 +30,6 @@ struct BudgetDetailSheetContent: View {
             BudgetMovementSheet(withdrawalStart: start)
         case .editBudgetLine(let line):
             editBudgetLineSheet(for: line)
-        case .previousBudget(let item):
-            PreviousBudgetSheet(budgetId: item.id)
         case .realizedBalance:
             BudgetDetailsRealizedBalanceSheet()
         case .spreadOccurrences(let spreadGroupId, let kind):

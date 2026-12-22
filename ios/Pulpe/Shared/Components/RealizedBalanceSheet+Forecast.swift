@@ -34,22 +34,8 @@ struct ForecastSection: View {
                 .foregroundStyle(Color.textSecondary)
                 .sensitiveAmount()
 
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                Text(amount(selected))
-                    .font(PulpeTypography.amountXL)
-                    .foregroundStyle(tint(selected))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .sensitiveAmount()
-                Text("fin \(selected.monthName)")
-                if selected.id == lowest.id {
-                    Text(verbatim: "·")
-                    Text("le plus serré")
-                }
-            }
-            .font(PulpeTypography.caption)
-            .foregroundStyle(Color.textSecondary)
-            .padding(.top, DesignTokens.Spacing.md)
+            figure(selected: selected, lowest: lowest)
+                .padding(.top, DesignTokens.Spacing.md)
 
             bars(selected: selected)
                 .padding(.top, DesignTokens.Spacing.md)
@@ -63,6 +49,52 @@ struct ForecastSection: View {
         .padding(DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .pulpeCardBackground(cornerRadius: DesignTokens.CornerRadius.md)
+    }
+
+    /// The amount with its caption beside it, or under it when one month's would not fit: every
+    /// month sizes the line, so a tap never moves the bars.
+    func figure(selected: MonthlyForecast, lowest: MonthlyForecast) -> some View {
+        ViewThatFits(in: .horizontal) {
+            ZStack(alignment: .leading) {
+                ForEach(forecasts) { month in
+                    figureLine(month, isLowest: month.id == lowest.id).hidden()
+                }
+                figureLine(selected, isLowest: selected.id == lowest.id)
+            }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                figureAmount(selected).minimumScaleFactor(DesignTokens.TextScale.floor)
+                figureCaption(selected, isLowest: selected.id == lowest.id)
+            }
+        }
+        .font(PulpeTypography.caption)
+        .foregroundStyle(Color.textSecondary)
+    }
+
+    private func figureLine(_ month: MonthlyForecast, isLowest: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+            figureAmount(month)
+            figureCaption(month, isLowest: isLowest).lineLimit(1)
+        }
+    }
+
+    private func figureAmount(_ month: MonthlyForecast) -> some View {
+        Text(amount(month))
+            .font(PulpeTypography.amountXL)
+            .foregroundStyle(month.availableBalance < 0 ? Color.financialOverBudget : Color.textPrimary)
+            .monospacedDigit()
+            .lineLimit(1)
+            .contentTransition(.numericText())
+            .sensitiveAmount()
+    }
+
+    private func figureCaption(_ month: MonthlyForecast, isLowest: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+            Text("fin \(month.monthName)")
+            if isLowest {
+                Text(verbatim: "·")
+                Text("le plus serré")
+            }
+        }
     }
 
     private func headline(_ outlook: ForecastOutlook) -> Text {
@@ -139,17 +171,21 @@ struct ForecastSection: View {
         .padding(.top, DesignTokens.Spacing.sm)
     }
 
-    private func valueLabel(_ month: MonthlyForecast, isSelected: Bool) -> some View {
-        Text(Decimal(month.availableBalance).asAmount(for: currency))
+    /// A long amount shrinks inside the height of a full-size line: a shorter label would lift
+    /// its column's zero line off its neighbours'.
+    func valueLabel(_ month: MonthlyForecast, isSelected: Bool) -> some View {
+        Text(verbatim: "0")
+            .hidden()
+            .frame(maxWidth: .infinity)
+            .overlay {
+                Text(Decimal(month.availableBalance).asAmount(for: currency))
+                    .fontWeight(isSelected ? .bold : .medium)
+                    .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+            }
             .font(PulpeTypography.caption2)
-            .fontWeight(isSelected ? .bold : .medium)
-            .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(DesignTokens.TextScale.compact)
-            // Scaling may narrow a label, never shorten it: a shorter one would lift its column's
-            // zero line off its neighbours'.
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func bar(height: CGFloat, month: MonthlyForecast, isSelected: Bool) -> some View {

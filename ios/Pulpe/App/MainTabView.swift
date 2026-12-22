@@ -227,8 +227,8 @@ struct CurrentMonthTab: View {
     }
 
     /// « Lisser sur plusieurs mois » closes « Modifier » and asks for the spread sheet, which
-    /// only a budget page presents: open that month's page, whose `.sheet(item: $router.sheet)`
-    /// shows it, as « À remettre » does. Anything else the closed host left behind is dropped.
+    /// only a budget page presents: open that month's page, which takes it over
+    /// (`BudgetDetailsRouter.takeSheet`), as « À remettre » does. Anything else the closed host left behind is dropped.
     private func continueFromEditedMovement() {
         if case .spreadExisting = router.sheet, let editedBudgetId {
             appState.pushOnActiveStack(BudgetDestination.details(budgetId: editedBudgetId))
@@ -243,7 +243,7 @@ struct CurrentMonthTab: View {
 
     /// « À remettre » from the accueil (PUL-292): the month's budget page, where the
     /// new Revenu lands, with the existing withdrawal preview on top. The preview
-    /// is presented by that page's own `.sheet(item: $router.sheet)` once it is on screen.
+    /// is taken over by that page (`BudgetDetailsRouter.takeSheet`) once it is on screen.
     private func openSavingsWithdrawal(_ request: SavingsWithdrawalRequest) {
         appState.pushOnActiveStack(BudgetDestination.details(budgetId: request.budgetId))
         router.present(.savingsWithdrawal(SavingsWithdrawalPrefill(
@@ -476,6 +476,8 @@ private struct BudgetStackDestinations: ViewModifier {
                     budgetService: budgetService,
                     budgetLineService: budgetLineService
                 )
+                // A month pushed over the one beside the list is not the list's selection.
+                .environment(\.budgetMonthsInSidebar, false)
             }
             // A saving prévision's detail can push its linked goal's
             // progression (PUL-12) — same destination as the CurrentMonth

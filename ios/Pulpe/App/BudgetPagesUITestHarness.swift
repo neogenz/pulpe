@@ -1,8 +1,9 @@
 import SwiftUI
 
 enum UITestLaunchScenario {
-    case budgetLongPressWithTransactions
-    case budgetLongPressEmpty
+    case budgetLineWithMovement
+    case budgetLineWithoutMovement
+    case budgetPreviousMonth
     case budgetGoalSpreadMetadata
     case budgetLinkedForecastDelete
     case savingsGoalForm
@@ -20,8 +21,9 @@ enum UITestLaunchScenario {
     case planBudgetsPending
     case netWorthAccounts
 
-    private static let longPressWithTransactionsKey = "UITEST_BUDGET_LONG_PRESS_WITH_TRANSACTIONS"
-    private static let longPressEmptyKey = "UITEST_BUDGET_LONG_PRESS_EMPTY"
+    private static let budgetLineWithMovementKey = "UITEST_BUDGET_LINE_WITH_MOVEMENT"
+    private static let budgetLineWithoutMovementKey = "UITEST_BUDGET_LINE_WITHOUT_MOVEMENT"
+    private static let budgetPreviousMonthKey = "UITEST_BUDGET_PREVIOUS_MONTH"
     private static let budgetGoalSpreadMetadataKey = "UITEST_BUDGET_GOAL_SPREAD_METADATA"
     private static let budgetLinkedForecastDeleteKey = "UITEST_BUDGET_LINKED_FORECAST_DELETE"
     private static let savingsGoalFormKey = "UITEST_SAVINGS_GOAL_FORM"
@@ -62,8 +64,9 @@ enum UITestLaunchScenario {
 
     private static func match(_ key: String) -> Self? {
         [
-            longPressWithTransactionsKey: .budgetLongPressWithTransactions,
-            longPressEmptyKey: .budgetLongPressEmpty,
+            budgetLineWithMovementKey: .budgetLineWithMovement,
+            budgetLineWithoutMovementKey: .budgetLineWithoutMovement,
+            budgetPreviousMonthKey: .budgetPreviousMonth,
             budgetGoalSpreadMetadataKey: .budgetGoalSpreadMetadata,
             budgetLinkedForecastDeleteKey: .budgetLinkedForecastDelete,
             savingsGoalFormKey: .savingsGoalForm,
@@ -86,8 +89,9 @@ enum UITestLaunchScenario {
     /// Stable filename written into the app sandbox by the UI test harness.
     var captureName: String {
         switch self {
-        case .budgetLongPressWithTransactions: "long-press-with-transactions"
-        case .budgetLongPressEmpty: "long-press-empty"
+        case .budgetLineWithMovement: "budget-line-with-movement"
+        case .budgetLineWithoutMovement: "budget-line-without-movement"
+        case .budgetPreviousMonth: "budget-previous-month"
         case .budgetGoalSpreadMetadata: "budget-goal-spread-metadata"
         case .budgetLinkedForecastDelete: "budget-linked-forecast-delete"
         case .savingsGoalForm: "savings-goal-form"
@@ -110,21 +114,23 @@ enum UITestLaunchScenario {
 
 @MainActor
 private final class BudgetGoalSpreadUITestService: BudgetServicing, BudgetLineServicing, TagServicing {
-    private let details: BudgetDetails
+    private let months: [BudgetDetails]
     private let budgets: [BudgetSparse]
     private let spreadGroupId: String
     private let occurrences: [SpreadOccurrence]
 
-    init(details: BudgetDetails, budgets: [BudgetSparse], spreadGroupId: String, occurrences: [SpreadOccurrence]) {
-        self.details = details
+    init(months: [BudgetDetails], budgets: [BudgetSparse], spreadGroupId: String, occurrences: [SpreadOccurrence]) {
+        self.months = months
         self.budgets = budgets
         self.spreadGroupId = spreadGroupId
         self.occurrences = occurrences
     }
 
     func getBudgetWithDetails(id: String) async throws -> BudgetDetails {
-        guard id == details.budget.id else { throw URLError(.badServerResponse) }
-        return details
+        guard let month = months.first(where: { $0.budget.id == id }) else {
+            throw URLError(.badServerResponse)
+        }
+        return month
     }
 
     func getBudgetsSparse(fields _: String, limit _: Int?, year _: Int?) async throws -> [BudgetSparse] {
@@ -144,7 +150,9 @@ private final class BudgetGoalSpreadUITestService: BudgetServicing, BudgetLineSe
     func deleteBudgetLine(id _: String) async throws { throw URLError(.unsupportedURL) }
     /// Pointing a line is the one mutation the detail ledger exercises from a UI test.
     func toggleCheck(id: String) async throws -> BudgetLine {
-        guard let line = details.budgetLines.first(where: { $0.id == id }) else { throw URLError(.unsupportedURL) }
+        guard let line = months.flatMap(\.budgetLines).first(where: { $0.id == id }) else {
+            throw URLError(.unsupportedURL)
+        }
         return line.toggled()
     }
     func postpone(id _: String) async throws -> BudgetLine { throw URLError(.unsupportedURL) }
@@ -199,15 +207,22 @@ struct BudgetGoalSpreadUITestHarness: View {
         appState.selectedTab = .budgets
         let savingsGoalService = SavingsGoalIntervalUITestService(scenario: .budgetGoalSpreadMetadata)
         let now = Date(timeIntervalSince1970: 1_700_000_000)
-        let seed: (budget: Budget, line: BudgetLine)
-        let occurrences: [SpreadOccurrence]
+        let months: [BudgetDetails]
+        var occurrences: [SpreadOccurrence] = []
         switch scenario {
         case .budgetLinkedForecastDelete:
             AppLocale.persist(.fr)
-            seed = Self.linkedForecastDeleteSeed(now: now)
-            occurrences = []
+            let seed = Self.linkedForecastDeleteSeed(now: now)
+            months = [BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line])]
+        case .budgetLineWithMovement:
+            months = [Self.month(8, transactions: [Self.movement(now: now)], now: now)]
+        case .budgetLineWithoutMovement:
+            months = [Self.month(8, now: now)]
+        case .budgetPreviousMonth:
+            months = [Self.month(7, now: now), Self.month(8, reportFrom: 7, now: now)]
         default:
-            seed = Self.goalSpreadSeed(now: now)
+            let seed = Self.goalSpreadSeed(now: now)
+            months = [BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line])]
             occurrences = [
                 Self.occurrence(
                     budgetLineId: "goal-spread-july", budgetId: "goal-spread-july-budget", month: 7, amount: 137
@@ -215,10 +230,10 @@ struct BudgetGoalSpreadUITestHarness: View {
                 Self.occurrence(budgetLineId: Self.lineId, budgetId: Self.budgetId, month: 8, amount: 413),
             ]
         }
-        let sparse = BudgetSparse(from: seed.budget)
+        let budgets = months.map { BudgetSparse(from: $0.budget) }
         let routeService = BudgetGoalSpreadUITestService(
-            details: BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line]),
-            budgets: [sparse],
+            months: months,
+            budgets: budgets,
             spreadGroupId: Self.spreadGroupIdString,
             occurrences: occurrences
         )
@@ -229,7 +244,7 @@ struct BudgetGoalSpreadUITestHarness: View {
         _appState = State(initialValue: appState)
         _userSettingsStore = State(initialValue: UserSettingsStore())
         _budgetListStore = State(
-            initialValue: BudgetListStore(budgetService: routeService, initialBudgets: [sparse])
+            initialValue: BudgetListStore(budgetService: routeService, initialBudgets: budgets)
         )
         _savingsGoalStore = State(initialValue: SavingsGoalStore(service: savingsGoalService))
         _tagStore = State(initialValue: TagStore(service: routeService))
@@ -242,6 +257,31 @@ struct BudgetGoalSpreadUITestHarness: View {
             budgetLineId: budgetLineId, budgetId: budgetId, month: month, year: 2026,
             name: "Voyage au Japon", amount: amount, kind: .saving, checkedAt: nil,
             originalAmount: nil, consumed: 0, transactionCount: 0
+        )
+    }
+
+    /// One month of 2026 with one dépense; `reportFrom` is the month its report comes from.
+    private static func month(
+        _ month: Int, transactions: [Transaction] = [], reportFrom previous: Int? = nil, now: Date
+    ) -> BudgetDetails {
+        let budgetId = "month-\(month)"
+        let line = BudgetLine(
+            id: "line-\(month)", budgetId: budgetId, templateLineId: nil, savingsGoalId: nil,
+            name: "Courses du mois \(month)", amount: 250, kind: .expense, recurrence: .fixed,
+            isManuallyAdjusted: false, checkedAt: nil, createdAt: now, updatedAt: now
+        )
+        let budget = Budget(
+            id: budgetId, month: month, year: 2026, description: "", userId: "ui-test",
+            templateId: "ui-test-template", endingBalance: nil, rollover: previous.map { _ in 120 },
+            remaining: -250, previousBudgetId: previous.map { "month-\($0)" }, createdAt: now, updatedAt: now
+        )
+        return BudgetDetails(budget: budget, transactions: transactions, budgetLines: [line])
+    }
+
+    private static func movement(now: Date) -> Transaction {
+        Transaction(
+            id: "tx-8", budgetId: "month-8", budgetLineId: "line-8", name: "Marché", amount: 42,
+            kind: .expense, transactionDate: now, category: nil, checkedAt: nil, createdAt: now, updatedAt: now
         )
     }
 
@@ -346,112 +386,5 @@ struct BudgetGoalSpreadUITestHarness: View {
         ProcessInfo.processInfo.environment["UITEST_COLOR_SCHEME"] == "dark"
             ? .dark
             : .light
-    }
-}
-
-struct BudgetLongPressUITestHarness: View {
-    let scenario: UITestLaunchScenario
-    @State private var linkedTransactionsContext: LinkedTransactionsContext?
-    @State private var userSettingsStore = UserSettingsStore()
-
-    private let budgetId = "budget-ui-test"
-    private var now: Date { Date() }
-
-    private var budgetLine: BudgetLine {
-        switch scenario {
-        case .budgetLongPressWithTransactions:
-            BudgetLine(
-                id: "with-transactions",
-                budgetId: budgetId,
-                templateLineId: nil,
-                savingsGoalId: nil,
-                name: "Prévision avec mouvements",
-                amount: 250,
-                kind: .expense,
-                recurrence: .fixed,
-                isManuallyAdjusted: false,
-                checkedAt: nil,
-                createdAt: now,
-                updatedAt: now
-            )
-        case .budgetLongPressEmpty:
-            BudgetLine(
-                id: "empty",
-                budgetId: budgetId,
-                templateLineId: nil,
-                savingsGoalId: nil,
-                name: "Prévision simple",
-                amount: 200,
-                kind: .expense,
-                recurrence: .fixed,
-                isManuallyAdjusted: false,
-                checkedAt: nil,
-                createdAt: now,
-                updatedAt: now
-            )
-        default:
-            preconditionFailure("BudgetLongPressUITestHarness requires a budget scenario")
-        }
-    }
-
-    private var transactions: [Transaction] {
-        switch scenario {
-        case .budgetLongPressWithTransactions:
-            [
-                Transaction(
-                    id: "tx-with-linked",
-                    budgetId: budgetId,
-                    budgetLineId: "with-transactions",
-                    name: "Dépense liée",
-                    amount: 42,
-                    kind: .expense,
-                    transactionDate: now,
-                    category: nil,
-                    checkedAt: nil,
-                    createdAt: now,
-                    updatedAt: now
-                ),
-            ]
-        case .budgetLongPressEmpty:
-            []
-        default:
-            preconditionFailure("BudgetLongPressUITestHarness requires a budget scenario")
-        }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                BudgetSection(
-                    title: "UI Test",
-                    items: [budgetLine],
-                    transactions: transactions,
-                    syncingIds: [],
-                    onToggle: { _ in },
-                    onDelete: { _ in },
-                    onAddTransaction: { _ in },
-                    onLongPress: { line, linkedTransactions in
-                        linkedTransactionsContext = LinkedTransactionsContext(
-                            budgetLine: line,
-                            transactions: linkedTransactions
-                        )
-                    },
-                    onEdit: { _ in }
-                )
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle("Long Press")
-        }
-        .sheet(item: $linkedTransactionsContext) { context in
-            LinkedTransactionsSheet(
-                budgetLine: context.budgetLine,
-                transactions: context.transactions,
-                onToggle: { _ in },
-                onEdit: { _ in },
-                onDelete: { _ in },
-                onAddTransaction: {}
-            )
-        }
-        .environment(userSettingsStore)
     }
 }

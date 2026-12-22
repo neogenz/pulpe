@@ -5,7 +5,6 @@ struct MonthYearPickerSheet: View {
     let title: String
     let initial: BudgetPeriod
     let yearRange: ClosedRange<Int>
-    let accentColor: Color
     let onSelect: (BudgetPeriod) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -16,13 +15,11 @@ struct MonthYearPickerSheet: View {
         title: String,
         initial: BudgetPeriod,
         yearRange: ClosedRange<Int>,
-        accentColor: Color = .pulpePrimary,
         onSelect: @escaping (BudgetPeriod) -> Void
     ) {
         self.title = title
         self.initial = initial
         self.yearRange = yearRange
-        self.accentColor = accentColor
         self.onSelect = onSelect
         self._month = State(initialValue: initial.month)
         self._year = State(initialValue: initial.year)
@@ -59,7 +56,7 @@ struct MonthYearPickerSheet: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(Color.pulpePrimary)
                 }
             }
         }

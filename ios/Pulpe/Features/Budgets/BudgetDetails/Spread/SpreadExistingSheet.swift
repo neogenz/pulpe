@@ -39,7 +39,6 @@ struct SpreadExistingSheet: View {
         )
     }
 
-    private var accentColor: Color { Color.financialColor(for: source.kind) }
     // Source kind drives the noun — a spread saving must read "épargne", not
     // "dépense" (same accord as the `disclosure` body and the additive flow).
     private var spreadTitle: String {
@@ -83,8 +82,7 @@ struct SpreadExistingSheet: View {
                 MonthYearPickerSheet(
                     title: AppLocale.string("Dernier mois"),
                     initial: BudgetPeriod(month: calculator.end.month, year: calculator.end.year),
-                    yearRange: yearRange,
-                    accentColor: accentColor
+                    yearRange: yearRange
                 ) { calculator.setEnd(SpreadMonth(year: $0.year, month: $0.month)) }
             }
         }

@@ -77,4 +77,69 @@ struct BudgetDetailsRouterTests {
         #expect(appState.currentMonthPath.isEmpty)
         #expect(appState.budgetPath.isEmpty)
     }
+
+    // MARK: - Two months on one stack
+
+    @Test func pushMonth_addsOneEntryToTheStackInView() {
+        let appState = AppState()
+        appState.selectedTab = .currentMonth
+        let router = BudgetDetailsRouter()
+        router.bind(to: appState)
+
+        router.pushMonth("november")
+
+        #expect(appState.currentMonthPath.count == 1)
+        #expect(appState.budgetPath.isEmpty)
+    }
+
+    /// SwiftUI resolves a line with the destination of the lowest month on the stack: the route
+    /// itself has to say which month it was opened from.
+    @Test func lineRoute_keepsTheMonthItWasOpenedFrom() {
+        func page(_ budgetId: String) -> BudgetMonthContext {
+            let coordinator = BudgetDetailsCoordinator(budgetId: budgetId)
+            return BudgetMonthContext(
+                coordinator: coordinator,
+                projector: BudgetDetailsProjector(
+                    dataStore: coordinator.dataStore,
+                    filtersStore: coordinator.filtersStore,
+                    syncStore: coordinator.syncStore
+                ),
+                router: BudgetDetailsRouter()
+            )
+        }
+        let december = page("december")
+
+        #expect(BudgetLinePushRoute.lineDetail(lineId: "rent", page: december)
+            == .lineDetail(lineId: "rent", page: december))
+        #expect(BudgetLinePushRoute.lineDetail(lineId: "rent", page: december)
+            != .lineDetail(lineId: "rent", page: page("november")))
+    }
+
+    @Test func takeSheet_movesTheAskedSheetToThePageAndOnlyOnce() {
+        let tab = BudgetDetailsRouter()
+        let page = BudgetDetailsRouter()
+        tab.present(.realizedBalance)
+
+        page.takeSheet(from: tab, for: "november")
+
+        #expect(page.sheet?.id == "realizedBalance")
+        #expect(tab.sheet == nil)
+
+        page.dismissSheet()
+        page.takeSheet(from: tab, for: "november")
+        #expect(page.sheet == nil)
+    }
+
+    @Test func takeSheet_leavesAWithdrawalToTheMonthItWasAskedFor() {
+        let tab = BudgetDetailsRouter()
+        let page = BudgetDetailsRouter()
+        let prefill = SavingsWithdrawalPrefill(budgetId: "december", anchorMonth: 12, anchorYear: 2026)
+        tab.present(.savingsWithdrawal(prefill))
+
+        page.takeSheet(from: tab, for: "november")
+        #expect(page.sheet == nil)
+
+        page.takeSheet(from: tab, for: "december")
+        #expect(page.sheet != nil)
+    }
 }

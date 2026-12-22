@@ -95,7 +95,7 @@ struct MovementRow: View {
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(DesignTokens.TextScale.compact)
-            if let secondary = TransactionAmountView.secondaryText(for: transaction, in: currency) {
+            if let secondary = transaction.originalAmountText(in: currency) {
                 Text(secondary)
                     .font(PulpeTypography.caption)
                     .foregroundStyle(Color.textSecondary)
@@ -157,5 +157,15 @@ struct LedgerRowDivider: View {
             .overlay(Color.outlineVariant)
             .padding(.leading, DesignTokens.ListRow.dividerInset)
             .padding(.trailing, DesignTokens.Spacing.lg)
+    }
+}
+
+extension Transaction {
+    /// What was typed (« 100 € ») when it is not in the currency on screen; `nil` otherwise. Read
+    /// from the movement itself, never from the multi-currency flag: turning the flag off must
+    /// not rewrite history.
+    func originalAmountText(in displayCurrency: SupportedCurrency) -> String? {
+        guard let originalAmount, let originalCurrency, originalCurrency != displayCurrency else { return nil }
+        return originalAmount.asCurrency(originalCurrency)
     }
 }

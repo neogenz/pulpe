@@ -87,7 +87,7 @@ struct ContextLinkRow: View {
     VStack(spacing: DesignTokens.Spacing.md) {
         ContextLinkRow(
             icon: "calendar",
-            iconTint: .financialExpense,
+            iconTint: .textSecondary,
             title: "Dépense lissée",
             action: {}
         )

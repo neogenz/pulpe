@@ -18,7 +18,7 @@ extension BudgetDetailsView {
                 tagNamesById: tagStore.namesById,
                 assetsById: assetsById,
                 onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
-                onTapLine: { router.push(.lineDetail(lineId: $0.id)) },
+                onTapLine: { openLine($0.id) },
                 onToggleLine: { handlePointGesture(on: $0) },
                 onTapTransaction: { router.present(.movement(lineId: nil, transactionId: $0.id)) },
                 onToggleTransaction: toggleTransaction

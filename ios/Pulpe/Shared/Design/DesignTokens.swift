@@ -165,11 +165,6 @@ enum DesignTokens {
         static let heavy: Double = 0.5
         /// The skeleton pulse's low point, shared with the projection while an entry settles.
         static let settling: Double = 0.4
-        /// Muted ink on the mint hero card — suffixes, chevrons, progress-track hairline.
-        /// Floor set by WCAG 1.4.11: at `heavy` (0.5) these composite to 2.69:1 against the
-        /// hero gradient's darkest light-mode stop; 0.6 lifts them to 3.42–3.57:1 light and
-        /// 4.01–4.68:1 dark across both gradient stops.
-        static let heroInkMuted: Double = 0.6
         /// Translucent metric tile on the forest hero surface (`Color.heroTile`)
         static let heroTile: Double = 0.12
         /// Unselected bars of the forecast chart: the savings green on white still clears the
@@ -451,8 +446,6 @@ enum DesignTokens {
         static let heroHeight: CGFloat = 10
         /// Narrowest part of a flush gauge the eye still catches.
         static let minVisibleTip: CGFloat = 2
-        /// Flow bar height — substantial enough to act as a card headline (Entrées/Sorties)
-        static let flowBarHeight: CGFloat = 14
     }
 }
 

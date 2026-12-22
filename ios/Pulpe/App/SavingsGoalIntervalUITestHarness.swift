@@ -400,8 +400,9 @@ struct SavingsGoalIntervalUITestHarness: View {
                 }
                 .navigationTitle("Mois Type")
             }
-        case .budgetLongPressWithTransactions,
-             .budgetLongPressEmpty,
+        case .budgetLineWithMovement,
+             .budgetLineWithoutMovement,
+             .budgetPreviousMonth,
              .budgetGoalSpreadMetadata,
              .budgetLinkedForecastDelete,
              .contextualCreationHome,

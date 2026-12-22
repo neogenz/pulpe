@@ -209,9 +209,8 @@ struct PulpeApp: App {
     @ViewBuilder
     private func uiTestHarness(for scenario: UITestLaunchScenario) -> some View {
         switch scenario {
-        case .budgetLongPressWithTransactions, .budgetLongPressEmpty:
-            BudgetLongPressUITestHarness(scenario: scenario)
-        case .budgetGoalSpreadMetadata, .budgetLinkedForecastDelete:
+        case .budgetLineWithMovement, .budgetLineWithoutMovement, .budgetPreviousMonth,
+             .budgetGoalSpreadMetadata, .budgetLinkedForecastDelete:
             BudgetGoalSpreadUITestHarness(scenario: scenario)
         case .contextualCreationHome, .contextualCreationBudget:
             ContextualCreationUITestHarness(scenario: scenario)

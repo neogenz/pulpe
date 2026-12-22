@@ -139,8 +139,7 @@ struct DesignTokensTests {
         let heights: [CGFloat] = [
             DesignTokens.ProgressBar.height,
             DesignTokens.ProgressBar.thickHeight,
-            DesignTokens.ProgressBar.heroHeight,
-            DesignTokens.ProgressBar.flowBarHeight
+            DesignTokens.ProgressBar.heroHeight
         ]
 
         for i in 1..<heights.count {

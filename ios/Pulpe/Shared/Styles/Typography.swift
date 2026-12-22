@@ -123,18 +123,9 @@ enum PulpeTypography {
     /// Welcome/onboarding hero text (64pt)
     static let welcomeEmoji = Font.custom("Poppins-Bold", size: 64, relativeTo: .largeTitle)
 
-    // MARK: - Dashboard Hero (Poppins — split amount)
-
-    /// Dominant figure of the dashboard hero amount (48pt).
-    static let dashboardHeroAmount = Font.custom("Poppins-ExtraBold", size: 48, relativeTo: .largeTitle)
-    /// Currency suffix beside it — same baseline, deliberately secondary (24pt).
-    /// Scales against `.largeTitle` like the figure so the pair keeps its ratio.
-    static let dashboardHeroCurrency = Font.custom("Poppins-Bold", size: 24, relativeTo: .largeTitle)
-
     // MARK: - Financial Amounts (Poppins ExtraBold — hero numbers)
 
     static let amountHero = Font.custom("Poppins-ExtraBold", size: 34, relativeTo: .largeTitle)
-    static let amountDisplayLarge = Font.custom("Poppins-ExtraBold", size: 32, relativeTo: .largeTitle)
     static let previewAmount = Font.custom("Poppins-Bold", size: 28, relativeTo: .title)
     static let amountXL = Font.custom("Poppins-ExtraBold", size: 24, relativeTo: .title2)
     static let amountCard = Font.custom("Poppins-ExtraBold", size: 20, relativeTo: .title3)

@@ -19,19 +19,7 @@ struct BudgetDetailsFreeTransactionRow: View {
     @State private var pointCompletionGate = PointCompletionGate()
 
     private var kind: TransactionKind { transaction.kind }
-    private var isIncome: Bool { kind == .income }
-    private var isSaving: Bool { kind == .saving }
     private var isPointed: Bool { transaction.isChecked }
-
-    /// PointCircle dot color — kind-based, mirroring `BudgetLineMixedRow.dotColor`
-    /// minus the over-budget branch (a free transaction has no envelope to
-    /// overshoot). Expenses use `financialExpense` so the pointed state stays
-    /// visually consistent with envelope rows.
-    private var dotColor: Color {
-        if isIncome { return .financialIncome }
-        if isSaving { return .financialSavings }
-        return .financialExpense
-    }
 
     private var accessibilityLabel: String {
         let amount = transaction.amount.asCurrency(currency)
@@ -72,7 +60,7 @@ struct BudgetDetailsFreeTransactionRow: View {
         .buttonStyle(.plain)
         .leadingSwipeAction(
             systemImage: isPointed ? "arrow.uturn.backward" : "checkmark",
-            tint: dotColor,
+            tint: .pulpePrimary,
             isEnabled: { !pointCompletionGate.isPending && !isSyncing },
             action: onTogglePointed
         )

@@ -4,7 +4,9 @@ struct BudgetDetailsView: View {
     let budgetId: String
     @Environment(AppState.self) var appState
     // Internal so the same-type routing extension can read these dependencies.
-    @Environment(BudgetDetailsRouter.self) var router
+    @Environment(BudgetDetailsRouter.self) private var tabRouter
+    @State var router = BudgetDetailsRouter()
+    @State private var isOnScreen = false
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
@@ -134,8 +136,6 @@ struct BudgetDetailsView: View {
         }
         .navigationDestination(for: BudgetLinePushRoute.self) { route in
             pushDestination(for: route)
-                .environment(coordinator)
-                .environment(projector)
         }
         .modifier(CheckAllConfirmation(
             coordinator: coordinator,
@@ -157,6 +157,18 @@ struct BudgetDetailsView: View {
             typeFilter: typeFilterBinding
         ))
         .modifier(BudgetSidebarSelectionSync(budgetId: budgetId, coordinator: coordinator))
+        .environment(router)
+        .onAppear {
+            router.bind(to: appState)
+            router.takeSheet(from: tabRouter, for: coordinator.dataStore.budgetId)
+            isOnScreen = true
+        }
+        .onDisappear { isOnScreen = false }
+        // A covered page reloads anyway when it comes back.
+        .onChange(of: budgetListStore.invalidationGeneration) { _, generation in
+            guard isOnScreen else { return }
+            Task { await coordinator.reloadAfterInvalidation(generation) }
+        }
     }
 
     /// The report as a row of Revenus, under « À pointer » as under « Tout »: the top no longer
@@ -169,9 +181,7 @@ struct BudgetDetailsView: View {
         return SectionRollover(
             sourceMonth: ReportWording.sourceMonth(before: month, year: year, among: budgetListStore.budgets),
             amount: rollover.amount,
-            onTap: rollover.previousBudgetId.map { id in
-                { router.present(.previousBudget(PreviousBudgetItem(id: id))) }
-            },
+            onTap: rollover.previousBudgetId.map { id in { router.pushMonth(id) } },
             subtitle: upcomingReportSubtitle
         )
     }
@@ -243,7 +253,7 @@ struct BudgetDetailsView: View {
                         checkingTipLineId: screenState.checkingTipLineId,
                         onPrepareTogglePointed: coordinator.prepareToggleBudgetLine,
                         onTap: { line in
-                            router.push(.lineDetail(lineId: line.id))
+                            openLine(line.id)
                         },
                         onTogglePointed: { line in handlePointGesture(on: line) },
                         onTapMovement: { router.present(.movement(lineId: nil, transactionId: $0.id)) },

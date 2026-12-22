@@ -63,8 +63,7 @@ final class SpreadOccurrencesSheetViewModel {
 // MARK: - View
 
 /// Read-only month-by-month timeline of a "Lisser" expense (PUL-17 Lot C),
-/// fronted by the realized progress tracker. Clones the `PreviousBudgetSheet`
-/// scaffolding: NavigationStack + List + close button + standard presentation.
+/// fronted by the realized progress tracker.
 struct SpreadOccurrencesSheet: View {
     @State private var viewModel: SpreadOccurrencesSheetViewModel
     let kind: TransactionKind

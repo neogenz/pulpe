@@ -103,62 +103,6 @@ struct BudgetLinePresentationTests {
         #expect(SpreadAffordanceButton.title(for: kind) == expected)
     }
 
-    @Test("compact consumption keeps the percentage through exactly 100 percent")
-    func consumptionSummary_whenAtLimit_keepsPercentage() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 100,
-            available: 0,
-            percentage: 100
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "100 CHF dépensés · 100 % utilisé"
-        )
-    }
-
-    @Test("compact consumption replaces overflow percentage with the exceeded amount")
-    func consumptionSummary_whenOverBudget_showsExceededAmount() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 343,
-            available: -304,
-            percentage: 879
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "343 CHF dépensés · Dépassé de 304 CHF"
-        )
-    }
-
-    @Test("a real fractional overrun keeps its cents")
-    func consumptionSummary_whenOverBudgetByFiveCents_showsFiveCents() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 58.55,
-            available: -0.05,
-            percentage: 100.09
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "58.55 CHF dépensés · Dépassé de 0.05 CHF"
-        )
-    }
-
-    @Test("sub-cent dust stays neutral")
-    func consumptionSummary_whenSubCentNegative_doesNotClaimAnOverrun() {
-        let consumption = BudgetFormulas.Consumption(
-            allocated: 58.504,
-            available: -0.004,
-            percentage: 100.006
-        )
-
-        #expect(
-            BudgetLineRow.consumptionSummary(consumption: consumption, currency: .chf)
-                == "58.50 CHF dépensés · 100 % utilisé"
-        )
-    }
-
     // MARK: - V2 row: one fact, one figure
 
     private func row(
@@ -171,7 +115,7 @@ struct BudgetLinePresentationTests {
             line: TestDataFactory.createBudgetLine(amount: amount, kind: kind, recurrence: recurrence),
             consumption: BudgetFormulas.Consumption(
                 allocated: allocated,
-                available: (amount - allocated).rounded(2),
+                available: amount - allocated,
                 percentage: 0
             ),
             savingsGoalName: nil,
@@ -212,5 +156,17 @@ struct BudgetLinePresentationTests {
         #expect(row(amount: 6200, allocated: 0, kind: .income).subtitle == "Chaque mois")
         #expect(row(amount: 6200, allocated: 0, kind: .income).amount == "+6’200")
         #expect(row(amount: 80, allocated: 0).progress == nil)
+    }
+
+    @Test("over starts at the first cent: spent to the last one, or past it by dust, stays neutral")
+    func row_atTheLimit_isOverFromTheFirstCent() throws {
+        let cents = try #require(Decimal(string: "600.05"))
+        let dust = try #require(Decimal(string: "600.004"))
+
+        #expect(!row(amount: 600, allocated: 600).isOver)
+        #expect(row(amount: 600, allocated: 600).progress == 1)
+        #expect(!row(amount: 600, allocated: dust).isOver)
+        #expect(row(amount: 600, allocated: cents).isOver)
+        #expect(row(amount: 600, allocated: cents).subtitle == "0.05 au-delà du prévu")
     }
 }

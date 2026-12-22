@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class BudgetLineLongPressTests: XCTestCase {
+final class BudgetLinePageUITests: XCTestCase {
     private struct DisplayMode {
         let name: String
         let dynamicType: Bool
@@ -27,33 +27,51 @@ final class BudgetLineLongPressTests: XCTestCase {
         app = XCUIApplication()
     }
 
-    func testLongPressWithTransactionsOpensLinkedTransactionsSheet() {
-        launchScenario("UITEST_BUDGET_LONG_PRESS_WITH_TRANSACTIONS")
+    func testOpeningALineShowsItsMovements() {
+        openMonth(8, scenario: "UITEST_BUDGET_LINE_WITH_MOVEMENT")
+        openLine("line-8")
 
-        let row = waitForBudgetRow(identifier: "budgetLineRow-with-transactions")
-
-        row.press(forDuration: 1.0)
-
-        let sheetRoot = app.otherElements["linkedTransactionsSheetRoot"]
         XCTAssertTrue(
-            sheetRoot.waitForExistence(timeout: 5),
-            "Long press should open linked transactions sheet. " +
-            "Debug tree:\n\(app.debugDescription)"
+            app.descendants(matching: .any)["movementRow-tx-8"].firstMatch.waitForExistence(timeout: 5),
+            "The prévision's page should list its movements. Debug tree:\n\(app.debugDescription)"
         )
     }
 
-    func testLongPressWithoutTransactionsDoesNotOpenSheet() {
-        launchScenario("UITEST_BUDGET_LONG_PRESS_EMPTY")
+    func testOpeningALineWithoutMovementShowsNoMovementSection() {
+        openMonth(8, scenario: "UITEST_BUDGET_LINE_WITHOUT_MOVEMENT")
+        openLine("line-8")
 
-        let row = waitForBudgetRow(identifier: "budgetLineRow-empty")
+        XCTAssertTrue(app.buttons["budgetLineDetailDeleteRow"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["budgetLineDetailPrimaryAction"].firstMatch.exists)
+    }
 
-        row.press(forDuration: 1.0)
+    /// Two months on one stack: the lines and the sheets of the one on top must be its own.
+    func testReportRowPushesThePreviousMonthWithItsOwnLines() {
+        openMonth(8, scenario: "UITEST_BUDGET_PREVIOUS_MONTH")
 
-        let sheetRoot = app.otherElements["linkedTransactionsSheetRoot"]
-        XCTAssertFalse(
-            sheetRoot.waitForExistence(timeout: 2),
-            "Long press should NOT open linked transactions sheet when there are no linked transactions"
-        )
+        let report = app.buttons["budgetRolloverRow"].firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 10))
+        scrollUntilHittable(report)
+        report.tap()
+
+        openLine("line-7")
+        XCTAssertTrue(app.staticTexts["Courses du mois 7"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot("ios-previous-month-line")
+
+        let edit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Modifier")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        scrollUntilHittable(edit)
+        edit.tap()
+        let name = app.textFields.matching(NSPredicate(format: "value == %@", "Courses du mois 7")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "Debug tree:\n\(app.debugDescription)")
+        app.buttons["Fermer"].firstMatch.tap()
+
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        app.backButton.tap()
+        XCTAssertTrue(lineButton("line-7").waitForExistence(timeout: 5))
+        app.backButton.tap()
+        XCTAssertTrue(lineButton("line-8").waitForExistence(timeout: 5))
+        XCTAssertTrue(lineButton("line-7").waitForNonExistence(timeout: 5))
     }
 
     // One method per display mode rather than a loop: `continueAfterFailure = false`
@@ -183,11 +201,29 @@ final class BudgetLineLongPressTests: XCTestCase {
         attachScreenshot("ios-goal-spread-spread-destination")
     }
 
-    private func launchScenario(_ scenario: String) {
+    private func openMonth(_ month: Int, scenario: String) {
         app = XCUIApplication()
-        app.launchArguments += [scenario]
         app.launchEnvironment["UITEST_SCENARIO"] = scenario
         app.launch()
+        let budget = app.budgetMonthRow("month-\(month)")
+        XCTAssertTrue(budget.waitForExistence(timeout: 10))
+        budget.tap()
+    }
+
+    private func openLine(_ lineId: String) {
+        let button = lineButton(lineId)
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Debug tree:\n\(app.debugDescription)")
+        scrollUntilHittable(button)
+        button.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["budgetLineDetailPageRoot"].firstMatch.waitForExistence(timeout: 10)
+        )
+    }
+
+    /// The inner button, not the `.contain` row container: tapping the container's frame
+    /// synthesizes nothing the SwiftUI button receives.
+    private func lineButton(_ lineId: String) -> XCUIElement {
+        app.buttons["budgetLineMixedRowButton-\(lineId)"].firstMatch
     }
 
     private func launchGoalSpreadScenario(_ mode: DisplayMode) {
@@ -312,40 +348,12 @@ final class BudgetLineLongPressTests: XCTestCase {
             )
     }
 
-    private func goalSpreadRow() -> XCUIElement {
-        // The inner button, not the `.contain` row container: tapping the container's
-        // frame synthesizes nothing the SwiftUI button receives.
-        app.buttons["budgetLineMixedRowButton-\(Self.goalSpreadLineId)"].firstMatch
-    }
+    private func goalSpreadRow() -> XCUIElement { lineButton(Self.goalSpreadLineId) }
 
     private func attachScreenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-
-    /// A row carries its identifier on the Button, and `accessibilityElement(children:)`
-    /// can republish it on the containing element instead — so both types are tried
-    /// rather than assuming which one the tree exposes.
-    private func waitForBudgetRow(
-        identifier: String,
-        timeout: TimeInterval = 10
-    ) -> XCUIElement {
-        let strategies = [
-            app.buttons[identifier].firstMatch,
-            app.otherElements[identifier].firstMatch,
-        ]
-
-        // First strategy gets the full timeout; the fallback gets 1s.
-        for (index, element) in strategies.enumerated() {
-            let wait: TimeInterval = index == 0 ? timeout : 1
-            if element.waitForExistence(timeout: wait) {
-                return element
-            }
-        }
-
-        XCTFail("Expected row '\(identifier)' to exist. Debug tree:\n\(app.debugDescription)")
-        return strategies[0]
     }
 }
