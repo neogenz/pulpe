@@ -4,7 +4,7 @@ export const budgetHowToFaq = [
   {
     question: "Funktioniert die 50/30/20-Regel in der Schweiz?",
     answer:
-      "Teilweise. Sie teilt das Nettoeinkommen in 50 % für Bedürfnisse, 30 % für Wünsche und 20 % fürs Sparen. In der Schweiz nehmen Miete, Krankenkasse und Steuern oft schon einen grossen Teil weg, vor allem in teuren Regionen. Übernimm die Idee, einen festen Sparbetrag im Voraus, und passe die Prozente an deine Lage an.",
+      "Teilweise. Sie teilt das Nettoeinkommen in 50 % für Bedürfnisse, 30 % für Wünsche und 20 % fürs Sparen. In der Schweiz nehmen Miete, Krankenkasse und Steuern oft schon einen grossen Teil weg, vor allem in teuren Regionen. Übernimm die Idee, einen festen Sparbetrag im Voraus, und passe die Prozente an deine Lage an.",
   },
   {
     question: "Wie plane ich die Steuern im Budget?",
@@ -119,7 +119,12 @@ export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
         endet als gedacht.
       </p>
       <p>So sehen die vier Schritte bei 5’000&nbsp;CHF netto im Monat aus:</p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Beispielbudget"
+        tabIndex={0}
+      >
         <table>
           <caption className="sr-only">
             Beispielbudget für 5’000&nbsp;CHF netto im Monat
@@ -176,13 +181,13 @@ export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
       <p>
         Ein einfacher Richtwert:{" "}
         <mark className="marker-highlight">
-          10 bis 20 % des Nettoeinkommens
+          10 bis 20&nbsp;% des Nettoeinkommens
         </mark>
         . Beginne mit einem Notgroschen für{" "}
         <strong>drei Monate Ausgaben</strong>, spare danach auf Ziele: Ferien,
-        Fahrausweis, Umzug. Liegen 10 % diesen Monat nicht drin, spar weniger,
-        aber spar etwas. Die Regelmässigkeit zählt mehr als der perfekte
-        Prozentsatz.
+        Fahrausweis, Umzug. Liegen 10&nbsp;% diesen Monat nicht drin, spar
+        weniger, aber spar etwas. Die Regelmässigkeit zählt mehr als der
+        perfekte Prozentsatz.
       </p>
       <p>
         Wenn du berechtigt bist, kannst du Einzahlungen in die{" "}

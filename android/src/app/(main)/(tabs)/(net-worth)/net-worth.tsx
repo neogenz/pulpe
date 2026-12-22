@@ -325,7 +325,9 @@ export default function NetWorthScreen() {
         }
       />
 
+      {/* Paper starts the time to dismiss when a notice appears: without a new key, a second account archived meanwhile only gets what the first one has left. */}
       <Notice
+        key={archiving.noticeName}
         visible={archiving.notice !== null}
         onDismiss={archiving.dismissNotice}
         action={{ label: t("budgets.mutations.undo"), onPress: archiving.undo }}

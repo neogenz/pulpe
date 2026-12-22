@@ -14,7 +14,7 @@ const faq = [
   {
     question: "Existe-t-il une alternative gratuite à YNAB en Suisse ?",
     answer:
-      "Oui. Pulpe et BudgetCH sont gratuits. BudgetHub a un palier gratuit limité. Aucune ne copie la méthode YNAB à l’identique : elles couvrent le budget suisse autrement.",
+      "Oui. Pulpe et BudgetCH sont gratuits. BudgetHub a un palier gratuit limité. Aucune ne copie la méthode YNAB à l’identique : elles couvrent le budget suisse autrement.",
   },
   {
     question: "Pourquoi YNAB est gênant en Suisse ?",
@@ -43,20 +43,20 @@ export default async function AlternativeYnabPage() {
         mobile léger.
       </p>
 
-      <h2>YNAB en Suisse : prix, langue et devise</h2>
+      <h2>YNAB en Suisse&nbsp;: prix, langue et devise</h2>
       <ul>
         <li>
           <strong>14,99&nbsp;$ / mois ou 109&nbsp;$ / an</strong>, sans palier
-          gratuit, essai 34 jours. Le tarif est en USD : « Exchange rates are
-          not reflected in the price ».
+          gratuit, essai 34 jours. Le tarif est en USD&nbsp;: «&nbsp;Exchange
+          rates are not reflected in the price&nbsp;».
         </li>
         <li>
           Interface anglaise, selon le champ langue de la fiche App Store
           suisse.
         </li>
         <li>
-          Un budget par devise : tu « can’t use multiple currencies together in
-          a single spending plan ».
+          Un budget par devise&nbsp;: tu «&nbsp;can’t use multiple currencies
+          together in a single spending plan&nbsp;».
         </li>
       </ul>
       <p>

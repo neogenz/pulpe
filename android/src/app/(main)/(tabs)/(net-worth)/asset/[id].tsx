@@ -24,7 +24,10 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SectionHeader } from "@/core/ui/section-header";
 import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
-import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
+import {
+  invalidateUserSettings,
+  useUserSettings,
+} from "@/core/user-settings/user-settings-queries";
 import { AssetDetailSkeleton } from "@/features/net-worth/components/asset-detail-skeleton";
 import { AssetFormSheet } from "@/features/net-worth/components/asset-form-sheet";
 import { AssetHistoryRow } from "@/features/net-worth/components/asset-history-row";
@@ -35,12 +38,12 @@ import {
   useAssetHistory,
   useDeleteAsset,
   useNetWorth,
-  useUpdateAsset,
 } from "@/features/net-worth/net-worth-queries";
 import {
   formatEntryDate,
   signedAmount,
 } from "@/features/net-worth/net-worth-sections";
+import { useAccountArchiving } from "@/features/net-worth/use-account-archiving";
 
 const HTTP_NOT_FOUND = 404;
 
@@ -57,7 +60,7 @@ export default function AssetDetailScreen() {
   const { locale, t } = useTranslation();
   const history = useAssetHistory(id);
   const netWorth = useNetWorth();
-  const updateAsset = useUpdateAsset();
+  const settings = useUserSettings();
   const deleteAsset = useDeleteAsset();
   const pull = usePullToRefresh(() => history.refetch());
   const [isEditing, setEditing] = useState(false);
@@ -67,6 +70,13 @@ export default function AssetDetailScreen() {
   );
   const [pendingDelete, setPendingDelete] = useState<Asset | null>(null);
   const [hasWriteFailed, setWriteFailed] = useState(false);
+  const onError = () => setWriteFailed(true);
+  const archiving = useAccountArchiving(
+    settings.data?.defaultAccountId ?? null,
+    onError,
+  );
+  const archive = (account: Asset) =>
+    archiving.archive(account, () => router.back());
   // A pointing in a budget only marks this read stale (CA8): coming back here
   // is when it is looked at again.
   useFocusEffect(
@@ -82,8 +92,8 @@ export default function AssetDetailScreen() {
   // Archiving or deleting here refetches this history before going back: that
   // 404 is my own write, not the element gone elsewhere.
   const isLeaving =
-    updateAsset.isPending ||
-    updateAsset.isSuccess ||
+    archiving.isPending ||
+    archiving.isSuccess ||
     deleteAsset.isPending ||
     deleteAsset.isSuccess;
   // Archived or deleted elsewhere: the server no longer shows it (CA15).
@@ -92,10 +102,9 @@ export default function AssetDetailScreen() {
     history.error instanceof ApiError &&
     history.error.status === HTTP_NOT_FOUND;
 
-  // Archiving or deleting the default account clears the setting on the
-  // server; the element is gone from here either way.
+  // Deleting the default account clears the setting on the server.
   const afterRemoval = {
-    onError: () => setWriteFailed(true),
+    onError,
     onSuccess: () => {
       void invalidateUserSettings();
       router.back();
@@ -285,10 +294,7 @@ export default function AssetDetailScreen() {
           onDismiss={() => setEditing(false)}
           onToggleArchive={(edited) => {
             setEditing(false);
-            updateAsset.mutate(
-              { assetId: edited.id, changes: { archived: true } },
-              afterRemoval,
-            );
+            archive(edited);
           }}
           onDelete={(edited) => {
             setEditing(false);
@@ -311,12 +317,7 @@ export default function AssetDetailScreen() {
         baseCurrency={netWorth.data?.totals.baseCurrency ?? "CHF"}
         onDismiss={() => setPendingDelete(null)}
         onConfirm={(removed) => deleteAsset.mutate(removed.id, afterRemoval)}
-        onArchive={(archived) =>
-          updateAsset.mutate(
-            { assetId: archived.id, changes: { archived: true } },
-            afterRemoval,
-          )
-        }
+        onArchive={archive}
       />
       <Notice
         visible={hasWriteFailed}

@@ -7,7 +7,7 @@ import {
 } from "pulpe-shared";
 import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { Text } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -217,7 +217,6 @@ function StateCard({
   isDisabled = false,
   secondary,
 }: StateCardProps) {
-  const theme = useTheme();
   const cardSurface = useCardSurface();
   const hero = useHeroColors();
   const v2 = useV2Colors();

@@ -7,7 +7,8 @@ import type { LandingCurrency } from "./amount";
 // le HTML statique part toujours en CHF et bascule à l'hydratation. Le hook vit
 // ici, et non dans le Hero, parce que trois sections affichent des montants et
 // qu'une seconde détection locale finirait par diverger de la première.
-const SWISS_TIMEZONE = "Europe/Zurich";
+// Liechtenstein pays in Swiss francs.
+const FRANC_TIMEZONES = new Set(["Europe/Zurich", "Europe/Vaduz"]);
 
 // Les fuseaux des pays de la zone euro auxquels Pulpe parle depuis qu'il existe
 // en quatre langues. Avant, seul Paris comptait, et un visiteur allemand ou
@@ -37,10 +38,11 @@ export function currencyFor(
   timezone: string,
   languages: string,
 ): LandingCurrency {
-  const isSwiss = timezone === SWISS_TIMEZONE || /-CH\b/i.test(languages);
+  const paysInFrancs =
+    FRANC_TIMEZONES.has(timezone) || /-(?:CH|LI)\b/i.test(languages);
   const isEurozone =
     EURO_TIMEZONES.has(timezone) || EURO_LANGUAGE.test(languages);
-  return !isSwiss && isEurozone ? "EUR" : "CHF";
+  return !paysInFrancs && isEurozone ? "EUR" : "CHF";
 }
 
 function subscribeToNothing(): () => void {

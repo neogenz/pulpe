@@ -15,7 +15,6 @@ import {
   simulateSavingsPlan,
 } from "pulpe-shared";
 
-import { projectionSeries, type ProjectionSeries } from "./projection-series";
 import { roundUpToCentime } from "./round-up-to-centime";
 
 /** `year * 12 + month` — the key `simulateSavingsPlan` adjustments are matched on. */

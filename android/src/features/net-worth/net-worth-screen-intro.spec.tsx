@@ -4,6 +4,7 @@ import { PaperProvider } from "react-native-paper";
 
 import NetWorthScreen from "@/app/(main)/(tabs)/(net-worth)/net-worth";
 import { contractAssets } from "@/core/testing/net-worth-accounts";
+import { ArchivedAccountProvider } from "@/features/net-worth/archived-account-context";
 import { useNetWorth } from "@/features/net-worth/net-worth-queries";
 
 let mockHasSeenIntro = false;
@@ -196,6 +197,7 @@ const renderTab = () =>
     <PaperProvider>
       <NetWorthScreen />
     </PaperProvider>,
+    { wrapper: ArchivedAccountProvider },
   );
 
 beforeEach(() => {
@@ -321,10 +323,10 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     );
     await fireEvent.press(view.getByTestId("row-archive"));
 
-    expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith({
-      assetId: compteCourant.id,
-      changes: { archived: true },
-    });
+    expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith(
+      { assetId: compteCourant.id, changes: { archived: true } },
+      expect.anything(),
+    );
     expect(mockInvalidateSettings).not.toHaveBeenCalled();
     await act(async () => land());
     expect(mockInvalidateSettings).toHaveBeenCalledTimes(1);
