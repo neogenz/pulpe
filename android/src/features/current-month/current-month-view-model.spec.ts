@@ -458,6 +458,14 @@ describe("a saving without a prévision", () => {
     expect(realized.realizedSavings).toBe(300);
   });
 
+  it("never stands in for a planned transfer still to make", () => {
+    const waiting = { ...planned, checkedAt: null };
+
+    expect(
+      viewModelOf([waiting], [freeSaving({ amount: 300 })]).savings,
+    ).toEqual({ totalRealized: 300, isComplete: false });
+  });
+
   it("adds to what the month put aside", () => {
     expect(viewModelOf([planned], [freeSaving()]).savings).toEqual({
       totalRealized: 500,

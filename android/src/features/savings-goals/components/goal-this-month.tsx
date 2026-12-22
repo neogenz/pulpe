@@ -92,7 +92,12 @@ export function GoalThisMonth({
       )}
       {plan !== null && (
         <View style={styles.plan}>
-          <ActionButton variant="primary" onPress={plan.onPress}>
+          <ActionButton
+            variant="primary"
+            onPress={plan.onPress}
+            // « Planifier décembre 2026 à mai 2027 » must keep its last month.
+            maxFontSizeMultiplier={1.1}
+          >
             {plan.title}
           </ActionButton>
           {plan.explainsChoice && (

@@ -121,7 +121,14 @@ export function ForecastSection({
             >
               {formatCurrency(selected.balance, currency)}
             </Amount>
-            <Text variant="bodySmall" style={muted}>
+            {/* A second line would push the bars down under the finger. */}
+            <Text
+              variant="bodySmall"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={muted}
+            >
               {selected === lowest
                 ? `${t("home.realized.forecast.endOf", { month: monthName(selected) })} · ${t("home.realized.forecast.tightestTag")}`
                 : t("home.realized.forecast.endOf", {
@@ -271,6 +278,7 @@ function Bars({
             <Text
               variant="bodySmall"
               numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
               style={[styles.month, { color: ink }, isSelected && styles.bold]}
             >
               {shortMonthName(forecast)}

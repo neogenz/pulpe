@@ -5,6 +5,9 @@ import { Button, useTheme } from "react-native-paper";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { ACTION_HEIGHT, RADIUS } from "@/core/ui/theme";
 
+/** Paper keeps a label on one line: past this size the longest ones would be cut. */
+const LABEL_MAX_FONT_SCALE = 1.3;
+
 type PaperButtonProps = ComponentProps<typeof Button>;
 
 interface ActionButtonProps extends Omit<
@@ -62,6 +65,7 @@ export function ActionButton({
 
   return (
     <Button
+      maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
       {...rest}
       // TalkBack may keep reading the label a button had before it changed
       // (« Envoi en cours »), unless the button always carries one.

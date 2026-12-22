@@ -25,7 +25,6 @@ const ROLLOVER_LINE_ID_PREFIX = "rollover-";
 const MAX_UNCHECKED_ITEMS = 5;
 
 const MILLISECONDS_PER_DAY = 86_400_000;
-const PERCENT = 100;
 
 /** Mirror of `DesignTokens.Chart.trendPriorDays` on iOS. */
 const TREND_PRIOR_DAYS = 7;
@@ -405,14 +404,15 @@ function summarizeSavings(
   );
   const totalPlanned = savingLines.reduce((sum, line) => sum + line.amount, 0);
   const totalRealized = realizedSavingsOf(budgetLines, transactions);
-  const progressPercentage =
-    totalPlanned > 0
-      ? Math.max(0, Math.min((totalRealized / totalPlanned) * PERCENT, PERCENT))
-      : 0;
+  // The free savings are put aside too, but they leave the planned transfers to make.
+  const plannedRealized = BudgetFormulas.calculateRealizedSavings(
+    budgetLines,
+    transactions,
+  );
 
   return {
     totalRealized,
-    isComplete: totalPlanned > 0 && progressPercentage >= PERCENT,
+    isComplete: totalPlanned > 0 && plannedRealized >= totalPlanned,
   };
 }
 

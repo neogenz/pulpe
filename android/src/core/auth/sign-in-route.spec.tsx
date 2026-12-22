@@ -59,24 +59,47 @@ beforeEach(() => {
   mockIsFocused = true;
 });
 
-it("keeps only its title in the header while typing, to leave room for the error and the button", async () => {
-  const view = await render(page());
-  expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
+it.each(["sign-in-email", "sign-in-password"])(
+  "keeps only its title in the header while typing in %s, to leave room for the error and the button",
+  async (field) => {
+    const view = await render(page());
+    expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
 
-  mockKeyboardHeight = 300;
-  await view.rerender(page());
+    await fireEvent(view.getByTestId(field), "focus");
+    mockKeyboardHeight = 300;
+    await view.rerender(page());
 
-  expect(view.getByText("auth.signIn.title")).toBeOnTheScreen();
-  expect(view.queryByText("auth.signIn.subtitle")).toBeNull();
-});
+    expect(view.getByText("auth.signIn.title")).toBeOnTheScreen();
+    expect(view.queryByText("auth.signIn.subtitle")).toBeNull();
+  },
+);
 
 it("stays still behind « Mot de passe oublié », whose keyboard is not its own", async () => {
   mockIsFocused = false;
   mockKeyboardHeight = 300;
   const view = await render(page());
+  const expectStill = () => {
+    expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
+    expect(view.getByTestId("keyboard-scroll")).toHaveStyle({
+      marginBottom: 0,
+    });
+  };
+  expectStill();
+
+  // The sheet is closed, its keyboard is still on its way down.
+  mockIsFocused = true;
+  await view.rerender(page());
+  expectStill();
+});
+
+it("stays still behind « Mot de passe oublié » opened from a field of its own", async () => {
+  const view = await render(page());
+  await fireEvent(view.getByTestId("sign-in-email"), "focus");
+  mockIsFocused = false;
+  mockKeyboardHeight = 300;
+  await view.rerender(page());
 
   expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
-  expect(view.getByTestId("keyboard-scroll")).toHaveStyle({ marginBottom: 0 });
 });
 
 it("underlines the two legal links, not the « et » between them", async () => {

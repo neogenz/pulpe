@@ -301,10 +301,27 @@ it("reads the tapped month above the bars, in ink unless it is short", async () 
   expect(view.queryByText("1’180 CHF")).toBeNull();
 });
 
+it("keeps the month's caption on one line, so the bars never move under the finger", async () => {
+  const view = await show();
+
+  expect(view.getByText(/^fin /).props).toEqual(
+    expect.objectContaining({ numberOfLines: 1, adjustsFontSizeToFit: true }),
+  );
+});
+
 it("holds the amounts over the bars near their size in very large text, so none runs into the next", async () => {
   const view = await show();
 
   for (const amount of ["−640", "1’420"]) {
     expect(view.getByText(amount).props.maxFontSizeMultiplier).toBe(1.1);
   }
+});
+
+it("holds the month names under the bars in their column in very large text", async () => {
+  const view = await show();
+  const name = new Intl.DateTimeFormat("fr", { month: "short" }).format(
+    new Date(period.year, period.month - 1, 1),
+  );
+
+  expect(view.getByText(name).props.maxFontSizeMultiplier).toBe(1.3);
 });

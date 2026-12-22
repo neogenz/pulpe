@@ -54,6 +54,7 @@ import {
 import {
   invalidateBudgetData,
   useBudgetDetails,
+  useBudgetList,
   useBudgetPeriods,
 } from "@/features/budgets/budget-queries";
 import {
@@ -104,6 +105,7 @@ import {
 import { shouldOfferWithdrawal } from "@/features/budget-details/savings-withdrawal/withdrawal-gate";
 import { TransactionRow } from "@/features/budget-details/components/transaction-row";
 import { buildCurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
+import { reportSource } from "@/features/current-month/month-recap";
 
 const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 
@@ -332,11 +334,6 @@ export default function BudgetDetailScreen() {
   const details = useBudgetDetails(id);
   const viewedBudget = details.data?.budget;
   const budgetPeriods = useBudgetPeriods(viewedBudget?.year ?? null);
-  // The budget the carry-over comes from: any earlier one, when months were skipped.
-  const isPreviousInYear =
-    !viewedBudget?.previousBudgetId ||
-    budgetPeriods.data === undefined ||
-    budgetPeriods.data.some(({ id }) => id === viewedBudget.previousBudgetId);
   const boundaryPeriods = useBudgetPeriods(
     viewedBudget === undefined
       ? null
@@ -344,10 +341,9 @@ export default function BudgetDetailScreen() {
         ? viewedBudget.year - 1
         : viewedBudget.month === 12
           ? viewedBudget.year + 1
-          : isPreviousInYear
-            ? null
-            : viewedBudget.year - 1,
+          : null,
   );
+  const allBudgets = useBudgetList();
   const tags = useTags();
   const linkedAssets = useNetWorth(useFeatureFlag(FEATURE_FLAGS.NET_WORTH));
   const payDayOfMonth = settings.data?.payDayOfMonth ?? null;
@@ -603,11 +599,9 @@ export default function BudgetDetailScreen() {
   const totals = sectionTotals(metrics);
 
   const rollover = budget.rollover ?? 0;
-  const source = months.find(({ id }) => id === budget.previousBudgetId);
+  const source = reportSource(budget, allBudgets.data ?? []);
   const sourceMonthName =
-    source?.month === undefined || source.year === undefined
-      ? null
-      : formatMonthName(source.month, source.year, locale);
+    source === null ? null : formatMonthName(source.month, source.year, locale);
   const hasRolloverRow =
     moneyDifference(rollover, 0) !== 0 &&
     filters.search === "" &&

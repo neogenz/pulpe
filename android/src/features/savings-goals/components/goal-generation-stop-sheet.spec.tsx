@@ -35,6 +35,36 @@ const lines = [8, 9, 10].map((month) => ({
   amount: 500,
 }));
 
+it("still says the savings stay when taking them out gives nothing back", async () => {
+  setLocale("fr");
+  mockAvailable.mockReturnValueOnce({
+    before: 1000,
+    after: 1000,
+    delta: 0,
+    tone: "neutral",
+  });
+  const view = await render(
+    <PaperProvider>
+      <GoalGenerationStopSheet
+        isVisible
+        onDismiss={jest.fn()}
+        goalId="goal-1"
+        goalName="Voyage"
+        savedAmount={3200}
+        status="PAUSED"
+        lines={lines}
+        currency="CHF"
+        onApplied={jest.fn()}
+      />
+    </PaperProvider>,
+  );
+
+  expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
+  expect(view.getByText(/^Les 3’200 déjà épargnés/)).toBeTruthy();
+  expect(view.queryByText(/^Si tu retires/)).toBeNull();
+  expect(view.queryByText(/1’000/)).toBeNull();
+});
+
 it("names the goal, groups its months and says what taking them out gives back to the first", async () => {
   setLocale("fr");
   const view = await render(

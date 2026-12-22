@@ -82,6 +82,22 @@ it("draws an empty tile, with no fill, for a goal that has nothing yet", async (
   ).toBeNull();
 });
 
+it("shows and reads no amount until its progress is known", async () => {
+  const view = await render(
+    <GoalTile
+      goal={goal}
+      progress={undefined}
+      currency="CHF"
+      onPress={jest.fn()}
+    />,
+  );
+
+  expect(view.queryByText("0")).toBeNull();
+  expect(view.getByLabelText("Voyage au Japon, Juin 2027")).toBeTruthy();
+  // The line keeps its height for the amount to come.
+  expect(view.getByText(" ", { normalizer: (text) => text })).toBeTruthy();
+});
+
 it("never fills past the tile when the target is exceeded", async () => {
   const view = await render(
     <GoalTile

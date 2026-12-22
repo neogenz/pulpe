@@ -32,6 +32,7 @@ import {
   markGoalsIntroSeen,
 } from "@/features/savings-goals/goals-intro-gate";
 import {
+  BLANK_LINE,
   GoalTile,
   NewGoalTile,
 } from "@/features/savings-goals/components/goal-tile";
@@ -131,10 +132,11 @@ export default function GoalsScreen() {
     goals: list.filter((goal) => goal.status === status),
   })).filter((section) => section.goals.length > 0);
   // The board's one highlight: all that is set aside, reached goals included.
-  const total = list.reduce(
-    (sum, goal) => sum + (progressById[goal.id]?.confirmed ?? 0),
-    0,
-  );
+  // Unknown until every goal is read, or it would show too little.
+  const progresses = list.map((goal) => progressById[goal.id]);
+  const total = progresses.every((progress) => progress !== undefined)
+    ? progresses.reduce((sum, progress) => sum + progress.confirmed, 0)
+    : null;
   const open = (goal: SavingsGoal) => push(`/goal/${goal.id}`);
 
   return (
@@ -165,9 +167,11 @@ export default function GoalsScreen() {
             style={{ ...styles.total, color: hero.support }}
             markStyle={{ ...styles.totalMark, color: hero.ink }}
           >
-            {t("goals.list.totalSet", {
-              amount: formatAmount(total, currency),
-            })}
+            {total === null
+              ? BLANK_LINE
+              : t("goals.list.totalSet", {
+                  amount: formatAmount(total, currency),
+                })}
           </HighlightedSentence>
           <View style={styles.section}>
             <SectionHeader title={t("goals.list.sections.ACTIVE")} />

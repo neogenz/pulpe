@@ -74,6 +74,12 @@ export function GoalGenerationStopSheet({
     first === undefined ? "" : formatMonthName(first.month, first.year, locale);
   const impact = useAvailableAfterRemoving(first, lines);
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  const savedNote =
+    savedAmount > 0
+      ? t("goals.stop.savedNote", {
+          amount: formatAmount(savedAmount, currency),
+        })
+      : undefined;
 
   function dismiss() {
     stop.reset();
@@ -182,23 +188,18 @@ export function GoalGenerationStopSheet({
         />
       </FormCard>
 
-      {impact !== null && impact.tone !== "neutral" && (
+      {impact !== null && (
         <ImpactBlock
           {...impactBlockFor(
             impact,
-            t(elidedKey("goals.stop.impactTitle", firstMonthName), {
-              month: firstMonthName,
-            }),
-            [
-              t("goals.stop.keepNote"),
-              ...(savedAmount > 0
-                ? [
-                    t("goals.stop.savedNote", {
-                      amount: formatAmount(savedAmount, currency),
-                    }),
-                  ]
-                : []),
-            ].join(" "),
+            impact.tone === "neutral"
+              ? t("budgets.impact.neutral")
+              : t(elidedKey("goals.stop.impactTitle", firstMonthName), {
+                  month: firstMonthName,
+                }),
+            impact.tone === "neutral"
+              ? savedNote
+              : [t("goals.stop.keepNote"), savedNote].filter(Boolean).join(" "),
           )}
           currency={currency}
         />

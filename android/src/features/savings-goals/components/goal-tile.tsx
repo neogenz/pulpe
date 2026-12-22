@@ -31,6 +31,9 @@ const WAVE = { width: 172, height: 7 } as const;
 /** The wave dips this far into the fill so no seam shows between them. */
 const WAVE_OVERLAP = 1;
 
+/** Holds the line of an amount not read yet, so nothing moves when it lands. */
+export const BLANK_LINE = " ";
+
 interface GoalTileProps {
   goal: SavingsGoal;
   progress: SavingsGoalProgress | undefined;
@@ -54,7 +57,8 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
     1,
   );
   const caption = goalTileCaption(goal, progress, { t, locale, currency });
-  const saved = formatAmount(progress?.confirmed ?? 0, currency);
+  const saved =
+    progress === undefined ? null : formatAmount(progress.confirmed, currency);
   const target =
     goal.targetAmount === null
       ? null
@@ -69,7 +73,7 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
       accessibilityLabel={[
         goal.name,
         caption.text,
-        target === null
+        saved === null || target === null
           ? saved
           : `${saved} ${t("goals.list.ofTarget", { amount: target })}`,
       ]
@@ -112,7 +116,7 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
         adjustsFontSizeToFit
         style={[BRAND_TYPE.tileFigure, styles.figure, { color: hero.ink }]}
       >
-        {saved}
+        {saved ?? BLANK_LINE}
       </Text>
       {target !== null && (
         <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>

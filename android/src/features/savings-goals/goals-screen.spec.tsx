@@ -124,6 +124,16 @@ it("sums every goal, the reached ones too, into the one highlighted amount", asy
   expect(view.getByText('goals.list.totalSet:{"amount":"1’700"}')).toBeTruthy();
 });
 
+it("announces no total while one goal is still being read", async () => {
+  mockGoals.data = [goal("a", "ACTIVE"), goal("p", "PAUSED")];
+  mockProgress.a = { confirmed: 300, achievementPercent: 30, months: [] };
+  const view = await renderScreen();
+
+  expect(view.queryByText(/goals\.list\.totalSet/)).toBeNull();
+  // The line keeps its height for the total to come.
+  expect(view.getByTestId("highlighted-sentence").props.children).toBe(" ");
+});
+
 it("draws active goals as tiles and the others as rows that open them", async () => {
   mockGoals.data = [goal("a", "ACTIVE"), goal("p", "PAUSED")];
   mockProgress.a = { confirmed: 300, achievementPercent: 30, months: [] };

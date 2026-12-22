@@ -95,6 +95,12 @@ it("draws the destructive action pale red with red text, never solid red", async
   });
 });
 
+it("stops its label growing before the longest ones are cut", async () => {
+  const { view } = await draw();
+
+  expect(view.getByText("Continuer").props.maxFontSizeMultiplier).toBe(1.3);
+});
+
 it("refuses a press while disabled", async () => {
   const onPress = jest.fn();
   const view = await render(

@@ -61,6 +61,7 @@ export default function SignInScreen() {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const [pending, setPending] = useState<Pending>(null);
+  const [hasTakenFocus, setHasTakenFocus] = useState(false);
 
   // The shared contract, not a second hand-rolled rule: a password the server
   // would accept must never be refused by the button in front of it.
@@ -106,8 +107,9 @@ export default function SignInScreen() {
   }
 
   const isBusy = pending !== null;
-  // « Mot de passe oublié » opens over this page, with a keyboard of its own.
-  const isTyping = useIsFocused() && keyboardHeight > 0;
+  // « Mot de passe oublié » opens over this page, with a keyboard of its own
+  // that is still up when it closes: only a field of this page folds it.
+  const isTyping = useIsFocused() && hasTakenFocus && keyboardHeight > 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
@@ -164,6 +166,7 @@ export default function SignInScreen() {
                 placeholder={t("common.emailExample")}
                 value={email}
                 onChangeText={setEmail}
+                onFocus={() => setHasTakenFocus(true)}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
@@ -180,6 +183,7 @@ export default function SignInScreen() {
                   placeholder={t("auth.signIn.passwordPlaceholder")}
                   value={password}
                   onChangeText={setPassword}
+                  onFocus={() => setHasTakenFocus(true)}
                   autoCapitalize="none"
                   autoComplete="current-password"
                   secureTextEntry={!isPasswordVisible}

@@ -32,6 +32,8 @@ const mockSettings = {
   refetch: mockSettingsRefetch,
 };
 const mockTranslate = jest.fn((key: string, _options?: object) => key);
+/** Null until the list is read. */
+let mockBudgetList: { id: string; month: number; year: number }[] | null = null;
 const mockPeriodsByYear = new Map<
   number,
   { id: string; month: number; year: number }[]
@@ -291,6 +293,7 @@ jest.mock("@/features/budgets/budget-queries", () => ({
   invalidateAfterBudgetWrite: jest.fn(async () => undefined),
   invalidateBudgetData: jest.fn(async () => undefined),
   useBudgetDetails: () => mockDetails,
+  useBudgetList: () => ({ data: mockBudgetList ?? undefined }),
   useBudgetPeriods: (year: number | null) => mockUseBudgetPeriods(year),
 }));
 jest.mock("@/features/savings-goals/goals-queries", () => ({
@@ -664,6 +667,7 @@ beforeEach(() => {
     isError: false,
   });
   mockPeriodsByYear.clear();
+  mockBudgetList = null;
 });
 
 afterEach(() => jest.useRealTimers());
@@ -1039,10 +1043,10 @@ describe("the month's sections", () => {
     details.budget.rollover = rollover;
     details.budget.previousBudgetId = rollover === 0 ? null : "budget-0";
     mockDetails.data = details;
-    mockPeriodsByYear.set(2026, [
-      { id: "budget-0", month: 7, year: 2026 },
+    mockBudgetList = [
       { id: "budget-1", month: 8, year: 2026 },
-    ]);
+      { id: "budget-0", month: 7, year: 2026 },
+    ];
     return details;
   }
 
@@ -1098,40 +1102,37 @@ describe("the month's sections", () => {
     expect(router.push).toHaveBeenCalledWith("/budget/budget-0");
   });
 
-  it("names the budget the carry-over comes from, not the skipped month before", async () => {
-    monthWith(340);
-    mockPeriodsByYear.set(2026, [
-      { id: "budget-0", month: 5, year: 2026 },
-      { id: "budget-1", month: 8, year: 2026 },
-    ]);
-    const view = await render(<BudgetDetailScreen />);
+  it.each([
+    ["the skipped months before", 8, { month: 5, year: 2026 }],
+    [
+      "December, whose last budget is a year back",
+      12,
+      { month: 11, year: 2025 },
+    ],
+  ])(
+    "names the budget the carry-over comes from, past %s, before the months are read",
+    async (_case, month, source) => {
+      const details = monthWith(340);
+      details.budget.month = month;
+      mockBudgetList = [
+        { id: "budget-1", month, year: 2026 },
+        { id: "budget-0", ...source },
+      ];
+      await render(<BudgetDetailScreen />);
 
-    expect(view.getByText(/^rollover:/)).toBeTruthy();
-    expect(mockTranslate).toHaveBeenCalledWith(
-      "budgets.detail.rollover.title",
-      {
-        month: "2026-5",
-      },
-    );
-  });
-
-  it("looks for that budget in the year before when this one holds none earlier", async () => {
-    monthWith(340);
-    mockPeriodsByYear.set(2025, [{ id: "budget-0", month: 11, year: 2025 }]);
-    mockPeriodsByYear.set(2026, [{ id: "budget-1", month: 8, year: 2026 }]);
-    await render(<BudgetDetailScreen />);
-
-    expect(mockTranslate).toHaveBeenCalledWith(
-      "budgets.detail.rollover.title",
-      {
-        month: "2025-11",
-      },
-    );
-  });
+      expect(mockTranslate).toHaveBeenCalledWith(
+        "budgets.detail.rollover.title",
+        { month: `${source.year}-${source.month}` },
+      );
+      expect(mockTranslate).not.toHaveBeenCalledWith(
+        "home.recap.reportUnknown",
+      );
+    },
+  );
 
   it("names no month while the budget it comes from is not known", async () => {
     monthWith(340);
-    mockPeriodsByYear.set(2026, []);
+    mockBudgetList = null;
     const view = await render(<BudgetDetailScreen />);
 
     expect(

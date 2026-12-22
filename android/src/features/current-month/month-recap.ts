@@ -84,18 +84,15 @@ export function recapOutcome(recap: MonthRecap): RecapOutcome {
 }
 
 /**
- * « Report d'août »: named after the budget the carry-over comes from, the last
- * one before `period`. The server carries over from that budget, which is not
- * the calendar month before when the user skipped one; « Report du mois
- * précédent » while the list does not hold it. Port of
- * `ReportWording.sourceMonth` and `reportTitle`.
+ * The month `period`'s carry-over comes from: the last budget before it. The
+ * server carries over from that budget, which is not the calendar month before
+ * when the user skipped one; `null` while the list does not hold it. Port of
+ * `ReportWording.sourceMonth`.
  */
-export function reportTitle(
-  t: Translate,
-  locale: string,
+export function reportSource(
   period: { month: number; year: number },
   budgets: BudgetSparse[],
-): string {
+): { month: number; year: number } | null {
   const before = periodIndex(period);
   const source = budgets.reduce<number | null>((latest, budget) => {
     if (budget.month === undefined || budget.year === undefined) return latest;
@@ -104,9 +101,22 @@ export function reportTitle(
       ? index
       : latest;
   }, null);
+  return source === null ? null : periodFromIndex(source);
+}
+
+/**
+ * « Report d'août », or « Report du mois précédent » while its source is not
+ * known. Port of `ReportWording.reportTitle`.
+ */
+export function reportTitle(
+  t: Translate,
+  locale: string,
+  period: { month: number; year: number },
+  budgets: BudgetSparse[],
+): string {
+  const source = reportSource(period, budgets);
   if (source === null) return t("home.recap.reportUnknown");
-  const { month, year } = periodFromIndex(source);
-  const name = formatMonthName(month, year, locale);
+  const name = formatMonthName(source.month, source.year, locale);
   return t(elidedKey("home.recap.report", name), { month: name });
 }
 

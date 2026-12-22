@@ -38,9 +38,6 @@ jest.mock("../onboarding-store", () => ({
   beginOnboarding: jest.fn(),
   configureSocialUser: jest.fn(),
 }));
-jest.mock("../components/onboarding-budget-ring", () => ({
-  OnboardingBudgetRing: () => null,
-}));
 
 const INSETS = { top: 24, left: 0, right: 0, bottom: 48 };
 const BRAND = 44;
@@ -115,8 +112,8 @@ it("shows the illustration whole on a taller phone", async () => {
 it("leaves the illustration out rather than under half its size", async () => {
   const { stageHeight } = await welcome({
     viewport: 731,
-    words: 420,
-    buttons: 420,
+    words: 260,
+    buttons: 255,
   });
 
   expect(stageHeight).toBe(0);
@@ -124,11 +121,14 @@ it("leaves the illustration out rather than under half its size", async () => {
 
 it("keeps the illustration's words at its own size, and lets the page's grow", async () => {
   const { view } = await welcome({ viewport: 914, words: 150, buttons: 240 });
-  const isFixed = (key: string) =>
-    view.getByText(`onboarding.welcome.${key}`, { includeHiddenElements: true })
-      .props.allowFontScaling === false;
+  const isFixed = (text: string | RegExp) =>
+    view.getByText(text, { includeHiddenElements: true }).props
+      .allowFontScaling === false;
 
   for (const key of ["rent", "merchant", "pointed", "encrypted"])
-    expect(isFixed(`stickers.${key}`)).toBe(true);
-  expect(isFixed("title")).toBe(false);
+    expect(isFixed(`onboarding.welcome.stickers.${key}`)).toBe(true);
+  // The ring's own three: what is left, its figure, the sample month.
+  for (const text of ["onboarding.ring.available", "2’590.50", /^CHF · /])
+    expect(isFixed(text)).toBe(true);
+  expect(isFixed("onboarding.welcome.title")).toBe(false);
 });

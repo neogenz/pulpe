@@ -11,14 +11,15 @@ const BAR_HEIGHT = {
   caption: 16,
   amount: 78,
   verdict: 20,
+  tail: 32,
   chart: 150,
 } as const;
 
 /**
  * The hero's shape before its numbers, on the paper it will land on: quiet
- * tiles where the figure, its caption, its verdict and the curve will be.
- * No shimmer — the details arrive within a second, and a page that paints its
- * layout once is calmer than one that animates a wait.
+ * tiles where the figure, its caption, its verdict, the pace and the curve will
+ * be. No shimmer — the details arrive within a second, and a page that paints
+ * its layout once is calmer than one that animates a wait.
  */
 export function HomeHeroSkeleton() {
   const hero = useHeroColors();
@@ -36,6 +37,7 @@ export function HomeHeroSkeleton() {
       <View style={[styles.bar, styles.amount, tone]} />
       <View style={[styles.bar, styles.caption, tone]} />
       <View style={[styles.bar, styles.verdict, tone]} />
+      <View style={[styles.bar, styles.tail, tone]} />
       <View style={[styles.bar, styles.chart, tone]} />
     </View>
   );
@@ -49,7 +51,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
   },
   bar: { borderRadius: RADIUS.sm },
-  // Margins make up the rest of each text's line, so nothing moves when it lands.
+  // Margins make up the rest of each text's line, so the curve stays put when
+  // the numbers land. A verdict on two lines still pushes it down by one line.
   caption: {
     width: CAPTION_WIDTH,
     height: BAR_HEIGHT.caption,
@@ -64,6 +67,12 @@ const styles = StyleSheet.create({
     width: VERDICT_WIDTH,
     height: BAR_HEIGHT.verdict,
     marginVertical: SPACING.xs,
+  },
+  // The two lines of « À ce rythme, il te restera… », shown most of the month.
+  tail: {
+    width: VERDICT_WIDTH,
+    height: BAR_HEIGHT.tail,
+    marginBottom: SPACING.xs,
   },
   // Under the room of the « Le calcul » link.
   chart: {
