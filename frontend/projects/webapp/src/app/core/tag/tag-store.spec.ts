@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
@@ -8,6 +8,7 @@ import { TagApi } from './tag-api';
 import { Logger } from '@core/logging/logger';
 import type { Tag } from 'pulpe-shared';
 import { createMockDataCache } from '@core/testing';
+import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/api-error';
 import { BudgetApi } from '@core/budget';
 import { BudgetTemplatesApi } from '@core/budget-template';
@@ -225,25 +226,79 @@ describe('TagStore', () => {
       expect(budgetCache.invalidate).not.toHaveBeenCalled();
       expect(templatesCache.invalidate).not.toHaveBeenCalled();
     });
+  });
+});
 
-    it('should still clean up a deletion that a later one overtook', async () => {
-      const first = new Subject<{ success: true; message: string }>();
-      const second = new Subject<{ success: true; message: string }>();
-      vi.mocked(mockApi.delete$!)
-        .mockReturnValueOnce(first)
-        .mockReturnValueOnce(second);
-      await settle();
+describe('TagStore over the real tags cache', () => {
+  const TEN_MINUTES_MS = 10 * 60 * 1000;
 
-      const firstDeletion = store.deleteTag('tag-1');
-      const secondDeletion = store.deleteTag('tag-2');
-      first.next({ success: true, message: 'Tag deleted' });
-      second.error(new Error('boom'));
+  let store: TagStore;
+  let serverTags: Tag[];
+  const deleteRequest = vi.fn();
 
-      expect(await firstDeletion).toBeNull();
-      expect(await secondDeletion).toBeTruthy();
-      expect(store.tags.value()).toEqual([mockTags[1]]);
-      expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(templatesCache.invalidate).toHaveBeenCalledWith(['templates']);
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    serverTags = mockTags;
+    deleteRequest.mockReset();
+    budgetCache.invalidate.mockClear();
+    templatesCache.invalidate.mockClear();
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        ...provideTranslocoForTest(),
+        {
+          provide: ApiClient,
+          useValue: {
+            get$: () => of({ data: serverTags, success: true }),
+            delete$: deleteRequest,
+          },
+        },
+        { provide: BudgetApi, useValue: { cache: budgetCache } },
+        { provide: BudgetTemplatesApi, useValue: { cache: templatesCache } },
+        { provide: Logger, useValue: { error: vi.fn() } },
+      ],
     });
+
+    store = TestBed.inject(TagStore);
+    await settle();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('should keep the other tags when the list was loaded more than ten minutes ago', async () => {
+    deleteRequest.mockImplementation(() => {
+      serverTags = [mockTags[1]];
+      return of({ success: true, message: 'Tag deleted' });
+    });
+    vi.setSystemTime(Date.now() + TEN_MINUTES_MS + 1);
+
+    const failure = await store.deleteTag('tag-1');
+
+    expect(failure).toBeNull();
+    expect(store.tags.value()).toEqual([mockTags[1]]);
+    await settle();
+    expect(store.tags.value()).toEqual([mockTags[1]]);
+  });
+
+  it('should still clean up a deletion that a later one overtook', async () => {
+    const first = new Subject<{ success: true; message: string }>();
+    const second = new Subject<{ success: true; message: string }>();
+    deleteRequest.mockReturnValueOnce(first).mockReturnValueOnce(second);
+
+    const firstDeletion = store.deleteTag('tag-1');
+    const secondDeletion = store.deleteTag('tag-2');
+    serverTags = [mockTags[1]];
+    first.next({ success: true, message: 'Tag deleted' });
+    second.error(new Error('boom'));
+
+    expect(await firstDeletion).toBeNull();
+    expect(await secondDeletion).toBeTruthy();
+    await settle();
+    expect(store.tags.value()).toEqual([mockTags[1]]);
+    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(templatesCache.invalidate).toHaveBeenCalledWith(['templates']);
   });
 });

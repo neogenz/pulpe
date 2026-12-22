@@ -90,6 +90,9 @@ export class TagStore {
       cache: this.#tagApi.cache,
       mutationFn: (id) => this.#tagApi.delete$(id),
       invalidateKeys: () => [['tags']],
+      onSuccess: (_response, id) => {
+        this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
+      },
     },
   );
 
@@ -133,11 +136,9 @@ export class TagStore {
         this.#deleteTagMutation.error(),
       );
     }
-    // Not in `onSuccess`: it is skipped when a later deletion starts before
-    // this one answers.
-    this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
     // Cached lines still carry the id and would send it back on their next
-    // edit, which the server refuses.
+    // edit, which the server refuses. Not in `onSuccess`: it is skipped when a
+    // later deletion starts before this one answers.
     this.#budgetApi.cache.invalidate(['budget']);
     this.#budgetTemplatesApi.cache.invalidate(['templates']);
     return null;
