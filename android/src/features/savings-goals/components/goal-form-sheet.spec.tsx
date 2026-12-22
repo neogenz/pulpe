@@ -164,7 +164,7 @@ it("shows the month's disponible and the months without a budget once a monthly 
   // Octobre 2026 has a budget, the eight months after it do not.
   expect(view.getByText(/^budgets\.impact\.availableOf/)).toBeTruthy();
   expect(view.getByText(/^goals\.form\.impactNote:/)).toBeTruthy();
-  expect(view.getByText(/^goals\.form\.suggestion:/)).toBeTruthy();
+  expect(view.getByText(/^goals\.form\.suggestionElided:/)).toBeTruthy();
 });
 
 it("shows no impact for a goal being corrected", async () => {

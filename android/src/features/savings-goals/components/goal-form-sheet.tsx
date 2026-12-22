@@ -16,6 +16,7 @@ import { AmountField } from "@/core/ui/amount-field";
 import { formatAmount } from "@/core/ui/amount-format";
 import {
   capitalizeFirst,
+  elidedKey,
   formatIsoDate,
   formatMonthName,
   parseIsoDate,
@@ -118,6 +119,10 @@ export function GoalFormSheet({
   const isSubmittable = isSavingsGoalDraftSubmittable(draft, deadlineBounds);
   const hint = savingsGoalDraftHint(draft, deadlineBounds);
   const plan = decompositionWindow(draft, payDayOfMonth);
+  const firstMonthName =
+    plan === null
+      ? ""
+      : formatMonthName(plan.from.month, plan.from.year, locale);
   const thisMonth = currentBudgetPeriod(payDayOfMonth);
   const contribution = isEditing
     ? null
@@ -290,14 +295,10 @@ export function GoalFormSheet({
                 ? t("goals.form.decomposeHint")
                 : suggestion === null || plan === null
                   ? t("goals.form.monthlyHint")
-                  : t("goals.form.suggestion", {
+                  : t(elidedKey("goals.form.suggestion", firstMonthName), {
                       target: formatAmount(remainingToSave(draft), currency),
                       count: plan.count,
-                      from: formatMonthName(
-                        plan.from.month,
-                        plan.from.year,
-                        locale,
-                      ),
+                      from: firstMonthName,
                       to: formatMonthName(plan.to.month, plan.to.year, locale),
                     })}
             </SheetCaption>

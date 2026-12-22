@@ -5,7 +5,11 @@ import type {
 } from "pulpe-shared";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { currentPlanMovement } from "pulpe-shared";
+import {
+  currentPlanMovement,
+  getBudgetPeriodForDate,
+  periodIndex,
+} from "pulpe-shared";
 import { Text, useTheme } from "react-native-paper";
 
 import { hapticSelection, hapticSuccess } from "@/core/ui/haptics";
@@ -29,7 +33,12 @@ import {
 } from "@/core/ui/theme";
 import { AmountField } from "@/core/ui/amount-field";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
+import {
+  elidedKey,
+  formatMonthLabel,
+  formatMonthName,
+  parseIsoDate,
+} from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 
 import { useAvailableAfterSaving } from "../../goal-impact";
@@ -43,12 +52,12 @@ import {
   planVerdict,
   redistributedOverrides,
   simulatePlan,
-  simulationSeries,
+  simulatedBalances,
   uniformAmount,
   type PlanOverrides,
 } from "../../plan-simulator";
-import { GoalProjectionChart } from "../goal-projection-chart";
 import { GoalPlanApplyRecap } from "./goal-plan-apply-recap";
+import { PlanChart } from "./plan-chart";
 
 interface GoalPlanSimulatorSheetProps {
   isVisible: boolean;
@@ -57,6 +66,7 @@ interface GoalPlanSimulatorSheetProps {
   goalName: string;
   progress: SavingsGoalProgress;
   currency: SupportedCurrency;
+  payDayOfMonth: number | null;
   onApplied: () => void;
 }
 
@@ -76,6 +86,7 @@ export function GoalPlanSimulatorSheet({
   goalName,
   progress,
   currency,
+  payDayOfMonth,
   onApplied,
 }: GoalPlanSimulatorSheetProps) {
   const theme = useTheme();
@@ -94,10 +105,21 @@ export function GoalPlanSimulatorSheet({
   const changes = useMemo(() => planChanges(simulation), [simulation]);
   const editableMonths = simulation.months.filter(isEditablePlanMonth);
   const verdict = planVerdict(simulation);
+  const deadline =
+    progress.targetDate === null
+      ? null
+      : getBudgetPeriodForDate(
+          parseIsoDate(progress.targetDate),
+          payDayOfMonth,
+        );
+  const isEarly =
+    verdict.kind === "attained" &&
+    deadline !== null &&
+    periodIndex(verdict) < periodIndex(deadline);
   const verdictText =
     verdict.kind === "attained"
-      ? t("goals.simulator.verdict.attained", {
-          period: formatMonthLabel(verdict.month, verdict.year, locale),
+      ? t(`goals.simulator.verdict.${isEarly ? "attainedEarly" : "attained"}`, {
+          period: `${formatMonthName(verdict.month, verdict.year, locale)} ${verdict.year}`,
         })
       : t(`goals.simulator.verdict.${verdict.kind}`, {
           amount: formatCurrency(verdict.amount, currency),
@@ -117,6 +139,10 @@ export function GoalPlanSimulatorSheet({
   );
   const firstMonth = editableMonths[0];
   const lastMonth = editableMonths.at(-1);
+  const firstMonthName =
+    firstMonth === undefined
+      ? ""
+      : formatMonthName(firstMonth.month, firstMonth.year, locale);
   const increases = editableMonths.map(
     (month) => month.simulatedAmount - currentPlanMovement(month),
   );
@@ -197,10 +223,11 @@ export function GoalPlanSimulatorSheet({
         <InfoBanner>{t("goals.simulator.notice")}</InfoBanner>
 
         {simulation.months.length > 1 && (
-          <GoalProjectionChart
-            series={simulationSeries(progress, simulation)}
+          <PlanChart
+            months={simulatedBalances(simulation)}
+            target={progress.targetAmount}
+            attained={simulation.attainedPeriod}
             currency={currency}
-            variant="simulation"
           />
         )}
 
@@ -228,12 +255,8 @@ export function GoalPlanSimulatorSheet({
               <Text
                 style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
               >
-                {t("goals.simulator.eachMonth", {
-                  from: formatMonthName(
-                    firstMonth.month,
-                    firstMonth.year,
-                    locale,
-                  ),
+                {t(elidedKey("goals.simulator.eachMonth", firstMonthName), {
+                  from: firstMonthName,
                   to: formatMonthName(lastMonth.month, lastMonth.year, locale),
                 })}
               </Text>
@@ -284,10 +307,7 @@ export function GoalPlanSimulatorSheet({
               <ImpactBlock
                 {...impactBlockFor(
                   impact,
-                  availableOfTitle(
-                    t,
-                    formatMonthName(firstMonth.month, firstMonth.year, locale),
-                  ),
+                  availableOfTitle(t, firstMonthName),
                   editableMonths.length > 1 &&
                     increase > 0 &&
                     increases.every((each) => each === increase)

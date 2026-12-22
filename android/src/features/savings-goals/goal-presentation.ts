@@ -1,5 +1,8 @@
 import {
+  type BudgetPeriod,
   getBudgetPeriodForDate,
+  periodIndex,
+  type SavingsGoalFutureLine,
   type SavingsGoal,
   type SavingsGoalPlannedWithdrawal,
   type SavingsGoalPlanMonth,
@@ -182,7 +185,12 @@ export function goalHero(
       parts.push(
         t("goals.hero.required", {
           amount: money(required),
-          month: monthInText(end.getMonth() + 1, end.getFullYear(), locale),
+          month: monthYear(
+            end.getMonth() + 1,
+            end.getFullYear(),
+            false,
+            locale,
+          ),
         }),
       );
     }
@@ -195,7 +203,12 @@ export function goalHero(
   ) {
     parts.push(
       t("goals.hero.pace", {
-        month: monthInText(start.getMonth() + 1, start.getFullYear(), locale),
+        month: monthYear(
+          start.getMonth() + 1,
+          start.getFullYear(),
+          false,
+          locale,
+        ),
         amount: money(progress.confirmedPace),
       }),
     );
@@ -215,7 +228,7 @@ export function goalHero(
   };
 }
 
-/** « Mars à octobre », « Août et septembre », « Mars 2025 à septembre », « Janvier à juin 2027 ». */
+/** « Mars à octobre », « Août et septembre », « Mars 2025 à septembre 2026 », « Janvier à juin 2027 ». */
 export function rangeTitle(
   months: SavingsGoalPlanMonth[],
   capitalized: boolean,
@@ -233,7 +246,7 @@ export function rangeTitle(
 }
 
 function rangeName(
-  months: SavingsGoalPlanMonth[],
+  months: BudgetPeriod[],
   capitalized: boolean,
   words: Words,
 ): string {
@@ -252,7 +265,7 @@ function rangeName(
   if (first.year !== last.year) {
     return t("goals.detail.range.to", {
       first: `${firstName} ${first.year}`,
-      last: lastName,
+      last: `${lastName} ${last.year}`,
     });
   }
   return t(
@@ -334,6 +347,53 @@ export function monthRuns(
       amount: run.reduce((total, month) => total + month.plannedAmount, 0),
     };
   });
+}
+
+export interface FutureLineRun {
+  title: string;
+  count: number;
+  /** What each month holds, or null when the months differ. */
+  monthly: number | null;
+  total: number;
+}
+
+/**
+ * The months a stopped goal still holds, one row per unbroken run of a year:
+ * « Décembre 2026 », then « Janvier à juin 2027 ».
+ */
+export function futureLineRuns(
+  lines: SavingsGoalFutureLine[],
+  words: Words,
+): FutureLineRun[] {
+  const byMonth = new Map<number, BudgetPeriod & { amount: number }>();
+  for (const { month, year, amount } of lines) {
+    const index = periodIndex({ month, year });
+    const held = byMonth.get(index)?.amount ?? 0;
+    byMonth.set(index, { month, year, amount: held + amount });
+  }
+  const runs: (BudgetPeriod & { amount: number })[][] = [];
+  for (const [index, month] of [...byMonth].sort(([a], [b]) => a - b)) {
+    const run = runs.at(-1);
+    const previous = run?.at(-1);
+    if (
+      run !== undefined &&
+      previous !== undefined &&
+      previous.year === month.year &&
+      periodIndex(previous) === index - 1
+    ) {
+      run.push(month);
+    } else {
+      runs.push([month]);
+    }
+  }
+  return runs.map((run) => ({
+    title: `${rangeName(run, true, words)} ${run[0].year}`,
+    count: run.length,
+    monthly: run.every(({ amount }) => amount === run[0].amount)
+      ? run[0].amount
+      : null,
+    total: run.reduce((sum, { amount }) => sum + amount, 0),
+  }));
 }
 
 /** Consecutive months that all carry a forecast, or all carry none. */

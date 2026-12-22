@@ -55,7 +55,7 @@ export function GoalUpcoming({
         total={total === null ? undefined : formatAmount(total, currency)}
       />
       {items.length > 0 && (
-        <LedgerCard>
+        <LedgerCard dividerInset={SPACING.md}>
           {items.map((item) =>
             item.kind === "months" ? (
               <LedgerRow

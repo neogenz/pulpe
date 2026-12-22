@@ -14,7 +14,7 @@ import { Menu } from "@/core/ui/menu";
 import { NavTitle } from "@/core/ui/nav-title";
 import { Notice } from "@/core/ui/notice";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useHeroColors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useHeroColors } from "@/core/ui/scheme-colors";
 
 import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
@@ -77,6 +77,7 @@ export default function GoalDetailScreen() {
   useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const hero = useHeroColors();
   const queryClient = useQueryClient();
   const { locale, t } = useTranslation();
@@ -470,9 +471,7 @@ export default function GoalDetailScreen() {
           {series !== null && series.hasDrawableLine && (
             <View style={styles.section}>
               <SectionHeader title={t("goals.progress.trajectory")} />
-              <View
-                style={[styles.card, { backgroundColor: theme.colors.surface }]}
-              >
+              <View style={[styles.card, cardSurface]}>
                 <GoalProjectionChart series={series} currency={currency} />
               </View>
             </View>
@@ -516,6 +515,7 @@ export default function GoalDetailScreen() {
           goalName={goal.data.name}
           progress={progress.data}
           currency={currency}
+          payDayOfMonth={payDayOfMonth}
           onApplied={() => setSimulatorVisible(false)}
         />
       )}
@@ -525,6 +525,8 @@ export default function GoalDetailScreen() {
           isVisible={isStopVisible}
           onDismiss={() => setStopVisible(false)}
           goalId={id}
+          goalName={goal.data.name}
+          savedAmount={progress.data?.confirmed ?? 0}
           status={goal.data.status}
           lines={lines}
           currency={currency}

@@ -1,3 +1,4 @@
+import { useCardSurface } from "@/core/ui/scheme-colors";
 import type {
   SavingsGoal,
   SavingsGoalDeletionImpact,
@@ -268,13 +269,12 @@ function SummaryCard({
   currency: SupportedCurrency;
 }) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const { t } = useTranslation();
   const muted = { color: theme.colors.onSurfaceVariant };
 
   return (
-    <View
-      style={[styles.summaryCard, { backgroundColor: theme.colors.surface }]}
-    >
+    <View style={[styles.summaryCard, cardSurface]}>
       <Text style={[LEGEND_LABEL, muted]}>{label}</Text>
       <Text style={[BRAND_TYPE.midFigure, TABULAR_DIGITS]}>{count}</Text>
       <Text style={[LEGEND_LABEL, muted]}>

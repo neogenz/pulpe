@@ -366,19 +366,21 @@ export function amountScale(
   };
 }
 
-/** The simulated trajectory as the chart draws it: one solid line to the end. */
-export function simulationSeries(
-  progress: SavingsGoalProgress,
-  simulation: SavingsPlanSimulationResult,
-): ProjectionSeries {
-  return {
-    points: simulation.months.map((month, index) => ({
-      index,
-      confirmed: month.simulatedCumulative,
-      projection: null,
-    })),
-    target: progress.targetAmount,
-    ticks: projectionSeries(progress).ticks,
-    hasDrawableLine: simulation.months.length > 1,
-  };
+/**
+ * The plan being tried, month after month from the current one: what came
+ * before no longer moves. A plan with nothing left ahead is drawn whole.
+ */
+export function simulatedBalances(simulation: SavingsPlanSimulationResult) {
+  const current = simulation.months.findIndex(
+    (month) => month.state === "current",
+  );
+  const from =
+    current >= 0 && current < simulation.months.length - 1 ? current : 0;
+  return simulation.months
+    .slice(from)
+    .map(({ month, year, simulatedCumulative }) => ({
+      month,
+      year,
+      balance: simulatedCumulative,
+    }));
 }

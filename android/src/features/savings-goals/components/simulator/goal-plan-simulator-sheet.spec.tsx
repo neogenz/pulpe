@@ -36,9 +36,7 @@ jest.mock("@/core/ui/sheet", () => {
       ) : null,
   };
 });
-jest.mock("../goal-projection-chart", () => ({
-  GoalProjectionChart: () => null,
-}));
+jest.mock("./plan-chart", () => ({ PlanChart: () => null }));
 jest.mock("../../goal-impact", () => ({
   useAvailableAfterSaving: () => null,
 }));
@@ -77,10 +75,11 @@ const progress = {
   status: "ACTIVE",
   targetAmount: 1200,
   initialAmount: 0,
+  targetDate: null,
   months,
 } as unknown as SavingsGoalProgress;
 
-async function setup() {
+async function setup(targetDate: string | null = null) {
   return render(
     <PaperProvider>
       <GoalPlanSimulatorSheet
@@ -88,8 +87,9 @@ async function setup() {
         onDismiss={jest.fn()}
         goalId={progress.goalId}
         goalName="Voyage"
-        progress={progress}
+        progress={{ ...progress, targetDate }}
         currency="CHF"
+        payDayOfMonth={null}
         onApplied={jest.fn()}
       />
     </PaperProvider>,
@@ -126,5 +126,17 @@ describe("GoalPlanSimulatorSheet", () => {
     expect(
       view.getByText(/goals\.simulator\.apply:\{"count":3\}/),
     ).toBeTruthy();
+  });
+
+  it("says « en avance » when the plan reaches the target before its deadline", async () => {
+    const early = await setup("2027-06-30");
+    await fireEvent.press(early.getByText(/^400/));
+    expect(
+      early.getByText(/verdict\.attainedEarly.*"février 2027"/),
+    ).toBeTruthy();
+
+    const onTime = await setup("2027-02-20");
+    await fireEvent.press(onTime.getByText(/^400/));
+    expect(onTime.getByText(/verdict\.attained:/)).toBeTruthy();
   });
 });

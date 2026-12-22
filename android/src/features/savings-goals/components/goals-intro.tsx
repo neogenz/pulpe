@@ -9,7 +9,11 @@ import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { formatMonthYearShort } from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
 import { BRAND_TYPE, RADIUS, SPACING } from "@/core/ui/theme";
 import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
@@ -40,6 +44,7 @@ interface GoalsIntroProps {
  */
 export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const hero = useHeroColors();
   const { locale, t } = useTranslation();
   // One date per mount: a re-render across a month boundary keeps its answer.
@@ -72,7 +77,7 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
         <View
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
-          style={[styles.preview, { backgroundColor: theme.colors.surface }]}
+          style={[styles.preview, cardSurface]}
         >
           <View style={styles.previewHead}>
             <Text variant="titleMedium" style={{ color: hero.ink }}>

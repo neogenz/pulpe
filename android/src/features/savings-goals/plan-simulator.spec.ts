@@ -6,7 +6,7 @@ import {
   repairChanges,
   amountScale,
   isEditablePlanMonth,
-  simulationSeries,
+  simulatedBalances,
   uniformAmount,
   monthKey,
   pinnedAdjustments,
@@ -474,8 +474,22 @@ describe("the one monthly amount", () => {
       [monthKey(timeline[2])]: 400,
     });
 
+    expect(simulatedBalances(simulation).map(({ balance }) => balance)).toEqual(
+      [400, 800, 1200],
+    );
+  });
+
+  it("starts the drawing on the current month", () => {
+    const months = [
+      month({ month: 6, state: "past", isLocked: true }),
+      month({ month: 7, state: "current" }),
+      month({ month: 8 }),
+    ];
+
     expect(
-      simulationSeries(plan, simulation).points.map((point) => point.confirmed),
-    ).toEqual([400, 800, 1200]);
+      simulatedBalances(simulatePlan(months, progress(months), {})).map(
+        (each) => each.month,
+      ),
+    ).toEqual([7, 8]);
   });
 });

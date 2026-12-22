@@ -6,6 +6,7 @@ import type {
 } from "pulpe-shared";
 
 import {
+  futureLineRuns,
   goalHistory,
   goalTileCaption,
   historySummary,
@@ -193,6 +194,19 @@ describe("rangeTitle year", () => {
     expect(run.title).toBe("goals.detail.range.to:Janvier|mars 2027");
     expect(run.subtitle).toBe("goals.detail.run.planned:3");
   });
+
+  it("names both years of a run that changes year", () => {
+    const line = [{} as never];
+    const months = [
+      month({ month: 12, year: 2026, state: "current" }),
+      month({ month: 1, year: 2027, lines: line }),
+      month({ month: 6, year: 2028, lines: line }),
+    ];
+
+    expect(monthRuns(months, words)[0].title).toBe(
+      "goals.detail.range.to:Janvier 2027|juin 2028",
+    );
+  });
 });
 
 describe("goalHistory", () => {
@@ -283,5 +297,45 @@ describe("goalTileCaption", () => {
       text: null,
       isAction: false,
     });
+  });
+});
+
+describe("futureLineRuns", () => {
+  const line = (year: number, monthNumber: number, amount = 500) => ({
+    budgetLineId: `${year}-${monthNumber}-${amount}`,
+    year,
+    month: monthNumber,
+    amount,
+  });
+
+  it("holds an unbroken run of a year in one row, and never crosses into the next", () => {
+    const lines = [6, 5, 4, 3, 2, 1].map((each) => line(2027, each));
+
+    expect(futureLineRuns([...lines, line(2026, 12, 600)], words)).toEqual([
+      { title: "Décembre 2026", count: 1, monthly: 600, total: 600 },
+      {
+        title: "goals.detail.range.to:Janvier|juin 2027",
+        count: 6,
+        monthly: 500,
+        total: 3000,
+      },
+    ]);
+  });
+
+  it("breaks at a gap, adds up two forecasts of a month, and cites no amount when the months differ", () => {
+    expect(
+      futureLineRuns(
+        [line(2027, 1), line(2027, 3, 200), line(2027, 3, 100), line(2027, 4)],
+        words,
+      ),
+    ).toEqual([
+      { title: "Janvier 2027", count: 1, monthly: 500, total: 500 },
+      {
+        title: "goals.detail.range.and:Mars|avril 2027",
+        count: 2,
+        monthly: null,
+        total: 800,
+      },
+    ]);
   });
 });

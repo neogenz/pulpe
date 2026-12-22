@@ -13,7 +13,11 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { formatMonthName, parseIsoDate } from "@/core/ui/date-format";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
 import { roundUpToCentime } from "../round-up-to-centime";
@@ -214,11 +218,12 @@ function StateCard({
   secondary,
 }: StateCardProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const hero = useHeroColors();
   const v2 = useV2Colors();
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.card, cardSurface]}>
       <View style={styles.header}>
         <View
           importantForAccessibility="no-hide-descendants"

@@ -57,7 +57,20 @@ export default function PlanBudgetsScreen() {
     now,
     settings.data?.payDayOfMonth,
   );
-  const start = chosenStart ?? defaultStart;
+  const existing = new Set(
+    (budgets.data ?? []).flatMap((budget) =>
+      budget.month === undefined || budget.year === undefined
+        ? []
+        : [periodIndex({ month: budget.month, year: budget.year })],
+    ),
+  );
+  const startOptions = periodOptions(defaultStart, PERIOD_OPTION_COUNT);
+  // The first month without a budget: from the current one, a year already
+  // planned opened on « Créer 0 mois ».
+  const start =
+    chosenStart ??
+    startOptions.find((period) => !existing.has(periodIndex(period))) ??
+    defaultStart;
   const end =
     chosenEnd ?? periodFromIndex(periodIndex(start) + DEFAULT_PERIOD_COUNT - 1);
   const count = periodIndex(end) - periodIndex(start) + 1;
@@ -72,13 +85,6 @@ export default function PlanBudgetsScreen() {
   const currency = settings.data?.currency ?? "CHF";
   const months = Array.from({ length: Math.max(count, 0) }, (_, offset) =>
     periodFromIndex(periodIndex(start) + offset),
-  );
-  const existing = new Set(
-    (budgets.data ?? []).flatMap((budget) =>
-      budget.month === undefined || budget.year === undefined
-        ? []
-        : [periodIndex({ month: budget.month, year: budget.year })],
-    ),
   );
   const alreadyThere = months.filter((month) =>
     existing.has(periodIndex(month)),
@@ -208,7 +214,7 @@ export default function PlanBudgetsScreen() {
               <MonthChoice
                 label={t("budgets.plan.from")}
                 period={start}
-                options={periodOptions(defaultStart, PERIOD_OPTION_COUNT)}
+                options={startOptions}
                 locale={locale}
                 onChange={changeStart}
               />
@@ -511,7 +517,21 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     gap: 1,
   },
-  cellMonth: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
-  cellState: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
+  // As wide as the cell: Android drops the last word of a centred text it
+  // measured a hair too narrow, and « janv. 28 » lost its year.
+  cellMonth: {
+    alignSelf: "stretch",
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  cellState: {
+    alignSelf: "stretch",
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+  },
   footer: { padding: SHEET.gutter, gap: SPACING.sm },
 });

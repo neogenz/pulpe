@@ -15,7 +15,7 @@ import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { SectionHeader } from "@/core/ui/section-header";
 import { RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
@@ -41,6 +41,7 @@ export default function GoalHistoryScreen() {
   useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const queryClient = useQueryClient();
   const { locale, t } = useTranslation();
@@ -125,9 +126,7 @@ export default function GoalHistoryScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <View
-          style={[styles.account, { backgroundColor: theme.colors.surface }]}
-        >
+        <View style={[styles.account, cardSurface]}>
           {accountRows.map((row) => (
             <View key={row.label} style={styles.accountLine}>
               <Text

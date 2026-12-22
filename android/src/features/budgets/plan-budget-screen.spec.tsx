@@ -296,8 +296,16 @@ it("chooses the model from its row", async () => {
   expect(view.queryByText("budgets.plan.default")).toBeNull();
 });
 
+it("opens on the first month without a budget", async () => {
+  mockBudgets.data = [9, 10, 11].map((month) => ({ month, year: 2026 }));
+  const view = await render(<PlanBudgetsScreen />);
+
+  expect(view.getByText("2026-12 2026")).toBeTruthy();
+  expect(view.getByLabelText("budgets.plan.submit:12")).toBeTruthy();
+});
+
 it("marks the months that are already there and creates only the others", async () => {
-  mockBudgets.data = [{ month: 9, year: 2026 }];
+  mockBudgets.data = [{ month: 10, year: 2026 }];
   const view = await render(<PlanBudgetsScreen />);
 
   expect(view.getAllByText("budgets.plan.alreadyThere")).toHaveLength(1);
@@ -315,6 +323,8 @@ it("marks the months that are already there and creates only the others", async 
 it("creates nothing when every month of the span exists", async () => {
   mockBudgets.data = [{ month: 9, year: 2026 }];
   const view = await render(<PlanBudgetsScreen />);
+  await fireEvent.press(view.getByText("budgets.plan.from"));
+  await fireEvent.press(view.getByLabelText("option:L2026-9"));
   await fireEvent.press(view.getByText("budgets.plan.to"));
   await fireEvent.press(view.getByLabelText("option:L2026-9"));
 

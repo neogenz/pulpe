@@ -1,27 +1,38 @@
-import type {
-  SavingsGoalFutureLine,
-  SavingsGoalStatus,
-  SupportedCurrency,
+import {
+  periodIndex,
+  type SavingsGoalFutureLine,
+  type SavingsGoalStatus,
+  type SupportedCurrency,
 } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
-import { formatMonthLabel } from "@/core/ui/date-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
-import { FormCard, FormRow, SheetCaption } from "@/core/ui/sheet-parts";
-import { BRAND_TYPE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { FormCard, FormRow } from "@/core/ui/sheet-parts";
+import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 
+import {
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+
+import { useAvailableAfterSaving } from "../goal-impact";
+import { futureLineRuns } from "../goal-presentation";
 import { useStopSavingsGoalGeneration } from "../goals-queries";
 
 interface GoalGenerationStopSheetProps {
   isVisible: boolean;
   onDismiss: () => void;
   goalId: string;
+  goalName: string;
+  /** What is already put aside: neither decision touches it. */
+  savedAmount: number;
   status: SavingsGoalStatus;
   lines: SavingsGoalFutureLine[];
   currency: SupportedCurrency;
@@ -41,6 +52,8 @@ export function GoalGenerationStopSheet({
   isVisible,
   onDismiss,
   goalId,
+  goalName,
+  savedAmount,
   status,
   lines,
   currency,
@@ -50,6 +63,25 @@ export function GoalGenerationStopSheet({
   const { locale, t } = useTranslation();
   const stop = useStopSavingsGoalGeneration();
 
+  const first = lines.reduce<SavingsGoalFutureLine | undefined>(
+    (earliest, line) =>
+      earliest === undefined || periodIndex(line) < periodIndex(earliest)
+        ? line
+        : earliest,
+    undefined,
+  );
+  const firstMonthName =
+    first === undefined ? "" : formatMonthName(first.month, first.year, locale);
+  const impact = useAvailableAfterSaving(
+    {
+      month: first?.month ?? 1,
+      year: first?.year ?? 0,
+      hasBudget: first !== undefined,
+    },
+    -lines
+      .filter((line) => line.month === first?.month && line.year === first.year)
+      .reduce((sum, line) => sum + line.amount, 0),
+  );
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
 
   function dismiss() {
@@ -119,18 +151,31 @@ export function GoalGenerationStopSheet({
       }
     >
       <Text style={[styles.intro, { color: theme.colors.onSurface }]}>
-        {t("goals.stop.intro", { count: lines.length })}
+        {t(
+          `goals.stop.${status === "PAUSED" ? "pausedIntro" : "completedIntro"}`,
+          { name: goalName, count: lines.length },
+        )}
       </Text>
 
       <FormCard>
-        {lines.map((line) => (
+        {futureLineRuns(lines, { t, locale, currency }).map((run) => (
           <FormRow
-            key={line.budgetLineId}
+            key={run.title}
             isBold
-            label={formatMonthLabel(line.month, line.year, locale)}
+            label={run.title}
+            caption={
+              run.count === 1
+                ? undefined
+                : run.monthly === null
+                  ? t("goals.stop.runMixed", { count: run.count })
+                  : t("goals.stop.run", {
+                      count: run.count,
+                      amount: formatAmount(run.monthly, currency),
+                    })
+            }
             trailing={
               <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
-                {formatAmount(line.amount, currency)}
+                {formatAmount(run.total, currency)}
               </Text>
             }
           />
@@ -146,15 +191,31 @@ export function GoalGenerationStopSheet({
         />
       </FormCard>
 
-      <View style={styles.hints}>
-        <SheetCaption>{t("goals.stop.freezeHint")}</SheetCaption>
-        <SheetCaption>{t("goals.stop.removeHint")}</SheetCaption>
-      </View>
+      {impact !== null && impact.tone !== "neutral" && (
+        <ImpactBlock
+          {...impactBlockFor(
+            impact,
+            t(elidedKey("goals.stop.impactTitle", firstMonthName), {
+              month: firstMonthName,
+            }),
+            [
+              t("goals.stop.keepNote"),
+              ...(savedAmount > 0
+                ? [
+                    t("goals.stop.savedNote", {
+                      amount: formatAmount(savedAmount, currency),
+                    }),
+                  ]
+                : []),
+            ].join(" "),
+          )}
+          currency={currency}
+        />
+      )}
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { fontSize: 16, lineHeight: 24 },
-  hints: { gap: SPACING.xs },
 });

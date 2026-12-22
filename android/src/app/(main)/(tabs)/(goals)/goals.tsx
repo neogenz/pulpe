@@ -189,7 +189,7 @@ export default function GoalsScreen() {
               <SectionHeader
                 title={t(`goals.list.sections.${section.status}`)}
               />
-              <LedgerCard>
+              <LedgerCard dividerInset={SPACING.md}>
                 {section.goals.map((goal) => (
                   <GoalRow
                     key={goal.id}
@@ -292,7 +292,7 @@ function Starters({ onPick }: { onPick: (name: string) => void }) {
   return (
     <View style={styles.section}>
       <SectionHeader title={t("goals.list.starter.title")} />
-      <LedgerCard>
+      <LedgerCard dividerInset={SPACING.md}>
         {starters.map(([name, hint]) => (
           <LedgerRow
             key={name}

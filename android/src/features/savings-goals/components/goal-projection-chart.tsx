@@ -19,8 +19,6 @@ import { SPACING } from "@/core/ui/theme";
 import { projectionYDomain, type ProjectionSeries } from "../projection-series";
 
 const CHART_HEIGHT = 180;
-/** The simulator's chart sits under a banner and above the controls: shorter. */
-const SIMULATION_CHART_HEIGHT = 110;
 const LINE_WIDTH = 4;
 const RULE_WIDTH = 1;
 /** Round dots: a dash one unit long drawn with round caps, as on the home chart. */
@@ -31,11 +29,6 @@ const PROJECTION_GAP = 9;
 interface GoalProjectionChartProps {
   series: ProjectionSeries;
   currency: SupportedCurrency;
-  /**
-   * `simulation` is the plan being tried: one green line, and the legend names
-   * only the target rule. `trajectory` is the goal's own: saved and projected.
-   */
-  variant?: "trajectory" | "simulation";
 }
 
 /**
@@ -49,7 +42,6 @@ interface GoalProjectionChartProps {
 export function GoalProjectionChart({
   series,
   currency,
-  variant = "trajectory",
 }: GoalProjectionChartProps) {
   const theme = useTheme();
   const { locale, t } = useTranslation();
@@ -76,12 +68,7 @@ export function GoalProjectionChart({
 
   return (
     <View style={styles.chart} accessible accessibilityLabel={summary}>
-      <View
-        style={{
-          height:
-            variant === "simulation" ? SIMULATION_CHART_HEIGHT : CHART_HEIGHT,
-        }}
-      >
+      <View style={{ height: CHART_HEIGHT }}>
         <CartesianChart
           data={series.points}
           xKey="index"
@@ -111,9 +98,7 @@ export function GoalProjectionChart({
 
               <Line
                 points={points.confirmed}
-                color={
-                  variant === "simulation" ? theme.colors.primary : hero.ink
-                }
+                color={hero.ink}
                 strokeWidth={LINE_WIDTH}
                 curveType="monotoneX"
                 connectMissingData={false}
@@ -147,15 +132,8 @@ export function GoalProjectionChart({
       </View>
 
       <View style={styles.legend}>
-        {variant === "trajectory" && (
-          <>
-            <LegendEntry color={hero.ink} label={t("goals.progress.saved")} />
-            <LegendEntry
-              color={v2.ink3}
-              label={t("goals.progress.projection")}
-            />
-          </>
-        )}
+        <LegendEntry color={hero.ink} label={t("goals.progress.saved")} />
+        <LegendEntry color={v2.ink3} label={t("goals.progress.projection")} />
         {series.target !== null && (
           <LegendEntry
             color={v2.line2}
