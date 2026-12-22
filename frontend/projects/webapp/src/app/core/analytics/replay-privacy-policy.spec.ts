@@ -45,22 +45,22 @@ const PUBLIC_VALUES: Record<string, string> = {
     'translation',
   'feature/budget-templates/details/template-detail.ts netBalanceLabel':
     'translation',
-  'feature/budget-templates/list/template-list-page.ts title': 'route title',
   'feature/budget-templates/list/template-list-page.ts title.currentTitle':
     'route title',
   'feature/budget/budget-details/budget-details-page.html displayName':
     'month and year',
-  'feature/budget/budget-details/components/budget-grid/budget-grid-mobile-card.ts progressMessage':
+  'feature/budget/budget-details/components/budget-grid/budget-grid-mobile-card.ts progressMessage.params':
     'percentage; its amount branch is masked',
-  'feature/budget/budget-details/components/budget-items-container.ts total':
+  'feature/budget/budget-details/components/budget-items-container.ts store.totalItemsCount.total':
     'count',
   'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts failure.message':
     'localized API error',
-  'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts message':
-    'localized API error',
+  'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts error.key.message':
+    'translation of an error code',
+  'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts error.params.message':
+    'fixed maximum of operations',
   'feature/budget/budget-details/ui/linked-deletion-choice-dialog.ts data.title':
     'translation',
-  'feature/budget/budget-list/budget-list-page.ts titleDisplay': 'route title',
   'feature/budget/budget-list/budget-list-page.ts titleDisplay.currentTitle':
     'route title',
   'feature/budget/budget-list/plan-budgets/plan-budgets-dialog.ts message':
@@ -70,28 +70,36 @@ const PUBLIC_VALUES: Record<string, string> = {
   'feature/complete-profile/complete-profile-page.ts total': 'number of steps',
   'feature/current-month/components/add-transaction-form.ts amount':
     'fixed quick amounts, the same for everyone',
-  'feature/current-month/components/dashboard-recent-transactions.ts total':
+  'feature/current-month/components/dashboard-recent-transactions.ts totalCount.total':
     'count',
-  'feature/current-month/components/dashboard-savings-summary.ts total':
+  'feature/current-month/components/dashboard-savings-summary.ts totalCount.total':
     'count',
-  'feature/current-month/components/dashboard-unchecked-forecasts.ts total':
+  'feature/current-month/components/dashboard-unchecked-forecasts.ts totalCount.total':
     'count',
   'feature/maintenance/maintenance-page.ts statusMessage': 'translation',
   'feature/net-worth/components/asset-form-dialog.ts name':
     'suggestion from the built-in catalog',
-  'feature/net-worth/components/net-worth-intro-dialog.ts pulpe-amount':
+  'feature/net-worth/components/net-worth-intro-dialog.ts line.value.amount':
+    'sample figures of the guide',
+  'feature/net-worth/components/net-worth-intro-dialog.ts sample.debt.amount':
+    'sample figures of the guide',
+  'feature/net-worth/components/net-worth-intro-dialog.ts totals.gross':
+    'sample figures of the guide',
+  'feature/net-worth/components/net-worth-intro-dialog.ts totals.net':
     'sample figures of the guide',
   'feature/net-worth/components/net-worth-update-scene.ts amountOnly':
     'sample figures of the guide',
-  'feature/net-worth/components/net-worth-update-scene.ts pulpe-amount':
+  'feature/net-worth/components/net-worth-update-scene.ts account.after.amount':
     'sample figures of the guide',
-  'feature/net-worth/net-worth-page.ts title': 'route title',
+  'feature/net-worth/components/net-worth-update-scene.ts account.before.amount':
+    'sample figures of the guide',
+  'feature/net-worth/components/net-worth-update-scene.ts sample.savingsLine.amount':
+    'sample figures of the guide',
   'feature/net-worth/net-worth-page.ts title.currentTitle': 'route title',
   'feature/savings-goals/detail/components/goal-generation-stop-dialog.ts messageParams':
     'count and month',
   'feature/savings-goals/detail/savings-goal-detail-page.ts verdict':
     'sentence with a month, no amount',
-  'feature/savings-goals/list/savings-goals-list-page.ts title': 'route title',
   'feature/savings-goals/list/savings-goals-list-page.ts title.currentTitle':
     'route title',
   'feature/settings/connections/connection-setup.ts c.name':
@@ -100,15 +108,14 @@ const PUBLIC_VALUES: Record<string, string> = {
     'name of an AI app from the built-in list',
   'feature/settings/connections/ui/connection-card.ts connection.clientName':
     'name of the connected app',
-  'pattern/movement-effect/movement-effect-block.ts verdict':
-    'icon name; its amounts are masked',
+  'pattern/movement-effect/movement-effect-block.ts verdict.icon': 'icon name',
   'pattern/reconcile-accounts/reconcile-add-account-sheet.ts option.title':
     'translation',
   'pattern/reconcile-accounts/reconcile-compare-step.ts sentence':
     'words around a masked amount',
   'pattern/reconcile-accounts/reconcile-compare-step.ts view.gap':
     'sample figures, only the sign is read',
-  'pattern/reconcile-accounts/reconcile-guide-scenes.ts amount':
+  'pattern/reconcile-accounts/reconcile-guide-scenes.ts sample.restaurant.amount':
     'sample figures of the guide',
   'pattern/reconcile-accounts/reconcile-guide-scenes.ts money':
     'sample figures of the guide',
@@ -171,51 +178,54 @@ interface Component {
   readonly selector: string | undefined;
   readonly inputs: ReadonlySet<string>;
   readonly nodes: readonly TemplateNode[];
+  readonly errors: readonly string[];
 }
 
-/** Names whose value is displayed: a condition or a `length` displays nothing. */
-class DisplayedNames extends RecursiveAstVisitor {
-  readonly names: string[] = [];
+/**
+ * Full path of every value that is displayed (`verdict.figures.before`), so an
+ * exception excuses one value and not its neighbours. A condition or a `length`
+ * displays nothing.
+ */
+class DisplayedPaths extends RecursiveAstVisitor {
+  readonly paths: string[] = [];
 
   static of(ast: AST): string[] {
-    const visitor = new DisplayedNames();
+    const visitor = new DisplayedPaths();
     visitor.visit(ast);
-    return visitor.names;
+    return visitor.paths;
+  }
+
+  /** Says what a neutral value becomes: `left | appCurrency` is `left.amount`. */
+  static as(role: string, ast: AST): string[] {
+    const paths = DisplayedPaths.of(ast);
+    if (paths.length === 0) return [role];
+    return paths.map((path) => (isPrivate(path) ? path : `${path}.${role}`));
   }
 
   override visitPropertyRead(ast: PropertyRead, context: unknown): void {
-    this.#read(ast);
-    if (ast.name !== 'length') super.visitPropertyRead(ast, context);
+    this.#read(ast, context);
   }
 
   override visitSafePropertyRead(
     ast: SafePropertyRead,
     context: unknown,
   ): void {
-    this.#read(ast);
-    if (ast.name !== 'length') super.visitSafePropertyRead(ast, context);
+    this.#read(ast, context);
   }
 
   // `{ amount: goalText() }`: the parameter says what the neutral name hides.
-  override visitLiteralMap(ast: LiteralMap, context: unknown): void {
-    for (const key of ast.keys) {
-      if ('key' in key) this.names.push(key.key);
-    }
-    super.visitLiteralMap(ast, context);
-  }
-
-  /** Keeps the owner, so `suggestion.name` never excuses `transaction.name`. */
-  #read({ name, receiver }: PropertyRead | SafePropertyRead): void {
-    if (name === 'length') return;
-    const owner = receiver instanceof Call ? receiver.receiver : receiver;
-    const isOwned =
-      owner instanceof PropertyRead || owner instanceof SafePropertyRead;
-    this.names.push(isOwned ? `${owner.name}.${name}` : name);
+  override visitLiteralMap(ast: LiteralMap): void {
+    ast.keys.forEach((key, index) => {
+      const value = ast.values[index];
+      if ('key' in key) this.paths.push(...DisplayedPaths.as(key.key, value));
+      else this.visit(value);
+    });
   }
 
   override visitPipe(ast: BindingPipe, context: unknown): void {
-    if (ast.name === 'appCurrency') this.names.push('amount');
-    super.visitPipe(ast, context);
+    if (ast.name !== 'appCurrency') return super.visitPipe(ast, context);
+    this.paths.push(...DisplayedPaths.as('amount', ast.exp));
+    this.visitAll(ast.args, context);
   }
 
   override visitConditional(ast: Conditional, context: unknown): void {
@@ -228,18 +238,36 @@ class DisplayedNames extends RecursiveAstVisitor {
     if (ast.operation !== '&&') this.visit(ast.left, context);
     this.visit(ast.right, context);
   }
+
+  #read(ast: PropertyRead | SafePropertyRead, context: unknown): void {
+    if (ast.name === 'length') return;
+    const path = [ast.name];
+    let owner: AST = ast.receiver;
+    for (;;) {
+      if (owner instanceof PropertyRead || owner instanceof SafePropertyRead) {
+        path.unshift(owner.name);
+        owner = owner.receiver;
+      } else if (owner instanceof Call) {
+        this.visitAll(owner.args, context);
+        owner = owner.receiver;
+      } else break;
+    }
+    this.paths.push(path.join('.'));
+    this.visit(owner, context);
+  }
 }
 
 const words = (name: string) =>
   name.split(/(?=[A-Z])/).map((word) => word.toLowerCase());
-const isPrivate = (path: string) => {
-  const name = words(path.split('.').at(-1)!);
+const isPrivateName = (segment: string) => {
+  const name = words(segment);
   if (AMOUNT_WORDS.test(name.at(-1)!)) return !/^(has|is)$/.test(name[0]);
   return (
     name.some((word) => PRIVATE_WORDS.test(word)) &&
     !name.some((word) => PUBLIC_WORDS.test(word))
   );
 };
+const isPrivate = (path: string) => path.split('.').some(isPrivateName);
 const isCarrier = (name: string) => CARRIER_WORDS.test(words(name).at(-1)!);
 const isMaskedElement = (node: TemplateNode) =>
   (node.attributes ?? []).some(
@@ -276,15 +304,20 @@ function parseComponents(): Component[] {
       : [...source.matchAll(/\btemplate:\s*(?:`([^`]*)`|'([^']*)')/g)].map(
           (match) => match[1] ?? match[2],
         );
-    return templates.map((template) => ({
-      path,
-      selector: /selector: '([^']+)'/.exec(source)?.[1],
-      inputs: new Set(
-        [...source.matchAll(/(\w+) = input[.<(]/g)].map((match) => match[1]),
-      ),
-      nodes: parseTemplate(template, path, { preserveWhitespaces: false })
-        .nodes as unknown as TemplateNode[],
-    }));
+    return templates.map((template) => {
+      const { nodes, errors } = parseTemplate(template, path, {
+        preserveWhitespaces: false,
+      });
+      return {
+        path,
+        selector: /selector: '([^']+)'/.exec(source)?.[1],
+        inputs: new Set(
+          [...source.matchAll(/(\w+) = input[.<(]/g)].map((match) => match[1]),
+        ),
+        nodes: nodes as unknown as TemplateNode[],
+        errors: (errors ?? []).map(({ msg }) => `${path} ${msg}`),
+      };
+    });
   });
 }
 
@@ -295,15 +328,18 @@ function findRecordedPrivateValues(components: Component[]): Set<string> {
   const displayedInputs = new Map<string, Set<string>>();
 
   const report = (component: Component, ast: AST) => {
-    for (const name of DisplayedNames.of(ast)) {
-      if (component.inputs.has(name) && isCarrier(name)) {
+    for (const path of DisplayedPaths.of(ast)) {
+      const [root, ...rest] = path.split('.');
+      const isCarried = component.inputs.has(root) && isCarrier(root);
+      if (isCarried) {
         const selector = component.selector ?? '';
         displayedInputs.set(
           selector,
-          (displayedInputs.get(selector) ?? new Set()).add(name),
+          (displayedInputs.get(selector) ?? new Set()).add(root),
         );
-      } else if (isPrivate(name)) {
-        findings.add(`${component.path} ${name}`);
+      }
+      if (isPrivate(isCarried ? rest.join('.') : path)) {
+        findings.add(`${component.path} ${path}`);
       }
     }
   };
@@ -322,8 +358,19 @@ function findRecordedPrivateValues(components: Component[]): Set<string> {
 
   const reportNode = (component: Component, node: TemplateNode): void => {
     if (node.value?.ast && !node.name) report(component, node.value);
-    if (node.name === 'pulpe-amount') {
-      findings.add(`${component.path} pulpe-amount`);
+    for (const { name, value } of node.inputs ?? []) {
+      if (node.name !== 'pulpe-amount' || name !== 'value') continue;
+      for (const path of DisplayedPaths.as('amount', value)) {
+        findings.add(`${component.path} ${path}`);
+      }
+    }
+    // `maskAllInputs` leaves the name of the chosen file readable.
+    if (
+      node.attributes?.some(
+        ({ name, value }) => name === 'type' && value === 'file',
+      )
+    ) {
+      findings.add(`${component.path} file field`);
     }
     // The closed select repeats the text of its option, without its mask.
     if (
@@ -336,9 +383,10 @@ function findRecordedPrivateValues(components: Component[]): Set<string> {
     for (const input of node.inputs ?? []) {
       const isRecordedAttribute =
         (input.type === ATTRIBUTE_BINDING ||
-          REFLECTED_PROPERTIES.test(input.name)) &&
-        !REPLAY_MASKED_ATTRIBUTES.has(input.name) &&
-        !node.name?.includes('-');
+          // On a component, the same name is an input, not an attribute.
+          (REFLECTED_PROPERTIES.test(input.name) &&
+            !node.name?.includes('-'))) &&
+        !REPLAY_MASKED_ATTRIBUTES.has(input.name);
       const isDisplayedByChild = displayedInputs
         .get(node.name ?? '')
         ?.has(input.name);
@@ -380,6 +428,10 @@ function findRecordedSnackbars(): Set<string> {
 describe('replay privacy policy', () => {
   const components = parseComponents();
   const recorded = findRecordedPrivateValues(components);
+
+  it('should read every template', () => {
+    expect(components.flatMap(({ errors }) => errors)).toEqual([]);
+  });
 
   it('should mask every amount and user text that a template displays', () => {
     expect([...recorded].filter((value) => !(value in PUBLIC_VALUES))).toEqual(

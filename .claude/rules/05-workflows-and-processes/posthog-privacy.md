@@ -35,6 +35,7 @@ so the accessible text stays complete: never remove an amount from an `aria-labe
 | Attribute | `aria-label`, `title`, `alt`, `aria-value*`, `data-testid` | Emptied by `maskAttributeFn`. A new attribute that carries a name or an amount joins `REPLAY_MASKED_ATTRIBUTES` |
 | Tooltip, live announcement, page title | `matTooltip`, `LiveAnnouncer`, `Title` | `blockSelector` |
 | Trigger of a `mat-select` | the text of the chosen option | A `<mat-select-trigger>` with a masked `<span>`, on top of the span in the option |
+| File field | `<input type="file">`, even hidden: its value holds the name of the chosen file | `ph-no-capture` on the field, since `maskAllInputs` leaves it readable |
 | Snackbar | `snackBar.open(message)` | `panelClass: 'ph-no-capture'` when the message holds an amount or a name |
 | Console | `console.log(...)` | `logs.beforeSend` drops everything: the PostHog project setting can start console capture whatever the client asks, and these records skip `before_send` |
 
@@ -105,8 +106,9 @@ For `mat-form-field` (amount inputs), the `ph-no-capture` class blurs the value 
 
 - `core/analytics/replay-privacy-policy.spec.ts` reads every template and every `snackBar.open` call. It
   fails when an amount or a user text is displayed outside a mask, bound to an attribute that replay
-  records, or repeated by a `mat-select` without a trigger. A false positive goes to `PUBLIC_VALUES` or
-  `PUBLIC_SNACKBARS` with its reason.
+  records, or repeated by a `mat-select` without a trigger, and when a file field has no mask. A false
+  positive goes to `PUBLIC_VALUES` or `PUBLIC_SNACKBARS` with its reason, under the full path of the
+  value (`verdict.icon`), so it never excuses its neighbours.
 - It judges by the name of the value (`amount`, `name`, `description`…). These still need a human eye: a
   private value behind a neutral name (`row.label`), a message built in a variable before the snackbar
   call, and text written from TypeScript (`setAttribute`, `Title`).

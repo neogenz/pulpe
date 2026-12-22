@@ -256,6 +256,54 @@ describe('PostHog SDK replay contract', () => {
     expect(snapshots.join()).not.toContain(PRIVATE_SENTINEL);
   });
 
+  it('should keep the name of a chosen file out of a real recording only when its field is masked', () => {
+    const snapshots: string[] = [];
+    fixture = document.createElement('section');
+    const chooseFile = (path: string, className: string) => {
+      const field = document.createElement('input');
+      field.type = 'file';
+      field.className = className;
+      fixture?.append(field);
+      return () => {
+        Object.defineProperty(field, 'value', { value: path });
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+    };
+    const choices = [
+      chooseFile('C:\\fakepath\\unmasked-field.xml', 'hidden'),
+      chooseFile(
+        `C:\\fakepath\\${PRIVATE_SENTINEL}.xml`,
+        'ph-no-capture hidden',
+      ),
+    ];
+    document.body.append(fixture);
+    emulateRemoteConfig({});
+
+    posthog = new PostHog();
+    posthog.init(POSTHOG_TOKEN, {
+      api_host: 'https://posthog.invalid',
+      persistence: 'memory',
+      capture_pageview: false,
+      autocapture: false,
+      ...POSTHOG_PRIVACY_CONFIG,
+      session_recording: {
+        ...POSTHOG_PRIVACY_CONFIG.session_recording,
+        compress_events: false,
+      },
+      before_send: (event) => {
+        if (event?.event === '$snapshot') snapshots.push(JSON.stringify(event));
+        return null;
+      },
+    });
+    posthog.startSessionRecording(true);
+    for (const choose of choices) choose();
+    posthog.stopSessionRecording();
+
+    // `maskAllInputs` leaves file fields readable: without the class, the name is sent.
+    expect(snapshots.join()).toContain('unmasked-field.xml');
+    expect(snapshots.join()).not.toContain(PRIVATE_SENTINEL);
+  });
+
   it('should drop console logs even when the project settings capture them', () => {
     const captured: string[] = [];
     const sent: string[] = [];

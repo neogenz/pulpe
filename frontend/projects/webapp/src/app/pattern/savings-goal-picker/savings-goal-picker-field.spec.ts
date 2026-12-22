@@ -288,6 +288,12 @@ describe('SavingsGoalPickerField', () => {
       TestBed.flushEffects();
 
       expect(emitted).not.toHaveBeenCalled();
+      const closedField = fixture.nativeElement.querySelector(
+        '.mat-mdc-select-value',
+      ) as HTMLElement;
+      expect(closedField.textContent?.trim()).toBe(
+        `${goal.name} Échéance dépassée · juin 2026`,
+      );
     });
 
     it('keeps that same deadline in horizon once the pay day moves it forward', async () => {

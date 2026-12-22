@@ -257,9 +257,17 @@ import { dateFnsLocaleFor } from '@core/locale';
           (selectionChange)="onSelectionChange($event.value)"
           data-testid="savings-goal-picker-select"
         >
-          <mat-select-trigger class="ph-no-capture amounts-visible">{{
-            selectedGoalName()
-          }}</mat-select-trigger>
+          <mat-select-trigger>
+            <span class="ph-no-capture amounts-visible">{{
+              selectedGoalName()
+            }}</span>
+            @if (selectedDeadlineLabel(); as deadline) {
+              {{
+                'savingsGoals.pickerOutsideHorizon'
+                  | transloco: { month: deadline }
+              }}
+            }
+          </mat-select-trigger>
           <mat-option [value]="null">{{
             'savingsGoals.pickerNone' | transloco
           }}</mat-option>
@@ -484,6 +492,12 @@ export class SavingsGoalPickerField {
       };
     });
   });
+
+  protected readonly selectedDeadlineLabel = computed(
+    () =>
+      this.goalOptions().find((option) => option.id === this.value())
+        ?.deadlineLabel,
+  );
 
   /**
    * Set once the user picks in THIS picker, as opposed to the link the caller
