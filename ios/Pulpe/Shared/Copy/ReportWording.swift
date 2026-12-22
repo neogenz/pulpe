@@ -11,10 +11,11 @@ enum ReportWording {
         return elides(name) ? AppLocale.string("Report d'\(name)") : AppLocale.string("Report de \(name)")
     }
 
-    /// Whether French writes « d' » rather than « de » before this word.
+    /// Whether French writes « d' » rather than « de » before this word. No « h » nor « y »: a goal
+    /// can be called « Hollande » or « Yoga », and no month starts with either.
     static func elides(_ word: String) -> Bool {
         guard let first = word.lowercased().first else { return false }
-        return "aeiouyàâäéèêëîïôöûüh".contains(first)
+        return "aeiouàâäéèêëîïôöûüœ".contains(first)
     }
 }
 

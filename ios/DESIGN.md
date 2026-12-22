@@ -387,7 +387,7 @@ The Budget Detail filter rail uses `PulpeChip` (`ios/Pulpe/Shared/Components/Pul
 - **`PulpeChip.Style.semantic(_:)`:** **the default for any state or informational chip.** One semantic color carries both the wash (`Opacity.badgeBackground`) and the ink. Savings green (`financialSavings`) covers the whole savings-and-planning family — the goal status badge, the "Objectif : X" link on a saving prévision, and the "Lissé" / "Dépense lissée" chips. A trailing chevron takes no color of its own so it inherits the chip's ink.
 - **`PulpeChip.Style.tinted(surface:foreground:)`:** explicit fill + ink pair, no border. Reserved for the cases `.semantic` can't express, where wash and ink are deliberately different colors: the dashboard hero (`HomeHeroCard`) and the paused savings goal (neutral wash, readable secondary ink). The chosen pair must separate from the actual backdrop.
 - **`PulpeChip.Size.standard` / `.prominent`:** both 36pt visual (`FrameHeight.chip`), 44pt hit area padded out and back in; `.prominent` only widens the horizontal padding.
-- **`FactChip`:** the small read-only chip that states a fact on a row (« Par défaut », « Hors total », « Découvert »). `.neutral` by default, `.accent` for what the app picks by itself, `.over` for money past its limit. It never takes a tap; anything tappable is a `PulpeChip`.
+- **`FactChip`:** the small read-only chip that states a fact on a row (« Par défaut », « Hors total », « Découvert »). `.neutral` by default, `.accent` for what the app picks by itself, `.over` for money past its limit. It reads as a fact, never as a control; anything that looks tappable is a `PulpeChip`. One case answers a tap: an account's « Par défaut », which explains what the default account does.
 - **No `.compact`:** Pulpe pillar `Légèreté` excludes tight density.
 - **Disabled state:** `opacity(DesignTokens.Opacity.disabled)`, no tap, no haptic. Used on filter pills with count = 0 (except `.all`).
 
@@ -452,7 +452,7 @@ families around them.
 
 - **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal, `SheetForm.topInset` (10pt) top and `SheetForm.blockSpacing` (18pt) between blocks, `padding.xl` bottom; form rows are 52pt (`ListRow.formRowHeight`). Auto-focuses the first field after 200ms. Always declared with `.standardSheetPresentation()`.
 - **Detents:** Default `[.large]`; explicit `[.medium, .large]` only when partial-detent Liquid Glass is desired. A short form over its page (adding a line during onboarding) takes `SheetForm.shortHeight`, and `[.large]` at accessibility sizes.
-- **Keyboard:** the field being typed into and its message stay whole above the pinned button: `keepsFocusedFieldVisible`, already in `SheetFormContainer`; a form with its own `ScrollView` adds it and tags each field `.id(field)`.
+- **Keyboard:** the field being typed into and its message stay whole above the pinned button: `keepsFocusedFieldVisible`, already in `SheetFormContainer`, added by a form with its own `ScrollView`. It only finds a field tagged `.id(field)`: a form that pins its button (`pulpeStickyBottomCTA`) tags its fields.
 
 ### Navigation
 

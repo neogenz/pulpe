@@ -37,8 +37,8 @@ final class ReconcileResumeAfterLockUITests: XCTestCase {
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), app.debugDescription)
         unlock.tap()
 
-        let restored = app.textFields.matching(NSPredicate(format: "label == 'Solde du compte 1' AND value == '4321'"))
-            .firstMatch
+        let typed = NSPredicate(format: "label == 'Solde du compte 1' AND value == '4\u{2019}321'")
+        let restored = app.textFields.matching(typed).firstMatch
         XCTAssertTrue(restored.waitForExistence(timeout: 15), "No comparison after the PIN\n\(app.debugDescription)")
     }
 }

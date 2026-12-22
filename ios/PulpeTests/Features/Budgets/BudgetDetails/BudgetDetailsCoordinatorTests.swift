@@ -344,7 +344,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.softDeleteTransaction(tx1, ctx))
         #expect(toastManager.currentToast?.detail == "First")
         await coord.dispatch(.softDeleteTransaction(tx2, ctx))
-        #expect(toastManager.currentToast?.detail == "Second")
+        #expect(toastManager.currentToast?.detail == "Dernière : Second")
 
         toastManager.executeUndo()
         try? await Task.sleep(for: .milliseconds(150))

@@ -4899,6 +4899,35 @@
         }
       }
     },
+    "%@, %@, retrait réalisé" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, retrait réalisé"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, withdrawal made"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, Entnahme erfolgt"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, prelievo effettuato"
+          }
+        }
+      }
+    },
     "%@, %@, retrait réalisé %@" : {
       "localizations" : {
         "de" : {
@@ -52140,6 +52169,35 @@
         }
       }
     },
+    "Dernière : %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière : %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultima: %@"
+          }
+        }
+      }
+    },
     "Dernière : %@ · disponible inchangé" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52216,7 +52274,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeilen fügst du in der Web-App hinzu."
+            "value" : "Zeilen in der Web-App hinzufügen oder entfernen."
           }
         },
         "it" : {

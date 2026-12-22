@@ -30,6 +30,7 @@ struct VerifyRecoveryKeySheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             keyField
+            .id(FormField.recoveryKey)
             .onChange(of: recoveryKey) { _, newValue in
                 let stripped = String(
                     RecoveryKeyFormatter.strip(newValue)
@@ -73,6 +74,7 @@ struct VerifyRecoveryKeySheet: View {
                     .font(PulpeTypography.inputLabel)
                     .foregroundStyle(Color.textSecondary)
                 RecoveryKeyInputField(text: $recoveryKey, isFocused: $isKeyFocused, showsCounter: false)
+                    .focused($focusedField, equals: .recoveryKey)
                 Text("Tirets facultatifs. Elle sert seulement à cette vérification : je ne l'enregistre pas.")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.textSecondary)

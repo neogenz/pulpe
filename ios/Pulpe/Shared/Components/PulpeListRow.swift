@@ -32,31 +32,37 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        // At accessibility sizes one line left « Pas encore pointé dans ton budget » at « Pas e… ».
-        let lineLimit = dynamicTypeSize.isAccessibilitySize ? nil : 1
+        // At accessibility sizes one line left « Pas encore pointé dans ton budget » at « Pas e… »,
+        // and the amount beside the name cut both: it takes a line of its own.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
         return HStack(spacing: DesignTokens.Spacing.md) {
             leading
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                Text(title)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(lineLimit)
-                    .truncationMode(.tail)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(subtitleTint)
-                        .lineLimit(lineLimit)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                    Text(title)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(stacks ? nil : 1)
                         .truncationMode(.tail)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(subtitleTint)
+                            .lineLimit(stacks ? nil : 1)
+                            .truncationMode(.tail)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            trailing
-                .font(PulpeTypography.rowAmount)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
+                trailing
+                    .font(PulpeTypography.rowAmount)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+            }
 
             if showsChevron {
                 RowChevron()

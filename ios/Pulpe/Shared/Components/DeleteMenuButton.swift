@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// "Supprimer" menu entry, shared by the budget-line detail page
-/// (`BudgetLineDetailPage`), the movement sheet (`MovementSheet`)
-/// and the month menu (`DeleteMonthMenu`, which passes its own `title`).
+/// (`BudgetLineDetailPage`), the movement sheet (`MovementSheet`), the goal and account
+/// menus, and the month menu (`DeleteMonthMenu`, which passes its own `title`).
 ///
 /// `role: .destructive` reds the title only — the SF Symbol follows the ambient
 /// tint, which the enclosing menu's `pulpeMenuContent()` sets to the label

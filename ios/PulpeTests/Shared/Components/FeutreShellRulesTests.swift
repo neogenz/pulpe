@@ -10,14 +10,20 @@ struct FeutreShellRulesTests {
     }
 
     @Test("A form with a pinned button keeps the field being typed into whole above it", arguments: [
-        "Shared/Components/SheetFormContainer.swift",
+        "Features/Onboarding/Steps/AddCustomExpenseSheet.swift",
         "Shared/Components/FeedbackSheet.swift",
         "Features/Account/ChangePasswordSheet.swift",
+        "Features/Account/VerifyRecoveryKeySheet.swift",
         "Features/Auth/ResetPasswordFlowView.swift",
         "Features/Auth/LoginView.swift",
     ])
     func formsKeepTheFocusedFieldVisible(path: String) throws {
-        #expect(try Self.source(path).contains(".keepsFocusedFieldVisible("))
+        let source = try Self.source(path)
+        let shell = try Self.source("Shared/Components/SheetFormContainer.swift")
+        #expect(shell.contains(".keepsFocusedFieldVisible("))
+        #expect(source.contains(".keepsFocusedFieldVisible(") || source.contains("SheetFormContainer("))
+        // The rule scrolls to a tag: without one it does nothing.
+        #expect(source.firstMatch(of: /\.id\((Form|AmountDescription)?Field\./) != nil)
     }
 
     @Test("Every lifted white surface has its light hairline in dark mode, where the shadow shows nothing", arguments: [

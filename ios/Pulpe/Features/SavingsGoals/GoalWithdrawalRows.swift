@@ -5,6 +5,7 @@ import SwiftUI
 /// do the separating.
 struct GoalPlannedWithdrawalRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.amountsHidden) private var amountsHidden
 
     let item: GoalWithdrawals.PlannedItem
     let currency: SupportedCurrency
@@ -24,12 +25,12 @@ struct GoalPlannedWithdrawalRow: View {
             .frame(minHeight: DesignTokens.TapTarget.minimum)
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.accessibilityLabel(currency: currency))
+            .accessibilityLabel(item.accessibilityLabel(currency: currency, amountsHidden: amountsHidden))
             .accessibilityHint(item.accessibilityHint ?? "")
         } else {
             plannedRowContent(item)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(item.accessibilityLabel(currency: currency))
+                .accessibilityLabel(item.accessibilityLabel(currency: currency, amountsHidden: amountsHidden))
         }
     }
 
@@ -104,6 +105,8 @@ struct GoalPlannedWithdrawalRow: View {
 }
 
 struct GoalRealizedWithdrawalRow: View {
+    @Environment(\.amountsHidden) private var amountsHidden
+
     let withdrawal: SavingsGoalWithdrawal
     let currency: SupportedCurrency
     let onOpenBudget: (String) -> Void
@@ -121,7 +124,9 @@ struct GoalRealizedWithdrawalRow: View {
         .plainPressedButtonStyle()
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
+        .accessibilityLabel(Self.accessibilityLabel(
+            for: withdrawal, status: status, currency: currency, amountsHidden: amountsHidden
+        ))
         .accessibilityHint("Ouvre le budget")
     }
 
@@ -130,7 +135,10 @@ struct GoalRealizedWithdrawalRow: View {
             + (withdrawal.checkedAt == nil ? AppLocale.string("À pointer") : AppLocale.string("Pointé"))
     }
 
-    private var accessibilityLabel: String {
+    static func accessibilityLabel(
+        for withdrawal: SavingsGoalWithdrawal, status: String, currency: SupportedCurrency, amountsHidden: Bool
+    ) -> String {
+        guard !amountsHidden else { return AppLocale.string("\(withdrawal.name), \(status), retrait réalisé") }
         let amount = withdrawal.amount.asCurrency(currency)
         return AppLocale.string("\(withdrawal.name), \(status), retrait réalisé \(amount)")
     }

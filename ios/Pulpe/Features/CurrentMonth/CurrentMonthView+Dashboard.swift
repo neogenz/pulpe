@@ -103,7 +103,7 @@ extension CurrentMonthView {
                 .staggeredEntrance(isVisible: hasAppeared, index: 1)
             }
 
-            // Before the first movement, « Pour commencer » says it all: an empty block adds nothing.
+            // The first-day board (V2 `Accueil-debut`) has no block here: an empty one adds nothing.
             if !store.transactions.isEmpty {
                 RecentMovementsSection(
                     transactions: store.transactions,

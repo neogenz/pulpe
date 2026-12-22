@@ -13,6 +13,8 @@ struct SettingsRow: View {
     /// ↗ instead of the chevron: the line leaves the app.
     var isExternal = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             if let systemImage {
@@ -41,7 +43,8 @@ struct SettingsRow: View {
                 Text(value)
                     .font(PulpeTypography.rowTitleRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.trailing)
             }
             if isExternal {
                 Image(systemName: "arrow.up.right")
@@ -52,6 +55,8 @@ struct SettingsRow: View {
                 RowChevron()
             }
         }
+        // Only shows once the text outgrows the row's height, where it touched the card's edge.
+        .padding(.vertical, DesignTokens.Spacing.sm)
         .frame(minHeight: subtitle == nil ? DesignTokens.ListRow.formRowHeight : DesignTokens.ListRow.minHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

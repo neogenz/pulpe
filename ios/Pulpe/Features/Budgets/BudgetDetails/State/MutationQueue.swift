@@ -59,10 +59,14 @@ final class MutationQueue {
         let title = count == 1
             ? Self.deletionToastSingleTitle(for: last)
             : Self.deletionToastPluralTitle(count: count, pendingSoftDeletions: pendingSoftDeletions)
-        let detail = amountsHidden ? last.name : Self.deletionToastDetail(
-            name: last.name, isLastOfSeveral: count > 1,
-            before: remainingBefore ?? remaining, after: remaining, currency: presentationCurrency
-        )
+        let detail = if amountsHidden {
+            count > 1 ? AppLocale.string("Dernière : \(last.name)") : last.name
+        } else {
+            Self.deletionToastDetail(
+                name: last.name, isLastOfSeveral: count > 1,
+                before: remainingBefore ?? remaining, after: remaining, currency: presentationCurrency
+            )
+        }
         return (title: title, detail: detail)
     }
 

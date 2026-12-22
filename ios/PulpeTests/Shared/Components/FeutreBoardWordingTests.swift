@@ -161,6 +161,7 @@ struct FeutreBoardWordingTests {
             == "Retiré de Voyage au Japon : il y reste 2950.")
         #expect(ReportWording.goalWithdrawalNote(goal: "Appart", left: "10") == "Retiré d'Appart : il y reste 10.")
         #expect(ReportWording.goalWithdrawalNote(goal: "Voyage", left: nil) == "Retiré de Voyage.")
+        #expect(ReportWording.goalWithdrawalNote(goal: "Yoga", left: nil) == "Retiré de Yoga.")
     }
 
     @Test("A deletion says what it did to the disponible, never the amount removed")

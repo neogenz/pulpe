@@ -61,7 +61,9 @@ struct PreferencesView: View {
         guard let bounds = PayDayPeriod.bounds(payDay: userSettingsStore.payDayOfMonth) else {
             return AppLocale.string("Le mois suit le calendrier.")
         }
-        return AppLocale.string("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
+        let sentence = AppLocale.string("\(PayDayPeriod.monthName) court du \(bounds.start) au \(bounds.end).")
+        // « déc. » already ends the sentence.
+        return sentence.hasSuffix("..") ? String(sentence.dropLast()) : sentence
     }
 
     private var payDayLabel: String {

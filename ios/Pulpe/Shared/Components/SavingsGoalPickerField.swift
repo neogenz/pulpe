@@ -273,6 +273,8 @@ struct SavingsGoalPickerField: View {
 /// Presentation of the funded-goal choice. Owns its own fetch: the option list
 /// carries balances, which the goals cache does not.
 private struct SavingsGoalWithdrawalPicker: View {
+    @Environment(\.amountsHidden) private var amountsHidden
+
     @Binding var selection: String?
     let withdrawalAmount: Decimal?
     let refreshToken: Int
@@ -345,15 +347,20 @@ private struct SavingsGoalWithdrawalPicker: View {
             savingsGoalMenuLabel(
                 style: style,
                 title: state.selectedOption?.name ?? AppLocale.string("Objectif utilisé"),
-                value: state.selectedOption.map {
-                    AppLocale.string("\($0.availableAmount.asAmount(for: $0.currency)) épargnés")
-                } ?? AppLocale.string("Choisis un objectif"),
+                value: state.selectedOption.map(savedLabel) ?? AppLocale.string("Choisis un objectif"),
                 isPlaceholder: state.selectedOption == nil,
                 isValueSensitive: state.selectedOption != nil
             )
         }
         .accessibilityLabel("Objectif utilisé")
-        .accessibilityValue(state.selectedOption?.name ?? AppLocale.string("Aucun objectif choisi"))
+        .accessibilityValue(
+            state.selectedOption.map { amountsHidden ? $0.name : "\($0.name), \(savedLabel($0))" }
+                ?? AppLocale.string("Aucun objectif choisi")
+        )
+    }
+
+    private func savedLabel(_ option: SavingsGoalWithdrawalOption) -> String {
+        AppLocale.string("\(option.availableAmount.asAmount(for: option.currency)) épargnés")
     }
 
     @ViewBuilder

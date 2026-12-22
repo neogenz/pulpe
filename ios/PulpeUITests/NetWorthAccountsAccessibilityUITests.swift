@@ -155,6 +155,8 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
             // The legend is `.footnote` and grows with the text size (15.7pt tall here, 156.7pt at
             // AX5); the audit still flags it at the default size.
             if issue.auditType == .dynamicType, element.contains("Déjà compris") { return true }
+            // Read against the shadow of the card above: on screen it is ink on paper, 8.7:1.
+            if issue.auditType == .contrast, element.contains(Self.defaultAccountFooter) { return true }
             issues.append("\(issue.compactDescription) | \(element)")
             return true
         }

@@ -241,6 +241,7 @@ extension CurrencySettingView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isConverterExpanded ? AppLocale.string("ouvert") : AppLocale.string("fermé"))
         .accessibilityHint(
             isConverterExpanded
                 ? AppLocale.string("Appuie pour réduire") : AppLocale.string("Appuie pour développer")
