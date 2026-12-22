@@ -133,7 +133,12 @@ export default async function BudgetSuisseGuidePage() {
         Voici à quoi ces étapes ressemblent pour un revenu net de 5’000&nbsp;CHF
         par mois :
       </p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Exemple de budget"
+        tabIndex={0}
+      >
         <table>
           <caption className="sr-only">
             Exemple de budget pour un revenu net de 5’000&nbsp;CHF par mois

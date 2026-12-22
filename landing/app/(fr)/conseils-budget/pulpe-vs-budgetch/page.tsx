@@ -39,7 +39,7 @@ export default async function PulpeVsBudgetChPage() {
 
       <ComparisonTable
         caption="Pulpe comparée à BudgetCH"
-        headers={["", "Pulpe", "BudgetCH"]}
+        headers={["Critère", "Pulpe", "BudgetCH"]}
         rows={[
           ["Prix", "Gratuit, sans plafond", "Gratuit (associatif)"],
           ["Éditeur", "Projet solo, code public", "Budget-conseil Suisse"],

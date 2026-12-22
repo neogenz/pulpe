@@ -75,6 +75,9 @@ n.open=false;
 var summary=n.querySelector('summary');
 if(summary)summary.focus({preventScroll:true});
 });
+document.addEventListener('focusin',function(e){
+if(e.target.closest&&!e.target.closest('#${MOBILE_NAV_ID},#${MOBILE_NAV_PANEL_ID}'))close();
+});
 window.addEventListener('scroll',close,{passive:true});
 window.addEventListener('resize',function(){
 if(window.innerWidth>=${DESKTOP_BREAKPOINT_PX})close();

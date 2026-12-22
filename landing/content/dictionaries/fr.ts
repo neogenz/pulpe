@@ -148,7 +148,7 @@ const fr = {
     howItWorks: {
       heading: "Ton budget en trois étapes.",
       screenAlt:
-        "En décembre, il reste 1’289.50 CHF à dépenser et cinq opérations à pointer.",
+        "En décembre, il reste 4’870 CHF à dépenser et quinze opérations à pointer.",
       screenCaption: "Un autre budget sur iPhone",
       webScreenCaption: "Un autre budget, sur ordinateur et sur iPhone",
       webPhoneCaption: "Un autre budget dans l’app web",
@@ -469,7 +469,7 @@ const fr = {
   changelog: {
     metaTitle: "Nouveautés",
     metaDescription:
-      "Toutes les nouveautés et corrections de Pulpe. Suivez les mises à jour de l’app web, iOS et Android.",
+      "Toutes les nouveautés et corrections de Pulpe. Suis les mises à jour de l’app web, iOS et Android.",
     heading: "Nouveautés",
     intro: "Les dernières mises à jour de Pulpe.",
     // Le corps des notes de version reste en français dans les quatre langues :

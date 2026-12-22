@@ -11,9 +11,12 @@ const PLATFORM_STYLES: Record<string, { label: string; className: string }> = {
   web: { label: "Web", className: "bg-accent/10 text-accent" },
   ios: {
     label: "iOS",
-    className: "bg-[#007AFF]/10 text-[#007AFF] dark:text-[#4da3ff]",
+    className: "bg-[#007AFF]/10 text-[#0040DD] dark:text-[#4da3ff]",
   },
-  android: { label: "Android", className: "bg-[#34A853]/10 text-[#34A853]" },
+  android: {
+    label: "Android",
+    className: "bg-[#34A853]/10 text-[#137333] dark:text-[#34A853]",
+  },
 };
 
 const SECTION_KEYS = ["features", "fixes", "technical"] as const;
@@ -71,9 +74,15 @@ export function Changelog({
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
+      >
+        {dict.common.skipToContent}
+      </a>
       <Header dict={dict.header} locale={locale} />
 
-      <main className="pt-32 pb-16 md:pb-24">
+      <main id="main-content" tabIndex={-1} className="pt-32 pb-16 md:pb-24">
         <Container>
           <div className="max-w-4xl mx-auto">
             <header className="mb-16 md:mb-20">

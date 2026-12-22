@@ -18,7 +18,7 @@ const announcedIncreases = [
   {
     year: 2023,
     increase: "+6,6 %",
-    href: "https://www.bag.admin.ch/bag/fr/home/das-bag/aktuell/news/news-27-09-2022.html",
+    href: "https://www.admin.ch/fr/nsb?id=90514",
   },
   {
     year: 2024,
@@ -153,7 +153,12 @@ export default async function PrimesMaladieGuidePage() {
         mois.
       </p>
       <p>Les cinq dernières hausses annoncées par l’OFSP :</p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Hausse moyenne des primes"
+        tabIndex={0}
+      >
         <table>
           <caption className="sr-only">
             Hausse moyenne des primes annoncée par l’OFSP, de 2023 à 2027

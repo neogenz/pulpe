@@ -25,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       imageAlt: site.socialImageAlt,
       type: "website",
+      alternateLocale: ["fr_FR"],
     }),
   };
 }

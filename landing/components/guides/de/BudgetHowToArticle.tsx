@@ -119,7 +119,12 @@ export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
         endet als gedacht.
       </p>
       <p>So sehen die vier Schritte bei 5’000&nbsp;CHF netto im Monat aus:</p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="Beispielbudget"
+        tabIndex={0}
+      >
         <table>
           <caption className="sr-only">
             Beispielbudget für 5’000&nbsp;CHF netto im Monat

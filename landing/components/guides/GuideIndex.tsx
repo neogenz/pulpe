@@ -33,6 +33,7 @@ export async function guideIndexMetadata(
       description: copy.description,
       imageAlt: site.socialImageAlt,
       type: "website",
+      alternateLocale: [...(GUIDE_CHROMES[locale].alternateLocale ?? [])],
     }),
   };
 }
