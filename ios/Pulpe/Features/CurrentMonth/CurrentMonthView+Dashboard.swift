@@ -103,15 +103,18 @@ extension CurrentMonthView {
                 .staggeredEntrance(isVisible: hasAppeared, index: 1)
             }
 
-            RecentMovementsSection(
-                transactions: store.transactions,
-                budgetLines: store.budgetLines,
-                syncingTransactionIds: store.syncingTransactionIds,
-                onToggle: pointTransaction,
-                onEdit: editTransaction,
-                onViewAll: { appState.pushOnActiveStack(CurrentMonthDestination.movements) }
-            )
-            .staggeredEntrance(isVisible: hasAppeared, index: 2)
+            // Before the first movement, « Pour commencer » says it all: an empty block adds nothing.
+            if !store.transactions.isEmpty {
+                RecentMovementsSection(
+                    transactions: store.transactions,
+                    budgetLines: store.budgetLines,
+                    syncingTransactionIds: store.syncingTransactionIds,
+                    onToggle: pointTransaction,
+                    onEdit: editTransaction,
+                    onViewAll: { appState.pushOnActiveStack(CurrentMonthDestination.movements) }
+                )
+                .staggeredEntrance(isVisible: hasAppeared, index: 2)
+            }
         }
         // The cards' rail (V2 `.kb`): 16pt from the screen's edges, under a hero that spans it.
         .padding(.horizontal, DesignTokens.Spacing.lg)

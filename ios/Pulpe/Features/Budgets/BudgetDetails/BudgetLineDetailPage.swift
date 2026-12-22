@@ -161,12 +161,11 @@ struct BudgetLineDetailPage: View {
                 linkAccessibilityIdentifier: "budgetLineDetailPrimaryAction",
                 linkSystemImage: "plus"
             )
-            .padding(.horizontal, DesignTokens.Spacing.xs)
 
             MovementCard {
                 ForEach(Array(transactions.enumerated()), id: \.element.id) { index, transaction in
                     if index > 0 {
-                        Divider().overlay(Color.outlineVariant).padding(.leading, DesignTokens.ListRow.dividerInset)
+                        LedgerRowDivider()
                     }
                     movementRow(for: transaction)
                 }
@@ -207,7 +206,6 @@ private extension BudgetLineDetailPage {
         let isPostponeEligible = line.isPostponeEligible(hasAllocatedTransactions: hasMovements)
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             SectionHeader(title: AppLocale.string("Prévision"))
-                .padding(.horizontal, DesignTokens.Spacing.xs)
 
             VStack(spacing: DesignTokens.Spacing.none) {
                 actionRow(title: AppLocale.string("Modifier"), subtitle: Self.editSubtitle(for: line)) {
@@ -225,7 +223,7 @@ private extension BudgetLineDetailPage {
                     postponeRow(line: line)
                 }
                 FormRowDivider()
-                deleteRow(line: line)
+                deleteRow(line: line, hasMovements: hasMovements)
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .pulpeSurfaceCard()
@@ -256,7 +254,7 @@ private extension BudgetLineDetailPage {
             actionRow(title: AppLocale.string("Reporter au mois suivant"), subtitle: leaving) { pendingPostpone = line }
                 .accessibilityIdentifier("budgetLinePostponeRow")
         } else {
-            let missing = screenState.nextMonthLabel.map { AppLocale.string("Crée d'abord le budget de \($0)") }
+            let missing = screenState.nextMonthLabel.map(ReportWording.missingBudgetNote)
                 ?? AppLocale.string("Crée d'abord le budget du mois suivant")
             PulpeListRow(title: AppLocale.string("Reporter au mois suivant"), subtitle: missing, showsChevron: false) {
                 EmptyView()
@@ -272,7 +270,7 @@ private extension BudgetLineDetailPage {
         return AppLocale.string("Elle quitte \(Formatters.monthNameInText(for: month)) pour \(next)")
     }
 
-    func deleteRow(line: BudgetLine) -> some View {
+    func deleteRow(line: BudgetLine, hasMovements: Bool) -> some View {
         Button(role: .destructive) {
             // Linked line → explicit choice alert, not single-line delete (CA9).
             if line.savingsWithdrawalGroupId == nil {
@@ -285,9 +283,11 @@ private extension BudgetLineDetailPage {
                 Text("Supprimer la prévision")
                     .font(PulpeTypography.rowTitle)
                     .foregroundStyle(Color.destructivePrimary)
-                Text("Ses mouvements deviennent des imprévus")
-                    .font(PulpeTypography.captionRegular)
-                    .foregroundStyle(Color.textSecondary)
+                if hasMovements {
+                    Text("Ses mouvements deviennent des imprévus")
+                        .font(PulpeTypography.captionRegular)
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
             .padding(.vertical, DesignTokens.ListRow.verticalPadding)

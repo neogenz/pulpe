@@ -99,7 +99,7 @@ struct ToPointPage: View {
                 .foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     private var balanceFigure: some View {
@@ -247,11 +247,11 @@ struct ToPointPage: View {
             .frame(maxWidth: .infinity)
             .padding(DesignTokens.Spacing.xxl)
             .background(Color.sunk, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.surface))
-            .padding(.horizontal, DesignTokens.Spacing.xl)
+            .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     private var rowDivider: some View {
-        Divider().overlay(Color.outlineVariant).padding(.leading, DesignTokens.ListRow.dividerInset)
+        LedgerRowDivider()
     }
 
     private func section<Content: View>(
@@ -283,7 +283,7 @@ struct ToPointPage: View {
 
             MovementCard { content() }
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     // MARK: - Actions

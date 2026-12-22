@@ -16,7 +16,7 @@ private struct SensitiveAmountModifier: ViewModifier {
     func body(content: Content) -> some View {
         let hidden = amountsHidden && applies
         content
-            .blur(radius: hidden ? 8 : 0)
+            .blur(radius: hidden ? DesignTokens.Blur.sensitiveAmount : 0)
             .accessibilityHidden(hidden)
             .animation(.easeInOut(duration: DesignTokens.Animation.fast), value: hidden)
     }
@@ -451,16 +451,10 @@ private struct PulpeStickyBottomCTAModifier<CTA: View>: ViewModifier {
 
     private var stickyBottomCTAChrome: some View {
         cta()
-            .padding(.horizontal, DesignTokens.Spacing.lg)
+            // As wide as the cards above it, on the same paper: no rule cuts the sheet in two.
+            .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.vertical, DesignTokens.Spacing.md)
-            .background(alignment: .top) {
-                Rectangle()
-                    .fill(Color.appBackground)
-                    .ignoresSafeArea(edges: .bottom)
-                    .overlay(alignment: .top) {
-                        Divider()
-                    }
-            }
+            .background(Color.appBackground, ignoresSafeAreaEdges: .bottom)
     }
 }
 

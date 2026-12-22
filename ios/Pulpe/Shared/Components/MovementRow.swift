@@ -149,3 +149,13 @@ struct MovementCard<Content: View>: View {
             .pulpeSurfaceCard()
     }
 }
+
+/// Hairline between two rows of a `MovementCard`: from the name to the row's own right margin.
+struct LedgerRowDivider: View {
+    var body: some View {
+        Divider()
+            .overlay(Color.outlineVariant)
+            .padding(.leading, DesignTokens.ListRow.dividerInset)
+            .padding(.trailing, DesignTokens.Spacing.lg)
+    }
+}

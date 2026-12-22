@@ -271,6 +271,12 @@ enum DesignTokens {
         static let pressedScale: CGFloat = 0.92
     }
 
+    /// A form sheet's column (V2 `sheet-b`).
+    enum SheetForm {
+        static let topInset: CGFloat = 10
+        static let blockSpacing: CGFloat = 18
+    }
+
     // MARK: - Controls (V2)
 
     enum Control {
@@ -326,6 +332,8 @@ enum DesignTokens {
     // MARK: - Blur
 
     enum Blur {
+        /// A masked amount (V2 `Accueil-masque`): below 11pt the large figures still read.
+        static let sensitiveAmount: CGFloat = 11
         /// Height of the gradient fade at the top of scrollable content
         static let topFadeHeight: CGFloat = 60
         /// Height of the gradient fade at the bottom of scrollable content
@@ -433,6 +441,8 @@ enum DesignTokens {
         static let circularLineWidth: CGFloat = 6
         /// Hero card progress bar height (larger for visibility on colored backgrounds)
         static let heroHeight: CGFloat = 10
+        /// Narrowest part of a flush gauge the eye still catches.
+        static let minVisibleTip: CGFloat = 2
         /// Flow bar height — substantial enough to act as a card headline (Entrées/Sorties)
         static let flowBarHeight: CGFloat = 14
     }

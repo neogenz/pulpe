@@ -13,7 +13,7 @@ extension TemplateDetailsView {
                 lineSection(title: AppLocale.string("Épargne"), lines: viewModel.savingLines, kind: .saving)
                 ForEach(viewModel.separatedSections) { separatedSection($0) }
 
-                webBanner
+                webFootnote
                     .padding(.horizontal, DesignTokens.Spacing.lg)
                 deleteSection
                     .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -92,6 +92,7 @@ extension TemplateDetailsView {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
             }
+            .padding(.horizontal, DesignTokens.Spacing.xs)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             VStack(spacing: DesignTokens.Spacing.none) {
@@ -109,20 +110,30 @@ extension TemplateDetailsView {
         .accessibilityIdentifier("separatedTemplateSection-\(section.accountId)")
     }
 
-    // MARK: - Web banner and delete
+    // MARK: - Web footnote and delete
 
     /// Adding or removing a line stays on the web: the page says so where it matters.
-    private var webBanner: some View {
-        InfoBanner(style: .neutral, systemImage: "laptopcomputer") {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Ici tu modifies les lignes existantes. Pour en ajouter ou en retirer, passe par l'app web.")
-                Button("Ouvrir l'app web") { openURL(AppURLs.webappBudgetTemplates) }
-                    .textLinkButtonStyle()
-                    .font(PulpeTypography.labelLarge)
-                    .foregroundStyle(Color.pulpePrimary)
-                    .accessibilityIdentifier("templateOpenWebButton")
-            }
+    private var webFootnote: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xs))
+        return layout {
+            Text("Ajouter ou retirer une ligne se fait sur l'app web.")
+                .foregroundStyle(Color.textSecondary)
+                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            Button("Ouvrir") { openURL(AppURLs.webappBudgetTemplates) }
+                .textLinkButtonStyle()
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.pulpePrimary)
+                .fixedSize()
+                .expandedTapArea()
+                .accessibilityLabel(AppLocale.string("Ouvrir l'app web"))
+                .accessibilityIdentifier("templateOpenWebButton")
         }
+        .font(PulpeTypography.captionRegular)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 
     private var deleteSection: some View {

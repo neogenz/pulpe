@@ -135,6 +135,7 @@ final class ContextualCreationUITests: XCTestCase {
             app.debugDescription
         )
         XCTAssertFalse(app.descendants(matching: .any)["homeTodoDrift"].exists, app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["homeActivityCard"].exists, app.debugDescription)
 
         attachScreenshot("home-fresh-signup")
     }

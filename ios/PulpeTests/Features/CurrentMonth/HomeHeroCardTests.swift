@@ -99,6 +99,15 @@ struct HomeHeroCardTests {
         #expect(HomeHeroCard.chartYDomain(for: short).lowerBound < -40)
     }
 
+    /// Without its two figures the sentence only repeated the verdict above it.
+    @MainActor
+    @Test func rhythm_isSilentUnderThePrivacyMode() throws {
+        var drifting = trajectory(landing: [2_500, 2_400, 2_299], plannedOutflows: 9_000, totalDays: 31)
+        drifting.periodStart = try date(year: 2026, month: 12, day: 1)
+        #expect(HomeHeroCard.rhythmSentence(for: drifting, currency: .chf, amountsHidden: false) != nil)
+        #expect(HomeHeroCard.rhythmSentence(for: drifting, currency: .chf, amountsHidden: true) == nil)
+    }
+
     @MainActor
     @Test func chartDomain_leavesOutTheTrendOnTheLastDayWhereItIsNotDrawn() {
         // Last day: the plan kept 1 000, an expense still to come takes the landing to -4 000.

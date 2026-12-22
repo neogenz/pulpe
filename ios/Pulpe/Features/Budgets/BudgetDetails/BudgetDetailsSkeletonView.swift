@@ -91,7 +91,7 @@ struct BudgetDetailsSkeletonView: View {
             VStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(0..<3, id: \.self) { index in
                     if index > 0 {
-                        Divider().padding(.leading, DesignTokens.ListRow.dividerInset)
+                        LedgerRowDivider()
                     }
                     rowSkeleton
                 }

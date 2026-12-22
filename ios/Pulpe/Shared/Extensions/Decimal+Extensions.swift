@@ -53,12 +53,6 @@ extension Decimal {
         signedFormatted(absoluteValue.asAmount(for: currency), for: kind)
     }
 
-    /// Format as signed currency based on transaction kind — "+1'234.56 CHF" for income,
-    /// "-1 234,56 €" for expense/saving, locale-aware.
-    func asSignedCurrency(_ currency: SupportedCurrency, for kind: TransactionKind) -> String {
-        signedFormatted(absoluteValue.asCurrency(currency), for: kind)
-    }
-
     /// Format as signed CHF based on transaction kind — "+1'234.56 CHF" for income, "-1'234 CHF" for expense/saving
     func asSignedCHF(for kind: TransactionKind) -> String {
         signedFormatted(absoluteValue.asCHF, for: kind)
@@ -71,7 +65,6 @@ extension Decimal {
     }
 
     /// Format as arithmetic-signed currency — sign reflects the value's sign.
-    /// For transaction-kind signing, prefer `asSignedCurrency(_:for:)`.
     func asArithmeticSignedCurrency(_ currency: SupportedCurrency) -> String {
         "\(signPrefix)\(asCurrency(currency))"
     }

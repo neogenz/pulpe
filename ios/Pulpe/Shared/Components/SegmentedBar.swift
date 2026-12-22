@@ -74,7 +74,23 @@ struct SegmentedBar: View {
         style == .rounded ? AnyShape(.capsule) : AnyShape(.rect)
     }
 
+    /// The last points of a bar whose rest matters stay visible: at 101 % the ochre end was thinner
+    /// than its gap.
+    static func flushWidths(fractions: [Double], total: CGFloat) -> [CGFloat] {
+        let tip = DesignTokens.ProgressBar.minVisibleTip
+        let hasRest = fractions.reduce(0, +) < 1
+        var remaining = max(total - (hasRest ? DesignTokens.Spacing.xxs + tip : 0), 0)
+        return fractions.enumerated().map { index, fraction in
+            let positive = max(CGFloat(fraction), 0) * total
+            let reserved = CGFloat(fractions[(index + 1)...].filter { $0 > 0 }.count) * tip
+            let width = min(positive > 0 ? max(positive, tip) : 0, max(remaining - reserved, 0))
+            remaining -= width
+            return width
+        }
+    }
+
     private func allottedWidths(total: CGFloat) -> [CGFloat] {
+        if style != .rounded { return Self.flushWidths(fractions: segments.map(\.fraction), total: total) }
         // The gaps are spent before the segments are, so a full bar still ends where
         // the track ends instead of pushing its last segment past the capsule.
         let gaps = CGFloat(max(segments.count - 1, 0)) * spacing

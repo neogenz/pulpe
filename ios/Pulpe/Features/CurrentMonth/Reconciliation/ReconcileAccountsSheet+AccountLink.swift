@@ -137,6 +137,28 @@ struct ReconcileAccountRow: View {
 
     // MARK: - Balance
 
+    /// A typed balance as the app writes amounts; unreadable text stays as typed, so the error has its cause.
+    static func groupedText(_ text: String, currency: SupportedCurrency) -> String {
+        guard case .valid(let cents) = AccountReconciliation.parseAmount(text) else { return text }
+        return AccountReconciliation.amount(cents: cents).asMinusSignedAmount(for: currency)
+    }
+
+    /// Raw while it is typed, grouped once the field is left: « 2911.50 » becomes « 2'911.50 ».
+    private var displayedAmount: Binding<String> {
+        let isTyping = focus.wrappedValue == .amount(account.id)
+        return Binding(
+            get: {
+                isTyping ? row.wrappedValue.amountText
+                    : Self.groupedText(row.wrappedValue.amountText, currency: currency)
+            },
+            set: { typed in
+                // The first key can land before the field drops its grouped text.
+                let separator = Formatters.amountFormatter(for: currency).groupingSeparator ?? ""
+                row.wrappedValue.amountText = typed.replacingOccurrences(of: separator, with: "")
+            }
+        )
+    }
+
     /// The balance without a frame: the green caret marks the field, the error turns it red.
     private var amountField: some View {
         HStack(spacing: DesignTokens.Spacing.none) {
@@ -147,7 +169,7 @@ struct ReconcileAccountRow: View {
             }
             TextField(
                 "",
-                text: row.amountText,
+                text: displayedAmount,
                 prompt: Text(verbatim: Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00")
             )
             .keyboardType(.decimalPad)

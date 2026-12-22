@@ -41,7 +41,7 @@ struct BudgetLineHero: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.sunk)
                 ProgressBarShape(progress: progress)
-                    .fill(isOverrun ? Color.financialOverBudget : Color.financialColor(for: line.kind))
+                    .fill(Self.gaugeFill(isOverrun: isOverrun))
             }
             .frame(height: DesignTokens.ProgressBar.thickHeight)
             .accessibilityHidden(true)
@@ -67,6 +67,11 @@ struct BudgetLineHero: View {
         case .income: AppLocale.string("reçus sur \(planned) prévus")
         case .saving: AppLocale.string("épargnés sur \(planned) prévus")
         }
+    }
+
+    /// Ink like the month's rows: ochre says « dépassé » and nothing else.
+    static func gaugeFill(isOverrun: Bool) -> Color {
+        isOverrun ? .financialOverBudget : .textPrimary
     }
 
     static func untouchedCaption(kind: TransactionKind) -> String {

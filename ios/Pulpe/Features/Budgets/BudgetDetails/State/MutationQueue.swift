@@ -11,16 +11,27 @@ import SwiftUI
 enum PendingBudgetDetailSoftDeletion {
     case transaction(Transaction)
     case budgetLine(BudgetLine)
+
+    var name: String {
+        switch self {
+        case .transaction(let transaction): transaction.name
+        case .budgetLine(let line): line.name
+        }
+    }
 }
 
 @Observable @MainActor
 final class MutationQueue {
     private(set) var pendingSoftDeletions: [PendingBudgetDetailSoftDeletion] = []
 
+    /// The disponible before the first pending deletion: the toast tells what the whole batch changed.
+    private var remainingBefore: Decimal?
+
     var count: Int { pendingSoftDeletions.count }
     var isEmpty: Bool { pendingSoftDeletions.isEmpty }
 
-    func push(_ pending: PendingBudgetDetailSoftDeletion) {
+    func push(_ pending: PendingBudgetDetailSoftDeletion, remainingBefore: Decimal) {
+        if pendingSoftDeletions.isEmpty { self.remainingBefore = remainingBefore }
         pendingSoftDeletions.append(pending)
     }
 
@@ -40,49 +51,35 @@ final class MutationQueue {
 
     /// Builds the (title, detail) pair shown on the deletion toast based on
     /// the current queue contents. Returns ("", "") when the queue is empty.
-    func deletionToastCopy(presentationCurrency: SupportedCurrency) -> (title: String, detail: String) {
-        Self.deletionToastCopy(
-            pendingSoftDeletions: pendingSoftDeletions,
-            presentationCurrency: presentationCurrency
-        )
-    }
-
-    static func deletionToastCopy(
-        pendingSoftDeletions: [PendingBudgetDetailSoftDeletion],
-        presentationCurrency: SupportedCurrency
+    func deletionToastCopy(
+        remaining: Decimal, presentationCurrency: SupportedCurrency
     ) -> (title: String, detail: String) {
         let count = pendingSoftDeletions.count
         guard let last = pendingSoftDeletions.last else { return ("", "") }
-
-        let (lastName, detailAmount) = deletionToastLastItemCopy(
-            last: last,
-            presentationCurrency: presentationCurrency
-        )
         let title = count == 1
-            ? deletionToastSingleTitle(for: last)
-            : deletionToastPluralTitle(count: count, pendingSoftDeletions: pendingSoftDeletions)
-        let detail = count == 1
-            ? AppLocale.string("« \(lastName) » · \(detailAmount)")
-            : AppLocale.string("Dernière : « \(lastName) » · \(detailAmount)")
+            ? Self.deletionToastSingleTitle(for: last)
+            : Self.deletionToastPluralTitle(count: count, pendingSoftDeletions: pendingSoftDeletions)
+        let detail = Self.deletionToastDetail(
+            name: last.name, isLastOfSeveral: count > 1,
+            before: remainingBefore ?? remaining, after: remaining, currency: presentationCurrency
+        )
         return (title: title, detail: detail)
     }
 
-    static func deletionToastLastItemCopy(
-        last: PendingBudgetDetailSoftDeletion,
-        presentationCurrency: SupportedCurrency
-    ) -> (name: String, detailAmount: String) {
-        switch last {
-        case .transaction(let transaction):
-            (
-                transaction.name,
-                transaction.amount.asSignedCurrency(presentationCurrency, for: transaction.kind)
-            )
-        case .budgetLine(let budgetLine):
-            (
-                budgetLine.name,
-                budgetLine.amount.asSignedCurrency(presentationCurrency, for: budgetLine.kind)
-            )
+    /// « Courses · disponible inchangé »: what the deletion did, never the amount removed, whose minus
+    /// sign read as a loss.
+    static func deletionToastDetail(
+        name: String, isLastOfSeveral: Bool, before: Decimal, after: Decimal, currency: SupportedCurrency
+    ) -> String {
+        guard before.rounded(2) != after.rounded(2) else {
+            return isLastOfSeveral
+                ? AppLocale.string("Dernière : \(name) · disponible inchangé")
+                : AppLocale.string("\(name) · disponible inchangé")
         }
+        let amount = after.asMinusSignedAmount(for: currency)
+        return isLastOfSeveral
+            ? AppLocale.string("Dernière : \(name) · disponible \(amount)")
+            : AppLocale.string("\(name) · disponible \(amount)")
     }
 
     static func deletionToastSingleTitle(for last: PendingBudgetDetailSoftDeletion) -> String {

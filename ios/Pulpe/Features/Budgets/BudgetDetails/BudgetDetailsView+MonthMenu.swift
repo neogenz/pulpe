@@ -78,9 +78,6 @@ extension BudgetDetailsView {
     static func periodSubtitle(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String {
         let dates = BudgetPeriodCalculator.periodDates(month: month, year: year, payDayOfMonth: payDayOfMonth)
         let range = Formatters.periodRange(month: month, year: year, payDayOfMonth: payDayOfMonth)
-        if let days = daysUntilStart(month: month, year: year, payDayOfMonth: payDayOfMonth, now: now) {
-            return AppLocale.string("\(range) · commence dans \(days) jours")
-        }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: dates.startDate)
         let end = calendar.startOfDay(for: dates.endDate)

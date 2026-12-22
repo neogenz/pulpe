@@ -29,6 +29,7 @@ struct TemplateDetailsView: View {
     @Environment(ToastManager.self) private var toastManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) var openURL
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var viewModel: TemplateDetailsViewModel
     @State var selectedLineForEdit: TemplateLine?
     @State var showDeleteConfirmation = false
